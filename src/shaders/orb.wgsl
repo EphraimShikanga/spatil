@@ -205,7 +205,7 @@ fn glyph_sd(pixel: vec2<f32>, centre: vec2<f32>, which: i32) -> f32 {
     return d * scale;
 }
 
-// Album art filling `rect` like `object-fit: cover`, or the empty slot colour without art.
+// Album art filling `rect` like `object-fit: cover`, or the mockups' art colour without it.
 fn art_at(pixel: vec2<f32>, rect: vec4<f32>) -> vec3<f32> {
     if (orb.crown_style.y < 0.5) {
         return orb.deep.rgb;

@@ -88,7 +88,8 @@ impl OrbPalette {
             dark: parse_hex_color("#0B0D10"),
             amber: parse_hex_color("#F5A524"),
             quiet: parse_hex_color("#9AA3AF"),
-            deep: parse_hex_color("#0F1216"),
+            // The art the crown mockups show (Crown.dc.html, OrbStates.dc.html), until real art loads.
+            deep: parse_hex_color("#C2703D"),
         }
     }
 }
