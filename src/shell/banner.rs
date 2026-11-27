@@ -462,7 +462,7 @@ impl Paint<'_> {
         if text.is_empty() {
             return;
         }
-        runs.push(TextRun { text: text.to_string(), x, y, size, weight, color: with_alpha(color, self.alpha) });
+        runs.push(TextRun { text: text.to_string(), x, y, size, weight, color: with_alpha(color, self.alpha), tracking: 0.0 });
     }
 
     #[allow(clippy::too_many_arguments)]

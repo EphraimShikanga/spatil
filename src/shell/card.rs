@@ -407,6 +407,7 @@ impl SpatilState {
                 size,
                 weight: MEDIUM,
                 color: with_alpha(palette.secondary, alpha),
+                tracking: 0.0,
             });
             self.card.destinations.push((dest, rect));
         }
@@ -419,6 +420,7 @@ impl SpatilState {
                 size: 11.0,
                 weight: MEDIUM,
                 color: with_alpha(palette.secondary, alpha),
+                tracking: 0.0,
             });
         }
         for (module, rect) in tray.iter().zip(&card.tray) {
@@ -450,6 +452,7 @@ impl SpatilState {
             size: time_size,
             weight: LIGHT,
             color: with_alpha(palette.primary, alpha),
+            tracking: 0.0,
         });
         let (date, _) = crate::text::fit(&date_line(), font, date_size, REGULAR, card.header[2]);
         runs.push(TextRun {
@@ -459,6 +462,7 @@ impl SpatilState {
             size: date_size,
             weight: REGULAR,
             color: with_alpha(palette.secondary, alpha),
+            tracking: 0.0,
         });
     }
 
@@ -482,7 +486,7 @@ impl SpatilState {
         color[3] = fade;
         Some((
             PanelInstance::new([x, y, width, height], 8.0, fade, PanelKind::Surface),
-            TextRun { text: text.to_string(), x: x + 10.0, y: y + 6.0, size, weight: REGULAR, color },
+            TextRun { text: text.to_string(), x: x + 10.0, y: y + 6.0, size, weight: REGULAR, color, tracking: 0.0 },
         ))
     }
 }
@@ -563,6 +567,7 @@ fn draw_tile(
         size: 13.0,
         weight: MEDIUM,
         color: with_alpha(palette.primary, alpha),
+        tracking: 0.0,
     });
     runs.push(TextRun {
         text: detail,
@@ -571,6 +576,7 @@ fn draw_tile(
         size: 11.5,
         weight: REGULAR,
         color: with_alpha(palette.secondary, alpha),
+        tracking: 0.0,
     });
 
     if let Some(level) = module.and_then(|m| m.level) {

@@ -156,6 +156,8 @@ impl SpatilState {
     }
 
     pub fn set_now_playing(&mut self, now: Option<NowPlaying>) {
+        // The design fixture shows nothing playing, whatever the session bus says.
+        let now = now.filter(|_| self.fixture.is_none());
         let url = now.as_ref().map(|n| n.track.art_url.clone()).filter(|u| !u.is_empty());
         if url != self.crown.art_url {
             let art = url.as_deref().and_then(crate::shell::mpris::load_art);
@@ -326,6 +328,7 @@ impl SpatilState {
             size: 12.5,
             weight: 500,
             color: with_alpha(parse_hex_color("#F2F4F8"), text_alpha),
+            tracking: 0.0,
         });
         runs.push(TextRun {
             text: artist,
@@ -334,6 +337,7 @@ impl SpatilState {
             size: 11.0,
             weight: REGULAR,
             color: with_alpha(parse_hex_color("#9AA3AF"), text_alpha),
+            tracking: 0.0,
         });
     }
 }

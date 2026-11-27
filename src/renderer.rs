@@ -122,6 +122,10 @@ pub struct WgpuState {
     pub queue: Queue,
     pub width: u32,
     pub height: u32,
+    /// HUD pixels per logical pixel; every HUD producer stays logical.
+    pub hud_scale: f32,
+    /// Draw no world: clear to this colour, as the design references' flat backdrop.
+    pub flat_backdrop: Option<[f32; 4]>,
     pub depth_texture_view: wgpu::TextureView,
     pub quad_pipeline: QuadPipeline,
     pub grid_pipeline: GridPipeline,
@@ -300,6 +304,8 @@ impl WgpuState {
             orb_frame: None,
             cursor_pipeline,
             cursor_frame: None,
+            hud_scale: config.output.scale.max(1) as f32,
+            flat_backdrop: None,
             tray_icons: HashMap::new(),
             tray_layout: Vec::new(),
             panel_pipeline,
@@ -464,9 +470,10 @@ impl WgpuState {
             if run.text.is_empty() || run.color[3] <= 0.0 {
                 continue;
             }
-            let shaped = crate::text::shape(&run.text, &font, run.size, run.weight);
-            let origin_x = run.x.round();
-            let baseline = (run.y + shaped.ascent).round();
+            let k = self.hud_scale;
+            let shaped = crate::text::shape_tracked(&run.text, &font, run.size * k, run.weight, run.tracking * k);
+            let origin_x = (run.x * k).round();
+            let baseline = (run.y * k + shaped.ascent).round();
             for glyph in &shaped.glyphs {
                 let Some(entry) = self.atlas_entry(glyph.key) else {
                     continue;
@@ -658,8 +665,9 @@ impl WgpuState {
             .collect();
         let field_alpha = if world_hidden { 0.0 } else { presence };
         let grid_alpha = if world_hidden { 0.0 } else { 1.0 - presence };
-        let draw_particles = field_alpha > 0.001;
-        let draw_grid = grid_alpha > 0.001;
+        let flat = self.flat_backdrop.is_some();
+        let draw_particles = field_alpha > 0.001 && !flat;
+        let draw_grid = grid_alpha > 0.001 && !flat;
         let dim = self.backdrop_dim * self.interaction.backdrop_dim_color[3];
         let draw_backdrop = dim > 0.001 && !world_hidden;
 
@@ -670,7 +678,9 @@ impl WgpuState {
             .unwrap_or_else(|| Matrix4::identity());
         let light_view_proj = light_view_projection(self.strata.light_position, self.strata.floor_half);
 
-        let clear = lerp4(self.strata.void_color, self.aether.void_color, presence);
+        let clear = self
+            .flat_backdrop
+            .unwrap_or_else(|| lerp4(self.strata.void_color, self.aether.void_color, presence));
         let window_alpha = 1.0 + (self.aether.glass_alpha - 1.0) * presence;
         let window_tint = lerp4([0.0; 4], self.aether.glass_tint, presence);
 
@@ -780,7 +790,7 @@ impl WgpuState {
             self.queue.write_buffer(
                 &self.orb_pipeline.uniform_buffer,
                 0,
-                bytemuck::cast_slice(&[OrbUniform::new(frame, &self.orb, [screen_w, screen_h])]),
+                bytemuck::cast_slice(&[OrbUniform::new(frame, &self.orb, [screen_w, screen_h], self.hud_scale)]),
             );
         }
 
@@ -789,7 +799,7 @@ impl WgpuState {
             let Some(quad) = self.tray_icons.get(&entry.key) else {
                 continue;
             };
-            let mvp = hud_mvp(entry.rect, screen_w, screen_h);
+            let mvp = hud_mvp(entry.rect.map(|v| v * self.hud_scale), screen_w, screen_h);
             self.queue.write_buffer(
                 &quad.uniform_buffer,
                 0,
@@ -817,15 +827,15 @@ impl WgpuState {
                 &self.panel_pipeline.uniform_buffer,
                 0,
                 bytemuck::cast_slice(&[PanelUniform {
-                    screen: [screen_w, screen_h, 0.0, 0.0],
+                    screen: [screen_w, screen_h, self.hud_scale, 0.0],
                     fill: [body[0], body[1], body[2], 0.97],
                     notch: [accent[0], accent[1], accent[2], 1.0],
                     tint: [accent[0], accent[1], accent[2], 0.16],
                 }]),
             );
+            let k = self.hud_scale;
             let mut panels = Vec::with_capacity(panel_total as usize);
-            panels.extend_from_slice(&self.panels);
-            panels.extend_from_slice(&self.overlay_panels);
+            panels.extend(self.panels.iter().chain(&self.overlay_panels).map(|p| p.scaled(k)));
             self.panel_pipeline.upload(&self.device, &self.queue, &panels);
         }
 
@@ -847,7 +857,7 @@ impl WgpuState {
                 &self.cursor_pipeline.uniform_buffer,
                 0,
                 bytemuck::cast_slice(&[CursorUniform {
-                    rect: frame.rect,
+                    rect: frame.rect.map(|v| v * self.hud_scale),
                     screen: [screen_w, screen_h, 0.0, 0.0],
                     fill: [1.0, 1.0, 1.0, 1.0],
                     outline: [0.0, 0.0, 0.0, 1.0],

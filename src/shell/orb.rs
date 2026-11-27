@@ -481,6 +481,10 @@ impl SpatilState {
         self.orb.expanded
     }
 
+    pub fn open_orb(&mut self) {
+        self.orb.expanded = true;
+    }
+
     pub fn close_orb(&mut self) {
         self.orb.expanded = false;
     }

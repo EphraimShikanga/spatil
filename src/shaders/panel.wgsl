@@ -9,14 +9,14 @@ struct PanelUniform {
 var<uniform> panel: PanelUniform;
 
 const ALPHA_CUTOFF: f32 = 0.004;
-const SHADOW: f32 = 18.0;
-const SHADOW_DROP: f32 = 5.0;
+const SHADOW_PX: f32 = 18.0;
+const SHADOW_DROP_PX: f32 = 5.0;
 
 const SURFACE: u32 = 0u;
 const HIGHLIGHT: u32 = 1u;
 const RULE: u32 = 2u;
 const FILL: u32 = 3u;
-const RING_WIDTH: f32 = 2.5;
+const RING_WIDTH_PX: f32 = 2.5;
 const TAU: f32 = 6.28318530718;
 
 struct VertexOutput {
@@ -54,7 +54,7 @@ fn vs_main(
 ) -> VertexOutput {
     let kind = u32(params.z + 0.5);
     // Surfaces grow their quad so the shadow has somewhere to fall.
-    let pad = select(0.0, SHADOW, kind == SURFACE);
+    let pad = select(0.0, SHADOW_PX * panel.screen.z, kind == SURFACE);
     let size = vec2<f32>(rect.z, rect.w);
     let corner = quad_corner(vertex_index);
     let pixel = vec2<f32>(rect.x, rect.y) - pad + corner * (size + 2.0 * pad);
@@ -101,8 +101,9 @@ fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
     var color = vec4<f32>(0.0);
 
     if (in.kind == SURFACE) {
-        let shadow_d = rounded_box(in.local - vec2<f32>(0.0, SHADOW_DROP), in.half_size, in.radius);
-        let s = 1.0 - smoothstep(-6.0, SHADOW, shadow_d);
+        let k = panel.screen.z;
+        let shadow_d = rounded_box(in.local - vec2<f32>(0.0, SHADOW_DROP_PX * k), in.half_size, in.radius);
+        let s = 1.0 - smoothstep(-6.0 * k, SHADOW_PX * k, shadow_d);
         color = vec4<f32>(0.0, 0.0, 0.0, s * s * 0.4);
 
         // Same enamel as the orb: lit from above, a little darker toward the bottom.
@@ -127,7 +128,8 @@ fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
     } else {
         let r = length(in.local);
         let outer = min(in.half_size.x, in.half_size.y);
-        let band_sd = abs(r - (outer - RING_WIDTH * 0.5)) - RING_WIDTH * 0.5;
+        let ring_w = RING_WIDTH_PX * panel.screen.z;
+        let band_sd = abs(r - (outer - ring_w * 0.5)) - ring_w * 0.5;
         let band = 1.0 - smoothstep(-0.6, 0.6, band_sd);
         // Screen y grows down, so clockwise-from-twelve is atan2(x, -y).
         let turn = fract(atan2(in.local.x, -in.local.y) / TAU + 1.0);

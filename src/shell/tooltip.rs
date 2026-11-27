@@ -236,6 +236,7 @@ impl SpatilState {
             size,
             weight: crate::text::REGULAR,
             color,
+            tracking: 0.0,
         })
     }
 
@@ -254,6 +255,7 @@ impl SpatilState {
             size: self.config.shell.font_size,
             weight: crate::text::REGULAR,
             color,
+            tracking: 0.0,
         };
         Some((panel, run))
     }

@@ -60,6 +60,14 @@ impl PanelInstance {
         }
     }
 
+    /// The same plate in HUD pixels.
+    pub fn scaled(&self, k: f32) -> Self {
+        let mut p = *self;
+        p.rect = p.rect.map(|v| v * k);
+        p.params[0] *= k;
+        p
+    }
+
     pub fn fill(rect: [f32; 4], radius: f32, color: [f32; 4]) -> Self {
         Self {
             rect,

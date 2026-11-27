@@ -403,3 +403,94 @@ fn gestures(
     }
     println!("Undo ends the answer: {}", state.agent.phase() == AgentPhase::Done);
 }
+
+/// The design viewport (`dev/familiar-design/screens/*.spec.json`).
+const DESIGN_W: u32 = 440;
+const DESIGN_H: u32 = 820;
+
+/// `--fixture design`: the control centre at the design's viewport and sample data, at 1x and
+/// 2x, with a layout record of every rect drawn, for `tests/familiar_control_centre_fidelity.py`.
+pub fn run_design_fixture(out_dir: &Path) {
+    for scale in [1u32, 2] {
+        if let Err(err) = design_fixture_at(out_dir, scale) {
+            eprintln!("hud-snapshot fixture @{scale}x: {err}");
+        }
+    }
+}
+
+fn design_fixture_at(out_dir: &Path, scale: u32) -> Result<(), String> {
+    let mut config = SpatilConfig::load();
+    config.display.width = DESIGN_W;
+    config.display.height = DESIGN_H;
+    config.output.scale = scale as i32;
+    // The design's orb sits 24px from both edges, so the card lands 12px from them.
+    config.shell.familiar_margin = 24.0;
+    config.shell.familiar_size = 56.0;
+    config.shell.familiar_enabled = true;
+
+    crate::text::warm_fonts(|| {});
+    while !crate::text::fonts_ready() {
+        std::thread::sleep(Duration::from_millis(10));
+    }
+    let (w, h) = (DESIGN_W * scale, DESIGN_H * scale);
+    let mut gpu = snapshot::headless_sized(&config, w, h)?;
+    gpu.hud_scale = scale as f32;
+    gpu.flat_backdrop = Some(crate::config::parse_hex_color("#0A0A0C"));
+    let shooter = Snapshotter::sized(&gpu, out_dir, w, h)?;
+
+    let mut event_loop = EventLoop::<'static, SpatilState>::try_new().map_err(|e| e.to_string())?;
+    let display = Display::<SpatilState>::new().map_err(|e| e.to_string())?;
+    let mut state =
+        SpatilState::new(display.handle(), event_loop.handle(), event_loop.get_signal(), gpu, config);
+    state.preview_orb_corner(Corner::BottomRight);
+    state.freeze_orb_clock(MOCKUP_TIME);
+    state.fixture = Some(crate::shell::control::design_fixture());
+    state.prepare_fixture();
+    state.rearrange_layers();
+    state.dispatch_pointer_motion_absolute(20.0, 20.0);
+
+    let suffix = if scale == 1 { String::new() } else { format!("@{scale}x") };
+    let shot = |state: &mut SpatilState, name: &str| {
+        state.hud_log.enabled = scale == 1;
+        state.hud_log.clear();
+        // One more frame so the log holds exactly what this capture shows.
+        state.tick_animations(FRAME_MS);
+        match shooter.capture(&mut state.wgpu_state, &mut state.world, &format!("{name}{suffix}")) {
+            Ok(path) => println!("{}", path.display()),
+            Err(err) => eprintln!("hud-snapshot {name}: {err}"),
+        }
+        if scale == 1 {
+            let path = out_dir.join(format!("{name}.layout.json"));
+            if let Err(err) = std::fs::write(&path, state.hud_log.json()) {
+                eprintln!("hud-snapshot {}: {err}", path.display());
+            }
+        }
+        state.hud_log.enabled = false;
+    };
+
+    state.open_card_for_fixture();
+    awake(&mut state, &mut event_loop, Duration::from_millis(1200), |_, _| {});
+    shot(&mut state, "main");
+
+    state.fixture_push_wifi();
+    awake(&mut state, &mut event_loop, Duration::from_millis(110), |_, _| {});
+    shot(&mut state, "push-mid");
+    awake(&mut state, &mut event_loop, Duration::from_millis(1200), |_, _| {});
+    state.fixture_expand_password();
+    awake(&mut state, &mut event_loop, Duration::from_millis(600), |_, _| {});
+    shot(&mut state, "wifi");
+    Ok(())
+}
+
+impl SpatilState {
+    /// Toggle states and stand-in tray pixmaps the design's sample data implies.
+    fn prepare_fixture(&mut self) {}
+
+    fn open_card_for_fixture(&mut self) {
+        self.open_orb();
+    }
+
+    fn fixture_push_wifi(&mut self) {}
+
+    fn fixture_expand_password(&mut self) {}
+}

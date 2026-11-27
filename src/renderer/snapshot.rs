@@ -10,6 +10,8 @@ pub const HEIGHT: u32 = 600;
 const FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Bgra8UnormSrgb;
 
 pub struct Snapshotter {
+    width: u32,
+    height: u32,
     target: wgpu::Texture,
     readback: wgpu::Buffer,
     padded_row: u32,
@@ -18,6 +20,10 @@ pub struct Snapshotter {
 
 /// A renderer with no surface, sized for snapshots; the DRM path builds the same way.
 pub fn headless(config: &SpatilConfig) -> Result<WgpuState, String> {
+    headless_sized(config, WIDTH, HEIGHT)
+}
+
+pub fn headless_sized(config: &SpatilConfig, width: u32, height: u32) -> Result<WgpuState, String> {
         let instance = super::new_vulkan_instance();
         let adapter = pollster::block_on(instance.request_adapter(&wgpu::RequestAdapterOptions {
             power_preference: wgpu::PowerPreference::default(),
@@ -28,14 +34,18 @@ pub fn headless(config: &SpatilConfig) -> Result<WgpuState, String> {
         .map_err(|e| format!("no adapter: {e}"))?;
         let (device, queue) = pollster::block_on(super::request_device(&adapter));
 
-        Ok(WgpuState::from_device(device, queue, &adapter, FORMAT, WIDTH, HEIGHT, config))
+        Ok(WgpuState::from_device(device, queue, &adapter, FORMAT, width, height, config))
 }
 
 impl Snapshotter {
     pub fn new(wgpu: &WgpuState, out_dir: &Path) -> Result<Self, String> {
+        Self::sized(wgpu, out_dir, WIDTH, HEIGHT)
+    }
+
+    pub fn sized(wgpu: &WgpuState, out_dir: &Path, width: u32, height: u32) -> Result<Self, String> {
         let target = wgpu.device.create_texture(&wgpu::TextureDescriptor {
             label: Some("hud snapshot target"),
-            size: wgpu::Extent3d { width: WIDTH, height: HEIGHT, depth_or_array_layers: 1 },
+            size: wgpu::Extent3d { width: width, height: height, depth_or_array_layers: 1 },
             mip_level_count: 1,
             sample_count: 1,
             dimension: wgpu::TextureDimension::D2,
@@ -43,16 +53,16 @@ impl Snapshotter {
             usage: wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::COPY_SRC,
             view_formats: &[],
         });
-        let padded_row = (WIDTH * 4).div_ceil(wgpu::COPY_BYTES_PER_ROW_ALIGNMENT)
+        let padded_row = (width * 4).div_ceil(wgpu::COPY_BYTES_PER_ROW_ALIGNMENT)
             * wgpu::COPY_BYTES_PER_ROW_ALIGNMENT;
         let readback = wgpu.device.create_buffer(&wgpu::BufferDescriptor {
             label: Some("hud snapshot readback"),
-            size: (padded_row * HEIGHT) as u64,
+            size: (padded_row * height) as u64,
             usage: wgpu::BufferUsages::COPY_DST | wgpu::BufferUsages::MAP_READ,
             mapped_at_creation: false,
         });
         std::fs::create_dir_all(out_dir).map_err(|e| e.to_string())?;
-        Ok(Self { target, readback, padded_row, out_dir: out_dir.to_path_buf() })
+        Ok(Self { width, height, target, readback, padded_row, out_dir: out_dir.to_path_buf() })
     }
 
     pub fn capture(
@@ -74,10 +84,10 @@ impl Snapshotter {
                 layout: wgpu::TexelCopyBufferLayout {
                     offset: 0,
                     bytes_per_row: Some(self.padded_row),
-                    rows_per_image: Some(HEIGHT),
+                    rows_per_image: Some(self.height),
                 },
             },
-            wgpu::Extent3d { width: WIDTH, height: HEIGHT, depth_or_array_layers: 1 },
+            wgpu::Extent3d { width: self.width, height: self.height, depth_or_array_layers: 1 },
         );
         gpu.queue.submit(std::iter::once(encoder.finish()));
 
@@ -87,11 +97,11 @@ impl Snapshotter {
             .poll(wgpu::PollType::wait_indefinitely())
             .map_err(|e| format!("poll: {e}"))?;
 
-        let mut rgba = Vec::with_capacity((WIDTH * HEIGHT * 4) as usize);
+        let mut rgba = Vec::with_capacity((self.width * self.height * 4) as usize);
         {
             let data = slice.get_mapped_range().map_err(|e| format!("map: {e:?}"))?;
             for row in data.chunks(self.padded_row as usize) {
-                for px in row[..(WIDTH * 4) as usize].chunks(4) {
+                for px in row[..(self.width * 4) as usize].chunks(4) {
                     rgba.extend_from_slice(&[px[2], px[1], px[0], 255]);
                 }
             }
@@ -100,7 +110,7 @@ impl Snapshotter {
 
         let path = self.out_dir.join(format!("{name}.png"));
         let file = std::fs::File::create(&path).map_err(|e| e.to_string())?;
-        let mut encoder = png::Encoder::new(std::io::BufWriter::new(file), WIDTH, HEIGHT);
+        let mut encoder = png::Encoder::new(std::io::BufWriter::new(file), self.width, self.height);
         encoder.set_color(png::ColorType::Rgba);
         encoder.set_depth(png::BitDepth::Eight);
         encoder

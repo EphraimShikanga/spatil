@@ -104,11 +104,16 @@ pub fn sanitize_to(input: &str, max_chars: usize) -> String {
 }
 
 pub fn measure(text: &str, font: &str, size: f32, weight: u16) -> f32 {
+    measure_tracked(text, font, size, weight, 0.0)
+}
+
+/// Width with CSS `letter-spacing` (px), which also follows the last glyph, as in Chrome.
+pub fn measure_tracked(text: &str, font: &str, size: f32, weight: u16, tracking: f32) -> f32 {
     if text.is_empty() || !fonts_available() {
         return 0.0;
     }
     with_font_system(|fs| {
-        shape_line(fs, text, font, size, weight)
+        shape_line_tracked(fs, text, font, size, weight, tracking)
             .layout_runs()
             .map(|run| run.line_w)
             .fold(0.0_f32, f32::max)
@@ -143,6 +148,38 @@ pub fn fit(text: &str, font: &str, size: f32, weight: u16, max_width: f32) -> (S
     let fitted: String = chars[..lo].iter().collect::<String>() + &ellipsis;
     let width = measure(&fitted, font, size, weight);
     (fitted, width)
+}
+
+/// The font's ascent and descent at `size`, as fractions read from the face regular text uses.
+pub fn metrics(font: &str, size: f32, weight: u16) -> (f32, f32) {
+    static CACHE: OnceLock<Mutex<std::collections::HashMap<(String, u16), (f32, f32)>>> = OnceLock::new();
+    let cache = CACHE.get_or_init(Default::default);
+    let key = (font.to_string(), weight);
+    if let Some(&(a, d)) = cache.lock().ok().and_then(|c| c.get(&key).copied()).as_ref() {
+        return (a * size, d * size);
+    }
+    let probe = 100.0;
+    let found = with_font_system(|fs| {
+        let mut buffer = shape_line(fs, "Ag", font, probe, weight);
+        buffer
+            .line_layout(fs, 0)
+            .and_then(|lines| lines.first())
+            .map(|line| (line.max_ascent / probe, line.max_descent / probe))
+    })
+    .flatten();
+    let (a, d) = found.unwrap_or((1.069, 0.293));
+    if found.is_some()
+        && let Ok(mut c) = cache.lock()
+    {
+        c.insert(key, (a, d));
+    }
+    (a * size, d * size)
+}
+
+/// Chrome's text box for one line at `size`: its height, and the baseline's offset from its top.
+pub fn css_box(font: &str, size: f32, weight: u16) -> (f32, f32) {
+    let (a, d) = metrics(font, size, weight);
+    (a.round() + d.round(), a.round())
 }
 
 /// Greedy word wrap to `max_width`; the last of `max_lines` is ellipsised if text remains.
@@ -195,11 +232,15 @@ pub fn fit_tail(text: &str, font: &str, size: f32, weight: u16, max_width: f32) 
 
 /// Glyph positions relative to a pen at the origin, baseline at `ascent`.
 pub fn shape(text: &str, font: &str, size: f32, weight: u16) -> ShapedText {
+    shape_tracked(text, font, size, weight, 0.0)
+}
+
+pub fn shape_tracked(text: &str, font: &str, size: f32, weight: u16, tracking: f32) -> ShapedText {
     if text.is_empty() || !fonts_available() {
         return ShapedText::default();
     }
     with_font_system(|fs| {
-        let mut buffer = shape_line(fs, text, font, size, weight);
+        let mut buffer = shape_line_tracked(fs, text, font, size, weight, tracking);
         let (ascent, _descent) = buffer
             .line_layout(fs, 0)
             .and_then(|lines| lines.first())
@@ -393,12 +434,19 @@ fn resolve_weight(fs: &mut FontSystem, font: &str, wanted: u16) -> u16 {
 }
 
 fn shape_line(fs: &mut FontSystem, text: &str, font: &str, size: f32, weight: u16) -> Buffer {
+    shape_line_tracked(fs, text, font, size, weight, 0.0)
+}
+
+fn shape_line_tracked(fs: &mut FontSystem, text: &str, font: &str, size: f32, weight: u16, tracking: f32) -> Buffer {
     let size = size.max(1.0);
     let weight = resolve_weight(fs, font, weight);
     let mut buffer = Buffer::new(fs, Metrics::new(size, line_height(size)));
     buffer.set_wrap(fs, Wrap::None);
     buffer.set_size(fs, None, Some(size * 4.0));
-    let attrs = Attrs::new().family(family_of(font)).weight(Weight(weight));
+    let mut attrs = Attrs::new().family(family_of(font)).weight(Weight(weight));
+    if tracking != 0.0 {
+        attrs = attrs.letter_spacing(tracking / size);
+    }
     buffer.set_text(fs, text, &attrs, Shaping::Advanced, None);
     buffer.shape_until_scroll(fs, false);
     buffer

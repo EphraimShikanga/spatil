@@ -39,7 +39,12 @@ fn main() {
         return;
     }
     if let Some(dir) = std::env::args().skip_while(|a| a != "--hud-snapshot").nth(1) {
-        shell::snapshot::run(std::path::Path::new(&dir));
+        let fixture = std::env::args().skip_while(|a| a != "--fixture").nth(1);
+        match fixture.as_deref() {
+            Some("design") => shell::snapshot::run_design_fixture(std::path::Path::new(&dir)),
+            Some(other) => eprintln!("hud-snapshot: unknown fixture {other:?}; try `design`"),
+            None => shell::snapshot::run(std::path::Path::new(&dir)),
+        }
         return;
     }
     if std::env::args().any(|a| a == "--font-probe") {

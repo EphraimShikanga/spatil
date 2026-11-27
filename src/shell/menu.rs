@@ -344,6 +344,7 @@ impl SpatilState {
                         size: font_size,
                         weight: crate::text::REGULAR,
                         color,
+                        tracking: 0.0,
                     });
                 }
             }
@@ -355,6 +356,7 @@ impl SpatilState {
                 size: font_size,
                 weight: crate::text::REGULAR,
                 color,
+                tracking: 0.0,
             });
 
             if node.submenu {
@@ -366,6 +368,7 @@ impl SpatilState {
                     size: font_size,
                     weight: crate::text::REGULAR,
                     color,
+                    tracking: 0.0,
                 });
             }
         }

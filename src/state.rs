@@ -142,6 +142,9 @@ pub struct SpatilState {
     pub agent: AgentRuntime,
     pub banner: BannerRuntime,
     pub crown: CrownRuntime,
+    pub hud_log: crate::shell::hudlog::HudLog,
+    /// The design's sample data in place of live services (`--fixture design`).
+    pub fixture: Option<crate::shell::control::ControlData>,
     pub card: CardRuntime,
     pub tray: Tray,
     pub module_slots: Vec<(ModuleId, [f32; 4])>,
@@ -316,6 +319,8 @@ impl SpatilState {
             agent: AgentRuntime::default(),
             banner: BannerRuntime::default(),
             crown: CrownRuntime::default(),
+            hud_log: Default::default(),
+            fixture: None,
             card: CardRuntime::default(),
             tray: Tray::default(),
             module_slots: Vec::new(),

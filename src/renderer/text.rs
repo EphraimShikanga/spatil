@@ -36,7 +36,7 @@ impl GlyphInstance {
     }
 }
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Default)]
 pub struct TextRun {
     pub text: String,
     pub x: f32,
@@ -44,6 +44,8 @@ pub struct TextRun {
     pub size: f32,
     pub weight: u16,
     pub color: [f32; 4],
+    /// CSS `letter-spacing`, in logical px.
+    pub tracking: f32,
 }
 
 #[derive(Copy, Clone, Debug)]

@@ -185,15 +185,18 @@ pub struct OrbUniform {
 }
 
 impl OrbUniform {
-    pub fn new(frame: &OrbFrame, params: &OrbParams, screen: [f32; 2]) -> Self {
+    /// `k` is the HUD scale: every logical pixel value is multiplied by it here.
+    pub fn new(frame: &OrbFrame, params: &OrbParams, screen: [f32; 2], k: f32) -> Self {
         let a = &frame.agent;
         let palette = &params.palette;
+        let px = |r: [f32; 4]| r.map(|v| v * k);
+        let c = &frame.crown;
         Self {
-            rect: frame.rect,
-            screen: [screen[0], screen[1], 0.0, 0.0],
+            rect: px(frame.rect),
+            screen: [screen[0], screen[1], k, 0.0],
             body_color: params.body_color,
             accent_color: params.accent_color,
-            card: frame.card,
+            card: px(frame.card),
             seconds_of_day: frame.seconds_of_day,
             open: frame.open,
             hover: frame.hover,
@@ -202,7 +205,7 @@ impl OrbUniform {
             dial: frame.dial,
             alert: a.alert,
             warn: frame.warn,
-            shape: [frame.card_radius, frame.blend, frame.facing, a.focus],
+            shape: [frame.card_radius * k, frame.blend * k, frame.facing, a.focus],
             agent_a: [a.fold, a.park, a.voice, a.tint],
             agent_b: [a.dim, a.step_alpha, a.step_angle, a.ring_hub],
             agent_c: [a.solid_hub, a.arc, a.progress, a.privacy],
@@ -213,16 +216,16 @@ impl OrbUniform {
             amber: palette.amber,
             quiet: palette.quiet,
             deep: palette.deep,
-            crown: frame.crown.crown,
-            crown_art: frame.crown.crown_art,
-            crown_style: frame.crown.crown_style,
-            strip: frame.crown.strip,
-            strip_style: frame.crown.strip_style,
-            strip_color: frame.crown.strip_color,
-            strip_art: frame.crown.strip_art,
-            glyphs: frame.crown.glyphs,
-            line: frame.crown.line,
-            surface: [frame.surface_alpha, frame.shadow[0], frame.shadow[1], frame.shadow[2]],
+            crown: px(c.crown),
+            crown_art: px(c.crown_art),
+            crown_style: [c.crown_style[0], c.crown_style[1], c.crown_style[2] * k, c.crown_style[3] * k],
+            strip: px(c.strip),
+            strip_style: [c.strip_style[0], c.strip_style[1], c.strip_style[2], c.strip_style[3] * k],
+            strip_color: c.strip_color,
+            strip_art: px(c.strip_art),
+            glyphs: px(c.glyphs),
+            line: [c.line[0] * k, c.line[1] * k, c.line[2] * k, c.line[3]],
+            surface: [frame.surface_alpha, frame.shadow[0], frame.shadow[1] * k, frame.shadow[2] * k],
             face_hover: palette.face_hover,
             face_ambient: palette.face_ambient,
             hand_ambient: palette.hand_ambient,
