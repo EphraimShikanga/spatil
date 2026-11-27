@@ -22,6 +22,13 @@ pub enum PanelKind {
     Fill = 3,
     /// A thin ring filled clockwise from twelve to `level`, over a faint track.
     Ring = 4,
+    /// A 2.5px stroke of radius `params[0]` about the rect's centre, from twelve clockwise
+    /// to `level`, butt-capped: one layer of the level ring.
+    Arc = 5,
+    /// A band `level` px wide just inside the rounded rect: an inset focus ring.
+    Outline = 6,
+    /// A soft shadow of the rounded rect, blur `level` px.
+    Drop = 7,
 }
 
 #[repr(C)]
@@ -58,6 +65,18 @@ impl PanelInstance {
             params: [0.0, 1.0, PanelKind::Ring as u8 as f32, level],
             color,
         }
+    }
+
+    pub fn arc(rect: [f32; 4], radius: f32, level: f32, color: [f32; 4]) -> Self {
+        Self { rect, params: [radius, 1.0, PanelKind::Arc as u8 as f32, level], color }
+    }
+
+    pub fn outline(rect: [f32; 4], radius: f32, width: f32, color: [f32; 4]) -> Self {
+        Self { rect, params: [radius, 1.0, PanelKind::Outline as u8 as f32, width], color }
+    }
+
+    pub fn drop(rect: [f32; 4], radius: f32, blur: f32, color: [f32; 4]) -> Self {
+        Self { rect, params: [radius, 1.0, PanelKind::Drop as u8 as f32, blur], color }
     }
 
     /// The same plate in HUD pixels.

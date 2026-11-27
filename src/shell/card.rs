@@ -262,6 +262,15 @@ impl Palette {
 }
 
 impl SpatilState {
+    /// Whether a text input in the card has the keyboard.
+    pub fn hud_input_focused(&self) -> bool {
+        false
+    }
+
+    pub fn hud_input_key(&mut self, _key: crate::shell::widgets::InputKey) {}
+
+    pub fn hud_input_text(&mut self, _text: &str) {}
+
     pub fn card_destination_rect(&self, dest: Destination) -> Option<[f32; 4]> {
         self.card.destinations.iter().find(|(d, _)| *d == dest).map(|(_, r)| *r)
     }

@@ -16,6 +16,9 @@ const SURFACE: u32 = 0u;
 const HIGHLIGHT: u32 = 1u;
 const RULE: u32 = 2u;
 const FILL: u32 = 3u;
+const ARC: u32 = 5u;
+const OUTLINE: u32 = 6u;
+const DROP: u32 = 7u;
 const RING_WIDTH_PX: f32 = 2.5;
 const TAU: f32 = 6.28318530718;
 
@@ -54,7 +57,10 @@ fn vs_main(
 ) -> VertexOutput {
     let kind = u32(params.z + 0.5);
     // Surfaces grow their quad so the shadow has somewhere to fall.
-    let pad = select(0.0, SHADOW_PX * panel.screen.z, kind == SURFACE);
+    var pad = select(0.0, SHADOW_PX * panel.screen.z, kind == SURFACE);
+    if (kind == DROP) {
+        pad = params.w * panel.screen.z * 2.0;
+    }
     let size = vec2<f32>(rect.z, rect.w);
     let corner = quad_corner(vertex_index);
     let pixel = vec2<f32>(rect.x, rect.y) - pad + corner * (size + 2.0 * pad);
@@ -125,6 +131,30 @@ fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
         color = vec4<f32>(1.0, 1.0, 1.0, 0.09 * inside);
     } else if (in.kind == FILL) {
         color = vec4<f32>(in.fill.rgb, in.fill.a * inside);
+    } else if (in.kind == ARC) {
+        // SVG `<circle r=R stroke-width=2.5>` dashed from twelve clockwise, butt caps.
+        let r = length(in.local);
+        let half_w = RING_WIDTH_PX * panel.screen.z * 0.5;
+        let band = 1.0 - smoothstep(-0.5, 0.5, abs(r - in.radius) - half_w);
+        let turn = fract(atan2(in.local.x, -in.local.y) / TAU + 1.0);
+        var edge = -1.0;
+        if (in.level < 1.0) {
+            let inside_turn = min(turn, in.level - turn);
+            let outside_turn = min(turn - in.level, 1.0 - turn);
+            edge = select(outside_turn, -inside_turn, turn <= in.level) * TAU * r;
+        }
+        let lit = 1.0 - smoothstep(-0.5, 0.5, edge);
+        color = vec4<f32>(in.fill.rgb, in.fill.a * band * lit);
+    } else if (in.kind == OUTLINE) {
+        // `box-shadow: 0 0 0 w inset`: a band just inside the edge.
+        let w = in.level * panel.screen.z;
+        let inner = 1.0 - smoothstep(-aa, aa, d + w);
+        color = vec4<f32>(in.fill.rgb, in.fill.a * (inside - inner));
+    } else if (in.kind == DROP) {
+        // `box-shadow` blur b: a Gaussian of sigma b/2 about the shape's edge.
+        let sigma = max(in.level * panel.screen.z * 0.5, 0.5);
+        let s = 1.0 - smoothstep(-2.0 * sigma, 2.0 * sigma, d);
+        color = vec4<f32>(in.fill.rgb, in.fill.a * s);
     } else {
         let r = length(in.local);
         let outer = min(in.half_size.x, in.half_size.y);

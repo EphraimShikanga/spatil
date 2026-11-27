@@ -18,6 +18,7 @@ enum Handled {
     CloseCard,
     CancelListening,
     TalkKeyUp,
+    Input(Keysym),
 }
 
 fn vt_switch_target(sym: Keysym) -> Option<i32> {
@@ -68,6 +69,10 @@ impl SpatilState {
             if data.menu_is_open() {
                 return FilterResult::Intercept(Handled::Menu(sym));
             }
+            // A focused HUD text input takes every key, not the client underneath.
+            if data.hud_input_focused() {
+                return FilterResult::Intercept(Handled::Input(sym));
+            }
             if data.agent.phase() == crate::shell::agent::AgentPhase::Listening
                 && sym.raw() == keysyms::KEY_Escape
             {
@@ -93,6 +98,7 @@ impl SpatilState {
                 self.cancel_listening();
             }
             Some(Handled::TalkKeyUp) => self.talk_key_up(),
+            Some(Handled::Input(sym)) => self.hud_input_keysym(sym),
             Some(Handled::Menu(sym)) => self.menu_key(sym),
             Some(Handled::CloseCard) => self.close_orb(),
             None => {}
@@ -130,6 +136,29 @@ impl SpatilState {
             Action::Tilt(adjust) => self.tilt_windows(adjust.sign() * TILT_STEP_DEGREES),
             Action::OrbCorner(corner) => self.set_orb_corner(corner),
             Action::Familiar => {}
+        }
+    }
+
+    fn hud_input_keysym(&mut self, sym: Keysym) {
+        use crate::shell::widgets::InputKey;
+        let key = match sym.raw() {
+            keysyms::KEY_BackSpace => Some(InputKey::Backspace),
+            keysyms::KEY_Delete | keysyms::KEY_KP_Delete => Some(InputKey::Delete),
+            keysyms::KEY_Left | keysyms::KEY_KP_Left => Some(InputKey::Left),
+            keysyms::KEY_Right | keysyms::KEY_KP_Right => Some(InputKey::Right),
+            keysyms::KEY_Home | keysyms::KEY_KP_Home => Some(InputKey::Home),
+            keysyms::KEY_End | keysyms::KEY_KP_End => Some(InputKey::End),
+            keysyms::KEY_Return | keysyms::KEY_KP_Enter => Some(InputKey::Enter),
+            keysyms::KEY_Escape => Some(InputKey::Escape),
+            _ => None,
+        };
+        match key {
+            Some(key) => self.hud_input_key(key),
+            None => {
+                if let Some(ch) = sym.key_char() {
+                    self.hud_input_text(&ch.to_string());
+                }
+            }
         }
     }
 

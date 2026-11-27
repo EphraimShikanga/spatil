@@ -19,6 +19,7 @@ pub mod orb;
 pub mod snapshot;
 pub mod tooltip;
 pub mod tray;
+pub mod widgets;
 
 use tray::TrayPixmap;
 

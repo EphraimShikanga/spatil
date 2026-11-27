@@ -15,6 +15,8 @@ pub struct Canvas {
     icons: Vec<(String, [f32; 4], f32)>,
     pixmaps: Vec<TrayQuad>,
     log: HudLog,
+    /// The scissored stretch: its rect, and where it starts and ends in each list.
+    clip: Option<([f32; 4], [usize; 3], Option<[usize; 3]>)>,
 }
 
 impl Canvas {
@@ -27,6 +29,24 @@ impl Canvas {
             icons: Vec::new(),
             pixmaps: Vec::new(),
             log: HudLog { enabled: logging, entries: Vec::new() },
+            clip: None,
+        }
+    }
+
+    fn marks(&self) -> [usize; 3] {
+        [self.panels.len(), self.icons.len(), self.runs.len()]
+    }
+
+    /// Everything drawn until `end_clip` is cut to `rect`: a list scrolling inside the card.
+    /// Pixmaps are not clipped; tray icons never sit in a scrolling list.
+    pub fn begin_clip(&mut self, rect: [f32; 4]) {
+        self.clip = Some((rect, self.marks(), None));
+    }
+
+    pub fn end_clip(&mut self) {
+        let marks = self.marks();
+        if let Some((_, _, end)) = self.clip.as_mut() {
+            *end = Some(marks);
         }
     }
 
@@ -102,6 +122,20 @@ impl SpatilState {
     /// Hands a canvas to this frame's HUD base layer, uploading icons new to this scale.
     pub fn commit_canvas(&mut self, canvas: Canvas) {
         let scale = self.wgpu_state.hud_scale;
+        let base = [
+            self.wgpu_state.panels.len(),
+            self.wgpu_state.tray_layout.len(),
+            self.wgpu_state.text_runs.len(),
+        ];
+        if let Some((rect, start, end)) = canvas.clip {
+            let end = end.unwrap_or([canvas.panels.len(), canvas.icons.len(), canvas.runs.len()]);
+            self.wgpu_state.hud_clip = Some(crate::renderer::HudClip {
+                rect,
+                panels: (base[0] + start[0], base[0] + end[0]),
+                quads: (base[1] + start[1], base[1] + end[1]),
+                runs: (base[2] + start[2], base[2] + end[2]),
+            });
+        }
         for (name, rect, alpha) in canvas.icons {
             let key = crate::shell::icons::key(&name, scale);
             if !self.wgpu_state.has_tray_icon(&key) {
