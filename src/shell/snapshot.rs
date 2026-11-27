@@ -479,6 +479,23 @@ fn design_fixture_at(out_dir: &Path, scale: u32) -> Result<(), String> {
     state.fixture_expand_password();
     awake(&mut state, &mut event_loop, Duration::from_millis(2000), |_, _| {});
     shot(&mut state, "wifi");
+
+    if scale == 1 {
+        for (corner, name) in [(Corner::TopLeft, "top-left"), (Corner::TopRight, "top-right"), (Corner::BottomLeft, "bottom-left")] {
+            state.preview_orb_corner(corner);
+            state.card_escape();
+            state.card_escape();
+            awake(&mut state, &mut event_loop, Duration::from_millis(1500), |_, _| {});
+            state.open_card_for_fixture();
+            awake(&mut state, &mut event_loop, Duration::from_millis(1500), |_, _| {});
+            shot(&mut state, &format!("corner-{name}-main"));
+            state.fixture_push_wifi();
+            awake(&mut state, &mut event_loop, Duration::from_millis(1500), |_, _| {});
+            state.fixture_expand_password();
+            awake(&mut state, &mut event_loop, Duration::from_millis(2000), |_, _| {});
+            shot(&mut state, &format!("corner-{name}-wifi"));
+        }
+    }
     Ok(())
 }
 

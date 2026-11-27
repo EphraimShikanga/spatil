@@ -181,19 +181,11 @@ impl SpatilState {
         self.hit(c, "tile.bluetooth.chip.hit", Target::BluetoothChip, ring_box);
         self.hit(c, "tile.bluetooth.text.hit", Target::BluetoothText, [x + 48.0, y, 122.0, 58.0]);
 
-        // Battery: a reading; the whole tile is not built yet.
+        // Battery: a reading; the whole tile is not built yet. No battery, no tile.
         let (x, y) = at(0.0, 1.0);
-        let hover = self.hovering(&Target::Battery);
-        c.plate("tile.battery.plate", [x, y, 170.0, 58.0], 14.0, widgets::fill("#1D2128", hover));
-        let ring_box = [x + 10.0, y + 10.0, 38.0, 38.0];
-        let (level, detail) = data.battery.as_ref().map_or((0.0, String::new()), |b| (b.percent as f32 / 100.0, battery_detail(b)));
-        let arc = if level <= 0.10 { hex("#F5A524") } else { hex("#F2F4F8") };
-        widgets::ring(c, "tile.battery.ring", ring_box, level, arc);
-        widgets::chip(c, "tile.battery.chip", ring_box, hex("#2B3037"));
-        c.icon("tile.battery.icon", "battery", x + 21.0, y + 21.0);
-        self.tile_text(c, "battery", x, y, "Battery", &detail, 78.0);
-        c.icon("tile.battery.chevron", "chevron", x + 146.0, y + 22.0);
-        self.card.hits.push(Target::Battery, [x, y, 170.0, 58.0]);
+        if let Some(battery) = data.battery.as_ref() {
+            self.draw_battery_tile(c, x, y, battery);
+        }
 
         // Focus: the whole tile toggles the orb's hollow ring.
         let (x, y) = at(1.0, 1.0);
@@ -205,6 +197,20 @@ impl SpatilState {
         c.icon("tile.focus.icon", "focus", x + 21.0, y + 21.0);
         self.tile_text(c, "focus", x, y, "Focus", if focus { "On" } else { "Off" }, 102.0);
         self.card.hits.push(Target::Focus, [x, y, 170.0, 58.0]);
+    }
+
+    fn draw_battery_tile(&mut self, c: &mut Canvas, x: f32, y: f32, battery: &crate::shell::control::Battery) {
+        let hover = self.hovering(&Target::Battery);
+        c.plate("tile.battery.plate", [x, y, 170.0, 58.0], 14.0, widgets::fill("#1D2128", hover));
+        let ring_box = [x + 10.0, y + 10.0, 38.0, 38.0];
+        let (level, detail) = (battery.percent as f32 / 100.0, battery_detail(battery));
+        let arc = if level <= 0.10 { hex("#F5A524") } else { hex("#F2F4F8") };
+        widgets::ring(c, "tile.battery.ring", ring_box, level, arc);
+        widgets::chip(c, "tile.battery.chip", ring_box, hex("#2B3037"));
+        c.icon("tile.battery.icon", "battery", x + 21.0, y + 21.0);
+        self.tile_text(c, "battery", x, y, "Battery", &detail, 78.0);
+        c.icon("tile.battery.chevron", "chevron", x + 146.0, y + 22.0);
+        self.card.hits.push(Target::Battery, [x, y, 170.0, 58.0]);
     }
 
     fn draw_toggles(&mut self, c: &mut Canvas, x0: f32, top: f32) {
@@ -267,7 +273,8 @@ impl SpatilState {
         let buttons_x = if left { x0 + 80.0 } else { x0 + 222.0 };
         let block_x = match (left, actions) {
             (false, _) => x0 + 16.0,
-            (true, true) => x0 + 158.0,
+            // The user asked for the buttons-to-orb 12px on the time's side too.
+            (true, true) => x0 + 170.0,
             (true, false) => x0 + 80.0,
         };
         // A drawn-out crown strip lies over the time for as long as it is hovered.

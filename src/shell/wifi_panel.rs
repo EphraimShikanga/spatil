@@ -112,7 +112,9 @@ impl SpatilState {
             list.1 -= overflow;
         }
         if !bottom {
-            sections.reverse();
+            // Stacked from the orb, but the PanelHead stays beside the Foot (asked by the user).
+            let foot = sections.pop();
+            sections.splice(0..0, foot);
         }
         let x0 = card[0];
         let mut y = card[1] + PAD;
