@@ -24,9 +24,9 @@ const TILE_RADIUS: f32 = 14.0;
 const CHIP: f32 = 30.0;
 /// Space between an icon chip and the level ring around it.
 const RING_GAP: f32 = 4.0;
-const TILE_ICON: f32 = crate::shell::icons::TILE_SIZE;
+const TILE_ICON: f32 = 16.0;
 const DEST_H: f32 = 62.0;
-const DEST_ICON: f32 = crate::shell::icons::DEST_SIZE;
+const DEST_ICON: f32 = 19.0;
 const TRAY_ICON: f32 = 20.0;
 const TRAY_PITCH: f32 = 32.0;
 const TRAY_LABEL_H: f32 = 16.0;
@@ -69,10 +69,10 @@ impl Destination {
     fn icon(self) -> &'static str {
         use crate::shell::icons;
         match self {
-            Self::Alerts => icons::ALERTS,
-            Self::Calendar => icons::CALENDAR,
-            Self::Windows => icons::WINDOWS,
-            Self::Map => icons::MAP,
+            Self::Alerts => icons::markup("alerts").unwrap_or_default(),
+            Self::Calendar => icons::markup("calendar").unwrap_or_default(),
+            Self::Windows => icons::markup("windows").unwrap_or_default(),
+            Self::Map => icons::markup("map").unwrap_or_default(),
         }
     }
 
@@ -495,10 +495,10 @@ impl SpatilState {
 fn tile_icon(id: &ModuleId) -> &'static str {
     use crate::shell::icons;
     match id {
-        ModuleId::Network => icons::WIFI,
-        ModuleId::Bluetooth => icons::BLUETOOTH,
-        ModuleId::Audio => icons::SOUND,
-        ModuleId::Battery | ModuleId::Tray(_) => icons::BATTERY,
+        ModuleId::Network => icons::markup("wifi").unwrap_or_default(),
+        ModuleId::Bluetooth => icons::markup("bluetooth").unwrap_or_default(),
+        ModuleId::Audio => icons::markup("volume").unwrap_or_default(),
+        ModuleId::Battery | ModuleId::Tray(_) => icons::markup("battery").unwrap_or_default(),
     }
 }
 

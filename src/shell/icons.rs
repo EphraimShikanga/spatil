@@ -1,22 +1,59 @@
-//! The design's own icons (`dev/familiar-design/source/Main.dc.html`), rasterised with resvg.
+//! The design's own icons (`spatil/assets/icons/familiar/`), rasterised with resvg per HUD scale.
 
 use crate::shell::tray::TrayPixmap;
 
-/// Destinations: 19px, stroke `#F2F4F8` 1.8.
-pub const ALERTS: &str = r##"<svg xmlns="http://www.w3.org/2000/svg" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="#F2F4F8" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15L6 16z"/><path d="M10 20a2 2 0 0 0 4 0"/></svg>"##;
-pub const CALENDAR: &str = r##"<svg xmlns="http://www.w3.org/2000/svg" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="#F2F4F8" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="5" width="17" height="15" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg>"##;
-pub const WINDOWS: &str = r##"<svg xmlns="http://www.w3.org/2000/svg" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="#F2F4F8" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="7" height="7" rx="1.5"/><rect x="13" y="4" width="7" height="7" rx="1.5"/><rect x="4" y="13" width="7" height="7" rx="1.5"/><rect x="13" y="13" width="7" height="7" rx="1.5"/></svg>"##;
-pub const MAP: &str = r##"<svg xmlns="http://www.w3.org/2000/svg" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="#F2F4F8" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7.5L9 5l6 2.5L21 5v11.5L15 19l-6-2.5L3 19V7.5z"/><path d="M9 5v11.5M15 7.5V19"/></svg>"##;
+/// (name, markup, spec screen, spec node): each file is that node's `<svg>`, verbatim but for
+/// an added `xmlns` and dropped aria attributes.
+const ICONS: &[(&str, &str, &str, usize)] = &[
+    ("tray-cloud", include_str!("../../assets/icons/familiar/tray-cloud.svg"), "Main", 7),
+    ("tray-chat", include_str!("../../assets/icons/familiar/tray-chat.svg"), "Main", 9),
+    ("tray-shield", include_str!("../../assets/icons/familiar/tray-shield.svg"), "Main", 11),
+    ("alerts", include_str!("../../assets/icons/familiar/alerts.svg"), "Main", 14),
+    ("calendar", include_str!("../../assets/icons/familiar/calendar.svg"), "Main", 17),
+    ("windows", include_str!("../../assets/icons/familiar/windows.svg"), "Main", 20),
+    ("map", include_str!("../../assets/icons/familiar/map.svg"), "Main", 23),
+    ("wifi", include_str!("../../assets/icons/familiar/wifi.svg"), "Main", 30),
+    ("chevron", include_str!("../../assets/icons/familiar/chevron.svg"), "Main", 35),
+    ("bluetooth", include_str!("../../assets/icons/familiar/bluetooth.svg"), "Main", 39),
+    ("battery", include_str!("../../assets/icons/familiar/battery.svg"), "Main", 49),
+    ("focus", include_str!("../../assets/icons/familiar/focus.svg"), "Main", 57),
+    ("night-light", include_str!("../../assets/icons/familiar/night-light.svg"), "Main", 64),
+    ("keep-awake", include_str!("../../assets/icons/familiar/keep-awake.svg"), "Main", 68),
+    ("capture", include_str!("../../assets/icons/familiar/capture.svg"), "Main", 76),
+    ("volume", include_str!("../../assets/icons/familiar/volume.svg"), "Main", 80),
+    ("chevron-small", include_str!("../../assets/icons/familiar/chevron-small.svg"), "Main", 85),
+    ("brightness", include_str!("../../assets/icons/familiar/brightness.svg"), "Main", 87),
+    ("settings", include_str!("../../assets/icons/familiar/settings.svg"), "Main", 98),
+    ("power", include_str!("../../assets/icons/familiar/power.svg"), "Main", 100),
+    ("back", include_str!("../../assets/icons/familiar/back.svg"), "Wifi", 7),
+    ("wifi-current", include_str!("../../assets/icons/familiar/wifi-current.svg"), "Wifi", 13),
+    ("signal-strong", include_str!("../../assets/icons/familiar/signal-strong.svg"), "Wifi", 24),
+    ("lock", include_str!("../../assets/icons/familiar/lock.svg"), "Wifi", 26),
+    ("signal-good", include_str!("../../assets/icons/familiar/signal-good.svg"), "Wifi", 29),
+    ("signal-fair", include_str!("../../assets/icons/familiar/signal-fair.svg"), "Wifi", 39),
+    ("signal-weak", include_str!("../../assets/icons/familiar/signal-weak.svg"), "Wifi", 43),
+];
 
-/// Tile chips: 16px, stroke `#F2F4F8`.
-pub const WIFI: &str = r##"<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#F2F4F8" stroke-width="2.2" stroke-linecap="round"><path d="M2 8.5a15 15 0 0 1 20 0M5 12a10 10 0 0 1 14 0M8.5 15.5a5 5 0 0 1 7 0"/><circle cx="12" cy="19" r="1" fill="#F2F4F8"/></svg>"##;
-pub const BLUETOOTH: &str = r##"<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#F2F4F8" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 7l10 10-5 4V3l5 4L7 17"/></svg>"##;
-pub const BATTERY: &str = r##"<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#F2F4F8" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="7" width="16" height="10" rx="2"/><path d="M21 11v2"/></svg>"##;
-/// The volume row's speaker, drawn in a tile chip the way the other tiles are.
-pub const SOUND: &str = r##"<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#F2F4F8" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5L6 9H3v6h3l5 4V5z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/></svg>"##;
+/// The World toggle's glyph, the design's CSS 3D plane projected (`tests/familiar_world_grid_svg.py`).
+const WORLD_GRID: &str = include_str!("../../assets/icons/familiar/world-grid.svg");
 
-pub const DEST_SIZE: f32 = 19.0;
-pub const TILE_SIZE: f32 = 16.0;
+pub fn markup(name: &str) -> Option<&'static str> {
+    if name == "world-grid" {
+        return Some(WORLD_GRID);
+    }
+    ICONS.iter().find(|(n, ..)| *n == name).map(|(_, svg, ..)| *svg)
+}
+
+/// The icon's logical size, as its markup declares.
+pub fn size(name: &str) -> Option<(f32, f32)> {
+    let tree = resvg::usvg::Tree::from_str(markup(name)?, &resvg::usvg::Options::default()).ok()?;
+    Some((tree.size().width(), tree.size().height()))
+}
+
+/// The key an icon is uploaded under for a HUD scale.
+pub fn key(name: &str, scale: f32) -> String {
+    format!("dest:icon:{name}@{scale}")
+}
 
 /// Rasterises at `scale` times the icon's own size, into the BGRA the HUD quads take.
 pub fn rasterize(svg: &str, scale: f32) -> Option<TrayPixmap> {
@@ -38,15 +75,42 @@ pub fn rasterize(svg: &str, scale: f32) -> Option<TrayPixmap> {
 mod tests {
     use super::*;
 
+    fn as_asset(spec_svg: &str) -> String {
+        let mut s = spec_svg.to_string();
+        for attr in [r#" aria-hidden="true""#, r#" role="img""#] {
+            s = s.replace(attr, "");
+        }
+        while let Some(start) = s.find(" aria-label=\"") {
+            let end = s[start + 13..].find('"').map_or(s.len(), |e| start + 14 + e);
+            s.replace_range(start..end, "");
+        }
+        s.replacen("<svg ", r#"<svg xmlns="http://www.w3.org/2000/svg" "#, 1)
+    }
+
     #[test]
-    fn every_design_icon_rasterises_at_its_own_size() {
-        for (svg, size) in [
-            (ALERTS, 19), (CALENDAR, 19), (WINDOWS, 19), (MAP, 19),
-            (WIFI, 16), (BLUETOOTH, 16), (BATTERY, 16), (SOUND, 16),
-        ] {
-            let icon = rasterize(svg, 1.0).expect("parses");
-            assert_eq!((icon.width, icon.height), (size, size));
-            assert!(icon.bgra.chunks(4).any(|px| px[3] > 0), "draws something");
+    fn every_icon_file_is_still_its_spec_markup() {
+        let screens = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../dev/familiar-design/screens");
+        if !screens.exists() {
+            eprintln!("skipping: {} is not here", screens.display());
+            return;
+        }
+        for (name, svg, screen, node) in ICONS {
+            let spec: serde_json::Value =
+                serde_json::from_str(&std::fs::read_to_string(screens.join(format!("{screen}.spec.json"))).unwrap()).unwrap();
+            let want = spec["nodes"][*node]["svg"].as_str().unwrap_or_else(|| panic!("{screen} #{node} has no svg"));
+            assert_eq!(svg.trim_end(), as_asset(want), "{name}.svg drifted from {screen}.spec.json #{node}");
+        }
+    }
+
+    #[test]
+    fn every_icon_rasterises_at_its_size_times_the_scale() {
+        for (name, svg, ..) in ICONS.iter().chain(std::iter::once(&("world-grid", WORLD_GRID, "", 0))) {
+            let (w, h) = size(name).expect("parses");
+            for scale in [1.0, 2.0] {
+                let icon = rasterize(svg, scale).expect("renders");
+                assert_eq!((icon.width, icon.height), ((w * scale).round() as u32, (h * scale).round() as u32), "{name}");
+                assert!(icon.bgra.chunks(4).any(|px| px[3] > 0), "{name} draws something");
+            }
         }
     }
 }

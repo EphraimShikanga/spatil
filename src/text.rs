@@ -460,6 +460,28 @@ mod tests {
     const SIZE: f32 = 13.0;
 
     #[test]
+    fn tracked_text_measures_like_chrome() {
+        ensure_fonts();
+        if !fonts_available() {
+            return;
+        }
+        let noto = "Noto Sans";
+        let cases = [
+            ("RUNNING IN BACKGROUND", 11.0, 500, 0.6, 159.48),
+            ("14:32", 28.0, 300, 0.5, 73.3),
+            ("Friday 27 November", 12.5, 400, 0.0, 118.56),
+            ("Keep awake", 11.0, 400, 0.0, 61.92),
+            ("72% · 4h 10m", 11.5, 400, 0.0, 72.36),
+        ];
+        for (text, size, weight, tracking, chrome) in cases {
+            let w = measure_tracked(text, noto, size, weight, tracking);
+            assert!((w - chrome).abs() < 0.6, "{text:?}: {w:.2} vs Chrome {chrome}");
+        }
+        let (h, base) = css_box(noto, 13.0, 400);
+        assert_eq!((h, base), (18.0, 14.0), "Chrome's 13px text box");
+    }
+
+    #[test]
     fn a_missing_weight_falls_back_the_way_css_does() {
         let noto = [100, 300, 400, 500, 700, 900];
         assert_eq!(nearest_weight(&noto, 600), 700, "semibold without a semibold face is bold");

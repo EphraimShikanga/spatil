@@ -2,6 +2,7 @@ pub mod agent;
 pub mod audio;
 pub mod banner;
 pub mod bluetooth;
+pub mod canvas;
 pub mod card;
 pub mod control;
 pub mod crown;
