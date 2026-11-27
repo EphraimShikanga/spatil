@@ -1,0 +1,146 @@
+//! What the control centre reads from and asks of the system: live data and actions.
+
+use crate::scene::mode::SceneMode;
+use crate::shell::card::Slider;
+use crate::shell::control::{ControlData, TrayEntry};
+use crate::shell::module::ModuleId;
+use crate::shell::nm::NetRequest;
+use crate::state::SpatilState;
+
+impl SpatilState {
+    pub fn world_label(&self) -> &'static str {
+        match self.config.scene_graph.scene_mode() {
+            SceneMode::Strata => "Strata",
+            SceneMode::Aether => "Aether",
+        }
+    }
+
+    pub fn live_control_data(&self) -> ControlData {
+        let tray = self
+            .shell_modules()
+            .into_iter()
+            .filter(|m| matches!(m.id, ModuleId::Tray(_)) && m.drawable())
+            .map(|m| TrayEntry { key: m.id.key(), module: Some(m.id.clone()) })
+            .collect();
+        let net = &self.net;
+        ControlData {
+            wifi_available: net.wifi_available,
+            wifi_on: net.wifi_on,
+            current: net.current.clone(),
+            networks: net.networks.clone(),
+            bluetooth_on: self.bluetooth_status.as_ref().is_some_and(|b| b.powered),
+            bluetooth_device: self.bluetooth_status.as_ref().and_then(|b| b.connected.first().cloned()),
+            battery: self.battery_status.clone(),
+            volume: self.audio_status.as_ref().map_or(0.0, |a| a.volume),
+            output: self.audio_output.clone().unwrap_or_else(|| "Output".to_string()),
+            brightness: self.backlight.as_ref().map(|b| b.level()),
+            tray,
+            date: crate::shell::card::date_line(),
+        }
+    }
+
+    pub fn network_request(&mut self, request: NetRequest) {
+        match &self.net_requests {
+            Some(tx) => {
+                let _ = tx.send(request);
+            }
+            None => tracing::debug!("no NetworkManager connection for {request:?}"),
+        }
+    }
+
+    pub fn set_wireless_enabled(&mut self, on: bool) {
+        if let Some(fixture) = self.fixture.as_mut() {
+            fixture.wifi_on = on;
+            return;
+        }
+        self.net.wifi_on = on;
+        self.network_request(NetRequest::SetWireless(on));
+    }
+
+    pub fn set_bluetooth_powered(&mut self, on: bool) {
+        if let Some(fixture) = self.fixture.as_mut() {
+            fixture.bluetooth_on = on;
+            return;
+        }
+        if let Some(status) = self.bluetooth_status.as_mut() {
+            status.powered = on;
+        }
+        crate::shell::bluetooth::set_powered(on);
+    }
+
+    pub fn set_slider(&mut self, slider: Slider, value: f32) {
+        let value = value.clamp(0.0, 1.0);
+        if let Some(fixture) = self.fixture.as_mut() {
+            match slider {
+                Slider::Volume => fixture.volume = value,
+                Slider::Brightness => fixture.brightness = Some(value),
+            }
+            return;
+        }
+        match slider {
+            Slider::Volume => {
+                if let Some(audio) = self.audio_status.as_mut() {
+                    audio.volume = value;
+                }
+                crate::shell::audio::set_volume(value);
+            }
+            Slider::Brightness => {
+                if let Some(backlight) = self.backlight.as_mut() {
+                    backlight.set(value);
+                }
+            }
+        }
+    }
+}
+
+/// The first backlight in `/sys/class/backlight`, set through logind so no root is needed.
+#[derive(Debug, Clone)]
+pub struct Backlight {
+    pub name: String,
+    pub max: u32,
+    pub current: u32,
+}
+
+impl Backlight {
+    pub fn probe() -> Option<Self> {
+        let dir = std::fs::read_dir("/sys/class/backlight").ok()?;
+        let mut names: Vec<_> = dir.filter_map(|e| e.ok()).map(|e| e.file_name().to_string_lossy().to_string()).collect();
+        names.sort();
+        let name = names.into_iter().next()?;
+        let read = |file: &str| -> Option<u32> {
+            std::fs::read_to_string(format!("/sys/class/backlight/{name}/{file}")).ok()?.trim().parse().ok()
+        };
+        let max = read("max_brightness").filter(|m| *m > 0)?;
+        let current = read("brightness").unwrap_or(max);
+        Some(Self { name, max, current })
+    }
+
+    pub fn level(&self) -> f32 {
+        self.current as f32 / self.max as f32
+    }
+
+    pub fn set(&mut self, value: f32) {
+        self.current = (value.clamp(0.0, 1.0) * self.max as f32).round() as u32;
+        let (name, current) = (self.name.clone(), self.current);
+        let spawned = std::thread::Builder::new().name("spatil-backlight".into()).spawn(move || {
+            pollster::block_on(async move {
+                let Ok(connection) = zbus::Connection::system().await else { return };
+                let reply = connection
+                    .call_method(
+                        Some("org.freedesktop.login1"),
+                        "/org/freedesktop/login1/session/auto",
+                        Some("org.freedesktop.login1.Session"),
+                        "SetBrightness",
+                        &("backlight", name.as_str(), current),
+                    )
+                    .await;
+                if let Err(err) = reply {
+                    tracing::warn!("logind SetBrightness failed: {err}");
+                }
+            });
+        });
+        if let Err(err) = spawned {
+            tracing::warn!("could not start the backlight thread: {err}");
+        }
+    }
+}

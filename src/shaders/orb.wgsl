@@ -47,6 +47,14 @@ struct OrbUniform {
     face_hover: vec4<f32>,
     face_ambient: vec4<f32>,
     hand_ambient: vec4<f32>,
+    // The card surface's fill and its 1px top highlight (`#171B22`, `#25292F`).
+    card_fill: vec4<f32>,
+    card_highlight: vec4<f32>,
+    // The receded parent: rect px; alpha, radius px, shadow alpha, 0; fill; highlight.
+    band: vec4<f32>,
+    band_style: vec4<f32>,
+    band_fill: vec4<f32>,
+    band_highlight: vec4<f32>,
 };
 
 @group(0) @binding(0)
@@ -235,6 +243,10 @@ fn vs_main(@builtin(vertex_index) vertex_index: u32) -> VertexOutput {
     let card_hi = orb.card.xy + orb.card.zw + vec2<f32>(reach);
     var lo = min(orb_lo, card_lo);
     var hi = max(orb_hi, card_hi);
+    if (orb.band_style.x > 0.001) {
+        lo = min(lo, orb.band.xy - vec2<f32>(50.0 * orb.screen.z));
+        hi = max(hi, orb.band.xy + orb.band.zw + vec2<f32>(50.0 * orb.screen.z));
+    }
     if (orb.strip_style.x > 0.001 && orb.strip.z > 0.5) {
         lo = min(lo, orb.strip.xy - vec2<f32>(48.0 * orb.screen.z));
         hi = max(hi, orb.strip.xy + orb.strip.zw + vec2<f32>(48.0 * orb.screen.z));
@@ -266,7 +278,6 @@ fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
 
     // Screen-space normal of the surface edge, for the top-lit rim.
     let grad = vec2<f32>(dpdx(surface_sd), dpdy(surface_sd));
-    let edge_up = smoothstep(0.2, -0.9, grad.y / max(length(grad), 1e-4));
     let aa_px = max(length(grad), 0.5) * 0.75;
 
     // Orb-local space: body edge at 1, +Y up, angles clockwise from twelve.
@@ -280,6 +291,22 @@ fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
 
     var color = vec4<f32>(0.0);
 
+    // The parent panel receded behind the card: `0 10px 30px` shadow at 50%, blur(0.6px) edge.
+    if (orb.band_style.x > 0.001) {
+        let k = orb.screen.z;
+        let a = orb.band_style.x;
+        let radius = orb.band_style.y;
+        let drop = box_sd(in.pixel - vec2<f32>(0.0, 10.0 * k), orb.band, radius);
+        let s = 1.0 - smoothstep(-30.0 * k, 30.0 * k, drop);
+        color = over(color, vec4<f32>(vec3<f32>(0.0), s * orb.band_style.z * a));
+        let soft = max(1.2 * k, aa_px);
+        let shape = box_sd(in.pixel, orb.band, radius);
+        let cover = 1.0 - smoothstep(-soft, soft, shape);
+        let below = 1.0 - smoothstep(-soft, soft, box_sd(in.pixel - vec2<f32>(0.0, k), orb.band, radius));
+        let rgb = mix(orb.band_fill.rgb, orb.band_highlight.rgb, clamp(cover - below, 0.0, 1.0));
+        color = over(color, vec4<f32>(rgb, cover * a));
+    }
+
     // `box-shadow: 0 <offset> <blur> rgba(0,0,0,a)`: a Gaussian of sigma blur/2 about the edge.
     if (orb.surface.y > 0.001) {
         let shadow_sd = rounded_box(
@@ -289,15 +316,25 @@ fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
         );
         let sigma = max(orb.surface.w * 0.5, 1.0);
         let s = 1.0 - smoothstep(-2.0 * sigma, 2.0 * sigma, shadow_sd);
-        color = vec4<f32>(0.0, 0.0, 0.0, s * orb.surface.y * orb.body_color.a);
+        color = over(color, vec4<f32>(0.0, 0.0, 0.0, s * orb.surface.y * orb.body_color.a));
     }
 
     let surface = fill(surface_sd, aa_px) * orb.surface.x;
     if (surface > 0.0) {
-        let card_rgb = body * 1.3;
-        color = over(color, vec4<f32>(card_rgb, surface * orb.body_color.a));
-        let rim = surface * smoothstep(-2.0 * aa_px, 0.0, surface_sd);
-        color = over(color, vec4<f32>(mix(vec3<f32>(0.0), vec3<f32>(1.0), edge_up), rim * mix(0.35, 0.12, edge_up)));
+        // `inset 0 1px 0 rgba(255,255,255,.06)`: the 1px the surface covers that it would not
+        // if it sat a pixel lower.
+        let lowered = in.pixel - vec2<f32>(0.0, orb.screen.z);
+        let below = fill(
+            smooth_min(
+                length(lowered - centre) - radius_px,
+                rounded_box(lowered - (orb.card.xy + card_half), card_half, orb.shape.x),
+                orb.shape.y,
+            ),
+            aa_px,
+        );
+        let top = clamp(fill(surface_sd, aa_px) - below, 0.0, 1.0);
+        let rgb = mix(orb.card_fill.rgb, orb.card_highlight.rgb, top);
+        color = over(color, vec4<f32>(rgb, surface * orb.body_color.a));
     }
 
     if (orb.strip_style.x > 0.001 && orb.strip.z > 0.5) {

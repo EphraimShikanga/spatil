@@ -67,15 +67,50 @@ fn read_status() -> Option<AudioStatus> {
     parse_wpctl(&text)
 }
 
+/// The default sink's human name (`node.description`), e.g. "Speakers".
+fn read_output() -> Option<String> {
+    // Spatil ignores SIGCHLD, so `output()`'s wait fails; read to EOF instead, as `read_status` does.
+    let mut child = Command::new("wpctl")
+        .args(["inspect", "@DEFAULT_AUDIO_SINK@"])
+        .stdout(Stdio::piped())
+        .stderr(Stdio::null())
+        .spawn()
+        .ok()?;
+    let mut text = String::new();
+    child.stdout.take()?.read_to_string(&mut text).ok()?;
+    let _ = child.try_wait();
+    parse_description(&text)
+}
+
+pub fn parse_description(inspect: &str) -> Option<String> {
+    let pick = |key: &str| {
+        inspect.lines().find_map(|line| {
+            let line = line.trim().trim_start_matches('*').trim();
+            let rest = line.strip_prefix(key)?.trim_start().strip_prefix('=')?;
+            Some(crate::text::sanitize(rest.trim().trim_matches('"')))
+        })
+    };
+    pick("node.nick").or_else(|| pick("node.description")).filter(|s| !s.is_empty())
+}
+
+pub fn set_volume(value: f32) {
+    let arg = format!("{:.2}", value.clamp(0.0, 1.0));
+    if let Err(err) = Command::new("wpctl").args(["set-volume", "@DEFAULT_AUDIO_SINK@", &arg]).spawn() {
+        tracing::warn!("wpctl set-volume failed: {err}");
+    }
+}
+
 pub fn init_audio(loop_handle: &LoopHandle<'static, SpatilState>) {
     if !on_path("wpctl") {
         tracing::info!("wpctl not found; the audio module is unavailable");
         return;
     }
-    let (tx, rx) = channel::<ModuleState>();
+    let (tx, rx) = channel::<(ModuleState, (AudioStatus, Option<String>))>();
     let inserted = loop_handle.insert_source(rx, |event, _, state: &mut SpatilState| {
-        if let Event::Msg(module) = event {
+        if let Event::Msg((module, status)) = event {
             state.audio = Some(module);
+            state.audio_output = status.1.clone();
+            state.audio_status = Some(status.0);
         }
     });
     if let Err(err) = inserted {
@@ -90,8 +125,8 @@ pub fn init_audio(loop_handle: &LoopHandle<'static, SpatilState>) {
     }
 }
 
-fn run(tx: Sender<ModuleState>) {
-    let mut last: Option<AudioStatus> = None;
+fn run(tx: Sender<(ModuleState, (AudioStatus, Option<String>))>) {
+    let mut last: Option<(AudioStatus, Option<String>)> = None;
     publish(&tx, &mut last);
 
     if !on_path("pactl") {
@@ -118,11 +153,12 @@ fn run(tx: Sender<ModuleState>) {
     let _ = child.wait();
 }
 
-fn publish(tx: &Sender<ModuleState>, last: &mut Option<AudioStatus>) {
+fn publish(tx: &Sender<(ModuleState, (AudioStatus, Option<String>))>, last: &mut Option<(AudioStatus, Option<String>)>) {
     let Some(status) = read_status() else {
         return;
     };
-    if *last == Some(status) {
+    let output = read_output();
+    if last.as_ref() == Some(&(status, output.clone())) {
         return;
     }
     tracing::debug!("audio: {}", status.summary());
@@ -135,8 +171,8 @@ fn publish(tx: &Sender<ModuleState>, last: &mut Option<AudioStatus>) {
     module.tooltip = status.summary();
     module.title = "Sound".to_string();
     module.detail = status.detail();
-    let _ = tx.send(module);
-    *last = Some(status);
+    let _ = tx.send((module, (status, output.clone())));
+    *last = Some((status, output));
 }
 
 #[cfg(test)]
@@ -186,5 +222,15 @@ mod tests {
                 return;
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod output_tests {
+    #[test]
+    fn the_output_is_named_by_its_nick() {
+        let inspect = "    device.profile.description = \"Speaker\"\n  * node.description = \"500 Series HD Audio Speaker\"\n  * node.nick = \"Speaker\"\n";
+        assert_eq!(super::parse_description(inspect).as_deref(), Some("Speaker"));
+        assert_eq!(super::parse_description("  * node.description = \"USB DAC\"\n").as_deref(), Some("USB DAC"));
     }
 }

@@ -100,7 +100,7 @@ impl SpatilState {
             Some(Handled::TalkKeyUp) => self.talk_key_up(),
             Some(Handled::Input(sym)) => self.hud_input_keysym(sym),
             Some(Handled::Menu(sym)) => self.menu_key(sym),
-            Some(Handled::CloseCard) => self.close_orb(),
+            Some(Handled::CloseCard) => self.card_escape(),
             None => {}
         }
     }

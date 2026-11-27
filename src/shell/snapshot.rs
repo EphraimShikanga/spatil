@@ -477,20 +477,36 @@ fn design_fixture_at(out_dir: &Path, scale: u32) -> Result<(), String> {
     shot(&mut state, "push-mid");
     awake(&mut state, &mut event_loop, Duration::from_millis(1200), |_, _| {});
     state.fixture_expand_password();
-    awake(&mut state, &mut event_loop, Duration::from_millis(600), |_, _| {});
+    awake(&mut state, &mut event_loop, Duration::from_millis(2000), |_, _| {});
     shot(&mut state, "wifi");
     Ok(())
 }
 
 impl SpatilState {
     /// Toggle states and stand-in tray pixmaps the design's sample data implies.
-    fn prepare_fixture(&mut self) {}
+    fn prepare_fixture(&mut self) {
+        self.card.keep_awake = true;
+        self.agent.focus = false;
+        let scale = self.wgpu_state.hud_scale;
+        for (key, name) in [("dest:fixture:cloud", "tray-cloud"), ("dest:fixture:chat", "tray-chat"), ("dest:fixture:shield", "tray-shield")] {
+            let icon = crate::shell::icons::markup(name).and_then(|svg| crate::shell::icons::rasterize(svg, scale));
+            if let Some(icon) = icon {
+                self.wgpu_state.upload_tray_icon(key.to_string(), icon.width, icon.height, &icon.bgra);
+            }
+        }
+    }
 
     fn open_card_for_fixture(&mut self) {
         self.open_orb();
     }
 
-    fn fixture_push_wifi(&mut self) {}
+    fn fixture_push_wifi(&mut self) {
+        self.card_push(crate::shell::card::Panel::Wifi);
+    }
 
-    fn fixture_expand_password(&mut self) {}
+    /// HomeNet-5G open for a password, eight characters typed (the design's "hunter22").
+    fn fixture_expand_password(&mut self) {
+        self.card_activate(crate::shell::card::Target::Network("HomeNet-5G".to_string()));
+        self.hud_input_text("hunter22");
+    }
 }

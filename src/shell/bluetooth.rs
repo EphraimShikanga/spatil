@@ -113,11 +113,36 @@ async fn read_status(connection: &Connection) -> BluetoothStatus {
     status
 }
 
+/// Powers the first BlueZ adapter on or off.
+pub fn set_powered(on: bool) {
+    let spawned = std::thread::Builder::new().name("spatil-bluetooth-power".into()).spawn(move || {
+        pollster::block_on(async move {
+            let Ok(connection) = Connection::system().await else { return };
+            let reply = connection
+                .call_method(
+                    Some("org.bluez"),
+                    "/org/bluez/hci0",
+                    Some("org.freedesktop.DBus.Properties"),
+                    "Set",
+                    &("org.bluez.Adapter1", "Powered", zbus::zvariant::Value::from(on)),
+                )
+                .await;
+            if let Err(err) = reply {
+                tracing::warn!("bluetooth: setting Powered={on} failed: {err}");
+            }
+        });
+    });
+    if let Err(err) = spawned {
+        tracing::warn!("could not start the bluetooth power thread: {err}");
+    }
+}
+
 pub fn init_bluetooth(loop_handle: &LoopHandle<'static, SpatilState>) {
-    let (tx, rx) = channel::<ModuleState>();
+    let (tx, rx) = channel::<(ModuleState, BluetoothStatus)>();
     let inserted = loop_handle.insert_source(rx, |event, _, state: &mut SpatilState| {
-        if let Event::Msg(module) = event {
+        if let Event::Msg((module, status)) = event {
             state.bluetooth = Some(module);
+            state.bluetooth_status = Some(status);
         }
     });
     if let Err(err) = inserted {
@@ -132,7 +157,7 @@ pub fn init_bluetooth(loop_handle: &LoopHandle<'static, SpatilState>) {
     }
 }
 
-fn run(tx: Sender<ModuleState>) {
+fn run(tx: Sender<(ModuleState, BluetoothStatus)>) {
     pollster::block_on(async move {
         let Ok(connection) = Connection::system().await else {
             tracing::info!("no system bus; the bluetooth module is unavailable");
@@ -159,7 +184,7 @@ fn run(tx: Sender<ModuleState>) {
 
 async fn publish(
     connection: &Connection,
-    tx: &Sender<ModuleState>,
+    tx: &Sender<(ModuleState, BluetoothStatus)>,
     last: &mut Option<BluetoothStatus>,
 ) {
     let status = read_status(connection).await;
@@ -179,7 +204,7 @@ async fn publish(
     module.tooltip = status.summary();
     module.title = "Bluetooth".to_string();
     module.detail = status.detail();
-    let _ = tx.send(module);
+    let _ = tx.send((module, status.clone()));
     *last = Some(status);
 }
 

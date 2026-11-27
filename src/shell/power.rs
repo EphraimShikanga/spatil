@@ -21,6 +21,8 @@ pub struct BatteryStatus {
     pub charging: bool,
     pub full: bool,
     pub upower_icon: String,
+    /// Seconds to empty, or to full while charging; zero when UPower does not know.
+    pub seconds: i64,
 }
 
 impl BatteryStatus {
@@ -31,6 +33,15 @@ impl BatteryStatus {
             charging: false,
             full: false,
             upower_icon: String::new(),
+            seconds: 0,
+        }
+    }
+
+    /// What the control centre's Battery tile reads.
+    pub fn reading(&self) -> crate::shell::control::Battery {
+        crate::shell::control::Battery {
+            percent: self.percentage.round().clamp(0.0, 100.0) as u8,
+            seconds: (self.seconds > 0).then_some(self.seconds as u64),
         }
     }
 
@@ -98,6 +109,10 @@ trait Device {
     fn state(&self) -> zbus::Result<u32>;
     #[zbus(property)]
     fn icon_name(&self) -> zbus::Result<String>;
+    #[zbus(property)]
+    fn time_to_empty(&self) -> zbus::Result<i64>;
+    #[zbus(property)]
+    fn time_to_full(&self) -> zbus::Result<i64>;
 }
 
 async fn read_status(connection: &Connection) -> BatteryStatus {
@@ -109,7 +124,10 @@ async fn read_status(connection: &Connection) -> BatteryStatus {
         return BatteryStatus::absent();
     }
     let state = device.state().await.unwrap_or(0);
+    let charging = matches!(state, 1 | 5);
+    let seconds = if charging { device.time_to_full().await } else { device.time_to_empty().await }.unwrap_or(0);
     BatteryStatus {
+        seconds,
         present,
         percentage: device.percentage().await.unwrap_or(0.0),
         charging: matches!(state, 1 | 5),
@@ -119,10 +137,11 @@ async fn read_status(connection: &Connection) -> BatteryStatus {
 }
 
 pub fn init_power(loop_handle: &LoopHandle<'static, SpatilState>) {
-    let (tx, rx) = channel::<ModuleState>();
+    let (tx, rx) = channel::<(ModuleState, crate::shell::control::Battery)>();
     let inserted = loop_handle.insert_source(rx, |event, _, state: &mut SpatilState| {
-        if let Event::Msg(module) = event {
+        if let Event::Msg((module, status)) = event {
             state.battery = Some(module);
+            state.battery_status = Some(status);
         }
     });
     if let Err(err) = inserted {
@@ -137,7 +156,7 @@ pub fn init_power(loop_handle: &LoopHandle<'static, SpatilState>) {
     }
 }
 
-fn run(tx: Sender<ModuleState>) {
+fn run(tx: Sender<(ModuleState, crate::shell::control::Battery)>) {
     pollster::block_on(async move {
         let Ok(connection) = Connection::system().await else {
             tracing::info!("no system bus; the battery module is unavailable");
@@ -165,7 +184,7 @@ fn run(tx: Sender<ModuleState>) {
 
 async fn publish(
     connection: &Connection,
-    tx: &Sender<ModuleState>,
+    tx: &Sender<(ModuleState, crate::shell::control::Battery)>,
     last: &mut Option<BatteryStatus>,
 ) {
     let status = read_status(connection).await;
@@ -190,7 +209,7 @@ async fn publish(
     module.tooltip = status.summary();
     module.title = "Battery".to_string();
     module.detail = status.detail();
-    let _ = tx.send(module);
+    let _ = tx.send((module, status.reading()));
     *last = Some(status);
 }
 
@@ -205,6 +224,7 @@ mod tests {
             charging,
             full: false,
             upower_icon: String::new(),
+            seconds: 0,
         }
     }
 

@@ -19,8 +19,10 @@ pub struct Battery {
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct TrayEntry {
-    /// Key of the uploaded icon in `WgpuState::tray_icons`, and of the module behind it.
+    /// Key of the uploaded icon in `WgpuState::tray_icons`.
     pub key: String,
+    /// The tray item behind it, for click, right-click and scroll; none in the fixture.
+    pub module: Option<crate::shell::module::ModuleId>,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -64,9 +66,9 @@ pub fn design_fixture() -> ControlData {
         volume: 0.74,
         output: "Speakers".to_string(),
         brightness: Some(0.60),
-        tray: ["fixture:cloud", "fixture:chat", "fixture:shield"]
+        tray: ["dest:fixture:cloud", "dest:fixture:chat", "dest:fixture:shield"]
             .into_iter()
-            .map(|key| TrayEntry { key: key.to_string() })
+            .map(|key| TrayEntry { key: key.to_string(), module: None })
             .collect(),
         date: "Friday 27 November".to_string(),
     }

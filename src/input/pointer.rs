@@ -30,8 +30,9 @@ impl SpatilState {
         self.crown_hover(self.pointer_location);
         self.set_orb_hover(on_orb);
         self.card_hover(self.pointer_location);
-        // Tiles already say what they are; only tray icons need a tooltip.
-        self.set_hovered_module(hovered_module.filter(|id| matches!(id, ModuleId::Tray(_))));
+        // No hover tooltips on card items (PROMPT-stage2).
+        let in_card = self.card_contains(self.pointer_location);
+        self.set_hovered_module(hovered_module.filter(|id| matches!(id, ModuleId::Tray(_)) && !in_card));
         // NDC cursor for the Aether parallax camera (y up), in output pixel space.
         let (w, h) = (
             self.wgpu_state.width.max(1) as f64,
@@ -97,6 +98,9 @@ impl SpatilState {
             return;
         }
         if button_state == ButtonState::Released && self.orb_release() {
+            return;
+        }
+        if button_state == ButtonState::Released && self.card_release() {
             return;
         }
         if button_state == ButtonState::Released && self.end_drag() {
@@ -222,6 +226,11 @@ impl SpatilState {
         }
         if let Some(steps) = wheel_steps(&frame)
             && self.module_scroll(self.pointer_location, -steps.round() as i32)
+        {
+            return;
+        }
+        if let Some(steps) = wheel_steps(&frame)
+            && self.card_scroll(self.pointer_location, steps)
         {
             return;
         }

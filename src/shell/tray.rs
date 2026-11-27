@@ -318,7 +318,12 @@ impl SpatilState {
         }
 
         let warn = modules.iter().any(|m| m.urgent && !matches!(m.id, ModuleId::Tray(_)));
-        self.draw_card(&modules, open, warn);
+        if let Some(frame) = self.wgpu_state.orb_frame.as_mut() {
+            frame.warn = warn as u8 as f32;
+        }
+        self.module_slots.clear();
+        self.wgpu_state.tray_layout.clear();
+        self.draw_card(open);
         self.draw_banner();
         self.draw_crown();
     }

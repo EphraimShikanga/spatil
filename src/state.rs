@@ -155,6 +155,13 @@ pub struct SpatilState {
     pub battery: Option<ModuleState>,
     pub bluetooth: Option<ModuleState>,
     pub audio: Option<ModuleState>,
+    pub bluetooth_status: Option<crate::shell::bluetooth::BluetoothStatus>,
+    pub battery_status: Option<crate::shell::control::Battery>,
+    pub audio_status: Option<crate::shell::audio::AudioStatus>,
+    pub audio_output: Option<String>,
+    pub backlight: Option<crate::shell::services::Backlight>,
+    pub net: crate::shell::nm::NetState,
+    pub net_requests: Option<std::sync::mpsc::Sender<crate::shell::nm::NetRequest>>,
     pub cursor_hidden: bool,
     pub frame_stats: crate::frame_stats::FrameStats,
     centred: CentredWindows,
@@ -331,6 +338,13 @@ impl SpatilState {
             battery: None,
             bluetooth: None,
             audio: None,
+            bluetooth_status: None,
+            battery_status: None,
+            audio_status: None,
+            audio_output: None,
+            backlight: crate::shell::services::Backlight::probe(),
+            net: Default::default(),
+            net_requests: None,
             cursor_hidden: false,
             frame_stats: crate::frame_stats::FrameStats::new(env_flag("SPATIL_FRAME_STATS")),
             centred: CentredWindows::default(),
@@ -343,6 +357,7 @@ impl SpatilState {
         init_power(&state.loop_handle);
         init_bluetooth(&state.loop_handle);
         init_audio(&state.loop_handle);
+        state.net_requests = crate::shell::nm::init_nm(&state.loop_handle);
         let mpris = crate::shell::mpris::init_mpris(&state.loop_handle);
         state.attach_mpris(mpris);
         state

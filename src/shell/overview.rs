@@ -1,0 +1,371 @@
+//! The control centre's Overview panel, laid out from `Main.spec.json`.
+
+use crate::renderer::orb::Corner;
+use crate::shell::canvas::Canvas;
+use crate::shell::card::{Destination, Slider, Target, Toggle};
+use crate::shell::control::ControlData;
+use crate::shell::widgets::{self, Style, hex};
+use crate::state::SpatilState;
+
+const GAP: f32 = 14.0;
+const PAD_FAR: f32 = 16.0;
+const PAD_NEAR: f32 = 12.0;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Section {
+    Tray,
+    Destinations,
+    Tiles,
+    Toggles,
+    Sliders,
+    Foot,
+}
+
+/// Far edge to orb, with each section's height; the tray and brightness drop out when absent.
+pub fn sections(data: &ControlData) -> Vec<(Section, f32)> {
+    let mut out = Vec::new();
+    if !data.tray.is_empty() {
+        out.push((Section::Tray, 32.0));
+    }
+    out.push((Section::Destinations, 60.0));
+    out.push((Section::Tiles, 124.0));
+    out.push((Section::Toggles, 65.0));
+    // `padding: 2px 4px 0`, rows 34 tall, 4 apart.
+    out.push((Section::Sliders, if data.brightness.is_some() { 74.0 } else { 36.0 }));
+    out.push((Section::Foot, 56.0));
+    out
+}
+
+pub fn height(data: &ControlData) -> f32 {
+    let s = sections(data);
+    PAD_FAR + s.iter().map(|(_, h)| h).sum::<f32>() + GAP * (s.len() as f32 - 1.0) + PAD_NEAR
+}
+
+/// Each section's top: stacked from the far edge for bottom corners, from the orb for top ones.
+pub fn tops(corner: Corner, card: [f32; 4], data: &ControlData) -> Vec<(Section, f32)> {
+    let bottom = matches!(corner, Corner::BottomLeft | Corner::BottomRight);
+    let mut s = sections(data);
+    if !bottom {
+        s.reverse();
+    }
+    let mut y = card[1] + if bottom { PAD_FAR } else { PAD_NEAR };
+    s.into_iter()
+        .map(|(section, h)| {
+            let top = y;
+            y += h + GAP;
+            (section, top)
+        })
+        .collect()
+}
+
+pub fn wifi_detail(data: &ControlData) -> String {
+    match (&data.current, data.wifi_on) {
+        (_, false) => "Off".to_string(),
+        (Some(net), true) => net.ssid.clone(),
+        (None, true) => "Not connected".to_string(),
+    }
+}
+
+pub fn battery_detail(battery: &crate::shell::control::Battery) -> String {
+    match battery.seconds {
+        Some(s) if s > 0 => {
+            let (h, m) = (s / 3600, (s % 3600) / 60);
+            format!("{}% · {h}h {m}m", battery.percent)
+        }
+        _ => format!("{}%", battery.percent),
+    }
+}
+
+impl SpatilState {
+    fn hovering(&self, target: &Target) -> bool {
+        self.card.hovered.as_ref() == Some(target)
+    }
+
+    fn hit(&mut self, c: &mut Canvas, id: &str, target: Target, rect: [f32; 4]) {
+        c.hit(id, rect);
+        self.card.hits.push(target, rect);
+    }
+
+    pub fn draw_overview(&mut self, c: &mut Canvas, card: [f32; 4], corner: Corner, data: &ControlData) {
+        let x0 = card[0];
+        for (section, top) in tops(corner, card, data) {
+            match section {
+                Section::Tray => self.draw_tray(c, x0, top, data),
+                Section::Destinations => self.draw_destinations(c, x0, top),
+                Section::Tiles => self.draw_tiles(c, x0, top, data),
+                Section::Toggles => self.draw_toggles(c, x0, top),
+                Section::Sliders => self.draw_sliders(c, x0, top, data),
+                Section::Foot => self.draw_foot(c, x0, top, corner, &data.date, true),
+            }
+        }
+    }
+
+    fn draw_tray(&mut self, c: &mut Canvas, x0: f32, top: f32, data: &ControlData) {
+        let label = "RUNNING IN BACKGROUND";
+        let label_w = c.text("tray.label", label, x0 + 16.0, top + 8.5, 11.0, 500, 0.6, hex("#9AA3AF"));
+        let room = ((348.0 - label_w - 12.0 + 12.0) / 44.0).floor().max(0.0) as usize;
+        let shown: Vec<_> = data.tray.iter().take(room).collect();
+        let n = shown.len() as f32;
+        for (i, entry) in shown.into_iter().enumerate() {
+            let x = x0 + 364.0 - (n - i as f32) * 32.0 - (n - 1.0 - i as f32) * 12.0;
+            let rect = [x, top, 32.0, 32.0];
+            let target = match &entry.module {
+                Some(id) => Target::Tray(id.clone()),
+                None => Target::Surface,
+            };
+            let hover = entry.module.is_some() && self.hovering(&target);
+            widgets::button(c, &format!("tray.button.{i}"), rect, 9.0, Style::Icon(None), "", 0.0, 0, hover);
+            c.pixmap(&format!("tray.icon.{i}"), &entry.key, [x + 7.0, top + 7.0, 18.0, 18.0]);
+            if let Some(id) = entry.module.clone() {
+                self.card.hits.push(target, rect);
+                self.module_slots.push((id, rect));
+            }
+        }
+    }
+
+    fn draw_destinations(&mut self, c: &mut Canvas, x0: f32, top: f32) {
+        for (i, dest) in Destination::ALL.into_iter().enumerate() {
+            let x = x0 + 16.0 + 89.0 * i as f32;
+            let rect = [x, top, 81.0, 60.0];
+            let name = dest.icon();
+            let target = Target::Destination(dest);
+            let fill = widgets::fill("#1D2128", self.hovering(&target));
+            c.plate(&format!("dest.{name}.plate"), rect, 14.0, fill);
+            c.icon(&format!("dest.{name}.icon"), name, x + 31.0, top + 10.0);
+            let w = c.measure(dest.label(), 11.5, 500, 0.0);
+            c.text(&format!("dest.{name}.label"), dest.label(), x + (81.0 - w) * 0.5, top + 35.0, 11.5, 500, 0.0, hex("#9AA3AF"));
+            self.card.hits.push(target, rect);
+        }
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn tile_text(&self, c: &mut Canvas, id: &str, x: f32, y: f32, title: &str, detail: &str, width: f32) {
+        c.text(&format!("tile.{id}.title"), title, x + 58.0, y + 12.5, 13.0, 500, 0.0, hex("#F2F4F8"));
+        let (detail, _) = crate::text::fit(detail, &c.font, 11.5, 400, width);
+        c.text(&format!("tile.{id}.detail"), &detail, x + 58.0, y + 30.5, 11.5, 400, 0.0, hex("#9AA3AF"));
+    }
+
+    fn draw_tiles(&mut self, c: &mut Canvas, x0: f32, top: f32, data: &ControlData) {
+        let at = |col: f32, row: f32| (x0 + 16.0 + 178.0 * col, top + 66.0 * row);
+        let chip_color = |on: bool, hover: bool| widgets::fill(if on { "#4A90E2" } else { "#2B3037" }, hover);
+
+        // Wi-Fi: the chip toggles the radio, the text pushes the panel.
+        let (x, y) = at(0.0, 0.0);
+        let text_hover = self.hovering(&Target::WifiText);
+        c.plate("tile.wifi.plate", [x, y, 170.0, 58.0], 14.0, widgets::fill("#1D2128", text_hover));
+        let ring_box = [x + 10.0, y + 10.0, 38.0, 38.0];
+        let signal = data.current.as_ref().filter(|_| data.wifi_on).map_or(0.0, |n| n.strength as f32 / 100.0);
+        widgets::ring(c, "tile.wifi.ring", ring_box, signal, hex("#F2F4F8"));
+        widgets::chip(c, "tile.wifi.chip", ring_box, chip_color(data.wifi_on, self.hovering(&Target::WifiChip)));
+        c.icon("tile.wifi.icon", "wifi", x + 21.0, y + 21.0);
+        self.tile_text(c, "wifi", x, y, "Wi-Fi", &wifi_detail(data), 82.0);
+        c.icon("tile.wifi.chevron", "chevron", x + 146.0, y + 22.0);
+        self.hit(c, "tile.wifi.chip.hit", Target::WifiChip, ring_box);
+        self.hit(c, "tile.wifi.text.hit", Target::WifiText, [x + 48.0, y, 122.0, 58.0]);
+
+        // Bluetooth: the chip toggles the adapter, the text is not built yet.
+        let (x, y) = at(1.0, 0.0);
+        let text_hover = self.hovering(&Target::BluetoothText);
+        c.plate("tile.bluetooth.plate", [x, y, 170.0, 58.0], 14.0, widgets::fill("#1D2128", text_hover));
+        let ring_box = [x + 10.0, y + 10.0, 38.0, 38.0];
+        let on = data.bluetooth_on;
+        widgets::chip(c, "tile.bluetooth.chip", ring_box, chip_color(on, self.hovering(&Target::BluetoothChip)));
+        c.icon("tile.bluetooth.icon", "bluetooth", x + 21.0, y + 21.0);
+        let detail = match (&data.bluetooth_device, on) {
+            (_, false) => "Off".to_string(),
+            (Some(device), true) => device.clone(),
+            (None, true) => "On".to_string(),
+        };
+        self.tile_text(c, "bluetooth", x, y, "Bluetooth", &detail, 82.0);
+        c.icon("tile.bluetooth.chevron", "chevron", x + 146.0, y + 22.0);
+        self.hit(c, "tile.bluetooth.chip.hit", Target::BluetoothChip, ring_box);
+        self.hit(c, "tile.bluetooth.text.hit", Target::BluetoothText, [x + 48.0, y, 122.0, 58.0]);
+
+        // Battery: a reading; the whole tile is not built yet.
+        let (x, y) = at(0.0, 1.0);
+        let hover = self.hovering(&Target::Battery);
+        c.plate("tile.battery.plate", [x, y, 170.0, 58.0], 14.0, widgets::fill("#1D2128", hover));
+        let ring_box = [x + 10.0, y + 10.0, 38.0, 38.0];
+        let (level, detail) = data.battery.as_ref().map_or((0.0, String::new()), |b| (b.percent as f32 / 100.0, battery_detail(b)));
+        let arc = if level <= 0.10 { hex("#F5A524") } else { hex("#F2F4F8") };
+        widgets::ring(c, "tile.battery.ring", ring_box, level, arc);
+        widgets::chip(c, "tile.battery.chip", ring_box, hex("#2B3037"));
+        c.icon("tile.battery.icon", "battery", x + 21.0, y + 21.0);
+        self.tile_text(c, "battery", x, y, "Battery", &detail, 78.0);
+        c.icon("tile.battery.chevron", "chevron", x + 146.0, y + 22.0);
+        self.card.hits.push(Target::Battery, [x, y, 170.0, 58.0]);
+
+        // Focus: the whole tile toggles the orb's hollow ring.
+        let (x, y) = at(1.0, 1.0);
+        let hover = self.hovering(&Target::Focus);
+        c.plate("tile.focus.plate", [x, y, 170.0, 58.0], 14.0, widgets::fill("#1D2128", hover));
+        let ring_box = [x + 10.0, y + 10.0, 38.0, 38.0];
+        let focus = self.agent.focus;
+        widgets::chip(c, "tile.focus.chip", ring_box, chip_color(focus, false));
+        c.icon("tile.focus.icon", "focus", x + 21.0, y + 21.0);
+        self.tile_text(c, "focus", x, y, "Focus", if focus { "On" } else { "Off" }, 102.0);
+        self.card.hits.push(Target::Focus, [x, y, 170.0, 58.0]);
+    }
+
+    fn draw_toggles(&mut self, c: &mut Canvas, x0: f32, top: f32) {
+        let world = self.world_label();
+        let toggles = [
+            (Toggle::NightLight, "night", "night-light", "Night light", self.card.night_light),
+            (Toggle::KeepAwake, "awake", "keep-awake", "Keep awake", self.card.keep_awake),
+            (Toggle::World, "world", "world-grid", world, false),
+            (Toggle::Capture, "capture", "capture", "Capture", false),
+        ];
+        for (i, (toggle, id, icon, label, on)) in toggles.into_iter().enumerate() {
+            let x = x0 + 16.0 + 89.0 * i as f32;
+            let target = Target::Toggle(toggle);
+            let circle = [x + 18.5, top, 44.0, 44.0];
+            let fill = widgets::fill(if on { "#4A90E2" } else { "#262B33" }, self.hovering(&target));
+            c.plate(&format!("toggle.{id}.circle"), circle, 22.0, fill);
+            if toggle == Toggle::World {
+                // The projected plane fills the circle's box; its drawn extent is what Chrome measures.
+                c.icon("toggle.world.glyph", icon, circle[0], circle[1]);
+                c.hit("toggle.world.icon", [circle[0] + 10.945, circle[1] + 18.34, 22.11, 8.1]);
+            } else {
+                c.icon(&format!("toggle.{id}.icon"), icon, circle[0] + 13.0, circle[1] + 13.0);
+            }
+            let color = hex(if on { "#F2F4F8" } else { "#9AA3AF" });
+            let w = c.measure(label, 11.0, 400, 0.0);
+            c.text(&format!("toggle.{id}.label"), label, x + (81.0 - w) * 0.5, top + 50.0, 11.0, 400, 0.0, color);
+            self.hit(c, &format!("toggle.{id}.hit"), target, [x, top, 81.0, 65.0]);
+        }
+    }
+
+    fn draw_sliders(&mut self, c: &mut Canvas, x0: f32, top: f32, data: &ControlData) {
+        let row = top + 2.0;
+        c.icon("slider.volume.icon", "volume", x0 + 20.0, row + 8.0);
+        let text_w = c.measure(&data.output, 11.5, 400, 0.0);
+        let link_w = text_w + 2.0 + 13.0;
+        let link_x = x0 + 360.0 - link_w;
+        let track = [x0 + 50.0, row + 14.0, link_x - 12.0 - (x0 + 50.0), 6.0];
+        widgets::slider(c, "slider.volume", track, data.volume);
+        self.card.hits.push(Target::Slider(Slider::Volume), [track[0] - 8.0, row, track[2] + 16.0, 34.0]);
+        let color = widgets::fill("#9AA3AF", self.hovering(&Target::Output));
+        c.text("slider.volume.output", &data.output, link_x, row + 9.5, 11.5, 400, 0.0, color);
+        c.icon("slider.volume.chevron", "chevron-small", link_x + text_w + 2.0, row + 10.5);
+        self.card.hits.push(Target::Output, [link_x, row + 9.5, link_w, 15.0]);
+
+        if let Some(brightness) = data.brightness {
+            let row = top + 40.0;
+            c.icon("slider.brightness.icon", "brightness", x0 + 20.0, row + 8.0);
+            let track = [x0 + 50.0, row + 14.0, 224.0, 6.0];
+            widgets::slider(c, "slider.brightness", track, brightness);
+            self.card.hits.push(Target::Slider(Slider::Brightness), [track[0] - 8.0, row, track[2] + 16.0, 34.0]);
+        }
+    }
+
+    /// The Foot: time and date beside the orb, with Settings and Power when `actions`.
+    pub fn draw_foot(&mut self, c: &mut Canvas, x0: f32, top: f32, corner: Corner, date: &str, actions: bool) {
+        let left = matches!(corner, Corner::TopLeft | Corner::BottomLeft);
+        let secs = self.wgpu_state.orb_frame.as_ref().map_or(0, |f| f.seconds_of_day as u32);
+        let time = format!("{:02}:{:02}", (secs / 3600) % 24, (secs / 60) % 60);
+        // Mirrored on left corners: orb, buttons, time block.
+        let buttons_x = if left { x0 + 80.0 } else { x0 + 222.0 };
+        let block_x = match (left, actions) {
+            (false, _) => x0 + 16.0,
+            (true, true) => x0 + 158.0,
+            (true, false) => x0 + 80.0,
+        };
+        // A drawn-out crown strip lies over the time for as long as it is hovered.
+        let saved = c.alpha;
+        c.alpha *= 1.0 - self.crown_covers_time();
+        c.text("foot.time", &time, block_x, top - 0.19, 28.0, 300, 0.5, hex("#F2F4F8"));
+        c.text("foot.date", date, block_x, top + 35.17, 12.5, 400, 0.0, hex("#9AA3AF"));
+        c.alpha = saved;
+        if !actions {
+            return;
+        }
+        for (i, (id, icon, target)) in [("foot.settings", "settings", Target::Settings), ("foot.power", "power", Target::Power)]
+            .into_iter()
+            .enumerate()
+        {
+            let rect = [buttons_x + 42.0 * i as f32, top + 10.0, 36.0, 36.0];
+            let hover = self.hovering(&target);
+            widgets::button(c, id, rect, 11.0, Style::Icon(Some("#1D2128")), "", 0.0, 0, hover);
+            c.icon(&format!("{id}.icon"), icon, rect[0] + 9.5, rect[1] + 9.5);
+            self.card.hits.push(target, rect);
+        }
+    }
+
+    /// What each Overview target does (PROMPT-stage2, "Defined here").
+    pub fn card_activate(&mut self, target: Target) {
+        match target {
+            Target::Destination(dest) => self.card_note(dest.label()),
+            Target::BluetoothText => self.card_note("Bluetooth"),
+            Target::Battery => self.card_note("Battery"),
+            Target::Output => self.card_note("Sound"),
+            Target::Settings => self.card_note("Settings"),
+            Target::Power => self.card_note("Power"),
+            Target::Toggle(Toggle::Capture) => self.card_note("Capture"),
+            Target::Toggle(Toggle::NightLight) => {
+                self.card.night_light = !self.card.night_light;
+                tracing::info!("familiar: night light not wired");
+            }
+            Target::Toggle(Toggle::KeepAwake) => self.card.keep_awake = !self.card.keep_awake,
+            Target::Toggle(Toggle::World) => self.toggle_scene(),
+            Target::Focus => self.agent.focus = !self.agent.focus,
+            Target::WifiChip => self.set_wireless_enabled(!self.control_data().wifi_on),
+            Target::BluetoothChip => self.set_bluetooth_powered(!self.control_data().bluetooth_on),
+            other => self.wifi_activate(other),
+        }
+    }
+
+    pub fn slider_drag(&mut self, slider: Slider, point: smithay::utils::Point<f64, smithay::utils::Logical>) {
+        let Some(hit) = self.card_target_rect(&Target::Slider(slider)) else {
+            return;
+        };
+        let track = [hit[0] + 8.0, hit[1], hit[2] - 16.0, hit[3]];
+        self.set_slider(slider, widgets::slider_value_at(track, point.x as f32));
+    }
+
+    pub fn slider_scroll(&mut self, slider: Slider, notches: f32) {
+        let data = self.control_data();
+        let value = match slider {
+            Slider::Volume => data.volume,
+            Slider::Brightness => data.brightness.unwrap_or(0.0),
+        };
+        self.set_slider(slider, widgets::slider_scroll(value, notches));
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::shell::control::design_fixture;
+
+    #[test]
+    fn the_overview_is_as_tall_as_the_design() {
+        assert_eq!(height(&design_fixture()), 509.0);
+        let mut bare = design_fixture();
+        bare.tray.clear();
+        bare.brightness = None;
+        assert_eq!(height(&bare), 509.0 - 46.0 - 38.0, "no tray row, one slider row");
+    }
+
+    #[test]
+    fn sections_sit_where_main_spec_puts_them() {
+        let card = [48.0, 299.0, 380.0, 509.0];
+        let tops: Vec<f32> = tops(Corner::BottomRight, card, &design_fixture()).iter().map(|(_, y)| y - card[1]).collect();
+        assert_eq!(tops, vec![16.0, 62.0, 136.0, 274.0, 353.0, 441.0]);
+    }
+
+    #[test]
+    fn top_corners_stack_from_the_orb() {
+        let card = [12.0, 12.0, 380.0, 509.0];
+        let order: Vec<Section> = tops(Corner::TopLeft, card, &design_fixture()).into_iter().map(|(s, _)| s).collect();
+        assert_eq!(order.first(), Some(&Section::Foot));
+        assert_eq!(order.last(), Some(&Section::Tray));
+        assert_eq!(tops(Corner::TopLeft, card, &design_fixture())[0].1, 24.0, "the foot's orb is the closed orb");
+    }
+
+    #[test]
+    fn battery_detail_reads_like_the_design() {
+        use crate::shell::control::Battery;
+        assert_eq!(battery_detail(&Battery { percent: 72, seconds: Some(15000) }), "72% · 4h 10m");
+        assert_eq!(battery_detail(&Battery { percent: 72, seconds: None }), "72%");
+    }
+}

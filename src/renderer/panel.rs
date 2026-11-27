@@ -20,8 +20,6 @@ pub enum PanelKind {
     Rule = 2,
     /// A flat rounded shape in the instance's own colour: tiles, chips, badges.
     Fill = 3,
-    /// A thin ring filled clockwise from twelve to `level`, over a faint track.
-    Ring = 4,
     /// A 2.5px stroke of radius `params[0]` about the rect's centre, from twelve clockwise
     /// to `level`, butt-capped: one layer of the level ring.
     Arc = 5,
@@ -56,14 +54,6 @@ impl PanelInstance {
             rect,
             params: [radius, alpha, kind as u8 as f32, 0.0],
             color: [0.0; 4],
-        }
-    }
-
-    pub fn ring(rect: [f32; 4], level: f32, color: [f32; 4]) -> Self {
-        Self {
-            rect,
-            params: [0.0, 1.0, PanelKind::Ring as u8 as f32, level],
-            color,
         }
     }
 

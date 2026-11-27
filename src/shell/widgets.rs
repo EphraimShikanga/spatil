@@ -238,7 +238,7 @@ pub fn text_input(c: &mut Canvas, id: &str, rect: Rect, input: &TextInput, focus
     let (x, top) = (rect[0] + 12.0, rect[1] + (rect[3] - h) * 0.5);
     c.text(&format!("{id}.text"), &shown, x, top, 13.0, 400, tracking, hex("#F2F4F8"));
     if focused {
-        let before: String = shown.chars().take(input.cursor).collect();
+        let before: String = shown.chars().take(input.cursor()).collect();
         let cx = x + c.measure(&before, 13.0, 400, tracking);
         c.plate(&format!("{id}.caret"), [cx, top, 1.0, h], 0.0, hex("#F2F4F8"));
     }
@@ -273,7 +273,7 @@ pub fn button(c: &mut Canvas, id: &str, rect: Rect, radius: f32, style: Style, l
         Style::Text => fill("#9AA3AF", hover),
         _ => hex("#F2F4F8"),
     };
-    centred_text(c, &format!("{id}.label"), label, rect, size, weight, color);
+    centred_text(c, id, label, rect, size, weight, color);
 }
 
 // ---- Level ring: r 17.75, stroke 2.5, track #3F4349, around a 30px chip ----

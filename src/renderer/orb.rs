@@ -68,6 +68,8 @@ pub struct OrbPalette {
     pub face_hover: [f32; 4],
     pub face_ambient: [f32; 4],
     pub hand_ambient: [f32; 4],
+    pub card_fill: [f32; 4],
+    pub card_highlight: [f32; 4],
 }
 
 impl OrbPalette {
@@ -83,6 +85,9 @@ impl OrbPalette {
             face_hover: follow("#1A1F27"),
             face_ambient: follow("#0C0E12"),
             hand_ambient: parse_hex_color("#D7E3F2"),
+            card_fill: parse_hex_color("#171B22"),
+            // rgba(255,255,255,.06) over #171B22, composited in sRGB.
+            card_highlight: parse_hex_color("#25292F"),
             ink: parse_hex_color("#F2F4F8"),
             hand_ink: parse_hex_color("#F3F5F8"),
             dark: parse_hex_color("#0B0D10"),
@@ -140,6 +145,16 @@ pub struct OrbFrame {
     pub surface_alpha: f32,
     /// The surface's `box-shadow`: alpha, y offset px, blur px.
     pub shadow: [f32; 3],
+    pub band: Band,
+}
+
+/// The parent panel receded behind the card during depth navigation.
+#[derive(Debug, Clone, Copy, Default, PartialEq)]
+pub struct Band {
+    pub rect: [f32; 4],
+    pub alpha: f32,
+    pub fill: [f32; 4],
+    pub highlight: [f32; 4],
 }
 
 #[repr(C)]
@@ -182,6 +197,12 @@ pub struct OrbUniform {
     pub face_hover: [f32; 4],
     pub face_ambient: [f32; 4],
     pub hand_ambient: [f32; 4],
+    pub card_fill: [f32; 4],
+    pub card_highlight: [f32; 4],
+    pub band: [f32; 4],
+    pub band_style: [f32; 4],
+    pub band_fill: [f32; 4],
+    pub band_highlight: [f32; 4],
 }
 
 impl OrbUniform {
@@ -229,6 +250,12 @@ impl OrbUniform {
             face_hover: palette.face_hover,
             face_ambient: palette.face_ambient,
             hand_ambient: palette.hand_ambient,
+            card_fill: palette.card_fill,
+            card_highlight: palette.card_highlight,
+            band: px(frame.band.rect),
+            band_style: [frame.band.alpha, 22.0 * k, 0.5, 0.0],
+            band_fill: frame.band.fill,
+            band_highlight: frame.band.highlight,
         }
     }
 }

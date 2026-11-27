@@ -4,7 +4,7 @@ use crate::renderer::hud::TrayQuad;
 use crate::renderer::panel::PanelInstance;
 use crate::renderer::text::TextRun;
 use crate::shell::card::with_alpha;
-use crate::shell::hudlog::{HudLog, LayoutEntry, hex};
+use crate::shell::hudlog::HudLog;
 use crate::state::SpatilState;
 
 pub struct Canvas {
@@ -67,12 +67,6 @@ impl Canvas {
         self.log.shape(id, "hit", rect, None, 0.0);
     }
 
-    pub fn record(&mut self, entry: LayoutEntry) {
-        if self.log.enabled {
-            self.log.entries.push(entry);
-        }
-    }
-
     /// One line of text whose CSS text box starts at (`x`, `top`); returns its width.
     #[allow(clippy::too_many_arguments)]
     pub fn text(&mut self, id: &str, text: &str, x: f32, top: f32, size: f32, weight: u16, tracking: f32, color: [f32; 4]) -> f32 {
@@ -113,9 +107,6 @@ impl Canvas {
         self.log.shape(id, "icon", rect, None, 0.0);
     }
 
-    pub fn entries(&self) -> &[LayoutEntry] {
-        &self.log.entries
-    }
 }
 
 impl SpatilState {
@@ -136,8 +127,12 @@ impl SpatilState {
                 runs: (base[2] + start[2], base[2] + end[2]),
             });
         }
+        // A textured quad carries one uniform, so each placement of an icon gets its own quad.
+        let mut seen: std::collections::HashMap<String, usize> = std::collections::HashMap::new();
         for (name, rect, alpha) in canvas.icons {
-            let key = crate::shell::icons::key(&name, scale);
+            let n = seen.entry(name.clone()).or_insert(0);
+            let key = format!("{}#{n}", crate::shell::icons::key(&name, scale));
+            *n += 1;
             if !self.wgpu_state.has_tray_icon(&key) {
                 let Some(icon) = crate::shell::icons::markup(&name).and_then(|svg| crate::shell::icons::rasterize(svg, scale))
                 else {
@@ -157,7 +152,3 @@ impl SpatilState {
     }
 }
 
-/// `#RRGGBB` of a linear colour, for tests and the layout record.
-pub fn hex_of(linear: [f32; 4]) -> String {
-    hex(linear)
-}

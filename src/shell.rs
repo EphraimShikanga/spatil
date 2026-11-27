@@ -14,11 +14,15 @@ pub mod module;
 pub mod motion;
 pub mod mpris;
 pub mod network;
+pub mod nm;
+pub mod overview;
 pub mod power;
+pub mod services;
 pub mod orb;
 pub mod snapshot;
 pub mod tooltip;
 pub mod tray;
+pub mod wifi_panel;
 pub mod widgets;
 
 use tray::TrayPixmap;

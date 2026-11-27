@@ -247,6 +247,8 @@ impl SpatilState {
         self.orb.ambient.tick(ambient_target, stiffness, damping, dt);
         let look = self.agent.tick(dt_ms, stiffness, damping);
         self.tick_banner(dt_ms);
+        let open = self.orb.open.value.clamp(0.0, 1.0);
+        self.tick_card(dt_ms, open);
         self.tick_crown(dt_ms);
 
         self.advance_holds();
@@ -297,6 +299,7 @@ impl SpatilState {
             crown: Default::default(),
             surface_alpha: 1.0,
             shadow: [0.0; 3],
+            band: Default::default(),
         });
 
         self.cursor_hidden = flight.hide_real_cursor;
@@ -520,6 +523,7 @@ impl SpatilState {
             "agent": self.agent.report(),
             "banner": self.banner_report(),
             "crown": self.crown_report(),
+            "card": self.card_report(),
         })
     }
 

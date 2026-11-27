@@ -206,10 +206,6 @@ impl SpatilState {
             panels.push(panel);
             runs.push(run);
         }
-        if let Some((panel, run)) = self.card_note_draw() {
-            panels.push(panel);
-            runs.push(run);
-        }
         self.menu_draw(&mut panels, &mut runs);
         self.wgpu_state.overlay_panels = panels;
         self.wgpu_state.overlay_runs = runs;
