@@ -1,4 +1,5 @@
-//! The control centre's HUD widgets: switch, slider, text input, buttons, level ring, list row.
+//! The HUD widgets: switch, sliders, text input, buttons, rings, rows, segmented controls,
+//! cards, chips, steps, swatches, the month grid, grouped rows, confirm rows and dropdowns.
 
 use smithay::utils::{Logical, Point};
 
@@ -306,6 +307,282 @@ pub fn row(c: &mut Canvas, id: &str, rect: Rect, hover: bool) {
     }
 }
 
+// ---- Section label: 11/500 uppercase, +0.6 tracking, an optional rule and trailing note ----
+
+/// `label` at (`x`, `top`); a 1px rule from 10px after it to `right` (or to 10px before
+/// `trailing`, drawn 11/400 right-aligned at `right`). Returns the label's width.
+#[allow(clippy::too_many_arguments)]
+pub fn section_label(c: &mut Canvas, id: &str, x: f32, top: f32, right: f32, label: &str, rule: bool, trailing: Option<&str>) -> f32 {
+    let w = c.text(&format!("{id}.label"), &label.to_uppercase(), x, top, 11.0, 500, 0.6, hex("#9AA3AF"));
+    let mut end = right;
+    if let Some(note) = trailing {
+        let nw = c.measure(note, 11.0, 400, 0.0);
+        end = right - nw - 10.0;
+        c.text(&format!("{id}.status"), note, right - nw, top, 11.0, 400, 0.0, hex("#9AA3AF"));
+    }
+    if rule {
+        let x0 = x + w + 10.0;
+        // rgba(255,255,255,.07) over #171B22
+        c.plate(&format!("{id}.rule"), [x0, top + 7.0, end - x0, 1.0], 0.0, over("#FFFFFF", 0.07, "#171B22"));
+    }
+    w
+}
+
+// ---- Segmented control ----
+
+/// Segment rects inside `track` (padding `pad`, `gap` apart): equal columns, or each as
+/// wide as `widths` says (content plus padding), packed from the left.
+pub fn segment_rects(track: Rect, n: usize, pad: f32, gap: f32, height: f32, widths: Option<&[f32]>) -> Vec<Rect> {
+    let inner_w = track[2] - pad * 2.0;
+    let y = track[1] + pad;
+    match widths {
+        None => {
+            let w = (inner_w - gap * (n as f32 - 1.0)) / n as f32;
+            (0..n).map(|i| [track[0] + pad + (w + gap) * i as f32, y, w, height]).collect()
+        }
+        Some(ws) => {
+            let mut x = track[0] + pad;
+            ws.iter()
+                .map(|w| {
+                    let r = [x, y, *w, height];
+                    x += w + gap;
+                    r
+                })
+                .collect()
+        }
+    }
+}
+
+/// The track of a segmented control and its selected segment's plate.
+#[allow(clippy::too_many_arguments)]
+pub fn segmented(c: &mut Canvas, id: &str, track: Rect, radius: f32, track_color: &str, segments: &[Rect], seg_radius: f32, selected: usize, selected_color: &str) {
+    c.plate(&format!("{id}.track"), track, radius, hex(track_color));
+    for (i, r) in segments.iter().enumerate() {
+        if i == selected {
+            c.plate(&format!("{id}.{i}"), *r, seg_radius, hex(selected_color));
+        } else {
+            c.hit(&format!("{id}.{i}"), *r);
+        }
+    }
+}
+
+// ---- Radio list: rows in a group plate, a check on the chosen one ----
+
+pub fn radio_rows(group: Rect, pad: f32, row_h: f32, n: usize) -> Vec<Rect> {
+    (0..n).map(|i| [group[0], group[1] + pad + row_h * i as f32, group[2], row_h]).collect()
+}
+
+// ---- Selectable card: a plate with an inset outline when chosen ----
+
+/// `ring`: (width, colour) of the inset outline, if any.
+pub fn card(c: &mut Canvas, id: &str, rect: Rect, radius: f32, fill: [f32; 4], ring: Option<(f32, [f32; 4])>) {
+    c.plate(id, rect, radius, fill);
+    if let Some((w, color)) = ring {
+        let mut col = color;
+        col[3] *= c.alpha;
+        c.panel(&format!("{id}.ring"), "outline", PanelInstance::outline(rect, radius, w, col), Some(color));
+    }
+}
+
+// ---- Chips: pills 30 tall, 12px padding, radius 15 ----
+
+pub fn chip_width(c: &Canvas, label: &str) -> f32 {
+    c.measure(label, 12.0, 500, 0.0) + 24.0
+}
+
+/// A selectable pill: `#2E333B`/`#F2F4F8` when selected, `#1D2128`/`#C9CFD8` otherwise.
+pub fn pill(c: &mut Canvas, id: &str, rect: Rect, label: &str, selected: bool, hover: bool) {
+    let (bg, fg) = if selected { ("#2E333B", "#F2F4F8") } else { ("#1D2128", "#C9CFD8") };
+    c.plate(id, rect, rect[3] * 0.5, fill(bg, hover && !selected));
+    centred_text(c, id, label, rect, 12.0, 500, hex(fg));
+}
+
+/// An outline pill: transparent with a 1px inset ring of white 12% over the card.
+pub fn outline_pill(c: &mut Canvas, id: &str, rect: Rect, label: &str, hover: bool) {
+    if hover {
+        c.plate(&format!("{id}.hover"), rect, rect[3] * 0.5, hex("#1D2128"));
+    }
+    let ring = over("#FFFFFF", 0.12, "#171B22");
+    let mut col = ring;
+    col[3] *= c.alpha;
+    c.panel(id, "outline", PanelInstance::outline(rect, rect[3] * 0.5, 1.0, col), Some(ring));
+    centred_text(c, id, label, rect, 12.0, 500, fill("#9AA3AF", hover));
+}
+
+// ---- Step states (AgentRun): done, current, pending ----
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Step {
+    Done,
+    Current,
+    Pending,
+}
+
+pub fn step_of(index: usize, current: usize) -> Step {
+    match index.cmp(&current) {
+        std::cmp::Ordering::Less => Step::Done,
+        std::cmp::Ordering::Equal => Step::Current,
+        std::cmp::Ordering::Greater => Step::Pending,
+    }
+}
+
+/// The 20px marker of a step at `rect`.
+pub fn step_mark(c: &mut Canvas, id: &str, rect: Rect, step: Step) {
+    match step {
+        Step::Done => {
+            c.plate(&format!("{id}.mark"), rect, 10.0, hex("#F2F4F8"));
+            c.icon(&format!("{id}.check"), "check-dark", rect[0] + 4.0, rect[1] + 4.0);
+        }
+        Step::Current => {
+            let ring = hex("#4A90E2");
+            let mut col = ring;
+            col[3] *= c.alpha;
+            c.panel(&format!("{id}.mark"), "outline", PanelInstance::outline(rect, 10.0, 2.0, col), Some(ring));
+            c.plate(&format!("{id}.dot"), [rect[0] + 6.0, rect[1] + 6.0, 8.0, 8.0], 4.0, ring);
+        }
+        Step::Pending => {
+            let ring = hex("#3A404A");
+            let mut col = ring;
+            col[3] *= c.alpha;
+            c.panel(&format!("{id}.mark"), "outline", PanelInstance::outline(rect, 10.0, 1.5, col), Some(ring));
+        }
+    }
+}
+
+// ---- Swatches ----
+
+/// A colour disc; the chosen one has a 2px gap in `gap` and a 2px `#F2F4F8` ring around it.
+pub fn swatch(c: &mut Canvas, id: &str, rect: Rect, color: [f32; 4], selected: bool, gap: [f32; 4]) {
+    let r = rect[2] * 0.5;
+    if selected {
+        let mut outer = hex("#F2F4F8");
+        outer[3] *= c.alpha;
+        let mut inner = gap;
+        inner[3] *= c.alpha;
+        c.panel(&format!("{id}.ring"), "ring", PanelInstance::ring(rect, r, 4.0, outer), Some(hex("#F2F4F8")));
+        c.panel(&format!("{id}.gap"), "ring", PanelInstance::ring(rect, r, 2.0, inner), Some(gap));
+    }
+    c.plate(id, rect, r, color);
+}
+
+/// A colour well: a rounded square with a 1px inset ring of white 15% over its colour.
+pub fn colour_well(c: &mut Canvas, id: &str, rect: Rect, radius: f32, color: &str) {
+    c.plate(id, rect, radius, hex(color));
+    let ring = over("#FFFFFF", 0.15, color);
+    let mut col = ring;
+    col[3] *= c.alpha;
+    c.panel(&format!("{id}.ring"), "outline", PanelInstance::outline(rect, radius, 1.0, col), Some(ring));
+}
+
+// ---- Big ring (Battery): 76px, stroke 4, round-capped arc from twelve ----
+
+pub fn big_ring(c: &mut Canvas, id: &str, rect: Rect, level: f32, backdrop: &str) {
+    let track = over("#F2F4F8", 0.14, backdrop);
+    let r = 34.0 * rect[2] / 76.0;
+    let mut t = track;
+    t[3] *= c.alpha;
+    c.panel(id, "ring", PanelInstance::stroke(rect, r, 4.0, 0.0, 1.0, false, t), Some(track));
+    if level > 0.0 {
+        let mut lit = hex("#F2F4F8");
+        lit[3] *= c.alpha;
+        c.panel(&format!("{id}.arc"), "ring", PanelInstance::stroke(rect, r, 4.0, 0.0, level.clamp(0.0, 1.0), true, lit), Some(hex("#F2F4F8")));
+    }
+}
+
+// ---- Month grid (Calendar): Monday first, as many weeks as the month needs ----
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Day {
+    pub year: i32,
+    pub month: u32,
+    pub day: u32,
+    pub in_month: bool,
+}
+
+pub fn days_in_month(year: i32, month: u32) -> u32 {
+    match month {
+        1 | 3 | 5 | 7 | 8 | 10 | 12 => 31,
+        4 | 6 | 9 | 11 => 30,
+        _ if (year % 4 == 0 && year % 100 != 0) || year % 400 == 0 => 29,
+        _ => 28,
+    }
+}
+
+/// 0 = Monday … 6 = Sunday (Sakamoto).
+pub fn weekday(year: i32, month: u32, day: u32) -> u32 {
+    const T: [i32; 12] = [0, 3, 2, 5, 0, 3, 5, 1, 4, 6, 2, 4];
+    let y = if month < 3 { year - 1 } else { year };
+    let sunday_first = (y + y / 4 - y / 100 + y / 400 + T[(month - 1) as usize] + day as i32).rem_euclid(7);
+    ((sunday_first + 6) % 7) as u32
+}
+
+pub fn add_months(year: i32, month: u32, delta: i32) -> (i32, u32) {
+    let m = year * 12 + month as i32 - 1 + delta;
+    (m.div_euclid(12), (m.rem_euclid(12) + 1) as u32)
+}
+
+/// The weeks shown for a month: from the Monday on or before the 1st to the Sunday on or
+/// after the last day.
+pub fn month_cells(year: i32, month: u32) -> Vec<Day> {
+    let lead = weekday(year, month, 1);
+    let days = days_in_month(year, month);
+    let (py, pm) = add_months(year, month, -1);
+    let (ny, nm) = add_months(year, month, 1);
+    let prev_days = days_in_month(py, pm);
+    let mut out: Vec<Day> = (0..lead).map(|i| Day { year: py, month: pm, day: prev_days - lead + 1 + i, in_month: false }).collect();
+    out.extend((1..=days).map(|d| Day { year, month, day: d, in_month: true }));
+    let mut next = 1;
+    while out.len() % 7 != 0 {
+        out.push(Day { year: ny, month: nm, day: next, in_month: false });
+        next += 1;
+    }
+    out
+}
+
+pub const MONTHS: [&str; 12] = [
+    "January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December",
+];
+
+// ---- Grouped rows: a plate with 1px dividers between rows ----
+
+/// Dividers between rows of `heights` in `group`, inset `left`/`right`, white 6% over `#1D2128`.
+pub fn dividers(group: Rect, top_pad: f32, heights: &[f32], left: f32, right: f32) -> Vec<Rect> {
+    let mut y = group[1] + top_pad;
+    let mut out = Vec::new();
+    for (i, h) in heights.iter().enumerate() {
+        y += h;
+        if i + 1 < heights.len() {
+            out.push([group[0] + left, y, group[2] - left - right, 1.0]);
+        }
+    }
+    out
+}
+
+// ---- Dropdown (closed): a plate, the value, a chevron ----
+
+/// `chevron` is the icon's name and size; returns the dropdown's rect, right-aligned at `right`.
+#[allow(clippy::too_many_arguments)]
+pub fn dropdown(c: &mut Canvas, id: &str, right: f32, top: f32, height: f32, radius: f32, color: &str, value: &str, size: f32, chevron: (&str, f32), hover: bool) -> Rect {
+    let tw = c.measure(value, size, 400, 0.0);
+    let w = 12.0 + tw + 8.0 + chevron.1 + 10.0;
+    let rect = [right - w, top, w, height];
+    c.plate(id, rect, radius, fill(color, hover));
+    let (h, _) = crate::text::css_box(&c.font, size, 400);
+    c.text(id, value, rect[0] + 12.0, top + (height - h) * 0.5, size, 400, 0.0, hex("#F2F4F8"));
+    c.icon(&format!("{id}.chevron"), chevron.0, rect[0] + 12.0 + tw + 8.0, top + (height - chevron.1) * 0.5);
+    rect
+}
+
+// ---- Small slider (per-app volume): 4px track, 12px knob ----
+
+pub fn small_slider(c: &mut Canvas, id: &str, track: Rect, value: f32) {
+    let v = value.clamp(0.0, 1.0);
+    c.plate(&format!("{id}.track"), track, 2.0, hex("#2B3037"));
+    c.plate(&format!("{id}.fill"), [track[0], track[1], track[2] * v, track[3]], 2.0, hex("#C9CFD8"));
+    let knob = [track[0] + track[2] * v - 6.0, track[1] + track[3] * 0.5 - 6.0, 12.0, 12.0];
+    c.plate(&format!("{id}.knob"), knob, 6.0, hex("#F2F4F8"));
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -362,6 +639,53 @@ mod tests {
         input.error = true;
         input.key(InputKey::Backspace);
         assert!(!input.error, "editing clears the amber ring");
+    }
+
+    #[test]
+    fn november_2026_is_the_designs_grid() {
+        let cells = month_cells(2026, 11);
+        assert_eq!(cells.len(), 42, "six weeks");
+        assert_eq!((cells[0].month, cells[0].day, cells[0].in_month), (10, 26, false));
+        assert_eq!((cells[6].day, cells[6].in_month), (1, true), "the 1st is a Sunday");
+        assert_eq!((cells[41].month, cells[41].day), (12, 6));
+        assert_eq!(weekday(2026, 11, 27), 4, "the 27th is a Friday");
+    }
+
+    #[test]
+    fn months_have_as_many_weeks_as_they_need() {
+        assert_eq!(month_cells(2027, 2).len(), 28, "Feb 2027 starts on a Monday and fills four weeks");
+        assert_eq!(month_cells(2026, 2).len(), 35);
+        assert_eq!(days_in_month(2028, 2), 29);
+        assert_eq!(days_in_month(2100, 2), 28);
+        assert_eq!(add_months(2026, 12, 1), (2027, 1));
+        assert_eq!(add_months(2026, 1, -1), (2025, 12));
+        assert!(month_cells(2026, 3).iter().all(|d| weekday(d.year, d.month, d.day) == month_cells(2026, 3).iter().position(|e| e == d).unwrap() as u32 % 7));
+    }
+
+    #[test]
+    fn segments_split_the_track_like_the_specs() {
+        // Power.spec.json #19-23: three 112x52 segments in a 348x58 track, padding and gap 3.
+        let r = segment_rects([16.0, 179.0, 348.0, 58.0], 3, 3.0, 3.0, 52.0, None);
+        assert_eq!(r[0], [19.0, 182.0, 112.0, 52.0]);
+        assert_eq!(r[2][0], 249.0);
+        // Capture.spec.json #10-11: two columns.
+        let r = segment_rects([16.0, 64.0, 348.0, 38.0], 2, 3.0, 3.0, 32.0, None);
+        assert_eq!(r[1], [191.5, 67.0, 169.5, 32.0]);
+        // SettingsFamiliar #54-56: as wide as their labels.
+        let r = segment_rects([758.48, 411.0, 193.52, 34.0], 3, 3.0, 3.0, 28.0, Some(&[54.73, 70.77, 56.02]));
+        assert!((r[1][0] - 819.21).abs() < 0.02 && (r[2][0] - 892.98).abs() < 0.02);
+    }
+
+    #[test]
+    fn steps_and_dividers() {
+        assert_eq!(step_of(0, 1), Step::Done);
+        assert_eq!(step_of(1, 1), Step::Current);
+        assert_eq!(step_of(2, 1), Step::Pending);
+        // Bluetooth.spec.json #22: one divider between two 54px rows, 56 in and 12 from the right.
+        let d = dividers([16.0, 91.0, 348.0, 109.0], 0.0, &[54.0, 54.0], 56.0, 12.0);
+        assert_eq!(d, vec![[72.0, 145.0, 280.0, 1.0]]);
+        let rows = radio_rows([16.0, 64.0, 348.0, 128.0], 4.0, 40.0, 3);
+        assert_eq!(rows[2], [16.0, 148.0, 348.0, 40.0], "Sound.spec.json #17");
     }
 
     #[test]
