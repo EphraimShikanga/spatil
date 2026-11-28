@@ -252,6 +252,14 @@ impl Canvas {
         self.panels.push(panel);
     }
 
+    /// A hand-built panel (projected, clipped) logged with `rect` (its on-screen bounds).
+    pub fn panel_logged(&mut self, id: &str, kind: &'static str, panel: PanelInstance, rect: [f32; 4], color: Option<[f32; 4]>) {
+        let mut panel = panel;
+        panel.color[3] *= self.alpha;
+        self.log.shape(id, kind, rect, color, panel.params[0]);
+        self.panels.push(panel);
+    }
+
     /// An area that answers the pointer but draws nothing.
     pub fn hit(&mut self, id: &str, rect: [f32; 4]) {
         self.log.shape(id, "hit", rect, None, 0.0);

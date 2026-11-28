@@ -155,6 +155,22 @@ impl SpatilState {
         });
     }
 
+    /// A dropdown's options in the HUD menu, the chosen one ticked; routed back by `name`.
+    pub fn open_choice(&mut self, name: &str, options: &[&str], selected: usize, anchor: [f32; 4]) {
+        let children = options
+            .iter()
+            .enumerate()
+            .map(|(i, label)| MenuNode {
+                id: i as i32,
+                label: label.to_string(),
+                toggle: Some(Toggle::Radio(i == selected)),
+                ..MenuNode::default()
+            })
+            .collect();
+        let root = MenuNode { children, submenu: true, ..MenuNode::default() };
+        self.open_menu(name.to_string(), format!("familiar:{name}"), String::new(), root, anchor);
+    }
+
     pub fn close_menu(&mut self) -> bool {
         self.menu.rows.clear();
         self.menu.open.take().is_some()
@@ -234,6 +250,12 @@ impl SpatilState {
         }
 
         let (bus, path, id) = (open.bus.clone(), open.path.clone(), node.id);
+        if let Some(name) = bus.strip_prefix("familiar:") {
+            let name = name.to_string();
+            self.close_menu();
+            self.choice_made(&name, id.max(0) as usize);
+            return;
+        }
         self.close_menu();
         self.close_orb();
         self.send_menu_event(bus, path, id);

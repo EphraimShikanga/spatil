@@ -566,16 +566,19 @@ pub fn dividers(group: Rect, top_pad: f32, heights: &[f32], left: f32, right: f3
 
 // ---- Dropdown (closed): a plate, the value, a chevron ----
 
+/// The closed dropdown's paddings: (left, value to chevron, right).
+pub type DropPad = (f32, f32, f32);
+
 /// `chevron` is the icon's name and size; returns the dropdown's rect, right-aligned at `right`.
 #[allow(clippy::too_many_arguments)]
-pub fn dropdown(c: &mut Canvas, id: &str, right: f32, top: f32, height: f32, radius: f32, color: &str, value: &str, size: f32, chevron: (&str, f32), hover: bool) -> Rect {
+pub fn dropdown(c: &mut Canvas, id: &str, right: f32, top: f32, height: f32, radius: f32, color: &str, value: &str, size: f32, pad: DropPad, chevron: (&str, f32), hover: bool) -> Rect {
     let tw = c.measure(value, size, 400, 0.0);
-    let w = 12.0 + tw + 8.0 + chevron.1 + 10.0;
+    let w = pad.0 + tw + pad.1 + chevron.1 + pad.2;
     let rect = [right - w, top, w, height];
     c.plate(id, rect, radius, fill(color, hover));
     let (h, _) = crate::text::css_box(&c.font, size, 400);
-    c.text(id, value, rect[0] + 12.0, top + (height - h) * 0.5, size, 400, 0.0, hex("#F2F4F8"));
-    c.icon(&format!("{id}.chevron"), chevron.0, rect[0] + 12.0 + tw + 8.0, top + (height - chevron.1) * 0.5);
+    c.text(id, value, rect[0] + pad.0, top + (height - h) * 0.5, size, 400, 0.0, hex("#F2F4F8"));
+    c.icon(&format!("{id}.chevron"), chevron.0, rect[0] + pad.0 + tw + pad.1, top + (height - chevron.1) * 0.5);
     rect
 }
 

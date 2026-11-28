@@ -2,6 +2,7 @@
 
 pub mod bluetooth;
 pub mod battery;
+pub mod capture;
 pub mod session;
 pub mod sound;
 

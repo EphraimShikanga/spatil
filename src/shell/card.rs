@@ -26,6 +26,7 @@ pub enum Panel {
     Sound,
     Battery,
     Session,
+    Capture,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -117,6 +118,12 @@ pub enum Target {
     SessionRow(crate::shell::demo::SessionAction),
     SessionCancel,
     SessionConfirm,
+    CaptureKind(usize),
+    CaptureTarget(usize),
+    CaptureDelay,
+    CaptureCursor,
+    CaptureClipboard,
+    CapturePrimary,
 }
 
 #[derive(Default)]
@@ -392,6 +399,7 @@ impl SpatilState {
             Panel::Sound => self.sound_activate(target),
             Panel::Battery => self.battery_activate(target),
             Panel::Session => self.session_activate(target),
+            Panel::Capture => self.capture_activate(target),
             _ => self.card_activate(target),
         }
     }
@@ -464,6 +472,7 @@ impl SpatilState {
         Panel::Sound => self.sound_height(),
             Panel::Battery => self.battery_height(),
             Panel::Session => self.session_height(),
+            Panel::Capture => self.capture_height(),
         }
     }
 
@@ -508,6 +517,7 @@ impl SpatilState {
                 Panel::Sound => self.draw_sound(&mut canvas, full, corner),
                 Panel::Battery => self.draw_battery(&mut canvas, full, corner),
                 Panel::Session => self.draw_session(&mut canvas, full, corner),
+                Panel::Capture => self.draw_capture(&mut canvas, full, corner),
             }
         }
         self.draw_note(&mut canvas, full, corner, t);
