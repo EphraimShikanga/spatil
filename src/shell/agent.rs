@@ -210,6 +210,12 @@ impl AgentRuntime {
         self.phase = phase;
     }
 
+    /// Hands the phase back to the stand-in timeline (the card's flow finishing).
+    pub fn resume(&mut self, phase: AgentPhase) {
+        self.scripted = false;
+        self.set_phase(phase);
+    }
+
     pub fn apply(&mut self, event: AgentEvent) -> bool {
         match transition(self.phase, event, self.plan.len()) {
             Some(next) => {

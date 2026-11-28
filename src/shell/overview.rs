@@ -302,6 +302,10 @@ impl SpatilState {
 
     /// The Foot: time and date beside the orb, with Settings and Power when `actions`.
     pub fn draw_foot(&mut self, c: &mut Canvas, x0: f32, top: f32, corner: Corner, date: &str, actions: bool) {
+        // Under the voice flow the transcript takes the Foot's place (`draw_voice_foot`).
+        if self.voice_in_card() {
+            return;
+        }
         let left = matches!(corner, Corner::TopLeft | Corner::BottomLeft);
         let secs = self.wgpu_state.orb_frame.as_ref().map_or(0, |f| f.seconds_of_day as u32);
         let time = format!("{:02}:{:02}", (secs / 3600) % 24, (secs / 60) % 60);

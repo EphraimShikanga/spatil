@@ -526,6 +526,43 @@ fn map(state: &mut SpatilState, event_loop: &mut EventLoop<'static, SpatilState>
     shot(state, "map", None);
 }
 
+/// AgentAsk.dc.html: typing mode with the design's request in the focused input.
+fn agent_ask(state: &mut SpatilState, event_loop: &mut EventLoop<'static, SpatilState>, shot: &Shot<'_>) {
+    state.open_card_for_fixture();
+    settle(state, event_loop, 1200.0);
+    state.open_typing("Group my terminal and browser into a research cluster");
+    state.hud_input_key(crate::shell::widgets::InputKey::Home);
+    settle(state, event_loop, 1500.0);
+    shot(state, "agentask", None);
+}
+
+fn agent_plan(state: &mut SpatilState, event_loop: &mut EventLoop<'static, SpatilState>, shot: &Shot<'_>) {
+    open_panel(state, event_loop, crate::shell::card::Panel::AgentPlan);
+    shot(state, "agentplan", None);
+}
+
+/// AgentRun.dc.html: step 2 of 3 under way, the rim a third full.
+fn agent_run(state: &mut SpatilState, event_loop: &mut EventLoop<'static, SpatilState>, shot: &Shot<'_>) {
+    open_panel(state, event_loop, crate::shell::card::Panel::AgentRun);
+    state.card.ask.flow = crate::shell::panels::agent::Flow::Running { step: 1, ms: -60_000.0 };
+    state.script_run_step(1);
+    settle(state, event_loop, 1200.0);
+    shot(state, "agentrun", None);
+}
+
+/// VoiceCard.dc.html: holding the Foot's orb with the card open (compared on the foot strip).
+fn voice_card(state: &mut SpatilState, event_loop: &mut EventLoop<'static, SpatilState>, shot: &Shot<'_>) {
+    state.open_card_for_fixture();
+    settle(state, event_loop, 1200.0);
+    let said = state.demo.voice_transcript.clone();
+    state.agent.set_transcript(&said);
+    state.agent.script_phase(crate::shell::agent::AgentPhase::Listening);
+    // The mockup's `vu` marks as Chrome captured them, 1.5s into the animation
+    // (`--virtual-time-budget=1500`); the shot itself adds the last frame.
+    settle(state, event_loop, 1500.0 - FRAME_MS);
+    shot(state, "voicecard", Some(Crop { reference: "VoiceCard", ours: [48.0, 740.0, 380.0, 68.0], at: [48.0, 740.0] }));
+}
+
 /// Every screen the fixture renders, in order. Later stages add theirs here.
 pub const DESIGN_SCREENS: &[DesignScreen] = &[
     DesignScreen { name: "Main+Wifi", run: main_and_wifi },
@@ -540,6 +577,10 @@ pub const DESIGN_SCREENS: &[DesignScreen] = &[
     DesignScreen { name: "Calendar", run: calendar },
     DesignScreen { name: "Windows", run: windows },
     DesignScreen { name: "Map", run: map },
+    DesignScreen { name: "AgentAsk", run: agent_ask },
+    DesignScreen { name: "AgentPlan", run: agent_plan },
+    DesignScreen { name: "AgentRun", run: agent_run },
+    DesignScreen { name: "VoiceCard", run: voice_card },
 ];
 
 /// `--fixture design`: every design screen at the design's viewport and sample data, at 1x and
@@ -669,6 +710,8 @@ impl SpatilState {
         self.agent.privacy = false;
         self.agent.alerts = 0;
         self.card.keep_awake = true;
+        self.card.ask = Default::default();
+        self.banner.arrival = None;
         self.dispatch_pointer_motion_absolute(20.0, 20.0);
     }
 

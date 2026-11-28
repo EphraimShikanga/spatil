@@ -31,6 +31,9 @@ pub enum Panel {
     Calendar,
     Windows,
     Map,
+    AgentAsk,
+    AgentPlan,
+    AgentRun,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -139,6 +142,12 @@ pub enum Target {
     MapCentre,
     MapView(usize),
     MapSave,
+    AskSuggestion(usize),
+    AskField,
+    AskSend,
+    PlanDoIt,
+    PlanChange,
+    RunStop,
     CaptureKind(usize),
     CaptureTarget(usize),
     CaptureDelay,
@@ -185,6 +194,9 @@ pub struct CardRuntime {
     pub map_drag: Option<(f64, f32, bool)>,
     /// The Map's standing windows on screen, in draw order, for clicks.
     pub map_quads: Vec<(usize, [[f32; 2]; 4])>,
+    pub ask: crate::shell::panels::agent::AskUi,
+    /// How far the card steps back under the voice flow.
+    pub voice: Eased,
 }
 
 impl Default for CardRuntime {
@@ -213,6 +225,8 @@ impl Default for CardRuntime {
             map_pose: Default::default(),
             map_drag: None,
             map_quads: Vec::new(),
+            ask: Default::default(),
+            voice: Eased::default(),
         }
     }
 }
@@ -389,10 +403,19 @@ impl SpatilState {
     }
 
     pub fn hud_input_focused(&self) -> bool {
-        self.orb_expanded() && self.card.top() == Panel::Wifi && self.card.wifi.input_focused
+        self.orb_expanded()
+            && match self.card.top() {
+                Panel::Wifi => self.card.wifi.input_focused,
+                Panel::AgentAsk => self.card.ask.focused,
+                _ => false,
+            }
     }
 
     pub fn hud_input_key(&mut self, key: InputKey) {
+        if self.card.top() == Panel::AgentAsk {
+            self.agent_input_key(key);
+            return;
+        }
         match self.card.wifi.input.key(key) {
             InputOutcome::Submit => self.wifi_connect_expanded(),
             InputOutcome::Cancel => {
@@ -404,11 +427,19 @@ impl SpatilState {
     }
 
     pub fn hud_input_text(&mut self, text: &str) {
+        if self.card.top() == Panel::AgentAsk {
+            self.card.ask.input.insert(text);
+            return;
+        }
         self.card.wifi.input.insert(text);
     }
 
     pub fn card_hover(&mut self, point: Point<f64, Logical>) {
         self.card.hovered = if self.card_contains(point) { self.card.hits.at(point) } else { None };
+        self.card.ask.hovered_suggestion = match self.card.hovered {
+            Some(Target::AskSuggestion(i)) => Some(i),
+            _ => None,
+        };
         if let Some(slider) = self.card.dragging {
             self.slider_drag(slider, point);
         }
@@ -456,6 +487,7 @@ impl SpatilState {
             Panel::Calendar => self.calendar_activate(target),
             Panel::Windows => self.windows_activate(target),
             Panel::Map => self.map_activate(target),
+            Panel::AgentAsk | Panel::AgentPlan | Panel::AgentRun => self.agent_activate(target),
             _ => self.card_activate(target),
         }
     }
@@ -514,6 +546,10 @@ impl SpatilState {
         card.band.tick((card.depth() > 1) as u8 as f32, stiffness, damping, dt);
         card.wifi_switch.tick(on as u8 as f32, stiffness, damping, dt);
         card.switches.tick(stiffness, damping, dt);
+        let voice = self.voice_in_card() && self.orb_expanded();
+        self.card.voice.tick(voice as u8 as f32, stiffness, damping, dt);
+        self.tick_agent_flow(dt_ms);
+        let card = &mut self.card;
         if let Some((_, age)) = card.note.as_mut() {
             *age += dt_ms;
         }
@@ -538,6 +574,7 @@ impl SpatilState {
             Panel::Calendar => self.calendar_height(),
             Panel::Windows => self.windows_height(),
             Panel::Map => self.map_height(),
+            Panel::AgentAsk | Panel::AgentPlan | Panel::AgentRun => self.agent_panel_height(panel),
         }
     }
 
@@ -590,6 +627,19 @@ impl SpatilState {
                 Panel::Calendar => self.draw_calendar(&mut canvas, full, corner),
                 Panel::Windows => self.draw_windows(&mut canvas, full, corner),
                 Panel::Map => self.draw_map(&mut canvas, full, corner),
+                Panel::AgentAsk | Panel::AgentPlan | Panel::AgentRun => {
+                    let shown = self.card.shown;
+                    self.draw_agent_panel(&mut canvas, full, corner, shown)
+                }
+            }
+            if self.card.voice.value > 0.002 {
+                let amount = self.card.voice.value.clamp(0.0, 1.0);
+                self.draw_voice_dim(&mut canvas, full, corner, amount);
+                let bottom = matches!(corner, Corner::BottomLeft | Corner::BottomRight);
+                let foot_top = if bottom { full[1] + full[3] - 12.0 - 56.0 } else { full[1] + 12.0 };
+                if self.voice_in_card() {
+                    self.draw_voice_foot(&mut canvas, full[0], foot_top, corner);
+                }
             }
         }
         self.draw_note(&mut canvas, full, corner, t);

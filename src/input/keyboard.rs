@@ -19,6 +19,7 @@ enum Handled {
     CancelListening,
     TalkKeyUp,
     Input(Keysym),
+    TypeInstead(String),
 }
 
 fn vt_switch_target(sym: Keysym) -> Option<i32> {
@@ -78,6 +79,15 @@ impl SpatilState {
             {
                 return FilterResult::Intercept(Handled::CancelListening);
             }
+            // Starting to type while it listens switches to typing mode.
+            if data.agent.phase() == crate::shell::agent::AgentPhase::Listening
+                && !mods.ctrl
+                && !mods.alt
+                && !mods.logo
+                && let Some(ch) = sym.key_char().filter(|c| !c.is_control())
+            {
+                return FilterResult::Intercept(Handled::TypeInstead(ch.to_string()));
+            }
             if data.orb_expanded() && sym.raw() == keysyms::KEY_Escape {
                 return FilterResult::Intercept(Handled::CloseCard);
             }
@@ -98,6 +108,7 @@ impl SpatilState {
                 self.cancel_listening();
             }
             Some(Handled::TalkKeyUp) => self.talk_key_up(),
+            Some(Handled::TypeInstead(text)) => self.type_while_listening(&text),
             Some(Handled::Input(sym)) => self.hud_input_keysym(sym),
             Some(Handled::Menu(sym)) => self.menu_key(sym),
             Some(Handled::CloseCard) => self.card_escape(),

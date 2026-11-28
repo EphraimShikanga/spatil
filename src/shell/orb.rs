@@ -356,7 +356,7 @@ impl SpatilState {
         if key.held {
             self.agent.apply(crate::shell::agent::AgentEvent::Release);
         } else {
-            tracing::info!("familiar: type mode requested (placeholder; typing is not built yet)");
+            self.open_typing("");
         }
     }
 
