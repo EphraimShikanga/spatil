@@ -448,8 +448,24 @@ fn main_and_wifi(state: &mut SpatilState, event_loop: &mut EventLoop<'static, Sp
     shot(state, "wifi", None);
 }
 
+/// Opens the card and pushes `panel`, settled, as the design shows it.
+fn open_panel(state: &mut SpatilState, event_loop: &mut EventLoop<'static, SpatilState>, panel: crate::shell::card::Panel) {
+    state.open_card_for_fixture();
+    settle(state, event_loop, 1200.0);
+    state.card_push(panel);
+    settle(state, event_loop, 1500.0);
+}
+
+fn bluetooth(state: &mut SpatilState, event_loop: &mut EventLoop<'static, SpatilState>, shot: &Shot<'_>) {
+    open_panel(state, event_loop, crate::shell::card::Panel::Bluetooth);
+    shot(state, "bluetooth", None);
+}
+
 /// Every screen the fixture renders, in order. Later stages add theirs here.
-pub const DESIGN_SCREENS: &[DesignScreen] = &[DesignScreen { name: "Main+Wifi", run: main_and_wifi }];
+pub const DESIGN_SCREENS: &[DesignScreen] = &[
+    DesignScreen { name: "Main+Wifi", run: main_and_wifi },
+    DesignScreen { name: "Bluetooth", run: bluetooth },
+];
 
 /// `--fixture design`: every design screen at the design's viewport and sample data, at 1x and
 /// 2x, with a layout record of every rect drawn, for `tests/familiar_control_centre_fidelity.py`.

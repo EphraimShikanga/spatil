@@ -18,6 +18,7 @@ pub mod mpris;
 pub mod network;
 pub mod nm;
 pub mod overview;
+pub mod panels;
 pub mod power;
 pub mod services;
 pub mod orb;

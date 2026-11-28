@@ -77,13 +77,8 @@ pub fn battery_detail(battery: &crate::shell::control::Battery) -> String {
 }
 
 impl SpatilState {
-    fn hovering(&self, target: &Target) -> bool {
-        self.card.hovered.as_ref() == Some(target)
-    }
-
     fn hit(&mut self, c: &mut Canvas, id: &str, target: Target, rect: [f32; 4]) {
-        c.hit(id, rect);
-        self.card.hits.push(target, rect);
+        self.hit_area(c, id, target, rect);
     }
 
     pub fn draw_overview(&mut self, c: &mut Canvas, card: [f32; 4], corner: Corner, data: &ControlData) {

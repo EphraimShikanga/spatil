@@ -22,6 +22,7 @@ const NOTE_MS: f32 = 2500.0;
 pub enum Panel {
     Overview,
     Wifi,
+    Bluetooth,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -94,6 +95,12 @@ pub enum Target {
     Connect,
     HiddenNetwork,
     NetworkSettings,
+    /// The switch or text action at the end of a PanelHead.
+    HeadSwitch,
+    HeadAction,
+    /// A Bluetooth device's action button, by index into the demo devices.
+    Bluetooth(usize),
+    BluetoothSettings,
 }
 
 #[derive(Default)]
@@ -126,6 +133,7 @@ pub struct CardRuntime {
     pub wifi: WifiUi,
     pub night_light: bool,
     pub keep_awake: bool,
+    pub switches: crate::shell::panels::Switches,
 }
 
 impl Default for CardRuntime {
@@ -149,6 +157,7 @@ impl Default for CardRuntime {
             wifi: WifiUi { input: TextInput::password(), ..WifiUi::default() },
             night_light: false,
             keep_awake: false,
+            switches: Default::default(),
         }
     }
 }
@@ -352,7 +361,10 @@ impl SpatilState {
                 self.slider_drag(slider, point);
             }
             Target::WifiText => self.card_push(Panel::Wifi),
-            other => self.card_activate(other),
+            other => match self.card.top() {
+                Panel::Bluetooth => self.bluetooth_activate(other),
+                _ => self.card_activate(other),
+            },
         }
         true
     }
@@ -405,6 +417,7 @@ impl SpatilState {
         card.content.tick(visible as u8 as f32, stiffness, damping, dt);
         card.band.tick((card.depth() > 1) as u8 as f32, stiffness, damping, dt);
         card.wifi_switch.tick(on as u8 as f32, stiffness, damping, dt);
+        card.switches.tick(stiffness, damping, dt);
         if let Some((_, age)) = card.note.as_mut() {
             *age += dt_ms;
         }
@@ -420,6 +433,7 @@ impl SpatilState {
         match panel {
             Panel::Overview => crate::shell::overview::height(&data),
             Panel::Wifi => self.wifi_panel_height(&data),
+            Panel::Bluetooth => self.bluetooth_height(),
         }
     }
 
@@ -460,6 +474,7 @@ impl SpatilState {
             match self.card.shown {
                 Panel::Overview => self.draw_overview(&mut canvas, full, corner, &data),
                 Panel::Wifi => self.draw_wifi_panel(&mut canvas, full, corner, &data),
+                Panel::Bluetooth => self.draw_bluetooth(&mut canvas, full, corner),
             }
         }
         self.draw_note(&mut canvas, full, corner, t);
