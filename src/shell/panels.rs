@@ -7,6 +7,7 @@ pub mod calendar;
 pub mod capture;
 pub mod session;
 pub mod sound;
+pub mod windows;
 
 use std::collections::HashMap;
 

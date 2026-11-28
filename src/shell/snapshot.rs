@@ -516,6 +516,11 @@ fn calendar(state: &mut SpatilState, event_loop: &mut EventLoop<'static, SpatilS
     shot(state, "calendar", None);
 }
 
+fn windows(state: &mut SpatilState, event_loop: &mut EventLoop<'static, SpatilState>, shot: &Shot<'_>) {
+    open_panel(state, event_loop, crate::shell::card::Panel::Windows);
+    shot(state, "windows", None);
+}
+
 /// Every screen the fixture renders, in order. Later stages add theirs here.
 pub const DESIGN_SCREENS: &[DesignScreen] = &[
     DesignScreen { name: "Main+Wifi", run: main_and_wifi },
@@ -528,6 +533,7 @@ pub const DESIGN_SCREENS: &[DesignScreen] = &[
     DesignScreen { name: "Arrival", run: arrival },
     DesignScreen { name: "Alerts", run: alerts },
     DesignScreen { name: "Calendar", run: calendar },
+    DesignScreen { name: "Windows", run: windows },
 ];
 
 /// `--fixture design`: every design screen at the design's viewport and sample data, at 1x and

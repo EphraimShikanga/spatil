@@ -29,6 +29,7 @@ pub enum Panel {
     Capture,
     Alerts,
     Calendar,
+    Windows,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -128,6 +129,9 @@ pub enum Target {
     MonthPrev,
     MonthNext,
     EventJoin(usize),
+    WindowThumb(usize, usize),
+    BringHere(usize),
+    LoneWindow(usize),
     CaptureKind(usize),
     CaptureTarget(usize),
     CaptureDelay,
@@ -428,6 +432,7 @@ impl SpatilState {
             Panel::Capture => self.capture_activate(target),
             Panel::Alerts => self.alerts_activate(target),
             Panel::Calendar => self.calendar_activate(target),
+            Panel::Windows => self.windows_activate(target),
             _ => self.card_activate(target),
         }
     }
@@ -503,6 +508,7 @@ impl SpatilState {
             Panel::Capture => self.capture_height(),
             Panel::Alerts => self.alerts_height(),
             Panel::Calendar => self.calendar_height(),
+            Panel::Windows => self.windows_height(),
         }
     }
 
@@ -553,6 +559,7 @@ impl SpatilState {
                 Panel::Capture => self.draw_capture(&mut canvas, full, corner),
                 Panel::Alerts => self.draw_alerts(&mut canvas, full, corner),
                 Panel::Calendar => self.draw_calendar(&mut canvas, full, corner),
+                Panel::Windows => self.draw_windows(&mut canvas, full, corner),
             }
         }
         self.draw_note(&mut canvas, full, corner, t);

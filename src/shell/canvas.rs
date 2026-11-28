@@ -177,6 +177,9 @@ pub fn bounds(c: &[[f32; 2]; 4]) -> [f32; 4] {
 pub struct Canvas {
     pub font: String,
     pub alpha: f32,
+    /// CSS `opacity` on a group over a flat backdrop: colours are drawn composited over it in
+    /// sRGB (and logged as declared).
+    pub group: Option<(f32, [f32; 4])>,
     panels: Vec<PanelInstance>,
     runs: Vec<TextRun>,
     icons: Vec<IconDraw>,
@@ -192,6 +195,7 @@ impl Canvas {
         Self {
             font: font.to_string(),
             alpha: 1.0,
+            group: None,
             panels: Vec::new(),
             runs: Vec::new(),
             icons: Vec::new(),
@@ -240,8 +244,21 @@ impl Canvas {
         }
     }
 
+    /// A colour as this canvas draws it: through the group's opacity, then its own alpha.
+    pub fn ink(&self, color: [f32; 4]) -> [f32; 4] {
+        let c = match self.group {
+            Some((opacity, backdrop)) => {
+                let mut m = crate::shell::widgets::mix(backdrop, color, opacity * color[3]);
+                m[3] = 1.0;
+                m
+            }
+            None => color,
+        };
+        with_alpha(c, self.alpha)
+    }
+
     pub fn plate(&mut self, id: &str, rect: [f32; 4], radius: f32, color: [f32; 4]) {
-        self.panels.push(PanelInstance::fill(rect, radius, with_alpha(color, self.alpha)));
+        self.panels.push(PanelInstance::fill(rect, radius, self.ink(color)));
         self.log.shape(id, "plate", rect, Some(color), radius);
     }
 
@@ -286,7 +303,7 @@ impl Canvas {
             y: top + base - ascent,
             size,
             weight,
-            color: with_alpha(color, self.alpha),
+            color: self.ink(color),
             tracking,
         });
         self.log.text(id, text, [x, top, w, h], color, size, weight, tracking);
@@ -431,7 +448,7 @@ impl Canvas {
                 y: box_top + base - ascent,
                 size,
                 weight: run.weight,
-                color: with_alpha(run.color, self.alpha),
+                color: self.ink(run.color),
                 tracking: 0.0,
             });
             if run.underline {
