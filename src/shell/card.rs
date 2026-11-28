@@ -24,6 +24,7 @@ pub enum Panel {
     Wifi,
     Bluetooth,
     Sound,
+    Battery,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -107,6 +108,9 @@ pub enum Target {
     SoundOutput(usize),
     SpatialSwitch,
     SoundInput,
+    PowerMode(usize),
+    CalmSwitch,
+    BatteryHistory,
 }
 
 #[derive(Default)]
@@ -370,6 +374,7 @@ impl SpatilState {
             other => match self.card.top() {
                 Panel::Bluetooth => self.bluetooth_activate(other),
                 Panel::Sound => self.sound_activate(other),
+                Panel::Battery => self.battery_activate(other),
                 _ => self.card_activate(other),
             },
         }
@@ -442,6 +447,7 @@ impl SpatilState {
             Panel::Wifi => self.wifi_panel_height(&data),
             Panel::Bluetooth => self.bluetooth_height(),
         Panel::Sound => self.sound_height(),
+            Panel::Battery => self.battery_height(),
         }
     }
 
@@ -484,6 +490,7 @@ impl SpatilState {
                 Panel::Wifi => self.draw_wifi_panel(&mut canvas, full, corner, &data),
                 Panel::Bluetooth => self.draw_bluetooth(&mut canvas, full, corner),
                 Panel::Sound => self.draw_sound(&mut canvas, full, corner),
+                Panel::Battery => self.draw_battery(&mut canvas, full, corner),
             }
         }
         self.draw_note(&mut canvas, full, corner, t);

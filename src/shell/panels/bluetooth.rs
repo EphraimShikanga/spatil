@@ -59,7 +59,7 @@ impl SpatilState {
     }
 
     pub fn bluetooth_height(&self) -> f32 {
-        panels::height(&self.bt_sections().iter().map(|(_, h)| *h).collect::<Vec<_>>())
+        panels::height(&self.bt_sections().iter().map(|(_, h)| *h).collect::<Vec<_>>(), 12.0)
     }
 
     pub fn draw_bluetooth(&mut self, c: &mut Canvas, card: [f32; 4], corner: Corner) {
@@ -67,7 +67,7 @@ impl SpatilState {
         let date = self.control_data().date;
         let on = self.bt_on();
         let mut row = 0usize;
-        for (section, top, h) in panels::place(corner, card, &self.bt_sections(), Section::Foot) {
+        for (section, top, h) in panels::place(corner, card, &self.bt_sections(), Section::Foot, 12.0) {
             match section {
                 Section::Head => self.panel_head(c, x0, top, "Bluetooth", HeadEnd::Switch("bluetooth", on)),
                 Section::ConnectedLabel => {

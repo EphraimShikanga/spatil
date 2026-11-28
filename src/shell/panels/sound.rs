@@ -49,13 +49,13 @@ impl SpatilState {
     }
 
     pub fn sound_height(&self) -> f32 {
-        panels::height(&self.sound_sections().iter().map(|(_, h)| *h).collect::<Vec<_>>())
+        panels::height(&self.sound_sections().iter().map(|(_, h)| *h).collect::<Vec<_>>(), 12.0)
     }
 
     pub fn draw_sound(&mut self, c: &mut Canvas, card: [f32; 4], corner: Corner) {
         let x0 = card[0];
         let data = self.control_data();
-        for (section, top, h) in panels::place(corner, card, &self.sound_sections(), Section::Foot) {
+        for (section, top, h) in panels::place(corner, card, &self.sound_sections(), Section::Foot, 12.0) {
             match section {
                 Section::Head => self.panel_head(c, x0, top, "Sound", HeadEnd::None),
                 Section::Outputs => {

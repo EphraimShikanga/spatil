@@ -1,6 +1,7 @@
 //! The control centre's selector and destination panels, and what they share.
 
 pub mod bluetooth;
+pub mod battery;
 pub mod sound;
 
 use std::collections::HashMap;
@@ -12,18 +13,18 @@ use crate::shell::orb::Eased;
 use crate::shell::widgets::{self, Style, hex};
 use crate::state::SpatilState;
 
-/// Every panel's padding above its first section and below its last, and the gap between.
+/// Every panel's padding above its first section and below its last. The gap between
+/// sections is the design's own per screen (10, 12 or 14).
 pub const PAD: f32 = 12.0;
-pub const GAP: f32 = 12.0;
 
-/// A panel's content height for sections of `heights`.
-pub fn height(heights: &[f32]) -> f32 {
-    PAD * 2.0 + heights.iter().sum::<f32>() + GAP * (heights.len() as f32 - 1.0).max(0.0)
+/// A panel's content height for sections of `heights`, `gap` apart.
+pub fn height(heights: &[f32], gap: f32) -> f32 {
+    PAD * 2.0 + heights.iter().sum::<f32>() + gap * (heights.len() as f32 - 1.0).max(0.0)
 }
 
 /// Each section's top. Bottom corners stack in order from the far edge; top corners put the
 /// Foot next to the orb and keep the rest in order (stage 2: the PanelHead stays by the Foot).
-pub fn place<S: Copy + PartialEq>(corner: Corner, card: [f32; 4], sections: &[(S, f32)], foot: S) -> Vec<(S, f32, f32)> {
+pub fn place<S: Copy + PartialEq>(corner: Corner, card: [f32; 4], sections: &[(S, f32)], foot: S, gap: f32) -> Vec<(S, f32, f32)> {
     let bottom = matches!(corner, Corner::BottomLeft | Corner::BottomRight);
     let mut order: Vec<(S, f32)> = sections.to_vec();
     if !bottom
@@ -37,7 +38,7 @@ pub fn place<S: Copy + PartialEq>(corner: Corner, card: [f32; 4], sections: &[(S
         .into_iter()
         .map(|(s, h)| {
             let top = y;
-            y += h + GAP;
+            y += h + gap;
             (s, top, h)
         })
         .collect()
@@ -153,10 +154,10 @@ mod tests {
     #[test]
     fn sections_stack_from_the_far_edge_or_beside_the_orb() {
         let s = [("head", 40.0), ("body", 100.0), ("foot", 56.0)];
-        assert_eq!(height(&[40.0, 100.0, 56.0]), 24.0 + 196.0 + 24.0);
-        let b = place(Corner::BottomRight, [0.0, 100.0, 380.0, 244.0], &s, "foot");
+        assert_eq!(height(&[40.0, 100.0, 56.0], 12.0), 24.0 + 196.0 + 24.0);
+        let b = place(Corner::BottomRight, [0.0, 100.0, 380.0, 244.0], &s, "foot", 12.0);
         assert_eq!(b.iter().map(|(n, y, _)| (*n, *y)).collect::<Vec<_>>(), vec![("head", 112.0), ("body", 164.0), ("foot", 276.0)]);
-        let t = place(Corner::TopLeft, [0.0, 12.0, 380.0, 244.0], &s, "foot");
+        let t = place(Corner::TopLeft, [0.0, 12.0, 380.0, 244.0], &s, "foot", 12.0);
         assert_eq!(t[0], ("foot", 24.0, 56.0), "the Foot's orb is the closed orb");
         assert_eq!(t[1].0, "head", "the head stays beside the Foot");
     }
