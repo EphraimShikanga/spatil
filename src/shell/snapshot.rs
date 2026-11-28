@@ -688,18 +688,18 @@ fn design_fixture_at(out_dir: &Path, scale: u32, only: Option<&str>) -> Result<(
     }
 
     if scale == 1 && only.is_none() {
-        for (corner, name) in [(Corner::TopLeft, "top-left"), (Corner::TopRight, "top-right"), (Corner::BottomLeft, "bottom-left")] {
-            state.preview_orb_corner(corner);
-            state.reset_for_fixture();
-            settle(&mut state, &mut event_loop, 1500.0);
-            state.open_card_for_fixture();
-            settle(&mut state, &mut event_loop, 1500.0);
-            shot(&mut state, &format!("corner-{name}-main"), None);
-            state.fixture_push_wifi();
-            settle(&mut state, &mut event_loop, 1500.0);
-            state.fixture_expand_password();
-            settle(&mut state, &mut event_loop, 2000.0);
-            shot(&mut state, &format!("corner-{name}-wifi"), None);
+        // Every screen again in the other corners (the layout's mirroring rules), unchecked
+        // against the references, for looking at.
+        for (corner, cname) in [(Corner::TopLeft, "top-left"), (Corner::TopRight, "top-right"), (Corner::BottomLeft, "bottom-left")] {
+            let corner_shot = |state: &mut SpatilState, name: &str, _crop: Option<Crop>| {
+                shot(state, &format!("corner-{cname}-{name}"), None);
+            };
+            for screen in DESIGN_SCREENS.iter().filter(|s| s.name != "Routing") {
+                state.preview_orb_corner(corner);
+                state.reset_for_fixture();
+                settle(&mut state, &mut event_loop, 900.0);
+                (screen.run)(&mut state, &mut event_loop, &corner_shot);
+            }
         }
         state.preview_orb_corner(Corner::BottomRight);
     }
