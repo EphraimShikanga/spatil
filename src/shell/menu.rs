@@ -43,6 +43,137 @@ impl MenuRuntime {
         self.open.is_some()
     }
 
+    /// Opens `root` beside `anchor` under `key`; a `familiar:` bus routes choices back in.
+    pub fn open_root(&mut self, key: String, bus: String, root: MenuNode, anchor: [f32; 4]) {
+        self.open = Some(OpenMenu { key, bus, path: String::new(), root, trail: Vec::new(), highlighted: None, anchor });
+    }
+
+    pub fn close(&mut self) {
+        self.rows.clear();
+        self.open = None;
+    }
+
+    pub fn open_menu(&self) -> Option<&OpenMenu> {
+        self.open.as_ref()
+    }
+
+    pub fn highlight(&mut self, index: Option<usize>) {
+        if let Some(open) = &mut self.open {
+            open.highlighted = index;
+        }
+    }
+
+    /// Eases the menu in or out and lays it out inside `zone`.
+    pub fn tick_in(&mut self, dt_ms: f32, font: &str, font_size: f32, zone: Rectangle<i32, Logical>) {
+        let dt = dt_ms / 1000.0;
+        let target = if self.open.is_some() { 1.0 } else { 0.0 };
+        let (alpha, velocity) = spring_step(self.alpha, self.velocity, target, 240.0, 27.0, dt);
+        self.alpha = alpha.clamp(0.0, 1.0);
+        self.velocity = velocity;
+        let Some(open) = &self.open else {
+            return;
+        };
+        let (width, height, rows) = layout(open.level(), font, font_size);
+        let rect = place(open.anchor, width, height, zone);
+        self.rect = rect;
+        self.rows = rows.into_iter().map(|(index, r)| (index, [rect[0] + r[0], rect[1] + r[1], r[2], r[3]])).collect();
+    }
+
+    pub fn row_at(&self, point: Point<f64, Logical>) -> Option<usize> {
+        if !self.visible() {
+            return None;
+        }
+        self.rows.iter().find_map(|(index, rect)| {
+            let inside = point.x >= rect[0] as f64
+                && point.x <= (rect[0] + rect[2]) as f64
+                && point.y >= rect[1] as f64
+                && point.y <= (rect[1] + rect[3]) as f64;
+            inside.then_some(*index)
+        })
+    }
+
+    /// The menu on its enamel surface: rows, ticks, highlight.
+    pub fn draw(&self, font: &str, font_size: f32, panels: &mut Vec<PanelInstance>, runs: &mut Vec<TextRun>) {
+        if !self.visible() {
+            return;
+        }
+        let Some(open) = &self.open else {
+            return;
+        };
+        let items = open.level();
+        let alpha = self.alpha;
+
+        panels.push(PanelInstance::new(self.rect, RADIUS, alpha, PanelKind::Surface));
+
+        let mut text = crate::config::parse_hex_color("#F2F4F8");
+        let mut dim = crate::config::parse_hex_color("#8A909B");
+
+        for (index, rect) in &self.rows {
+            let Some(node) = items.get(*index) else {
+                continue;
+            };
+            if node.separator {
+                let line = [rect[0] + PAD_X, rect[1] + rect[3] * 0.5, rect[2] - PAD_X * 2.0, 1.0];
+                panels.push(PanelInstance::new(line, 0.0, alpha, PanelKind::Rule));
+                continue;
+            }
+            if open.highlighted == Some(*index) && node.enabled {
+                panels.push(PanelInstance::new(*rect, RADIUS * 0.5, alpha, PanelKind::Highlight));
+            }
+
+            let color = if node.enabled {
+                text[3] = alpha;
+                text
+            } else {
+                dim[3] = alpha * 0.8;
+                dim
+            };
+            let baseline_y = rect[1] + PAD_Y;
+
+            if let Some(toggle) = node.toggle {
+                let (mark, on) = match toggle {
+                    Toggle::Checkmark(on) => (CHECK, on),
+                    Toggle::Radio(on) => (RADIO, on),
+                };
+                if on {
+                    runs.push(TextRun {
+                        text: mark.to_string(),
+                        x: rect[0] + PAD_X,
+                        y: baseline_y,
+                        size: font_size,
+                        weight: crate::text::REGULAR,
+                        color,
+                        tracking: 0.0,
+                    });
+                }
+            }
+
+            runs.push(TextRun {
+                text: node.label.clone(),
+                x: rect[0] + PAD_X + GUTTER,
+                y: baseline_y,
+                size: font_size,
+                weight: crate::text::REGULAR,
+                color,
+                tracking: 0.0,
+            });
+
+            if node.submenu {
+                let arrow_w = crate::text::measure(ARROW, font, font_size, crate::text::REGULAR);
+                runs.push(TextRun {
+                    text: ARROW.to_string(),
+                    x: rect[0] + rect[2] - PAD_X - arrow_w,
+                    y: baseline_y,
+                    size: font_size,
+                    weight: crate::text::REGULAR,
+                    color,
+                    tracking: 0.0,
+                });
+            }
+        }
+    }
+
+
     pub fn visible(&self) -> bool {
         self.open.is_some() && self.alpha > 0.01
     }
@@ -177,39 +308,12 @@ impl SpatilState {
     }
 
     pub fn tick_menu(&mut self, dt_ms: f32) {
-        let dt = dt_ms / 1000.0;
-        let target = if self.menu.open.is_some() { 1.0 } else { 0.0 };
-        let (alpha, velocity) =
-            spring_step(self.menu.alpha, self.menu.velocity, target, 240.0, 27.0, dt);
-        self.menu.alpha = alpha.clamp(0.0, 1.0);
-        self.menu.velocity = velocity;
-
-        let Some(open) = &self.menu.open else {
-            return;
-        };
-        let font = self.config.shell.font.clone();
-        let font_size = self.config.shell.font_size;
-        let (width, height, rows) = layout(open.level(), &font, font_size);
-        let rect = place(open.anchor, width, height, self.orb_zone());
-
-        self.menu.rect = rect;
-        self.menu.rows = rows
-            .into_iter()
-            .map(|(index, r)| (index, [rect[0] + r[0], rect[1] + r[1], r[2], r[3]]))
-            .collect();
+        let (font, size, zone) = (self.config.shell.font.clone(), self.config.shell.font_size, self.orb_zone());
+        self.menu.tick_in(dt_ms, &font, size, zone);
     }
 
     pub fn menu_at(&self, point: Point<f64, Logical>) -> Option<usize> {
-        if !self.menu.visible() {
-            return None;
-        }
-        self.menu.rows.iter().find_map(|(index, rect)| {
-            let inside = point.x >= rect[0] as f64
-                && point.x <= (rect[0] + rect[2]) as f64
-                && point.y >= rect[1] as f64
-                && point.y <= (rect[1] + rect[3]) as f64;
-            inside.then_some(*index)
-        })
+        self.menu.row_at(point)
     }
 
     pub fn menu_contains(&self, point: Point<f64, Logical>) -> bool {
@@ -316,84 +420,7 @@ impl SpatilState {
     }
 
     pub fn menu_draw(&self, panels: &mut Vec<PanelInstance>, runs: &mut Vec<TextRun>) {
-        if !self.menu.visible() {
-            return;
-        }
-        let Some(open) = &self.menu.open else {
-            return;
-        };
-        let items = open.level();
-        let alpha = self.menu.alpha;
-        let font_size = self.config.shell.font_size;
-
-        panels.push(PanelInstance::new(self.menu.rect, RADIUS, alpha, PanelKind::Surface));
-
-        let mut text = crate::config::parse_hex_color("#F2F4F8");
-        let mut dim = crate::config::parse_hex_color("#8A909B");
-
-        for (index, rect) in &self.menu.rows {
-            let Some(node) = items.get(*index) else {
-                continue;
-            };
-            if node.separator {
-                let line = [rect[0] + PAD_X, rect[1] + rect[3] * 0.5, rect[2] - PAD_X * 2.0, 1.0];
-                panels.push(PanelInstance::new(line, 0.0, alpha, PanelKind::Rule));
-                continue;
-            }
-            if open.highlighted == Some(*index) && node.enabled {
-                panels.push(PanelInstance::new(*rect, RADIUS * 0.5, alpha, PanelKind::Highlight));
-            }
-
-            let color = if node.enabled {
-                text[3] = alpha;
-                text
-            } else {
-                dim[3] = alpha * 0.8;
-                dim
-            };
-            let baseline_y = rect[1] + PAD_Y;
-
-            if let Some(toggle) = node.toggle {
-                let (mark, on) = match toggle {
-                    Toggle::Checkmark(on) => (CHECK, on),
-                    Toggle::Radio(on) => (RADIO, on),
-                };
-                if on {
-                    runs.push(TextRun {
-                        text: mark.to_string(),
-                        x: rect[0] + PAD_X,
-                        y: baseline_y,
-                        size: font_size,
-                        weight: crate::text::REGULAR,
-                        color,
-                        tracking: 0.0,
-                    });
-                }
-            }
-
-            runs.push(TextRun {
-                text: node.label.clone(),
-                x: rect[0] + PAD_X + GUTTER,
-                y: baseline_y,
-                size: font_size,
-                weight: crate::text::REGULAR,
-                color,
-                tracking: 0.0,
-            });
-
-            if node.submenu {
-                let arrow_w = crate::text::measure(ARROW, &self.config.shell.font, font_size, crate::text::REGULAR);
-                runs.push(TextRun {
-                    text: ARROW.to_string(),
-                    x: rect[0] + rect[2] - PAD_X - arrow_w,
-                    y: baseline_y,
-                    size: font_size,
-                    weight: crate::text::REGULAR,
-                    color,
-                    tracking: 0.0,
-                });
-            }
-        }
+        self.menu.draw(&self.config.shell.font, self.config.shell.font_size, panels, runs);
     }
 
     pub fn menu_report(&self) -> serde_json::Value {

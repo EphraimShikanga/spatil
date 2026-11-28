@@ -9,6 +9,7 @@ pub mod input;
 pub mod ipc;
 pub mod renderer;
 pub mod scene;
+pub mod settings;
 pub mod shell;
 pub mod state;
 pub mod text;

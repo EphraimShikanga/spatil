@@ -45,6 +45,8 @@ png = "0.18"
 resvg = { version = "0.45", default-features = false }
 cosmic-text = { version = "0.17.0", features = ["shape-run-cache"] }
 futures-util = "0.3"
+# Settings edits spatil.toml in place, keeping the user's comments and layout.
+toml_edit = "0.25"
 
 [dev-dependencies]
 naga = { version = "30", features = ["wgsl-in"] }

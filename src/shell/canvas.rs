@@ -487,18 +487,26 @@ impl Canvas {
 impl SpatilState {
     /// Hands a canvas to this frame's HUD base layer, uploading icons new to this scale.
     pub fn commit_canvas(&mut self, canvas: Canvas) {
-        let scale = self.wgpu_state.hud_scale;
+        commit(&mut self.wgpu_state, &mut self.hud_log, canvas);
+    }
+}
+
+/// A canvas into a renderer's HUD base layer (the compositor's, or a client's), its icons
+/// uploaded at the HUD scale, its layout record appended to `log`.
+pub fn commit(wgpu: &mut crate::renderer::WgpuState, log: &mut HudLog, canvas: Canvas) {
+    {
+        let scale = wgpu.hud_scale;
         let base = [
-            self.wgpu_state.panels.len(),
-            self.wgpu_state.tray_layout.len(),
-            self.wgpu_state.text_runs.len(),
+            wgpu.panels.len(),
+            wgpu.tray_layout.len(),
+            wgpu.text_runs.len(),
         ];
         let lens = [canvas.panels.len(), canvas.icons.len(), canvas.runs.len()];
         // Pixmaps follow the canvas's icons in the quad list, so they join its last segment.
         let quads = lens[1] + canvas.pixmaps.len();
         for (i, (clip, start)) in canvas.segments.iter().enumerate() {
             let end = canvas.segments.get(i + 1).map_or([lens[0], quads, lens[2]], |(_, m)| *m);
-            self.wgpu_state.hud_segments.push(crate::renderer::HudSegment {
+            wgpu.hud_segments.push(crate::renderer::HudSegment {
                 clip: *clip,
                 start: [base[0] + start[0], base[1] + start[1], base[2] + start[2]],
                 end: [base[0] + end[0], base[1] + end[1], base[2] + end[2]],
@@ -511,7 +519,7 @@ impl SpatilState {
             let n = seen.entry(variant.clone()).or_insert(0);
             let key = format!("{variant}#{n}");
             *n += 1;
-            if !self.wgpu_state.has_tray_icon(&key) {
+            if !wgpu.has_tray_icon(&key) {
                 let pixmap = match &icon.markup {
                     Some(svg) => crate::shell::icons::rasterize_fit(svg, icon.rect[2], icon.rect[3], scale),
                     None => crate::shell::icons::render(&icon.name, scale, &icon.recolor, icon.fit.then_some((icon.rect[2], icon.rect[3]))),
@@ -520,15 +528,15 @@ impl SpatilState {
                     tracing::warn!("no design icon called {:?}", icon.name);
                     continue;
                 };
-                self.wgpu_state.upload_tray_icon(key.clone(), pixmap.width, pixmap.height, &pixmap.bgra);
+                wgpu.upload_tray_icon(key.clone(), pixmap.width, pixmap.height, &pixmap.bgra);
             }
-            self.wgpu_state.tray_layout.push(TrayQuad { key, rect: icon.rect, alpha: icon.alpha, corners: icon.corners });
+            wgpu.tray_layout.push(TrayQuad { key, rect: icon.rect, alpha: icon.alpha, corners: icon.corners });
         }
-        self.wgpu_state.tray_layout.extend(canvas.pixmaps);
-        self.wgpu_state.panels.extend(canvas.panels);
-        self.wgpu_state.text_runs.extend(canvas.runs);
-        if self.hud_log.enabled {
-            self.hud_log.entries.extend(canvas.log.entries);
+        wgpu.tray_layout.extend(canvas.pixmaps);
+        wgpu.panels.extend(canvas.panels);
+        wgpu.text_runs.extend(canvas.runs);
+        if log.enabled {
+            log.entries.extend(canvas.log.entries);
         }
     }
 }

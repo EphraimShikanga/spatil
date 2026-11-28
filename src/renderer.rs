@@ -219,7 +219,12 @@ impl WgpuState {
             width: size.width.max(1),
             height: size.height.max(1),
             present_mode: surface_caps.present_modes[0],
-            alpha_mode: surface_caps.alpha_modes[0],
+            // A transparent mode when there is one, so a client (spatil-settings) can round its
+            // corners; the compositor's own frames clear to an opaque void anyway.
+            alpha_mode: [wgpu::CompositeAlphaMode::PreMultiplied, wgpu::CompositeAlphaMode::PostMultiplied]
+                .into_iter()
+                .find(|m| surface_caps.alpha_modes.contains(m))
+                .unwrap_or(surface_caps.alpha_modes[0]),
             view_formats: vec![],
             desired_maximum_frame_latency: 2,
         };

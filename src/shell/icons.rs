@@ -82,6 +82,7 @@ const ICONS: &[(&str, &str, &str, usize)] = &[
     ("recline", include_str!("../../assets/icons/familiar/recline.svg"), "SettingsScene", 57),
     ("chevron-down-12", include_str!("../../assets/icons/familiar/chevron-down-12.svg"), "SettingsFamiliar", 68),
     ("lock-small", include_str!("../../assets/icons/familiar/lock-small.svg"), "SettingsAgent", 79),
+    ("face-analog", include_str!("../../assets/icons/familiar/face-analog.svg"), "SettingsFamiliar", 44),
 ];
 
 /// The World toggle's glyph, the design's CSS 3D plane projected (`tests/familiar_world_grid_svg.py`).
