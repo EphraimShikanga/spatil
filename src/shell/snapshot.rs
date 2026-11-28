@@ -563,6 +563,30 @@ fn voice_card(state: &mut SpatilState, event_loop: &mut EventLoop<'static, Spati
     shot(state, "voicecard", Some(Crop { reference: "VoiceCard", ours: [48.0, 740.0, 380.0, 68.0], at: [48.0, 740.0] }));
 }
 
+/// Stage 17's overview routing ("Defined here"): each target pushes its panel.
+fn routing(state: &mut SpatilState, event_loop: &mut EventLoop<'static, SpatilState>, _shot: &Shot<'_>) {
+    use crate::shell::card::{Destination, Panel, Target, Toggle};
+    let cases = [
+        (Target::BluetoothText, Panel::Bluetooth),
+        (Target::Battery, Panel::Battery),
+        (Target::Output, Panel::Sound),
+        (Target::Power, Panel::Session),
+        (Target::Toggle(Toggle::Capture), Panel::Capture),
+        (Target::Destination(Destination::Alerts), Panel::Alerts),
+        (Target::Destination(Destination::Calendar), Panel::Calendar),
+        (Target::Destination(Destination::Windows), Panel::Windows),
+        (Target::Destination(Destination::Map), Panel::Map),
+    ];
+    for (target, panel) in cases {
+        state.reset_for_fixture();
+        state.open_card_for_fixture();
+        settle(state, event_loop, 300.0);
+        state.card_activate(target.clone());
+        let ok = state.card.top() == panel;
+        println!("overview routing {target:?} -> {panel:?}: {}", if ok { "ok" } else { "FAILED" });
+    }
+}
+
 /// Every screen the fixture renders, in order. Later stages add theirs here.
 pub const DESIGN_SCREENS: &[DesignScreen] = &[
     DesignScreen { name: "Main+Wifi", run: main_and_wifi },
@@ -581,6 +605,7 @@ pub const DESIGN_SCREENS: &[DesignScreen] = &[
     DesignScreen { name: "AgentPlan", run: agent_plan },
     DesignScreen { name: "AgentRun", run: agent_run },
     DesignScreen { name: "VoiceCard", run: voice_card },
+    DesignScreen { name: "Routing", run: routing },
 ];
 
 /// `--fixture design`: every design screen at the design's viewport and sample data, at 1x and

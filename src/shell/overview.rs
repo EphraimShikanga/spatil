@@ -2,7 +2,7 @@
 
 use crate::renderer::orb::Corner;
 use crate::shell::canvas::Canvas;
-use crate::shell::card::{Destination, Slider, Target, Toggle};
+use crate::shell::card::{Destination, Panel, Slider, Target, Toggle};
 use crate::shell::control::ControlData;
 use crate::shell::widgets::{self, Style, hex};
 use crate::state::SpatilState;
@@ -341,13 +341,18 @@ impl SpatilState {
     /// What each Overview target does (PROMPT-stage2, "Defined here").
     pub fn card_activate(&mut self, target: Target) {
         match target {
-            Target::Destination(dest) => self.card_note(dest.label()),
-            Target::BluetoothText => self.card_note("Bluetooth"),
-            Target::Battery => self.card_note("Battery"),
-            Target::Output => self.card_note("Sound"),
-            Target::Settings => self.card_note("Settings"),
-            Target::Power => self.card_note("Power"),
-            Target::Toggle(Toggle::Capture) => self.card_note("Capture"),
+            Target::Destination(dest) => self.card_push(match dest {
+                Destination::Alerts => Panel::Alerts,
+                Destination::Calendar => Panel::Calendar,
+                Destination::Windows => Panel::Windows,
+                Destination::Map => Panel::Map,
+            }),
+            Target::BluetoothText => self.card_push(Panel::Bluetooth),
+            Target::Battery => self.card_push(Panel::Battery),
+            Target::Output => self.card_push(Panel::Sound),
+            Target::Settings => self.launch_settings(),
+            Target::Power => self.card_push(Panel::Session),
+            Target::Toggle(Toggle::Capture) => self.card_push(Panel::Capture),
             Target::Toggle(Toggle::NightLight) => {
                 self.card.night_light = !self.card.night_light;
                 tracing::info!("familiar: night light not wired");

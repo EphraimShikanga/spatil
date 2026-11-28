@@ -38,9 +38,28 @@ impl SpatilState {
             battery: self.battery_status.clone(),
             volume: self.audio_status.as_ref().map_or(0.0, |a| a.volume),
             output: self.audio_output.clone().unwrap_or_else(|| "Output".to_string()),
-            brightness: self.backlight.as_ref().map(|b| b.level()),
+            // Brightness stays demo for now (PROMPT-ui-complete), shown only with a backlight.
+            brightness: self.backlight.as_ref().map(|_| self.demo.brightness),
             tray,
             date: crate::shell::card::date_line(),
+        }
+    }
+
+    /// The Foot's Settings button: `spatil-settings`, beside this binary or on the PATH, shown
+    /// spotlit and transient like the apps the orb launches.
+    pub fn launch_settings(&mut self) {
+        let beside = std::env::current_exe().ok().and_then(|p| p.parent().map(|d| d.join("spatil-settings")));
+        let program = beside.filter(|p| p.exists()).map_or("spatil-settings".to_string(), |p| p.display().to_string());
+        let spawned = std::process::Command::new(&program)
+            .stdin(std::process::Stdio::null())
+            .stdout(std::process::Stdio::null())
+            .spawn();
+        match spawned {
+            Ok(_) => {
+                self.expect_centred_window();
+                self.close_orb();
+            }
+            Err(err) => tracing::warn!("could not start {program}: {err}"),
         }
     }
 
@@ -95,9 +114,8 @@ impl SpatilState {
                 crate::shell::audio::set_volume(value);
             }
             Slider::Brightness => {
-                if let Some(backlight) = self.backlight.as_mut() {
-                    backlight.set(value);
-                }
+                self.demo.brightness = value;
+                crate::shell::demo::log(&format!("brightness {:.0}%", value * 100.0));
             }
             Slider::App(i) => {
                 if let Some(app) = self.demo.apps.get_mut(i) {
