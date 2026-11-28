@@ -182,6 +182,30 @@ pub fn css_box(font: &str, size: f32, weight: u16) -> (f32, f32) {
     (a.round() + d.round(), a.round())
 }
 
+/// The face's underline below the baseline and its thickness at `size`, as Chrome draws a
+/// text-decoration: thickness rounded to whole pixels (at least one).
+pub fn underline(font: &str, size: f32, weight: u16) -> (f32, f32) {
+    let found = with_font_system(|fs| {
+        let mut buffer = shape_line(fs, "A", font, 100.0, weight);
+        let id = buffer.layout_runs().next()?.glyphs.first()?.font_id;
+        let _ = &mut buffer;
+        let face = fs.get_font(id, Weight(weight))?;
+        let m = face.as_swash().metrics(&[]);
+        let upem = m.units_per_em as f32;
+        Some((-m.underline_offset / upem, m.stroke_size / upem))
+    })
+    .flatten();
+    let (offset, thickness) = found.unwrap_or((0.1, 0.05));
+    ((offset * size).max(1.0), (thickness * size).round().max(1.0))
+}
+
+/// Where Chrome puts a line's text box inside a line of `line_height`: the half-leading,
+/// floored to a whole pixel (the spec's measured boxes all agree with this).
+pub fn line_box_offset(font: &str, size: f32, weight: u16, line_height: f32) -> f32 {
+    let (h, _) = css_box(font, size, weight);
+    ((line_height - h) * 0.5).floor()
+}
+
 /// Greedy word wrap to `max_width`; the last of `max_lines` is ellipsised if text remains.
 pub fn wrap(text: &str, font: &str, size: f32, weight: u16, max_width: f32, max_lines: usize) -> Vec<String> {
     let mut lines: Vec<String> = Vec::new();
@@ -452,12 +476,38 @@ fn shape_line_tracked(fs: &mut FontSystem, text: &str, font: &str, size: f32, we
     buffer
 }
 
+/// Loads the system fonts on this thread, for tests.
+#[cfg(test)]
+pub fn ensure_fonts() {
+    let _ = FONT_SYSTEM.set(Mutex::new(FontSystem::new()));
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
 
     const FONT: &str = "sans-serif";
     const SIZE: f32 = 13.0;
+
+    #[test]
+    fn line_boxes_sit_where_chrome_measured_them() {
+        ensure_fonts();
+        if !fonts_available() {
+            return;
+        }
+        // (size, weight, line-height, text top minus line top) from the stage-3 specs.
+        for (size, weight, lh, want) in [
+            (12.0, 400, 16.8, -1.0),
+            (13.0, 400, 19.5, 0.0),
+            (12.5, 400, 21.25, 2.0),
+            (12.5, 400, 20.0, 1.0),
+            (11.5, 400, 14.95, -1.0),
+            (11.5, 400, 17.25, 1.0),
+            (11.5, 400, 16.675, 0.0),
+        ] {
+            assert_eq!(line_box_offset("Noto Sans", size, weight, lh), want, "{size}/{lh}");
+        }
+    }
 
     #[test]
     fn tracked_text_measures_like_chrome() {
@@ -491,9 +541,6 @@ mod tests {
         assert_eq!(nearest_weight(&[], 600), 600);
     }
 
-    fn ensure_fonts() {
-        let _ = FONT_SYSTEM.set(Mutex::new(FontSystem::new()));
-    }
 
     #[test]
     fn sanitize_strips_control_characters_and_collapses_whitespace() {

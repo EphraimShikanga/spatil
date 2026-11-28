@@ -1,5 +1,4 @@
 //! All demo data, copied from `dev/familiar-design/source/*.dc.html`, and its transitions.
-#![allow(dead_code)] // removed once every screen uses its demo data (stage 19)
 
 use crate::shell::control::{Battery, ControlData, TrayEntry, WifiNetwork};
 
