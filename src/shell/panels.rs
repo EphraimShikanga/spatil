@@ -2,6 +2,7 @@
 
 pub mod bluetooth;
 pub mod battery;
+pub mod session;
 pub mod sound;
 
 use std::collections::HashMap;

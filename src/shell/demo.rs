@@ -565,6 +565,11 @@ impl Demo {
         self.bluetooth.iter().enumerate().filter(|(_, d)| d.state == state).collect()
     }
 
+    /// Confirms the open session row: returns it and closes the confirmation. Only logs.
+    pub fn session_confirm(&mut self) -> Option<SessionAction> {
+        self.confirm.take()
+    }
+
     /// Clear all removes the cards above "Earlier".
     pub fn clear_alerts(&mut self) {
         log("clear all notifications");
@@ -666,6 +671,16 @@ mod tests {
         assert!(!demo.stop_privacy(0));
         assert_eq!(demo.privacy[0].app, "Firefox");
         assert!(demo.stop_privacy(0));
+    }
+
+    #[test]
+    fn session_rows_open_cancel_and_confirm() {
+        let mut demo = Demo::design();
+        assert_eq!(demo.confirm, Some(SessionAction::ShutDown), "the design shows Shut down open");
+        demo.confirm = Some(SessionAction::Restart);
+        assert_eq!(demo.session_confirm(), Some(SessionAction::Restart));
+        assert_eq!(demo.confirm, None, "confirming closes it");
+        assert_eq!(demo.session_confirm(), None);
     }
 
     #[test]

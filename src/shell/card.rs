@@ -25,6 +25,7 @@ pub enum Panel {
     Bluetooth,
     Sound,
     Battery,
+    Session,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -111,6 +112,11 @@ pub enum Target {
     PowerMode(usize),
     CalmSwitch,
     BatteryHistory,
+    SessionLock,
+    SessionSleep,
+    SessionRow(crate::shell::demo::SessionAction),
+    SessionCancel,
+    SessionConfirm,
 }
 
 #[derive(Default)]
@@ -312,6 +318,9 @@ impl SpatilState {
         if panel == Panel::Wifi {
             self.on_wifi_panel_opened();
         }
+        if panel == Panel::Session {
+            self.demo.confirm = None;
+        }
     }
 
     /// Esc: the open password row first, then one level back, then closed.
@@ -371,14 +380,20 @@ impl SpatilState {
                 self.slider_drag(slider, point);
             }
             Target::WifiText => self.card_push(Panel::Wifi),
-            other => match self.card.top() {
-                Panel::Bluetooth => self.bluetooth_activate(other),
-                Panel::Sound => self.sound_activate(other),
-                Panel::Battery => self.battery_activate(other),
-                _ => self.card_activate(other),
-            },
+            other => self.card_activate_panel(other),
         }
         true
+    }
+
+    /// What a target does in the panel on top.
+    pub fn card_activate_panel(&mut self, target: Target) {
+        match self.card.top() {
+            Panel::Bluetooth => self.bluetooth_activate(target),
+            Panel::Sound => self.sound_activate(target),
+            Panel::Battery => self.battery_activate(target),
+            Panel::Session => self.session_activate(target),
+            _ => self.card_activate(target),
+        }
     }
 
     pub fn card_release(&mut self) -> bool {
@@ -448,6 +463,7 @@ impl SpatilState {
             Panel::Bluetooth => self.bluetooth_height(),
         Panel::Sound => self.sound_height(),
             Panel::Battery => self.battery_height(),
+            Panel::Session => self.session_height(),
         }
     }
 
@@ -491,6 +507,7 @@ impl SpatilState {
                 Panel::Bluetooth => self.draw_bluetooth(&mut canvas, full, corner),
                 Panel::Sound => self.draw_sound(&mut canvas, full, corner),
                 Panel::Battery => self.draw_battery(&mut canvas, full, corner),
+                Panel::Session => self.draw_session(&mut canvas, full, corner),
             }
         }
         self.draw_note(&mut canvas, full, corner, t);

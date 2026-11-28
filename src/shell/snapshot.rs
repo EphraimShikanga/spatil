@@ -471,12 +471,20 @@ fn power(state: &mut SpatilState, event_loop: &mut EventLoop<'static, SpatilStat
     shot(state, "power", None);
 }
 
+fn session(state: &mut SpatilState, event_loop: &mut EventLoop<'static, SpatilState>, shot: &Shot<'_>) {
+    open_panel(state, event_loop, crate::shell::card::Panel::Session);
+    state.card_activate_panel(crate::shell::card::Target::SessionRow(crate::shell::demo::SessionAction::ShutDown));
+    settle(state, event_loop, 1500.0);
+    shot(state, "session", None);
+}
+
 /// Every screen the fixture renders, in order. Later stages add theirs here.
 pub const DESIGN_SCREENS: &[DesignScreen] = &[
     DesignScreen { name: "Main+Wifi", run: main_and_wifi },
     DesignScreen { name: "Bluetooth", run: bluetooth },
     DesignScreen { name: "Sound", run: sound },
     DesignScreen { name: "Power", run: power },
+    DesignScreen { name: "Session", run: session },
 ];
 
 /// `--fixture design`: every design screen at the design's viewport and sample data, at 1x and
