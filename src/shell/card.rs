@@ -118,6 +118,8 @@ pub enum Target {
     SessionRow(crate::shell::demo::SessionAction),
     SessionCancel,
     SessionConfirm,
+    PrivacyStop(usize),
+    PrivacyApp(usize),
     CaptureKind(usize),
     CaptureTarget(usize),
     CaptureDelay,
@@ -313,6 +315,11 @@ impl SpatilState {
         self.card.note = Some((format!("{name} isn't built yet"), 0.0));
     }
 
+    /// The arrival banner's click: the card, on Alerts once it exists.
+    pub fn open_alerts(&mut self) {
+        self.open_orb();
+    }
+
     pub fn card_push(&mut self, panel: Panel) {
         if let Some(rect) = self.card.rect
             && let Some(orb) = self.orb_rect()
@@ -466,7 +473,7 @@ impl SpatilState {
     pub fn panel_height(&self, panel: Panel) -> f32 {
         let data = self.control_data();
         match panel {
-            Panel::Overview => crate::shell::overview::height(&data),
+            Panel::Overview => crate::shell::overview::height(&data, self.privacy_rows()),
             Panel::Wifi => self.wifi_panel_height(&data),
             Panel::Bluetooth => self.bluetooth_height(),
         Panel::Sound => self.sound_height(),
@@ -487,6 +494,9 @@ impl SpatilState {
         if open <= 0.002 {
             self.card.rect = None;
             self.card.hovered = None;
+            if self.hud_log.enabled {
+                self.hud_log.shape("orb", "orb", orb, None, orb[2] * 0.5);
+            }
             return;
         }
         let corner = self.orb_corner();

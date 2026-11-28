@@ -207,6 +207,8 @@ pub struct Alert {
     pub unread: bool,
     /// Same-app notifications behind this one; drawn as depth slivers until expanded.
     pub stacked: Vec<Alert>,
+    /// What the arrival banner shows of the body, when the design writes it out.
+    pub preview: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -360,6 +362,7 @@ impl Demo {
             actions: actions.iter().map(|a| s(a)).collect(),
             unread,
             stacked: Vec::new(),
+            preview: None,
         };
         let downloads = Alert {
             // Asked: the hidden two are Downloads cards with only the app and the time.
@@ -509,8 +512,10 @@ impl Demo {
                 send_titles: true,
             },
         };
-        // Arrival's banner is the Messages card; the others follow in turn.
+        // Arrival's banner is the Messages card, its body as Arrival.dc.html writes it; the
+        // others follow in turn.
         demo.arrivals = [1, 0, 2].iter().map(|&i| Alert { stacked: Vec::new(), ..demo.alerts[i].clone() }).collect();
+        demo.arrivals[0].preview = Some(s("Pushed the fix. Can you try it…"));
         demo
     }
 

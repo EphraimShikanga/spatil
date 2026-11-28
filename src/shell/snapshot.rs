@@ -483,6 +483,29 @@ fn capture(state: &mut SpatilState, event_loop: &mut EventLoop<'static, SpatilSt
     shot(state, "capture", None);
 }
 
+/// Privacy.dc.html: frame 1 is the closed orb with its light, frame 2 the card's top rows.
+fn privacy(state: &mut SpatilState, event_loop: &mut EventLoop<'static, SpatilState>, shot: &Shot<'_>) {
+    state.agent.privacy = true;
+    settle(state, event_loop, 900.0);
+    shot(state, "privacy-1", Some(Crop { reference: "Privacy", ours: [0.0, 520.0, 440.0, 300.0], at: [0.0, 0.0] }));
+    state.open_card_for_fixture();
+    settle(state, event_loop, 1500.0);
+    let card = state.card_rect().unwrap_or([48.0, 0.0, 380.0, 0.0]);
+    shot(state, "privacy-2", Some(Crop { reference: "Privacy", ours: [card[0], card[1], 380.0, 116.0], at: [30.0, 422.0] }));
+}
+
+/// Arrival.dc.html: the banner out, folded into the dot, and the hollow ring under Focus.
+fn arrival(state: &mut SpatilState, event_loop: &mut EventLoop<'static, SpatilState>, shot: &Shot<'_>) {
+    state.demo_alert();
+    settle(state, event_loop, 1200.0);
+    shot(state, "arrival-1", Some(Crop { reference: "Arrival", ours: [0.0, 548.0, 440.0, 272.0], at: [0.0, 0.0] }));
+    settle(state, event_loop, crate::shell::banner::ALERT_HOLD_MS + 600.0);
+    shot(state, "arrival-2", Some(Crop { reference: "Arrival", ours: [0.0, 548.0, 440.0, 272.0], at: [0.0, 274.0] }));
+    state.agent.focus = true;
+    settle(state, event_loop, 900.0);
+    shot(state, "arrival-3", Some(Crop { reference: "Arrival", ours: [0.0, 548.0, 440.0, 272.0], at: [0.0, 548.0] }));
+}
+
 /// Every screen the fixture renders, in order. Later stages add theirs here.
 pub const DESIGN_SCREENS: &[DesignScreen] = &[
     DesignScreen { name: "Main+Wifi", run: main_and_wifi },
@@ -491,6 +514,8 @@ pub const DESIGN_SCREENS: &[DesignScreen] = &[
     DesignScreen { name: "Power", run: power },
     DesignScreen { name: "Session", run: session },
     DesignScreen { name: "Capture", run: capture },
+    DesignScreen { name: "Privacy", run: privacy },
+    DesignScreen { name: "Arrival", run: arrival },
 ];
 
 /// `--fixture design`: every design screen at the design's viewport and sample data, at 1x and

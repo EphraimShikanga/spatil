@@ -34,6 +34,8 @@ const SEMIBOLD: u16 = 600;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Kind {
+    /// A notification arriving (`Arrival.dc.html`).
+    Alert,
     Listening,
     Thinking,
     Plan,
@@ -84,6 +86,9 @@ const HIDDEN: [f32; 3] = [56.0, 56.0, 28.0];
 const MORPH_MS: f32 = 420.0;
 const MORPH_CURVE: [f32; 4] = [0.2, 0.9, 0.25, 1.0];
 const FADE_MS: f32 = 200.0;
+/// Arrival.dc.html: a 340x80 pill, radius 40, held for 4s before it folds into the rim dot.
+const ALERT: [f32; 3] = [340.0, 80.0, 40.0];
+pub const ALERT_HOLD_MS: f32 = 4000.0;
 
 pub struct BannerRuntime {
     opacity: Tween,
@@ -94,6 +99,8 @@ pub struct BannerRuntime {
     rect: Option<[f32; 4]>,
     buttons: Vec<(BannerButton, [f32; 4])>,
     plan: Option<(u64, PlanText)>,
+    /// The notification on show and how long it has been out.
+    pub arrival: Option<(crate::shell::demo::Alert, f32)>,
 }
 
 impl Default for BannerRuntime {
@@ -107,6 +114,7 @@ impl Default for BannerRuntime {
             rect: None,
             buttons: Vec::new(),
             plan: None,
+            arrival: None,
         }
     }
 }
@@ -179,7 +187,21 @@ impl SpatilState {
         if self.orb_expanded() || self.card_rect().is_some() {
             return None;
         }
-        Kind::of(self.agent.phase())
+        Kind::of(self.agent.phase()).or(self.banner.arrival.as_ref().map(|_| Kind::Alert))
+    }
+
+    /// `familiar_demo_alert`: the next demo notification arrives. With Focus on nothing
+    /// slides out; the dot (a hollow ring under Focus) appears at once.
+    pub fn demo_alert(&mut self) {
+        let Some(alert) = self.demo.take_arrival() else {
+            return;
+        };
+        crate::shell::demo::log(&format!("notification from {}", alert.app));
+        if self.agent.focus {
+            self.agent.alerts += 1;
+        } else {
+            self.banner.arrival = Some((alert, 0.0));
+        }
     }
 
     fn banner_plan(&mut self) -> PlanText {
@@ -198,7 +220,16 @@ impl SpatilState {
 
     pub fn tick_banner(&mut self, dt_ms: f32) {
         let kind = self.banner_kind();
+        if let Some((_, ms)) = self.banner.arrival.as_mut() {
+            *ms += dt_ms;
+            if *ms >= ALERT_HOLD_MS || self.card_rect().is_some() {
+                self.banner.arrival = None;
+                self.agent.alerts += 1;
+            }
+        }
+        let kind = if kind == Some(Kind::Alert) && self.banner.arrival.is_none() { None } else { kind };
         let target = match kind {
+            Some(Kind::Alert) => ALERT,
             Some(Kind::Plan) => [PLAN_W, self.banner_plan().height, PLAN_R],
             Some(Kind::Answering) => [ANSWER_W, PILL[1], PILL[2]],
             Some(_) => PILL,
@@ -232,6 +263,11 @@ impl SpatilState {
     pub fn banner_press(&mut self, point: Point<f64, Logical>) -> bool {
         if !self.banner_contains(point) || self.orb_contains(point) {
             return false;
+        }
+        if self.banner.shown == Some(Kind::Alert) {
+            self.banner.arrival = None;
+            self.open_alerts();
+            return true;
         }
         let hit = self.banner.buttons.iter().find(|(_, r)| inside(*r, point)).map(|(b, _)| *b);
         if let Some(button) = hit {
@@ -276,8 +312,13 @@ impl SpatilState {
             frame.card_radius = r;
             frame.blend = 96.0 * opacity * (1.0 - opacity);
             frame.surface_alpha = opacity;
-            // `box-shadow: 0 22px 54px rgba(0,0,0,0.6)`
-            frame.shadow = [0.6 * opacity, 22.0, 54.0];
+            frame.shadow = if self.banner.shown == Some(Kind::Alert) {
+                // Arrival.dc.html: `0 18px 44px rgba(0,0,0,0.55)`
+                [0.55 * opacity, 18.0, 44.0]
+            } else {
+                // `box-shadow: 0 22px 54px rgba(0,0,0,0.6)`
+                [0.6 * opacity, 22.0, 54.0]
+            };
         }
         self.banner.rect = Some(shape);
 
@@ -293,6 +334,10 @@ impl SpatilState {
         }
         let rise = APPEAR_RISE * (1.0 - appear);
         let rect = anchor(corner, orb, tw, th);
+        if kind == Kind::Alert {
+            self.draw_arrival(corner, rect, alpha, rise);
+            return;
+        }
         let ink = Ink::new(self.wgpu_state.orb.body_color);
         let font = self.config.shell.font.clone();
         let mut panels = std::mem::take(&mut self.wgpu_state.panels);
@@ -301,6 +346,7 @@ impl SpatilState {
         let paint = Paint { font: &font, alpha };
 
         match kind {
+            Kind::Alert => {}
             Kind::Listening | Kind::Thinking => {
                 let listening = kind == Kind::Listening;
                 let label = if listening { "Listening · let go to send" } else { "Thinking" };
@@ -395,6 +441,33 @@ impl SpatilState {
         self.wgpu_state.panels = panels;
         self.wgpu_state.text_runs = runs;
         self.banner.buttons = buttons;
+    }
+
+    /// Arrival.dc.html's content: padding 20 at the far end and 84 at the orb's, a 30px chip
+    /// with the app's icon, the title and one ellipsised line of the body.
+    fn draw_arrival(&mut self, corner: Corner, rect: [f32; 4], alpha: f32, rise: f32) {
+        use crate::shell::widgets::hex;
+        let Some((alert, _)) = self.banner.arrival.clone() else {
+            return;
+        };
+        let right = matches!(corner, Corner::TopRight | Corner::BottomRight);
+        let (pad_far, pad_orb) = (20.0, 84.0);
+        let x = rect[0] + if right { pad_far } else { pad_orb };
+        let width = rect[2] - pad_far - pad_orb;
+        let top = rect[1] + rise;
+        let mut c = crate::shell::canvas::Canvas::new(&self.config.shell.font, self.hud_log.enabled);
+        c.alpha = alpha;
+        c.plate("alert.chip", [x, top + 25.0, 30.0, 30.0], 9.0, hex("#2B3037"));
+        c.icon("alert.icon", alert.icon, x + 7.0, top + 32.0);
+        let text_x = x + 42.0;
+        let text_w = width - 42.0;
+        c.text("alert.title", &alert.title, text_x, top + 22.5, 13.0, 500, 0.0, hex("#F2F4F8"));
+        let body = alert.preview.clone().unwrap_or_else(|| crate::text::fit(&alert.body, &c.font, 12.0, 400, text_w).0);
+        c.text("alert.body", &body, text_x, top + 40.5, 12.0, 400, 0.0, hex("#9AA3AF"));
+        self.commit_canvas(c);
+        if self.hud_log.enabled {
+            self.hud_log.shape("banner", "plate", rect, Some(hex("#171B22")), ALERT[2]);
+        }
     }
 }
 

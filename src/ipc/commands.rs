@@ -83,6 +83,7 @@ impl SpatilState {
             "agent_plan" => self.agent.set_plan(&cmd.lines),
             "familiar_privacy" => self.agent.privacy = cmd.args.first().is_some_and(|v| *v > 0.5),
             "familiar_focus" => self.agent.focus = cmd.args.first().is_some_and(|v| *v > 0.5),
+            "familiar_demo_alert" => self.demo_alert(),
             "familiar_alerts" => {
                 self.agent.alerts = cmd.args.first().map_or(0, |v| v.max(0.0).round() as u32);
             }

@@ -13,6 +13,8 @@ const PAD_NEAR: f32 = 12.0;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Section {
+    /// Who is using the microphone, camera or screen (`Privacy.dc.html`), while it is on.
+    Privacy,
     Tray,
     Destinations,
     Tiles,
@@ -21,9 +23,13 @@ pub enum Section {
     Foot,
 }
 
-/// Far edge to orb, with each section's height; the tray and brightness drop out when absent.
-pub fn sections(data: &ControlData) -> Vec<(Section, f32)> {
+/// Far edge to orb, with each section's height; the tray and brightness drop out when absent,
+/// and `privacy` rows (46 tall, 6 apart) come above everything while privacy is on.
+pub fn sections(data: &ControlData, privacy: usize) -> Vec<(Section, f32)> {
     let mut out = Vec::new();
+    if privacy > 0 {
+        out.push((Section::Privacy, 46.0 * privacy as f32 + 6.0 * (privacy - 1) as f32));
+    }
     if !data.tray.is_empty() {
         out.push((Section::Tray, 32.0));
     }
@@ -36,15 +42,15 @@ pub fn sections(data: &ControlData) -> Vec<(Section, f32)> {
     out
 }
 
-pub fn height(data: &ControlData) -> f32 {
-    let s = sections(data);
+pub fn height(data: &ControlData, privacy: usize) -> f32 {
+    let s = sections(data, privacy);
     PAD_FAR + s.iter().map(|(_, h)| h).sum::<f32>() + GAP * (s.len() as f32 - 1.0) + PAD_NEAR
 }
 
 /// Each section's top: stacked from the far edge for bottom corners, from the orb for top ones.
-pub fn tops(corner: Corner, card: [f32; 4], data: &ControlData) -> Vec<(Section, f32)> {
+pub fn tops(corner: Corner, card: [f32; 4], data: &ControlData, privacy: usize) -> Vec<(Section, f32)> {
     let bottom = matches!(corner, Corner::BottomLeft | Corner::BottomRight);
-    let mut s = sections(data);
+    let mut s = sections(data, privacy);
     if !bottom {
         s.reverse();
     }
@@ -83,8 +89,10 @@ impl SpatilState {
 
     pub fn draw_overview(&mut self, c: &mut Canvas, card: [f32; 4], corner: Corner, data: &ControlData) {
         let x0 = card[0];
-        for (section, top) in tops(corner, card, data) {
+        let privacy = self.privacy_rows();
+        for (section, top) in tops(corner, card, data, privacy) {
             match section {
+                Section::Privacy => self.draw_privacy(c, x0, top),
                 Section::Tray => self.draw_tray(c, x0, top, data),
                 Section::Destinations => self.draw_destinations(c, x0, top),
                 Section::Tiles => self.draw_tiles(c, x0, top, data),
@@ -92,6 +100,39 @@ impl SpatilState {
                 Section::Sliders => self.draw_sliders(c, x0, top, data),
                 Section::Foot => self.draw_foot(c, x0, top, corner, &data.date, true),
             }
+        }
+    }
+
+    /// The privacy rows the card shows: the demo's, while stage 1's privacy light is on.
+    pub fn privacy_rows(&self) -> usize {
+        if self.agent.privacy { self.demo.privacy.len() } else { 0 }
+    }
+
+    fn draw_privacy(&mut self, c: &mut Canvas, x0: f32, top: f32) {
+        use crate::shell::canvas::{Align, Run};
+        use crate::renderer::panel::PanelInstance;
+        for (i, row) in self.demo.privacy.clone().iter().enumerate() {
+            let y = top + 52.0 * i as f32;
+            let rect = [x0 + 16.0, y, 348.0, 46.0];
+            c.plate(&format!("privacy.{i}"), rect, 13.0, hex("#231E16"));
+            // `inset 0 0 0 1px rgba(245,165,36,.22)` over the row's own #231E16.
+            let ring = widgets::over("#F5A524", 0.22, "#231E16");
+            c.panel(&format!("privacy.{i}.ring"), "outline", PanelInstance::outline(rect, 13.0, 1.0, widgets::with_canvas_alpha(c, ring)), Some(ring));
+            c.plate(&format!("privacy.{i}.dot"), [x0 + 28.0, y + 19.0, 8.0, 8.0], 4.0, hex("#F5A524"));
+            c.icon(&format!("privacy.{i}.icon"), row.icon, x0 + 46.0, y + 15.0);
+            let runs = [
+                Run::text(format!("{} · ", row.what), 400, hex("#F2F4F8")).id(format!("privacy.{i}.what")),
+                Run::text(row.app.clone(), 500, hex("#F2F4F8")).id(format!("privacy.{i}.app")).underline(),
+            ];
+            let what_w = c.measure(&format!("{} · ", row.what), 12.5, 400, 0.0);
+            let app_w = c.measure(&row.app, 12.5, 500, 0.0);
+            c.flow(&format!("privacy.{i}.what"), &runs, x0 + 72.0, y + 14.5, 226.0, 12.5, 17.0, Align::Left);
+            self.card.hits.push(Target::PrivacyApp(i), [x0 + 72.0 + what_w, y + 14.5, app_w, 17.0]);
+            let w = c.measure("Stop", 12.0, 500, 0.0) + 24.0;
+            let stop = [x0 + 358.0 - w, y + 6.0, w, 34.0];
+            c.plate(&format!("privacy.{i}.stop"), stop, 9.0, hex("#3A3120"));
+            widgets::centred_text(c, &format!("privacy.{i}.stop"), "Stop", stop, 12.0, 500, hex("#F2F4F8"));
+            self.card.hits.push(Target::PrivacyStop(i), stop);
         }
     }
 
@@ -308,6 +349,16 @@ impl SpatilState {
                 tracing::info!("familiar: night light not wired");
             }
             Target::Toggle(Toggle::KeepAwake) => self.card.keep_awake = !self.card.keep_awake,
+            Target::PrivacyStop(i) => {
+                if self.demo.stop_privacy(i) {
+                    self.agent.privacy = false;
+                }
+            }
+            Target::PrivacyApp(i) => {
+                if let Some(row) = self.demo.privacy.get(i) {
+                    crate::shell::demo::log(&format!("fly to {}", row.app));
+                }
+            }
             Target::Toggle(Toggle::World) => self.toggle_scene(),
             Target::Focus => self.agent.focus = !self.agent.focus,
             Target::WifiChip => self.set_wireless_enabled(!self.control_data().wifi_on),
@@ -346,27 +397,28 @@ mod tests {
 
     #[test]
     fn the_overview_is_as_tall_as_the_design() {
-        assert_eq!(height(&design_fixture()), 509.0);
+        assert_eq!(height(&design_fixture(), 0), 509.0);
+        assert_eq!(height(&design_fixture(), 2), 509.0 + 98.0 + 14.0, "Privacy.spec.json: two rows, 6 apart");
         let mut bare = design_fixture();
         bare.tray.clear();
         bare.brightness = None;
-        assert_eq!(height(&bare), 509.0 - 46.0 - 38.0, "no tray row, one slider row");
+        assert_eq!(height(&bare, 0), 509.0 - 46.0 - 38.0, "no tray row, one slider row");
     }
 
     #[test]
     fn sections_sit_where_main_spec_puts_them() {
         let card = [48.0, 299.0, 380.0, 509.0];
-        let tops: Vec<f32> = tops(Corner::BottomRight, card, &design_fixture()).iter().map(|(_, y)| y - card[1]).collect();
+        let tops: Vec<f32> = tops(Corner::BottomRight, card, &design_fixture(), 0).iter().map(|(_, y)| y - card[1]).collect();
         assert_eq!(tops, vec![16.0, 62.0, 136.0, 274.0, 353.0, 441.0]);
     }
 
     #[test]
     fn top_corners_stack_from_the_orb() {
         let card = [12.0, 12.0, 380.0, 509.0];
-        let order: Vec<Section> = tops(Corner::TopLeft, card, &design_fixture()).into_iter().map(|(s, _)| s).collect();
+        let order: Vec<Section> = tops(Corner::TopLeft, card, &design_fixture(), 0).into_iter().map(|(s, _)| s).collect();
         assert_eq!(order.first(), Some(&Section::Foot));
         assert_eq!(order.last(), Some(&Section::Tray));
-        assert_eq!(tops(Corner::TopLeft, card, &design_fixture())[0].1, 24.0, "the foot's orb is the closed orb");
+        assert_eq!(tops(Corner::TopLeft, card, &design_fixture(), 0)[0].1, 24.0, "the foot's orb is the closed orb");
     }
 
     #[test]
