@@ -23,6 +23,7 @@ pub enum Panel {
     Overview,
     Wifi,
     Bluetooth,
+    Sound,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -67,6 +68,8 @@ pub enum Toggle {
 pub enum Slider {
     Volume,
     Brightness,
+    /// A per-app volume in the Sound panel (demo).
+    App(usize),
 }
 
 /// Everything in the card the pointer can land on.
@@ -101,6 +104,9 @@ pub enum Target {
     /// A Bluetooth device's action button, by index into the demo devices.
     Bluetooth(usize),
     BluetoothSettings,
+    SoundOutput(usize),
+    SpatialSwitch,
+    SoundInput,
 }
 
 #[derive(Default)]
@@ -363,6 +369,7 @@ impl SpatilState {
             Target::WifiText => self.card_push(Panel::Wifi),
             other => match self.card.top() {
                 Panel::Bluetooth => self.bluetooth_activate(other),
+                Panel::Sound => self.sound_activate(other),
                 _ => self.card_activate(other),
             },
         }
@@ -434,6 +441,7 @@ impl SpatilState {
             Panel::Overview => crate::shell::overview::height(&data),
             Panel::Wifi => self.wifi_panel_height(&data),
             Panel::Bluetooth => self.bluetooth_height(),
+        Panel::Sound => self.sound_height(),
         }
     }
 
@@ -475,6 +483,7 @@ impl SpatilState {
                 Panel::Overview => self.draw_overview(&mut canvas, full, corner, &data),
                 Panel::Wifi => self.draw_wifi_panel(&mut canvas, full, corner, &data),
                 Panel::Bluetooth => self.draw_bluetooth(&mut canvas, full, corner),
+                Panel::Sound => self.draw_sound(&mut canvas, full, corner),
             }
         }
         self.draw_note(&mut canvas, full, corner, t);

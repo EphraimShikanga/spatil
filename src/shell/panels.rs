@@ -1,6 +1,7 @@
 //! The control centre's selector and destination panels, and what they share.
 
 pub mod bluetooth;
+pub mod sound;
 
 use std::collections::HashMap;
 

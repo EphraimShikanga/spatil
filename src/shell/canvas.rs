@@ -19,6 +19,8 @@ pub struct IconDraw {
     pub fit: bool,
     /// Screen corners (TL, TR, BR, BL) when the icon lies in a CSS 3D plane.
     pub corners: Option<[[f32; 2]; 4]>,
+    /// Markup built at runtime (a diagram), in place of a named asset.
+    pub markup: Option<String>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -297,6 +299,7 @@ impl Canvas {
             recolor: recolor.iter().map(|(a, b)| (a.to_string(), b.to_string())).collect(),
             fit: false,
             corners: None,
+            markup: None,
         });
         self.log.shape(id, "icon", rect, None, 0.0);
     }
@@ -310,6 +313,24 @@ impl Canvas {
             recolor: recolor.iter().map(|(a, b)| (a.to_string(), b.to_string())).collect(),
             fit: true,
             corners: None,
+            markup: None,
+        });
+        self.log.shape(id, "icon", rect, None, 0.0);
+    }
+
+    /// Runtime SVG markup (a diagram built from data), rasterised at `rect`'s size.
+    pub fn svg(&mut self, id: &str, markup: String, rect: [f32; 4]) {
+        use std::hash::{Hash, Hasher};
+        let mut h = std::collections::hash_map::DefaultHasher::new();
+        markup.hash(&mut h);
+        self.icons.push(IconDraw {
+            name: format!("svg-{:016x}", h.finish()),
+            rect,
+            alpha: self.alpha,
+            recolor: Vec::new(),
+            fit: true,
+            corners: None,
+            markup: Some(markup),
         });
         self.log.shape(id, "icon", rect, None, 0.0);
     }
@@ -323,6 +344,7 @@ impl Canvas {
             recolor: Vec::new(),
             fit: true,
             corners: Some(corners),
+            markup: None,
         });
         self.log.shape(id, "icon", bounds(&corners), None, 0.0);
     }
@@ -459,8 +481,11 @@ impl SpatilState {
             let key = format!("{variant}#{n}");
             *n += 1;
             if !self.wgpu_state.has_tray_icon(&key) {
-                let Some(pixmap) = crate::shell::icons::render(&icon.name, scale, &icon.recolor, icon.fit.then_some((icon.rect[2], icon.rect[3])))
-                else {
+                let pixmap = match &icon.markup {
+                    Some(svg) => crate::shell::icons::rasterize_fit(svg, icon.rect[2], icon.rect[3], scale),
+                    None => crate::shell::icons::render(&icon.name, scale, &icon.recolor, icon.fit.then_some((icon.rect[2], icon.rect[3]))),
+                };
+                let Some(pixmap) = pixmap else {
                     tracing::warn!("no design icon called {:?}", icon.name);
                     continue;
                 };

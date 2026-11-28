@@ -46,6 +46,12 @@ pub fn hovered(base: &str) -> &'static str {
     }
 }
 
+/// `color` at the canvas's current opacity, for panels built by hand.
+pub fn with_canvas_alpha(c: &Canvas, mut color: [f32; 4]) -> [f32; 4] {
+    color[3] *= c.alpha;
+    color
+}
+
 pub fn fill(base: &str, hover: bool) -> [f32; 4] {
     hex(if hover { hovered(base) } else { base })
 }

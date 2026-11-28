@@ -320,7 +320,8 @@ impl SpatilState {
         let Some(hit) = self.card_target_rect(&Target::Slider(slider)) else {
             return;
         };
-        let track = [hit[0] + 8.0, hit[1], hit[2] - 16.0, hit[3]];
+        let knob = if matches!(slider, Slider::App(_)) { 6.0 } else { 8.0 };
+        let track = [hit[0] + knob, hit[1], hit[2] - knob * 2.0, hit[3]];
         self.set_slider(slider, widgets::slider_value_at(track, point.x as f32));
     }
 
@@ -329,6 +330,7 @@ impl SpatilState {
         let value = match slider {
             Slider::Volume => data.volume,
             Slider::Brightness => data.brightness.unwrap_or(0.0),
+            Slider::App(i) => self.demo.apps.get(i).map_or(0.0, |a| a.volume),
         };
         self.set_slider(slider, widgets::slider_scroll(value, notches));
     }

@@ -79,6 +79,11 @@ impl SpatilState {
             match slider {
                 Slider::Volume => fixture.volume = value,
                 Slider::Brightness => fixture.brightness = Some(value),
+                Slider::App(i) => {
+                    if let Some(app) = self.demo.apps.get_mut(i) {
+                        app.volume = value;
+                    }
+                }
             }
             return;
         }
@@ -92,6 +97,12 @@ impl SpatilState {
             Slider::Brightness => {
                 if let Some(backlight) = self.backlight.as_mut() {
                     backlight.set(value);
+                }
+            }
+            Slider::App(i) => {
+                if let Some(app) = self.demo.apps.get_mut(i) {
+                    app.volume = value;
+                    crate::shell::demo::log(&format!("{} volume {:.0}%", app.name, value * 100.0));
                 }
             }
         }

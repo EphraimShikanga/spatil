@@ -461,10 +461,16 @@ fn bluetooth(state: &mut SpatilState, event_loop: &mut EventLoop<'static, Spatil
     shot(state, "bluetooth", None);
 }
 
+fn sound(state: &mut SpatilState, event_loop: &mut EventLoop<'static, SpatilState>, shot: &Shot<'_>) {
+    open_panel(state, event_loop, crate::shell::card::Panel::Sound);
+    shot(state, "sound", None);
+}
+
 /// Every screen the fixture renders, in order. Later stages add theirs here.
 pub const DESIGN_SCREENS: &[DesignScreen] = &[
     DesignScreen { name: "Main+Wifi", run: main_and_wifi },
     DesignScreen { name: "Bluetooth", run: bluetooth },
+    DesignScreen { name: "Sound", run: sound },
 ];
 
 /// `--fixture design`: every design screen at the design's viewport and sample data, at 1x and
