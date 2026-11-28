@@ -12,6 +12,44 @@ pub struct TrayQuad {
     pub key: String,
     pub rect: [f32; 4],
     pub alpha: f32,
+    /// Top-left, top-right, bottom-right, bottom-left on screen (logical px) when the texture
+    /// lies in a CSS 3D plane rather than in `rect`.
+    pub corners: Option<[[f32; 2]; 4]>,
+}
+
+/// The homography taking the unit square (u right, v down) to four screen corners.
+pub fn square_to_quad(c: [[f32; 2]; 4]) -> [[f32; 3]; 3] {
+    let [[x0, y0], [x1, y1], [x2, y2], [x3, y3]] = c;
+    let (dx1, dy1) = (x1 - x2, y1 - y2);
+    let (dx2, dy2) = (x3 - x2, y3 - y2);
+    let (sx, sy) = (x0 - x1 + x2 - x3, y0 - y1 + y2 - y3);
+    let det = dx1 * dy2 - dx2 * dy1;
+    let (g, h) = if det.abs() < 1e-12 { (0.0, 0.0) } else { ((sx * dy2 - dx2 * sy) / det, (dx1 * sy - sx * dy1) / det) };
+    [
+        [x1 - x0 + g * x1, x3 - x0 + h * x3, x0],
+        [y1 - y0 + g * y1, y3 - y0 + h * y3, y0],
+        [g, h, 1.0],
+    ]
+}
+
+/// A clip-space matrix for the unit HUD quad (±0.5, y up) drawn into four screen corners,
+/// with `w` so the texture is sampled perspective-correctly.
+#[rustfmt::skip]
+pub fn projected_mvp(corners: [[f32; 2]; 4], screen_w: f32, screen_h: f32) -> Matrix4<f32> {
+    let h = square_to_quad(corners);
+    // (px, py) -> (u, v) = (px + 0.5, 0.5 - py); then screen (X, Y, W) = H·(u, v, 1);
+    // clip = (2X/sw - W, W - 2Y/sh, 0, W).
+    let row = |r: [f32; 3]| [r[0], -r[1], 0.5 * r[0] + 0.5 * r[1] + r[2]];
+    let (x, y, w) = (row(h[0]), row(h[1]), row(h[2]));
+    let cx = [2.0 * x[0] / screen_w - w[0], 2.0 * x[1] / screen_w - w[1], 2.0 * x[2] / screen_w - w[2]];
+    let cy = [w[0] - 2.0 * y[0] / screen_h, w[1] - 2.0 * y[1] / screen_h, w[2] - 2.0 * y[2] / screen_h];
+    // Column-major: columns multiply px, py, pz, 1.
+    Matrix4::new(
+        cx[0], cy[0], 0.0, w[0],
+        cx[1], cy[1], 0.0, w[1],
+        0.0,   0.0,   0.0, 0.0,
+        cx[2], cy[2], 0.0, w[2],
+    )
 }
 
 #[rustfmt::skip]
@@ -82,6 +120,23 @@ impl HudPipeline {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn the_square_lands_on_its_four_corners() {
+        let c = [[10.0, 20.0], [110.0, 30.0], [95.0, 90.0], [15.0, 80.0]];
+        let h = square_to_quad(c);
+        for (i, (u, v)) in [(0.0, 0.0), (1.0, 0.0), (1.0, 1.0), (0.0, 1.0)].into_iter().enumerate() {
+            let w = h[2][0] * u + h[2][1] * v + h[2][2];
+            let x = (h[0][0] * u + h[0][1] * v + h[0][2]) / w;
+            let y = (h[1][0] * u + h[1][1] * v + h[1][2]) / w;
+            assert!((x - c[i][0]).abs() < 1e-3 && (y - c[i][1]).abs() < 1e-3, "corner {i}: {x},{y}");
+        }
+        // And through the clip-space matrix: the unit quad's top-left (-0.5, +0.5) → corner 0.
+        let m = projected_mvp(c, 200.0, 100.0);
+        let p = m * cgmath::Vector4::new(-0.5, 0.5, 0.0, 1.0);
+        let (sx, sy) = ((p.x / p.w + 1.0) * 100.0, (1.0 - p.y / p.w) * 50.0);
+        assert!((sx - 10.0).abs() < 1e-3 && (sy - 20.0).abs() < 1e-3, "{sx},{sy}");
+    }
+
     use super::*;
     use cgmath::{SquareMatrix, Vector4};
 

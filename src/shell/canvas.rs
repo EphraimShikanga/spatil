@@ -17,6 +17,8 @@ pub struct IconDraw {
     pub recolor: Vec<(String, String)>,
     /// Drawn at `rect`'s size (`preserveAspectRatio` meet) rather than its own.
     pub fit: bool,
+    /// Screen corners (TL, TR, BR, BL) when the icon lies in a CSS 3D plane.
+    pub corners: Option<[[f32; 2]; 4]>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -158,6 +160,18 @@ pub fn layout_flow(runs: &[Run], font: &str, size: f32, width: f32) -> Vec<Fragm
     out
 }
 
+/// The axis-aligned bounds of four points.
+pub fn bounds(c: &[[f32; 2]; 4]) -> [f32; 4] {
+    let (mut x0, mut y0, mut x1, mut y1) = (f32::MAX, f32::MAX, f32::MIN, f32::MIN);
+    for p in c {
+        x0 = x0.min(p[0]);
+        y0 = y0.min(p[1]);
+        x1 = x1.max(p[0]);
+        y1 = y1.max(p[1]);
+    }
+    [x0, y0, x1 - x0, y1 - y0]
+}
+
 pub struct Canvas {
     pub font: String,
     pub alpha: f32,
@@ -166,8 +180,9 @@ pub struct Canvas {
     icons: Vec<IconDraw>,
     pixmaps: Vec<TrayQuad>,
     log: HudLog,
-    /// The scissored stretch: its rect, and where it starts and ends in each list.
-    clip: Option<([f32; 4], [usize; 3], Option<[usize; 3]>)>,
+    /// Segment starts in draw order: the scissor each runs under and where it begins in
+    /// [panels, icons, runs]. Each segment draws its panels, then icons, then text.
+    segments: Vec<(Option<[f32; 4]>, [usize; 3])>,
 }
 
 impl Canvas {
@@ -180,7 +195,7 @@ impl Canvas {
             icons: Vec::new(),
             pixmaps: Vec::new(),
             log: HudLog { enabled: logging, entries: Vec::new() },
-            clip: None,
+            segments: Vec::new(),
         }
     }
 
@@ -188,16 +203,38 @@ impl Canvas {
         [self.panels.len(), self.icons.len(), self.runs.len()]
     }
 
-    /// Everything drawn until `end_clip` is cut to `rect`: a list scrolling inside the card.
+    fn current_clip(&self) -> Option<[f32; 4]> {
+        self.segments.last().and_then(|(clip, _)| *clip)
+    }
+
+    fn mark(&mut self, clip: Option<[f32; 4]>) {
+        let marks = self.marks();
+        if self.segments.is_empty() && marks != [0, 0, 0] {
+            self.segments.push((None, [0, 0, 0]));
+        }
+        match self.segments.last_mut() {
+            Some(last) if last.1 == marks => last.0 = clip,
+            _ => self.segments.push((clip, marks)),
+        }
+    }
+
+    /// Everything drawn until `end_clip` is cut to `rect` (any number of clips per frame).
     /// Pixmaps are not clipped; tray icons never sit in a scrolling list.
     pub fn begin_clip(&mut self, rect: [f32; 4]) {
-        self.clip = Some((rect, self.marks(), None));
+        self.mark(Some(rect));
     }
 
     pub fn end_clip(&mut self) {
+        self.mark(None);
+    }
+
+    /// Starts a new z-layer: what follows draws over everything drawn so far, text included.
+    pub fn layer(&mut self) {
+        let clip = self.current_clip();
+        self.mark(clip);
         let marks = self.marks();
-        if let Some((_, _, end)) = self.clip.as_mut() {
-            *end = Some(marks);
+        if self.segments.last().is_some_and(|(_, m)| *m != marks) {
+            self.segments.push((clip, marks));
         }
     }
 
@@ -259,6 +296,7 @@ impl Canvas {
             alpha: self.alpha,
             recolor: recolor.iter().map(|(a, b)| (a.to_string(), b.to_string())).collect(),
             fit: false,
+            corners: None,
         });
         self.log.shape(id, "icon", rect, None, 0.0);
     }
@@ -271,8 +309,34 @@ impl Canvas {
             alpha: self.alpha,
             recolor: recolor.iter().map(|(a, b)| (a.to_string(), b.to_string())).collect(),
             fit: true,
+            corners: None,
         });
         self.log.shape(id, "icon", rect, None, 0.0);
+    }
+
+    /// An icon whose own `rect` lies in a CSS 3D plane, drawn into its projected corners.
+    pub fn icon_projected(&mut self, id: &str, name: &str, rect: [f32; 4], corners: [[f32; 2]; 4]) {
+        self.icons.push(IconDraw {
+            name: name.to_string(),
+            rect,
+            alpha: self.alpha,
+            recolor: Vec::new(),
+            fit: true,
+            corners: Some(corners),
+        });
+        self.log.shape(id, "icon", bounds(&corners), None, 0.0);
+    }
+
+    /// A pixmap drawn into four projected corners.
+    pub fn pixmap_projected(&mut self, id: &str, key: &str, corners: [[f32; 2]; 4]) {
+        let rect = bounds(&corners);
+        self.pixmaps.push(TrayQuad { key: key.to_string(), rect, alpha: self.alpha, corners: Some(corners) });
+        self.log.shape(id, "icon", rect, None, 0.0);
+    }
+
+    /// Logs a shape that was drawn as part of something else (a rasterised diagram).
+    pub fn note(&mut self, id: &str, kind: &'static str, rect: [f32; 4], color: Option<[f32; 4]>, radius: f32) {
+        self.log.shape(id, kind, rect, color, radius);
     }
 
     /// Wrapped text at `size`/`weight` in a `width` column, each line a Chrome line box of
@@ -361,7 +425,7 @@ impl Canvas {
 
     /// An application-supplied pixmap (tray icons), already uploaded under `key`.
     pub fn pixmap(&mut self, id: &str, key: &str, rect: [f32; 4]) {
-        self.pixmaps.push(TrayQuad { key: key.to_string(), rect, alpha: self.alpha });
+        self.pixmaps.push(TrayQuad { key: key.to_string(), rect, alpha: self.alpha, corners: None });
         self.log.shape(id, "icon", rect, None, 0.0);
     }
 
@@ -376,13 +440,15 @@ impl SpatilState {
             self.wgpu_state.tray_layout.len(),
             self.wgpu_state.text_runs.len(),
         ];
-        if let Some((rect, start, end)) = canvas.clip {
-            let end = end.unwrap_or([canvas.panels.len(), canvas.icons.len(), canvas.runs.len()]);
-            self.wgpu_state.hud_clip = Some(crate::renderer::HudClip {
-                rect,
-                panels: (base[0] + start[0], base[0] + end[0]),
-                quads: (base[1] + start[1], base[1] + end[1]),
-                runs: (base[2] + start[2], base[2] + end[2]),
+        let lens = [canvas.panels.len(), canvas.icons.len(), canvas.runs.len()];
+        // Pixmaps follow the canvas's icons in the quad list, so they join its last segment.
+        let quads = lens[1] + canvas.pixmaps.len();
+        for (i, (clip, start)) in canvas.segments.iter().enumerate() {
+            let end = canvas.segments.get(i + 1).map_or([lens[0], quads, lens[2]], |(_, m)| *m);
+            self.wgpu_state.hud_segments.push(crate::renderer::HudSegment {
+                clip: *clip,
+                start: [base[0] + start[0], base[1] + start[1], base[2] + start[2]],
+                end: [base[0] + end[0], base[1] + end[1], base[2] + end[2]],
             });
         }
         // A textured quad carries one uniform, so each placement of an icon gets its own quad.
@@ -400,7 +466,7 @@ impl SpatilState {
                 };
                 self.wgpu_state.upload_tray_icon(key.clone(), pixmap.width, pixmap.height, &pixmap.bgra);
             }
-            self.wgpu_state.tray_layout.push(TrayQuad { key, rect: icon.rect, alpha: icon.alpha });
+            self.wgpu_state.tray_layout.push(TrayQuad { key, rect: icon.rect, alpha: icon.alpha, corners: icon.corners });
         }
         self.wgpu_state.tray_layout.extend(canvas.pixmaps);
         self.wgpu_state.panels.extend(canvas.panels);

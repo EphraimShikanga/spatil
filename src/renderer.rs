@@ -154,11 +154,14 @@ pub struct WgpuState {
     pub font: String,
     text_glyphs: Vec<GlyphInstance>,
     /// Glyph counts in `text_glyphs` order: base mask, base colour, overlay mask, overlay colour.
-    /// Glyph counts: (mask, colour) for the base layer before, inside and after `hud_clip`,
+    /// Glyph counts (mask, colour) per drawn base-layer segment, then the overlay's.
     /// then the overlay's.
-    text_spans: [u32; 8],
-    /// One scissored range of the base layer this frame, for a list scrolling in the card.
-    pub hud_clip: Option<HudClip>,
+    text_spans: Vec<(u32, u32)>,
+    /// The base layer in z-order: each segment draws its panels, then quads, then text, under
+    /// its own scissor. Items no segment claims draw unclipped in their own order.
+    pub hud_segments: Vec<HudSegment>,
+    /// The segments this frame draws, gaps filled in (`build_text_glyphs`).
+    drawn_segments: Vec<HudSegment>,
     pub camera: Camera,
     pub camera_controller: CameraController,
     pub scene_mode: SceneMode,
@@ -320,8 +323,9 @@ impl WgpuState {
             overlay_runs: Vec::new(),
             font: config.shell.font.clone(),
             text_glyphs: Vec::new(),
-            text_spans: [0; 8],
-            hud_clip: None,
+            text_spans: Vec::new(),
+            hud_segments: Vec::new(),
+            drawn_segments: Vec::new(),
             camera,
             camera_controller: CameraController::default(),
             scene_mode,
@@ -431,32 +435,48 @@ impl WgpuState {
         self.dmabuf_textures.remove(buffer_id);
     }
 
+    /// The base layer's segments with every gap between them filled by an unclipped one.
+    fn fill_segments(&self) -> Vec<HudSegment> {
+        let lens = [self.panels.len(), self.tray_layout.len(), self.text_runs.len()];
+        let mut out = Vec::new();
+        let mut cursor = [0usize; 3];
+        let clamp = |v: [usize; 3]| [v[0].min(lens[0]), v[1].min(lens[1]), v[2].min(lens[2])];
+        for seg in &self.hud_segments {
+            let (start, end) = (clamp(seg.start), clamp(seg.end));
+            if (0..3).any(|i| start[i] > cursor[i]) {
+                out.push(HudSegment { clip: None, start: cursor, end: [start[0].max(cursor[0]), start[1].max(cursor[1]), start[2].max(cursor[2])] });
+            }
+            let start = [start[0].max(cursor[0]), start[1].max(cursor[1]), start[2].max(cursor[2])];
+            let end = [end[0].max(start[0]), end[1].max(start[1]), end[2].max(start[2])];
+            out.push(HudSegment { clip: seg.clip, start, end });
+            cursor = end;
+        }
+        if (0..3).any(|i| lens[i] > cursor[i]) {
+            out.push(HudSegment { clip: None, start: cursor, end: lens });
+        }
+        out
+    }
+
     fn build_text_glyphs(&mut self) {
         self.text_glyphs.clear();
-        self.text_spans = [0; 8];
+        self.text_spans.clear();
+        self.drawn_segments = self.fill_segments();
         if (self.text_runs.is_empty() && self.overlay_runs.is_empty()) || !crate::text::fonts_ready() {
             return;
         }
         let base = std::mem::take(&mut self.text_runs);
         let overlay = std::mem::take(&mut self.overlay_runs);
-        let (a, b) = self
-            .hud_clip
-            .as_ref()
-            .map_or((base.len(), base.len()), |c| (c.runs.0.min(base.len()), c.runs.1.min(base.len())));
+        let segments = self.drawn_segments.clone();
         for attempt in 0..2 {
             let resets = self.text_pipeline.atlas.resets();
-            let groups = [
-                self.collect_glyphs(&base[..a]),
-                self.collect_glyphs(&base[a..b]),
-                self.collect_glyphs(&base[b..]),
-                self.collect_glyphs(&overlay),
-            ];
+            let mut groups: Vec<(Vec<GlyphInstance>, Vec<GlyphInstance>)> =
+                segments.iter().map(|seg| self.collect_glyphs(&base[seg.start[2]..seg.end[2]])).collect();
+            groups.push(self.collect_glyphs(&overlay));
             // A reset mid-build repacks the atlas under UVs already collected,
             // so the whole frame has to be rebuilt against the cleared atlas.
             if self.text_pipeline.atlas.resets() == resets {
-                for (i, (mask, color)) in groups.into_iter().enumerate() {
-                    self.text_spans[i * 2] = mask.len() as u32;
-                    self.text_spans[i * 2 + 1] = color.len() as u32;
+                for (mask, color) in groups {
+                    self.text_spans.push((mask.len() as u32, color.len() as u32));
                     self.text_glyphs.extend(mask);
                     self.text_glyphs.extend(color);
                 }
@@ -808,7 +828,10 @@ impl WgpuState {
             let Some(quad) = self.tray_icons.get(&entry.key) else {
                 continue;
             };
-            let mvp = hud_mvp(entry.rect.map(|v| v * self.hud_scale), screen_w, screen_h);
+            let mvp = match entry.corners {
+                Some(corners) => crate::renderer::hud::projected_mvp(corners.map(|c| [c[0] * self.hud_scale, c[1] * self.hud_scale]), screen_w, screen_h),
+                None => hud_mvp(entry.rect.map(|v| v * self.hud_scale), screen_w, screen_h),
+            };
             self.queue.write_buffer(
                 &quad.uniform_buffer,
                 0,
@@ -1071,24 +1094,21 @@ impl WgpuState {
             }
 
 
-            let spans = self.text_spans;
             let k = self.hud_scale;
             let (width, height) = (self.width, self.height);
-            let scissor = self.hud_clip.as_ref().map(|c| {
-                let x0 = (c.rect[0] * k).floor().clamp(0.0, width as f32) as u32;
-                let y0 = (c.rect[1] * k).floor().clamp(0.0, height as f32) as u32;
-                let x1 = ((c.rect[0] + c.rect[2]) * k).ceil().clamp(0.0, width as f32) as u32;
-                let y1 = ((c.rect[1] + c.rect[3]) * k).ceil().clamp(0.0, height as f32) as u32;
-                [x0, y0, x1.saturating_sub(x0), y1.saturating_sub(y0)]
-            });
-            let set_clip = |pass: &mut wgpu::RenderPass<'_>, on: bool| match (on, scissor) {
-                (true, Some([x, y, w, h])) => pass.set_scissor_rect(x, y, w, h),
-                _ => pass.set_scissor_rect(0, 0, width, height),
+            let scissor = |rect: Option<[f32; 4]>| {
+                rect.map(|c| {
+                    let x0 = (c[0] * k).floor().clamp(0.0, width as f32) as u32;
+                    let y0 = (c[1] * k).floor().clamp(0.0, height as f32) as u32;
+                    let x1 = ((c[0] + c[2]) * k).ceil().clamp(0.0, width as f32) as u32;
+                    let y1 = ((c[1] + c[3]) * k).ceil().clamp(0.0, height as f32) as u32;
+                    [x0, y0, x1.saturating_sub(x0), y1.saturating_sub(y0)]
+                })
             };
-            let clip_panels = self.hud_clip.as_ref().map_or((panel_split, panel_split), |c| {
-                ((c.panels.0 as u32).min(panel_split), (c.panels.1 as u32).min(panel_split))
-            });
-            let clip_quads = self.hud_clip.as_ref().map_or((usize::MAX, usize::MAX), |c| c.quads);
+            let set_clip = |pass: &mut wgpu::RenderPass<'_>, rect: Option<[f32; 4]>| match scissor(rect) {
+                Some([x, y, w, h]) => pass.set_scissor_rect(x, y, w, h),
+                None => pass.set_scissor_rect(0, 0, width, height),
+            };
             let draw_panels = |pass: &mut wgpu::RenderPass<'_>, range: std::ops::Range<u32>| {
                 if range.is_empty() {
                     return;
@@ -1114,37 +1134,30 @@ impl WgpuState {
                 }
             };
 
-            draw_panels(&mut render_pass, 0..clip_panels.0);
-            set_clip(&mut render_pass, true);
-            draw_panels(&mut render_pass, clip_panels.0..clip_panels.1);
-            set_clip(&mut render_pass, false);
-            draw_panels(&mut render_pass, clip_panels.1..panel_split);
-
-            if !tray_list.is_empty() {
-                render_pass.set_pipeline(&self.hud_pipeline.pipeline);
-                render_pass.set_vertex_buffer(0, self.quad_pipeline.vertex_buffer.slice(..));
-                render_pass.set_index_buffer(
-                    self.quad_pipeline.index_buffer.slice(..),
-                    wgpu::IndexFormat::Uint16,
-                );
-                for (quad, _, index) in &tray_list {
-                    set_clip(&mut render_pass, (clip_quads.0..clip_quads.1).contains(index));
-                    render_pass.set_bind_group(0, &quad.bind_group, &[]);
-                    render_pass.draw_indexed(0..self.quad_pipeline.num_indices, 0, 0..1);
+            let mut glyph_start = 0u32;
+            for (i, seg) in self.drawn_segments.iter().enumerate() {
+                set_clip(&mut render_pass, seg.clip);
+                draw_panels(&mut render_pass, seg.start[0] as u32..seg.end[0] as u32);
+                let quads: Vec<_> = tray_list.iter().filter(|(_, _, index)| (seg.start[1]..seg.end[1]).contains(index)).collect();
+                if !quads.is_empty() {
+                    render_pass.set_pipeline(&self.hud_pipeline.pipeline);
+                    render_pass.set_vertex_buffer(0, self.quad_pipeline.vertex_buffer.slice(..));
+                    render_pass.set_index_buffer(self.quad_pipeline.index_buffer.slice(..), wgpu::IndexFormat::Uint16);
+                    for (quad, _, _) in quads {
+                        render_pass.set_bind_group(0, &quad.bind_group, &[]);
+                        render_pass.draw_indexed(0..self.quad_pipeline.num_indices, 0, 0..1);
+                    }
                 }
-                set_clip(&mut render_pass, false);
+                if let Some(&(mask, color)) = self.text_spans.get(i) {
+                    draw_text(&mut render_pass, glyph_start, mask, color);
+                    glyph_start += mask + color;
+                }
             }
-
-            let mut start = 0;
-            for segment in 0..3 {
-                let (mask, color) = (spans[segment * 2], spans[segment * 2 + 1]);
-                set_clip(&mut render_pass, segment == 1);
-                draw_text(&mut render_pass, start, mask, color);
-                start += mask + color;
-            }
-            set_clip(&mut render_pass, false);
+            set_clip(&mut render_pass, None);
             draw_panels(&mut render_pass, panel_split..panel_total);
-            draw_text(&mut render_pass, start, spans[6], spans[7]);
+            if let Some(&(mask, color)) = self.text_spans.get(self.drawn_segments.len()) {
+                draw_text(&mut render_pass, glyph_start, mask, color);
+            }
 
             if self.cursor_frame.is_some() {
                 render_pass.set_pipeline(&self.cursor_pipeline.pipeline);
@@ -1157,13 +1170,13 @@ impl WgpuState {
     }
 }
 
-/// A range of the base layer drawn under a scissor rect (logical px).
-#[derive(Debug, Clone)]
-pub struct HudClip {
-    pub rect: [f32; 4],
-    pub panels: (usize, usize),
-    pub quads: (usize, usize),
-    pub runs: (usize, usize),
+/// A stretch of the base layer: [panels, quads, runs] from `start` to `end`, drawn in that
+/// order under `clip` (logical px) when it has one.
+#[derive(Debug, Clone, PartialEq)]
+pub struct HudSegment {
+    pub clip: Option<[f32; 4]>,
+    pub start: [usize; 3],
+    pub end: [usize; 3],
 }
 
 #[cfg(test)]

@@ -6,6 +6,7 @@ pub mod canvas;
 pub mod card;
 pub mod control;
 pub mod crown;
+pub mod css3d;
 pub mod demo;
 pub mod hudlog;
 pub mod icons;
