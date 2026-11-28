@@ -42,6 +42,9 @@ pub enum PanelKind {
     /// An arc stroke of width `extra.x` and radius `params[0]`, from `extra.y` turns clockwise
     /// from twelve for `level` turns, with round caps when `extra.z` > 0.
     Stroke = 13,
+    /// `clip-path: polygon(50% 100%, 0 0, 100% 0)`: a triangle on the rect's top edge with
+    /// its apex at the bottom centre.
+    Triangle = 14,
 }
 
 #[repr(C)]
@@ -178,6 +181,10 @@ impl PanelInstance {
         p
     }
 
+    pub fn triangle(rect: [f32; 4], color: [f32; 4]) -> Self {
+        Self::base(rect, 0.0, PanelKind::Triangle, 0.0, color)
+    }
+
     pub fn alpha(mut self, alpha: f32) -> Self {
         self.params[1] *= alpha;
         self
@@ -255,7 +262,7 @@ impl PanelInstance {
 
     pub fn kind(&self) -> Option<PanelKind> {
         use PanelKind::*;
-        [Surface, Highlight, Rule, Fill, Arc, Outline, Drop, Gradient, Grid, Dots, Ring, Border, Stroke]
+        [Surface, Highlight, Rule, Fill, Arc, Outline, Drop, Gradient, Grid, Dots, Ring, Border, Stroke, Triangle]
             .into_iter()
             .find(|k| *k as u8 as f32 == self.params[2])
     }

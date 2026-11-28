@@ -30,6 +30,7 @@ pub enum Panel {
     Alerts,
     Calendar,
     Windows,
+    Map,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -132,6 +133,12 @@ pub enum Target {
     WindowThumb(usize, usize),
     BringHere(usize),
     LoneWindow(usize),
+    MapWell,
+    MapZoomIn,
+    MapZoomOut,
+    MapCentre,
+    MapView(usize),
+    MapSave,
     CaptureKind(usize),
     CaptureTarget(usize),
     CaptureDelay,
@@ -173,6 +180,11 @@ pub struct CardRuntime {
     pub switches: crate::shell::panels::Switches,
     /// The month the Calendar shows, when moved off today's.
     pub calendar: Option<(i32, u32)>,
+    pub map_pose: crate::shell::panels::map::MapPose,
+    /// A press in the Map's well: where it began, the yaw then, and whether it has moved.
+    pub map_drag: Option<(f64, f32, bool)>,
+    /// The Map's standing windows on screen, in draw order, for clicks.
+    pub map_quads: Vec<(usize, [[f32; 2]; 4])>,
 }
 
 impl Default for CardRuntime {
@@ -198,6 +210,9 @@ impl Default for CardRuntime {
             keep_awake: false,
             switches: Default::default(),
             calendar: None,
+            map_pose: Default::default(),
+            map_drag: None,
+            map_quads: Vec::new(),
         }
     }
 }
@@ -351,6 +366,9 @@ impl SpatilState {
         if panel == Panel::Session {
             self.demo.confirm = None;
         }
+        if panel == Panel::Map {
+            self.card.map_pose = Default::default();
+        }
         if panel == Panel::Calendar {
             self.card.calendar = None;
         }
@@ -394,6 +412,9 @@ impl SpatilState {
         if let Some(slider) = self.card.dragging {
             self.slider_drag(slider, point);
         }
+        if self.card.map_drag.is_some() {
+            self.map_motion(point.x);
+        }
     }
 
     /// A press inside the open card: targets answer, the rest is swallowed so the scene behind
@@ -417,6 +438,7 @@ impl SpatilState {
                 self.slider_drag(slider, point);
             }
             Target::WifiText => self.card_push(Panel::Wifi),
+            Target::MapWell => self.map_press(point),
             other => self.card_activate_panel(other),
         }
         true
@@ -433,11 +455,17 @@ impl SpatilState {
             Panel::Alerts => self.alerts_activate(target),
             Panel::Calendar => self.calendar_activate(target),
             Panel::Windows => self.windows_activate(target),
+            Panel::Map => self.map_activate(target),
             _ => self.card_activate(target),
         }
     }
 
     pub fn card_release(&mut self) -> bool {
+        if self.card.map_drag.is_some() {
+            let p = self.pointer_location;
+            self.map_release(p);
+            return true;
+        }
         self.card.dragging.take().is_some()
     }
 
@@ -509,6 +537,7 @@ impl SpatilState {
             Panel::Alerts => self.alerts_height(),
             Panel::Calendar => self.calendar_height(),
             Panel::Windows => self.windows_height(),
+            Panel::Map => self.map_height(),
         }
     }
 
@@ -560,6 +589,7 @@ impl SpatilState {
                 Panel::Alerts => self.draw_alerts(&mut canvas, full, corner),
                 Panel::Calendar => self.draw_calendar(&mut canvas, full, corner),
                 Panel::Windows => self.draw_windows(&mut canvas, full, corner),
+                Panel::Map => self.draw_map(&mut canvas, full, corner),
             }
         }
         self.draw_note(&mut canvas, full, corner, t);

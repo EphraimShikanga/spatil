@@ -25,6 +25,7 @@ const DOTS: u32 = 10u;
 const RING: u32 = 11u;
 const BORDER: u32 = 12u;
 const STROKE: u32 = 13u;
+const TRIANGLE: u32 = 14u;
 const RING_WIDTH_PX: f32 = 2.5;
 const TAU: f32 = 6.28318530718;
 const PI: f32 = 3.14159265359;
@@ -150,6 +151,24 @@ fn to_linear(c: vec3<f32>) -> vec3<f32> {
 // A browser's sRGB `mix` of two linear colours, back to linear.
 fn mix_srgb(a: vec3<f32>, b: vec3<f32>, t: f32) -> vec3<f32> {
     return to_linear(mix(to_srgb(a), to_srgb(b), t));
+}
+
+// Signed distance to a triangle (Inigo Quilez), negative inside.
+fn triangle_sd(p: vec2<f32>, p0: vec2<f32>, p1: vec2<f32>, p2: vec2<f32>) -> f32 {
+    let e0 = p1 - p0;
+    let e1 = p2 - p1;
+    let e2 = p0 - p2;
+    let v0 = p - p0;
+    let v1 = p - p1;
+    let v2 = p - p2;
+    let pq0 = v0 - e0 * clamp(dot(v0, e0) / dot(e0, e0), 0.0, 1.0);
+    let pq1 = v1 - e1 * clamp(dot(v1, e1) / dot(e1, e1), 0.0, 1.0);
+    let pq2 = v2 - e2 * clamp(dot(v2, e2) / dot(e2, e2), 0.0, 1.0);
+    let s = sign(e0.x * e2.y - e0.y * e2.x);
+    let d = min(min(vec2<f32>(dot(pq0, pq0), s * (v0.x * e0.y - v0.y * e0.x)),
+                    vec2<f32>(dot(pq1, pq1), s * (v1.x * e1.y - v1.y * e1.x))),
+                    vec2<f32>(dot(pq2, pq2), s * (v2.x * e2.y - v2.y * e2.x)));
+    return -sqrt(d.x) * sign(d.y);
 }
 
 // Evan Wallace's closed form for a Gaussian-blurred rounded box.
@@ -329,6 +348,11 @@ fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
             dash = 1.0 - smoothstep(in.extra.y - 0.5, in.extra.y + 0.5, u);
         }
         color = vec4<f32>(in.fill.rgb, in.fill.a * band * on * dash);
+    } else if (in.kind == TRIANGLE) {
+        let hs = in.half_size;
+        let td = triangle_sd(in.local, vec2<f32>(0.0, hs.y), vec2<f32>(-hs.x, -hs.y), vec2<f32>(hs.x, -hs.y));
+        let taa = max(fwidth(td), 0.5);
+        color = vec4<f32>(in.fill.rgb, in.fill.a * (1.0 - smoothstep(-taa, taa, td)));
     } else if (in.kind == STROKE) {
         let r = length(in.local);
         let half_w = in.extra.x * 0.5;

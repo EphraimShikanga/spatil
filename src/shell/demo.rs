@@ -270,6 +270,18 @@ pub struct MapView {
     pub name: String,
 }
 
+/// A window standing on the Map's floor (Map.dc.html): its foot at `at` in the 300x300 floor,
+/// turned `turn` degrees about it, `size` wide and tall.
+#[derive(Debug, Clone, PartialEq)]
+pub struct MapWindow {
+    pub group: String,
+    pub at: [f32; 2],
+    pub turn: f32,
+    pub size: [f32; 2],
+    pub color: &'static str,
+    pub focused: bool,
+}
+
 // ---- Agent ----
 
 #[derive(Debug, Clone, PartialEq)]
@@ -336,6 +348,7 @@ pub struct Demo {
     pub lone: Vec<LoneWindow>,
     pub views: Vec<MapView>,
     pub view: usize,
+    pub map_windows: Vec<MapWindow>,
     pub readout: [(String, String); 3],
     pub suggestions: Vec<Suggestion>,
     pub request: String,
@@ -480,6 +493,25 @@ impl Demo {
             ],
             views: vec![MapView { name: s("Workbench") }, MapView { name: s("Reading") }],
             view: 0,
+            map_windows: {
+                let w = |group: &str, at: [f32; 2], turn: f32, size: [f32; 2], color, focused| MapWindow {
+                    group: s(group),
+                    at,
+                    turn,
+                    size,
+                    color,
+                    focused,
+                };
+                vec![
+                    w("Workbench", [110.0, 64.0], -18.0, [44.0, 30.0], "#252A33", true),
+                    w("Workbench", [156.0, 52.0], 0.0, [48.0, 32.0], "#2C323C", false),
+                    w("Workbench", [206.0, 66.0], 18.0, [44.0, 30.0], "#2C323C", false),
+                    w("Reading", [132.0, 262.0], 180.0, [34.0, 24.0], "#20242B", false),
+                    w("Reading", [172.0, 262.0], 180.0, [34.0, 24.0], "#20242B", false),
+                    w("Music", [30.0, 150.0], -90.0, [38.0, 26.0], "#20242B", false),
+                    w("Mail", [262.0, 110.0], 70.0, [38.0, 26.0], "#20242B", false),
+                ]
+            },
             readout: [(s("CPU"), s("12%")), (s("Memory"), s("5.1 / 16 GB")), (s("Heat"), s("48 °C"))],
             suggestions: vec![
                 Suggestion { icon: "suggest-group", text: s("Group what I'm working on and put it in front of me") },
