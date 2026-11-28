@@ -28,6 +28,7 @@ pub enum Panel {
     Session,
     Capture,
     Alerts,
+    Calendar,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -124,6 +125,9 @@ pub enum Target {
     AlertAction(usize, usize),
     AlertStack(usize),
     AlertBody(usize),
+    MonthPrev,
+    MonthNext,
+    EventJoin(usize),
     CaptureKind(usize),
     CaptureTarget(usize),
     CaptureDelay,
@@ -163,6 +167,8 @@ pub struct CardRuntime {
     pub night_light: bool,
     pub keep_awake: bool,
     pub switches: crate::shell::panels::Switches,
+    /// The month the Calendar shows, when moved off today's.
+    pub calendar: Option<(i32, u32)>,
 }
 
 impl Default for CardRuntime {
@@ -187,6 +193,7 @@ impl Default for CardRuntime {
             night_light: false,
             keep_awake: false,
             switches: Default::default(),
+            calendar: None,
         }
     }
 }
@@ -340,6 +347,9 @@ impl SpatilState {
         if panel == Panel::Session {
             self.demo.confirm = None;
         }
+        if panel == Panel::Calendar {
+            self.card.calendar = None;
+        }
         if panel == Panel::Alerts {
             // Opening Alerts clears the rim dot.
             self.agent.alerts = 0;
@@ -417,6 +427,7 @@ impl SpatilState {
             Panel::Session => self.session_activate(target),
             Panel::Capture => self.capture_activate(target),
             Panel::Alerts => self.alerts_activate(target),
+            Panel::Calendar => self.calendar_activate(target),
             _ => self.card_activate(target),
         }
     }
@@ -491,6 +502,7 @@ impl SpatilState {
             Panel::Session => self.session_height(),
             Panel::Capture => self.capture_height(),
             Panel::Alerts => self.alerts_height(),
+            Panel::Calendar => self.calendar_height(),
         }
     }
 
@@ -540,6 +552,7 @@ impl SpatilState {
                 Panel::Session => self.draw_session(&mut canvas, full, corner),
                 Panel::Capture => self.draw_capture(&mut canvas, full, corner),
                 Panel::Alerts => self.draw_alerts(&mut canvas, full, corner),
+                Panel::Calendar => self.draw_calendar(&mut canvas, full, corner),
             }
         }
         self.draw_note(&mut canvas, full, corner, t);

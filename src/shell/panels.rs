@@ -3,6 +3,7 @@
 pub mod bluetooth;
 pub mod alerts;
 pub mod battery;
+pub mod calendar;
 pub mod capture;
 pub mod session;
 pub mod sound;
