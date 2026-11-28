@@ -1,16 +1,5 @@
-mod backend;
-mod config;
-mod frame_stats;
-mod handlers;
-mod input;
-mod ipc;
-mod renderer;
-mod scene;
-mod shell;
-mod state;
-mod text;
-
-use config::SpatilConfig;
+use spatil::config::{self, SpatilConfig};
+use spatil::{backend, shell, text};
 
 fn main() {
     tracing_subscriber::fmt::init();
