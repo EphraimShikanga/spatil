@@ -260,6 +260,12 @@ impl Canvas {
         self.panels.push(panel);
     }
 
+    /// Logs `rect` under `id` without drawing: for a shape drawn larger than it shows.
+    pub fn log_as(&mut self, id: &str, rect: [f32; 4]) {
+        self.log.entries.retain(|e| e.id != id);
+        self.log.shape(id, "plate", rect, None, 0.0);
+    }
+
     /// An area that answers the pointer but draws nothing.
     pub fn hit(&mut self, id: &str, rect: [f32; 4]) {
         self.log.shape(id, "hit", rect, None, 0.0);

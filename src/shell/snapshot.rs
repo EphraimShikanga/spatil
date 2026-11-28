@@ -506,6 +506,11 @@ fn arrival(state: &mut SpatilState, event_loop: &mut EventLoop<'static, SpatilSt
     shot(state, "arrival-3", Some(Crop { reference: "Arrival", ours: [0.0, 548.0, 440.0, 272.0], at: [0.0, 548.0] }));
 }
 
+fn alerts(state: &mut SpatilState, event_loop: &mut EventLoop<'static, SpatilState>, shot: &Shot<'_>) {
+    open_panel(state, event_loop, crate::shell::card::Panel::Alerts);
+    shot(state, "alerts", None);
+}
+
 /// Every screen the fixture renders, in order. Later stages add theirs here.
 pub const DESIGN_SCREENS: &[DesignScreen] = &[
     DesignScreen { name: "Main+Wifi", run: main_and_wifi },
@@ -516,6 +521,7 @@ pub const DESIGN_SCREENS: &[DesignScreen] = &[
     DesignScreen { name: "Capture", run: capture },
     DesignScreen { name: "Privacy", run: privacy },
     DesignScreen { name: "Arrival", run: arrival },
+    DesignScreen { name: "Alerts", run: alerts },
 ];
 
 /// `--fixture design`: every design screen at the design's viewport and sample data, at 1x and

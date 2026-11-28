@@ -1,6 +1,7 @@
 //! The control centre's selector and destination panels, and what they share.
 
 pub mod bluetooth;
+pub mod alerts;
 pub mod battery;
 pub mod capture;
 pub mod session;

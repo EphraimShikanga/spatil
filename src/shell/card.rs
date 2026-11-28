@@ -27,6 +27,7 @@ pub enum Panel {
     Battery,
     Session,
     Capture,
+    Alerts,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -120,6 +121,9 @@ pub enum Target {
     SessionConfirm,
     PrivacyStop(usize),
     PrivacyApp(usize),
+    AlertAction(usize, usize),
+    AlertStack(usize),
+    AlertBody(usize),
     CaptureKind(usize),
     CaptureTarget(usize),
     CaptureDelay,
@@ -315,9 +319,10 @@ impl SpatilState {
         self.card.note = Some((format!("{name} isn't built yet"), 0.0));
     }
 
-    /// The arrival banner's click: the card, on Alerts once it exists.
+    /// The arrival banner's click: the card, opened on Alerts.
     pub fn open_alerts(&mut self) {
         self.open_orb();
+        self.card_push(Panel::Alerts);
     }
 
     pub fn card_push(&mut self, panel: Panel) {
@@ -334,6 +339,10 @@ impl SpatilState {
         }
         if panel == Panel::Session {
             self.demo.confirm = None;
+        }
+        if panel == Panel::Alerts {
+            // Opening Alerts clears the rim dot.
+            self.agent.alerts = 0;
         }
     }
 
@@ -407,6 +416,7 @@ impl SpatilState {
             Panel::Battery => self.battery_activate(target),
             Panel::Session => self.session_activate(target),
             Panel::Capture => self.capture_activate(target),
+            Panel::Alerts => self.alerts_activate(target),
             _ => self.card_activate(target),
         }
     }
@@ -480,6 +490,7 @@ impl SpatilState {
             Panel::Battery => self.battery_height(),
             Panel::Session => self.session_height(),
             Panel::Capture => self.capture_height(),
+            Panel::Alerts => self.alerts_height(),
         }
     }
 
@@ -528,6 +539,7 @@ impl SpatilState {
                 Panel::Battery => self.draw_battery(&mut canvas, full, corner),
                 Panel::Session => self.draw_session(&mut canvas, full, corner),
                 Panel::Capture => self.draw_capture(&mut canvas, full, corner),
+                Panel::Alerts => self.draw_alerts(&mut canvas, full, corner),
             }
         }
         self.draw_note(&mut canvas, full, corner, t);

@@ -1,0 +1,176 @@
+//! The Alerts destination, laid out from `Alerts.spec.json`.
+
+use crate::renderer::orb::Corner;
+use crate::shell::canvas::{Align, Canvas};
+use crate::shell::card::Target;
+use crate::shell::demo::Alert;
+use crate::shell::panels::{self, HeadEnd};
+use crate::shell::widgets::{self, Style, hex};
+use crate::state::SpatilState;
+
+const GAP: f32 = 12.0;
+const BODY_LH: f32 = 16.8;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Section {
+    Head,
+    Alert(usize),
+    EarlierLabel,
+    Earlier,
+    Foot,
+}
+
+impl SpatilState {
+    fn alert_body_lines(&self, alert: &Alert) -> usize {
+        if alert.body.is_empty() {
+            return 0;
+        }
+        let font = self.config.shell.font.clone();
+        crate::shell::canvas::layout_flow(&[crate::shell::canvas::Run::text(alert.body.clone(), 400, [1.0; 4])], &font, 12.0, 282.0)
+            .last()
+            .map_or(0, |f| f.line + 1)
+    }
+
+    /// The text column: app line 15, then the title 18 and body when present, 2 apart. A stack's
+    /// top card keeps its body to one line at the normal line height (17).
+    fn alert_column(&self, alert: &Alert) -> f32 {
+        let mut h = 15.0;
+        if !alert.title.is_empty() {
+            h += 2.0 + 18.0;
+        }
+        if !alert.body.is_empty() {
+            h += 2.0 + if alert.stacked.is_empty() { BODY_LH * self.alert_body_lines(alert) as f32 } else { 17.0 };
+        }
+        h
+    }
+
+    fn alert_card_height(&self, alert: &Alert) -> f32 {
+        let mut content = self.alert_column(alert).max(30.0);
+        if !alert.actions.is_empty() {
+            content += 10.0 + 30.0;
+        }
+        12.0 + content + 12.0
+    }
+
+    fn alert_height(&self, alert: &Alert) -> f32 {
+        self.alert_card_height(alert) + if alert.stacked.is_empty() { 0.0 } else { 10.0 }
+    }
+
+    fn alerts_sections(&self) -> Vec<(Section, f32)> {
+        let mut s = vec![(Section::Head, 40.0)];
+        for (i, alert) in self.demo.alerts.iter().enumerate() {
+            s.push((Section::Alert(i), self.alert_height(alert)));
+        }
+        if !self.demo.earlier.is_empty() {
+            let n = self.demo.earlier.len() as f32;
+            s.push((Section::EarlierLabel, 17.0));
+            s.push((Section::Earlier, 36.0 * n + 2.0 * (n - 1.0)));
+        }
+        s.push((Section::Foot, 56.0));
+        s
+    }
+
+    pub fn alerts_height(&self) -> f32 {
+        panels::height(&self.alerts_sections().iter().map(|(_, h)| *h).collect::<Vec<_>>(), GAP)
+    }
+
+    pub fn draw_alerts(&mut self, c: &mut Canvas, card: [f32; 4], corner: Corner) {
+        let x0 = card[0];
+        let date = self.control_data().date;
+        for (section, top, _) in panels::place(corner, card, &self.alerts_sections(), Section::Foot, GAP) {
+            match section {
+                Section::Head => {
+                    let end = if self.demo.alerts.is_empty() { HeadEnd::None } else { HeadEnd::Action("Clear all") };
+                    self.panel_head(c, x0, top, "Alerts", end);
+                }
+                Section::Alert(i) => {
+                    if let Some(alert) = self.demo.alerts.get(i).cloned() {
+                        self.draw_alert(c, i, x0, top, &alert);
+                    }
+                }
+                Section::EarlierLabel => {
+                    widgets::section_label(c, "earlier", x0 + 18.0, top + 2.0, x0 + 362.0, "Earlier", true, None);
+                }
+                Section::Earlier => {
+                    for (i, e) in self.demo.earlier.clone().iter().enumerate() {
+                        let y = top + 38.0 * i as f32;
+                        c.icon(&format!("earlier.{i}.icon"), e.icon, x0 + 28.0, y + 10.0);
+                        let when_w = c.measure(&e.when, 11.0, 400, 0.0);
+                        let (text, _) = crate::text::fit(&e.text, &c.font, 12.0, 400, 324.0 - 28.0 - 12.0 - when_w);
+                        c.text(&format!("earlier.{i}.text"), &text, x0 + 56.0, y + 9.5, 12.0, 400, 0.0, hex("#9AA3AF"));
+                        c.text(&format!("earlier.{i}.when"), &e.when, x0 + 352.0 - when_w, y + 10.5, 11.0, 400, 0.0, hex("#9AA3AF"));
+                    }
+                }
+                Section::Foot => self.draw_foot(c, x0, top, corner, &date, false),
+            }
+        }
+    }
+
+    fn draw_alert(&mut self, c: &mut Canvas, i: usize, x0: f32, top: f32, alert: &Alert) {
+        let h = self.alert_card_height(alert);
+        let rect = [x0 + 16.0, top, 348.0, h];
+        if !alert.stacked.is_empty() {
+            // Depth slivers peek 10px under the card; their top corners hide behind it.
+            let bottom = top + h + 10.0;
+            c.plate(&format!("stack.{i}.sliver.1"), [x0 + 34.0, bottom - 20.0 - 14.0, 312.0, 34.0], 12.0, hex("#181B21"));
+            c.plate(&format!("stack.{i}.sliver.0"), [x0 + 25.0, bottom - 25.0 - 14.0, 330.0, 34.0], 13.0, hex("#1A1E24"));
+            c.log_as(&format!("stack.{i}.sliver.1"), [x0 + 34.0, bottom - 20.0, 312.0, 20.0]);
+            c.log_as(&format!("stack.{i}.sliver.0"), [x0 + 25.0, bottom - 25.0, 330.0, 20.0]);
+        }
+        let target = if alert.stacked.is_empty() { Target::AlertBody(i) } else { Target::AlertStack(i) };
+        c.plate(&format!("alert.{i}"), rect, 14.0, hex("#1D2128"));
+        self.card.hits.push(target, rect);
+        let (cx, cy) = (x0 + 28.0, top + 12.0);
+        c.plate(&format!("alert.{i}.chip"), [cx, cy, 30.0, 30.0], 9.0, hex("#2B3037"));
+        c.icon(&format!("alert.{i}.icon"), alert.icon, cx + 7.0, cy + 7.0);
+        let tx = x0 + 70.0;
+        let app = if alert.stacked.is_empty() { alert.app.clone() } else { format!("{} · {}", alert.app, alert.stacked.len() + 1) };
+        c.text(&format!("alert.{i}.app"), &app, tx, cy, 11.0, 400, 0.0, hex("#9AA3AF"));
+        let when_w = c.measure(&alert.when, 11.0, 400, 0.0);
+        c.text(&format!("alert.{i}.when"), &alert.when, x0 + 352.0 - when_w, cy, 11.0, 400, 0.0, hex("#9AA3AF"));
+        let mut y = cy + 15.0;
+        if !alert.title.is_empty() {
+            let weight = if alert.unread { 500 } else { 400 };
+            c.text(&format!("alert.{i}.title"), &alert.title, tx, y + 2.0, 13.0, weight, 0.0, hex("#F2F4F8"));
+            y += 20.0;
+        }
+        if !alert.body.is_empty() {
+            if alert.stacked.is_empty() {
+                c.paragraph(&format!("alert.{i}.body"), &alert.body, tx, y + 2.0, 282.0, 12.0, 400, BODY_LH, hex("#9AA3AF"), Align::Left);
+            } else {
+                c.text(&format!("alert.{i}.body"), &alert.body, tx, y + 2.0, 12.0, 400, 0.0, hex("#9AA3AF"));
+            }
+        }
+        if !alert.actions.is_empty() {
+            let by = top + 12.0 + self.alert_column(alert).max(30.0) + 10.0;
+            let mut bx = tx;
+            for (a, label) in alert.actions.iter().enumerate() {
+                let w = c.measure(label, 12.0, 500, 0.0) + 28.0;
+                let r = [bx, by, w, 30.0];
+                let t = Target::AlertAction(i, a);
+                let hover = self.hovering(&t);
+                if a == 0 {
+                    c.plate(&format!("alert.{i}.action.{a}"), r, 9.0, hex("#F2F4F8"));
+                    widgets::centred_text(c, &format!("alert.{i}.action.{a}"), label, r, 12.0, 500, hex("#0F1216"));
+                } else {
+                    widgets::button(c, &format!("alert.{i}.action.{a}"), r, 9.0, Style::Icon(Some("#2B3037")), label, 12.0, 500, hover);
+                }
+                self.card.hits.push(t, r);
+                bx += w + 8.0;
+            }
+        }
+    }
+
+    pub fn alerts_activate(&mut self, target: Target) {
+        match target {
+            Target::HeadAction => self.demo.clear_alerts(),
+            Target::AlertAction(i, a) => self.demo.alert_action(i, a),
+            Target::AlertStack(i) => self.demo.expand_stack(i),
+            Target::AlertBody(i) => {
+                let app = self.demo.alerts.get(i).map(|a| a.app.clone()).unwrap_or_default();
+                self.card_note(&app);
+            }
+            _ => {}
+        }
+    }
+}
