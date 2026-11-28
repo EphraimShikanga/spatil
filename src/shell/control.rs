@@ -40,36 +40,3 @@ pub struct ControlData {
     pub tray: Vec<TrayEntry>,
     pub date: String,
 }
-
-/// `dev/familiar-design/PROMPT-stage2.md`'s fixture: the design's sample data.
-pub fn design_fixture() -> ControlData {
-    let net = |ssid: &str, strength: u8, secured: bool, freq: u32| WifiNetwork {
-        ssid: ssid.to_string(),
-        strength,
-        secured,
-        frequency_mhz: freq,
-        saved: false,
-    };
-    ControlData {
-        wifi_available: true,
-        wifi_on: true,
-        current: Some(WifiNetwork { saved: true, ..net("AUDREY", 55, true, 5180) }),
-        networks: vec![
-            net("Kamau_Home", 82, true, 2437),
-            net("HomeNet-5G", 61, true, 5240),
-            net("Office-Guest", 41, false, 2412),
-            net("Mifi-2A7C", 18, true, 2462),
-        ],
-        bluetooth_on: true,
-        bluetooth_device: Some("Headphones".to_string()),
-        battery: Some(Battery { percent: 72, seconds: Some(4 * 3600 + 10 * 60) }),
-        volume: 0.74,
-        output: "Speakers".to_string(),
-        brightness: Some(0.60),
-        tray: ["dest:fixture:cloud", "dest:fixture:chat", "dest:fixture:shield"]
-            .into_iter()
-            .map(|key| TrayEntry { key: key.to_string(), module: None })
-            .collect(),
-        date: "Friday 27 November".to_string(),
-    }
-}

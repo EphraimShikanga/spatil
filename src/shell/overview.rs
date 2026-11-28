@@ -342,7 +342,10 @@ impl SpatilState {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::shell::control::design_fixture;
+    use crate::shell::demo::Demo;
+    fn design_fixture() -> crate::shell::control::ControlData {
+        Demo::control()
+    }
 
     #[test]
     fn the_overview_is_as_tall_as_the_design() {

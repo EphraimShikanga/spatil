@@ -145,6 +145,8 @@ pub struct SpatilState {
     pub hud_log: crate::shell::hudlog::HudLog,
     /// The design's sample data in place of live services (`--fixture design`).
     pub fixture: Option<crate::shell::control::ControlData>,
+    /// Every panel's demo data (`shell/demo.rs`); mutated by the controls that have no backend.
+    pub demo: crate::shell::demo::Demo,
     pub card: CardRuntime,
     pub tray: Tray,
     pub module_slots: Vec<(ModuleId, [f32; 4])>,
@@ -328,6 +330,7 @@ impl SpatilState {
             crown: CrownRuntime::default(),
             hud_log: Default::default(),
             fixture: None,
+            demo: crate::shell::demo::Demo::design(),
             card: CardRuntime::default(),
             tray: Tray::default(),
             module_slots: Vec::new(),

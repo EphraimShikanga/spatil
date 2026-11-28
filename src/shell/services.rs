@@ -8,6 +8,11 @@ use crate::shell::nm::NetRequest;
 use crate::state::SpatilState;
 
 impl SpatilState {
+    /// Live where a backend exists today (`live`); `--fixture design` forces Demo everywhere.
+    pub fn source(&self, live: bool) -> crate::shell::demo::Source {
+        if live && self.fixture.is_none() { crate::shell::demo::Source::Live } else { crate::shell::demo::Source::Demo }
+    }
+
     pub fn world_label(&self) -> &'static str {
         match self.config.scene_graph.scene_mode() {
             SceneMode::Strata => "Strata",

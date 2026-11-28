@@ -405,20 +405,64 @@ fn gestures(
 }
 
 /// The design viewport (`dev/familiar-design/screens/*.spec.json`).
-const DESIGN_W: u32 = 440;
-const DESIGN_H: u32 = 820;
+pub const DESIGN_W: u32 = 440;
+pub const DESIGN_H: u32 = 820;
 
-/// `--fixture design`: the control centre at the design's viewport and sample data, at 1x and
+/// Simulated time: every motion runs on `dt`, so the fixture needs no wall clock.
+pub fn settle(state: &mut SpatilState, event_loop: &mut EventLoop<'static, SpatilState>, ms: f32) {
+    for _ in 0..(ms / FRAME_MS).ceil() as usize {
+        let _ = event_loop.dispatch(Some(Duration::ZERO), state);
+        state.last_input = Instant::now();
+        state.tick_animations(FRAME_MS);
+    }
+}
+
+/// Which part of a storyboard reference a frame is, and where that part is in our frame.
+#[derive(serde::Serialize)]
+pub struct Crop {
+    pub reference: &'static str,
+    /// [x, y, w, h] in our 440x820 frame.
+    pub ours: [f32; 4],
+    /// [x, y] of the same region in the reference.
+    pub at: [f32; 2],
+}
+
+pub type Shot<'a> = dyn Fn(&mut SpatilState, &str, Option<Crop>) + 'a;
+
+/// One design screen: how to bring it up from a closed orb, and what to capture.
+pub struct DesignScreen {
+    pub name: &'static str,
+    pub run: fn(&mut SpatilState, &mut EventLoop<'static, SpatilState>, &Shot<'_>),
+}
+
+fn main_and_wifi(state: &mut SpatilState, event_loop: &mut EventLoop<'static, SpatilState>, shot: &Shot<'_>) {
+    state.open_card_for_fixture();
+    settle(state, event_loop, 1200.0);
+    shot(state, "main", None);
+    state.fixture_push_wifi();
+    settle(state, event_loop, 110.0);
+    shot(state, "push-mid", None);
+    settle(state, event_loop, 1200.0);
+    state.fixture_expand_password();
+    settle(state, event_loop, 2000.0);
+    shot(state, "wifi", None);
+}
+
+/// Every screen the fixture renders, in order. Later stages add theirs here.
+pub const DESIGN_SCREENS: &[DesignScreen] = &[DesignScreen { name: "Main+Wifi", run: main_and_wifi }];
+
+/// `--fixture design`: every design screen at the design's viewport and sample data, at 1x and
 /// 2x, with a layout record of every rect drawn, for `tests/familiar_control_centre_fidelity.py`.
-pub fn run_design_fixture(out_dir: &Path) {
+pub fn run_design_fixture(out_dir: &Path, only: Option<&str>) {
     for scale in [1u32, 2] {
-        if let Err(err) = design_fixture_at(out_dir, scale) {
+        if let Err(err) = design_fixture_at(out_dir, scale, only) {
             eprintln!("hud-snapshot fixture @{scale}x: {err}");
         }
     }
 }
 
-fn design_fixture_at(out_dir: &Path, scale: u32) -> Result<(), String> {
+/// A fresh compositor state at the design viewport, as the fixture and the corner runs use it.
+fn design_state(scale: u32, out_dir: &Path) -> Result<(SpatilState, EventLoop<'static, SpatilState>, Snapshotter), String> {
     let mut config = SpatilConfig::load();
     config.display.width = DESIGN_W;
     config.display.height = DESIGN_H;
@@ -438,19 +482,24 @@ fn design_fixture_at(out_dir: &Path, scale: u32) -> Result<(), String> {
     gpu.flat_backdrop = Some(crate::config::parse_hex_color("#0A0A0C"));
     let shooter = Snapshotter::sized(&gpu, out_dir, w, h)?;
 
-    let mut event_loop = EventLoop::<'static, SpatilState>::try_new().map_err(|e| e.to_string())?;
+    let event_loop = EventLoop::<'static, SpatilState>::try_new().map_err(|e| e.to_string())?;
     let display = Display::<SpatilState>::new().map_err(|e| e.to_string())?;
-    let mut state =
-        SpatilState::new(display.handle(), event_loop.handle(), event_loop.get_signal(), gpu, config);
+    let mut state = SpatilState::new(display.handle(), event_loop.handle(), event_loop.get_signal(), gpu, config);
+    // The display must outlive the state's handle; the fixture is one short process.
+    std::mem::forget(display);
     state.preview_orb_corner(Corner::BottomRight);
     state.freeze_orb_clock(MOCKUP_TIME);
-    state.fixture = Some(crate::shell::control::design_fixture());
+    state.fixture = Some(crate::shell::demo::Demo::control());
     state.prepare_fixture();
     state.rearrange_layers();
     state.dispatch_pointer_motion_absolute(20.0, 20.0);
+    Ok((state, event_loop, shooter))
+}
 
+fn design_fixture_at(out_dir: &Path, scale: u32, only: Option<&str>) -> Result<(), String> {
+    let (mut state, mut event_loop, shooter) = design_state(scale, out_dir)?;
     let suffix = if scale == 1 { String::new() } else { format!("@{scale}x") };
-    let shot = |state: &mut SpatilState, name: &str| {
+    let shot = |state: &mut SpatilState, name: &str, crop: Option<Crop>| {
         state.hud_log.enabled = scale == 1;
         state.hud_log.clear();
         // One more frame so the log holds exactly what this capture shows.
@@ -464,37 +513,38 @@ fn design_fixture_at(out_dir: &Path, scale: u32) -> Result<(), String> {
             if let Err(err) = std::fs::write(&path, state.hud_log.json()) {
                 eprintln!("hud-snapshot {}: {err}", path.display());
             }
+            if let Some(crop) = crop {
+                let path = out_dir.join(format!("{name}.crop.json"));
+                let _ = std::fs::write(&path, serde_json::to_string_pretty(&crop).unwrap_or_default());
+            }
         }
         state.hud_log.enabled = false;
     };
 
-    state.open_card_for_fixture();
-    awake(&mut state, &mut event_loop, Duration::from_millis(1200), |_, _| {});
-    shot(&mut state, "main");
+    for screen in DESIGN_SCREENS {
+        if only.is_some_and(|o| !screen.name.split('+').any(|n| n.eq_ignore_ascii_case(o))) {
+            continue;
+        }
+        state.reset_for_fixture();
+        settle(&mut state, &mut event_loop, 900.0);
+        (screen.run)(&mut state, &mut event_loop, &shot);
+    }
 
-    state.fixture_push_wifi();
-    awake(&mut state, &mut event_loop, Duration::from_millis(110), |_, _| {});
-    shot(&mut state, "push-mid");
-    awake(&mut state, &mut event_loop, Duration::from_millis(1200), |_, _| {});
-    state.fixture_expand_password();
-    awake(&mut state, &mut event_loop, Duration::from_millis(2000), |_, _| {});
-    shot(&mut state, "wifi");
-
-    if scale == 1 {
+    if scale == 1 && only.is_none() {
         for (corner, name) in [(Corner::TopLeft, "top-left"), (Corner::TopRight, "top-right"), (Corner::BottomLeft, "bottom-left")] {
             state.preview_orb_corner(corner);
-            state.card_escape();
-            state.card_escape();
-            awake(&mut state, &mut event_loop, Duration::from_millis(1500), |_, _| {});
+            state.reset_for_fixture();
+            settle(&mut state, &mut event_loop, 1500.0);
             state.open_card_for_fixture();
-            awake(&mut state, &mut event_loop, Duration::from_millis(1500), |_, _| {});
-            shot(&mut state, &format!("corner-{name}-main"));
+            settle(&mut state, &mut event_loop, 1500.0);
+            shot(&mut state, &format!("corner-{name}-main"), None);
             state.fixture_push_wifi();
-            awake(&mut state, &mut event_loop, Duration::from_millis(1500), |_, _| {});
+            settle(&mut state, &mut event_loop, 1500.0);
             state.fixture_expand_password();
-            awake(&mut state, &mut event_loop, Duration::from_millis(2000), |_, _| {});
-            shot(&mut state, &format!("corner-{name}-wifi"));
+            settle(&mut state, &mut event_loop, 2000.0);
+            shot(&mut state, &format!("corner-{name}-wifi"), None);
         }
+        state.preview_orb_corner(Corner::BottomRight);
     }
     Ok(())
 }
@@ -515,6 +565,20 @@ impl SpatilState {
 
     fn open_card_for_fixture(&mut self) {
         self.open_orb();
+    }
+
+    /// Back to a closed orb with the design's demo data and nothing pending.
+    fn reset_for_fixture(&mut self) {
+        self.close_orb();
+        self.card.reset();
+        self.demo = crate::shell::demo::Demo::design();
+        self.fixture = Some(crate::shell::demo::Demo::control());
+        self.agent.script_phase(crate::shell::agent::AgentPhase::Idle);
+        self.agent.focus = false;
+        self.agent.privacy = false;
+        self.agent.alerts = 0;
+        self.card.keep_awake = true;
+        self.dispatch_pointer_motion_absolute(20.0, 20.0);
     }
 
     fn fixture_push_wifi(&mut self) {
