@@ -166,6 +166,8 @@ pub struct SpatilState {
     pub direct_camera: Vec<crate::shell::pipewire::V4l2User>,
     /// Volumes set here that PipeWire has not echoed yet (`audio::hold_local`).
     pub sound_local: crate::shell::audio::LocalVolumes,
+    /// Capture nodes Stop muted, hidden until PipeWire's graph catches up.
+    pub privacy_stopped: Vec<(u32, std::time::Instant)>,
     pub backlight: Option<crate::shell::services::Backlight>,
     pub net: crate::shell::nm::NetState,
     pub net_requests: Option<std::sync::mpsc::Sender<crate::shell::nm::NetRequest>>,
@@ -353,6 +355,7 @@ impl SpatilState {
             sound_requests: None,
             direct_camera: Vec::new(),
             sound_local: Default::default(),
+            privacy_stopped: Vec::new(),
             backlight: crate::shell::services::Backlight::probe(),
             net: Default::default(),
             net_requests: None,

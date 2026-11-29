@@ -159,7 +159,10 @@ pub struct AgentRuntime {
     pub transcript: String,
     pub answer: String,
     pub plan: Vec<String>,
+    /// Stage 1's IPC override.
     pub privacy: bool,
+    /// Some app uses the microphone or camera (PipeWire).
+    pub privacy_live: bool,
     pub focus: bool,
     pub alerts: u32,
     fold: Eased,
@@ -317,7 +320,7 @@ impl AgentRuntime {
         spring(&mut self.arc, on(matches!(phase, Working { .. })));
         spring(&mut self.alert, on(self.alerts > 0));
         spring(&mut self.focus_ring, on(self.focus));
-        spring(&mut self.privacy_light, on(self.privacy));
+        spring(&mut self.privacy_light, on(self.privacy || self.privacy_live));
         if let Working { step, total } = phase {
             let fraction = if total == 0 { 0.0 } else { (step.min(total) as f32) / total as f32 };
             self.progress.set(fraction);
@@ -406,6 +409,7 @@ impl AgentRuntime {
             "answer": self.answer,
             "plan": self.plan,
             "privacy": self.privacy,
+            "privacy_live": self.privacy_live,
             "focus": self.focus,
             "alerts": self.alerts,
         })

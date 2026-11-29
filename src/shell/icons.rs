@@ -52,6 +52,7 @@ const ICONS: &[(&str, &str, &str, usize)] = &[
     ("chevron-down", include_str!("../../assets/icons/familiar/chevron-down.svg"), "Capture", 38),
     ("privacy-mic", include_str!("../../assets/icons/familiar/privacy-mic.svg"), "Privacy", 15),
     ("privacy-screen", include_str!("../../assets/icons/familiar/privacy-screen.svg"), "Privacy", 21),
+    ("privacy-camera", include_str!("../../assets/icons/familiar/privacy-camera.svg"), "", 0),
     ("alert-message", include_str!("../../assets/icons/familiar/alert-message.svg"), "Alerts", 25),
     ("alert-system", include_str!("../../assets/icons/familiar/alert-system.svg"), "Alerts", 13),
     ("alert-download", include_str!("../../assets/icons/familiar/alert-download.svg"), "Alerts", 37),
@@ -168,6 +169,9 @@ pub fn rasterize(svg: &str, scale: f32) -> Option<TrayPixmap> {
 mod tests {
     use super::*;
 
+    /// Icons drawn for states the design defines in words only; they have no spec node.
+    const UNDESIGNED: &[&str] = &["privacy-camera", "bt-device"];
+
     fn as_asset(spec_svg: &str) -> String {
         let mut s = spec_svg.to_string();
         for attr in [r#" aria-hidden="true""#, r#" role="img""#] {
@@ -188,6 +192,10 @@ mod tests {
             return;
         }
         for (name, svg, screen, node) in ICONS {
+            if UNDESIGNED.contains(name) {
+                assert_eq!(*screen, "", "{name} is undesigned, so it names no spec node");
+                continue;
+            }
             let spec: serde_json::Value =
                 serde_json::from_str(&std::fs::read_to_string(screens.join(format!("{screen}.spec.json"))).unwrap()).unwrap();
             let want = spec["nodes"][*node]["svg"].as_str().unwrap_or_else(|| panic!("{screen} #{node} has no svg"));

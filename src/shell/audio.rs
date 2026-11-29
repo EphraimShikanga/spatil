@@ -72,7 +72,10 @@ pub fn init_sound(loop_handle: &LoopHandle<'static, SpatilState>) -> Option<std:
             match event {
                 pipewire::Event::State(sound) => state.set_sound_from_worker(sound),
                 pipewire::Event::Absent => state.set_sound(None),
-                pipewire::Event::DirectCamera(users) => state.direct_camera = users,
+                pipewire::Event::DirectCamera(users) => {
+                    state.direct_camera = users;
+                    state.sync_privacy();
+                }
             }
         }
     });
@@ -142,6 +145,7 @@ impl SpatilState {
         self.audio = status.as_ref().map(module);
         self.audio_status = status;
         self.sound = sound;
+        self.sync_privacy();
     }
 
     /// Re-derives the Audio module after a local change to `sound`.

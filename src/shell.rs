@@ -21,6 +21,7 @@ pub mod nm;
 pub mod overview;
 pub mod panels;
 pub mod pipewire;
+pub mod privacy;
 pub mod power;
 pub mod services;
 pub mod orb;

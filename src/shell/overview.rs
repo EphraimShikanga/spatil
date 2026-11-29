@@ -104,15 +104,10 @@ impl SpatilState {
         }
     }
 
-    /// The privacy rows the card shows: the demo's, while stage 1's privacy light is on.
-    pub fn privacy_rows(&self) -> usize {
-        if self.agent.privacy { self.demo.privacy.len() } else { 0 }
-    }
-
     fn draw_privacy(&mut self, c: &mut Canvas, x0: f32, top: f32) {
         use crate::shell::canvas::{Align, Run};
         use crate::renderer::panel::PanelInstance;
-        for (i, row) in self.demo.privacy.clone().iter().enumerate() {
+        for (i, (row, user)) in self.privacy_shown().into_iter().enumerate() {
             let y = top + 52.0 * i as f32;
             let rect = [x0 + 16.0, y, 348.0, 46.0];
             c.plate(&format!("privacy.{i}"), rect, 13.0, hex("#231E16"));
@@ -129,6 +124,10 @@ impl SpatilState {
             let app_w = c.measure(&row.app, 12.5, 500, 0.0);
             c.flow(&format!("privacy.{i}.what"), &runs, x0 + 72.0, y + 14.5, 226.0, 12.5, 17.0, Align::Left);
             self.card.hits.push(Target::PrivacyApp(i), [x0 + 72.0 + what_w, y + 14.5, app_w, 17.0]);
+            // The camera has no safe stop, so its row has no button.
+            if user.is_some_and(|u| u.kind == crate::shell::pipewire::PrivacyKind::Camera) {
+                continue;
+            }
             let w = c.measure("Stop", 12.0, 500, 0.0) + 24.0;
             let stop = [x0 + 358.0 - w, y + 6.0, w, 34.0];
             c.plate(&format!("privacy.{i}.stop"), stop, 9.0, hex("#3A3120"));
@@ -389,16 +388,8 @@ impl SpatilState {
                 tracing::info!("familiar: night light not wired");
             }
             Target::Toggle(Toggle::KeepAwake) => self.card.keep_awake = !self.card.keep_awake,
-            Target::PrivacyStop(i) => {
-                if self.demo.stop_privacy(i) {
-                    self.agent.privacy = false;
-                }
-            }
-            Target::PrivacyApp(i) => {
-                if let Some(row) = self.demo.privacy.get(i) {
-                    crate::shell::demo::log(&format!("fly to {}", row.app));
-                }
-            }
+            Target::PrivacyStop(i) => self.privacy_stop(i),
+            Target::PrivacyApp(i) => self.privacy_fly(i),
             Target::Toggle(Toggle::World) => self.toggle_scene(),
             Target::Focus => self.agent.focus = !self.agent.focus,
             Target::WifiChip => self.set_wireless_enabled(!self.control_data().wifi_on),
