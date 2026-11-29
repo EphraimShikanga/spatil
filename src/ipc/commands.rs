@@ -63,6 +63,11 @@ impl SpatilState {
                 self.broadcast_event(&event);
             }
             "frame_stats_reset" => self.frame_stats.reset(),
+            "night_light" => self.set_night_light(cmd.args.first().is_some_and(|v| *v > 0.5)),
+            "night_light_state" => {
+                let event = super::protocol::SpatilEvent::with_data("night_light_state", self.night_light_report());
+                self.broadcast_event(&event);
+            }
             "session_lock_state" => {
                 let event = super::protocol::SpatilEvent::with_data("session_lock_state", self.session_lock_report());
                 self.broadcast_event(&event);

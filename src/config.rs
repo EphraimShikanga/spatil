@@ -31,6 +31,7 @@ pub struct SpatilConfig {
     pub shell: Shell,
     pub autostart: Autostart,
     pub session: Session,
+    pub night_light: NightLightConfig,
     pub keybindings: HashMap<String, String>,
 }
 
@@ -353,6 +354,20 @@ pub struct Autostart {
     pub exec: Vec<String>,
 }
 
+#[derive(Debug, Clone, PartialEq, Deserialize)]
+#[serde(default)]
+pub struct NightLightConfig {
+    pub enabled: bool,
+    /// Kelvin; 6500 is neutral, lower is warmer.
+    pub temperature: f32,
+}
+
+impl Default for NightLightConfig {
+    fn default() -> Self {
+        Self { enabled: false, temperature: 4000.0 }
+    }
+}
+
 #[derive(Debug, Clone, Deserialize)]
 #[serde(default)]
 pub struct Session {
@@ -420,6 +435,7 @@ impl Default for SpatilConfig {
             shell: Shell::default(),
             autostart: Autostart::default(),
             session: Session::default(),
+            night_light: NightLightConfig::default(),
             keybindings: default_keybindings(),
         }
     }
@@ -644,6 +660,7 @@ mod tests {
         assert_eq!(example.animation.spring_damping, defaults.animation.spring_damping);
         assert_eq!(example.session.lock_command, defaults.session.lock_command);
         assert_eq!(example.session.lock_before_sleep, defaults.session.lock_before_sleep);
+        assert_eq!(example.night_light, defaults.night_light);
 
         // A subset, not equality: the example may demo extra bindings. What must not
         // happen is a default going undocumented, or documented differently.

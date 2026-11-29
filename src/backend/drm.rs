@@ -13,7 +13,7 @@ use smithay::backend::libinput::{LibinputInputBackend, LibinputSessionInterface}
 use smithay::backend::session::libseat::LibSeatSession;
 use smithay::backend::session::{Event as SessionEvent, Session};
 use smithay::backend::udev::{self, UdevBackend, UdevEvent};
-use smithay::reexports::drm::buffer::DrmFourcc;
+use smithay::reexports::drm::buffer::{Buffer as _, DrmFourcc};
 use smithay::reexports::drm::control::dumbbuffer::DumbBuffer;
 use smithay::reexports::drm::control::{Device as ControlDevice, Mode, ModeTypeFlags, connector, crtc};
 use smithay::reexports::input::Libinput;
@@ -42,6 +42,8 @@ struct ScanoutBuffer {
 struct HwCursor {
     buffer: DumbBuffer,
     hotspot: (i32, i32),
+    /// The fill drawn now: white, warmed by night light (the plane bypasses the composite).
+    fill: [u8; 3],
 }
 
 pub struct DrmOutput {
@@ -306,6 +308,10 @@ impl SpatilState {
         self.reveal_pending();
         self.tick_animations(dt_ms);
         self.sync_hw_cursor_visibility();
+        let fill = crate::shell::night_light::tint_srgb8([255; 3], self.wgpu_state.night_light);
+        if let Some(drm) = self.drm.as_mut() {
+            drm.tint_cursor(fill);
+        }
         let ticked = Instant::now();
 
         // Clone the view (Arc) + copy the fb handle so no borrow of self.drm is held
@@ -471,6 +477,23 @@ impl SpatilState {
 }
 
 impl DrmOutput {
+    fn tint_cursor(&mut self, fill: [u8; 3]) {
+        let Some(cursor) = self.cursor.as_mut() else {
+            return;
+        };
+        if cursor.fill == fill {
+            return;
+        }
+        let (w, h) = cursor.buffer.size();
+        match self.device.map_dumb_buffer(&mut cursor.buffer) {
+            Ok(mut map) => {
+                draw_cursor(&mut map, w, h, fill);
+                cursor.fill = fill;
+            }
+            Err(err) => tracing::warn!("failed to tint the hardware cursor: {err}"),
+        }
+    }
+
     /// False while switched away or unplugged: nothing of the session is on screen.
     pub fn is_active(&self) -> bool {
         self.active
@@ -502,7 +525,7 @@ fn init_cursor(device: &DrmDevice, crtc: crtc::Handle) -> Option<HwCursor> {
     };
     let drawn = match device.map_dumb_buffer(&mut buffer) {
         Ok(mut map) => {
-            draw_cursor(&mut map, w, h);
+            draw_cursor(&mut map, w, h, [255; 3]);
             true
         }
         Err(err) => {
@@ -521,10 +544,10 @@ fn init_cursor(device: &DrmDevice, crtc: crtc::Handle) -> Option<HwCursor> {
         return None;
     }
     tracing::info!("hardware cursor plane active ({w}x{h})");
-    Some(HwCursor { buffer, hotspot })
+    Some(HwCursor { buffer, hotspot, fill: [255; 3] })
 }
 
-fn draw_cursor(map: &mut [u8], w: u32, h: u32) {
+fn draw_cursor(map: &mut [u8], w: u32, h: u32, fill: [u8; 3]) {
     const ART: &[&str] = &[
         "X",
         "XX",
@@ -559,7 +582,7 @@ fn draw_cursor(map: &mut [u8], w: u32, h: u32) {
             }
             // Little-endian ARGB8888 in memory is [B, G, R, A].
             let px = match ch {
-                b'.' => [0xFF, 0xFF, 0xFF, 0xFF],
+                b'.' => [fill[2], fill[1], fill[0], 0xFF],
                 b'X' => [0x00, 0x00, 0x00, 0xFF],
                 _ => continue,
             };

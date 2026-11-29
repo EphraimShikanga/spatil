@@ -390,10 +390,7 @@ impl SpatilState {
             Target::Settings => self.launch_settings(),
             Target::Power => self.card_push(Panel::Session),
             Target::Toggle(Toggle::Capture) => self.card_push(Panel::Capture),
-            Target::Toggle(Toggle::NightLight) => {
-                self.card.night_light = !self.card.night_light;
-                tracing::info!("familiar: night light not wired");
-            }
+            Target::Toggle(Toggle::NightLight) => self.set_night_light(!self.card.night_light),
             Target::Toggle(Toggle::KeepAwake) => self.keep_awake_toggled(),
             Target::PrivacyStop(i) => self.privacy_stop(i),
             Target::PrivacyApp(i) => self.privacy_fly(i),

@@ -72,7 +72,10 @@ impl Snapshotter {
         name: &str,
     ) -> Result<PathBuf, String> {
         let view = self.target.create_view(&wgpu::TextureViewDescriptor::default());
+        // Snapshots are compared with the design: never tinted, whatever the config says.
+        let night_light = std::mem::replace(&mut gpu.night_light, [1.0; 3]);
         gpu.render(world, &view);
+        gpu.night_light = night_light;
 
         let mut encoder = gpu
             .device

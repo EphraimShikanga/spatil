@@ -3,6 +3,7 @@ pub mod cursor;
 pub mod dmabuf;
 pub mod grid;
 pub mod hud;
+pub mod night_light;
 pub mod orb;
 pub mod panel;
 pub mod particles;
@@ -34,6 +35,7 @@ use backdrop::{BackdropPipeline, BackdropUniform};
 use grid::{GridPipeline, GridUniform};
 use cursor::{CursorFrame, CursorPipeline, CursorUniform};
 use hud::{HudPipeline, HudQuad, TrayQuad, hud_mvp};
+use night_light::{NightLightPipeline, NightLightUniform};
 use orb::{OrbFrame, OrbParams, OrbPipeline, OrbUniform};
 use panel::{PanelInstance, PanelPipeline, PanelUniform};
 use particles::{ParticlePipeline, ParticleUniform};
@@ -141,6 +143,9 @@ pub struct WgpuState {
     pub orb: OrbParams,
     pub orb_frame: Option<OrbFrame>,
     pub cursor_pipeline: CursorPipeline,
+    pub night_light_pipeline: NightLightPipeline,
+    /// The linear-light multiplier the last pass applies; white skips it.
+    pub night_light: [f32; 3],
     pub cursor_frame: Option<CursorFrame>,
     pub tray_icons: HashMap<String, TexturedQuad>,
     pub tray_layout: Vec<TrayQuad>,
@@ -200,6 +205,7 @@ pub struct FrameDraw {
     pub text_glyphs: usize,
     pub orb: bool,
     pub cursor: bool,
+    pub night_light: bool,
 }
 
 const LOCK_CLEAR: &str = "#0A0A0C";
@@ -236,6 +242,10 @@ impl WgpuState {
             .copied()
             .find(|f| f.is_srgb())
             .unwrap_or(surface_caps.formats[0]);
+        if !surface_format.is_srgb() {
+            // Every blend (night light's multiply included) then runs on gamma-encoded values.
+            tracing::warn!("no sRGB surface format; colours and night light will be off ({surface_format:?})");
+        }
 
         let surface_config = wgpu::SurfaceConfiguration {
             usage: wgpu::TextureUsages::RENDER_ATTACHMENT,
@@ -295,6 +305,7 @@ impl WgpuState {
         let hud_pipeline = HudPipeline::new(&device, format, &quad_pipeline.bind_group_layout);
         let orb_pipeline = OrbPipeline::new(&device, &queue, format);
         let cursor_pipeline = CursorPipeline::new(&device, format);
+        let night_light_pipeline = NightLightPipeline::new(&device, format);
         let text_pipeline = TextPipeline::new(&device, format);
         let panel_pipeline = PanelPipeline::new(&device, format);
         let particle_positions = particles::generate_particles(
@@ -340,6 +351,8 @@ impl WgpuState {
             orb: OrbParams::from_config(&config.shell),
             orb_frame: None,
             cursor_pipeline,
+            night_light_pipeline,
+            night_light: [1.0; 3],
             cursor_frame: None,
             hud_scale: config.output.scale.max(1) as f32,
             flat_backdrop: None,
@@ -687,6 +700,7 @@ impl WgpuState {
             self.render_locked(&lock, view);
             return;
         }
+        let night_light = self.prepare_night_light();
         let mut encoder = self
             .device
             .create_command_encoder(&wgpu::CommandEncoderDescriptor {
@@ -1200,6 +1214,7 @@ impl WgpuState {
                 render_pass.set_bind_group(0, &self.cursor_pipeline.uniform_bind_group, &[]);
                 render_pass.draw(0..6, 0..1);
             }
+            self.draw_night_light(&mut render_pass, night_light);
         }
 
         self.queue.submit(std::iter::once(encoder.finish()));
@@ -1211,8 +1226,34 @@ impl WgpuState {
             text_glyphs: self.text_glyphs.len(),
             orb: self.orb_frame.is_some(),
             cursor: self.cursor_frame.is_some(),
+            night_light,
             ..FrameDraw::default()
         };
+    }
+
+    /// Uploads the multiplier; false when it is white and the pass can be skipped.
+    fn prepare_night_light(&self) -> bool {
+        let [r, g, b] = self.night_light;
+        if [r, g, b].iter().all(|c| *c >= 1.0 - 1.0 / 512.0) {
+            return false;
+        }
+        self.queue.write_buffer(
+            &self.night_light_pipeline.uniform_buffer,
+            0,
+            bytemuck::cast_slice(&[NightLightUniform { mult: [r, g, b, 1.0] }]),
+        );
+        true
+    }
+
+    /// Last in the pass, so it covers windows, HUD and cursor alike.
+    fn draw_night_light(&self, pass: &mut wgpu::RenderPass<'_>, active: bool) {
+        if !active {
+            return;
+        }
+        pass.set_scissor_rect(0, 0, self.width.max(1), self.height.max(1));
+        pass.set_pipeline(&self.night_light_pipeline.pipeline);
+        pass.set_bind_group(0, &self.night_light_pipeline.uniform_bind_group, &[]);
+        pass.draw(0..3, 0..1);
     }
 
     /// A locked frame: the lock surface stretched over the output, or solid #0A0A0C; nothing else.
@@ -1242,6 +1283,7 @@ impl WgpuState {
             );
         }
         let clear = crate::config::parse_hex_color(LOCK_CLEAR);
+        let night_light = self.prepare_night_light();
         let mut encoder = self
             .device
             .create_command_encoder(&wgpu::CommandEncoderDescriptor { label: Some("Lock Encoder") });
@@ -1281,9 +1323,11 @@ impl WgpuState {
                 pass.set_bind_group(0, &self.quads[idx].1.bind_group, &[]);
                 pass.draw_indexed(0..self.quad_pipeline.num_indices, 0, 0..1);
             }
+            self.draw_night_light(&mut pass, night_light);
         }
         self.queue.submit(std::iter::once(encoder.finish()));
         self.last_frame = FrameDraw {
+            night_light,
             locked: true,
             solid: quad.is_none(),
             lock_surfaces: usize::from(quad.is_some()),
@@ -1327,5 +1371,6 @@ mod shader_tests {
         validate("cursor.wgsl", include_str!("shaders/cursor.wgsl"));
         validate("text.wgsl", include_str!("shaders/text.wgsl"));
         validate("panel.wgsl", include_str!("shaders/panel.wgsl"));
+        validate("night_light.wgsl", include_str!("shaders/night_light.wgsl"));
     }
 }

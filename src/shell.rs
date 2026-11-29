@@ -20,6 +20,7 @@ pub mod module;
 pub mod motion;
 pub mod mpris;
 pub mod network;
+pub mod night_light;
 pub mod nm;
 pub mod notifications;
 pub mod notify;

@@ -245,6 +245,15 @@ exec = [
 lock_command = "hyprlock"   # any ext-session-lock client: hyprlock, swaylock, gtklock
 lock_before_sleep = true    # lock first when the system goes to sleep
 
+# Night light warms every output: windows, HUD, cursor and the lock screen. The
+# colour is a blackbody at `temperature` Kelvin (6500 = neutral, 4000 = warm, 2700 =
+# candle-like), applied in linear light. The control centre's quick toggle turns it
+# on and off for this session, easing over a second; `enabled` is how it starts and
+# what a save of this file switches it to. No schedule yet.
+[night_light]
+enabled = false
+temperature = 4000
+
 # Keybindings: "Combo" = "action".
 #
 # Combo syntax: modifiers joined with '+', then the key, e.g. "Super+Shift+Return".

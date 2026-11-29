@@ -120,6 +120,7 @@ pub struct SpatilState {
     pub xdg_activation_state: XdgActivationState,
     pub session_lock_state: smithay::wayland::session_lock::SessionLockManagerState,
     pub session_lock: lock::SessionLock,
+    pub night_light: crate::shell::night_light::NightLight,
     pub output_manager_state: OutputManagerState,
     pub dmabuf_state: DmabufState,
     pub dmabuf_global: Option<DmabufGlobal>,
@@ -331,6 +332,10 @@ impl SpatilState {
             xdg_activation_state,
             session_lock_state,
             session_lock: Default::default(),
+            night_light: crate::shell::night_light::NightLight::new(
+                crate::shell::services::live_services() && config.night_light.enabled,
+                config.night_light.temperature,
+            ),
             output_manager_state,
             dmabuf_state,
             dmabuf_global,
@@ -397,6 +402,7 @@ impl SpatilState {
             window_id_counter: 1,
         };
         state.restore_orb_corner(&SessionState::load());
+        state.card.night_light = state.night_light.enabled;
         if crate::shell::services::live_services() {
             let tray_requests = init_tray(&state.loop_handle);
             state.tray.attach(tray_requests);
@@ -508,6 +514,7 @@ impl SpatilState {
         self.wgpu_state.scene_transition.tick(dt_ms);
         self.tick_backdrop(dt_ms);
         self.tick_session_lock();
+        self.tick_night_light(dt_ms);
         self.tick_orb(dt_ms);
         self.tick_modules();
         self.tick_tooltip(dt_ms);
@@ -756,6 +763,8 @@ impl SpatilState {
             self.apply_billboards(new_mode);
         }
 
+        let night_light = self.config.night_light.clone();
+        self.apply_night_light_config(&night_light, &config.night_light);
         self.notify_config_changed(&config);
         self.config = config;
         tracing::info!("configuration reloaded");
