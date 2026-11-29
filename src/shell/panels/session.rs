@@ -2,9 +2,10 @@
 
 use crate::renderer::orb::Corner;
 use crate::shell::canvas::{Align, Canvas};
-use crate::shell::card::Target;
-use crate::shell::demo::SessionAction;
+use crate::shell::card::{Panel, Target};
+use crate::shell::demo::{SessionAction, Source};
 use crate::shell::panels::{self, HeadEnd};
+use crate::shell::session::{SessionCommand, gated};
 use crate::shell::widgets::{self, Style, hex};
 use crate::state::SpatilState;
 
@@ -21,9 +22,14 @@ enum Section {
     Foot,
 }
 
-/// The confirmation block: padding 12, title 18, gap 10, the body's lines, gap 10, buttons 32.
+/// The confirmation block: padding 12, title 18, gap 10, the body's lines and gap 10 (when there
+/// is a body), buttons 32.
 pub fn confirm_height(body_lines: usize) -> f32 {
-    12.0 + 18.0 + 10.0 + 16.675 * body_lines as f32 + 10.0 + 32.0 + 12.0
+    12.0 + 18.0 + 10.0 + body_block(body_lines) + 32.0 + 12.0
+}
+
+fn body_block(lines: usize) -> f32 {
+    if lines == 0 { 0.0 } else { 16.675 * lines as f32 + 10.0 }
 }
 
 /// A row's glyph as the closed row draws it, and as the confirmation's title draws it
@@ -39,9 +45,24 @@ fn glyph(action: SessionAction, open: bool) -> (&'static str, Vec<(&'static str,
 }
 
 impl SpatilState {
+    fn session_demo(&self) -> bool {
+        self.panel_source(Panel::Session) == Source::Demo
+    }
+
+    /// The design's copy under the fixture; live, only the running-command sentence (the
+    /// world-saved sentence waits for saved layouts).
+    fn session_body(&self) -> Option<String> {
+        if self.session_demo() { Some(BODY.to_string()) } else { self.logind.running.clone() }
+    }
+
+    fn session_enabled(&self, command: SessionCommand) -> bool {
+        self.session_demo() || gated(self.logind.gates.as_ref(), command)
+    }
+
     fn session_body_lines(&self) -> usize {
+        let Some(body) = self.session_body() else { return 0 };
         let font = self.config.shell.font.clone();
-        crate::shell::canvas::layout_flow(&[crate::shell::canvas::Run::text(BODY, 400, [1.0; 4])], &font, 11.5, 282.0)
+        crate::shell::canvas::layout_flow(&[crate::shell::canvas::Run::text(&body, 400, [1.0; 4])], &font, 11.5, 282.0)
             .last()
             .map_or(1, |f| f.line + 1)
     }
@@ -69,20 +90,26 @@ impl SpatilState {
             match section {
                 Section::Head => self.panel_head(c, x0, top, "Power", HeadEnd::None),
                 Section::Big => {
-                    for (i, (icon, title, detail, target)) in [
-                        ("session-lock", "Lock", "Super L", Target::SessionLock),
-                        ("session-sleep", "Sleep", "Wakes as you left it", Target::SessionSleep),
+                    for (i, (icon, title, detail, target, command)) in [
+                        ("session-lock", "Lock", "Super L", Target::SessionLock, SessionCommand::Lock),
+                        ("session-sleep", "Sleep", "Wakes as you left it", Target::SessionSleep, SessionCommand::Sleep),
                     ]
                     .into_iter()
                     .enumerate()
                     {
                         let rect = [x0 + 16.0 + 178.0 * i as f32, top, 170.0, 64.0];
-                        let hover = self.hovering(&target);
+                        let enabled = self.session_enabled(command);
+                        let hover = enabled && self.hovering(&target);
+                        let (title_color, detail_color) = if enabled { ("#F2F4F8", "#9AA3AF") } else { (widgets::TEXT_3, widgets::TEXT_3) };
                         c.plate(&format!("big.{i}"), rect, 14.0, widgets::fill("#1D2128", hover));
-                        c.icon(&format!("big.{i}.icon"), icon, rect[0] + 14.0, top + 22.5);
-                        c.text(&format!("big.{i}.title"), title, rect[0] + 45.0, top + 15.5, 13.0, 500, 0.0, hex("#F2F4F8"));
-                        c.text(&format!("big.{i}.detail"), detail, rect[0] + 45.0, top + 33.5, 11.5, 400, 0.0, hex("#9AA3AF"));
-                        self.card.hits.push(target, rect);
+                        if enabled {
+                            c.icon(&format!("big.{i}.icon"), icon, rect[0] + 14.0, top + 22.5);
+                            self.card.hits.push(target, rect);
+                        } else {
+                            widgets::disabled_icon(c, &format!("big.{i}.icon"), icon, rect[0] + 14.0, top + 22.5);
+                        }
+                        c.text(&format!("big.{i}.title"), title, rect[0] + 45.0, top + 15.5, 13.0, 500, 0.0, hex(title_color));
+                        c.text(&format!("big.{i}.detail"), detail, rect[0] + 45.0, top + 33.5, 11.5, 400, 0.0, hex(detail_color));
                     }
                 }
                 Section::Rows => {
@@ -102,10 +129,16 @@ impl SpatilState {
                             continue;
                         }
                         let row = [x0 + 16.0, y, 348.0, ROW];
-                        self.hit_area(c, &format!("row.{id}"), Target::SessionRow(action), row);
                         let (icon, recolor) = glyph(action, false);
-                        c.icon_with(&format!("row.{id}.icon"), icon, x0 + 30.0, y + 13.0, &recolor);
-                        c.text(&format!("row.{id}.label"), action.label(), x0 + 60.0, y + 13.0, 13.0, 400, 0.0, hex("#F2F4F8"));
+                        if self.session_enabled(SessionCommand::Row(action)) {
+                            self.hit_area(c, &format!("row.{id}"), Target::SessionRow(action), row);
+                            c.icon_with(&format!("row.{id}.icon"), icon, x0 + 30.0, y + 13.0, &recolor);
+                            c.text(&format!("row.{id}.label"), action.label(), x0 + 60.0, y + 13.0, 13.0, 400, 0.0, hex("#F2F4F8"));
+                        } else {
+                            c.hit(&format!("row.{id}"), row);
+                            widgets::disabled_icon(c, &format!("row.{id}.icon"), icon, x0 + 30.0, y + 13.0);
+                            c.text(&format!("row.{id}.label"), action.label(), x0 + 60.0, y + 13.0, 13.0, 400, 0.0, hex(widgets::TEXT_3));
+                        }
                         y += ROW;
                     }
                 }
@@ -119,8 +152,11 @@ impl SpatilState {
         let (icon, recolor) = glyph(action, true);
         c.icon_with("confirm.icon", icon, x0 + 34.0, top + 12.0, &recolor);
         c.text("confirm.title", &format!("{}?", action.label()), x0 + 64.0, top + 12.0, 13.0, 500, 0.0, hex("#F2F4F8"));
-        let lines = c.paragraph("confirm.body", BODY, x0 + 64.0, top + 40.0, 282.0, 11.5, 400, 16.675, hex("#9AA3AF"), Align::Left);
-        let by = top + 40.0 + 16.675 * lines as f32 + 10.0;
+        let lines = match self.session_body() {
+            Some(body) => c.paragraph("confirm.body", &body, x0 + 64.0, top + 40.0, 282.0, 11.5, 400, 16.675, hex("#9AA3AF"), Align::Left),
+            None => 0,
+        };
+        let by = top + 40.0 + body_block(lines);
         let verb = action.label();
         let ok_w = c.measure(verb, 12.0, 600, 0.0) + 28.0;
         let cancel_w = c.measure("Cancel", 12.0, 500, 0.0) + 28.0;
@@ -135,6 +171,9 @@ impl SpatilState {
     }
 
     pub fn session_activate(&mut self, target: Target) {
+        if !self.session_demo() {
+            return self.session_activate_live(target);
+        }
         match target {
             Target::SessionLock => crate::shell::demo::log("lock"),
             Target::SessionSleep => crate::shell::demo::log("sleep"),
@@ -148,6 +187,32 @@ impl SpatilState {
             _ => {}
         }
     }
+
+    fn session_activate_live(&mut self, target: Target) {
+        let command = match target {
+            Target::SessionLock => SessionCommand::Lock,
+            Target::SessionSleep => SessionCommand::Sleep,
+            Target::SessionRow(action) => {
+                if self.session_enabled(SessionCommand::Row(action)) {
+                    self.read_running_commands();
+                    self.demo.confirm = Some(action);
+                }
+                return;
+            }
+            Target::SessionCancel => {
+                self.demo.confirm = None;
+                return;
+            }
+            Target::SessionConfirm => match self.demo.session_confirm() {
+                Some(action) => SessionCommand::Row(action),
+                None => return,
+            },
+            _ => return,
+        };
+        if self.session_enabled(command) {
+            self.session_command(command);
+        }
+    }
 }
 
 #[cfg(test)]
@@ -157,6 +222,11 @@ mod tests {
     #[test]
     fn the_confirmation_is_as_tall_as_the_design() {
         assert!((confirm_height(3) - 144.02).abs() < 0.01, "Session.spec.json #27");
+    }
+
+    #[test]
+    fn a_confirmation_without_a_body_drops_its_gap() {
+        assert!((confirm_height(0) - 84.0).abs() < 0.01);
     }
 
     #[test]

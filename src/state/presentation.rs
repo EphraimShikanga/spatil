@@ -24,6 +24,9 @@ impl SpatilState {
     }
 
     pub fn focus_entity(&mut self, entity: Entity) {
+        if self.session_locked() {
+            return;
+        }
         let Some(surface) = self
             .world
             .get::<&WaylandSurface>(entity)

@@ -24,6 +24,10 @@ impl XdgActivationHandler for SpatilState {
         token_data: XdgActivationTokenData,
         surface: WlSurface,
     ) {
+        if self.session_locked() {
+            tracing::debug!("ignoring an activation request while the session is locked");
+            return;
+        }
         if token_data.timestamp.elapsed() > TOKEN_LIFETIME {
             tracing::debug!("ignoring stale activation token for {:?}", surface.id());
             return;

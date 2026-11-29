@@ -1,5 +1,7 @@
 pub mod client;
 pub mod layers;
+pub mod lock;
+pub mod lock_phase;
 pub mod popups;
 pub mod presentation;
 
@@ -116,6 +118,8 @@ pub struct SpatilState {
     pub layer_shell_state: WlrLayerShellState,
     pub data_device_state: DataDeviceState,
     pub xdg_activation_state: XdgActivationState,
+    pub session_lock_state: smithay::wayland::session_lock::SessionLockManagerState,
+    pub session_lock: lock::SessionLock,
     pub output_manager_state: OutputManagerState,
     pub dmabuf_state: DmabufState,
     pub dmabuf_global: Option<DmabufGlobal>,
@@ -166,6 +170,8 @@ pub struct SpatilState {
     /// UPower's charge and health, and power-profiles-daemon's modes, for the Power panel.
     pub power: crate::shell::power::PowerLive,
     pub power_requests: Option<std::sync::mpsc::Sender<crate::shell::power_profiles::PowerRequest>>,
+    /// logind's worker, dry-run record and Can* gates (shell/session.rs).
+    pub logind: crate::shell::session::Logind,
     pub audio_status: Option<crate::shell::audio::AudioStatus>,
     /// The PipeWire graph's model; None until the worker reports, or while PipeWire is absent.
     pub sound: Option<crate::shell::pipewire::SoundState>,
@@ -215,6 +221,8 @@ impl SpatilState {
         seat.add_pointer();
         let output_manager_state = OutputManagerState::new_with_xdg_output::<Self>(&display_handle);
         let xdg_activation_state = XdgActivationState::new::<Self>(&display_handle);
+        let session_lock_state =
+            smithay::wayland::session_lock::SessionLockManagerState::new::<Self, _>(&display_handle, |_| true);
 
         let output = Output::new(
             "spatil-output".to_string(),
@@ -318,6 +326,8 @@ impl SpatilState {
             layer_shell_state,
             data_device_state,
             xdg_activation_state,
+            session_lock_state,
+            session_lock: Default::default(),
             output_manager_state,
             dmabuf_state,
             dmabuf_global,
@@ -363,6 +373,10 @@ impl SpatilState {
             battery_status: None,
             power: Default::default(),
             power_requests: None,
+            logind: crate::shell::session::Logind {
+                dry_run: crate::shell::logind::DryRunLog::new(crate::shell::session::dry_run_now()),
+                ..Default::default()
+            },
             audio_status: None,
             sound: None,
             sound_requests: None,
@@ -383,6 +397,7 @@ impl SpatilState {
             state.tray.attach(tray_requests);
             init_network(&state.loop_handle);
             state.power_requests = init_power(&state.loop_handle);
+            crate::shell::session::init_logind(&mut state);
             state.bt_requests = init_bluetooth(&state.loop_handle);
             state.sound_requests = crate::shell::audio::init_sound(&state.loop_handle);
             state.net_requests = crate::shell::nm::init_nm(&state.loop_handle);
@@ -417,6 +432,9 @@ impl SpatilState {
             }
         }
         for surface in self.layer_surfaces() {
+            send(&surface);
+        }
+        for surface in self.lock_surfaces() {
             send(&surface);
         }
     }
@@ -482,6 +500,7 @@ impl SpatilState {
         self.wgpu_state.camera_controller.tick(dt_ms, physics);
         self.wgpu_state.scene_transition.tick(dt_ms);
         self.tick_backdrop(dt_ms);
+        self.tick_session_lock();
         self.tick_orb(dt_ms);
         self.tick_modules();
         self.tick_tooltip(dt_ms);
@@ -647,6 +666,7 @@ impl SpatilState {
         self.output.change_current_state(Some(mode), None, None, None);
         self.output.set_preferred(mode);
         self.rearrange_layers();
+        self.configure_lock_surfaces();
 
         let old_mode = self.wgpu_state.scene_mode;
         self.wgpu_state

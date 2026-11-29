@@ -59,6 +59,8 @@ pub struct DrmOutput {
     last_vblank: Option<Duration>,
     cursor: Option<HwCursor>,
     cursor_hidden: bool,
+    /// A frame drawn while locked is queued for scanout; its vblank means it is on screen.
+    locked_flip: bool,
 }
 
 pub fn run(config: SpatilConfig) {
@@ -165,8 +167,10 @@ fn try_run(config: SpatilConfig) -> Result<(), String> {
         mut calloop,
         display_handle,
         config_watcher,
+        socket_name,
     } = backend::harness(&config);
     let _config_watcher = config_watcher;
+    backend::export_socket(&socket_name);
 
     let mut state = SpatilState::new(
         display_handle,
@@ -192,6 +196,7 @@ fn try_run(config: SpatilConfig) -> Result<(), String> {
         last_vblank: None,
         cursor,
         cursor_hidden: false,
+        locked_flip: false,
     });
 
     let mut libinput = Libinput::new_with_udev(LibinputSessionInterface::from(session.clone()));
@@ -251,6 +256,9 @@ fn try_run(config: SpatilConfig) -> Result<(), String> {
                         DrmEventTime::Realtime(_) => None,
                     });
                     let dt_ms = state.vblank_dt_ms(ts);
+                    if state.drm.as_mut().is_some_and(|drm| std::mem::take(&mut drm.locked_flip)) {
+                        state.lock_frame_presented();
+                    }
                     state.render_drm_frame(dt_ms, false);
                 }
             },
@@ -365,6 +373,7 @@ impl SpatilState {
                 }
                 drm.front = idx;
                 drm.first_flip_done = true;
+                drm.locked_flip = self.wgpu_state.last_frame.locked;
             }
             Err(err) => tracing::error!("DRM {} failed: {err}", if drm.first_flip_done { "page-flip" } else { "commit" }),
         }
@@ -462,6 +471,11 @@ impl SpatilState {
 }
 
 impl DrmOutput {
+    /// False while switched away or unplugged: nothing of the session is on screen.
+    pub fn is_active(&self) -> bool {
+        self.active
+    }
+
     #[allow(deprecated)]
     fn rearm_cursor(&self) {
         if let Some(cursor) = &self.cursor

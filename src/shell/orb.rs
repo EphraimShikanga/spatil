@@ -233,7 +233,10 @@ impl SpatilState {
         }
 
         // Keep awake (the control centre's toggle) holds off Spatil's own idle.
-        let idle = !self.card.keep_awake && self.last_input.elapsed().as_secs_f32() * 1000.0 >= params.idle_ms;
+        // Locked, the idle flight would hide the real cursor over the locker.
+        let idle = !self.card.keep_awake
+            && !self.session_locked()
+            && self.last_input.elapsed().as_secs_f32() * 1000.0 >= params.idle_ms;
         let (stiffness, damping) = (
             self.config.animation.spring_stiffness,
             self.config.animation.spring_damping,

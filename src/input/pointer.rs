@@ -18,6 +18,10 @@ impl SpatilState {
         self.note_input();
         self.pointer_location = (x, y).into();
         self.pointer_moved = true;
+        if self.session_locked() {
+            self.locked_pointer_motion();
+            return;
+        }
         if self.menu_is_open() {
             self.menu_hover(self.pointer_location);
         }
@@ -85,6 +89,10 @@ impl SpatilState {
 
     pub fn dispatch_pointer_button(&mut self, button_code: u32, button_state: ButtonState) {
         self.note_input();
+        if self.session_locked() {
+            self.locked_pointer_button(button_code, button_state);
+            return;
+        }
         if self.menu_is_open() {
             if button_state == ButtonState::Pressed {
                 match self.menu_at(self.pointer_location) {
@@ -219,6 +227,13 @@ impl SpatilState {
 
     pub fn dispatch_pointer_axis(&mut self, frame: AxisFrame) {
         self.note_input();
+        if self.session_locked() {
+            if let Some(pointer) = self.seat.get_pointer() {
+                pointer.axis(self, frame);
+                pointer.frame(self);
+            }
+            return;
+        }
         if let Some(steps) = wheel_steps(&frame)
             && self.crown_scroll(self.pointer_location, steps)
         {
@@ -246,6 +261,39 @@ impl SpatilState {
         };
         pointer.axis(self, frame);
         pointer.frame(self);
+    }
+}
+
+impl SpatilState {
+    /// Every lock surface covers its output from the origin, so surface-local is screen space.
+    fn locked_pointer_motion(&mut self) {
+        let (w, h) = (self.wgpu_state.width.max(1) as f64, self.wgpu_state.height.max(1) as f64);
+        let location = self.pointer_location;
+        self.wgpu_state.pointer_ndc = [(location.x / w * 2.0 - 1.0) as f32, (1.0 - location.y / h * 2.0) as f32];
+        self.move_hw_cursor();
+        let Some(pointer) = self.seat.get_pointer() else {
+            return;
+        };
+        let focus = self.lock_surface_under_pointer().map(|surface| (surface, (0.0, 0.0).into()));
+        let serial = SERIAL_COUNTER.next_serial();
+        let time = self.input_time();
+        pointer.motion(self, focus, &MotionEvent { location, serial, time });
+        pointer.frame(self);
+    }
+
+    fn locked_pointer_button(&mut self, button: u32, state: ButtonState) {
+        let serial = SERIAL_COUNTER.next_serial();
+        let time = self.input_time();
+        if state == ButtonState::Pressed
+            && let Some(surface) = self.lock_surface_under_pointer()
+            && let Some(keyboard) = self.seat.get_keyboard()
+        {
+            keyboard.set_focus(self, Some(surface), serial);
+        }
+        if let Some(pointer) = self.seat.get_pointer() {
+            pointer.button(self, &ButtonEvent { serial, time, button, state });
+            pointer.frame(self);
+        }
     }
 }
 

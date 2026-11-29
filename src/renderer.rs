@@ -177,7 +177,32 @@ pub struct WgpuState {
     pub dmabuf_textures: HashMap<ObjectId, (wgpu::Texture, u32, u32, [f32; 2], bool)>,
     pub main_device_id: Option<u64>,
     pub dmabuf_modifiers: Vec<Modifier>,
+    /// Set while the session is locked: draw only this (state/lock.rs).
+    pub lock_view: Option<LockView>,
+    pub last_frame: FrameDraw,
 }
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct LockView {
+    pub surface: Option<ObjectId>,
+}
+
+/// What the last frame drew, for the session-lock report.
+#[derive(Debug, Clone, Copy, Default, serde::Serialize)]
+pub struct FrameDraw {
+    pub locked: bool,
+    pub solid: bool,
+    pub lock_surfaces: usize,
+    pub windows: usize,
+    pub hud_layers: usize,
+    pub tray: usize,
+    pub panels: usize,
+    pub text_glyphs: usize,
+    pub orb: bool,
+    pub cursor: bool,
+}
+
+const LOCK_CLEAR: &str = "#0A0A0C";
 
 impl WgpuState {
     /// Winit backend: builds the instance + swapchain surface and hands the
@@ -346,6 +371,8 @@ impl WgpuState {
             dmabuf_textures: HashMap::new(),
             main_device_id,
             dmabuf_modifiers,
+            lock_view: None,
+            last_frame: FrameDraw::default(),
         }
     }
 
@@ -656,6 +683,10 @@ impl WgpuState {
     /// Draws one frame into `view` (a winit swapchain image or a DRM scanout texture)
     /// and submits it. The backend owns acquire/present; this never touches a `Surface`.
     pub fn render(&mut self, world: &mut hecs::World, view: &wgpu::TextureView) {
+        if let Some(lock) = self.lock_view.clone() {
+            self.render_locked(&lock, view);
+            return;
+        }
         let mut encoder = self
             .device
             .create_command_encoder(&wgpu::CommandEncoderDescriptor {
@@ -1172,6 +1203,92 @@ impl WgpuState {
         }
 
         self.queue.submit(std::iter::once(encoder.finish()));
+        self.last_frame = FrameDraw {
+            windows: draw_list.len() + modal_list.len(),
+            hud_layers: hud_list.len(),
+            tray: tray_list.len(),
+            panels: panel_total as usize,
+            text_glyphs: self.text_glyphs.len(),
+            orb: self.orb_frame.is_some(),
+            cursor: self.cursor_frame.is_some(),
+            ..FrameDraw::default()
+        };
+    }
+
+    /// A locked frame: the lock surface stretched over the output, or solid #0A0A0C; nothing else.
+    fn render_locked(&mut self, lock: &LockView, view: &wgpu::TextureView) {
+        let (screen_w, screen_h) = (self.width.max(1) as f32, self.height.max(1) as f32);
+        let quad = lock
+            .surface
+            .as_ref()
+            .and_then(|id| self.quads.iter().position(|(qid, _)| qid == id));
+        if let Some(idx) = quad {
+            let quad = &self.quads[idx].1;
+            let mvp = hud_mvp([0.0, 0.0, screen_w, screen_h], screen_w, screen_h);
+            self.queue.write_buffer(
+                &quad.uniform_buffer,
+                0,
+                bytemuck::cast_slice(&[QuadUniform {
+                    mvp: mvp.into(),
+                    model: mvp.into(),
+                    uv_scale: quad.uv_scale,
+                    alpha: 1.0,
+                    border_width: 0.0,
+                    tint: [0.0; 4],
+                    border_color: [0.0; 4],
+                    surface_alpha: if quad.has_alpha { 1.0 } else { 0.0 },
+                    _pad: [0.0; 3],
+                }]),
+            );
+        }
+        let clear = crate::config::parse_hex_color(LOCK_CLEAR);
+        let mut encoder = self
+            .device
+            .create_command_encoder(&wgpu::CommandEncoderDescriptor { label: Some("Lock Encoder") });
+        {
+            let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
+                label: Some("Lock Pass"),
+                color_attachments: &[Some(wgpu::RenderPassColorAttachment {
+                    view,
+                    depth_slice: None,
+                    resolve_target: None,
+                    ops: wgpu::Operations {
+                        load: wgpu::LoadOp::Clear(wgpu::Color {
+                            r: clear[0] as f64,
+                            g: clear[1] as f64,
+                            b: clear[2] as f64,
+                            a: 1.0,
+                        }),
+                        store: wgpu::StoreOp::Store,
+                    },
+                })],
+                depth_stencil_attachment: Some(wgpu::RenderPassDepthStencilAttachment {
+                    view: &self.depth_texture_view,
+                    depth_ops: Some(wgpu::Operations {
+                        load: wgpu::LoadOp::Clear(1.0),
+                        store: wgpu::StoreOp::Store,
+                    }),
+                    stencil_ops: None,
+                }),
+                occlusion_query_set: None,
+                timestamp_writes: None,
+                multiview_mask: None,
+            });
+            if let Some(idx) = quad {
+                pass.set_pipeline(&self.hud_pipeline.pipeline);
+                pass.set_vertex_buffer(0, self.quad_pipeline.vertex_buffer.slice(..));
+                pass.set_index_buffer(self.quad_pipeline.index_buffer.slice(..), wgpu::IndexFormat::Uint16);
+                pass.set_bind_group(0, &self.quads[idx].1.bind_group, &[]);
+                pass.draw_indexed(0..self.quad_pipeline.num_indices, 0, 0..1);
+            }
+        }
+        self.queue.submit(std::iter::once(encoder.finish()));
+        self.last_frame = FrameDraw {
+            locked: true,
+            solid: quad.is_none(),
+            lock_surfaces: usize::from(quad.is_some()),
+            ..FrameDraw::default()
+        };
     }
 }
 
