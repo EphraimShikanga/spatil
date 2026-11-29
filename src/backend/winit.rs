@@ -26,6 +26,7 @@ struct SpatilApp {
     calloop: CalloopEventLoop<'static, SpatilState>,
     config: SpatilConfig,
     _config_watcher: Option<notify::RecommendedWatcher>,
+    socket_name: String,
 }
 
 impl ApplicationHandler for SpatilApp {
@@ -37,6 +38,7 @@ impl ApplicationHandler for SpatilApp {
 
             let (wgpu_state, surface, surface_config) =
                 pollster::block_on(WgpuState::new_winit(window, &self.config));
+            backend::export_socket(&self.socket_name);
             self.surface = Some(surface);
             self.surface_config = Some(surface_config);
 
@@ -148,6 +150,7 @@ impl ApplicationHandler for SpatilApp {
                         total: started.elapsed(),
                     });
                     state.wgpu_state.queue.present(surface_texture);
+                    state.lock_frame_presented();
                     state.send_frame_callbacks();
 
                     if self.needs_reconfigure {
@@ -178,6 +181,7 @@ pub fn run(config: SpatilConfig) {
         calloop,
         display_handle,
         config_watcher,
+        socket_name,
     } = backend::harness(&config);
 
     let mut app = SpatilApp {
@@ -191,6 +195,7 @@ pub fn run(config: SpatilConfig) {
         calloop,
         config,
         _config_watcher: config_watcher,
+        socket_name,
     };
 
     event_loop.run_app(&mut app).unwrap();

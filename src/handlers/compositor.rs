@@ -48,6 +48,7 @@ impl CompositorHandler for SpatilState {
     fn commit(&mut self, surface: &WlSurface) {
         self.popups.commit(surface);
 
+        let lock_target = self.lock_commit_target(surface);
         let mut target_toplevel = None;
         for toplevel in &self.toplevels {
             if tree_contains(toplevel.wl_surface(), surface) {
@@ -56,13 +57,14 @@ impl CompositorHandler for SpatilState {
             }
         }
 
-        let popup_root = match &target_toplevel {
-            Some(_) => None,
-            None => self.popup_render_root(surface),
+        let popup_root = match (&target_toplevel, &lock_target) {
+            (None, None) => self.popup_render_root(surface),
+            _ => None,
         };
 
-        let layer_target = match (&target_toplevel, &popup_root) {
-            (None, None) => self.layer_commit_target(surface),
+        let layer_target = match (&target_toplevel, &popup_root, &lock_target) {
+            (None, None, None) => self.layer_commit_target(surface),
+            (None, None, Some(lock)) => Some(lock.clone()),
             _ => None,
         };
 

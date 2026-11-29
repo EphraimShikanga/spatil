@@ -1,5 +1,5 @@
 use smithay::backend::input::KeyState;
-use smithay::input::keyboard::{FilterResult, Keycode, Keysym, keysyms};
+use smithay::input::keyboard::{FilterResult, Keycode, Keysym, ModifiersState, keysyms};
 use smithay::utils::SERIAL_COUNTER;
 use winit::event::{ElementState, KeyEvent};
 use winit::platform::scancode::PhysicalKeyExtScancode;
@@ -8,6 +8,7 @@ use crate::config::{Action, Direction, KeyCombo, SpatilConfig};
 use crate::config::keybindings::Adjust;
 use crate::scene::systems;
 use crate::state::SpatilState;
+use crate::state::lock_phase::{self, KeyRoute, LockedKey};
 
 /// A keyboard nudge is one step of the equivalent drag, in that gesture's own units.
 const ORBIT_STEP_PIXELS: f32 = 30.0;
@@ -60,12 +61,15 @@ impl SpatilState {
         let handled = keyboard.input::<Handled, _>(self, keycode, key_state, serial, time, |data, mods, handle| {
             if key_state != KeyState::Pressed {
                 // The client never saw the talk key go down, so it must not see it come up.
-                if data.is_talk_key(keycode) {
+                if !data.session_locked() && data.is_talk_key(keycode) {
                     return FilterResult::Intercept(Handled::TalkKeyUp);
                 }
                 return FilterResult::Forward;
             }
             let sym = handle.modified_sym();
+            if let Some(route) = data.locked_key_route(mods, sym) {
+                return route;
+            }
             // An open menu grabs the keyboard outright, so arrow keys drive it
             // instead of reaching whichever client still holds focus underneath.
             if data.menu_is_open() {
@@ -154,6 +158,28 @@ impl SpatilState {
             Action::Brightness(adjust) => self.brightness_step(adjust == Adjust::Increase),
             Action::Lock => self.lock_session(),
         }
+    }
+
+    /// While locked every key goes to the lock surface, except a VT switch and the media keys.
+    fn locked_key_route(&self, mods: &ModifiersState, sym: Keysym) -> Option<FilterResult<Handled>> {
+        let vt = vt_switch_target(sym);
+        let bound = self.keybindings.get(&KeyCombo::from_state(mods, sym));
+        let key = match (vt, bound) {
+            (Some(_), _) => LockedKey::VtSwitch,
+            (_, Some(Action::Volume(_) | Action::VolumeMute | Action::MicMute | Action::Brightness(_))) => LockedKey::Media,
+            (_, Some(Action::Lock)) => LockedKey::Lock,
+            _ => LockedKey::Other,
+        };
+        let route = match lock_phase::locked_key(self.session_lock.phase, key)? {
+            KeyRoute::Forward => FilterResult::Forward,
+            KeyRoute::VtSwitch => FilterResult::Intercept(Handled::Act(Action::ChangeVt(vt.unwrap_or(1)))),
+            KeyRoute::Media => match bound {
+                Some(action) => FilterResult::Intercept(Handled::Act(action.clone())),
+                None => FilterResult::Forward,
+            },
+            KeyRoute::SpawnLocker => FilterResult::Intercept(Handled::Act(Action::Lock)),
+        };
+        Some(route)
     }
 
     fn hud_input_keysym(&mut self, sym: Keysym) {

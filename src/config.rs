@@ -30,6 +30,7 @@ pub struct SpatilConfig {
     pub input: Input,
     pub shell: Shell,
     pub autostart: Autostart,
+    pub session: Session,
     pub keybindings: HashMap<String, String>,
 }
 
@@ -352,6 +353,20 @@ pub struct Autostart {
     pub exec: Vec<String>,
 }
 
+#[derive(Debug, Clone, Deserialize)]
+#[serde(default)]
+pub struct Session {
+    /// The ext-session-lock client run by the "lock" action, Super+L and the Session panel.
+    pub lock_command: String,
+    pub lock_before_sleep: bool,
+}
+
+impl Default for Session {
+    fn default() -> Self {
+        Self { lock_command: "hyprlock".to_string(), lock_before_sleep: true }
+    }
+}
+
 impl Default for General {
     fn default() -> Self {
         Self {
@@ -404,6 +419,7 @@ impl Default for SpatilConfig {
             input: Input::default(),
             shell: Shell::default(),
             autostart: Autostart::default(),
+            session: Session::default(),
             keybindings: default_keybindings(),
         }
     }
@@ -626,6 +642,8 @@ mod tests {
         assert_eq!(example.animation.damping, defaults.animation.damping);
         assert_eq!(example.animation.spring_stiffness, defaults.animation.spring_stiffness);
         assert_eq!(example.animation.spring_damping, defaults.animation.spring_damping);
+        assert_eq!(example.session.lock_command, defaults.session.lock_command);
+        assert_eq!(example.session.lock_before_sleep, defaults.session.lock_before_sleep);
 
         // A subset, not equality: the example may demo extra bindings. What must not
         // happen is a default going undocumented, or documented differently.

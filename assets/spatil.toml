@@ -235,6 +235,16 @@ exec = [
   # "waybar",
 ]
 
+# The lock screen. Spatil speaks ext-session-lock-v1: `lock_command` is the locker it
+# runs for the "lock" action (Super+L), the Power panel's Lock and `loginctl
+# lock-session`. While locked only the locker is drawn and it gets every key except the
+# volume, mic-mute and brightness keys and Ctrl+Alt+F1..F12. If the locker crashes the
+# screen stays locked (near-black) and Spatil runs it once more; after that press
+# Super+L, or unlock from another terminal with `loginctl unlock-session`.
+[session]
+lock_command = "hyprlock"   # any ext-session-lock client: hyprlock, swaylock, gtklock
+lock_before_sleep = true    # lock first when the system goes to sleep
+
 # Keybindings: "Combo" = "action".
 #
 # Combo syntax: modifiers joined with '+', then the key, e.g. "Super+Shift+Return".

@@ -35,6 +35,7 @@ impl SpatilState {
             Panel::Bluetooth => self.source(self.bt.is_some()),
             Panel::Sound => self.source(self.sound.as_ref().is_some_and(|s| !s.sinks.is_empty())),
             Panel::Battery => self.source(self.battery_status.is_some()),
+            Panel::Session => self.source(self.logind.gates.is_some()),
             _ => Source::Demo,
         }
     }
@@ -244,10 +245,5 @@ impl SpatilState {
             return;
         }
         self.sound_request(SoundRequest::SetMute { target: SoundTarget::DefaultSource, mute: Mute::Toggle });
-    }
-
-    /// The "lock" action (Super+L); stage 7 runs `lock_command` here.
-    pub fn lock_session(&mut self) {
-        tracing::info!("lock: lock_command not wired");
     }
 }

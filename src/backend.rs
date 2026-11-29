@@ -62,6 +62,17 @@ pub struct Harness {
     pub display_handle: DisplayHandle,
     /// Kept alive to hold the inotify watch open; dropping it stops hot-reload.
     pub config_watcher: Option<notify::RecommendedWatcher>,
+    /// Our socket; exported as WAYLAND_DISPLAY by `export_socket` once the GPU adapter is chosen.
+    pub socket_name: String,
+}
+
+/// Points this process (and every child it spawns) at our socket. Nested, this must wait until
+/// the renderer exists: Mesa's device_select Vulkan layer connects to `$WAYLAND_DISPLAY` while
+/// enumerating devices, and pointed at us it waits on a loop that is blocked waiting for it.
+pub fn export_socket(socket_name: &str) {
+    unsafe {
+        std::env::set_var("WAYLAND_DISPLAY", socket_name);
+    }
 }
 
 pub fn harness(config: &SpatilConfig) -> Harness {
@@ -103,9 +114,6 @@ pub fn harness(config: &SpatilConfig) -> Harness {
         .to_string_lossy()
         .into_owned();
     tracing::info!("Listening on WAYLAND_DISPLAY={socket_name}");
-    unsafe {
-        std::env::set_var("WAYLAND_DISPLAY", &socket_name);
-    }
 
     calloop
         .handle()
@@ -123,5 +131,6 @@ pub fn harness(config: &SpatilConfig) -> Harness {
         calloop,
         display_handle,
         config_watcher,
+        socket_name,
     }
 }

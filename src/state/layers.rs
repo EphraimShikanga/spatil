@@ -119,6 +119,9 @@ impl SpatilState {
     }
 
     pub fn refresh_layer_focus(&mut self) {
+        if self.session_locked() {
+            return;
+        }
         let Some(keyboard) = self.seat.get_keyboard() else {
             return;
         };

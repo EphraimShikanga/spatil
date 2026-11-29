@@ -63,6 +63,10 @@ impl SpatilState {
                 self.broadcast_event(&event);
             }
             "frame_stats_reset" => self.frame_stats.reset(),
+            "session_lock_state" => {
+                let event = super::protocol::SpatilEvent::with_data("session_lock_state", self.session_lock_report());
+                self.broadcast_event(&event);
+            }
             "orb_state" => {
                 let event = super::protocol::SpatilEvent::with_data("orb_state", self.orb_report());
                 self.broadcast_event(&event);
@@ -84,6 +88,14 @@ impl SpatilState {
             "familiar_privacy" => self.agent.privacy = cmd.args.first().is_some_and(|v| *v > 0.5),
             "familiar_focus" => self.agent.focus = cmd.args.first().is_some_and(|v| *v > 0.5),
             "familiar_demo_alert" => self.demo_alert(),
+            "session_state" => {
+                let event = super::protocol::SpatilEvent::with_data("session_state", self.session_report());
+                self.broadcast_event(&event);
+            }
+            "familiar_session" => match cmd.text.as_deref().and_then(crate::shell::session::SessionCommand::parse) {
+                Some(command) => self.session_command(command),
+                None => tracing::warn!("familiar_session needs text: lock|sleep|logout|restart|shutdown; got {cmd:?}"),
+            },
             "familiar_alerts" => {
                 self.agent.alerts = cmd.args.first().map_or(0, |v| v.max(0.0).round() as u32);
             }
