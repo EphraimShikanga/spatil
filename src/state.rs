@@ -170,6 +170,7 @@ pub struct SpatilState {
     /// UPower's charge and health, and power-profiles-daemon's modes, for the Power panel.
     pub power: crate::shell::power::PowerLive,
     pub power_requests: Option<std::sync::mpsc::Sender<crate::shell::power_profiles::PowerRequest>>,
+    pub calendar: crate::shell::calendar_model::CalendarLive,
     /// logind's worker, dry-run record and Can* gates (shell/session.rs).
     pub logind: crate::shell::session::Logind,
     pub audio_status: Option<crate::shell::audio::AudioStatus>,
@@ -373,6 +374,7 @@ impl SpatilState {
             battery_status: None,
             power: Default::default(),
             power_requests: None,
+            calendar: Default::default(),
             logind: crate::shell::session::Logind {
                 dry_run: crate::shell::logind::DryRunLog::new(crate::shell::session::dry_run_now()),
                 ..Default::default()
@@ -397,6 +399,7 @@ impl SpatilState {
             state.tray.attach(tray_requests);
             init_network(&state.loop_handle);
             state.power_requests = init_power(&state.loop_handle);
+            state.calendar = crate::shell::panels::calendar::init_calendar(&state.loop_handle);
             crate::shell::session::init_logind(&mut state);
             state.bt_requests = init_bluetooth(&state.loop_handle);
             state.sound_requests = crate::shell::audio::init_sound(&state.loop_handle);

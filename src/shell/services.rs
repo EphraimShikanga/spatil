@@ -35,6 +35,7 @@ impl SpatilState {
             Panel::Bluetooth => self.source(self.bt.is_some()),
             Panel::Sound => self.source(self.sound.as_ref().is_some_and(|s| !s.sinks.is_empty())),
             Panel::Battery => self.source(self.battery_status.is_some()),
+            Panel::Calendar => self.source(self.calendar.model.is_live()),
             Panel::Session => self.source(self.logind.gates.is_some()),
             _ => Source::Demo,
         }
