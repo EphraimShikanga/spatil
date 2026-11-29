@@ -270,6 +270,12 @@ exec = [
 #   "familiar"       — talk to Familiar: hold to talk, let go to send; a tap is
 #                      for typing (not built yet). The design gives it Super+space,
 #                      which is "present" here: rebind one of them to use it.
+#   "volume <up|down>" / "volume mute" — 5% (capped at 100%) or mute toggle on the
+#                      default output; "mic mute" toggles the default input.
+#   "brightness <up|down>" — 5% on the backlight (down stops at 1%, never black).
+#   "lock"           — lock the session (Super+L). Left unbound while Familiar is
+#                      off (familiar_enabled = false), so your own shell owns it.
+#   Media keys take their XF86 keysym names; no modifiers are needed.
 #
 # NOTE: defining this table replaces the built-in defaults entirely.
 [keybindings]
@@ -311,3 +317,11 @@ exec = [
 # should change vim's mode, not throw the window back. Dismiss with Super+space
 # again, or by clicking the dimmed world behind it.
 # "Super+g" = "hook place_next.py"   # snap the next window you open to center
+# Media keys and lock. No on-screen display: the control centre, if open, updates.
+"XF86AudioRaiseVolume" = "volume up"
+"XF86AudioLowerVolume" = "volume down"
+"XF86AudioMute" = "volume mute"
+"XF86AudioMicMute" = "mic mute"
+"XF86MonBrightnessUp" = "brightness up"
+"XF86MonBrightnessDown" = "brightness down"
+"Super+L" = "lock"

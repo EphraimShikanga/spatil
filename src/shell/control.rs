@@ -42,6 +42,8 @@ pub struct ControlData {
     pub volume: f32,
     pub output: String,
     pub brightness: Option<f32>,
+    /// The brightness row's link: "Built-in" for the laptop's own panel.
+    pub display: String,
     pub tray: Vec<TrayEntry>,
     pub date: String,
 }

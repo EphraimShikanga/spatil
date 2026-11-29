@@ -436,6 +436,13 @@ fn default_keybindings() -> HashMap<String, String> {
         ("Super+equal".to_string(), "zoom in".to_string()),
         ("Super+minus".to_string(), "zoom out".to_string()),
         ("Super+0".to_string(), "reset_view".to_string()),
+        ("XF86AudioRaiseVolume".to_string(), "volume up".to_string()),
+        ("XF86AudioLowerVolume".to_string(), "volume down".to_string()),
+        ("XF86AudioMute".to_string(), "volume mute".to_string()),
+        ("XF86AudioMicMute".to_string(), "mic mute".to_string()),
+        ("XF86MonBrightnessUp".to_string(), "brightness up".to_string()),
+        ("XF86MonBrightnessDown".to_string(), "brightness down".to_string()),
+        ("Super+L".to_string(), "lock".to_string()),
     ])
 }
 
@@ -483,7 +490,8 @@ impl SpatilConfig {
     }
 
     /// Compiles the raw `keybindings` map into matchable combos, skipping (with a
-    /// warning) any entry whose combo or action fails to parse.
+    /// warning) any entry whose combo or action fails to parse. With Familiar off ("Use my own
+    /// shell instead") `lock` is left unbound, so the user's shell owns Super+L.
     pub fn compile_keybindings(&self) -> HashMap<KeyCombo, Action> {
         let mut out = HashMap::with_capacity(self.keybindings.len());
         for (combo_str, action_str) in &self.keybindings {
@@ -495,6 +503,9 @@ impl SpatilConfig {
                 tracing::warn!("ignoring keybinding {combo_str:?} with unknown action: {action_str:?}");
                 continue;
             };
+            if action == Action::Lock && !self.shell.familiar_enabled {
+                continue;
+            }
             out.insert(combo, action);
         }
         out
@@ -625,6 +636,21 @@ mod tests {
                 "default binding {combo:?} = {action:?} is missing or wrong in assets/spatil.toml"
             );
         }
+    }
+
+    #[test]
+    fn media_keys_are_bound_by_default_and_lock_yields_to_an_own_shell() {
+        let defaults = SpatilConfig::default().compile_keybindings();
+        let bound = |name: &str| defaults.get(&KeyCombo::parse(name).unwrap()).cloned();
+        assert_eq!(bound("XF86AudioRaiseVolume"), Some(Action::Volume(keybindings::Adjust::Increase)));
+        assert_eq!(bound("XF86AudioMute"), Some(Action::VolumeMute));
+        assert_eq!(bound("XF86AudioMicMute"), Some(Action::MicMute));
+        assert_eq!(bound("XF86MonBrightnessDown"), Some(Action::Brightness(keybindings::Adjust::Decrease)));
+        assert_eq!(bound("Super+l"), Some(Action::Lock));
+        let own: SpatilConfig = toml::from_str("[shell]\nfamiliar_enabled = false\n").unwrap();
+        let own = own.compile_keybindings();
+        assert!(!own.values().any(|a| *a == Action::Lock), "Super+L belongs to the user's own shell");
+        assert!(own.values().any(|a| *a == Action::VolumeMute), "media keys stay bound");
     }
 
     #[test]

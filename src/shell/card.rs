@@ -34,6 +34,8 @@ pub enum Panel {
     AgentAsk,
     AgentPlan,
     AgentRun,
+    /// Per-monitor brightness: routed but never pushed until that panel is built.
+    Displays,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -97,6 +99,8 @@ pub enum Target {
     Toggle(Toggle),
     Slider(Slider),
     Output,
+    /// The brightness row's "Built-in ›" link.
+    Display,
     Settings,
     Power,
     Back,
@@ -583,6 +587,7 @@ impl SpatilState {
             Panel::Windows => self.windows_height(),
             Panel::Map => self.map_height(),
             Panel::AgentAsk | Panel::AgentPlan | Panel::AgentRun => self.agent_panel_height(panel),
+            Panel::Displays => crate::shell::overview::height(&data, self.privacy_rows()),
         }
     }
 
@@ -639,6 +644,7 @@ impl SpatilState {
                     let shown = self.card.shown;
                     self.draw_agent_panel(&mut canvas, full, corner, shown)
                 }
+                Panel::Displays => {}
             }
             if self.card.voice.value > 0.002 {
                 let amount = self.card.voice.value.clamp(0.0, 1.0);

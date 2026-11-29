@@ -5,6 +5,7 @@ use winit::event::{ElementState, KeyEvent};
 use winit::platform::scancode::PhysicalKeyExtScancode;
 
 use crate::config::{Action, Direction, KeyCombo, SpatilConfig};
+use crate::config::keybindings::Adjust;
 use crate::scene::systems;
 use crate::state::SpatilState;
 
@@ -147,6 +148,11 @@ impl SpatilState {
             Action::Tilt(adjust) => self.tilt_windows(adjust.sign() * TILT_STEP_DEGREES),
             Action::OrbCorner(corner) => self.set_orb_corner(corner),
             Action::Familiar => {}
+            Action::Volume(adjust) => self.volume_step(adjust == Adjust::Increase),
+            Action::VolumeMute => self.volume_mute(),
+            Action::MicMute => self.mic_mute(),
+            Action::Brightness(adjust) => self.brightness_step(adjust == Adjust::Increase),
+            Action::Lock => self.lock_session(),
         }
     }
 

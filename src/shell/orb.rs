@@ -487,6 +487,7 @@ impl SpatilState {
 
     pub fn open_orb(&mut self) {
         self.orb.expanded = true;
+        self.on_card_opened();
     }
 
     pub fn close_orb(&mut self) {
@@ -590,7 +591,8 @@ impl SpatilState {
                 self.agent.apply(AgentEvent::Release);
             }
             Press::Hold => {}
-            Press::Pending => self.orb.expanded = !self.orb.expanded,
+            Press::Pending if self.orb.expanded => self.close_orb(),
+            Press::Pending => self.open_orb(),
             Press::Drag => {
                 if let Some(pos) = self.orb.pos {
                     let half = self.wgpu_state.orb.size * 0.5;

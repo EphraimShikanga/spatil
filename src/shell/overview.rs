@@ -301,16 +301,10 @@ impl SpatilState {
     fn draw_sliders(&mut self, c: &mut Canvas, x0: f32, top: f32, data: &ControlData) {
         let row = top + 2.0;
         c.icon("slider.volume.icon", "volume", x0 + 20.0, row + 8.0);
-        let text_w = c.measure(&data.output, 11.5, 400, 0.0);
-        let link_w = text_w + 2.0 + 13.0;
-        let link_x = x0 + 360.0 - link_w;
-        let track = [x0 + 50.0, row + 14.0, link_x - 12.0 - (x0 + 50.0), 6.0];
+        let track = [x0 + 50.0, row + 14.0, 224.0, 6.0];
         widgets::slider(c, "slider.volume", track, data.volume);
         self.card.hits.push(Target::Slider(Slider::Volume), [track[0] - 8.0, row, track[2] + 16.0, 34.0]);
-        let color = widgets::fill("#9AA3AF", self.hovering(&Target::Output));
-        c.text("slider.volume.output", &data.output, link_x, row + 9.5, 11.5, 400, 0.0, color);
-        c.icon("slider.volume.chevron", "chevron-small", link_x + text_w + 2.0, row + 10.5);
-        self.card.hits.push(Target::Output, [link_x, row + 9.5, link_w, 15.0]);
+        self.draw_slider_link(c, ("slider.volume.output", "slider.volume.chevron"), x0, row, &data.output, Target::Output);
 
         if let Some(brightness) = data.brightness {
             let row = top + 40.0;
@@ -318,7 +312,20 @@ impl SpatilState {
             let track = [x0 + 50.0, row + 14.0, 224.0, 6.0];
             widgets::slider(c, "slider.brightness", track, brightness);
             self.card.hits.push(Target::Slider(Slider::Brightness), [track[0] - 8.0, row, track[2] + 16.0, 34.0]);
+            let ids = ("slider.brightness.link", "slider.brightness.chevron");
+            self.draw_slider_link(c, ids, x0, row, &data.display, Target::Display);
         }
+    }
+
+    /// A slider row's "<label> ›" link: 74 wide, right-aligned at the row's end.
+    fn draw_slider_link(&mut self, c: &mut Canvas, ids: (&str, &str), x0: f32, row: f32, label: &str, target: Target) {
+        let link = [x0 + 286.0, row + 9.5, 74.0, 15.0];
+        let chevron_x = link[0] + link[2] - 13.0;
+        let text_x = chevron_x - 2.0 - c.measure(label, 11.5, 400, 0.0);
+        let color = widgets::fill("#9AA3AF", self.hovering(&target));
+        c.text(ids.0, label, text_x, link[1], 11.5, 400, 0.0, color);
+        c.icon(ids.1, "chevron-small", chevron_x, row + 10.5);
+        self.card.hits.push(target, link);
     }
 
     /// The Foot: time and date beside the orb, with Settings and Power when `actions`.
@@ -371,6 +378,7 @@ impl SpatilState {
             Target::BluetoothText => self.card_push(Panel::Bluetooth),
             Target::Battery => self.card_push(Panel::Battery),
             Target::Output => self.card_push(Panel::Sound),
+            Target::Display => self.card_note("Displays"),
             Target::Settings => self.launch_settings(),
             Target::Power => self.card_push(Panel::Session),
             Target::Toggle(Toggle::Capture) => self.card_push(Panel::Capture),

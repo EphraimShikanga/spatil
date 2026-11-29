@@ -76,6 +76,12 @@ pub enum Action {
     OrbCorner(Corner),
     /// Familiar's talk key: hold to talk, tap to type.
     Familiar,
+    /// 5% on the default sink.
+    Volume(Adjust),
+    VolumeMute,
+    MicMute,
+    Brightness(Adjust),
+    Lock,
 }
 
 impl Action {
@@ -101,6 +107,18 @@ impl Action {
                     "out" => Some(Action::Zoom(Adjust::Decrease)),
                     _ => None,
                 },
+                "volume" => match arg {
+                    "up" => Some(Action::Volume(Adjust::Increase)),
+                    "down" => Some(Action::Volume(Adjust::Decrease)),
+                    "mute" => Some(Action::VolumeMute),
+                    _ => None,
+                },
+                "mic" if arg == "mute" => Some(Action::MicMute),
+                "brightness" => match arg {
+                    "up" => Some(Action::Brightness(Adjust::Increase)),
+                    "down" => Some(Action::Brightness(Adjust::Decrease)),
+                    _ => None,
+                },
                 "tilt" => match arg {
                     "up" => Some(Action::Tilt(Adjust::Increase)),
                     "down" => Some(Action::Tilt(Adjust::Decrease)),
@@ -118,6 +136,7 @@ impl Action {
             "fullscreen" => Some(Action::Fullscreen),
             "reset_view" => Some(Action::ResetView),
             "familiar" => Some(Action::Familiar),
+            "lock" => Some(Action::Lock),
             _ => None,
         }
     }
@@ -292,6 +311,38 @@ mod tests {
         assert_eq!(Action::parse("focus sideways"), None);
         assert_eq!(Action::parse("zoom sideways"), None);
         assert_eq!(Action::parse("set_scene nope"), None);
+    }
+
+    #[test]
+    fn media_key_actions_parse() {
+        assert_eq!(Action::parse("volume up"), Some(Action::Volume(Adjust::Increase)));
+        assert_eq!(Action::parse("volume down"), Some(Action::Volume(Adjust::Decrease)));
+        assert_eq!(Action::parse("volume mute"), Some(Action::VolumeMute));
+        assert_eq!(Action::parse("mic mute"), Some(Action::MicMute));
+        assert_eq!(Action::parse("brightness up"), Some(Action::Brightness(Adjust::Increase)));
+        assert_eq!(Action::parse("brightness down"), Some(Action::Brightness(Adjust::Decrease)));
+        assert_eq!(Action::parse("lock"), Some(Action::Lock));
+        assert_eq!(Action::parse("mic up"), None);
+        assert_eq!(Action::parse("volume loud"), None);
+    }
+
+    #[test]
+    fn xf86_media_keysyms_parse() {
+        for (name, sym) in [
+            ("XF86AudioRaiseVolume", keysyms::KEY_XF86AudioRaiseVolume),
+            ("XF86AudioLowerVolume", keysyms::KEY_XF86AudioLowerVolume),
+            ("XF86AudioMute", keysyms::KEY_XF86AudioMute),
+            ("XF86AudioMicMute", keysyms::KEY_XF86AudioMicMute),
+            ("XF86MonBrightnessUp", keysyms::KEY_XF86MonBrightnessUp),
+            ("XF86MonBrightnessDown", keysyms::KEY_XF86MonBrightnessDown),
+        ] {
+            let combo = KeyCombo::parse(name).unwrap_or_else(|| panic!("{name}"));
+            assert_eq!(combo.sym, sym, "{name}");
+            assert!(!(combo.ctrl || combo.alt || combo.shift || combo.logo), "{name}");
+        }
+        let lock = KeyCombo::parse("Super+L").unwrap();
+        assert_eq!((lock.sym, lock.logo, lock.shift), (keysyms::KEY_l, true, false));
+        assert_ne!(lock, KeyCombo::parse("Super+Shift+l").unwrap(), "pan right keeps its chord");
     }
 
     #[test]

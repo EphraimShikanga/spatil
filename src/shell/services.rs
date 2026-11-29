@@ -8,6 +8,8 @@ use crate::shell::module::ModuleId;
 use crate::shell::nm::NetRequest;
 use crate::state::SpatilState;
 
+pub use crate::shell::backlight::Backlight;
+
 /// False in `--hud-snapshot` runs (and so under `--fixture design`): no service worker starts,
 /// so nothing scans, owns a bus name, or reaches logind.
 pub fn live_services() -> bool {
@@ -59,8 +61,8 @@ impl SpatilState {
             battery: self.battery_status.clone(),
             volume: self.audio_status.as_ref().map_or(0.0, |a| a.volume),
             output: self.audio_output.clone().unwrap_or_else(|| "Output".to_string()),
-            // Brightness stays demo for now (PROMPT-ui-complete), shown only with a backlight.
-            brightness: self.backlight.as_ref().map(|_| self.demo.brightness),
+            brightness: self.backlight.as_ref().map(|b| b.level()),
+            display: self.backlight.as_ref().map_or("Display", |b| b.label()).to_string(),
             tray,
             date: crate::shell::card::date_line(),
         }
@@ -138,8 +140,9 @@ impl SpatilState {
                 crate::shell::audio::set_volume(value);
             }
             Slider::Brightness => {
-                self.demo.brightness = value;
-                crate::shell::demo::log(&format!("brightness {:.0}%", value * 100.0));
+                if let Some(backlight) = self.backlight.as_mut() {
+                    backlight.set(value);
+                }
             }
             Slider::App(i) => {
                 if let Some(app) = self.demo.apps.get_mut(i) {
@@ -149,56 +152,54 @@ impl SpatilState {
             }
         }
     }
-}
 
-/// The first backlight in `/sys/class/backlight`, set through logind so no root is needed.
-#[derive(Debug, Clone)]
-pub struct Backlight {
-    pub name: String,
-    pub max: u32,
-    pub current: u32,
-}
-
-impl Backlight {
-    pub fn probe() -> Option<Self> {
-        let dir = std::fs::read_dir("/sys/class/backlight").ok()?;
-        let mut names: Vec<_> = dir.filter_map(|e| e.ok()).map(|e| e.file_name().to_string_lossy().to_string()).collect();
-        names.sort();
-        let name = names.into_iter().next()?;
-        let read = |file: &str| -> Option<u32> {
-            std::fs::read_to_string(format!("/sys/class/backlight/{name}/{file}")).ok()?.trim().parse().ok()
-        };
-        let max = read("max_brightness").filter(|m| *m > 0)?;
-        let current = read("brightness").unwrap_or(max);
-        Some(Self { name, max, current })
-    }
-
-    pub fn level(&self) -> f32 {
-        self.current as f32 / self.max as f32
-    }
-
-    pub fn set(&mut self, value: f32) {
-        self.current = (value.clamp(0.0, 1.0) * self.max as f32).round() as u32;
-        let (name, current) = (self.name.clone(), self.current);
-        let spawned = std::thread::Builder::new().name("spatil-backlight".into()).spawn(move || {
-            pollster::block_on(async move {
-                let Ok(connection) = zbus::Connection::system().await else { return };
-                let reply = connection
-                    .call_method(
-                        Some("org.freedesktop.login1"),
-                        "/org/freedesktop/login1/session/auto",
-                        Some("org.freedesktop.login1.Session"),
-                        "SetBrightness",
-                        &("backlight", name.as_str(), current),
-                    )
-                    .await;
-                if let Err(err) = reply {
-                    tracing::warn!("logind SetBrightness failed: {err}");
-                }
-            });
-        });
-        if let Err(err) = spawned {
-            tracing::warn!("could not start the backlight thread: {err}");
+    /// The brightness keys: one 5% step on the backlight (the fixture's value under the fixture).
+    pub fn brightness_step(&mut self, up: bool) {
+        if let Some(fixture) = self.fixture.as_mut() {
+            if let Some(level) = fixture.brightness.as_mut() {
+                let step = crate::shell::backlight::KEY_STEP * if up { 1.0 } else { -1.0 };
+                *level = (*level + step).clamp(0.01, 1.0);
+            }
+            return;
         }
+        if let Some(backlight) = self.backlight.as_mut() {
+            backlight.step(up);
+        }
+    }
+
+    /// The volume keys: 5% on the default sink, capped at 100%.
+    pub fn volume_step(&mut self, up: bool) {
+        let delta = if up { 0.05 } else { -0.05 };
+        if let Some(fixture) = self.fixture.as_mut() {
+            fixture.volume = (fixture.volume + delta).clamp(0.0, 1.0);
+            return;
+        }
+        if let Some(audio) = self.audio_status.as_mut() {
+            audio.volume = (audio.volume + delta).clamp(0.0, 1.0);
+        }
+        let arg = if up { "5%+" } else { "5%-" };
+        crate::shell::audio::wpctl(&["set-volume", "-l", "1.0", "@DEFAULT_AUDIO_SINK@", arg]);
+    }
+
+    pub fn volume_mute(&mut self) {
+        if self.fixture.is_some() {
+            return;
+        }
+        if let Some(audio) = self.audio_status.as_mut() {
+            audio.muted = !audio.muted;
+        }
+        crate::shell::audio::wpctl(&["set-mute", "@DEFAULT_AUDIO_SINK@", "toggle"]);
+    }
+
+    pub fn mic_mute(&mut self) {
+        if self.fixture.is_some() {
+            return;
+        }
+        crate::shell::audio::wpctl(&["set-mute", "@DEFAULT_AUDIO_SOURCE@", "toggle"]);
+    }
+
+    /// The "lock" action (Super+L); stage 7 runs `lock_command` here.
+    pub fn lock_session(&mut self) {
+        tracing::info!("lock: lock_command not wired");
     }
 }

@@ -359,8 +359,6 @@ pub struct Demo {
     pub run_pending: Vec<String>,
     pub voice_transcript: String,
     pub settings: SettingsValues,
-    /// The overview's Brightness slider (demo until a backlight service lands).
-    pub brightness: f32,
 }
 
 fn s(v: &str) -> String {
@@ -535,7 +533,6 @@ impl Demo {
             ],
             run_pending: Vec::new(),
             voice_transcript: s("bring my editor in front of me"),
-            brightness: 0.60,
             settings: SettingsValues {
                 depth_of_field: true,
                 accent: 0,
@@ -584,6 +581,7 @@ impl Demo {
             volume: 0.74,
             output: "Speakers".to_string(),
             brightness: Some(0.60),
+            display: "Built-in".to_string(),
             tray: ["dest:fixture:cloud", "dest:fixture:chat", "dest:fixture:shield"]
                 .into_iter()
                 .map(|key| TrayEntry { key: key.to_string(), module: None })

@@ -362,6 +362,10 @@ impl SpatilState {
             init_bluetooth(&state.loop_handle);
             init_audio(&state.loop_handle);
             state.net_requests = crate::shell::nm::init_nm(&state.loop_handle);
+            let loop_handle = state.loop_handle.clone();
+            if let Some(backlight) = state.backlight.as_mut() {
+                backlight.start(&loop_handle);
+            }
             let mpris = crate::shell::mpris::init_mpris(&state.loop_handle);
             state.attach_mpris(mpris);
         }

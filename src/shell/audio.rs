@@ -100,6 +100,19 @@ pub fn set_volume(value: f32) {
     }
 }
 
+/// Runs `wpctl <args>` off the compositor thread; its output is not needed.
+pub fn wpctl(args: &[&str]) {
+    let args: Vec<String> = args.iter().map(|a| a.to_string()).collect();
+    let spawned = std::thread::Builder::new().name("spatil-wpctl".into()).spawn(move || {
+        if let Err(err) = Command::new("wpctl").args(&args).stdin(Stdio::null()).stdout(Stdio::null()).spawn() {
+            tracing::warn!("wpctl {} failed: {err}", args.join(" "));
+        }
+    });
+    if let Err(err) = spawned {
+        tracing::warn!("could not start wpctl: {err}");
+    }
+}
+
 pub fn init_audio(loop_handle: &LoopHandle<'static, SpatilState>) {
     if !on_path("wpctl") {
         tracing::info!("wpctl not found; the audio module is unavailable");
