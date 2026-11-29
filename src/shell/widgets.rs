@@ -113,6 +113,36 @@ pub fn switch(c: &mut Canvas, id: &str, rect: Rect, on: f32) {
     c.plate(&format!("{id}.knob"), [x, rect[1] + 2.0, 16.0, 16.0], 8.0, knob);
 }
 
+// ---- Disabled (PROMPT-backends "Defined here"): text-3, no hover, no click ----
+
+pub const TEXT_3: &str = "#5F6672";
+
+/// The icon colours a Disabled row's glyph is recoloured from.
+pub const DISABLED_ICON: [(&str, &str); 4] =
+    [("currentColor", TEXT_3), ("#F2F4F8", TEXT_3), ("#C9CFD8", TEXT_3), ("#9AA3AF", TEXT_3)];
+
+pub fn disabled_icon(c: &mut Canvas, id: &str, name: &str, x: f32, y: f32) {
+    c.icon_with(id, name, x, y, &DISABLED_ICON);
+}
+
+/// A switch that answers nothing: drawn off at 50% opacity. Push no hit for it.
+pub fn switch_disabled(c: &mut Canvas, id: &str, rect: Rect) {
+    let saved = c.alpha;
+    c.alpha *= 0.5;
+    switch(c, id, rect, 0.0);
+    c.alpha = saved;
+}
+
+// ---- Empty line: one 12.5/400 line in a 42px row, at the list's text edge ----
+
+pub const EMPTY_ROW: f32 = 42.0;
+
+/// "No networks found" and the like, in place of a list whose text starts at `x`.
+pub fn empty_line(c: &mut Canvas, id: &str, x: f32, top: f32, text: &str) {
+    let (h, _) = crate::text::css_box(&c.font, 12.5, 400);
+    c.text(id, text, x, top + (EMPTY_ROW - h) * 0.5, 12.5, 400, 0.0, hex("#9AA3AF"));
+}
+
 // ---- Slider: 6px track, 16px knob ----
 
 pub const SLIDER_STEP: f32 = 0.05;

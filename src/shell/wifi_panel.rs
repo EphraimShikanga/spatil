@@ -5,7 +5,10 @@ use crate::shell::canvas::Canvas;
 use crate::shell::card::{Panel, Target};
 use crate::shell::control::{ControlData, WifiNetwork};
 use crate::shell::nm::NetRequest;
+use crate::shell::demo::Source;
+use crate::shell::panels::HeadEnd;
 use crate::shell::widgets::{self, Style, hex};
+use smithay::reexports::calloop::timer::{TimeoutAction, Timer};
 use crate::state::SpatilState;
 
 const GAP: f32 = 12.0;
@@ -13,6 +16,8 @@ const PAD: f32 = 12.0;
 const ROW: f32 = 42.0;
 const EXPANDED: f32 = 165.0;
 const ROW_GAP: f32 = 2.0;
+/// Where a row's SSID starts, card-relative: the list's text edge.
+const LIST_TEXT: f32 = 58.0;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Section {
@@ -21,8 +26,12 @@ enum Section {
     Label,
     List,
     Links,
+    /// "No Wi-Fi adapter", in place of everything between the head and the Foot.
+    Absent,
     Foot,
 }
+
+const SCAN_EVERY: std::time::Duration = std::time::Duration::from_secs(15);
 
 /// "Connected · 5 GHz · Secured": 2.4 GHz below 4900 MHz, 5 GHz below 5925, 6 GHz above.
 pub fn band_name(mhz: u32) -> &'static str {
@@ -69,6 +78,9 @@ impl SpatilState {
 
     fn wifi_list_height(&self, data: &ControlData) -> f32 {
         let rows = self.wifi_rows(data);
+        if rows.is_empty() {
+            return widgets::EMPTY_ROW;
+        }
         let expanded = self.card.wifi.expanded.as_deref();
         let h: f32 = rows.iter().map(|r| if Some(r.ssid.as_str()) == expanded { EXPANDED } else { ROW }).sum();
         h + ROW_GAP * rows.len().saturating_sub(1) as f32
@@ -76,7 +88,9 @@ impl SpatilState {
 
     fn wifi_sections(&self, data: &ControlData) -> Vec<(Section, f32)> {
         let mut s = vec![(Section::Header, 40.0)];
-        if data.wifi_on {
+        if self.panel_source(Panel::Wifi) == Source::Absent {
+            s.push((Section::Absent, widgets::EMPTY_ROW));
+        } else if data.wifi_on {
             if data.current.is_some() {
                 s.push((Section::Current, 57.0));
             }
@@ -140,6 +154,7 @@ impl SpatilState {
                     }
                 }
                 Section::Links => self.draw_wifi_links(c, x0, y),
+                Section::Absent => widgets::empty_line(c, "empty", x0 + LIST_TEXT, y, "No Wi-Fi adapter"),
                 Section::Foot => self.draw_foot(c, x0, y, corner, &data.date, false),
             }
             y += h + GAP;
@@ -147,6 +162,12 @@ impl SpatilState {
     }
 
     fn draw_wifi_header(&mut self, c: &mut Canvas, x0: f32, top: f32, data: &ControlData) {
+        if self.panel_source(Panel::Wifi) == Source::Absent {
+            return self.panel_head(c, x0, top, "Wi-Fi", HeadEnd::None);
+        }
+        if data.wifi_blocked {
+            return self.panel_head(c, x0, top, "Wi-Fi", HeadEnd::DisabledSwitch);
+        }
         let back = [x0 + 10.0, top + 4.0, 32.0, 32.0];
         let hover = self.card.hovered == Some(Target::Back);
         widgets::button(c, "head.back", back, 10.0, Style::Icon(None), "", 0.0, 0, hover);
@@ -156,7 +177,6 @@ impl SpatilState {
         let switch = [x0 + 328.0, top + 10.0, widgets::SWITCH_W, widgets::SWITCH_H];
         widgets::switch(c, "head.switch", switch, self.card.wifi_switch.value.clamp(0.0, 1.0));
         self.card.hits.push(Target::WifiSwitch, switch);
-        let _ = data;
     }
 
     fn draw_wifi_current(&mut self, c: &mut Canvas, x0: f32, top: f32, data: &ControlData) {
@@ -169,20 +189,28 @@ impl SpatilState {
         let (ssid, _) = crate::text::fit(&net.ssid, &c.font, 13.0, 500, 184.5);
         c.text("current.ssid", &ssid, x0 + 72.0, top + 12.0, 13.0, 500, 0.0, hex("#F2F4F8"));
         let security = if net.secured { "Secured" } else { "Open" };
-        let detail = format!("Connected · {} · {security}", band_name(net.frequency_mhz));
+        let (detail, button) = if data.wifi_connecting {
+            ("Connecting…".to_string(), "Cancel")
+        } else {
+            (format!("Connected · {} · {security}", band_name(net.frequency_mhz)), "Disconnect")
+        };
         let (detail, _) = crate::text::fit(&detail, &c.font, 11.5, 400, 184.5);
         c.text("current.detail", &detail, x0 + 72.0, top + 30.0, 11.5, 400, 0.0, hex("#9AA3AF"));
-        let w = c.measure("Disconnect", 12.0, 500, 0.0) + 20.0;
+        let w = c.measure(button, 12.0, 500, 0.0) + 20.0;
         let rect = [x0 + 352.0 - w, top + 13.5, w, 30.0];
         let hover = self.card.hovered == Some(Target::Disconnect);
-        widgets::button(c, "current.disconnect", rect, 9.0, Style::Secondary, "Disconnect", 12.0, 500, hover);
+        widgets::button(c, "current.disconnect", rect, 9.0, Style::Secondary, button, 12.0, 500, hover);
         self.card.hits.push(Target::Disconnect, rect);
     }
 
     fn draw_wifi_list(&mut self, c: &mut Canvas, x0: f32, top: f32, data: &ControlData) {
         let mut y = top;
         let expanded = self.card.wifi.expanded.clone();
-        for (i, net) in self.wifi_rows(data).iter().enumerate() {
+        let rows = self.wifi_rows(data);
+        if rows.is_empty() {
+            widgets::empty_line(c, "empty", x0 + LIST_TEXT, y, "No networks found");
+        }
+        for (i, net) in rows.iter().enumerate() {
             let target = Target::Network(net.ssid.clone());
             let open = expanded.as_deref() == Some(net.ssid.as_str());
             let x = x0 + 16.0;
@@ -239,15 +267,66 @@ impl SpatilState {
         self.card.hits.push(Target::NetworkSettings, settings);
     }
 
+    /// RequestScan now and every 15s while the panel stays open.
     pub fn on_wifi_panel_opened(&mut self) {
         self.card.wifi.scroll = 0.0;
+        if self.fixture.is_some() || self.net_requests.is_none() {
+            return;
+        }
         self.network_request(NetRequest::Scan);
+        if self.card.wifi.scan_timer.is_some() {
+            return;
+        }
+        let timer = Timer::from_duration(SCAN_EVERY);
+        let token = self.loop_handle.insert_source(timer, |_, _, state: &mut SpatilState| {
+            if state.orb_expanded() && state.card.top() == Panel::Wifi {
+                state.network_request(NetRequest::Scan);
+                TimeoutAction::ToDuration(SCAN_EVERY)
+            } else {
+                state.card.wifi.scan_timer = None;
+                TimeoutAction::Drop
+            }
+        });
+        match token {
+            Ok(token) => self.card.wifi.scan_timer = Some(token),
+            Err(err) => tracing::warn!("could not start the Wi-Fi rescan timer: {err}"),
+        }
+    }
+
+    fn launch_network_settings(&mut self) {
+        let id = crate::shell::module::ModuleId::Network;
+        match crate::shell::launch::resolve(&id, &self.config.shell) {
+            Some(command) => {
+                if crate::shell::launch::spawn(&command) {
+                    self.expect_centred_window();
+                    self.close_orb();
+                }
+            }
+            None => tracing::warn!("{}", crate::shell::launch::describe_missing(&id)),
+        }
+    }
+
+    /// The current-network group shows `net` as "Connecting…" at once; NetworkManager's
+    /// state replaces it as soon as the worker hears back.
+    fn wifi_begin(&mut self, net: &WifiNetwork) {
+        self.card.wifi.expanded = None;
+        self.card.wifi.input_focused = false;
+        if self.fixture.is_none() {
+            self.net.current = Some(net.clone());
+            self.net.connecting = true;
+        }
     }
 
     pub fn wifi_activate(&mut self, target: Target) {
         match target {
             Target::WifiSwitch => self.set_wireless_enabled(!self.control_data().wifi_on),
-            Target::Disconnect => self.network_request(NetRequest::Disconnect),
+            Target::Disconnect => {
+                if self.fixture.is_none() && self.net.connecting {
+                    self.net.current = None;
+                    self.net.connecting = false;
+                }
+                self.network_request(NetRequest::Disconnect);
+            }
             Target::Network(ssid) => {
                 let data = self.control_data();
                 let Some(net) = data.networks.iter().find(|n| n.ssid == ssid).cloned() else {
@@ -257,8 +336,12 @@ impl SpatilState {
                     return;
                 }
                 if net.saved {
+                    self.wifi_begin(&net);
                     self.network_request(NetRequest::ActivateSaved(ssid));
+                } else if net.enterprise {
+                    self.launch_network_settings();
                 } else if !net.secured {
+                    self.wifi_begin(&net);
                     self.network_request(NetRequest::Connect { ssid, psk: None });
                 } else {
                     self.card.wifi.expanded = Some(ssid);
@@ -273,17 +356,7 @@ impl SpatilState {
             }
             Target::Connect => self.wifi_connect_expanded(),
             Target::HiddenNetwork => self.card_note("Hidden network"),
-            Target::NetworkSettings => {
-                match crate::shell::launch::resolve(&crate::shell::module::ModuleId::Network, &self.config.shell) {
-                    Some(command) => {
-                        if crate::shell::launch::spawn(&command) {
-                            self.expect_centred_window();
-                            self.close_orb();
-                        }
-                    }
-                    None => tracing::warn!("{}", crate::shell::launch::describe_missing(&crate::shell::module::ModuleId::Network)),
-                }
-            }
+            Target::NetworkSettings => self.launch_network_settings(),
             _ => {}
         }
     }
@@ -295,7 +368,26 @@ impl SpatilState {
         };
         let psk = self.card.wifi.input.text.clone();
         self.card.wifi.input_focused = false;
+        if self.fixture.is_some() {
+            return;
+        }
+        let data = self.control_data();
+        let net = data.networks.iter().filter(|n| n.ssid == ssid).max_by_key(|n| n.strength).cloned();
+        let net = net.unwrap_or(WifiNetwork { ssid: ssid.clone(), strength: 0, secured: true, enterprise: false, frequency_mhz: 0, saved: false });
+        self.wifi_begin(&net);
         self.network_request(NetRequest::Connect { ssid, psk: Some(psk) });
+    }
+
+    /// An activation failed for a reason other than the password: the row collapses and the
+    /// placeholder-note line says so.
+    pub fn wifi_failed(&mut self, ssid: String) {
+        if self.card.wifi.expanded.as_deref() == Some(ssid.as_str()) {
+            self.card.wifi.expanded = None;
+            self.card.wifi.input_focused = false;
+        }
+        if self.orb_expanded() {
+            self.card_message(format!("Couldn't connect to {ssid}"));
+        }
     }
 
     /// NetworkManager rejected the password for `ssid`: reopen its row with the amber ring.
@@ -314,7 +406,7 @@ mod tests {
     use super::*;
 
     fn ap(ssid: &str, strength: u8) -> WifiNetwork {
-        WifiNetwork { ssid: ssid.into(), strength, secured: true, frequency_mhz: 2412, saved: false }
+        WifiNetwork { ssid: ssid.into(), strength, secured: true, enterprise: false, frequency_mhz: 2412, saved: false }
     }
 
     #[test]

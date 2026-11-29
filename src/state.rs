@@ -354,15 +354,17 @@ impl SpatilState {
             window_id_counter: 1,
         };
         state.restore_orb_corner(&SessionState::load());
-        let tray_requests = init_tray(&state.loop_handle);
-        state.tray.attach(tray_requests);
-        init_network(&state.loop_handle);
-        init_power(&state.loop_handle);
-        init_bluetooth(&state.loop_handle);
-        init_audio(&state.loop_handle);
-        state.net_requests = crate::shell::nm::init_nm(&state.loop_handle);
-        let mpris = crate::shell::mpris::init_mpris(&state.loop_handle);
-        state.attach_mpris(mpris);
+        if crate::shell::services::live_services() {
+            let tray_requests = init_tray(&state.loop_handle);
+            state.tray.attach(tray_requests);
+            init_network(&state.loop_handle);
+            init_power(&state.loop_handle);
+            init_bluetooth(&state.loop_handle);
+            init_audio(&state.loop_handle);
+            state.net_requests = crate::shell::nm::init_nm(&state.loop_handle);
+            let mpris = crate::shell::mpris::init_mpris(&state.loop_handle);
+            state.attach_mpris(mpris);
+        }
         state
     }
 

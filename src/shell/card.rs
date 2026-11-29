@@ -163,6 +163,8 @@ pub struct WifiUi {
     pub input: TextInput,
     pub input_focused: bool,
     pub scroll: f32,
+    /// The 15s rescan while the panel is open.
+    pub scan_timer: Option<smithay::reexports::calloop::RegistrationToken>,
 }
 
 pub struct CardRuntime {
@@ -355,8 +357,14 @@ impl SpatilState {
 
     /// A short line above the Foot for anything not built yet.
     pub fn card_note(&mut self, name: &str) {
-        tracing::info!("familiar: {name} isn't built yet");
-        self.card.note = Some((format!("{name} isn't built yet"), 0.0));
+        self.card_message(format!("{name} isn't built yet"));
+    }
+
+    /// The same line with its own wording ("Couldn't connect to <SSID>").
+    pub fn card_message(&mut self, text: impl Into<String>) {
+        let text = text.into();
+        tracing::info!("familiar: {text}");
+        self.card.note = Some((text, 0.0));
     }
 
     /// The arrival banner's click: the card, opened on Alerts.

@@ -7,6 +7,8 @@ use crate::shell::control::{Battery, ControlData, TrayEntry, WifiNetwork};
 pub enum Source {
     Live,
     Demo,
+    /// The service is missing (no adapter, no daemon, or its name owned by someone else).
+    Absent,
 }
 
 /// Logs an action that would reach a backend that does not exist yet.
@@ -560,12 +562,15 @@ impl Demo {
             ssid: ssid.to_string(),
             strength,
             secured,
+            enterprise: false,
             frequency_mhz: freq,
             saved: false,
         };
         ControlData {
             wifi_available: true,
             wifi_on: true,
+            wifi_blocked: false,
+            wifi_connecting: false,
             current: Some(WifiNetwork { saved: true, ..net("AUDREY", 55, true, 5180) }),
             networks: vec![
                 net("Kamau_Home", 82, true, 2437),

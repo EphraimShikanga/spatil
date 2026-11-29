@@ -1,16 +1,35 @@
 //! What the control centre reads from and asks of the system: live data and actions.
 
 use crate::scene::mode::SceneMode;
-use crate::shell::card::Slider;
+use crate::shell::card::{Panel, Slider};
 use crate::shell::control::{ControlData, TrayEntry};
+use crate::shell::demo::Source;
 use crate::shell::module::ModuleId;
 use crate::shell::nm::NetRequest;
 use crate::state::SpatilState;
 
+/// False in `--hud-snapshot` runs (and so under `--fixture design`): no service worker starts,
+/// so nothing scans, owns a bus name, or reaches logind.
+pub fn live_services() -> bool {
+    !std::env::args().any(|a| a == "--hud-snapshot")
+}
+
 impl SpatilState {
-    /// Live where a backend exists today (`live`); `--fixture design` forces Demo everywhere.
-    pub fn source(&self, live: bool) -> crate::shell::demo::Source {
-        if live && self.fixture.is_none() { crate::shell::demo::Source::Live } else { crate::shell::demo::Source::Demo }
+    /// Demo under the fixture; otherwise Live when the service is `present`, Absent when not.
+    pub fn source(&self, present: bool) -> Source {
+        match (self.fixture.is_some(), present) {
+            (true, _) => Source::Demo,
+            (false, true) => Source::Live,
+            (false, false) => Source::Absent,
+        }
+    }
+
+    /// Where a panel's data comes from; panels without a backend stay Demo.
+    pub fn panel_source(&self, panel: Panel) -> Source {
+        match panel {
+            Panel::Wifi => self.source(self.net.wifi_available),
+            _ => Source::Demo,
+        }
     }
 
     pub fn world_label(&self) -> &'static str {
@@ -31,6 +50,8 @@ impl SpatilState {
         ControlData {
             wifi_available: net.wifi_available,
             wifi_on: net.wifi_on,
+            wifi_blocked: net.wifi_blocked,
+            wifi_connecting: net.connecting,
             current: net.current.clone(),
             networks: net.networks.clone(),
             bluetooth_on: self.bluetooth_status.as_ref().is_some_and(|b| b.powered),
@@ -75,6 +96,9 @@ impl SpatilState {
     pub fn set_wireless_enabled(&mut self, on: bool) {
         if let Some(fixture) = self.fixture.as_mut() {
             fixture.wifi_on = on;
+            return;
+        }
+        if self.net.wifi_blocked {
             return;
         }
         self.net.wifi_on = on;

@@ -5,6 +5,8 @@ pub struct WifiNetwork {
     pub ssid: String,
     pub strength: u8,
     pub secured: bool,
+    /// 802.1X: joined through the control app, not a password row.
+    pub enterprise: bool,
     pub frequency_mhz: u32,
     /// A saved NetworkManager connection exists for it.
     pub saved: bool,
@@ -29,6 +31,9 @@ pub struct TrayEntry {
 pub struct ControlData {
     pub wifi_available: bool,
     pub wifi_on: bool,
+    pub wifi_blocked: bool,
+    /// `current` is the network being joined, not yet connected.
+    pub wifi_connecting: bool,
     pub current: Option<WifiNetwork>,
     pub networks: Vec<WifiNetwork>,
     pub bluetooth_on: bool,

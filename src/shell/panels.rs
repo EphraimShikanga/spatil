@@ -56,6 +56,8 @@ pub enum HeadEnd<'a> {
     None,
     /// A switch, keyed for its eased knob.
     Switch(&'a str, bool),
+    /// A switch in the Disabled style: off, 50% opacity, no hover or click.
+    DisabledSwitch,
     /// A text button (12/500 `#9AA3AF`, padding 10, 30 tall).
     Action(&'a str),
     /// A plain label in the same place (the Map's world mode).
@@ -123,6 +125,10 @@ impl SpatilState {
             HeadEnd::Switch(key, on) => {
                 let rect = [x0 + 328.0, top + 10.0, widgets::SWITCH_W, widgets::SWITCH_H];
                 self.switch_at(c, "head.switch", key, rect, on, Target::HeadSwitch);
+            }
+            HeadEnd::DisabledSwitch => {
+                let rect = [x0 + 328.0, top + 10.0, widgets::SWITCH_W, widgets::SWITCH_H];
+                widgets::switch_disabled(c, "head.switch", rect);
             }
             HeadEnd::Action(label) => {
                 let w = c.measure(label, 12.0, 500, 0.0) + 20.0;

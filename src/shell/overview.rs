@@ -4,6 +4,7 @@ use crate::renderer::orb::Corner;
 use crate::shell::canvas::Canvas;
 use crate::shell::card::{Destination, Panel, Slider, Target, Toggle};
 use crate::shell::control::ControlData;
+use crate::shell::demo::Source;
 use crate::shell::widgets::{self, Style, hex};
 use crate::state::SpatilState;
 
@@ -185,19 +186,26 @@ impl SpatilState {
         let at = |col: f32, row: f32| (x0 + 16.0 + 178.0 * col, top + 66.0 * row);
         let chip_color = |on: bool, hover: bool| widgets::fill(if on { "#4A90E2" } else { "#2B3037" }, hover);
 
-        // Wi-Fi: the chip toggles the radio, the text pushes the panel.
+        // Wi-Fi: the chip toggles the radio (not when hard-blocked), the text pushes the panel.
         let (x, y) = at(0.0, 0.0);
-        let text_hover = self.hovering(&Target::WifiText);
-        c.plate("tile.wifi.plate", [x, y, 170.0, 58.0], 14.0, widgets::fill("#1D2128", text_hover));
-        let ring_box = [x + 10.0, y + 10.0, 38.0, 38.0];
-        let signal = data.current.as_ref().filter(|_| data.wifi_on).map_or(0.0, |n| n.strength as f32 / 100.0);
-        widgets::ring(c, "tile.wifi.ring", ring_box, signal, hex("#F2F4F8"));
-        widgets::chip(c, "tile.wifi.chip", ring_box, chip_color(data.wifi_on, self.hovering(&Target::WifiChip)));
-        c.icon("tile.wifi.icon", "wifi", x + 21.0, y + 21.0);
-        self.tile_text(c, "wifi", x, y, "Wi-Fi", &wifi_detail(data), 82.0);
-        c.icon("tile.wifi.chevron", "chevron", x + 146.0, y + 22.0);
-        self.hit(c, "tile.wifi.chip.hit", Target::WifiChip, ring_box);
-        self.hit(c, "tile.wifi.text.hit", Target::WifiText, [x + 48.0, y, 122.0, 58.0]);
+        if self.panel_source(Panel::Wifi) == Source::Absent {
+            self.draw_absent_tile(c, "wifi", x, y, "Wi-Fi", "wifi", Target::WifiText);
+        } else {
+            let text_hover = self.hovering(&Target::WifiText);
+            c.plate("tile.wifi.plate", [x, y, 170.0, 58.0], 14.0, widgets::fill("#1D2128", text_hover));
+            let ring_box = [x + 10.0, y + 10.0, 38.0, 38.0];
+            let signal = data.current.as_ref().filter(|_| data.wifi_on).map_or(0.0, |n| n.strength as f32 / 100.0);
+            widgets::ring(c, "tile.wifi.ring", ring_box, signal, hex("#F2F4F8"));
+            let chip_hover = !data.wifi_blocked && self.hovering(&Target::WifiChip);
+            widgets::chip(c, "tile.wifi.chip", ring_box, chip_color(data.wifi_on, chip_hover));
+            c.icon("tile.wifi.icon", "wifi", x + 21.0, y + 21.0);
+            self.tile_text(c, "wifi", x, y, "Wi-Fi", &wifi_detail(data), 82.0);
+            c.icon("tile.wifi.chevron", "chevron", x + 146.0, y + 22.0);
+            if !data.wifi_blocked {
+                self.hit(c, "tile.wifi.chip.hit", Target::WifiChip, ring_box);
+            }
+            self.hit(c, "tile.wifi.text.hit", Target::WifiText, [x + 48.0, y, 122.0, 58.0]);
+        }
 
         // Bluetooth: the chip toggles the adapter, the text is not built yet.
         let (x, y) = at(1.0, 0.0);
@@ -233,6 +241,19 @@ impl SpatilState {
         c.icon("tile.focus.icon", "focus", x + 21.0, y + 21.0);
         self.tile_text(c, "focus", x, y, "Focus", if focus { "On" } else { "Off" }, 102.0);
         self.card.hits.push(Target::Focus, [x, y, 170.0, 58.0]);
+    }
+
+    /// A tile whose service is absent: "Unavailable" on a `#2B3037` chip with no ring; the chip
+    /// takes no clicks, the text area still pushes `text`'s panel.
+    #[allow(clippy::too_many_arguments)]
+    pub(crate) fn draw_absent_tile(&mut self, c: &mut Canvas, id: &str, x: f32, y: f32, title: &str, icon: &str, text: Target) {
+        let hover = self.hovering(&text);
+        c.plate(&format!("tile.{id}.plate"), [x, y, 170.0, 58.0], 14.0, widgets::fill("#1D2128", hover));
+        widgets::chip(c, &format!("tile.{id}.chip"), [x + 10.0, y + 10.0, 38.0, 38.0], hex("#2B3037"));
+        c.icon(&format!("tile.{id}.icon"), icon, x + 21.0, y + 21.0);
+        self.tile_text(c, id, x, y, title, "Unavailable", 82.0);
+        c.icon(&format!("tile.{id}.chevron"), "chevron", x + 146.0, y + 22.0);
+        self.hit(c, &format!("tile.{id}.text.hit"), text, [x + 48.0, y, 122.0, 58.0]);
     }
 
     fn draw_battery_tile(&mut self, c: &mut Canvas, x: f32, y: f32, battery: &crate::shell::control::Battery) {
