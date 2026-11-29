@@ -163,6 +163,9 @@ pub struct SpatilState {
     /// Polls the card while discovery runs, to stop it once the panel closes.
     pub bt_discovery: Option<smithay::reexports::calloop::RegistrationToken>,
     pub battery_status: Option<crate::shell::control::Battery>,
+    /// UPower's charge and health, and power-profiles-daemon's modes, for the Power panel.
+    pub power: crate::shell::power::PowerLive,
+    pub power_requests: Option<std::sync::mpsc::Sender<crate::shell::power_profiles::PowerRequest>>,
     pub audio_status: Option<crate::shell::audio::AudioStatus>,
     /// The PipeWire graph's model; None until the worker reports, or while PipeWire is absent.
     pub sound: Option<crate::shell::pipewire::SoundState>,
@@ -358,6 +361,8 @@ impl SpatilState {
             bt_requests: None,
             bt_discovery: None,
             battery_status: None,
+            power: Default::default(),
+            power_requests: None,
             audio_status: None,
             sound: None,
             sound_requests: None,
@@ -377,7 +382,7 @@ impl SpatilState {
             let tray_requests = init_tray(&state.loop_handle);
             state.tray.attach(tray_requests);
             init_network(&state.loop_handle);
-            init_power(&state.loop_handle);
+            state.power_requests = init_power(&state.loop_handle);
             state.bt_requests = init_bluetooth(&state.loop_handle);
             state.sound_requests = crate::shell::audio::init_sound(&state.loop_handle);
             state.net_requests = crate::shell::nm::init_nm(&state.loop_handle);

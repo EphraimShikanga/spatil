@@ -24,6 +24,7 @@ pub mod panels;
 pub mod pipewire;
 pub mod privacy;
 pub mod power;
+pub mod power_profiles;
 pub mod services;
 pub mod orb;
 pub mod snapshot;

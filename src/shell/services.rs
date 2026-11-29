@@ -34,6 +34,7 @@ impl SpatilState {
             Panel::Wifi => self.source(self.net.wifi_available),
             Panel::Bluetooth => self.source(self.bt.is_some()),
             Panel::Sound => self.source(self.sound.as_ref().is_some_and(|s| !s.sinks.is_empty())),
+            Panel::Battery => self.source(self.battery_status.is_some()),
             _ => Source::Demo,
         }
     }

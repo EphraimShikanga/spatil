@@ -8,16 +8,33 @@ use zbus::{Connection, MatchRule, MessageStream, proxy};
 
 use super::icon_source;
 use super::module::{ModuleId, ModuleState};
+use super::power_profiles::{self, Charge, PowerEvent, PowerRequest, Profiles};
 use crate::state::SpatilState;
 
 const SERVICE: &str = "org.freedesktop.UPower";
 const DISPLAY_DEVICE: &str = "/org/freedesktop/UPower/devices/DisplayDevice";
 const LOW: f64 = 15.0;
 
+/// What the Power panel reads beyond the overview's `control::Battery`.
+#[derive(Debug, Clone, PartialEq)]
+pub struct PowerLive {
+    pub charge: Charge,
+    pub seconds: i64,
+    pub health: Option<f64>,
+    pub profiles: Profiles,
+}
+
+impl Default for PowerLive {
+    fn default() -> Self {
+        Self { charge: Charge::Unknown, seconds: 0, health: None, profiles: Profiles::Absent }
+    }
+}
+
 #[derive(Debug, Clone, PartialEq)]
 pub struct BatteryStatus {
     pub present: bool,
     pub percentage: f64,
+    pub charge: Charge,
     pub charging: bool,
     pub full: bool,
     pub upower_icon: String,
@@ -30,6 +47,7 @@ impl BatteryStatus {
         Self {
             present: false,
             percentage: 0.0,
+            charge: Charge::Unknown,
             charging: false,
             full: false,
             upower_icon: String::new(),
@@ -130,23 +148,38 @@ async fn read_status(connection: &Connection) -> BatteryStatus {
         seconds,
         present,
         percentage: device.percentage().await.unwrap_or(0.0),
+        charge: Charge::from_upower(state),
         charging: matches!(state, 1 | 5),
         full: state == 4,
         upower_icon: device.icon_name().await.unwrap_or_default(),
     }
 }
 
-pub fn init_power(loop_handle: &LoopHandle<'static, SpatilState>) {
-    let (tx, rx) = channel::<(ModuleState, crate::shell::control::Battery)>();
+/// The DisplayDevice reading; None when there is no battery.
+type Reading = Option<(ModuleState, crate::shell::control::Battery, Charge, i64)>;
+
+/// Starts the UPower and power-profiles workers; returns the profile request sender.
+pub fn init_power(loop_handle: &LoopHandle<'static, SpatilState>) -> Option<std::sync::mpsc::Sender<PowerRequest>> {
+    let (tx, rx) = channel::<Reading>();
     let inserted = loop_handle.insert_source(rx, |event, _, state: &mut SpatilState| {
-        if let Event::Msg((module, status)) = event {
-            state.battery = Some(module);
-            state.battery_status = Some(status);
+        if let Event::Msg(reading) = event {
+            match reading {
+                Some((module, status, charge, seconds)) => {
+                    state.battery = Some(module);
+                    state.battery_status = Some(status);
+                    state.power.charge = charge;
+                    state.power.seconds = seconds;
+                }
+                None => {
+                    state.battery = None;
+                    state.battery_status = None;
+                }
+            }
         }
     });
     if let Err(err) = inserted {
         tracing::warn!("could not insert the battery event source: {err}");
-        return;
+        return None;
     }
     if let Err(err) = std::thread::Builder::new()
         .name("spatil-power".into())
@@ -154,9 +187,24 @@ pub fn init_power(loop_handle: &LoopHandle<'static, SpatilState>) {
     {
         tracing::warn!("could not start the battery thread: {err}");
     }
+
+    let (tx, rx) = channel::<PowerEvent>();
+    let inserted = loop_handle.insert_source(rx, |event, _, state: &mut SpatilState| {
+        if let Event::Msg(event) = event {
+            match event {
+                PowerEvent::Profiles(profiles) => state.power.profiles = profiles,
+                PowerEvent::Health(health) => state.power.health = health,
+            }
+        }
+    });
+    if let Err(err) = inserted {
+        tracing::warn!("could not insert the power profiles event source: {err}");
+        return None;
+    }
+    power_profiles::spawn(tx)
 }
 
-fn run(tx: Sender<(ModuleState, crate::shell::control::Battery)>) {
+fn run(tx: Sender<Reading>) {
     pollster::block_on(async move {
         let Ok(connection) = Connection::system().await else {
             tracing::info!("no system bus; the battery module is unavailable");
@@ -172,7 +220,7 @@ fn run(tx: Sender<(ModuleState, crate::shell::control::Battery)>) {
             .and_then(|b| b.path(DISPLAY_DEVICE))
             .map(|b| b.build());
         let Ok(rule) = rule else { return };
-        let Ok(mut changes) = MessageStream::for_match_rule(rule, &connection, None).await else {
+        let Ok(mut changes) = MessageStream::for_match_rule(rule, &connection, Some(1024)).await else {
             tracing::warn!("cannot watch UPower; battery will not update");
             return;
         };
@@ -182,16 +230,13 @@ fn run(tx: Sender<(ModuleState, crate::shell::control::Battery)>) {
     });
 }
 
-async fn publish(
-    connection: &Connection,
-    tx: &Sender<(ModuleState, crate::shell::control::Battery)>,
-    last: &mut Option<BatteryStatus>,
-) {
+async fn publish(connection: &Connection, tx: &Sender<Reading>, last: &mut Option<BatteryStatus>) {
     let status = read_status(connection).await;
     if last.as_ref() == Some(&status) {
         return;
     }
     if !status.present {
+        let _ = tx.send(None);
         *last = Some(status);
         return;
     }
@@ -209,7 +254,7 @@ async fn publish(
     module.tooltip = status.summary();
     module.title = "Battery".to_string();
     module.detail = status.detail();
-    let _ = tx.send((module, status.reading()));
+    let _ = tx.send(Some((module, status.reading(), status.charge, status.seconds)));
     *last = Some(status);
 }
 
@@ -221,6 +266,7 @@ mod tests {
         BatteryStatus {
             present: true,
             percentage,
+            charge: if charging { Charge::Charging } else { Charge::Discharging },
             charging,
             full: false,
             upower_icon: String::new(),
