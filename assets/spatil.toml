@@ -178,6 +178,12 @@ present_fill = 0.8            # fraction of the screen a presented window covers
 # run both: the orb places itself outside any exclusive zone a panel reserves, so a
 # top bar and a bottom-right orb coexist with no extra configuration.
 #
+# While Familiar is on, Spatil is the notification server (org.freedesktop.Notifications)
+# unless another daemon such as mako or dunst holds the name and does not allow it to be
+# replaced; Alerts then says which one. With familiar_enabled = false it lets the name go,
+# and Super+L is left to your shell. A nested Spatil only takes the name when started
+# with --own-notifications.
+#
 # You can also drag the orb to any corner with the mouse; Spatil remembers where you
 # left it (see familiar_corner below).
 [shell]
