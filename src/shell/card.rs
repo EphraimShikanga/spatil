@@ -405,6 +405,7 @@ impl SpatilState {
         }
         if panel == Panel::Calendar {
             self.card.calendar = None;
+            self.calendar_sync();
         }
         if panel == Panel::Alerts {
             // Opening Alerts clears the rim dot.

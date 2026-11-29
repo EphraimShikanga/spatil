@@ -240,6 +240,8 @@ pub struct CalendarEvent {
     pub title: String,
     pub detail: Option<String>,
     pub join: bool,
+    /// What Join opens (live events only).
+    pub link: Option<String>,
 }
 
 // ---- Windows ----
@@ -464,6 +466,7 @@ impl Demo {
                     title: s(title),
                     detail: detail.map(s),
                     join,
+                    link: None,
                 };
                 vec![
                     ev(3, "", None, None, "", None, false),
