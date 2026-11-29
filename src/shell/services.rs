@@ -6,6 +6,7 @@ use crate::shell::control::{ControlData, TrayEntry};
 use crate::shell::demo::Source;
 use crate::shell::module::ModuleId;
 use crate::shell::nm::NetRequest;
+use crate::shell::pipewire::{Mute, Request as SoundRequest, Target as SoundTarget};
 use crate::state::SpatilState;
 
 pub use crate::shell::backlight::Backlight;
@@ -30,6 +31,7 @@ impl SpatilState {
     pub fn panel_source(&self, panel: Panel) -> Source {
         match panel {
             Panel::Wifi => self.source(self.net.wifi_available),
+            Panel::Sound => self.source(self.sound.as_ref().is_some_and(|s| !s.sinks.is_empty())),
             _ => Source::Demo,
         }
     }
@@ -60,7 +62,13 @@ impl SpatilState {
             bluetooth_device: self.bluetooth_status.as_ref().and_then(|b| b.connected.first().cloned()),
             battery: self.battery_status.clone(),
             volume: self.audio_status.as_ref().map_or(0.0, |a| a.volume),
-            output: self.audio_output.clone().unwrap_or_else(|| "Output".to_string()),
+            output: self
+                .sound
+                .as_ref()
+                .and_then(|s| s.master())
+                .map(|m| crate::text::sanitize(&m.name))
+                .filter(|n| !n.is_empty())
+                .unwrap_or_else(|| "Output".to_string()),
             brightness: self.backlight.as_ref().map(|b| b.level()),
             display: self.backlight.as_ref().map_or("Display", |b| b.label()).to_string(),
             tray,
@@ -134,10 +142,14 @@ impl SpatilState {
         }
         match slider {
             Slider::Volume => {
-                if let Some(audio) = self.audio_status.as_mut() {
-                    audio.volume = value;
-                }
-                crate::shell::audio::set_volume(value);
+                let Some(master) = self.sound.as_mut().and_then(|s| s.default_sink.and_then(|i| s.sinks.get_mut(i))) else {
+                    return;
+                };
+                master.volume = value;
+                let target = SoundTarget::Node(master.id);
+                self.sound_local.insert(master.id, (value, std::time::Instant::now()));
+                self.refresh_sound();
+                self.sound_request(SoundRequest::SetVolume { target, volume: value });
             }
             Slider::Brightness => {
                 if let Some(backlight) = self.backlight.as_mut() {
@@ -145,11 +157,34 @@ impl SpatilState {
                 }
             }
             Slider::App(i) => {
-                if let Some(app) = self.demo.apps.get_mut(i) {
-                    app.volume = value;
-                    crate::shell::demo::log(&format!("{} volume {:.0}%", app.name, value * 100.0));
+                let Some(app) = self.sound.as_mut().and_then(|s| s.apps.get_mut(i)) else {
+                    return;
+                };
+                app.volume = value;
+                if let Some(&first) = app.ids.first() {
+                    self.sound_local.insert(first, (value, std::time::Instant::now()));
+                }
+                for id in app.ids.clone() {
+                    self.sound_request(SoundRequest::SetVolume { target: SoundTarget::Node(id), volume: value });
                 }
             }
+        }
+    }
+
+    /// An app row's volume: the live app's under PipeWire, the demo's otherwise.
+    pub fn sound_app_volume(&self, i: usize) -> f32 {
+        match self.panel_source(Panel::Sound) {
+            Source::Live => self.sound.as_ref().and_then(|s| s.apps.get(i)).map_or(0.0, |a| a.volume),
+            _ => self.demo.apps.get(i).map_or(0.0, |a| a.volume),
+        }
+    }
+
+    /// Applies `change` to the default sink at once, ahead of PipeWire's echo.
+    fn with_master(&mut self, change: impl FnOnce(&mut crate::shell::pipewire::Sink)) {
+        if let Some(master) = self.sound.as_mut().and_then(|s| s.default_sink.and_then(|i| s.sinks.get_mut(i))) {
+            change(master);
+            self.sound_local.insert(master.id, (master.volume, std::time::Instant::now()));
+            self.refresh_sound();
         }
     }
 
@@ -174,28 +209,23 @@ impl SpatilState {
             fixture.volume = (fixture.volume + delta).clamp(0.0, 1.0);
             return;
         }
-        if let Some(audio) = self.audio_status.as_mut() {
-            audio.volume = (audio.volume + delta).clamp(0.0, 1.0);
-        }
-        let arg = if up { "5%+" } else { "5%-" };
-        crate::shell::audio::wpctl(&["set-volume", "-l", "1.0", "@DEFAULT_AUDIO_SINK@", arg]);
+        self.with_master(|m| m.volume = (m.volume + delta).clamp(0.0, 1.0));
+        self.sound_request(SoundRequest::StepVolume { target: SoundTarget::DefaultSink, up });
     }
 
     pub fn volume_mute(&mut self) {
         if self.fixture.is_some() {
             return;
         }
-        if let Some(audio) = self.audio_status.as_mut() {
-            audio.muted = !audio.muted;
-        }
-        crate::shell::audio::wpctl(&["set-mute", "@DEFAULT_AUDIO_SINK@", "toggle"]);
+        self.with_master(|m| m.muted = !m.muted);
+        self.sound_request(SoundRequest::SetMute { target: SoundTarget::DefaultSink, mute: Mute::Toggle });
     }
 
     pub fn mic_mute(&mut self) {
         if self.fixture.is_some() {
             return;
         }
-        crate::shell::audio::wpctl(&["set-mute", "@DEFAULT_AUDIO_SOURCE@", "toggle"]);
+        self.sound_request(SoundRequest::SetMute { target: SoundTarget::DefaultSource, mute: Mute::Toggle });
     }
 
     /// The "lock" action (Super+L); stage 7 runs `lock_command` here.

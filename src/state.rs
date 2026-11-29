@@ -22,7 +22,6 @@ use crate::shell::orb::OrbRuntime;
 use crate::shell::menu::MenuRuntime;
 use crate::shell::tooltip::TooltipRuntime;
 use crate::shell::module::{ModuleId, ModuleState};
-use crate::shell::audio::init_audio;
 use crate::shell::bluetooth::init_bluetooth;
 use crate::shell::network::init_network;
 use crate::shell::power::init_power;
@@ -160,7 +159,13 @@ pub struct SpatilState {
     pub bluetooth_status: Option<crate::shell::bluetooth::BluetoothStatus>,
     pub battery_status: Option<crate::shell::control::Battery>,
     pub audio_status: Option<crate::shell::audio::AudioStatus>,
-    pub audio_output: Option<String>,
+    /// The PipeWire graph's model; None until the worker reports, or while PipeWire is absent.
+    pub sound: Option<crate::shell::pipewire::SoundState>,
+    pub sound_requests: Option<std::sync::mpsc::Sender<crate::shell::pipewire::Request>>,
+    /// Processes holding `/dev/video*` outside PipeWire, scanned while privacy is on.
+    pub direct_camera: Vec<crate::shell::pipewire::V4l2User>,
+    /// Volumes set here that PipeWire has not echoed yet (`audio::hold_local`).
+    pub sound_local: crate::shell::audio::LocalVolumes,
     pub backlight: Option<crate::shell::services::Backlight>,
     pub net: crate::shell::nm::NetState,
     pub net_requests: Option<std::sync::mpsc::Sender<crate::shell::nm::NetRequest>>,
@@ -344,7 +349,10 @@ impl SpatilState {
             bluetooth_status: None,
             battery_status: None,
             audio_status: None,
-            audio_output: None,
+            sound: None,
+            sound_requests: None,
+            direct_camera: Vec::new(),
+            sound_local: Default::default(),
             backlight: crate::shell::services::Backlight::probe(),
             net: Default::default(),
             net_requests: None,
@@ -360,7 +368,7 @@ impl SpatilState {
             init_network(&state.loop_handle);
             init_power(&state.loop_handle);
             init_bluetooth(&state.loop_handle);
-            init_audio(&state.loop_handle);
+            state.sound_requests = crate::shell::audio::init_sound(&state.loop_handle);
             state.net_requests = crate::shell::nm::init_nm(&state.loop_handle);
             let loop_handle = state.loop_handle.clone();
             if let Some(backlight) = state.backlight.as_mut() {

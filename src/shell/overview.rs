@@ -321,9 +321,11 @@ impl SpatilState {
     fn draw_slider_link(&mut self, c: &mut Canvas, ids: (&str, &str), x0: f32, row: f32, label: &str, target: Target) {
         let link = [x0 + 286.0, row + 9.5, 74.0, 15.0];
         let chevron_x = link[0] + link[2] - 13.0;
-        let text_x = chevron_x - 2.0 - c.measure(label, 11.5, 400, 0.0);
+        // A live sink's name can be longer than the 74px link; it must not run over the track.
+        let (label, _) = crate::text::fit(label, &c.font, 11.5, 400, chevron_x - 2.0 - link[0]);
+        let text_x = chevron_x - 2.0 - c.measure(&label, 11.5, 400, 0.0);
         let color = widgets::fill("#9AA3AF", self.hovering(&target));
-        c.text(ids.0, label, text_x, link[1], 11.5, 400, 0.0, color);
+        c.text(ids.0, &label, text_x, link[1], 11.5, 400, 0.0, color);
         c.icon(ids.1, "chevron-small", chevron_x, row + 10.5);
         self.card.hits.push(target, link);
     }
@@ -419,7 +421,7 @@ impl SpatilState {
         let value = match slider {
             Slider::Volume => data.volume,
             Slider::Brightness => data.brightness.unwrap_or(0.0),
-            Slider::App(i) => self.demo.apps.get(i).map_or(0.0, |a| a.volume),
+            Slider::App(i) => self.sound_app_volume(i),
         };
         self.set_slider(slider, widgets::slider_scroll(value, notches));
     }

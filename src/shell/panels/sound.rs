@@ -4,7 +4,8 @@ use crate::renderer::orb::Corner;
 use crate::renderer::panel::PanelInstance;
 use crate::shell::canvas::{Align, Canvas, Run};
 use crate::shell::card::{Slider, Target};
-use crate::shell::demo::SoundApp;
+use crate::shell::card::Panel;
+use crate::shell::demo::{SoundApp, SoundOutput, Source};
 use crate::shell::panels::{self, HeadEnd};
 use crate::shell::widgets::{self, hex, over};
 use crate::state::SpatilState;
@@ -17,7 +18,16 @@ enum Section {
     Spatial,
     Apps,
     Input,
+    Absent,
     Foot,
+}
+
+/// What the selector lists, from PipeWire or the demo.
+struct Listing {
+    outputs: Vec<SoundOutput>,
+    chosen: Option<usize>,
+    apps: Vec<(String, f32)>,
+    input: Option<String>,
 }
 
 /// The top-down diagram's shapes in its own 324x112 box, drawn over the spatial plate.
@@ -35,17 +45,47 @@ pub fn diagram_svg(apps: &[SoundApp]) -> String {
 }
 
 impl SpatilState {
+    fn sound_listing(&self) -> Listing {
+        match (self.panel_source(Panel::Sound), self.sound.as_ref()) {
+            (Source::Live, Some(sound)) => Listing {
+                outputs: sound
+                    .sinks
+                    .iter()
+                    .map(|s| SoundOutput { name: crate::text::sanitize(&s.name), icon: s.icon.design_icon() })
+                    .collect(),
+                chosen: sound.default_sink,
+                apps: sound.apps.iter().map(|a| (crate::text::sanitize(&a.name), a.volume)).collect(),
+                input: sound.input().map(|i| crate::text::sanitize(&i.name)),
+            },
+            _ => Listing {
+                outputs: self.demo.outputs.clone(),
+                chosen: Some(self.demo.output),
+                apps: self.demo.apps.iter().map(|a| (a.name.clone(), a.volume)).collect(),
+                input: Some(self.demo.input.clone()),
+            },
+        }
+    }
+
     fn sound_sections(&self) -> Vec<(Section, f32)> {
-        let apps = self.demo.apps.len() as f32;
-        vec![
+        if self.panel_source(Panel::Sound) == Source::Absent {
+            return vec![(Section::Head, 40.0), (Section::Absent, widgets::EMPTY_ROW), (Section::Foot, 56.0)];
+        }
+        let listing = self.sound_listing();
+        let apps = listing.apps.len() as f32;
+        let mut s = vec![
             (Section::Head, 40.0),
-            (Section::Outputs, 8.0 + 40.0 * self.demo.outputs.len() as f32),
+            (Section::Outputs, 8.0 + 40.0 * listing.outputs.len() as f32),
             (Section::Volume, 34.0),
             (Section::Spatial, 179.0),
-            (Section::Apps, 32.0 * apps + 2.0 * (apps - 1.0).max(0.0)),
-            (Section::Input, 42.0),
-            (Section::Foot, 56.0),
-        ]
+        ];
+        if !listing.apps.is_empty() {
+            s.push((Section::Apps, 32.0 * apps + 2.0 * (apps - 1.0).max(0.0)));
+        }
+        if listing.input.is_some() {
+            s.push((Section::Input, 42.0));
+        }
+        s.push((Section::Foot, 56.0));
+        s
     }
 
     pub fn sound_height(&self) -> f32 {
@@ -55,15 +95,16 @@ impl SpatilState {
     pub fn draw_sound(&mut self, c: &mut Canvas, card: [f32; 4], corner: Corner) {
         let x0 = card[0];
         let data = self.control_data();
+        let listing = self.sound_listing();
         for (section, top, h) in panels::place(corner, card, &self.sound_sections(), Section::Foot, 12.0) {
             match section {
                 Section::Head => self.panel_head(c, x0, top, "Sound", HeadEnd::None),
                 Section::Outputs => {
                     c.plate("outputs.group", [x0 + 16.0, top, 348.0, h], 14.0, hex("#1D2128"));
-                    let rows = widgets::radio_rows([x0 + 16.0, top, 348.0, h], 4.0, 40.0, self.demo.outputs.len());
+                    let rows = widgets::radio_rows([x0 + 16.0, top, 348.0, h], 4.0, 40.0, listing.outputs.len());
                     for (i, row) in rows.into_iter().enumerate() {
-                        let output = self.demo.outputs[i].clone();
-                        let chosen = i == self.demo.output;
+                        let output = &listing.outputs[i];
+                        let chosen = Some(i) == listing.chosen;
                         self.hit_area(c, &format!("output.{i}"), Target::SoundOutput(i), row);
                         let own = if crate::shell::icons::markup(output.icon).is_some_and(|m| m.contains("#F2F4F8")) { "#F2F4F8" } else { "#C9CFD8" };
                         let want = if chosen { "#F2F4F8" } else { "#C9CFD8" };
@@ -85,12 +126,11 @@ impl SpatilState {
                 }
                 Section::Spatial => self.draw_spatial(c, x0, top, h),
                 Section::Apps => {
-                    for i in 0..self.demo.apps.len() {
-                        let app = self.demo.apps[i].clone();
+                    for (i, (name, volume)) in listing.apps.iter().enumerate() {
                         let y = top + 34.0 * i as f32;
-                        c.text(&format!("app.{i}.name"), &app.name, x0 + 20.0, y + 7.5, 12.0, 400, 0.0, hex("#F2F4F8"));
+                        c.text(&format!("app.{i}.name"), name, x0 + 20.0, y + 7.5, 12.0, 400, 0.0, hex("#F2F4F8"));
                         let track = [x0 + 96.0, y + 14.0, 264.0, 4.0];
-                        widgets::small_slider(c, &format!("app.{i}"), track, app.volume);
+                        widgets::small_slider(c, &format!("app.{i}"), track, *volume);
                         self.card.hits.push(Target::Slider(Slider::App(i)), [track[0] - 6.0, y, track[2] + 12.0, 32.0]);
                     }
                 }
@@ -106,11 +146,12 @@ impl SpatilState {
                     c.icon("input.icon", "mic", x0 + 28.0, top + 12.0);
                     let runs = [
                         Run::text("Input ", 400, hex("#F2F4F8")).id("input.label"),
-                        Run::text(format!("· {}", self.demo.input), 400, hex("#9AA3AF")).id("input.detail"),
+                        Run::text(format!("· {}", listing.input.as_deref().unwrap_or_default()), 400, hex("#9AA3AF")).id("input.detail"),
                     ];
                     c.flow("input.label", &runs, x0 + 58.0, top + 12.5, 268.0, 12.5, 17.0, Align::Left);
                     c.icon("input.chevron", "chevron", x0 + 338.0, top + 14.0);
                 }
+                Section::Absent => widgets::empty_line(c, "empty", x0 + 58.0, top, "No sound devices"),
                 Section::Foot => self.draw_foot(c, x0, top, corner, &data.date, false),
             }
         }
@@ -141,6 +182,17 @@ impl SpatilState {
 
     pub fn sound_activate(&mut self, target: Target) {
         match target {
+            Target::SoundOutput(i) if self.panel_source(Panel::Sound) == Source::Live => {
+                let Some(sound) = self.sound.as_mut() else {
+                    return;
+                };
+                let Some(id) = sound.sinks.get(i).map(|s| s.id) else {
+                    return;
+                };
+                sound.default_sink = Some(i);
+                self.refresh_sound();
+                self.sound_request(crate::shell::pipewire::Request::SetDefault(id));
+            }
             Target::SoundOutput(i) => {
                 crate::shell::demo::log(&format!("sound output {}", self.demo.outputs.get(i).map_or("", |o| o.name.as_str())));
                 self.demo.output = i;
