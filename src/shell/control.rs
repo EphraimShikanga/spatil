@@ -37,6 +37,8 @@ pub struct ControlData {
     pub current: Option<WifiNetwork>,
     pub networks: Vec<WifiNetwork>,
     pub bluetooth_on: bool,
+    /// rfkill hard block: the chip and the switch are inert.
+    pub bluetooth_blocked: bool,
     pub bluetooth_device: Option<String>,
     pub battery: Option<Battery>,
     pub volume: f32,

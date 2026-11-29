@@ -576,6 +576,7 @@ impl Demo {
                 net("Mifi-2A7C", 18, true, 2462),
             ],
             bluetooth_on: true,
+            bluetooth_blocked: false,
             bluetooth_device: Some("Headphones".to_string()),
             battery: Some(Battery { percent: 72, seconds: Some(4 * 3600 + 10 * 60) }),
             volume: 0.74,

@@ -115,7 +115,7 @@ pub enum Target {
     /// The switch or text action at the end of a PanelHead.
     HeadSwitch,
     HeadAction,
-    /// A Bluetooth device's action button, by index into the demo devices.
+    /// A Bluetooth device's action button, by index into BlueZ's devices (the demo's under Demo).
     Bluetooth(usize),
     BluetoothSettings,
     SoundOutput(usize),
@@ -190,6 +190,9 @@ pub struct CardRuntime {
     note_alpha: Eased,
     pub wifi_switch: Eased,
     pub wifi: WifiUi,
+    /// The BlueZ object path behind each drawn `Target::Bluetooth`, so a click between frames
+    /// still reaches the device that was drawn, however the list has moved since.
+    pub bt_drawn: std::collections::HashMap<usize, String>,
     pub night_light: bool,
     pub keep_awake: bool,
     pub switches: crate::shell::panels::Switches,
@@ -224,6 +227,7 @@ impl Default for CardRuntime {
             note_alpha: Eased::default(),
             wifi_switch: Eased::default(),
             wifi: WifiUi { input: TextInput::password(), ..WifiUi::default() },
+            bt_drawn: Default::default(),
             night_light: false,
             keep_awake: false,
             switches: Default::default(),
@@ -388,6 +392,9 @@ impl SpatilState {
         self.card.push(panel);
         if panel == Panel::Wifi {
             self.on_wifi_panel_opened();
+        }
+        if panel == Panel::Bluetooth {
+            self.on_bluetooth_panel_opened();
         }
         if panel == Panel::Session {
             self.demo.confirm = None;

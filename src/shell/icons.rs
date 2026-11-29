@@ -36,6 +36,7 @@ const ICONS: &[(&str, &str, &str, usize)] = &[
     ("bt-keyboard", include_str!("../../assets/icons/familiar/bt-keyboard.svg"), "Bluetooth", 25),
     ("bt-speaker", include_str!("../../assets/icons/familiar/bt-speaker.svg"), "Bluetooth", 35),
     ("bt-phone", include_str!("../../assets/icons/familiar/bt-phone.svg"), "Bluetooth", 46),
+    ("bt-device", include_str!("../../assets/icons/familiar/bt-device.svg"), "", 0),
     ("out-speakers", include_str!("../../assets/icons/familiar/out-speakers.svg"), "Sound", 11),
     ("check", include_str!("../../assets/icons/familiar/check.svg"), "Sound", 13),
     ("out-headphones", include_str!("../../assets/icons/familiar/out-headphones.svg"), "Sound", 15),

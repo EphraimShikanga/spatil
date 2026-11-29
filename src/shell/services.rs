@@ -1,6 +1,7 @@
 //! What the control centre reads from and asks of the system: live data and actions.
 
 use crate::scene::mode::SceneMode;
+use crate::shell::bluez::{BtRequest, Group};
 use crate::shell::card::{Panel, Slider};
 use crate::shell::control::{ControlData, TrayEntry};
 use crate::shell::demo::Source;
@@ -31,6 +32,7 @@ impl SpatilState {
     pub fn panel_source(&self, panel: Panel) -> Source {
         match panel {
             Panel::Wifi => self.source(self.net.wifi_available),
+            Panel::Bluetooth => self.source(self.bt.is_some()),
             Panel::Sound => self.source(self.sound.as_ref().is_some_and(|s| !s.sinks.is_empty())),
             _ => Source::Demo,
         }
@@ -58,8 +60,9 @@ impl SpatilState {
             wifi_connecting: net.connecting,
             current: net.current.clone(),
             networks: net.networks.clone(),
-            bluetooth_on: self.bluetooth_status.as_ref().is_some_and(|b| b.powered),
-            bluetooth_device: self.bluetooth_status.as_ref().and_then(|b| b.connected.first().cloned()),
+            bluetooth_on: self.bt.as_ref().is_some_and(|b| b.on()),
+            bluetooth_blocked: self.bt.as_ref().is_some_and(|b| b.rfkill.hard),
+            bluetooth_device: self.bt.as_ref().filter(|b| b.on()).and_then(|b| b.group(Group::Connected).first().map(|d| d.label())),
             battery: self.battery_status.clone(),
             volume: self.audio_status.as_ref().map_or(0.0, |a| a.volume),
             output: self
@@ -120,10 +123,24 @@ impl SpatilState {
             fixture.bluetooth_on = on;
             return;
         }
-        if let Some(status) = self.bluetooth_status.as_mut() {
-            status.powered = on;
+        let Some(bt) = self.bt.as_mut() else { return };
+        if bt.rfkill.hard {
+            return;
         }
-        crate::shell::bluetooth::set_powered(on);
+        bt.adapter.powered = on;
+        if on {
+            bt.rfkill.soft = false;
+        }
+        self.bluetooth_request(BtRequest::SetPowered(on));
+    }
+
+    pub fn bluetooth_request(&mut self, request: BtRequest) {
+        match &self.bt_requests {
+            Some(tx) => {
+                let _ = tx.send(request);
+            }
+            None => tracing::debug!("no BlueZ connection for {request:?}"),
+        }
     }
 
     pub fn set_slider(&mut self, slider: Slider, value: f32) {

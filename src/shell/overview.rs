@@ -206,23 +206,30 @@ impl SpatilState {
             self.hit(c, "tile.wifi.text.hit", Target::WifiText, [x + 48.0, y, 122.0, 58.0]);
         }
 
-        // Bluetooth: the chip toggles the adapter, the text is not built yet.
+        // Bluetooth: the chip toggles the adapter (not when hard-blocked), the text pushes the panel.
         let (x, y) = at(1.0, 0.0);
-        let text_hover = self.hovering(&Target::BluetoothText);
-        c.plate("tile.bluetooth.plate", [x, y, 170.0, 58.0], 14.0, widgets::fill("#1D2128", text_hover));
-        let ring_box = [x + 10.0, y + 10.0, 38.0, 38.0];
-        let on = data.bluetooth_on;
-        widgets::chip(c, "tile.bluetooth.chip", ring_box, chip_color(on, self.hovering(&Target::BluetoothChip)));
-        c.icon("tile.bluetooth.icon", "bluetooth", x + 21.0, y + 21.0);
-        let detail = match (&data.bluetooth_device, on) {
-            (_, false) => "Off".to_string(),
-            (Some(device), true) => device.clone(),
-            (None, true) => "On".to_string(),
-        };
-        self.tile_text(c, "bluetooth", x, y, "Bluetooth", &detail, 82.0);
-        c.icon("tile.bluetooth.chevron", "chevron", x + 146.0, y + 22.0);
-        self.hit(c, "tile.bluetooth.chip.hit", Target::BluetoothChip, ring_box);
-        self.hit(c, "tile.bluetooth.text.hit", Target::BluetoothText, [x + 48.0, y, 122.0, 58.0]);
+        if self.panel_source(Panel::Bluetooth) == Source::Absent {
+            self.draw_absent_tile(c, "bluetooth", x, y, "Bluetooth", "bluetooth", Target::BluetoothText);
+        } else {
+            let text_hover = self.hovering(&Target::BluetoothText);
+            c.plate("tile.bluetooth.plate", [x, y, 170.0, 58.0], 14.0, widgets::fill("#1D2128", text_hover));
+            let ring_box = [x + 10.0, y + 10.0, 38.0, 38.0];
+            let on = data.bluetooth_on;
+            let chip_hover = !data.bluetooth_blocked && self.hovering(&Target::BluetoothChip);
+            widgets::chip(c, "tile.bluetooth.chip", ring_box, chip_color(on, chip_hover));
+            c.icon("tile.bluetooth.icon", "bluetooth", x + 21.0, y + 21.0);
+            let detail = match (&data.bluetooth_device, on) {
+                (_, false) => "Off".to_string(),
+                (Some(device), true) => device.clone(),
+                (None, true) => "On".to_string(),
+            };
+            self.tile_text(c, "bluetooth", x, y, "Bluetooth", &detail, 82.0);
+            c.icon("tile.bluetooth.chevron", "chevron", x + 146.0, y + 22.0);
+            if !data.bluetooth_blocked {
+                self.hit(c, "tile.bluetooth.chip.hit", Target::BluetoothChip, ring_box);
+            }
+            self.hit(c, "tile.bluetooth.text.hit", Target::BluetoothText, [x + 48.0, y, 122.0, 58.0]);
+        }
 
         // Battery: a reading; the whole tile is not built yet. No battery, no tile.
         let (x, y) = at(0.0, 1.0);

@@ -3,6 +3,7 @@ pub mod audio;
 pub mod backlight;
 pub mod banner;
 pub mod bluetooth;
+pub mod bluez;
 pub mod canvas;
 pub mod card;
 pub mod control;
