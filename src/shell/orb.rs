@@ -527,6 +527,7 @@ impl SpatilState {
             "seconds_of_day": seconds_of_day(),
             "agent": self.agent.report(),
             "banner": self.banner_report(),
+            "notifications": self.notify_report(),
             "crown": self.crown_report(),
             "card": self.card_report(),
         })

@@ -36,6 +36,7 @@ impl SpatilState {
             Panel::Sound => self.source(self.sound.as_ref().is_some_and(|s| !s.sinks.is_empty())),
             Panel::Battery => self.source(self.battery_status.is_some()),
             Panel::Session => self.source(self.logind.gates.is_some()),
+            Panel::Alerts => self.source(self.notify.live()),
             _ => Source::Demo,
         }
     }

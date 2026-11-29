@@ -2,8 +2,8 @@
 
 use crate::renderer::orb::Corner;
 use crate::shell::canvas::{Align, Canvas};
-use crate::shell::card::Target;
-use crate::shell::demo::Alert;
+use crate::shell::card::{Panel, Target};
+use crate::shell::demo::{Alert, Source};
 use crate::shell::panels::{self, HeadEnd};
 use crate::shell::widgets::{self, Style, hex};
 use crate::state::SpatilState;
@@ -17,8 +17,12 @@ enum Section {
     Alert(usize),
     EarlierLabel,
     Earlier,
+    Empty,
     Foot,
 }
+
+/// The empty and absent lines sit at the cards' text edge, where the list they replace would be.
+const LIST_TEXT: f32 = 70.0;
 
 impl SpatilState {
     fn alert_body_lines(&self, alert: &Alert) -> usize {
@@ -26,7 +30,12 @@ impl SpatilState {
             return 0;
         }
         let font = self.config.shell.font.clone();
-        crate::shell::canvas::layout_flow(&[crate::shell::canvas::Run::text(alert.body.clone(), 400, [1.0; 4])], &font, 12.0, 282.0)
+        let runs = if alert.markup.is_empty() {
+            vec![crate::shell::canvas::Run::text(alert.body.clone(), 400, [1.0; 4])]
+        } else {
+            crate::shell::notify::markup_runs(&alert.markup, [1.0; 4])
+        };
+        crate::shell::canvas::layout_flow(&runs, &font, 12.0, 282.0)
             .last()
             .map_or(0, |f| f.line + 1)
     }
@@ -57,12 +66,16 @@ impl SpatilState {
     }
 
     fn alerts_sections(&self) -> Vec<(Section, f32)> {
+        let (alerts, earlier) = (self.alert_cards(), self.earlier_rows());
         let mut s = vec![(Section::Head, 40.0)];
-        for (i, alert) in self.demo.alerts.iter().enumerate() {
+        if self.panel_source(Panel::Alerts) != Source::Demo && alerts.is_empty() && earlier.is_empty() {
+            s.push((Section::Empty, widgets::EMPTY_ROW));
+        }
+        for (i, alert) in alerts.iter().enumerate() {
             s.push((Section::Alert(i), self.alert_height(alert)));
         }
-        if !self.demo.earlier.is_empty() {
-            let n = self.demo.earlier.len() as f32;
+        if !earlier.is_empty() {
+            let n = earlier.len() as f32;
             s.push((Section::EarlierLabel, 17.0));
             s.push((Section::Earlier, 36.0 * n + 2.0 * (n - 1.0)));
         }
@@ -77,24 +90,44 @@ impl SpatilState {
     pub fn draw_alerts(&mut self, c: &mut Canvas, card: [f32; 4], corner: Corner) {
         let x0 = card[0];
         let date = self.control_data().date;
+        let source = self.panel_source(Panel::Alerts);
+        let (alerts, earlier) = (self.alert_cards(), self.earlier_rows());
+        if source == crate::shell::demo::Source::Live {
+            self.notify.drawn = self.notify.model.view(&crate::shell::notify_model::Stamp::now());
+        }
         for (section, top, _) in panels::place(corner, card, &self.alerts_sections(), Section::Foot, GAP) {
             match section {
                 Section::Head => {
-                    let end = if self.demo.alerts.is_empty() { HeadEnd::None } else { HeadEnd::Action("Clear all") };
+                    let clear = match source {
+                        Source::Demo => !alerts.is_empty(),
+                        Source::Live => !alerts.is_empty() || !earlier.is_empty(),
+                        Source::Absent => false,
+                    };
+                    let end = if clear { HeadEnd::Action("Clear all") } else { HeadEnd::None };
                     self.panel_head(c, x0, top, "Alerts", end);
                 }
+                Section::Empty => {
+                    let line = if source == Source::Absent { self.notify.absent_line() } else { "No notifications".to_string() };
+                    widgets::empty_line(c, "empty", x0 + LIST_TEXT, top, &line);
+                }
                 Section::Alert(i) => {
-                    if let Some(alert) = self.demo.alerts.get(i).cloned() {
-                        self.draw_alert(c, i, x0, top, &alert);
+                    if let Some(alert) = alerts.get(i) {
+                        self.draw_alert(c, i, x0, top, alert);
                     }
                 }
                 Section::EarlierLabel => {
                     widgets::section_label(c, "earlier", x0 + 18.0, top + 2.0, x0 + 362.0, "Earlier", true, None);
                 }
                 Section::Earlier => {
-                    for (i, e) in self.demo.earlier.clone().iter().enumerate() {
+                    for (i, e) in earlier.iter().enumerate() {
                         let y = top + 38.0 * i as f32;
-                        c.icon(&format!("earlier.{i}.icon"), e.icon, x0 + 28.0, y + 10.0);
+                        match &e.pixmap {
+                            Some(key) => c.pixmap(&format!("earlier.{i}.icon"), key, [x0 + 28.0, y + 10.0, 16.0, 16.0]),
+                            None if source == Source::Live => {
+                                c.icon_with(&format!("earlier.{i}.icon"), e.icon, x0 + 28.0, y + 10.0, &[("#F2F4F8", "#9AA3AF")])
+                            }
+                            None => c.icon(&format!("earlier.{i}.icon"), e.icon, x0 + 28.0, y + 10.0),
+                        }
                         let when_w = c.measure(&e.when, 11.0, 400, 0.0);
                         let (text, _) = crate::text::fit(&e.text, &c.font, 12.0, 400, 324.0 - 28.0 - 12.0 - when_w);
                         c.text(&format!("earlier.{i}.text"), &text, x0 + 56.0, y + 9.5, 12.0, 400, 0.0, hex("#9AA3AF"));
@@ -122,8 +155,11 @@ impl SpatilState {
         self.card.hits.push(target, rect);
         let (cx, cy) = (x0 + 28.0, top + 12.0);
         c.plate(&format!("alert.{i}.chip"), [cx, cy, 30.0, 30.0], 9.0, hex("#2B3037"));
-        c.icon(&format!("alert.{i}.icon"), alert.icon, cx + 7.0, cy + 7.0);
-        let tx = x0 + 70.0;
+        match &alert.pixmap {
+            Some(key) => c.pixmap(&format!("alert.{i}.icon"), key, [cx + 7.0, cy + 7.0, 16.0, 16.0]),
+            None => c.icon(&format!("alert.{i}.icon"), alert.icon, cx + 7.0, cy + 7.0),
+        }
+        let tx = x0 + LIST_TEXT;
         let app = if alert.stacked.is_empty() { alert.app.clone() } else { format!("{} · {}", alert.app, alert.stacked.len() + 1) };
         c.text(&format!("alert.{i}.app"), &app, tx, cy, 11.0, 400, 0.0, hex("#9AA3AF"));
         let when_w = c.measure(&alert.when, 11.0, 400, 0.0);
@@ -135,7 +171,10 @@ impl SpatilState {
             y += 20.0;
         }
         if !alert.body.is_empty() {
-            if alert.stacked.is_empty() {
+            if !alert.markup.is_empty() && alert.stacked.is_empty() {
+                let runs = crate::shell::notify::markup_runs(&alert.markup, hex("#9AA3AF"));
+                c.flow(&format!("alert.{i}.body"), &runs, tx, y + 2.0, 282.0, 12.0, BODY_LH, Align::Left);
+            } else if alert.stacked.is_empty() {
                 c.paragraph(&format!("alert.{i}.body"), &alert.body, tx, y + 2.0, 282.0, 12.0, 400, BODY_LH, hex("#9AA3AF"), Align::Left);
             } else {
                 c.text(&format!("alert.{i}.body"), &alert.body, tx, y + 2.0, 12.0, 400, 0.0, hex("#9AA3AF"));
@@ -162,6 +201,24 @@ impl SpatilState {
     }
 
     pub fn alerts_activate(&mut self, target: Target) {
+        match self.panel_source(Panel::Alerts) {
+            Source::Live => self.alerts_activate_live(target),
+            Source::Demo => self.alerts_activate_demo(target),
+            Source::Absent => {}
+        }
+    }
+
+    fn alerts_activate_live(&mut self, target: Target) {
+        match target {
+            Target::HeadAction => self.clear_notifications(),
+            Target::AlertAction(i, a) => self.notification_action(i, a),
+            Target::AlertStack(i) => self.notification_expand(i),
+            Target::AlertBody(i) => self.notification_body(i),
+            _ => {}
+        }
+    }
+
+    fn alerts_activate_demo(&mut self, target: Target) {
         match target {
             Target::HeadAction => self.demo.clear_alerts(),
             Target::AlertAction(i, a) => self.demo.alert_action(i, a),

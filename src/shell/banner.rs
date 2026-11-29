@@ -101,6 +101,8 @@ pub struct BannerRuntime {
     plan: Option<(u64, PlanText)>,
     /// The notification on show and how long it has been out.
     pub arrival: Option<(crate::shell::demo::Alert, f32)>,
+    /// How long the arrival holds before it folds: 4s, or 10s for a critical notification.
+    pub arrival_hold_ms: f32,
 }
 
 impl Default for BannerRuntime {
@@ -115,6 +117,7 @@ impl Default for BannerRuntime {
             buttons: Vec::new(),
             plan: None,
             arrival: None,
+            arrival_hold_ms: ALERT_HOLD_MS,
         }
     }
 }
@@ -201,6 +204,7 @@ impl SpatilState {
             self.agent.alerts += 1;
         } else {
             self.banner.arrival = Some((alert, 0.0));
+            self.banner.arrival_hold_ms = ALERT_HOLD_MS;
         }
     }
 
@@ -219,12 +223,17 @@ impl SpatilState {
     }
 
     pub fn tick_banner(&mut self, dt_ms: f32) {
+        self.tick_notifications();
         let kind = self.banner_kind();
-        if let Some((_, ms)) = self.banner.arrival.as_mut() {
+        let card_open = self.card_rect().is_some();
+        if let Some((alert, ms)) = self.banner.arrival.as_mut() {
             *ms += dt_ms;
-            if *ms >= ALERT_HOLD_MS || self.card_rect().is_some() {
+            if *ms >= self.banner.arrival_hold_ms || card_open {
+                // A live notification's dot follows the model (tick_notifications).
+                if alert.id == 0 {
+                    self.agent.alerts += 1;
+                }
                 self.banner.arrival = None;
-                self.agent.alerts += 1;
             }
         }
         let kind = if kind == Some(Kind::Alert) && self.banner.arrival.is_none() { None } else { kind };
@@ -458,7 +467,10 @@ impl SpatilState {
         let mut c = crate::shell::canvas::Canvas::new(&self.config.shell.font, self.hud_log.enabled);
         c.alpha = alpha;
         c.plate("alert.chip", [x, top + 25.0, 30.0, 30.0], 9.0, hex("#2B3037"));
-        c.icon("alert.icon", alert.icon, x + 7.0, top + 32.0);
+        match &alert.pixmap {
+            Some(key) => c.pixmap("alert.icon", key, [x + 7.0, top + 32.0, 16.0, 16.0]),
+            None => c.icon("alert.icon", alert.icon, x + 7.0, top + 32.0),
+        }
         let text_x = x + 42.0;
         let text_w = width - 42.0;
         c.text("alert.title", &alert.title, text_x, top + 22.5, 13.0, 500, 0.0, hex("#F2F4F8"));

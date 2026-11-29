@@ -185,6 +185,8 @@ pub struct SpatilState {
     pub backlight: Option<crate::shell::services::Backlight>,
     pub net: crate::shell::nm::NetState,
     pub net_requests: Option<std::sync::mpsc::Sender<crate::shell::nm::NetRequest>>,
+    /// The notification server's state and the Alerts model (shell/notify.rs).
+    pub notify: crate::shell::notify::NotifyLive,
     pub cursor_hidden: bool,
     pub frame_stats: crate::frame_stats::FrameStats,
     centred: CentredWindows,
@@ -386,6 +388,7 @@ impl SpatilState {
             backlight: crate::shell::services::Backlight::probe(),
             net: Default::default(),
             net_requests: None,
+            notify: Default::default(),
             cursor_hidden: false,
             frame_stats: crate::frame_stats::FrameStats::new(env_flag("SPATIL_FRAME_STATS")),
             centred: CentredWindows::default(),
@@ -401,6 +404,7 @@ impl SpatilState {
             state.bt_requests = init_bluetooth(&state.loop_handle);
             state.sound_requests = crate::shell::audio::init_sound(&state.loop_handle);
             state.net_requests = crate::shell::nm::init_nm(&state.loop_handle);
+            crate::shell::notify::init_notifications(&mut state);
             let loop_handle = state.loop_handle.clone();
             if let Some(backlight) = state.backlight.as_mut() {
                 backlight.start(&loop_handle);
@@ -749,6 +753,7 @@ impl SpatilState {
             self.apply_billboards(new_mode);
         }
 
+        self.notify_config_changed(&config);
         self.config = config;
         tracing::info!("configuration reloaded");
     }

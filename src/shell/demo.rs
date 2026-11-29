@@ -200,8 +200,12 @@ pub struct PrivacyRow {
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct Alert {
+    /// The notification server's id; 0 for demo cards.
+    pub id: u32,
     pub app: String,
     pub icon: &'static str,
+    /// An uploaded app icon drawn in the chip in place of `icon`.
+    pub pixmap: Option<String>,
     pub when: String,
     pub title: String,
     pub body: String,
@@ -211,11 +215,14 @@ pub struct Alert {
     pub stacked: Vec<Alert>,
     /// What the arrival banner shows of the body, when the design writes it out.
     pub preview: Option<String>,
+    /// The body as weight and italic runs, already fitted to two lines; empty draws `body`.
+    pub markup: Vec<crate::shell::notify_model::Span>,
 }
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct EarlierAlert {
     pub icon: &'static str,
+    pub pixmap: Option<String>,
     pub text: String,
     pub when: String,
 }
@@ -369,8 +376,10 @@ impl Demo {
     pub fn design() -> Self {
         let bt = |name: &str, icon, state, detail: &str| BtDevice { name: s(name), icon, state, connected_detail: s(detail) };
         let alert = |app: &str, icon, when: &str, title: &str, body: &str, actions: &[&str], unread| Alert {
+            id: 0,
             app: s(app),
             icon,
+            pixmap: None,
             when: s(when),
             title: s(title),
             body: s(body),
@@ -378,6 +387,7 @@ impl Demo {
             unread,
             stacked: Vec::new(),
             preview: None,
+            markup: Vec::new(),
         };
         let downloads = Alert {
             // Asked: the hidden two are Downloads cards with only the app and the time.
@@ -439,8 +449,8 @@ impl Demo {
                 downloads,
             ],
             earlier: vec![
-                EarlierAlert { icon: "earlier-calendar", text: s("Design review moved to 15:00"), when: s("09:12") },
-                EarlierAlert { icon: "earlier-battery", text: s("Fully charged. You can unplug."), when: s("07:40") },
+                EarlierAlert { icon: "earlier-calendar", pixmap: None, text: s("Design review moved to 15:00"), when: s("09:12") },
+                EarlierAlert { icon: "earlier-battery", pixmap: None, text: s("Fully charged. You can unplug."), when: s("07:40") },
             ],
             arrivals: Vec::new(),
             next_arrival: 0,

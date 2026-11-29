@@ -10,6 +10,8 @@ pub const MAX_LABEL_CHARS: usize = 256;
 const ELLIPSIS: char = '…';
 const LINE_HEIGHT: f32 = 1.25;
 pub const REGULAR: u16 = 400;
+/// OR-ed into a weight to shape italic; CSS weights are multiples of 100, so the low bit is free.
+pub const ITALIC: u16 = 1;
 
 static FONT_SYSTEM: OnceLock<Mutex<FontSystem>> = OnceLock::new();
 
@@ -463,11 +465,15 @@ fn shape_line(fs: &mut FontSystem, text: &str, font: &str, size: f32, weight: u1
 
 fn shape_line_tracked(fs: &mut FontSystem, text: &str, font: &str, size: f32, weight: u16, tracking: f32) -> Buffer {
     let size = size.max(1.0);
-    let weight = resolve_weight(fs, font, weight);
+    let italic = weight & ITALIC != 0;
+    let weight = resolve_weight(fs, font, weight & !ITALIC);
     let mut buffer = Buffer::new(fs, Metrics::new(size, line_height(size)));
     buffer.set_wrap(fs, Wrap::None);
     buffer.set_size(fs, None, Some(size * 4.0));
     let mut attrs = Attrs::new().family(family_of(font)).weight(Weight(weight));
+    if italic {
+        attrs = attrs.style(cosmic_text::Style::Italic);
+    }
     if tracking != 0.0 {
         attrs = attrs.letter_spacing(tracking / size);
     }

@@ -88,6 +88,7 @@ impl SpatilState {
             "familiar_privacy" => self.agent.privacy = cmd.args.first().is_some_and(|v| *v > 0.5),
             "familiar_focus" => self.agent.focus = cmd.args.first().is_some_and(|v| *v > 0.5),
             "familiar_demo_alert" => self.demo_alert(),
+            "familiar_notification" => self.notification_command(cmd.text.as_deref().unwrap_or("")),
             "session_state" => {
                 let event = super::protocol::SpatilEvent::with_data("session_state", self.session_report());
                 self.broadcast_event(&event);
