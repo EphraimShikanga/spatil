@@ -436,6 +436,9 @@ impl SpatilState {
         for surface in self.lock_surfaces() {
             send(&surface);
         }
+        if let Some(surface) = self.client_cursor_surface() {
+            send(&surface);
+        }
     }
 
     pub fn reveal_pending(&mut self) {

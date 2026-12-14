@@ -45,8 +45,15 @@ impl CompositorHandler for SpatilState {
             .compositor_state
     }
 
+    fn destroyed(&mut self, surface: &WlSurface) {
+        self.cursor_surface_destroyed(surface);
+    }
+
     fn commit(&mut self, surface: &WlSurface) {
         self.popups.commit(surface);
+        if self.commit_cursor_surface(surface) {
+            return;
+        }
 
         let lock_target = self.lock_commit_target(surface);
         let mut target_toplevel = None;

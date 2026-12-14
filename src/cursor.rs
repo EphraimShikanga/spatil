@@ -3,8 +3,17 @@
 use std::collections::HashMap;
 use std::sync::{Arc, OnceLock};
 
-use smithay::input::pointer::{CursorIcon, CursorImageStatus};
+use smithay::input::pointer::{CursorIcon, CursorImageStatus, CursorImageSurfaceData};
+use smithay::reexports::wayland_server::Resource;
+use smithay::reexports::wayland_server::backend::ObjectId;
+use smithay::reexports::wayland_server::protocol::wl_buffer::WlBuffer;
+use smithay::reexports::wayland_server::protocol::wl_shm;
+use smithay::reexports::wayland_server::protocol::wl_surface::WlSurface;
 use smithay::utils::IsAlive;
+use smithay::wayland::compositor::{BufferAssignment, SurfaceAttributes, get_role, with_states};
+use smithay::wayland::dmabuf::get_dmabuf;
+use smithay::wayland::seat::CURSOR_IMAGE_ROLE;
+use smithay::wayland::shm::with_buffer_contents;
 use xcursor::parser::Image;
 
 use crate::renderer::cursor::{CursorDraw, CursorSource};
@@ -302,6 +311,16 @@ pub struct CursorRuntime {
     /// False while the pointer is outside the nested window.
     pub inside: bool,
     pub flight: Option<FlightCursor>,
+    /// The last committed cursor surface.
+    pub surface: Option<SurfaceCursor>,
+}
+
+pub struct SurfaceCursor {
+    pub id: ObjectId,
+    pub size: (u32, u32),
+    pub pixels: Option<Arc<Vec<u8>>>,
+    /// Bumped on every commit, so the plane re-uploads.
+    pub serial: u64,
 }
 
 impl CursorRuntime {
@@ -313,6 +332,7 @@ impl CursorRuntime {
             hud_hover: false,
             inside: true,
             flight: None,
+            surface: None,
         }
     }
 }
@@ -407,7 +427,103 @@ impl SpatilState {
     }
 
     fn client_cursor_image(&mut self) -> Option<CursorImage> {
-        None
+        let CursorImageStatus::Surface(surface) = &self.cursor.client else { return None };
+        let cursor = self.cursor.surface.as_ref().filter(|c| c.id == surface.id())?;
+        let hotspot = with_states(surface, |states| {
+            states.data_map.get::<CursorImageSurfaceData>().map(|a| a.lock().unwrap().hotspot)
+        })
+        .unwrap_or_default();
+        Some(CursorImage {
+            source: CursorSource::Surface(cursor.id.clone()),
+            key: format!("surface/{:?}/{}", cursor.id, cursor.serial),
+            size: cursor.size,
+            hotspot: (hotspot.x, hotspot.y),
+            pixels: cursor.pixels.clone().map_or(Pixels::None, Pixels::Shm),
+        })
+    }
+
+    /// The client's cursor surface, if it is showing one, for the frame-callback heartbeat.
+    pub fn client_cursor_surface(&self) -> Option<WlSurface> {
+        match &self.cursor.client {
+            CursorImageStatus::Surface(surface) if surface.alive() => Some(surface.clone()),
+            _ => None,
+        }
+    }
+
+    /// A commit on a surface with the cursor role: imported like any surface, with an SHM copy
+    /// kept for the plane, and `wl_surface.offset` moving the hotspot. False for other surfaces.
+    pub fn commit_cursor_surface(&mut self, surface: &WlSurface) -> bool {
+        if get_role(surface) != Some(CURSOR_IMAGE_ROLE) {
+            return false;
+        }
+        let buffer = with_states(surface, |states| {
+            let mut attrs = states.cached_state.get::<SurfaceAttributes>();
+            let attrs = attrs.current();
+            if let Some(delta) = attrs.buffer_delta.take()
+                && let Some(data) = states.data_map.get::<CursorImageSurfaceData>()
+            {
+                data.lock().unwrap().hotspot -= delta;
+            }
+            match &attrs.buffer {
+                Some(BufferAssignment::NewBuffer(buffer)) => Some(Some(buffer.clone())),
+                Some(BufferAssignment::Removed) => Some(None),
+                None => None,
+            }
+        });
+        let id = surface.id();
+        let serial = self.cursor.surface.as_ref().map_or(0, |c| c.serial + 1);
+        let imported = match buffer {
+            Some(Some(buffer)) => self.import_cursor_buffer(&id, &buffer),
+            Some(None) => None,
+            None => return true,
+        };
+        if imported.is_none() {
+            self.wgpu_state.remove_texture(&id);
+        }
+        self.cursor.surface = imported.map(|(size, pixels)| SurfaceCursor { id, size, pixels, serial });
+        true
+    }
+
+    fn import_cursor_buffer(&mut self, id: &ObjectId, buffer: &WlBuffer) -> Option<((u32, u32), Option<Arc<Vec<u8>>>)> {
+        if get_dmabuf(buffer).is_ok() {
+            if !self.wgpu_state.attach_dmabuf_texture(id.clone(), &buffer.id()) {
+                return None;
+            }
+            let (_, w, h, _, _) = self.wgpu_state.dmabuf_textures.get(&buffer.id())?;
+            return Some(((*w, *h), None));
+        }
+        let read = with_buffer_contents(buffer, |ptr, len, data| {
+            let (w, h, stride, offset) = (data.width as usize, data.height as usize, data.stride as usize, data.offset as usize);
+            let opaque = match data.format {
+                wl_shm::Format::Argb8888 => false,
+                wl_shm::Format::Xrgb8888 => true,
+                _ => return None,
+            };
+            if stride < w * 4 || offset + stride * h > len {
+                return None;
+            }
+            // SAFETY: `ptr` is valid for `len` bytes inside this closure, and the rows read
+            // were just bounds-checked against `len`.
+            let pool = unsafe { std::slice::from_raw_parts(ptr.add(offset), stride * h) };
+            let mut packed = Vec::with_capacity(w * h * 4);
+            for row in pool.chunks_exact(stride) {
+                packed.extend_from_slice(&row[..w * 4]);
+            }
+            if opaque {
+                packed.chunks_exact_mut(4).for_each(|px| px[3] = 0xFF);
+            }
+            Some((w as u32, h as u32, packed))
+        });
+        let (w, h, packed) = read.ok().flatten()?;
+        self.wgpu_state.upload_shm_texture(id.clone(), w, h, w * 4, &packed, true);
+        Some(((w, h), Some(Arc::new(packed))))
+    }
+
+    pub fn cursor_surface_destroyed(&mut self, surface: &WlSurface) {
+        if self.cursor.surface.as_ref().is_some_and(|c| c.id == surface.id()) {
+            self.wgpu_state.remove_texture(&surface.id());
+            self.cursor.surface = None;
+        }
     }
 }
 
