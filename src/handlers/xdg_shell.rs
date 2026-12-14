@@ -8,7 +8,7 @@ use smithay::reexports::wayland_protocols::xdg::shell::server::xdg_toplevel;
 use smithay::reexports::wayland_server::Resource;
 use smithay::reexports::wayland_server::protocol::wl_output::WlOutput;
 use smithay::reexports::wayland_server::protocol::wl_seat::WlSeat;
-use smithay::utils::{Serial, SERIAL_COUNTER};
+use smithay::utils::{Logical, Point, Serial, SERIAL_COUNTER};
 use smithay::wayland::shell::xdg::{
     PopupSurface, PositionerState, ToplevelSurface, XdgShellHandler, XdgShellState,
 };
@@ -142,6 +142,32 @@ impl XdgShellHandler for SpatilState {
                 surface.send_configure();
             }
         }
+    }
+
+    fn move_request(&mut self, surface: ToplevelSurface, _seat: WlSeat, serial: Serial) {
+        if self.session_locked() || self.world_is_modal() {
+            return;
+        }
+        let Some(start) = self.client_grab_start(&surface, serial) else {
+            tracing::debug!(surface = ?surface.wl_surface().id(), "ignoring a move without a matching pointer grab");
+            return;
+        };
+        let Some(entity) = self.entity_for_surface(&surface.wl_surface().id()) else {
+            return;
+        };
+        if self.begin_client_move(entity, self.pointer_location) {
+            self.install_window_grab(start, serial);
+        }
+    }
+
+    fn show_window_menu(
+        &mut self,
+        surface: ToplevelSurface,
+        _seat: WlSeat,
+        _serial: Serial,
+        location: Point<i32, Logical>,
+    ) {
+        tracing::debug!(surface = ?surface.wl_surface().id(), ?location, "show_window_menu: there is no window menu");
     }
 
     fn new_popup(&mut self, surface: PopupSurface, _positioner: PositionerState) {

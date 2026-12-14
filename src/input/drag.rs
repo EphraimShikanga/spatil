@@ -34,6 +34,8 @@ pub enum DragKind {
 pub struct Drag {
     pub kind: DragKind,
     pub entity: Entity,
+    /// Started by the client's `xdg_toplevel.move`, so it lives in a pointer grab.
+    pub client: bool,
     grab_offset: Vector3<f32>,
     plane_normal: Vector3<f32>,
     plane_point: Vector3<f32>,
@@ -109,23 +111,7 @@ impl SpatilState {
             && let Ok(position) = self.world.get::<&Transform>(hit.0).map(|t| t.translation)
         {
             let (target, hit) = hit;
-            let plane_normal = -self.wgpu_state.camera.forward();
-            self.world.remove_one::<Velocity>(target).ok();
-            self.world.remove_one::<Spring>(target).ok();
-            self.drag = Some(Drag {
-                kind: drag_kind,
-                entity: target,
-                grab_offset: position - hit.world_hit,
-                plane_normal,
-                plane_point: position,
-                depth: 0.0,
-                last_position: position,
-                last_cursor: cursor,
-                last_move: Instant::now(),
-                velocity: Vector3::zero(),
-            });
-            self.lift_dragged_window();
-            self.focus_entity(target);
+            self.start_drag(drag_kind, target, position, hit.world_hit, false);
             return true;
         }
 
@@ -134,6 +120,48 @@ impl SpatilState {
             return true;
         }
         false
+    }
+
+    /// The client's `xdg_toplevel.move`: a plane drag grabbed where the cursor ray meets
+    /// the drag plane through the window.
+    pub fn begin_client_move(&mut self, entity: Entity, cursor: Point<f64, Logical>) -> bool {
+        let Ok(position) = self.world.get::<&Transform>(entity).map(|t| t.translation) else {
+            return false;
+        };
+        let plane_normal = -self.wgpu_state.camera.forward();
+        let hit = raycast::cursor_ray(self, cursor)
+            .and_then(|ray| ray.plane_hit(position, plane_normal))
+            .unwrap_or(position);
+        self.start_drag(DragKind::Plane, entity, position, hit, true);
+        true
+    }
+
+    fn start_drag(
+        &mut self,
+        kind: DragKind,
+        target: Entity,
+        position: Vector3<f32>,
+        grabbed_at: Vector3<f32>,
+        client: bool,
+    ) {
+        let plane_normal = -self.wgpu_state.camera.forward();
+        self.world.remove_one::<Velocity>(target).ok();
+        self.world.remove_one::<Spring>(target).ok();
+        self.drag = Some(Drag {
+            kind,
+            entity: target,
+            client,
+            grab_offset: position - grabbed_at,
+            plane_normal,
+            plane_point: position,
+            depth: 0.0,
+            last_position: position,
+            last_cursor: self.pointer_location,
+            last_move: Instant::now(),
+            velocity: Vector3::zero(),
+        });
+        self.lift_dragged_window();
+        self.focus_entity(target);
     }
 
     pub fn update_drag(&mut self, cursor: Point<f64, Logical>) -> bool {
@@ -229,10 +257,11 @@ impl SpatilState {
 
     /// Signed wheel notches: depth during a drag, zoom otherwise.
     pub fn wheel_depth_or_zoom(&mut self, steps: f32) -> bool {
-        if !self.world_modifier_held() || self.world_is_modal() {
+        let invert = if self.config.input.invert_scroll_zoom { -1.0 } else { 1.0 };
+        let client_move = self.drag.as_ref().is_some_and(|drag| drag.client);
+        if !client_move && (!self.world_modifier_held() || self.world_is_modal()) {
             return false;
         }
-        let invert = if self.config.input.invert_scroll_zoom { -1.0 } else { 1.0 };
         if self.drag.is_some() {
             let speed = self.config.input.drag_depth_speed;
             self.push_drag_depth(steps * invert * speed);

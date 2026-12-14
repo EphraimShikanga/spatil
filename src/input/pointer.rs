@@ -55,6 +55,7 @@ impl SpatilState {
         }
         // A live drag owns the pointer; the client sees nothing until release.
         if self.update_drag(self.pointer_location) {
+            self.follow_window_grab();
             return;
         }
         let Some(pointer) = self.seat.get_pointer() else {
@@ -94,6 +95,17 @@ impl SpatilState {
         self.note_input();
         if self.session_locked() {
             self.locked_pointer_button(button_code, button_state);
+            return;
+        }
+        // A client's move/resize grab ends on its own release, which nothing above it may eat.
+        if self.window_grab_active() {
+            if let Some(pointer) = self.seat.get_pointer() {
+                let serial = SERIAL_COUNTER.next_serial();
+                let time = self.input_time();
+                let event = ButtonEvent { serial, time, button: button_code, state: button_state };
+                pointer.button(self, &event);
+                pointer.frame(self);
+            }
             return;
         }
         if self.menu_is_open() {
