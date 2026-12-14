@@ -1,4 +1,5 @@
-use smithay::delegate_seat;
+use smithay::wayland::tablet_manager::TabletSeatHandler;
+use smithay::{delegate_cursor_shape, delegate_seat};
 use smithay::input::pointer::CursorImageStatus;
 use smithay::input::{Seat, SeatHandler, SeatState};
 use smithay::reexports::wayland_protocols::xdg::shell::server::xdg_toplevel;
@@ -46,3 +47,8 @@ impl SeatHandler for SpatilState {
 }
 
 delegate_seat!(SpatilState);
+
+// cursor_shape's dispatch requires it; there are no tablets yet.
+impl TabletSeatHandler for SpatilState {}
+
+delegate_cursor_shape!(SpatilState);

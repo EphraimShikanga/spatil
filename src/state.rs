@@ -119,6 +119,7 @@ pub struct SpatilState {
     pub layer_shell_state: WlrLayerShellState,
     pub data_device_state: DataDeviceState,
     pub xdg_activation_state: XdgActivationState,
+    pub cursor_shape_state: smithay::wayland::cursor_shape::CursorShapeManagerState,
     pub session_lock_state: smithay::wayland::session_lock::SessionLockManagerState,
     pub session_lock: lock::SessionLock,
     pub night_light: crate::shell::night_light::NightLight,
@@ -229,6 +230,7 @@ impl SpatilState {
         seat.add_pointer();
         let output_manager_state = OutputManagerState::new_with_xdg_output::<Self>(&display_handle);
         let xdg_activation_state = XdgActivationState::new::<Self>(&display_handle);
+        let cursor_shape_state = smithay::wayland::cursor_shape::CursorShapeManagerState::new::<Self>(&display_handle);
         let session_lock_state =
             smithay::wayland::session_lock::SessionLockManagerState::new::<Self, _>(&display_handle, |_| true);
 
@@ -314,6 +316,7 @@ impl SpatilState {
             layer_shell_state,
             data_device_state,
             xdg_activation_state,
+            cursor_shape_state,
             session_lock_state,
             session_lock: Default::default(),
             night_light: crate::shell::night_light::NightLight::new(
