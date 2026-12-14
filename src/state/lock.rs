@@ -216,7 +216,7 @@ impl SpatilState {
     }
 
     /// smithay calls `unlock()` for ANY lock's unlock_and_destroy, even a refused one (after
-    /// posting InvalidUnlock); the owner is known only once the request is done (dev/ARCHITECTURE.md).
+    /// posting InvalidUnlock); the owner is known only once the request is done.
     pub(crate) fn request_unlock(&mut self) {
         self.session_lock.unlock_pending = true;
         let held_before = self.session_lock.lock.as_ref().is_some_and(|l| l.is_alive());

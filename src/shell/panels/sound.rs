@@ -163,7 +163,7 @@ impl SpatilState {
         c.text("spatial.detail", "Sound comes from where each window is", x0 + 28.0, top + 30.0, 11.5, 400, 0.0, hex("#9AA3AF"));
         let on = self.demo.spatial;
         self.switch_at(c, "spatial.switch", "spatial", [x0 + 316.0, top + 18.5, 36.0, 20.0], on, Target::SpatialSwitch);
-        // Off fades the diagram to 40% (PROMPT-ui-complete "Defined here").
+        // Off fades the diagram to 40%.
         let fade = 0.4 + 0.6 * self.card.switches.value("spatial-fade", on);
         let saved = c.alpha;
         c.alpha *= fade;

@@ -34,7 +34,7 @@ impl SpatilState {
         self.crown_hover(self.pointer_location);
         self.set_orb_hover(on_orb);
         self.card_hover(self.pointer_location);
-        // No hover tooltips on card items (PROMPT-stage2).
+        // No hover tooltips on card items.
         let in_card = self.card_contains(self.pointer_location);
         self.set_hovered_module(hovered_module.filter(|id| matches!(id, ModuleId::Tray(_)) && !in_card));
         // NDC cursor for the Aether parallax camera (y up), in output pixel space.

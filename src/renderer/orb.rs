@@ -57,7 +57,7 @@ pub struct OrbParams {
     pub palette: OrbPalette,
 }
 
-/// The design's fixed colours (`dev/familiar-design/HANDOFF.md` tokens), in linear light.
+/// The design's fixed colours, in linear light.
 pub struct OrbPalette {
     pub ink: [f32; 4],
     pub hand_ink: [f32; 4],

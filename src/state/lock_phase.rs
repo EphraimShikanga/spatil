@@ -86,7 +86,7 @@ pub fn on_unlock(phase: LockPhase, source: UnlockSource) -> LockPhase {
 }
 
 /// Who an `unlock()` came from, judged from every lock object's liveness before the request and
-/// once the dispatch batch is done (dev/ARCHITECTURE.md, "Session lock"). The owner's
+/// once the dispatch batch is done. The owner's
 /// unlock_and_destroy is the only case where the held lock died and no other lock did; anything
 /// else, including the locker crashing in the same batch, keeps the session locked.
 pub fn unlock_source(held_before: bool, held_after: bool, another_died: bool) -> UnlockSource {

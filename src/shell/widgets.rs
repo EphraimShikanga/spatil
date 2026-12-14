@@ -33,7 +33,7 @@ pub fn over(top: &str, alpha: f32, backdrop: &str) -> [f32; 4] {
     mix(hex(backdrop), hex(top), alpha)
 }
 
-/// PROMPT-stage2 "Defined here": hover colours (pressed is the base colour).
+/// Hover colours (pressed is the base colour).
 pub fn hovered(base: &str) -> &'static str {
     match base.to_ascii_uppercase().as_str() {
         "TRANSPARENT" => "#1D2128",
@@ -113,7 +113,7 @@ pub fn switch(c: &mut Canvas, id: &str, rect: Rect, on: f32) {
     c.plate(&format!("{id}.knob"), [x, rect[1] + 2.0, 16.0, 16.0], 8.0, knob);
 }
 
-// ---- Disabled (PROMPT-backends "Defined here"): text-3, no hover, no click ----
+// ---- Disabled: text-3, no hover, no click ----
 
 pub const TEXT_3: &str = "#5F6672";
 

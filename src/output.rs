@@ -110,7 +110,7 @@ pub struct ModeCandidate {
     pub preferred: bool,
 }
 
-/// Which of the connector's modes a request picks (`dev/a1-output-mode.md`). The requested
+/// Which of the connector's modes a request picks. The requested
 /// refresh is in mHz and matches to the nearest whole Hz, as people write it.
 pub fn select_mode(modes: &[ModeCandidate], request: Option<(u16, u16, Option<u32>)>) -> Option<usize> {
     if modes.is_empty() {

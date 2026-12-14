@@ -374,7 +374,7 @@ impl SpatilState {
         }
     }
 
-    /// What each Overview target does (PROMPT-stage2, "Defined here").
+    /// What each Overview target does.
     pub fn card_activate(&mut self, target: Target) {
         match target {
             Target::Destination(dest) => self.card_push(match dest {

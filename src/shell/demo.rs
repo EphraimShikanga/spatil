@@ -1,4 +1,4 @@
-//! All demo data, copied from `dev/familiar-design/source/*.dc.html`, and its transitions.
+//! All demo data, copied from the design, and its transitions.
 
 use crate::shell::control::{Battery, ControlData, TrayEntry, WifiNetwork};
 
@@ -99,7 +99,7 @@ impl PowerMode {
         }
     }
 
-    /// PROMPT-ui-complete "Defined here"; Balanced is the design's own line.
+    /// Balanced is the design's own line.
     pub fn line(self) -> &'static str {
         match self {
             Self::Saver => "Longest battery, slower when busy.",
@@ -604,7 +604,7 @@ impl Demo {
         }
     }
 
-    // ---- Transitions (PROMPT-ui-complete "Defined here") ----
+    // ---- Transitions ----
 
     /// Disconnect → Paired, Connect → Connected, Pair → Paired. Order within a group is kept.
     pub fn bluetooth_action(&mut self, index: usize) {

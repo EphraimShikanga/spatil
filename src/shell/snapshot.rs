@@ -403,7 +403,7 @@ fn gestures(
     println!("Undo ends the answer: {}", state.agent.phase() == AgentPhase::Done);
 }
 
-/// The design viewport (`dev/familiar-design/screens/*.spec.json`).
+/// The design viewport.
 pub const DESIGN_W: u32 = 440;
 pub const DESIGN_H: u32 = 820;
 
