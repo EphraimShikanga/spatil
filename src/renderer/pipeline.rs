@@ -77,7 +77,8 @@ pub struct QuadUniform {
     pub tint: [f32; 4],
     pub border_color: [f32; 4],
     pub surface_alpha: f32,
-    pub _pad: [f32; 3],
+    pub _pad: f32,
+    pub uv_offset: [f32; 2],
 }
 
 #[repr(C)]

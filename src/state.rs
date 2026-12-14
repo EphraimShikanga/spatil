@@ -122,6 +122,8 @@ pub struct SpatilState {
     pub data_device_state: DataDeviceState,
     pub xdg_activation_state: XdgActivationState,
     pub xdg_decoration_state: smithay::wayland::shell::xdg::decoration::XdgDecorationState,
+    pub viewporter_state: smithay::wayland::viewporter::ViewporterState,
+    pub single_pixel_buffer_state: smithay::wayland::single_pixel_buffer::SinglePixelBufferState,
     pub cursor_shape_state: smithay::wayland::cursor_shape::CursorShapeManagerState,
     pub session_lock_state: smithay::wayland::session_lock::SessionLockManagerState,
     pub session_lock: lock::SessionLock,
@@ -236,6 +238,9 @@ impl SpatilState {
         let xdg_activation_state = XdgActivationState::new::<Self>(&display_handle);
         let xdg_decoration_state =
             smithay::wayland::shell::xdg::decoration::XdgDecorationState::new::<Self>(&display_handle);
+        let viewporter_state = smithay::wayland::viewporter::ViewporterState::new::<Self>(&display_handle);
+        let single_pixel_buffer_state =
+            smithay::wayland::single_pixel_buffer::SinglePixelBufferState::new::<Self>(&display_handle);
         let cursor_shape_state = smithay::wayland::cursor_shape::CursorShapeManagerState::new::<Self>(&display_handle);
         let session_lock_state =
             smithay::wayland::session_lock::SessionLockManagerState::new::<Self, _>(&display_handle, |_| true);
@@ -323,6 +328,8 @@ impl SpatilState {
             data_device_state,
             xdg_activation_state,
             xdg_decoration_state,
+            viewporter_state,
+            single_pixel_buffer_state,
             cursor_shape_state,
             session_lock_state,
             session_lock: Default::default(),

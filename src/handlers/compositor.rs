@@ -7,9 +7,14 @@ use smithay::wayland::compositor::{
     BufferAssignment, CompositorClientState, CompositorHandler, CompositorState, SurfaceAttributes,
     TraversalAction, with_states, with_surface_tree_downward,
 };
+use smithay::backend::allocator::Buffer;
+use smithay::reexports::wayland_server::backend::ObjectId;
+use smithay::utils::{Logical, Rectangle, Size};
 use smithay::wayland::dmabuf::get_dmabuf;
+use smithay::wayland::single_pixel_buffer::get_single_pixel_buffer;
+use smithay::wayland::viewporter::{ViewportCachedState, ensure_viewport_valid};
 use smithay::wayland::shm::{self, ShmHandler, ShmState};
-use smithay::{delegate_compositor, delegate_shm};
+use smithay::{delegate_compositor, delegate_shm, delegate_single_pixel_buffer, delegate_viewporter};
 
 use crate::state::SpatilState;
 use crate::state::client::ClientState;
@@ -138,6 +143,28 @@ impl CompositorHandler for SpatilState {
         let Some(buffer) = buffer else {
             return;
         };
+        let Some(buffer_size) = buffer_size(&buffer) else {
+            return;
+        };
+        let viewport = with_states(surface, |states| {
+            ensure_viewport_valid(states, (buffer_size.0 as i32, buffer_size.1 as i32).into())
+                .then(|| *states.cached_state.get::<ViewportCachedState>().current())
+        });
+        let Some(viewport) = viewport else {
+            return;
+        };
+        let (crop, size) = surface_view(viewport.src, viewport.dst, buffer_size);
+        let subsurface = popup_root.is_none() && layer_target.is_none() && !is_toplevel;
+
+        if let Ok(pixel) = get_single_pixel_buffer(&buffer) {
+            if subsurface {
+                return;
+            }
+            let [r, g, b, a] = pixel.rgba8888();
+            self.wgpu_state.upload_shm_texture(target_surface_id.clone(), 1, 1, 4, &[b, g, r, a], pixel.has_alpha());
+            self.apply_surface_view(&target_surface_id, crop, size);
+            return;
+        }
 
         // Hardware path: dmabuf-backed buffers were already imported
         // (zero-copy) at buffer-creation time in `dmabuf_imported`; a commit
@@ -149,17 +176,7 @@ impl CompositorHandler for SpatilState {
             {
                 tracing::warn!(surface_id = ?surface.id(), buffer_id = ?buffer.id(), "commit with a dmabuf buffer that was never imported");
             } else {
-                // Scale the window's quad to the imported buffer's dimensions.
-                let dims = self
-                    .wgpu_state
-                    .dmabuf_textures
-                    .get(&buffer.id())
-                    .map(|(_, w, h, _, _)| (*w, *h));
-                if let Some((w, h)) = dims {
-                    self.set_window_size(&target_surface_id, w, h);
-                    self.anchor_resized_window(&target_surface_id);
-                    self.centre_maximized_window(&target_surface_id);
-                }
+                self.apply_surface_view(&target_surface_id, crop, size);
                 self.frame_stats.record_dmabuf_commit();
                 tracing::trace!(surface_id = ?surface.id(), buffer_id = ?buffer.id(), "attached imported dmabuf texture to toplevel surface");
             }
@@ -204,11 +221,7 @@ impl CompositorHandler for SpatilState {
                 // HACK: Ignore tiny subsurface commits (like Kitty's CSD window decorations)
                 // so they don't overwrite the main terminal texture in our single-quad
                 // renderer.
-                if popup_root.is_none()
-                    && layer_target.is_none()
-                    && !is_toplevel
-                    && (width < 100 || height < 100)
-                {
+                if subsurface && (width < 100 || height < 100) {
                     tracing::info!(surface_id = ?surface.id(), width, height, "ignoring tiny subsurface SHM texture to prevent overwriting the main quad");
                 } else {
                     tracing::info!(surface_id = ?surface.id(), width, height, stride, "uploading SHM texture for toplevel surface");
@@ -221,9 +234,7 @@ impl CompositorHandler for SpatilState {
                         has_alpha,
                     );
                     self.frame_stats.record_shm_upload(upload_started.elapsed());
-                    self.set_window_size(&target_surface_id, width, height);
-                    self.anchor_resized_window(&target_surface_id);
-                    self.centre_maximized_window(&target_surface_id);
+                    self.apply_surface_view(&target_surface_id, crop, size);
                 }
             }
             Ok(None) => {
@@ -234,6 +245,50 @@ impl CompositorHandler for SpatilState {
             }
         }
     }
+}
+
+impl SpatilState {
+    /// The surface's crop and its size on screen, then everything that follows a new size.
+    fn apply_surface_view(&mut self, id: &ObjectId, crop: [f32; 4], size: (u32, u32)) {
+        self.wgpu_state.set_quad_crop(id, crop);
+        self.set_window_size(id, size.0, size.1);
+        self.anchor_resized_window(id);
+        self.centre_maximized_window(id);
+    }
+}
+
+fn buffer_size(buffer: &WlBuffer) -> Option<(u32, u32)> {
+    if get_single_pixel_buffer(buffer).is_ok() {
+        return Some((1, 1));
+    }
+    if let Ok(dmabuf) = get_dmabuf(buffer) {
+        return Some((dmabuf.width(), dmabuf.height()));
+    }
+    shm::with_buffer_contents(buffer, |_, _, data| (data.width as u32, data.height as u32)).ok()
+}
+
+/// A viewport's source crop as a fraction of the buffer, and the surface's size: the
+/// destination, else the source's size, else the buffer's.
+pub fn surface_view(
+    src: Option<Rectangle<f64, Logical>>,
+    dst: Option<Size<i32, Logical>>,
+    buffer: (u32, u32),
+) -> ([f32; 4], (u32, u32)) {
+    let (bw, bh) = (buffer.0.max(1) as f64, buffer.1.max(1) as f64);
+    let crop = src.map_or([0.0, 0.0, 1.0, 1.0], |src| {
+        [
+            (src.loc.x / bw) as f32,
+            (src.loc.y / bh) as f32,
+            (src.size.w / bw) as f32,
+            (src.size.h / bh) as f32,
+        ]
+    });
+    let size = match (dst, src) {
+        (Some(dst), _) => (dst.w.max(1) as u32, dst.h.max(1) as u32),
+        (None, Some(src)) => ((src.size.w.round() as u32).max(1), (src.size.h.round() as u32).max(1)),
+        (None, None) => buffer,
+    };
+    (crop, size)
 }
 
 impl BufferHandler for SpatilState {
@@ -258,3 +313,36 @@ delegate_shm!(SpatilState);
 use smithay::wayland::output::OutputHandler;
 impl OutputHandler for SpatilState {}
 smithay::delegate_output!(SpatilState);
+
+delegate_viewporter!(SpatilState);
+delegate_single_pixel_buffer!(SpatilState);
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn no_viewport_is_the_whole_buffer_at_its_size() {
+        assert_eq!(surface_view(None, None, (640, 480)), ([0.0, 0.0, 1.0, 1.0], (640, 480)));
+    }
+
+    #[test]
+    fn a_source_crops_and_a_destination_sizes() {
+        let src = Rectangle::new((50.0, 25.0).into(), (100.0, 50.0).into());
+        let (crop, size) = surface_view(Some(src), Some((400, 300).into()), (200, 100));
+        assert_eq!(crop, [0.25, 0.25, 0.5, 0.5]);
+        assert_eq!(size, (400, 300));
+        // Without a destination, the cropped region keeps its own size.
+        assert_eq!(surface_view(Some(src), None, (200, 100)).1, (100, 50));
+        // A single pixel stretched to a destination.
+        assert_eq!(surface_view(None, Some((1920, 1080).into()), (1, 1)), ([0.0, 0.0, 1.0, 1.0], (1920, 1080)));
+    }
+
+    #[test]
+    fn the_crop_sits_inside_a_padded_texture() {
+        // A dmabuf padded to 1024 for 800 used pixels scales its UVs by 0.78125.
+        let (offset, scale) = crate::renderer::texture::crop_uv([0.25, 0.0, 0.5, 1.0], [0.78125, 1.0]);
+        assert_eq!(offset, [0.1953125, 0.0]);
+        assert_eq!(scale, [0.390625, 1.0]);
+    }
+}

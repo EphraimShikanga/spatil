@@ -86,11 +86,15 @@ pub fn raycast_entity(state: &SpatilState, cursor_pos: Point<f64, Logical>) -> O
             continue;
         }
 
-        // Local [-0.5, 0.5] -> UV -> surface-local pixels, v flips; output scale 1.
+        // Local [-0.5, 0.5] -> UV -> surface-local coordinates, v flips. The surface's size,
+        // not its texture's: a viewport may scale one to the other.
         let u = (hit.x + 0.5) as f64;
         let v = (0.5 - hit.y) as f64;
-        let local_point =
-            Point::<f64, Logical>::from((u * quad.width as f64, v * quad.height as f64));
+        let (w, h) = match surface.size {
+            (0, _) | (_, 0) => (quad.width, quad.height),
+            size => size,
+        };
+        let local_point = Point::<f64, Logical>::from((u * w as f64, v * h as f64));
 
         best = Some((
             distance,

@@ -14,6 +14,8 @@ pub struct TexturedQuad {
     pub height: u32,
     pub uv_scale: [f32; 2],
     pub has_alpha: bool,
+    /// The viewport's source rectangle as a fraction of the texture: x, y, w, h.
+    pub crop: [f32; 4],
 }
 
 impl TexturedQuad {
@@ -140,7 +142,8 @@ impl TexturedQuad {
                 tint: [0.0; 4],
                 border_color: [0.0; 4],
                 surface_alpha: if has_alpha { 1.0 } else { 0.0 },
-                _pad: [0.0; 3],
+                _pad: 0.0,
+                uv_offset: [0.0; 2],
             }]),
             usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
         });
@@ -182,6 +185,16 @@ impl TexturedQuad {
             height,
             uv_scale,
             has_alpha,
+            crop: [0.0, 0.0, 1.0, 1.0],
         }
     }
+
+    /// The shader's `(uv_offset, uv_scale)`: the crop inside the texture's used region.
+    pub fn uv(&self) -> ([f32; 2], [f32; 2]) {
+        crop_uv(self.crop, self.uv_scale)
+    }
+}
+
+pub fn crop_uv(crop: [f32; 4], base: [f32; 2]) -> ([f32; 2], [f32; 2]) {
+    ([crop[0] * base[0], crop[1] * base[1]], [crop[2] * base[0], crop[3] * base[1]])
 }

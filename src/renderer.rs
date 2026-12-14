@@ -658,13 +658,14 @@ impl WgpuState {
             bytemuck::cast_slice(&[QuadUniform {
                 mvp: mvp.into(),
                 model: mvp.into(),
-                uv_scale: quad.uv_scale,
+                uv_scale: quad.uv().1,
                 alpha: draw.alpha,
                 border_width: 0.0,
                 tint: [0.0; 4],
                 border_color: [0.0; 4],
                 surface_alpha: if quad.has_alpha { 1.0 } else { 0.0 },
-                _pad: [0.0; 3],
+                _pad: 0.0,
+                uv_offset: quad.uv().0,
             }]),
         );
         true
@@ -689,6 +690,12 @@ impl WgpuState {
             existing.1 = quad;
         } else {
             self.quads.push((id, quad));
+        }
+    }
+
+    pub fn set_quad_crop(&mut self, id: &ObjectId, crop: [f32; 4]) {
+        if let Some((_, quad)) = self.quads.iter_mut().find(|(qid, _)| qid == id) {
+            quad.crop = crop;
         }
     }
 
@@ -863,7 +870,7 @@ impl WgpuState {
                     bytemuck::cast_slice(&[QuadUniform {
                         mvp: (view_proj * model).into(),
                         model: model.into(),
-                        uv_scale: quad.uv_scale,
+                        uv_scale: quad.uv().1,
                         alpha: alpha * transform.opacity,
                         border_width: if focused {
                             self.interaction.focus_border_width
@@ -873,7 +880,8 @@ impl WgpuState {
                         tint: window_tint,
                         border_color: self.interaction.focus_border_color,
                         surface_alpha: if quad.has_alpha { 1.0 } else { 0.0 },
-                        _pad: [0.0; 3],
+                        _pad: 0.0,
+                        uv_offset: quad.uv().0,
                     }]),
                 );
                 let key = match popup {
@@ -910,13 +918,14 @@ impl WgpuState {
                 bytemuck::cast_slice(&[QuadUniform {
                     mvp: mvp.into(),
                     model: mvp.into(),
-                    uv_scale: quad.uv_scale,
+                    uv_scale: quad.uv().1,
                     alpha: 1.0,
                     border_width: 0.0,
                     tint: [0.0; 4],
                     border_color: [0.0; 4],
                     surface_alpha: if quad.has_alpha { 1.0 } else { 0.0 },
-                    _pad: [0.0; 3],
+                    _pad: 0.0,
+                    uv_offset: quad.uv().0,
                 }]),
             );
             hud_list.push(idx);
@@ -945,13 +954,14 @@ impl WgpuState {
                 bytemuck::cast_slice(&[QuadUniform {
                     mvp: mvp.into(),
                     model: mvp.into(),
-                    uv_scale: quad.uv_scale,
+                    uv_scale: quad.uv().1,
                     alpha: entry.alpha,
                     border_width: 0.0,
                     tint: [0.0; 4],
                     border_color: [0.0; 4],
                     surface_alpha: 1.0,
-                    _pad: [0.0; 3],
+                    _pad: 0.0,
+                    uv_offset: quad.uv().0,
                 }]),
             );
             tray_list.push((quad, entry.alpha, index));
@@ -1312,13 +1322,14 @@ impl WgpuState {
                 bytemuck::cast_slice(&[QuadUniform {
                     mvp: mvp.into(),
                     model: mvp.into(),
-                    uv_scale: quad.uv_scale,
+                    uv_scale: quad.uv().1,
                     alpha: 1.0,
                     border_width: 0.0,
                     tint: [0.0; 4],
                     border_color: [0.0; 4],
                     surface_alpha: if quad.has_alpha { 1.0 } else { 0.0 },
-                    _pad: [0.0; 3],
+                    _pad: 0.0,
+                    uv_offset: quad.uv().0,
                 }]),
             );
         }

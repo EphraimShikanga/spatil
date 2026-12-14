@@ -7,6 +7,8 @@ struct QuadUniform {
     tint: vec4<f32>,
     border_color: vec4<f32>,
     surface_alpha: f32,
+    _pad: f32,
+    uv_offset: vec2<f32>,
 };
 
 const ALPHA_CUTOFF: f32 = 0.004;
@@ -34,7 +36,7 @@ struct VertexOutput {
 @vertex
 fn vs_main(model: VertexInput) -> VertexOutput {
     var out: VertexOutput;
-    out.uv = model.uv * quad.uv_scale;
+    out.uv = quad.uv_offset + model.uv * quad.uv_scale;
     out.quad_uv = model.uv;
     out.clip_position = quad.mvp * vec4<f32>(model.position, 1.0);
     return out;
