@@ -289,6 +289,7 @@ fn try_run(config: SpatilConfig) -> Result<(), String> {
                         DrmEventTime::Monotonic(d) => Some(d),
                         DrmEventTime::Realtime(_) => None,
                     });
+                    state.frame_presented(ts, meta.as_ref().map_or(0, |m| m.sequence));
                     let dt_ms = state.vblank_dt_ms(ts);
                     if state.drm.as_mut().is_some_and(|drm| std::mem::take(&mut drm.locked_flip)) {
                         state.lock_frame_presented();
@@ -359,6 +360,7 @@ impl SpatilState {
         };
 
         self.wgpu_state.render(&mut self.world, &view);
+        let feedback = self.take_frame_feedback();
         let rendered = Instant::now();
 
         // Block until the GPU write completes before scanning out. A KMS in-fence
@@ -377,6 +379,7 @@ impl SpatilState {
                 "GPU wait failed ({err:?}) after {GPU_WAIT_TIMEOUT:?}; skipping flip \
                  (loop stays responsive -- Super+Shift+q or a VT switch still work)"
             );
+            self.frame_dropped(feedback);
             return;
         }
 
@@ -400,7 +403,7 @@ impl SpatilState {
         } else {
             drm.surface.commit([plane], true)
         };
-        match result {
+        let flipped = match result {
             Ok(()) => {
                 if !drm.first_flip_done {
                     tracing::info!("initial modeset committed; display should be live");
@@ -408,8 +411,16 @@ impl SpatilState {
                 drm.front = idx;
                 drm.first_flip_done = true;
                 drm.locked_flip = self.wgpu_state.last_frame.locked;
+                true
             }
-            Err(err) => tracing::error!("DRM {} failed: {err}", if drm.first_flip_done { "page-flip" } else { "commit" }),
+            Err(err) => {
+                tracing::error!("DRM {} failed: {err}", if drm.first_flip_done { "page-flip" } else { "commit" });
+                false
+            }
+        };
+        match flipped {
+            true => self.presentation_in_flight.extend(feedback),
+            false => self.frame_dropped(feedback),
         }
         self.frame_stats.record_frame(FrameSample {
             tick: ticked - started,

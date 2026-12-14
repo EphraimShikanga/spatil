@@ -144,6 +144,7 @@ impl ApplicationHandler for SpatilApp {
                         .texture
                         .create_view(&wgpu::TextureViewDescriptor::default());
                     state.wgpu_state.render(&mut state.world, &view);
+                    let feedback = state.take_frame_feedback();
                     // Measured before present: it blocks on the host compositor's vsync.
                     state.frame_stats.record_frame(FrameSample {
                         tick: ticked - started,
@@ -152,6 +153,7 @@ impl ApplicationHandler for SpatilApp {
                         total: started.elapsed(),
                     });
                     state.wgpu_state.queue.present(surface_texture);
+                    state.frame_submitted(feedback);
                     state.lock_frame_presented();
                     state.send_frame_callbacks();
 

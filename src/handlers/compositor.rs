@@ -316,6 +316,7 @@ smithay::delegate_output!(SpatilState);
 
 delegate_viewporter!(SpatilState);
 delegate_single_pixel_buffer!(SpatilState);
+smithay::delegate_presentation!(SpatilState);
 
 #[cfg(test)]
 mod tests {
