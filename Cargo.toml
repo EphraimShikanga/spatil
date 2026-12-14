@@ -5,6 +5,8 @@ edition = "2024"
 license = "MIT OR Apache-2.0"
 authors = ["Ephraim Shikanga <ephraimshikanga@gmail.com>"]
 description = "3D spatial Wayland compositor"
+# Two binaries (spatil, spatil-settings); a bare `cargo run` starts the compositor.
+default-run = "spatil"
 repository = "https://github.com/EphraimShikanga/spatil"
 
 [dependencies]
