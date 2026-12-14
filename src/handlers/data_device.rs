@@ -1,8 +1,9 @@
-use smithay::delegate_data_device;
+use smithay::{delegate_data_device, delegate_primary_selection};
 use smithay::wayland::selection::SelectionHandler;
 use smithay::wayland::selection::data_device::{
     ClientDndGrabHandler, DataDeviceHandler, DataDeviceState, ServerDndGrabHandler,
 };
+use smithay::wayland::selection::primary_selection::{PrimarySelectionHandler, PrimarySelectionState};
 
 use crate::state::SpatilState;
 
@@ -20,4 +21,11 @@ impl DataDeviceHandler for SpatilState {
     }
 }
 
+impl PrimarySelectionHandler for SpatilState {
+    fn primary_selection_state(&self) -> &PrimarySelectionState {
+        &self.primary_selection_state
+    }
+}
+
 delegate_data_device!(SpatilState);
+delegate_primary_selection!(SpatilState);

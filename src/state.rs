@@ -126,6 +126,7 @@ pub struct SpatilState {
     pub viewporter_state: smithay::wayland::viewporter::ViewporterState,
     pub single_pixel_buffer_state: smithay::wayland::single_pixel_buffer::SinglePixelBufferState,
     pub presentation_state: smithay::wayland::presentation::PresentationState,
+    pub primary_selection_state: smithay::wayland::selection::primary_selection::PrimarySelectionState,
     /// Feedback for the frame flipped but not yet on screen (DRM).
     pub presentation_in_flight: Vec<smithay::wayland::presentation::PresentationFeedbackCallback>,
     pub cursor_shape_state: smithay::wayland::cursor_shape::CursorShapeManagerState,
@@ -245,6 +246,8 @@ impl SpatilState {
         let viewporter_state = smithay::wayland::viewporter::ViewporterState::new::<Self>(&display_handle);
         let single_pixel_buffer_state =
             smithay::wayland::single_pixel_buffer::SinglePixelBufferState::new::<Self>(&display_handle);
+        let primary_selection_state =
+            smithay::wayland::selection::primary_selection::PrimarySelectionState::new::<Self>(&display_handle);
         let presentation_state = smithay::wayland::presentation::PresentationState::new::<Self>(
             &display_handle,
             libc::CLOCK_MONOTONIC as u32,
@@ -339,6 +342,7 @@ impl SpatilState {
             viewporter_state,
             single_pixel_buffer_state,
             presentation_state,
+            primary_selection_state,
             presentation_in_flight: Vec::new(),
             cursor_shape_state,
             session_lock_state,

@@ -7,6 +7,7 @@ use smithay::reexports::wayland_server::Resource;
 use smithay::reexports::wayland_server::protocol::wl_surface::WlSurface;
 
 use smithay::wayland::selection::data_device::set_data_device_focus;
+use smithay::wayland::selection::primary_selection::set_primary_focus;
 
 use crate::state::SpatilState;
 
@@ -30,7 +31,8 @@ impl SeatHandler for SpatilState {
         let client = focused.as_ref().and_then(|surface| {
             self.display_handle.get_client(surface.id()).ok()
         });
-        set_data_device_focus(&self.display_handle.clone(), seat, client);
+        set_data_device_focus(&self.display_handle.clone(), seat, client.clone());
+        set_primary_focus(&self.display_handle.clone(), seat, client);
 
         for toplevel in &self.toplevels {
             let is_focused = focused.as_ref() == Some(toplevel.wl_surface());
