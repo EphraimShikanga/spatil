@@ -69,6 +69,7 @@ pub enum Action {
     Present,
     Dismiss,
     Fullscreen,
+    Minimize,
     Zoom(Adjust),
     ResetView,
     Orbit(Direction),
@@ -134,6 +135,7 @@ impl Action {
             "present" => Some(Action::Present),
             "dismiss" => Some(Action::Dismiss),
             "fullscreen" => Some(Action::Fullscreen),
+            "minimize" => Some(Action::Minimize),
             "reset_view" => Some(Action::ResetView),
             "familiar" => Some(Action::Familiar),
             "lock" => Some(Action::Lock),
@@ -276,6 +278,7 @@ mod tests {
             Some(Action::Exec("alacritty -e vim".to_string()))
         );
         assert_eq!(Action::parse("close_window"), Some(Action::CloseWindow));
+        assert_eq!(Action::parse("minimize"), Some(Action::Minimize));
         assert_eq!(Action::parse("quit"), Some(Action::Quit));
         assert_eq!(Action::parse("change_vt 2"), Some(Action::ChangeVt(2)));
         assert_eq!(Action::parse("change_vt x"), None);

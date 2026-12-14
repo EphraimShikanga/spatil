@@ -142,6 +142,11 @@ impl SpatilState {
                 self.dismiss_modal();
             }
             Action::Fullscreen => self.toggle_fullscreen(),
+            Action::Minimize => {
+                if let Some(entity) = self.focused_entity() {
+                    self.minimize_window(entity);
+                }
+            }
             Action::Zoom(adjust) => self.zoom_centered(adjust.sign()),
             Action::ResetView => self.wgpu_state.camera_controller.reset(),
             Action::Orbit(direction) => {

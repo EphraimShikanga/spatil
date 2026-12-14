@@ -164,6 +164,12 @@ impl SpatilState {
         let on_hud = self.layer_surface_under(self.pointer_location).is_some();
         if button_state == ButtonState::Pressed && !on_hud {
             let hit = raycast_entity(self, self.pointer_location).map(|h| h.entity);
+            // A click on a minimized window brings it back rather than reaching the app.
+            if let Some(window) = hit.map(|entity| self.window_entity(entity))
+                && self.restore_window(window)
+            {
+                return;
+            }
             if self.dismiss_on_backdrop(hit) {
                 return;
             }

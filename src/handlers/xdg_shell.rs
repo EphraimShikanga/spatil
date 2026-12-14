@@ -210,6 +210,12 @@ impl XdgShellHandler for SpatilState {
         }
     }
 
+    fn minimize_request(&mut self, surface: ToplevelSurface) {
+        if let Some(entity) = self.entity_for_surface(&surface.wl_surface().id()) {
+            self.minimize_window(entity);
+        }
+    }
+
     fn ack_configure(&mut self, surface: WlSurface, configure: Configure) {
         if let Configure::Toplevel(configure) = configure {
             self.resize_acked(&surface, configure.serial);

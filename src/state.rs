@@ -68,6 +68,7 @@ fn component_ratio(target: Vector3<f32>, current: Vector3<f32>) -> Vector3<f32> 
 }
 
 const CENTRED_WINDOW_GRACE: Duration = Duration::from_secs(20);
+const MINIMIZED_FRAME_INTERVAL: Duration = Duration::from_millis(250);
 
 #[derive(Debug)]
 pub struct CentredWindows {
@@ -434,10 +435,28 @@ impl SpatilState {
                 |_, _| Some(self.output.clone()),
             );
         };
+        // Minimized windows keep drawing, slowly: never the primary output, overdue at 4 Hz.
+        let slow = |surface: &smithay::reexports::wayland_server::protocol::wl_surface::WlSurface| {
+            smithay::desktop::utils::send_frames_surface_tree(
+                surface,
+                &self.output,
+                elapsed,
+                Some(MINIMIZED_FRAME_INTERVAL),
+                |_, _| None,
+            );
+        };
+        let minimized: Vec<ObjectId> = self
+            .world
+            .query::<(&WaylandSurface, &crate::scene::components::Minimized)>()
+            .iter()
+            .map(|(_, (s, _))| s.id.clone())
+            .collect();
         for toplevel in &self.toplevels {
-            send(toplevel.wl_surface());
-            for (popup, _) in PopupManager::popups_for_surface(toplevel.wl_surface()) {
-                send(popup.wl_surface());
+            let root = toplevel.wl_surface();
+            let sunk = minimized.contains(&smithay::reexports::wayland_server::Resource::id(root));
+            let popups = PopupManager::popups_for_surface(root).map(|(popup, _)| popup.wl_surface().clone());
+            for surface in std::iter::once(root.clone()).chain(popups) {
+                if sunk { slow(&surface) } else { send(&surface) }
             }
         }
         for surface in self.layer_surfaces() {

@@ -61,6 +61,7 @@ map_timeout_ms = 80
 # (sRGB, as a color picker reports them).
 [scene_graph]
 mode = "strata"             # "strata" | "aether"
+minimize_depth = 6.0        # how far (world units, along the view) a minimized window sinks
 
 # Strata: windows recline above a bounded grid floor, lit by one directional
 # light, viewed by a fixed camera looking at the origin (the reference model).
@@ -295,6 +296,9 @@ temperature = 4000
 #                      own risk: a bound key is ALWAYS taken from the app, which is
 #                      why Escape is not bound to it by default.
 #   "fullscreen"     — toggle real xdg fullscreen (apps can also request it).
+#   "minimize"       — sink the focused window far back into the world, still alive.
+#                      A click on it, an app activating it or `restore_window <id>`
+#                      over IPC brings it back. Unbound by default.
 #   "zoom <in|out>" / "reset_view" — move the camera / ease it back to default.
 #   "orbit <left|right|up|down>" — nudge the camera around the world.
 #   "tilt <up|down>" — recline the windows more or less (strata only; live).
@@ -335,6 +339,7 @@ temperature = 4000
 "Super+equal" = "zoom in"
 "Super+minus" = "zoom out"
 "Super+0" = "reset_view"
+# "Super+h" = "minimize"
 # Move Familiar between corners without the mouse:
 # "Super+Shift+1" = "orb top_left"
 # "Super+Shift+2" = "orb top_right"

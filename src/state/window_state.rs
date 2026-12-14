@@ -1,6 +1,6 @@
 //! Maximize and minimize: window states that are neither presentation nor modal.
 
-use cgmath::{Quaternion, Vector3};
+use cgmath::{Quaternion, Vector3, Zero};
 use hecs::Entity;
 use smithay::reexports::wayland_protocols::xdg::shell::server::xdg_toplevel;
 use smithay::reexports::wayland_server::backend::ObjectId;
@@ -10,7 +10,8 @@ use crate::input::resize::{WindowPlane, window_geometry};
 use crate::scene::WORLD_SCALE;
 use crate::scene::animation::{AnimSnapshot, Tween};
 use crate::scene::components::{
-    Billboard, Maximized, Presentation, Transform, WaylandSurface, WindowState,
+    Billboard, Maximized, Minimized, Presentation, Spring, Transform, Velocity, WaylandSurface,
+    WindowState,
 };
 use crate::state::SpatilState;
 
@@ -143,7 +144,7 @@ impl SpatilState {
         else {
             return;
         };
-        if self.is_raised(entity) {
+        if self.is_raised(entity) || self.is_minimized(entity) {
             return;
         }
         let Some(translation) = self.maximized_translation(entity) else {
@@ -205,9 +206,11 @@ impl SpatilState {
 
     /// The output changed size: maximized windows follow it.
     pub fn refit_maximized_windows(&mut self) {
+        // A minimized one is re-fitted when it is restored.
         let maximized: Vec<Entity> = self
             .world
             .query::<&Maximized>()
+            .without::<&Minimized>()
             .iter()
             .map(|(entity, _)| entity)
             .collect();
@@ -219,9 +222,143 @@ impl SpatilState {
     }
 }
 
+/// Windows as given, then the minimized ones in the order they went.
+pub fn minimized_last<T: Copy>(windows: &[(T, Option<u64>)]) -> Vec<T> {
+    let mut minimized: Vec<(T, u64)> =
+        windows.iter().filter_map(|(w, order)| order.map(|o| (*w, o))).collect();
+    minimized.sort_by_key(|(_, order)| *order);
+    windows
+        .iter()
+        .filter(|(_, order)| order.is_none())
+        .map(|(w, _)| *w)
+        .chain(minimized.into_iter().map(|(w, _)| w))
+        .collect()
+}
+
+/// Where a minimized window sinks to: `depth` further along the view.
+pub fn sunk(translation: Vector3<f32>, view_forward: Vector3<f32>, depth: f32) -> Vector3<f32> {
+    translation + view_forward * depth
+}
+
+impl SpatilState {
+    pub fn is_minimized(&self, entity: Entity) -> bool {
+        self.world.satisfies::<&Minimized>(entity).unwrap_or(false)
+    }
+
+    pub fn entity_for_window_id(&self, window_id: u32) -> Option<Entity> {
+        self.world
+            .query::<&WaylandSurface>()
+            .iter()
+            .find(|(_, s)| s.window_id == window_id && !s.closing && window_id != crate::scene::components::POPUP_WINDOW_ID)
+            .map(|(entity, _)| entity)
+    }
+
+    /// Toplevels in switching order. Until A6 adds recency, mapped windows go by id.
+    pub fn window_order(&self) -> Vec<Entity> {
+        let mut windows: Vec<(Entity, u32, Option<u64>)> = self
+            .world
+            .query::<(&WaylandSurface, Option<&Minimized>)>()
+            .without::<&crate::scene::components::Popup>()
+            .iter()
+            .filter(|(_, (s, _))| !s.closing)
+            .map(|(entity, (s, minimized))| (entity, s.window_id, minimized.map(|m| m.order)))
+            .collect();
+        windows.sort_by_key(|(_, id, _)| *id);
+        let entries: Vec<(Entity, Option<u64>)> = windows.into_iter().map(|(e, _, o)| (e, o)).collect();
+        minimized_last(&entries)
+    }
+
+    pub fn minimize_window(&mut self, entity: Entity) {
+        if self.is_minimized(entity) || self.toplevel_for(entity).is_none() {
+            return;
+        }
+        let ambient = self.world.get::<&Presentation>(entity).ok().map(|p| p.ambient);
+        if ambient.is_some() {
+            self.return_to_ambient(entity);
+        }
+        if self.drag.as_ref().is_some_and(|d| d.entity == entity) {
+            self.drag = None;
+        }
+        self.drop_resize_of(entity);
+        let Ok(current) = self.world.get::<&Transform>(entity).map(|t| AnimSnapshot::of(&t)) else {
+            return;
+        };
+        let pose = ambient.unwrap_or(current);
+        let order = self
+            .world
+            .query::<&Minimized>()
+            .iter()
+            .map(|(_, m)| m.order + 1)
+            .max()
+            .unwrap_or(0);
+        let depth = self.config.scene_graph.minimize_depth;
+        let target = sunk(pose.translation, self.wgpu_state.camera.forward(), depth);
+        let _ = self.world.insert_one(entity, Minimized { pose, order });
+        self.spring_to(entity, target);
+
+        if self.focused_entity() == Some(entity)
+            && let Some(keyboard) = self.seat.get_keyboard()
+        {
+            let serial = smithay::utils::SERIAL_COUNTER.next_serial();
+            keyboard.set_focus(self, None, serial);
+        }
+    }
+
+    /// Springs a minimized window back and focuses it; false if it was not minimized.
+    pub fn restore_window(&mut self, entity: Entity) -> bool {
+        if self.session_locked() {
+            return false;
+        }
+        let Ok(saved) = self.world.remove_one::<Minimized>(entity) else {
+            return false;
+        };
+        match self.toplevel_for(entity) {
+            Some(toplevel) if self.is_maximized(entity) => self.fit_maximized(entity, &toplevel),
+            _ => self.spring_to(entity, saved.pose.translation),
+        }
+        self.focus_entity(entity);
+        true
+    }
+
+    fn spring_to(&mut self, entity: Entity, target: Vector3<f32>) {
+        let _ = self.world.remove_one::<Tween>(entity);
+        if !self.config.animation.enabled {
+            let _ = self.world.remove_one::<Velocity>(entity);
+            let _ = self.world.remove_one::<Spring>(entity);
+            if let Ok(transform) = self.world.query_one_mut::<&mut Transform>(entity) {
+                transform.translation = target;
+            }
+            return;
+        }
+        let spring = Spring {
+            anchor: target,
+            axis: None,
+            stiffness: self.config.animation.spring_stiffness,
+            damping: self.config.animation.spring_damping,
+        };
+        let _ = self.world.insert(entity, (Velocity::linear(Vector3::zero()), spring));
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn minimized_windows_go_last_in_the_order_they_went() {
+        let windows = [(1, None), (2, Some(7)), (3, None), (4, Some(3)), (5, None)];
+        assert_eq!(minimized_last(&windows), vec![1, 3, 5, 4, 2]);
+        assert_eq!(minimized_last::<u32>(&[]), Vec::<u32>::new());
+    }
+
+    #[test]
+    fn a_minimized_window_sinks_along_the_view() {
+        let forward = Vector3::new(0.0, -0.6, -0.8);
+        let at = Vector3::new(0.5, 0.2, -0.5);
+        let deep = sunk(at, forward, 6.0);
+        assert!(((deep - at).magnitude() - 6.0).abs() < 1e-5);
+        assert!((deep - at).normalize().dot(forward) > 0.9999);
+    }
     use cgmath::{Deg, InnerSpace, One, Rotation3};
     use smithay::utils::Rectangle;
 

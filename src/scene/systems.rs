@@ -8,7 +8,7 @@ use crate::config::Direction;
 use crate::renderer::pipeline::Camera;
 use crate::scene::WORLD_SCALE;
 use crate::scene::animation::Tween;
-use crate::scene::components::{Billboard, Parent, Popup, Transform, WaylandSurface};
+use crate::scene::components::{Billboard, Minimized, Parent, Popup, Transform, WaylandSurface};
 use crate::scene::mode::billboard_rotation;
 
 const POPUP_LIFT: f32 = 0.02;
@@ -75,12 +75,12 @@ pub fn focus_in_direction(
     };
 
     let candidates: Vec<_> = world
-        .query::<(&Transform, &WaylandSurface, Option<&Popup>)>()
+        .query::<(&Transform, &WaylandSurface, Option<&Popup>, Option<&Minimized>)>()
         .iter()
-        .filter(|(entity, (_, surface, popup))| {
-            *entity != from && surface.visible && !surface.closing && popup.is_none()
+        .filter(|(entity, (_, surface, popup, minimized))| {
+            *entity != from && surface.visible && !surface.closing && popup.is_none() && minimized.is_none()
         })
-        .map(|(entity, (transform, _, _))| (entity, project(transform.translation)))
+        .map(|(entity, (transform, ..))| (entity, project(transform.translation)))
         .collect();
 
     pick_in_direction(project(origin), &candidates, direction)

@@ -212,12 +212,25 @@ pub struct Windows {
     pub map_timeout_ms: u64,
 }
 
-#[derive(Debug, Clone, Default, Deserialize)]
+#[derive(Debug, Clone, Deserialize)]
 #[serde(default)]
 pub struct SceneGraph {
     pub mode: String,
+    /// World units a minimized window sinks along the view.
+    pub minimize_depth: f32,
     pub strata: Strata,
     pub aether: Aether,
+}
+
+impl Default for SceneGraph {
+    fn default() -> Self {
+        Self {
+            mode: String::new(),
+            minimize_depth: 6.0,
+            strata: Strata::default(),
+            aether: Aether::default(),
+        }
+    }
 }
 
 impl SceneGraph {
@@ -620,6 +633,7 @@ mod tests {
         assert_eq!(cfg.scene_graph.aether.z_layer_gap, 1.0);
         // Untouched sub-table keeps its defaults.
         assert_eq!(cfg.scene_graph.strata.camera_distance, 3.0);
+        assert_eq!(cfg.scene_graph.minimize_depth, 6.0);
         assert_eq!(cfg.scene_graph.aether.void_color, "#0F0F11");
     }
 

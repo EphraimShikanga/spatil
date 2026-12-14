@@ -113,6 +113,15 @@ impl SpatilState {
                 Some(window_id) => tracing::warn!(window_id, "show for unknown window_id"),
                 None => tracing::warn!("show command needs a window_id"),
             },
+            "restore_window" | "restore" => match cmd.window_id {
+                Some(window_id) => match self.entity_for_window_id(window_id) {
+                    Some(entity) => {
+                        self.restore_window(entity);
+                    }
+                    None => tracing::warn!(window_id, "restore_window for unknown window_id"),
+                },
+                None => tracing::warn!("restore_window needs a window_id"),
+            },
             "close" => match cmd.window_id {
                 Some(window_id) if self.close_window_by_id(window_id) => {}
                 Some(window_id) => tracing::warn!(window_id, "close for unknown window_id"),

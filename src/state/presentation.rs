@@ -8,7 +8,7 @@ use smithay::wayland::shell::xdg::ToplevelSurface;
 use crate::scene::WORLD_SCALE;
 use crate::scene::animation::{self, AnimSnapshot, Easing, OnComplete};
 use crate::scene::components::{
-    Billboard, Maximized, Presentation, Transform, Transient, WaylandSurface, WindowState,
+    Billboard, Maximized, Minimized, Presentation, Transform, Transient, WaylandSurface, WindowState,
 };
 use crate::state::SpatilState;
 
@@ -232,6 +232,7 @@ impl SpatilState {
                     "window_id": surface.window_id,
                     "state": state,
                     "maximized": self.world.satisfies::<&Maximized>(entity).unwrap_or(false),
+                    "minimized": self.world.satisfies::<&Minimized>(entity).unwrap_or(false),
                     "visible": surface.visible,
                     "closing": surface.closing,
                     "size": [surface.size.0, surface.size.1],
@@ -248,6 +249,9 @@ impl SpatilState {
             "spotlit": self.spotlit_windows().iter().map(|e| format!("{e:?}")).collect::<Vec<_>>(),
             "modal": self.modal_window().map(|(e, s)| format!("{e:?} {s:?}")),
             "windows": windows,
+            "order": self.window_order().iter().filter_map(|e| {
+                self.world.get::<&WaylandSurface>(*e).ok().map(|s| s.window_id)
+            }).collect::<Vec<_>>(),
         })
     }
 
@@ -342,6 +346,9 @@ impl SpatilState {
 
     /// Brings a window to the user: spotlit if it was out in the world, and focused.
     pub fn activate_window(&mut self, entity: Entity) {
+        if self.restore_window(entity) {
+            return;
+        }
         let raised = self
             .world
             .get::<&Presentation>(entity)

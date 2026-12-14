@@ -101,6 +101,12 @@ pub struct Maximized {
     pub rotation: Quaternion<f32>,
 }
 
+/// Sunk into depth but alive; `order` is when, for the switching order.
+pub struct Minimized {
+    pub pose: AnimSnapshot,
+    pub order: u64,
+}
+
 pub struct WaylandSurface {
     pub surface: WlSurface,
     pub id: ObjectId,
