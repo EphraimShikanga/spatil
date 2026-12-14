@@ -19,6 +19,15 @@ pub struct CameraController {
     velocity: View,
 }
 
+/// Where the camera is headed, as the user set it: what a pose is restored to.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct CameraPose {
+    pub yaw: f32,
+    pub pitch: f32,
+    pub pan: Vector3<f32>,
+    pub zoom: f32,
+}
+
 #[derive(Debug, Clone, Copy)]
 struct View {
     yaw: f32,
@@ -78,6 +87,17 @@ impl CameraController {
         }
         let mag = ((len * WALK_FRACTION).max(WALK_MIN) * steps).min(len);
         self.pan += to / len * mag;
+    }
+
+    pub fn pose(&self) -> CameraPose {
+        CameraPose { yaw: self.orbit_yaw, pitch: self.orbit_pitch, pan: self.pan, zoom: self.zoom }
+    }
+
+    pub fn set_pose(&mut self, pose: CameraPose) {
+        self.orbit_yaw = pose.yaw;
+        self.orbit_pitch = pose.pitch;
+        self.pan = pose.pan;
+        self.zoom = pose.zoom;
     }
 
     pub fn reset(&mut self) {

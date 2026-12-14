@@ -145,13 +145,18 @@ impl SpatilState {
         client: bool,
     ) {
         let plane_normal = -self.wgpu_state.camera.forward();
+        let mut grab_offset = position - grabbed_at;
+        if let Some(ratio) = self.unmaximize_for_drag(target) {
+            let (right, up) = self.wgpu_state.camera.screen_axes();
+            grab_offset = shrink_offset(grab_offset, right, up, ratio);
+        }
         self.world.remove_one::<Velocity>(target).ok();
         self.world.remove_one::<Spring>(target).ok();
         self.drag = Some(Drag {
             kind,
             entity: target,
             client,
-            grab_offset: position - grabbed_at,
+            grab_offset,
             plane_normal,
             plane_point: position,
             depth: 0.0,
@@ -371,6 +376,7 @@ impl SpatilState {
         let Some(entity) = self.focused_entity() else {
             return;
         };
+        self.unmaximize_for_drag(entity);
         let (right, up) = self.wgpu_state.camera.screen_axes();
         let (sx, sy) = direction.screen_step();
         let step = (right * sx + up * sy) * self.config.input.move_step;
@@ -404,9 +410,27 @@ impl SpatilState {
     }
 }
 
+/// Scales a grab offset in the screen plane, so the same fraction of a window that
+/// shrank stays under the pointer.
+fn shrink_offset(offset: Vector3<f32>, right: Vector3<f32>, up: Vector3<f32>, ratio: (f32, f32)) -> Vector3<f32> {
+    let along = offset.dot(right);
+    let rise = offset.dot(up);
+    let rest = offset - right * along - up * rise;
+    right * along * ratio.0 + up * rise * ratio.1 + rest
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_shrinking_window_keeps_the_same_fraction_under_the_pointer() {
+        let (right, up) = (Vector3::unit_x(), Vector3::unit_y());
+        // Grabbed 0.8 left of and 0.4 below the centre of a 1.92 x 1.08 window.
+        let offset = Vector3::new(0.8, 0.4, 0.05);
+        let shrunk = shrink_offset(offset, right, up, (0.5, 0.25));
+        assert!((shrunk - Vector3::new(0.4, 0.1, 0.05)).magnitude() < 1e-6, "{shrunk:?}");
+    }
 
     fn nav(press: (f64, f64), release: (f64, f64)) -> Navigate {
         let mut n = Navigate::new(NavKind::Orbit, press.into(), true);

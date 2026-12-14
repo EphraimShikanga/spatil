@@ -158,6 +158,7 @@ impl CompositorHandler for SpatilState {
                 if let Some((w, h)) = dims {
                     self.set_window_size(&target_surface_id, w, h);
                     self.anchor_resized_window(&target_surface_id);
+                    self.centre_maximized_window(&target_surface_id);
                 }
                 self.frame_stats.record_dmabuf_commit();
                 tracing::trace!(surface_id = ?surface.id(), buffer_id = ?buffer.id(), "attached imported dmabuf texture to toplevel surface");
@@ -222,6 +223,7 @@ impl CompositorHandler for SpatilState {
                     self.frame_stats.record_shm_upload(upload_started.elapsed());
                     self.set_window_size(&target_surface_id, width, height);
                     self.anchor_resized_window(&target_surface_id);
+                    self.centre_maximized_window(&target_surface_id);
                 }
             }
             Ok(None) => {

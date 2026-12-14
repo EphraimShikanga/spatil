@@ -7,6 +7,7 @@ use smithay::reexports::wayland_server::backend::ObjectId;
 use smithay::reexports::wayland_server::protocol::wl_surface::WlSurface;
 
 use crate::scene::animation::AnimSnapshot;
+use crate::scene::camera_controller::CameraPose;
 use crate::scene::mode::SceneMode;
 
 pub struct Transform {
@@ -89,6 +90,15 @@ pub struct Presentation {
     pub state: WindowState,
     pub ambient: AnimSnapshot,
     pub ambient_size: (i32, i32),
+}
+
+/// What unmaximize returns to, and where the maximized geometry is centred.
+pub struct Maximized {
+    pub size: (i32, i32),
+    pub pose: AnimSnapshot,
+    pub camera: CameraPose,
+    pub centre: Vector3<f32>,
+    pub rotation: Quaternion<f32>,
 }
 
 pub struct WaylandSurface {

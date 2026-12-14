@@ -8,7 +8,7 @@ use smithay::wayland::shell::xdg::ToplevelSurface;
 use crate::scene::WORLD_SCALE;
 use crate::scene::animation::{self, AnimSnapshot, Easing, OnComplete};
 use crate::scene::components::{
-    Billboard, Presentation, Transform, Transient, WaylandSurface, WindowState,
+    Billboard, Maximized, Presentation, Transform, Transient, WaylandSurface, WindowState,
 };
 use crate::state::SpatilState;
 
@@ -229,7 +229,9 @@ impl SpatilState {
                     .unwrap_or_else(|_| "Ambient".to_string());
                 serde_json::json!({
                     "entity": format!("{entity:?}"),
+                    "window_id": surface.window_id,
                     "state": state,
+                    "maximized": self.world.satisfies::<&Maximized>(entity).unwrap_or(false),
                     "visible": surface.visible,
                     "closing": surface.closing,
                     "size": [surface.size.0, surface.size.1],
@@ -293,7 +295,7 @@ impl SpatilState {
         snapshot
     }
 
-    fn tween_to(&mut self, entity: Entity, end: AnimSnapshot) {
+    pub(crate) fn tween_to(&mut self, entity: Entity, end: AnimSnapshot) {
         // A raised window is posed by us, not by the billboard system.
         let _ = self.world.remove_one::<Billboard>(entity);
         let Ok(start) = self.world.get::<&Transform>(entity).map(|t| AnimSnapshot::of(&t)) else {
@@ -319,12 +321,13 @@ impl SpatilState {
         self.restore_billboard(entity);
     }
 
-    fn restore_billboard(&mut self, entity: Entity) {
+    pub(crate) fn restore_billboard(&mut self, entity: Entity) {
         let ambient = self
             .world
             .get::<&Presentation>(entity)
             .map(|p| p.state == WindowState::Ambient)
-            .unwrap_or(true);
+            .unwrap_or(true)
+            && !self.world.satisfies::<&Maximized>(entity).unwrap_or(false);
         if ambient && self.config.scene_graph.scene_mode() == crate::scene::mode::SceneMode::Aether {
             let _ = self.world.insert_one(entity, Billboard);
         }
@@ -349,7 +352,7 @@ impl SpatilState {
         self.focus_entity(entity);
     }
 
-    fn toplevel_for(&self, entity: Entity) -> Option<ToplevelSurface> {
+    pub(crate) fn toplevel_for(&self, entity: Entity) -> Option<ToplevelSurface> {
         let surface_id = self.world.get::<&WaylandSurface>(entity).ok()?.id.clone();
         self.toplevels
             .iter()
@@ -357,7 +360,7 @@ impl SpatilState {
             .cloned()
     }
 
-    fn configured_size(&self, surface: &ToplevelSurface) -> (i32, i32) {
+    pub(crate) fn configured_size(&self, surface: &ToplevelSurface) -> (i32, i32) {
         surface
             .current_state()
             .size

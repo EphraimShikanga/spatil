@@ -4,6 +4,7 @@ pub mod lock;
 pub mod lock_phase;
 pub mod popups;
 pub mod presentation;
+pub mod window_state;
 
 use std::collections::HashMap;
 use std::os::unix::net::UnixStream;

@@ -158,6 +158,7 @@ impl SpatilState {
         self.output.change_current_state(Some(mode), None, None, None);
         self.frame_stats.set_refresh_hz((mode.refresh as u32 + 500) / 1000);
         self.rearrange_layers();
+        self.refit_maximized_windows();
         self.configure_lock_surfaces();
         tracing::info!(
             "output {} mode {}x{}@{:.3}Hz",

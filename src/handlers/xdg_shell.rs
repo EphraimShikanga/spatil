@@ -184,8 +184,29 @@ impl XdgShellHandler for SpatilState {
         let Some(entity) = self.entity_for_surface(&surface.wl_surface().id()) else {
             return;
         };
+        if self.is_maximized(entity) {
+            return;
+        }
         if self.begin_client_resize(&surface, entity, edges, self.pointer_location) {
             self.install_window_grab(start, serial);
+        }
+    }
+
+    fn maximize_request(&mut self, surface: ToplevelSurface) {
+        match self.entity_for_surface(&surface.wl_surface().id()) {
+            Some(entity) => self.maximize_window(entity),
+            None => {
+                surface.send_configure();
+            }
+        }
+    }
+
+    fn unmaximize_request(&mut self, surface: ToplevelSurface) {
+        match self.entity_for_surface(&surface.wl_surface().id()) {
+            Some(entity) => self.unmaximize_window(entity),
+            None => {
+                surface.send_configure();
+            }
         }
     }
 
