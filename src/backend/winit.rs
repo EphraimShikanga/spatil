@@ -22,7 +22,6 @@ struct SpatilApp {
     surface: Option<wgpu::Surface<'static>>,
     surface_config: Option<wgpu::SurfaceConfiguration>,
     needs_reconfigure: bool,
-    cursor_hidden: bool,
     display_handle: DisplayHandle,
     calloop: CalloopEventLoop<'static, SpatilState>,
     config: SpatilConfig,
@@ -35,6 +34,8 @@ impl ApplicationHandler for SpatilApp {
         if self.window.is_none() {
             let window_attributes = Window::default_attributes().with_title("Spatil Compositor");
             let window = Arc::new(event_loop.create_window(window_attributes).unwrap());
+            // Spatil draws the cursor itself, so the host's must not show over it.
+            window.set_cursor_visible(false);
             self.window = Some(window.clone());
 
             let (wgpu_state, surface, surface_config) =
@@ -89,6 +90,8 @@ impl ApplicationHandler for SpatilApp {
                     event_loop.exit();
                 }
             }
+            WindowEvent::CursorEntered { .. } => state.cursor.inside = true,
+            WindowEvent::CursorLeft { .. } => state.cursor.inside = false,
             WindowEvent::CursorMoved { position, .. } => {
                 state.handle_pointer_motion(position);
             }
@@ -109,13 +112,6 @@ impl ApplicationHandler for SpatilApp {
                 state.tick_animations(dt_ms);
                 state.frame_stats.record_interval(dt_ms);
                 let ticked = Instant::now();
-
-                if state.cursor_hidden != self.cursor_hidden
-                    && let Some(window) = &self.window
-                {
-                    window.set_cursor_visible(!state.cursor_hidden);
-                    self.cursor_hidden = state.cursor_hidden;
-                }
 
                 let surface = self.surface.as_ref().unwrap();
                 let surface_config = self.surface_config.as_mut().unwrap();
@@ -205,7 +201,6 @@ pub fn run(config: SpatilConfig) {
         surface: None,
         surface_config: None,
         needs_reconfigure: false,
-        cursor_hidden: false,
         display_handle,
         calloop,
         config,

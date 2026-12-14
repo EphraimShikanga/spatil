@@ -1,103 +1,67 @@
-use bytemuck::{Pod, Zeroable};
+use smithay::reexports::wayland_server::backend::ObjectId;
 
-pub struct CursorFrame {
-    pub rect: [f32; 4],
+#[derive(Debug, Clone, PartialEq)]
+pub enum CursorSource {
+    /// A theme frame uploaded with `WgpuState::upload_cursor_image`.
+    Theme(String),
+    /// A client's cursor surface, imported like any other surface.
+    Surface(ObjectId),
+}
+
+/// The cursor as a HUD quad: nested always, on DRM when the plane cannot take it.
+#[derive(Debug, Clone, PartialEq)]
+pub struct CursorDraw {
+    pub source: CursorSource,
+    /// Top-left, top-right, bottom-right, bottom-left, in output pixels.
+    pub corners: [[f32; 2]; 4],
     pub alpha: f32,
-    pub angle: f32,
-    pub shrink: f32,
 }
 
-#[repr(C)]
-#[derive(Copy, Clone, Pod, Zeroable)]
-pub struct CursorUniform {
-    pub rect: [f32; 4],
-    pub screen: [f32; 4],
-    pub fill: [f32; 4],
-    pub outline: [f32; 4],
-    pub alpha: f32,
-    pub angle: f32,
-    pub shrink: f32,
-    pub _pad: f32,
+impl CursorDraw {
+    /// The image of `size` with its `hotspot` on `pos`, turned by `angle` and scaled by `shrink`
+    /// about the hotspot.
+    pub fn posed(
+        source: CursorSource,
+        pos: (f32, f32),
+        size: (f32, f32),
+        hotspot: (f32, f32),
+        angle: f32,
+        shrink: f32,
+        alpha: f32,
+    ) -> Self {
+        let (s, c) = angle.sin_cos();
+        let corner = |u: f32, v: f32| {
+            let x = (u * size.0 - hotspot.0) * shrink;
+            let y = (v * size.1 - hotspot.1) * shrink;
+            [pos.0 + x * c + y * s, pos.1 - x * s + y * c]
+        };
+        Self {
+            source,
+            corners: [corner(0.0, 0.0), corner(1.0, 0.0), corner(1.0, 1.0), corner(0.0, 1.0)],
+            alpha,
+        }
+    }
+
+    pub fn upright(source: CursorSource, pos: (f32, f32), size: (f32, f32), hotspot: (f32, f32)) -> Self {
+        Self::posed(source, pos, size, hotspot, 0.0, 1.0, 1.0)
+    }
 }
 
-pub struct CursorPipeline {
-    pub pipeline: wgpu::RenderPipeline,
-    pub uniform_buffer: wgpu::Buffer,
-    pub uniform_bind_group: wgpu::BindGroup,
-}
+#[cfg(test)]
+mod tests {
+    use super::*;
 
-impl CursorPipeline {
-    pub fn new(device: &wgpu::Device, surface_format: wgpu::TextureFormat) -> Self {
-        let shader = device.create_shader_module(wgpu::include_wgsl!("../shaders/cursor.wgsl"));
+    #[test]
+    fn an_upright_cursor_puts_its_hotspot_on_the_pointer() {
+        let d = CursorDraw::upright(CursorSource::Theme("x".into()), (100.0, 50.0), (24.0, 24.0), (4.0, 2.0));
+        assert_eq!(d.corners, [[96.0, 48.0], [120.0, 48.0], [120.0, 72.0], [96.0, 72.0]]);
+    }
 
-        let uniform_bind_group_layout =
-            device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
-                label: Some("cursor uniform bind group layout"),
-                entries: &[wgpu::BindGroupLayoutEntry {
-                    binding: 0,
-                    visibility: wgpu::ShaderStages::VERTEX_FRAGMENT,
-                    ty: wgpu::BindingType::Buffer {
-                        ty: wgpu::BufferBindingType::Uniform,
-                        has_dynamic_offset: false,
-                        min_binding_size: None,
-                    },
-                    count: None,
-                }],
-            });
-
-        let pipeline_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
-            label: Some("cursor pipeline layout"),
-            bind_group_layouts: &[Some(&uniform_bind_group_layout)],
-            immediate_size: 0,
-        });
-
-        let pipeline = device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
-            label: Some("cursor pipeline"),
-            layout: Some(&pipeline_layout),
-            vertex: wgpu::VertexState {
-                module: &shader,
-                entry_point: Some("vs_main"),
-                buffers: &[],
-                compilation_options: wgpu::PipelineCompilationOptions::default(),
-            },
-            fragment: Some(wgpu::FragmentState {
-                module: &shader,
-                entry_point: Some("fs_main"),
-                targets: &[Some(wgpu::ColorTargetState {
-                    format: surface_format,
-                    blend: Some(wgpu::BlendState::ALPHA_BLENDING),
-                    write_mask: wgpu::ColorWrites::ALL,
-                })],
-                compilation_options: wgpu::PipelineCompilationOptions::default(),
-            }),
-            primitive: wgpu::PrimitiveState::default(),
-            depth_stencil: Some(wgpu::DepthStencilState {
-                format: wgpu::TextureFormat::Depth32Float,
-                depth_write_enabled: Some(false),
-                depth_compare: Some(wgpu::CompareFunction::Always),
-                stencil: wgpu::StencilState::default(),
-                bias: wgpu::DepthBiasState::default(),
-            }),
-            multisample: wgpu::MultisampleState::default(),
-            multiview_mask: None,
-            cache: None,
-        });
-
-        let uniform_buffer = device.create_buffer(&wgpu::BufferDescriptor {
-            label: Some("cursor uniform buffer"),
-            size: std::mem::size_of::<CursorUniform>() as u64,
-            usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
-            mapped_at_creation: false,
-        });
-        let uniform_bind_group = device.create_bind_group(&wgpu::BindGroupDescriptor {
-            label: Some("cursor uniform bind group"),
-            layout: &uniform_bind_group_layout,
-            entries: &[wgpu::BindGroupEntry {
-                binding: 0,
-                resource: uniform_buffer.as_entire_binding(),
-            }],
-        });
-
-        Self { pipeline, uniform_buffer, uniform_bind_group }
+    #[test]
+    fn turning_and_shrinking_keep_the_hotspot_fixed() {
+        let d = CursorDraw::posed(CursorSource::Theme("x".into()), (10.0, 10.0), (20.0, 20.0), (0.0, 0.0), 1.0, 0.5, 1.0);
+        assert_eq!(d.corners[0], [10.0, 10.0]);
+        let edge = (d.corners[1][0] - 10.0).hypot(d.corners[1][1] - 10.0);
+        assert!((edge - 10.0).abs() < 1e-4, "{edge}");
     }
 }

@@ -3,6 +3,7 @@
 
 pub mod backend;
 pub mod config;
+pub mod cursor;
 pub mod frame_stats;
 pub mod handlers;
 pub mod input;

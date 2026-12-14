@@ -23,6 +23,7 @@ use smithay::utils::{DeviceFd, Rectangle, Size, Transform};
 
 use crate::backend;
 use crate::config::SpatilConfig;
+use crate::cursor::CursorImage;
 use crate::output::{EdidIdentity, ModeCandidate, OutputInfo, parse_mode_spec, select_mode};
 use crate::frame_stats::FrameSample;
 use crate::renderer::{self, WgpuState};
@@ -41,11 +42,17 @@ struct ScanoutBuffer {
     framebuffer: GbmFramebuffer,
 }
 
+/// Two buffers written alternately, so the plane never scans out a half-written image.
 struct HwCursor {
-    buffer: DumbBuffer,
+    buffers: [DumbBuffer; 2],
+    plane: (u32, u32),
+    front: usize,
     hotspot: (i32, i32),
-    /// The fill drawn now: white, warmed by night light (the plane bypasses the composite).
-    fill: [u8; 3],
+    /// The content on the plane and the night-light fill it was tinted with.
+    shown: Option<(String, [u8; 3])>,
+    armed: bool,
+    /// `set_cursor2` failed once: the HUD quad draws every cursor from then on.
+    refused: bool,
 }
 
 pub struct DrmOutput {
@@ -70,7 +77,6 @@ pub struct DrmOutput {
     active: bool,
     last_vblank: Option<Duration>,
     cursor: Option<HwCursor>,
-    cursor_hidden: bool,
     /// A frame drawn while locked is queued for scanout; its vblank means it is on screen.
     locked_flip: bool,
 }
@@ -183,7 +189,7 @@ fn try_run(config: SpatilConfig) -> Result<(), String> {
     )?;
     tracing::info!("allocated {} scanout buffers", ring.len());
 
-    let cursor = init_cursor(&drm, crtc);
+    let cursor = init_cursor(&drm);
 
     let backend::Harness {
         mut calloop,
@@ -224,7 +230,6 @@ fn try_run(config: SpatilConfig) -> Result<(), String> {
         active: true,
         last_vblank: None,
         cursor,
-        cursor_hidden: false,
         locked_flip: false,
     });
 
@@ -335,11 +340,6 @@ impl SpatilState {
         let started = Instant::now();
         self.reveal_pending();
         self.tick_animations(dt_ms);
-        self.sync_hw_cursor_visibility();
-        let fill = crate::shell::night_light::tint_srgb8([255; 3], self.wgpu_state.night_light);
-        if let Some(drm) = self.drm.as_mut() {
-            drm.tint_cursor(fill);
-        }
         let ticked = Instant::now();
 
         // Clone the view (Arc) + copy the fb handle so no borrow of self.drm is held
@@ -518,6 +518,7 @@ impl SpatilState {
     pub fn move_hw_cursor(&self) {
         if let Some(drm) = &self.drm
             && let Some(cursor) = &drm.cursor
+            && cursor.armed
         {
             let x = self.pointer_location.x as i32 - cursor.hotspot.0;
             let y = self.pointer_location.y as i32 - cursor.hotspot.1;
@@ -526,44 +527,89 @@ impl SpatilState {
         }
     }
 
-    #[allow(deprecated)]
-    pub fn sync_hw_cursor_visibility(&mut self) {
-        let hidden = self.cursor_hidden;
-        let Some(drm) = &mut self.drm else {
-            return;
-        };
-        if drm.cursor_hidden == hidden {
-            return;
+    /// Puts `image` on the cursor plane, or clears the plane; false when the image must be
+    /// drawn as a HUD quad instead (always, nested).
+    pub fn show_hw_cursor(&mut self, image: Option<&CursorImage>) -> bool {
+        let fill = crate::shell::night_light::tint_srgb8([255; 3], self.wgpu_state.night_light);
+        let Some(drm) = self.drm.as_mut() else { return false };
+        if !drm.active {
+            return true;
         }
-        let Some(cursor) = &drm.cursor else {
-            return;
+        let Some(cursor) = drm.cursor.as_mut().filter(|c| !c.refused) else { return false };
+        let Some(image) = image else {
+            disarm(&drm.device, drm.crtc, cursor);
+            return true;
         };
-        let armed = if hidden { None } else { Some(&cursor.buffer) };
-        match drm.device.set_cursor2(drm.crtc, armed, cursor.hotspot) {
-            Ok(()) => drm.cursor_hidden = hidden,
-            Err(err) => tracing::warn!("failed to toggle the hardware cursor: {err}"),
+        let fits = image.size.0 <= cursor.plane.0 && image.size.1 <= cursor.plane.1;
+        let Some(pixels) = image.pixels.bytes().filter(|_| fits) else {
+            disarm(&drm.device, drm.crtc, cursor);
+            return false;
+        };
+        let content = (image.key.clone(), fill);
+        if cursor.armed && cursor.shown.as_ref() == Some(&content) {
+            return true;
+        }
+        let back = 1 - cursor.front;
+        let pitch = cursor.buffers[back].pitch() as usize;
+        let mapped = match drm.device.map_dumb_buffer(&mut cursor.buffers[back]) {
+            Ok(mut map) => {
+                write_cursor(&mut map, pitch, pixels, image.size, fill);
+                Ok(())
+            }
+            Err(err) => Err(err),
+        };
+        if let Err(err) = mapped {
+            tracing::warn!("cannot map the cursor buffer ({err}); drawing the cursor in the HUD");
+            cursor.refused = true;
+            disarm(&drm.device, drm.crtc, cursor);
+            return false;
+        }
+        #[allow(deprecated)]
+        if let Err(err) = drm.device.set_cursor2(drm.crtc, Some(&cursor.buffers[back]), image.hotspot) {
+            tracing::warn!("the cursor plane refused an image ({err}); drawing the cursor in the HUD");
+            cursor.refused = true;
+            disarm(&drm.device, drm.crtc, cursor);
+            return false;
+        }
+        cursor.front = back;
+        cursor.hotspot = image.hotspot;
+        cursor.shown = Some(content);
+        cursor.armed = true;
+        self.move_hw_cursor();
+        true
+    }
+}
+
+#[allow(deprecated)]
+fn disarm(device: &DrmDevice, crtc: crtc::Handle, cursor: &mut HwCursor) {
+    if cursor.armed {
+        let _ = device.set_cursor2(crtc, None::<&DumbBuffer>, (0, 0));
+        cursor.armed = false;
+        cursor.shown = None;
+    }
+}
+
+/// Copies premultiplied ARGB rows into the plane's buffer, tinted for night light, since the
+/// plane bypasses the composite.
+fn write_cursor(map: &mut [u8], pitch: usize, pixels: &[u8], (w, h): (u32, u32), fill: [u8; 3]) {
+    map.fill(0);
+    let tint = [fill[2] as u32, fill[1] as u32, fill[0] as u32];
+    for y in 0..h as usize {
+        for x in 0..w as usize {
+            let src = (y * w as usize + x) * 4;
+            let dst = y * pitch + x * 4;
+            if src + 4 > pixels.len() || dst + 4 > map.len() {
+                return;
+            }
+            for c in 0..3 {
+                map[dst + c] = (pixels[src + c] as u32 * tint[c] / 255) as u8;
+            }
+            map[dst + 3] = pixels[src + 3];
         }
     }
 }
 
 impl DrmOutput {
-    fn tint_cursor(&mut self, fill: [u8; 3]) {
-        let Some(cursor) = self.cursor.as_mut() else {
-            return;
-        };
-        if cursor.fill == fill {
-            return;
-        }
-        let (w, h) = cursor.buffer.size();
-        match self.device.map_dumb_buffer(&mut cursor.buffer) {
-            Ok(mut map) => {
-                draw_cursor(&mut map, w, h, fill);
-                cursor.fill = fill;
-            }
-            Err(err) => tracing::warn!("failed to tint the hardware cursor: {err}"),
-        }
-    }
-
     /// False while switched away or unplugged: nothing of the session is on screen.
     pub fn is_active(&self) -> bool {
         self.active
@@ -572,96 +618,29 @@ impl DrmOutput {
     #[allow(deprecated)]
     fn rearm_cursor(&self) {
         if let Some(cursor) = &self.cursor
-            && !self.cursor_hidden
+            && cursor.armed
             && let Err(err) = self
                 .device
-                .set_cursor2(self.crtc, Some(&cursor.buffer), cursor.hotspot)
+                .set_cursor2(self.crtc, Some(&cursor.buffers[cursor.front]), cursor.hotspot)
         {
             tracing::warn!("failed to re-arm hardware cursor after VT switch: {err}");
         }
     }
 }
 
-#[allow(deprecated)]
-fn init_cursor(device: &DrmDevice, crtc: crtc::Handle) -> Option<HwCursor> {
+fn init_cursor(device: &DrmDevice) -> Option<HwCursor> {
     let size = device.cursor_size();
     let (w, h) = (size.w.max(1), size.h.max(1));
-    let mut buffer = match device.create_dumb_buffer((w, h), DrmFourcc::Argb8888, 32) {
-        Ok(b) => b,
+    let make = || match device.create_dumb_buffer((w, h), DrmFourcc::Argb8888, 32) {
+        Ok(b) => Some(b),
         Err(err) => {
-            tracing::warn!("no hardware cursor (create_dumb_buffer failed: {err})");
-            return None;
+            tracing::warn!("no hardware cursor (create_dumb_buffer failed: {err}); drawing the cursor in the HUD");
+            None
         }
     };
-    let drawn = match device.map_dumb_buffer(&mut buffer) {
-        Ok(mut map) => {
-            draw_cursor(&mut map, w, h, [255; 3]);
-            true
-        }
-        Err(err) => {
-            tracing::warn!("no hardware cursor (map_dumb_buffer failed: {err})");
-            false
-        }
-    };
-    if !drawn {
-        let _ = device.destroy_dumb_buffer(buffer);
-        return None;
-    }
-    let hotspot = (0, 0);
-    if let Err(err) = device.set_cursor2(crtc, Some(&buffer), hotspot) {
-        tracing::warn!("no hardware cursor (set_cursor2 failed: {err}); pointer input still works");
-        let _ = device.destroy_dumb_buffer(buffer);
-        return None;
-    }
-    tracing::info!("hardware cursor plane active ({w}x{h})");
-    Some(HwCursor { buffer, hotspot, fill: [255; 3] })
-}
-
-fn draw_cursor(map: &mut [u8], w: u32, h: u32, fill: [u8; 3]) {
-    const ART: &[&str] = &[
-        "X",
-        "XX",
-        "X.X",
-        "X..X",
-        "X...X",
-        "X....X",
-        "X.....X",
-        "X......X",
-        "X.......X",
-        "X........X",
-        "X.........X",
-        "X..........X",
-        "X......XXXXXX",
-        "X...X..X",
-        "X..XX..X",
-        "X.X X..X",
-        "XX  X..X",
-        "X    X..X",
-        "     X..X",
-        "     X..X",
-        "      XX",
-    ];
-    let pitch = (map.len() / h.max(1) as usize) as u32;
-    for (y, row) in ART.iter().enumerate() {
-        if y as u32 >= h {
-            break;
-        }
-        for (x, ch) in row.bytes().enumerate() {
-            if x as u32 >= w {
-                break;
-            }
-            // Little-endian ARGB8888 in memory is [B, G, R, A].
-            let px = match ch {
-                b'.' => [fill[2], fill[1], fill[0], 0xFF],
-                b'X' => [0x00, 0x00, 0x00, 0xFF],
-                _ => continue,
-            };
-            let off = (y as u32 * pitch + x as u32 * 4) as usize;
-            if off + 4 <= map.len() {
-                map[off..off + 4].copy_from_slice(&px);
-            }
-        }
-    }
+    let buffers = [make()?, make()?];
+    tracing::info!("hardware cursor plane {w}x{h}");
+    Some(HwCursor { buffers, plane: (w, h), front: 0, hotspot: (0, 0), shown: None, armed: false, refused: false })
 }
 
 struct PickedOutput {

@@ -192,6 +192,7 @@ pub struct SpatilState {
     /// The notification server's state and the Alerts model (shell/notify.rs).
     pub notify: crate::shell::notify::NotifyLive,
     pub cursor_hidden: bool,
+    pub cursor: crate::cursor::CursorRuntime,
     pub frame_stats: crate::frame_stats::FrameStats,
     centred: CentredWindows,
     window_id_counter: u32,
@@ -300,6 +301,7 @@ impl SpatilState {
         };
 
         let keybindings = config.compile_keybindings();
+        let cursor = crate::cursor::CursorRuntime::new(crate::cursor::CursorSettings::from_config(&config.cursor));
 
         let mut state = Self {
             display_handle,
@@ -380,6 +382,7 @@ impl SpatilState {
             net_requests: None,
             notify: Default::default(),
             cursor_hidden: false,
+            cursor,
             frame_stats: crate::frame_stats::FrameStats::new(env_flag("SPATIL_FRAME_STATS")),
             centred: CentredWindows::default(),
             window_id_counter: 1,
@@ -502,6 +505,7 @@ impl SpatilState {
         self.tick_modules();
         self.tick_tooltip(dt_ms);
         self.tick_menu(dt_ms);
+        self.update_cursor();
         self.publish_hud_text();
         // Derived, not latched: a Presented window that is *closed* rather than
         // dismissed would otherwise leave the parallax frozen for good.
@@ -657,6 +661,7 @@ impl SpatilState {
         }
 
         self.request_output_mode(&config.output);
+        self.reload_cursor_theme(&config.cursor);
 
         let old_mode = self.wgpu_state.scene_mode;
         self.wgpu_state

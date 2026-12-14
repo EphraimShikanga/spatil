@@ -4,7 +4,7 @@ use smithay::desktop::layer_map_for_output;
 use smithay::utils::{Logical, Point, Rectangle};
 
 use crate::config::SessionState;
-use crate::renderer::cursor::CursorFrame;
+use crate::cursor::FlightCursor;
 use crate::renderer::orb::{Corner, OrbFrame, SECOND_HAND};
 use crate::scene::animation::spring_step;
 use crate::state::SpatilState;
@@ -37,7 +37,6 @@ impl Eased {
 }
 
 const TAU: f32 = std::f32::consts::TAU;
-const CURSOR_SIZE: f32 = 13.0;
 const HANDOFF: f32 = 0.72;
 const TAP_SLOP: f64 = 6.0;
 const SETTLED: f32 = 0.5;
@@ -307,19 +306,12 @@ impl SpatilState {
         });
 
         self.cursor_hidden = flight.hide_real_cursor;
-        self.wgpu_state.cursor_frame = (flight.arrow_alpha > 0.002
-            && flight.hide_real_cursor)
-            .then(|| CursorFrame {
-                rect: [
-                    flight.cursor_pos.0 - CURSOR_SIZE,
-                    flight.cursor_pos.1 - CURSOR_SIZE,
-                    CURSOR_SIZE * 2.0,
-                    CURSOR_SIZE * 2.0,
-                ],
-                alpha: flight.arrow_alpha,
-                angle: flight.arrow_angle,
-                shrink: flight.arrow_shrink,
-            });
+        self.cursor.flight = flight.hide_real_cursor.then_some(FlightCursor {
+            pos: flight.cursor_pos,
+            alpha: flight.arrow_alpha,
+            angle: flight.arrow_angle,
+            shrink: flight.arrow_shrink,
+        });
     }
 
     /// A still pointer sends no motion, so a hold is noticed here rather than in the input path.
@@ -403,7 +395,7 @@ impl SpatilState {
 
     fn clear_orb(&mut self) {
         self.wgpu_state.orb_frame = None;
-        self.wgpu_state.cursor_frame = None;
+        self.cursor.flight = None;
         self.cursor_hidden = false;
     }
 
@@ -523,7 +515,7 @@ impl SpatilState {
             "ambient": self.orb.ambient.value,
             "hand": self.wgpu_state.orb_frame.as_ref().map_or(0.0, |f| f.hand),
             "cursor_hidden": self.cursor_hidden,
-            "cursor_flying": self.wgpu_state.cursor_frame.is_some(),
+            "cursor_flying": self.cursor.flight.is_some_and(|f| f.alpha > 0.002),
             "seconds_of_day": seconds_of_day(),
             "agent": self.agent.report(),
             "banner": self.banner_report(),

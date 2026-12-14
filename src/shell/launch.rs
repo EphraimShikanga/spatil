@@ -1,14 +1,30 @@
 use std::os::unix::process::CommandExt;
 use std::path::Path;
 use std::process::Command;
+use std::sync::Mutex;
 
 use crate::config::Shell;
 
 use super::module::ModuleId;
 
+static CHILD_CURSOR: Mutex<Option<(String, u32)>> = Mutex::new(None);
+
+/// What children are told in `XCURSOR_THEME` / `XCURSOR_SIZE`. Spatil's own environment is
+/// left alone: setting variables with worker threads running is unsound.
+pub fn set_child_cursor(theme: &str, size: u32) {
+    *CHILD_CURSOR.lock().unwrap() = Some((theme.to_string(), size));
+}
+
+pub fn apply_child_env(cmd: &mut Command) {
+    if let Some((theme, size)) = CHILD_CURSOR.lock().unwrap().as_ref() {
+        cmd.env("XCURSOR_THEME", theme).env("XCURSOR_SIZE", size.to_string());
+    }
+}
+
 pub fn shell_command(command: &str) -> Command {
     let mut cmd = Command::new("sh");
     cmd.arg("-c").arg(command);
+    apply_child_env(&mut cmd);
     unsafe {
         cmd.pre_exec(|| {
             libc::signal(libc::SIGCHLD, libc::SIG_DFL);

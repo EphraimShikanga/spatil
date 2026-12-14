@@ -88,10 +88,9 @@ impl SpatilState {
     pub fn launch_settings(&mut self) {
         let beside = std::env::current_exe().ok().and_then(|p| p.parent().map(|d| d.join("spatil-settings")));
         let program = beside.filter(|p| p.exists()).map_or("spatil-settings".to_string(), |p| p.display().to_string());
-        let spawned = std::process::Command::new(&program)
-            .stdin(std::process::Stdio::null())
-            .stdout(std::process::Stdio::null())
-            .spawn();
+        let mut cmd = std::process::Command::new(&program);
+        crate::shell::launch::apply_child_env(&mut cmd);
+        let spawned = cmd.stdin(std::process::Stdio::null()).stdout(std::process::Stdio::null()).spawn();
         match spawned {
             Ok(_) => {
                 self.expect_centred_window();

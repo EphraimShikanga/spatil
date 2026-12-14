@@ -51,6 +51,7 @@ pub fn init_calendar(loop_handle: &LoopHandle<'static, SpatilState>) -> Calendar
 fn open_link(link: &str) {
     let mut cmd = Command::new("xdg-open");
     cmd.arg(link).stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null());
+    crate::shell::launch::apply_child_env(&mut cmd);
     // SAFETY: only async-signal-safe libc::signal runs between fork and exec. Spatil ignores
     // SIGCHLD, which xdg-open's own children would inherit and then fail to wait on.
     unsafe {

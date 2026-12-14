@@ -22,6 +22,7 @@ use crate::scene::mode::SceneMode;
 pub struct SpatilConfig {
     pub general: General,
     pub output: Output,
+    pub cursor: Cursor,
     pub keyboard: Keyboard,
     pub windows: Windows,
     pub scene_graph: SceneGraph,
@@ -148,6 +149,14 @@ impl Default for Output {
             scale: 1,
         }
     }
+}
+
+/// `""` and `0` mean unset: then `XCURSOR_THEME` / `XCURSOR_SIZE`, then "default" at 24.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Deserialize)]
+#[serde(default)]
+pub struct Cursor {
+    pub theme: String,
+    pub size: u32,
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -406,6 +415,7 @@ impl Default for SpatilConfig {
         Self {
             general: General::default(),
             output: Output::default(),
+            cursor: Cursor::default(),
             keyboard: Keyboard::default(),
             windows: Windows::default(),
             scene_graph: SceneGraph::default(),

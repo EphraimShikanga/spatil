@@ -33,7 +33,7 @@ use crate::scene::systems::update_world_matrices;
 
 use backdrop::{BackdropPipeline, BackdropUniform};
 use grid::{GridPipeline, GridUniform};
-use cursor::{CursorFrame, CursorPipeline, CursorUniform};
+use cursor::{CursorDraw, CursorSource};
 use hud::{HudPipeline, HudQuad, TrayQuad, hud_mvp};
 use night_light::{NightLightPipeline, NightLightUniform};
 use orb::{OrbFrame, OrbParams, OrbPipeline, OrbUniform};
@@ -143,11 +143,13 @@ pub struct WgpuState {
     pub orb_pipeline: OrbPipeline,
     pub orb: OrbParams,
     pub orb_frame: Option<OrbFrame>,
-    pub cursor_pipeline: CursorPipeline,
     pub night_light_pipeline: NightLightPipeline,
     /// The linear-light multiplier the last pass applies; white skips it.
     pub night_light: [f32; 3],
-    pub cursor_frame: Option<CursorFrame>,
+    /// The cursor as a HUD quad, drawn last; `None` while the plane shows it, or nothing does.
+    pub cursor_draw: Option<CursorDraw>,
+    /// Theme frames by `SpatilState`'s key; dropped when the theme changes.
+    pub cursor_images: HashMap<String, TexturedQuad>,
     pub tray_icons: HashMap<String, TexturedQuad>,
     pub tray_layout: Vec<TrayQuad>,
     pub panel_pipeline: PanelPipeline,
@@ -305,7 +307,6 @@ impl WgpuState {
         let backdrop_pipeline = BackdropPipeline::new(&device, format);
         let hud_pipeline = HudPipeline::new(&device, format, &quad_pipeline.bind_group_layout);
         let orb_pipeline = OrbPipeline::new(&device, &queue, format);
-        let cursor_pipeline = CursorPipeline::new(&device, format);
         let night_light_pipeline = NightLightPipeline::new(&device, format);
         let text_pipeline = TextPipeline::new(&device, format);
         let panel_pipeline = PanelPipeline::new(&device, format);
@@ -351,10 +352,10 @@ impl WgpuState {
             orb_pipeline,
             orb: OrbParams::from_config(&config.shell),
             orb_frame: None,
-            cursor_pipeline,
             night_light_pipeline,
             night_light: [1.0; 3],
-            cursor_frame: None,
+            cursor_draw: None,
+            cursor_images: HashMap::new(),
             hud_scale: config.output.scale.max(1) as f32,
             flat_backdrop: None,
             tray_icons: HashMap::new(),
@@ -621,6 +622,62 @@ impl WgpuState {
 
     pub fn has_tray_icon(&self, key: &str) -> bool {
         self.tray_icons.contains_key(key)
+    }
+
+    pub fn upload_cursor_image(&mut self, key: String, width: u32, height: u32, bgra: &[u8]) {
+        let quad = TexturedQuad::from_bytes(
+            &self.device,
+            &self.queue,
+            &self.quad_pipeline.bind_group_layout,
+            &self.shadow_pipeline.quad_bind_group_layout,
+            width,
+            height,
+            width * 4,
+            bgra,
+            true,
+        );
+        self.cursor_images.insert(key, quad);
+    }
+
+    fn cursor_quad(&self) -> Option<&TexturedQuad> {
+        match &self.cursor_draw.as_ref()?.source {
+            CursorSource::Theme(key) => self.cursor_images.get(key),
+            CursorSource::Surface(id) => self.quads.iter().find(|(qid, _)| qid == id).map(|(_, q)| q),
+        }
+    }
+
+    /// Writes the cursor quad's uniform; false when there is nothing to draw.
+    fn prepare_cursor(&self) -> bool {
+        let (Some(draw), Some(quad)) = (self.cursor_draw.as_ref(), self.cursor_quad()) else {
+            return false;
+        };
+        let mvp = crate::renderer::hud::projected_mvp(draw.corners, self.width.max(1) as f32, self.height.max(1) as f32);
+        self.queue.write_buffer(
+            &quad.uniform_buffer,
+            0,
+            bytemuck::cast_slice(&[QuadUniform {
+                mvp: mvp.into(),
+                model: mvp.into(),
+                uv_scale: quad.uv_scale,
+                alpha: draw.alpha,
+                border_width: 0.0,
+                tint: [0.0; 4],
+                border_color: [0.0; 4],
+                surface_alpha: if quad.has_alpha { 1.0 } else { 0.0 },
+                _pad: [0.0; 3],
+            }]),
+        );
+        true
+    }
+
+    fn draw_cursor(&self, pass: &mut wgpu::RenderPass<'_>) {
+        let Some(quad) = self.cursor_quad() else { return };
+        pass.set_scissor_rect(0, 0, self.width, self.height);
+        pass.set_pipeline(&self.hud_pipeline.pipeline);
+        pass.set_vertex_buffer(0, self.quad_pipeline.vertex_buffer.slice(..));
+        pass.set_index_buffer(self.quad_pipeline.index_buffer.slice(..), wgpu::IndexFormat::Uint16);
+        pass.set_bind_group(0, &quad.bind_group, &[]);
+        pass.draw_indexed(0..self.quad_pipeline.num_indices, 0, 0..1);
     }
 
     pub fn remove_texture(&mut self, id: &ObjectId) {
@@ -934,22 +991,7 @@ impl WgpuState {
             self.text_glyphs = glyphs;
         }
 
-        if let Some(frame) = &self.cursor_frame {
-            self.queue.write_buffer(
-                &self.cursor_pipeline.uniform_buffer,
-                0,
-                bytemuck::cast_slice(&[CursorUniform {
-                    rect: frame.rect.map(|v| v * self.hud_scale),
-                    screen: [screen_w, screen_h, 0.0, 0.0],
-                    fill: [1.0, 1.0, 1.0, 1.0],
-                    outline: [0.0, 0.0, 0.0, 1.0],
-                    alpha: frame.alpha,
-                    angle: frame.angle,
-                    shrink: frame.shrink,
-                    _pad: 0.0,
-                }]),
-            );
-        }
+        let cursor_drawn = self.prepare_cursor();
 
         // Runs even with no windows, so the map is cleared to 1.0 (unoccluded)
         // every frame rather than sampled stale by the grid.
@@ -1209,10 +1251,8 @@ impl WgpuState {
                 draw_text(&mut render_pass, glyph_start, mask, color);
             }
 
-            if self.cursor_frame.is_some() {
-                render_pass.set_pipeline(&self.cursor_pipeline.pipeline);
-                render_pass.set_bind_group(0, &self.cursor_pipeline.uniform_bind_group, &[]);
-                render_pass.draw(0..6, 0..1);
+            if cursor_drawn {
+                self.draw_cursor(&mut render_pass);
             }
             self.draw_night_light(&mut render_pass, night_light);
         }
@@ -1225,7 +1265,7 @@ impl WgpuState {
             panels: panel_total as usize,
             text_glyphs: self.text_glyphs.len(),
             orb: self.orb_frame.is_some(),
-            cursor: self.cursor_frame.is_some(),
+            cursor: cursor_drawn,
             night_light,
             ..FrameDraw::default()
         };
@@ -1282,6 +1322,7 @@ impl WgpuState {
                 }]),
             );
         }
+        let cursor_drawn = self.prepare_cursor();
         let clear = crate::config::parse_hex_color(LOCK_CLEAR);
         let night_light = self.prepare_night_light();
         let mut encoder = self
@@ -1323,11 +1364,15 @@ impl WgpuState {
                 pass.set_bind_group(0, &self.quads[idx].1.bind_group, &[]);
                 pass.draw_indexed(0..self.quad_pipeline.num_indices, 0, 0..1);
             }
+            if cursor_drawn {
+                self.draw_cursor(&mut pass);
+            }
             self.draw_night_light(&mut pass, night_light);
         }
         self.queue.submit(std::iter::once(encoder.finish()));
         self.last_frame = FrameDraw {
             night_light,
+            cursor: cursor_drawn,
             locked: true,
             solid: quad.is_none(),
             lock_surfaces: usize::from(quad.is_some()),
@@ -1368,7 +1413,6 @@ mod shader_tests {
         validate("particles.wgsl", include_str!("shaders/particles.wgsl"));
         validate("shadow.wgsl", include_str!("shaders/shadow.wgsl"));
         validate("orb.wgsl", include_str!("shaders/orb.wgsl"));
-        validate("cursor.wgsl", include_str!("shaders/cursor.wgsl"));
         validate("text.wgsl", include_str!("shaders/text.wgsl"));
         validate("panel.wgsl", include_str!("shaders/panel.wgsl"));
         validate("night_light.wgsl", include_str!("shaders/night_light.wgsl"));

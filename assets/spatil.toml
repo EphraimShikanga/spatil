@@ -32,6 +32,13 @@ connector = "auto"     # "auto" (first connected) or a name, e.g. "eDP-1", "HDMI
 mode = "auto"
 scale = 1              # HUD (Familiar) scale; clients still see scale 1
 
+# The pointer's xcursor theme and size, for Spatil and every app it starts (as
+# XCURSOR_THEME / XCURSOR_SIZE). Empty / 0 use those variables from the environment
+# Spatil started in, else "default" at 24. Reloading swaps the theme live.
+[cursor]
+theme = ""             # e.g. "Adwaita", "Bibata-Modern-Classic", "breeze_cursors"
+size = 0               # pixels, e.g. 24, 32, 48
+
 [keyboard]
 repeat_rate = 25       # repeats per second
 repeat_delay = 200     # ms before repeat starts

@@ -51,6 +51,7 @@ futures-util = "0.3"
 toml_edit = "0.25"
 # Make, model and serial of DRM outputs from their EDID.
 libdisplay-info = "0.3"
+xcursor = "0.3"
 
 [dev-dependencies]
 naga = { version = "30", features = ["wgsl-in"] }
