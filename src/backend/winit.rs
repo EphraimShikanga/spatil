@@ -11,6 +11,7 @@ use winit::window::{Window, WindowId};
 use crate::backend;
 use crate::config::SpatilConfig;
 use crate::frame_stats::FrameSample;
+use crate::output::OutputInfo;
 use crate::renderer::WgpuState;
 use crate::state::SpatilState;
 
@@ -37,17 +38,19 @@ impl ApplicationHandler for SpatilApp {
             self.window = Some(window.clone());
 
             let (wgpu_state, surface, surface_config) =
-                pollster::block_on(WgpuState::new_winit(window, &self.config));
+                pollster::block_on(WgpuState::new_winit(window.clone(), &self.config));
             backend::export_socket(&self.socket_name);
             self.surface = Some(surface);
             self.surface_config = Some(surface_config);
 
+            let output_info = nested_output(&window);
             let state = SpatilState::new(
                 self.display_handle.clone(),
                 self.calloop.handle(),
                 self.calloop.get_signal(),
                 wgpu_state,
                 self.config.clone(),
+                output_info,
             );
 
             state.run_autostart();
@@ -74,6 +77,9 @@ impl ApplicationHandler for SpatilApp {
                     surface_config.height = size.height.max(1);
                     surface.configure(&state.wgpu_state.device, surface_config);
                     state.wgpu_state.resize(size.width, size.height);
+                }
+                if let Some(window) = &self.window {
+                    state.set_output_mode(nested_output(window).current);
                 }
             }
             WindowEvent::KeyboardInput { event, .. } => {
@@ -173,6 +179,15 @@ impl ApplicationHandler for SpatilApp {
             _ => (),
         }
     }
+}
+
+fn nested_output(window: &Window) -> OutputInfo {
+    let size = window.inner_size();
+    let refresh = window
+        .current_monitor()
+        .and_then(|m| m.refresh_rate_millihertz())
+        .unwrap_or(60_000);
+    OutputInfo::nested(size.width as i32, size.height as i32, refresh as i32)
 }
 
 pub fn run(config: SpatilConfig) {

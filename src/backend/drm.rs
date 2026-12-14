@@ -18,10 +18,12 @@ use smithay::reexports::drm::control::dumbbuffer::DumbBuffer;
 use smithay::reexports::drm::control::{Device as ControlDevice, Mode, ModeTypeFlags, connector, crtc};
 use smithay::reexports::input::Libinput;
 use smithay::reexports::rustix::fs::OFlags;
+use smithay::output::{Mode as OutputMode, Subpixel};
 use smithay::utils::{DeviceFd, Rectangle, Size, Transform};
 
 use crate::backend;
 use crate::config::SpatilConfig;
+use crate::output::{EdidIdentity, ModeCandidate, OutputInfo, parse_mode_spec, select_mode};
 use crate::frame_stats::FrameSample;
 use crate::renderer::{self, WgpuState};
 use crate::state::SpatilState;
@@ -50,8 +52,16 @@ pub struct DrmOutput {
     session: LibSeatSession,
     device: DrmDevice,
     _gbm: GbmDevice<DrmDeviceFd>, // keeps the buffers/framebuffers valid
+    drm_fd: DrmDeviceFd,
+    allocator: GbmAllocator<DrmDeviceFd>,
+    render_mods: Vec<Modifier>,
     surface: DrmSurface,
     connector: connector::Handle,
+    connector_name: String,
+    /// The connector's modes, in the order `OutputInfo::modes` lists them.
+    modes: Vec<Mode>,
+    /// A mode change from hot reload, applied at the next vblank, when no flip is pending.
+    pending_mode: Option<Mode>,
     crtc: crtc::Handle,
     ring: Vec<ScanoutBuffer>,
     front: usize,
@@ -104,10 +114,20 @@ fn try_run(config: SpatilConfig) -> Result<(), String> {
         DrmDevice::new(drm_fd.clone(), true).map_err(|e| format!("DrmDevice::new: {e}"))?;
     let gbm = GbmDevice::new(drm_fd.clone()).map_err(|e| format!("GbmDevice::new: {e}"))?;
 
-    let (connector, mode, crtc) = pick_output(&drm, &config.output)?;
+    let picked = pick_output(&drm, &config.output)?;
+    let PickedOutput { connector, crtc, mode, .. } = picked;
     let (mw, mh) = mode.size();
     let refresh_hz = mode.vrefresh();
-    tracing::info!("output: connector {connector:?} mode {mw}x{mh}@{refresh_hz} crtc {crtc:?}");
+    tracing::info!(
+        "output: {} ({} {}, serial {:?}, {}x{} mm) mode {mw}x{mh}@{:.3}Hz crtc {crtc:?}",
+        picked.info.name,
+        picked.info.make,
+        picked.info.model,
+        picked.info.serial,
+        picked.info.size_mm.0,
+        picked.info.size_mm.1,
+        picked.info.current.refresh as f64 / 1000.0,
+    );
 
     let instance = renderer::new_vulkan_instance();
     let adapter = pick_adapter(&instance, render_dev)?;
@@ -180,6 +200,7 @@ fn try_run(config: SpatilConfig) -> Result<(), String> {
         calloop.get_signal(),
         wgpu_state,
         config,
+        picked.info.clone(),
     );
     state.run_autostart();
     state.frame_stats.set_refresh_hz(refresh_hz);
@@ -187,8 +208,14 @@ fn try_run(config: SpatilConfig) -> Result<(), String> {
         session: session.clone(),
         device: drm,
         _gbm: gbm,
+        drm_fd,
+        allocator,
+        render_mods,
         surface,
         connector,
+        connector_name: picked.info.name.clone(),
+        modes: picked.modes,
+        pending_mode: None,
         crtc,
         ring,
         front: 0,
@@ -304,6 +331,7 @@ impl SpatilState {
             }
         }
 
+        let _retired_ring = self.apply_pending_mode();
         let started = Instant::now();
         self.reveal_pending();
         self.tick_animations(dt_ms);
@@ -394,6 +422,48 @@ impl SpatilState {
         if let Err(err) = self.display_handle.flush_clients() {
             tracing::warn!("failed to flush clients: {err}");
         }
+    }
+
+    /// Hot reload: re-resolves `[output] mode` against the connector. A changed connector
+    /// needs a restart; nested, the window decides the mode and this does nothing.
+    pub fn request_output_mode(&mut self, cfg: &crate::config::Output) {
+        let Some(drm) = self.drm.as_mut() else { return };
+        if cfg.connector != "auto" && !cfg.connector.eq_ignore_ascii_case(&drm.connector_name) {
+            tracing::warn!("[output] connector {:?} takes effect after a restart", cfg.connector);
+        }
+        let Some(mode) = choose_mode(&drm.modes, &cfg.mode) else { return };
+        let current = drm.pending_mode.unwrap_or_else(|| drm.surface.pending_mode());
+        if mode != current {
+            drm.pending_mode = Some(mode);
+        }
+    }
+
+    /// Returns the old ring, which must outlive the modeset commit that replaces its
+    /// buffer on screen.
+    fn apply_pending_mode(&mut self) -> Option<Vec<ScanoutBuffer>> {
+        let drm = self.drm.as_mut()?;
+        let mode = drm.pending_mode.take()?;
+        let (w, h) = mode.size();
+        if let Err(err) = drm.surface.use_mode(mode) {
+            tracing::warn!("output mode {w}x{h} refused: {err}");
+            return None;
+        }
+        let ring = match build_ring(&self.wgpu_state.device, &drm.drm_fd, &mut drm.allocator, &drm.render_mods, w, h) {
+            Ok(ring) => ring,
+            Err(err) => {
+                tracing::warn!("no scanout ring for {w}x{h} ({err}); keeping the current mode");
+                let _ = drm.surface.use_mode(drm.surface.current_mode());
+                return None;
+            }
+        };
+        let retired = std::mem::replace(&mut drm.ring, ring);
+        drm.mode_size = (w as i32, h as i32);
+        drm.front = 0;
+        drm.first_flip_done = false;
+        drm.last_vblank = None;
+        self.wgpu_state.resize(w as u32, h as u32);
+        self.set_output_mode(OutputMode::from(mode));
+        Some(retired)
     }
 
     pub fn vblank_dt_ms(&mut self, now: Option<Duration>) -> f32 {
@@ -594,15 +664,19 @@ fn draw_cursor(map: &mut [u8], w: u32, h: u32, fill: [u8; 3]) {
     }
 }
 
-fn pick_output(
-    drm: &DrmDevice,
-    cfg: &crate::config::Output,
-) -> Result<(connector::Handle, Mode, crtc::Handle), String> {
+struct PickedOutput {
+    connector: connector::Handle,
+    crtc: crtc::Handle,
+    mode: Mode,
+    modes: Vec<Mode>,
+    info: OutputInfo,
+}
+
+fn pick_output(drm: &DrmDevice, cfg: &crate::config::Output) -> Result<PickedOutput, String> {
     let res = drm
         .resource_handles()
         .map_err(|e| format!("resource_handles: {e}"))?;
     let want_connector = (cfg.connector != "auto").then(|| cfg.connector.as_str());
-    let want_mode = (cfg.mode != "auto").then(|| parse_mode_spec(&cfg.mode)).flatten();
 
     for conn_handle in res.connectors() {
         let Ok(conn) = drm.get_connector(*conn_handle, false) else {
@@ -611,32 +685,24 @@ fn pick_output(
         if conn.state() != connector::State::Connected {
             continue;
         }
-        let name = format!("{}-{}", conn.interface().as_str(), conn.interface_id());
+        let name = connector_name(&conn);
         if let Some(want) = want_connector
             && !name.eq_ignore_ascii_case(want)
         {
             continue;
         }
-        let modes = conn.modes();
-        if modes.is_empty() {
+        let modes = conn.modes().to_vec();
+        let Some(mode) = choose_mode(&modes, &cfg.mode) else {
             continue;
-        }
-        let mode = want_mode
-            .and_then(|(w, h, hz)| {
-                modes.iter().find(|m| {
-                    m.size() == (w, h) && hz.is_none_or(|hz| m.vrefresh() == hz)
-                })
-            })
-            .or_else(|| modes.iter().find(|m| m.mode_type().contains(ModeTypeFlags::PREFERRED)))
-            .copied()
-            .unwrap_or(modes[0]);
+        };
         for enc_handle in conn.encoders() {
             let Ok(enc) = drm.get_encoder(*enc_handle) else {
                 continue;
             };
-            for crtc in res.filter_crtcs(enc.possible_crtcs()) {
+            if let Some(crtc) = res.filter_crtcs(enc.possible_crtcs()).into_iter().next() {
                 tracing::info!("selected connector {name}");
-                return Ok((*conn_handle, mode, crtc));
+                let info = describe_connector(drm, &conn, name, &modes, mode);
+                return Ok(PickedOutput { connector: *conn_handle, crtc, mode, modes, info });
             }
         }
     }
@@ -646,13 +712,74 @@ fn pick_output(
     }
 }
 
-fn parse_mode_spec(spec: &str) -> Option<(u16, u16, Option<u32>)> {
-    let (dims, hz) = match spec.split_once('@') {
-        Some((d, h)) => (d, h.trim().parse::<u32>().ok()),
-        None => (spec, None),
+fn connector_name(conn: &connector::Info) -> String {
+    format!("{}-{}", conn.interface().as_str(), conn.interface_id())
+}
+
+fn choose_mode(modes: &[Mode], spec: &str) -> Option<Mode> {
+    let candidates: Vec<ModeCandidate> = modes
+        .iter()
+        .map(|m| {
+            let (width, height) = m.size();
+            ModeCandidate {
+                width,
+                height,
+                refresh_mhz: OutputMode::from(*m).refresh as u32,
+                preferred: m.mode_type().contains(ModeTypeFlags::PREFERRED),
+            }
+        })
+        .collect();
+    let request = (spec != "auto").then(|| parse_mode_spec(spec)).flatten();
+    if spec != "auto" && request.is_none() {
+        tracing::warn!("[output] mode {spec:?} is not \"auto\", \"WxH\" or \"WxH@Hz\"; using the preferred mode");
+    }
+    select_mode(&candidates, request).map(|i| modes[i])
+}
+
+fn describe_connector(drm: &DrmDevice, conn: &connector::Info, name: String, modes: &[Mode], current: Mode) -> OutputInfo {
+    let identity = read_edid(drm, conn.handle())
+        .and_then(|blob| EdidIdentity::parse(&blob))
+        .unwrap_or_else(|| {
+            tracing::warn!("{name}: no readable EDID; make and model unknown");
+            EdidIdentity::default()
+        });
+    let size_mm = conn.size().map_or((0, 0), |(w, h)| (w as i32, h as i32));
+    let subpixel = match conn.subpixel() {
+        connector::SubPixel::HorizontalRgb => Subpixel::HorizontalRgb,
+        connector::SubPixel::HorizontalBgr => Subpixel::HorizontalBgr,
+        connector::SubPixel::VerticalRgb => Subpixel::VerticalRgb,
+        connector::SubPixel::VerticalBgr => Subpixel::VerticalBgr,
+        connector::SubPixel::None => Subpixel::None,
+        _ => Subpixel::Unknown,
     };
-    let (w, h) = dims.trim().split_once('x')?;
-    Some((w.trim().parse().ok()?, h.trim().parse().ok()?, hz))
+    let preferred = modes
+        .iter()
+        .find(|m| m.mode_type().contains(ModeTypeFlags::PREFERRED))
+        .map(|m| OutputMode::from(*m));
+    OutputInfo {
+        name,
+        make: identity.make.unwrap_or_else(|| "Unknown".into()),
+        model: identity.model.unwrap_or_else(|| "Unknown".into()),
+        serial: identity.serial,
+        size_mm,
+        subpixel,
+        modes: modes.iter().map(|m| OutputMode::from(*m)).collect(),
+        current: OutputMode::from(current),
+        preferred,
+    }
+}
+
+fn read_edid(drm: &DrmDevice, conn: connector::Handle) -> Option<Vec<u8>> {
+    let props = drm.get_properties(conn).ok()?;
+    let (handles, values) = props.as_props_and_values();
+    handles.iter().zip(values).find_map(|(handle, value)| {
+        let info = drm.get_property(*handle).ok()?;
+        if info.name().to_str().ok()? != "EDID" {
+            return None;
+        }
+        let blob = info.value_type().convert_value(*value).as_blob()?;
+        drm.get_property_blob(blob).ok()
+    })
 }
 
 fn fmt_dev_t(dev: u64) -> String {

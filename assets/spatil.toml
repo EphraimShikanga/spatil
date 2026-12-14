@@ -21,17 +21,16 @@
 # scripts connect here
 socket_name = "spatil-0"
 
-[display]
-width = 1920
-height = 1080
-refresh_rate = 60000   # in mHz; 60000 = 60 Hz
-
-# Native DRM backend only (ignored under the nested winit backend). Picks the
-# physical connector and mode; defaults auto-detect the primary connected output.
+# The screen. Clients are told its real name, make, model, size and refresh, read
+# from the hardware. There is no [display] section any more; an old one is ignored.
 [output]
+# DRM (bare TTY) only. The nested backend uses its window's size and ignores both.
 connector = "auto"     # "auto" (first connected) or a name, e.g. "eDP-1", "HDMI-A-1"
-mode = "auto"          # "auto" (preferred), "1920x1080", or "1920x1080@60"
-scale = 1
+# A request: "auto" (the panel's preferred mode), "1920x1080" (preferred or fastest at
+# that size) or "1920x1080@60" (nearest whole Hz). Reloading re-applies it live; a
+# changed connector needs a restart.
+mode = "auto"
+scale = 1              # HUD (Familiar) scale; clients still see scale 1
 
 [keyboard]
 repeat_rate = 25       # repeats per second

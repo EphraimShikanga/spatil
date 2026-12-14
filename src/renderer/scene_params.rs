@@ -1,7 +1,6 @@
 use cgmath::Zero;
 
-use crate::config::{Aether, Display, Input, Strata, parse_hex_color};
-use crate::scene::WORLD_SCALE;
+use crate::config::{Aether, Input, Strata, parse_hex_color};
 use crate::scene::mode::CameraFraming;
 
 pub struct InteractionParams {
@@ -29,7 +28,6 @@ pub struct StrataParams {
     pub grid_color: [f32; 4],
     pub void_color: [f32; 4],
     pub axis_color: [f32; 4],
-    pub floor_half: [f32; 2],
     pub light_position: [f32; 3],
     pub grid_spacing: f32,
     pub grid_extent: f32,
@@ -42,12 +40,11 @@ pub struct StrataParams {
 }
 
 impl StrataParams {
-    pub fn from_config(strata: &Strata, display: &Display) -> Self {
+    pub fn from_config(strata: &Strata) -> Self {
         Self {
             grid_color: parse_hex_color(&strata.grid_color),
             void_color: parse_hex_color(&strata.void_color),
             axis_color: parse_hex_color(&strata.axis_color),
-            floor_half: floor_half_extent(display),
             light_position: strata.light_position,
             grid_spacing: strata.grid_spacing,
             grid_extent: strata.grid_extent,
@@ -120,9 +117,4 @@ fn particle_color(aether: &Aether) -> [f32; 4] {
     [c[0], c[1], c[2], aether.particle_opacity]
 }
 
-fn floor_half_extent(display: &Display) -> [f32; 2] {
-    [
-        display.width as f32 / WORLD_SCALE / 2.0,
-        display.height as f32 / WORLD_SCALE / 2.0,
-    ]
-}
+

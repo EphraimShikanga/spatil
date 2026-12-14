@@ -21,7 +21,6 @@ use crate::scene::mode::SceneMode;
 #[serde(default)]
 pub struct SpatilConfig {
     pub general: General,
-    pub display: Display,
     pub output: Output,
     pub keyboard: Keyboard,
     pub windows: Windows,
@@ -184,15 +183,6 @@ impl Default for Animation {
 pub struct General {
     /// Base name; resolved to `$XDG_RUNTIME_DIR/<socket_name>.sock`.
     pub socket_name: String,
-}
-
-#[derive(Debug, Clone, Deserialize)]
-#[serde(default)]
-pub struct Display {
-    pub width: u32,
-    pub height: u32,
-    /// mHz (60000 = 60 Hz), matching `wl_output`.
-    pub refresh_rate: u32,
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -390,16 +380,6 @@ impl Default for General {
     }
 }
 
-impl Default for Display {
-    fn default() -> Self {
-        Self {
-            width: 1920,
-            height: 1080,
-            refresh_rate: 60_000,
-        }
-    }
-}
-
 impl Default for Keyboard {
     fn default() -> Self {
         Self {
@@ -425,7 +405,6 @@ impl Default for SpatilConfig {
     fn default() -> Self {
         Self {
             general: General::default(),
-            display: Display::default(),
             output: Output::default(),
             keyboard: Keyboard::default(),
             windows: Windows::default(),
@@ -514,6 +493,9 @@ impl SpatilConfig {
         }
 
         let table = loader::load_with_includes(&path)?;
+        if table.contains_key("display") {
+            tracing::warn!("[display] is no longer read: the output mode is the hardware's; choose a DRM mode with [output] mode");
+        }
         let config: SpatilConfig = Value::Table(table)
             .try_into()
             .map_err(|err| format!("invalid config: {err}"))?;
@@ -550,11 +532,17 @@ mod tests {
 
     #[test]
     fn partial_toml_fills_defaults() {
-        let cfg: SpatilConfig = toml::from_str("[display]\nwidth = 2560\n").unwrap();
-        assert_eq!(cfg.display.width, 2560);
-        assert_eq!(cfg.display.height, 1080);
+        let cfg: SpatilConfig = toml::from_str("[output]\nmode = \"2560x1600\"\n").unwrap();
+        assert_eq!(cfg.output.mode, "2560x1600");
+        assert_eq!(cfg.output.connector, "auto");
         assert_eq!(cfg.keyboard.repeat_rate, 25);
         assert_eq!(cfg.general.socket_name, "spatil-0");
+    }
+
+    #[test]
+    fn an_old_display_table_still_loads() {
+        let cfg: SpatilConfig = toml::from_str("[display]\nwidth = 1234\nheight = 567\n").unwrap();
+        assert_eq!(cfg.output.mode, "auto");
     }
 
     #[test]
@@ -565,13 +553,13 @@ mod tests {
         std::fs::write(
             &base,
             "include = [\"over.toml\"]\n\
-             [display]\nwidth = 1000\nheight = 1000\n\
+             [keyboard]\nrepeat_rate = 10\nrepeat_delay = 10\n\
              [keybindings]\n\"Super+q\" = \"close_window\"\n",
         )
         .unwrap();
         std::fs::write(
             dir.join("over.toml"),
-            "[display]\nheight = 2000\n\
+            "[keyboard]\nrepeat_delay = 300\n\
              [keybindings]\n\"Super+q\" = \"quit\"\n\"Super+e\" = \"exec foo\"\n",
         )
         .unwrap();
@@ -579,8 +567,8 @@ mod tests {
         let table = loader::load_with_includes(&base).unwrap();
         let cfg: SpatilConfig = Value::Table(table).try_into().unwrap();
 
-        assert_eq!(cfg.display.width, 1000);
-        assert_eq!(cfg.display.height, 2000);
+        assert_eq!(cfg.keyboard.repeat_rate, 10);
+        assert_eq!(cfg.keyboard.repeat_delay, 300);
         assert_eq!(cfg.keybindings["Super+q"], "quit");
         assert_eq!(cfg.keybindings["Super+e"], "exec foo");
 

@@ -44,7 +44,8 @@ use smithay::desktop::PopupManager;
 use smithay::wayland::compositor::CompositorState;
 use smithay::wayland::dmabuf::{DmabufFeedbackBuilder, DmabufGlobal, DmabufState};
 use smithay::wayland::output::OutputManagerState;
-use smithay::output::{Mode, Output, PhysicalProperties, Subpixel, Scale};
+use smithay::output::Output;
+use crate::output::OutputInfo;
 use smithay::wayland::selection::data_device::DataDeviceState;
 use smithay::wayland::shell::wlr_layer::WlrLayerShellState;
 use smithay::wayland::shell::xdg::{ToplevelSurface, XdgShellState};
@@ -130,6 +131,7 @@ pub struct SpatilState {
     pub seat: Seat<SpatilState>,
     pub pointer_location: Point<f64, Logical>,
     pub output: Output,
+    pub output_info: OutputInfo,
     pub start_time: std::time::Instant,
     pub world: hecs::World,
     pub config: SpatilConfig,
@@ -202,6 +204,7 @@ impl SpatilState {
         loop_signal: LoopSignal,
         wgpu_state: WgpuState,
         config: SpatilConfig,
+        output_info: OutputInfo,
     ) -> Self {
         let start_time = std::time::Instant::now();
         let compositor_state = CompositorState::new_v6::<Self>(&display_handle);
@@ -228,28 +231,7 @@ impl SpatilState {
         let session_lock_state =
             smithay::wayland::session_lock::SessionLockManagerState::new::<Self, _>(&display_handle, |_| true);
 
-        let output = Output::new(
-            "spatil-output".to_string(),
-            PhysicalProperties {
-                size: (0, 0).into(),
-                subpixel: Subpixel::Unknown,
-                make: "Spatil".to_string(),
-                model: "Virtual".to_string(),
-            },
-        );
-        let mode = Mode {
-            size: (config.display.width as i32, config.display.height as i32).into(),
-            refresh: config.display.refresh_rate as i32,
-        };
-        output.change_current_state(
-            Some(mode),
-            None,
-            Some(Scale::Integer(1)),
-            None,
-        );
-        output.set_preferred(mode);
-        output.create_global::<Self>(&display_handle);
-
+        let output = output_info.to_output(&display_handle);
 
         // Only advertise zwp_linux_dmabuf_v1 if the device can actually import
         // dmabufs; advertising formats we can't back would break clients.
@@ -345,6 +327,7 @@ impl SpatilState {
             seat,
             pointer_location: (0.0, 0.0).into(),
             output,
+            output_info,
             start_time,
             world: hecs::World::new(),
             config,
@@ -673,20 +656,12 @@ impl SpatilState {
             }
         }
 
-        let mode = Mode {
-            size: (config.display.width as i32, config.display.height as i32).into(),
-            refresh: config.display.refresh_rate as i32,
-        };
-        self.output.change_current_state(Some(mode), None, None, None);
-        self.output.set_preferred(mode);
-        self.rearrange_layers();
-        self.configure_lock_surfaces();
+        self.request_output_mode(&config.output);
 
         let old_mode = self.wgpu_state.scene_mode;
         self.wgpu_state
             .apply_scene_config(
                 &config.scene_graph,
-                &config.display,
                 &config.input,
                 &config.shell,
             );

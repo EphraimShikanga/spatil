@@ -38,6 +38,9 @@ impl SpatilState {
                     tracing::warn!(index, "tray_activate for an index with no visible item");
                 }
             }
+            "output_state" => {
+                self.broadcast_event(&super::protocol::SpatilEvent::with_data("output_state", self.output_info.report()));
+            }
             "scene_state" => {
                 let event =
                     super::protocol::SpatilEvent::with_data("scene_state", self.scene_report());

@@ -7,6 +7,7 @@ pub mod frame_stats;
 pub mod handlers;
 pub mod input;
 pub mod ipc;
+pub mod output;
 pub mod renderer;
 pub mod scene;
 pub mod settings;

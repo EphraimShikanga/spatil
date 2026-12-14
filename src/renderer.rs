@@ -24,7 +24,7 @@ use winit::window::Window;
 use smithay::backend::allocator::Modifier;
 use smithay::reexports::wayland_server::backend::ObjectId;
 
-use crate::config::{Display, Input, SceneGraph, Shell, SpatilConfig};
+use crate::config::{Input, SceneGraph, Shell, SpatilConfig};
 use crate::scene::animation::SceneTransition;
 use crate::scene::camera_controller::CameraController;
 use crate::scene::components::{Popup, Presentation, Transform, WaylandSurface, WindowState};
@@ -59,11 +59,12 @@ fn lerp4(a: [f32; 4], b: [f32; 4], t: f32) -> [f32; 4] {
     ]
 }
 
-fn light_view_projection(light_position: [f32; 3], floor_half: [f32; 2]) -> Matrix4<f32> {
+/// The frustum covers a screen's worth of floor at `WORLD_SCALE`, plus a margin.
+fn light_view_projection(light_position: [f32; 3], screen: (u32, u32)) -> Matrix4<f32> {
     let eye = Point3::new(light_position[0], light_position[1], light_position[2]);
     let target = Point3::new(0.0, 0.0, 0.0);
     let view = Matrix4::look_at_rh(eye, target, Vector3::unit_y());
-    let radius = floor_half[0].max(floor_half[1]) + 3.0;
+    let radius = screen.0.max(screen.1) as f32 / crate::scene::WORLD_SCALE / 2.0 + 3.0;
     let proj = cgmath::ortho(-radius, radius, -radius, radius, 0.1, 30.0);
     OPENGL_TO_WGPU_MATRIX * proj * view
 }
@@ -292,7 +293,7 @@ impl WgpuState {
 
         let scene = &config.scene_graph;
         let scene_mode = scene.scene_mode();
-        let strata = StrataParams::from_config(&scene.strata, &config.display);
+        let strata = StrataParams::from_config(&scene.strata);
         let aether = AetherParams::from_config(&scene.aether);
         let interaction = InteractionParams::from_config(&config.input);
 
@@ -392,12 +393,11 @@ impl WgpuState {
     pub fn apply_scene_config(
         &mut self,
         scene: &SceneGraph,
-        display: &Display,
         input: &Input,
         shell: &Shell,
     ) {
         self.scene_mode = scene.scene_mode();
-        self.strata = StrataParams::from_config(&scene.strata, display);
+        self.strata = StrataParams::from_config(&scene.strata);
         self.interaction = InteractionParams::from_config(input);
         self.orb = OrbParams::from_config(shell);
 
@@ -755,7 +755,7 @@ impl WgpuState {
             .camera
             .build_inverse_view_projection_matrix()
             .unwrap_or_else(|| Matrix4::identity());
-        let light_view_proj = light_view_projection(self.strata.light_position, self.strata.floor_half);
+        let light_view_proj = light_view_projection(self.strata.light_position, (self.width, self.height));
 
         let clear = self
             .flat_backdrop

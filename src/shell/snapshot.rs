@@ -121,9 +121,7 @@ fn agent_states(
 }
 
 pub fn run(out_dir: &Path) {
-    let mut config = SpatilConfig::load();
-    config.display.width = WIDTH;
-    config.display.height = HEIGHT;
+    let config = SpatilConfig::load();
 
     crate::text::warm_fonts(|| {});
     while !crate::text::fonts_ready() {
@@ -153,6 +151,7 @@ pub fn run(out_dir: &Path) {
         event_loop.get_signal(),
         gpu,
         config,
+        crate::output::OutputInfo::nested(WIDTH as i32, HEIGHT as i32, 60_000),
     );
     state.preview_orb_corner(Corner::BottomRight);
     state.freeze_orb_clock(MOCKUP_TIME);
@@ -621,8 +620,6 @@ pub fn run_design_fixture(out_dir: &Path, only: Option<&str>) {
 /// A fresh compositor state at the design viewport, as the fixture and the corner runs use it.
 fn design_state(scale: u32, out_dir: &Path) -> Result<(SpatilState, EventLoop<'static, SpatilState>, Snapshotter), String> {
     let mut config = SpatilConfig::load();
-    config.display.width = DESIGN_W;
-    config.display.height = DESIGN_H;
     config.output.scale = scale as i32;
     // The design's orb sits 24px from both edges, so the card lands 12px from them.
     config.shell.familiar_margin = 24.0;
@@ -641,7 +638,7 @@ fn design_state(scale: u32, out_dir: &Path) -> Result<(SpatilState, EventLoop<'s
 
     let event_loop = EventLoop::<'static, SpatilState>::try_new().map_err(|e| e.to_string())?;
     let display = Display::<SpatilState>::new().map_err(|e| e.to_string())?;
-    let mut state = SpatilState::new(display.handle(), event_loop.handle(), event_loop.get_signal(), gpu, config);
+    let mut state = SpatilState::new(display.handle(), event_loop.handle(), event_loop.get_signal(), gpu, config, crate::output::OutputInfo::nested(DESIGN_W as i32, DESIGN_H as i32, 60_000));
     // The display must outlive the state's handle; the fixture is one short process.
     std::mem::forget(display);
     state.preview_orb_corner(Corner::BottomRight);
