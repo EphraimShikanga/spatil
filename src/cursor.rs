@@ -370,6 +370,9 @@ impl SpatilState {
         if self.drag.is_some() {
             return Some(CursorIcon::Grabbing);
         }
+        if let Some(resize) = self.resize.as_ref().filter(|r| !r.released) {
+            return Some(resize.edges.cursor());
+        }
         self.cursor.hud_hover.then_some(CursorIcon::Default)
     }
 

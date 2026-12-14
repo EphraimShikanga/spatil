@@ -143,6 +143,7 @@ pub struct SpatilState {
     pub last_frame: std::time::Instant,
     pub drm: Option<crate::backend::drm::DrmOutput>,
     pub drag: Option<Drag>,
+    pub resize: Option<crate::input::resize::Resize>,
     pub navigate: Option<Navigate>,
     pub pointer_moved: bool,
     pub last_input: Instant,
@@ -346,6 +347,7 @@ impl SpatilState {
             last_frame: std::time::Instant::now(),
             drm: None,
             drag: None,
+            resize: None,
             navigate: None,
             pointer_moved: false,
             last_input: Instant::now(),
@@ -515,6 +517,7 @@ impl SpatilState {
         self.tick_modules();
         self.tick_tooltip(dt_ms);
         self.tick_menu(dt_ms);
+        self.flush_resize();
         self.update_cursor();
         self.publish_hud_text();
         // Derived, not latched: a Presented window that is *closed* rather than

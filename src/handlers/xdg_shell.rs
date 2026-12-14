@@ -9,9 +9,12 @@ use smithay::reexports::wayland_server::Resource;
 use smithay::reexports::wayland_server::protocol::wl_output::WlOutput;
 use smithay::reexports::wayland_server::protocol::wl_seat::WlSeat;
 use smithay::utils::{Logical, Point, Serial, SERIAL_COUNTER};
+use smithay::reexports::wayland_server::protocol::wl_surface::WlSurface;
 use smithay::wayland::shell::xdg::{
-    PopupSurface, PositionerState, ToplevelSurface, XdgShellHandler, XdgShellState,
+    Configure, PopupSurface, PositionerState, ToplevelSurface, XdgShellHandler, XdgShellState,
 };
+
+use crate::input::resize::Edges;
 
 use crate::state::SpatilState;
 use crate::scene::animation::{self, AnimSnapshot, Easing, OnComplete};
@@ -86,6 +89,7 @@ impl XdgShellHandler for SpatilState {
         }
 
         if let Some(entity) = entity_to_close {
+            self.drop_resize_of(entity);
             self.despawn_popups_of(entity);
             if self.config.animation.enabled {
                 // The entity outlives its destroyed Wayland surface to play the
@@ -157,6 +161,37 @@ impl XdgShellHandler for SpatilState {
         };
         if self.begin_client_move(entity, self.pointer_location) {
             self.install_window_grab(start, serial);
+        }
+    }
+
+    fn resize_request(
+        &mut self,
+        surface: ToplevelSurface,
+        _seat: WlSeat,
+        serial: Serial,
+        edges: xdg_toplevel::ResizeEdge,
+    ) {
+        if self.session_locked() || self.world_is_modal() {
+            return;
+        }
+        let Some(edges) = Edges::from_xdg(edges) else {
+            return;
+        };
+        let Some(start) = self.client_grab_start(&surface, serial) else {
+            tracing::debug!(surface = ?surface.wl_surface().id(), "ignoring a resize without a matching pointer grab");
+            return;
+        };
+        let Some(entity) = self.entity_for_surface(&surface.wl_surface().id()) else {
+            return;
+        };
+        if self.begin_client_resize(&surface, entity, edges, self.pointer_location) {
+            self.install_window_grab(start, serial);
+        }
+    }
+
+    fn ack_configure(&mut self, surface: WlSurface, configure: Configure) {
+        if let Configure::Toplevel(configure) = configure {
+            self.resize_acked(&surface, configure.serial);
         }
     }
 

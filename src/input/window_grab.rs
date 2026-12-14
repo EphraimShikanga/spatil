@@ -197,5 +197,6 @@ impl SpatilState {
         if self.drag.as_ref().is_some_and(|drag| drag.client) {
             self.end_drag();
         }
+        self.end_resize();
     }
 }

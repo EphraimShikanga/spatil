@@ -398,7 +398,7 @@ impl SpatilState {
         self.remember_placement(entity);
     }
 
-    fn remember_placement(&mut self, entity: Entity) {
+    pub(crate) fn remember_placement(&mut self, entity: Entity) {
         let mode = self.config.scene_graph.scene_mode();
         self.remember_placement_in(entity, mode);
     }

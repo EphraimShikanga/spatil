@@ -54,7 +54,7 @@ impl SpatilState {
             return;
         }
         // A live drag owns the pointer; the client sees nothing until release.
-        if self.update_drag(self.pointer_location) {
+        if self.update_drag(self.pointer_location) || self.update_resize(self.pointer_location) {
             self.follow_window_grab();
             return;
         }
