@@ -126,6 +126,7 @@ impl CompositorHandler for SpatilState {
         } else if layer_target.is_none()
             && let Some(window_id) = self.mark_committed(&target_surface_id)
         {
+            self.list_toplevel(&target_surface_id);
             self.broadcast_event(&crate::ipc::SpatilEvent::new("window_committed", window_id));
         }
 

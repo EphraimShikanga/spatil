@@ -125,6 +125,8 @@ pub struct SpatilState {
     pub xdg_activation_state: XdgActivationState,
     pub xdg_decoration_state: smithay::wayland::shell::xdg::decoration::XdgDecorationState,
     pub xdg_dialog_state: smithay::wayland::shell::xdg::dialog::XdgDialogState,
+    pub foreign_toplevel_list_state: smithay::wayland::foreign_toplevel_list::ForeignToplevelListState,
+    pub foreign_toplevels: HashMap<ObjectId, smithay::wayland::foreign_toplevel_list::ForeignToplevelHandle>,
     pub xdg_foreign_state: smithay::wayland::xdg_foreign::XdgForeignState,
     pub viewporter_state: smithay::wayland::viewporter::ViewporterState,
     pub single_pixel_buffer_state: smithay::wayland::single_pixel_buffer::SinglePixelBufferState,
@@ -253,6 +255,8 @@ impl SpatilState {
         seat.add_pointer();
         let output_manager_state = OutputManagerState::new_with_xdg_output::<Self>(&display_handle);
         let xdg_activation_state = XdgActivationState::new::<Self>(&display_handle);
+        let foreign_toplevel_list_state =
+            smithay::wayland::foreign_toplevel_list::ForeignToplevelListState::new::<Self>(&display_handle);
         let xdg_dialog_state = smithay::wayland::shell::xdg::dialog::XdgDialogState::new::<Self>(&display_handle);
         let xdg_foreign_state = smithay::wayland::xdg_foreign::XdgForeignState::new::<Self>(&display_handle);
         let xdg_decoration_state =
@@ -360,6 +364,8 @@ impl SpatilState {
             xdg_activation_state,
             xdg_decoration_state,
             xdg_dialog_state,
+            foreign_toplevel_list_state,
+            foreign_toplevels: HashMap::new(),
             xdg_foreign_state,
             viewporter_state,
             single_pixel_buffer_state,

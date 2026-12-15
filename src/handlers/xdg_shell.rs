@@ -75,6 +75,7 @@ impl XdgShellHandler for SpatilState {
 
     fn toplevel_destroyed(&mut self, surface: ToplevelSurface) {
         let id_to_remove = surface.wl_surface().id();
+        self.unlist_toplevel(&id_to_remove);
         self.toplevels
             .retain(|t| t.wl_surface().id() != id_to_remove);
             
@@ -222,6 +223,14 @@ impl XdgShellHandler for SpatilState {
         if let Some(entity) = self.entity_for_surface(&surface.wl_surface().id()) {
             self.minimize_window(entity);
         }
+    }
+
+    fn title_changed(&mut self, surface: ToplevelSurface) {
+        self.relist_toplevel(&surface);
+    }
+
+    fn app_id_changed(&mut self, surface: ToplevelSurface) {
+        self.relist_toplevel(&surface);
     }
 
     fn parent_changed(&mut self, surface: ToplevelSurface) {
