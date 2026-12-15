@@ -23,13 +23,16 @@ enum Handled {
     Input(Keysym),
     TypeInstead(String),
     Escape,
+    CancelSwitch,
 }
 
 /// Of Spatil's actions, what still runs while a client or input method takes the keys.
-fn reserved_action(bound: Option<&Action>, vt: Option<i32>) -> Option<Action> {
+/// Switching survives an input method's grab, not a client's own inhibitor.
+fn reserved_action(bound: Option<&Action>, vt: Option<i32>, switching: bool) -> Option<Action> {
     match (vt, bound) {
         (Some(vt), _) => Some(Action::ChangeVt(vt)),
         (None, Some(Action::Lock)) => Some(Action::Lock),
+        (None, Some(action @ (Action::FocusNext | Action::FocusPrev))) if switching => Some(action.clone()),
         _ => None,
     }
 }
@@ -68,9 +71,10 @@ impl SpatilState {
         let time = self.input_time();
 
         // Read before `input`: the filter runs under the keyboard's lock.
-        let reserved_only = self.shortcuts_inhibited() || self.ime_keyboard_grabbed();
+        let inhibited = self.shortcuts_inhibited();
+        let reserved_only = inhibited || self.ime_keyboard_grabbed();
         // A bound press is intercepted (its action returned); releases forward.
-        let handled = keyboard.input::<Handled, _>(self, keycode, key_state, serial, time, |data, mods, handle| {
+        let (filtered, mods_changed) = keyboard.input_intercept::<FilterResult<Handled>, _>(self, keycode, key_state, |data, mods, handle| {
             if key_state != KeyState::Pressed {
                 // The client never saw the talk key go down, so it must not see it come up.
                 if !data.session_locked() && data.is_talk_key(keycode) {
@@ -86,6 +90,9 @@ impl SpatilState {
             if mods.logo && sym.raw() == keysyms::KEY_Escape && data.escapable() {
                 return FilterResult::Intercept(Handled::Escape);
             }
+            if data.switching() && sym.raw() == keysyms::KEY_Escape {
+                return FilterResult::Intercept(Handled::CancelSwitch);
+            }
             // An open menu grabs the keyboard outright, so arrow keys drive it
             // instead of reaching whichever client still holds focus underneath.
             if data.menu_is_open() {
@@ -96,7 +103,7 @@ impl SpatilState {
                 return FilterResult::Intercept(Handled::Input(sym));
             }
             if reserved_only {
-                return data.reserved_key_route(mods, sym);
+                return data.reserved_key_route(mods, sym, !inhibited);
             }
             if data.agent.phase() == crate::shell::agent::AgentPhase::Listening
                 && sym.raw() == keysyms::KEY_Escape
@@ -124,9 +131,23 @@ impl SpatilState {
                 None => FilterResult::Forward,
             }
         });
-
+        let mods = keyboard.modifier_state();
+        let handled = match filtered {
+            FilterResult::Intercept(handled) => Some(handled),
+            FilterResult::Forward => {
+                // A switch ends on its modifier's release. Focus moves before the release is
+                // forwarded, so the window left behind never sees a lone Alt tap (a menu bar
+                // toggle in some apps) and the new one gets the release of a key it entered with.
+                self.switch_keys_released(&mods);
+                keyboard.input_forward(self, keycode, key_state, serial, time, mods_changed);
+                None
+            }
+        };
         match handled {
             Some(Handled::Act(Action::Familiar)) => self.talk_key_down(keycode),
+            Some(Handled::Act(Action::FocusNext)) => self.switch_windows(true, &mods),
+            Some(Handled::Act(Action::FocusPrev)) => self.switch_windows(false, &mods),
+            Some(Handled::CancelSwitch) => self.finish_switch(false),
             Some(Handled::Act(action)) => self.run_action(action),
             Some(Handled::CancelListening) => {
                 self.cancel_listening();
@@ -139,6 +160,7 @@ impl SpatilState {
             Some(Handled::Escape) => self.escape_focused_window(),
             None => {}
         }
+        self.switch_keys_released(&mods);
     }
 
     fn run_action(&mut self, action: Action) {
@@ -155,6 +177,8 @@ impl SpatilState {
             Action::SetScene(mode) => self.set_scene(mode),
             Action::ChangeVt(vt) => self.change_vt(vt),
             Action::Focus(direction) => self.focus_in_direction(direction),
+            // Run from `dispatch_key`, which knows the modifiers that keep the switch open.
+            Action::FocusNext | Action::FocusPrev => {}
             Action::MoveWindow(direction) => self.move_focused_window(direction),
             Action::Pan(direction) => self.pan_view(direction),
             Action::Present => self.toggle_present(),
@@ -188,9 +212,9 @@ impl SpatilState {
     /// While locked every key goes to the lock surface, except a VT switch and the media keys.
     /// The client (inhibiting shortcuts) or the input method (holding the keyboard) takes
     /// every key but the ways out: locking and VT switches.
-    fn reserved_key_route(&self, mods: &ModifiersState, sym: Keysym) -> FilterResult<Handled> {
+    fn reserved_key_route(&self, mods: &ModifiersState, sym: Keysym, switching: bool) -> FilterResult<Handled> {
         let bound = self.keybindings.get(&KeyCombo::from_state(mods, sym));
-        match reserved_action(bound, vt_switch_target(sym)) {
+        match reserved_action(bound, vt_switch_target(sym), switching) {
             Some(action) => FilterResult::Intercept(Handled::Act(action)),
             None => FilterResult::Forward,
         }
@@ -320,11 +344,15 @@ mod tests {
 
     #[test]
     fn only_the_ways_out_survive_a_client_taking_the_keys() {
-        assert!(matches!(reserved_action(Some(&Action::Lock), None), Some(Action::Lock)));
-        assert!(matches!(reserved_action(None, Some(3)), Some(Action::ChangeVt(3))));
-        assert!(reserved_action(Some(&Action::Present), None).is_none());
-        assert!(reserved_action(Some(&Action::CloseWindow), None).is_none());
-        assert!(reserved_action(None, None).is_none());
+        for switching in [false, true] {
+            assert!(matches!(reserved_action(Some(&Action::Lock), None, switching), Some(Action::Lock)));
+            assert!(matches!(reserved_action(None, Some(3), switching), Some(Action::ChangeVt(3))));
+            assert!(reserved_action(Some(&Action::Present), None, switching).is_none());
+            assert!(reserved_action(Some(&Action::CloseWindow), None, switching).is_none());
+            assert!(reserved_action(None, None, switching).is_none());
+        }
+        assert!(reserved_action(Some(&Action::FocusNext), None, false).is_none(), "an inhibiting client gets Alt+Tab");
+        assert!(matches!(reserved_action(Some(&Action::FocusPrev), None, true), Some(Action::FocusPrev)));
     }
 
     #[test]

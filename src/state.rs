@@ -6,6 +6,7 @@ pub mod popups;
 pub mod presentation;
 pub mod presentation_time;
 pub mod dialogs;
+pub mod switching;
 pub mod window_state;
 
 use std::collections::HashMap;
@@ -144,6 +145,9 @@ pub struct SpatilState {
     /// A window let go with Super+Escape: no pointer constraint or shortcuts inhibitor until
     /// it is refocused.
     pub escaped: Option<smithay::reexports::wayland_server::backend::ObjectId>,
+    /// Windows by when they last had keyboard focus, most recent first.
+    pub mru: Vec<hecs::Entity>,
+    pub switching: Option<switching::Switching>,
     pub cursor_shape_state: smithay::wayland::cursor_shape::CursorShapeManagerState,
     pub session_lock_state: smithay::wayland::session_lock::SessionLockManagerState,
     pub session_lock: lock::SessionLock,
@@ -381,6 +385,8 @@ impl SpatilState {
             shortcuts_inhibitors: Vec::new(),
             pointer_constraint: None,
             escaped: None,
+            mru: Vec::new(),
+            switching: None,
             cursor_shape_state,
             session_lock_state,
             session_lock: Default::default(),
@@ -595,6 +601,7 @@ impl SpatilState {
         let physics = self.physics();
         animation::integrate(&mut self.world, dt_ms, physics);
         self.tick_dialogs(dt_ms);
+        self.tick_switching(dt_ms);
         self.wgpu_state.camera_controller.tick(dt_ms, physics);
         self.wgpu_state.scene_transition.tick(dt_ms);
         self.tick_backdrop(dt_ms);

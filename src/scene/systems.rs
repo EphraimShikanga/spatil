@@ -8,7 +8,7 @@ use crate::config::Direction;
 use crate::renderer::pipeline::Camera;
 use crate::scene::WORLD_SCALE;
 use crate::scene::animation::Tween;
-use crate::scene::components::{Billboard, Minimized, Parent, Popup, Tethered, Transform, WaylandSurface};
+use crate::scene::components::{Billboard, Lift, Minimized, Parent, Popup, Tethered, Transform, WaylandSurface};
 use crate::scene::mode::billboard_rotation;
 
 pub const POPUP_LIFT: f32 = 0.02;
@@ -213,13 +213,17 @@ pub fn update_world_matrices(world: &mut World, camera: &Camera) {
     let facing = billboard_rotation(camera.eye, camera.target);
 
     // First pass: Compute local matrices
-    for (_entity, (transform, billboard, tween)) in
-        world.query_mut::<(&mut Transform, Option<&Billboard>, Option<&Tween>)>()
+    for (_entity, (transform, billboard, tween, lift)) in
+        world.query_mut::<(&mut Transform, Option<&Billboard>, Option<&Tween>, Option<&Lift>)>()
     {
         if billboard.is_some() && tween.is_none() {
             transform.rotation = facing;
         }
-        let matrix = local_matrix(transform);
+        let mut matrix = local_matrix(transform);
+        if let Some(lift) = lift {
+            let normal = transform.rotation * Vector3::unit_z();
+            matrix = Matrix4::from_translation(normal * lift.amount) * matrix;
+        }
         transform.world_matrix = matrix;
     }
 

@@ -6,7 +6,7 @@ use cgmath::{InnerSpace, Quaternion, Rotation, Vector3, Zero};
 use hecs::{Entity, World};
 
 use crate::scene::animation::Tween;
-use crate::scene::components::{Popup, Tethered, Transform, WaylandSurface};
+use crate::scene::components::{Lift, Popup, Tethered, Transform, WaylandSurface};
 use crate::scene::systems::{POPUP_LIFT, local_matrix};
 
 /// How far in front of its parent a dialog floats, in world units.
@@ -35,8 +35,9 @@ impl ParentPose {
     fn of(world: &World, entity: Entity) -> Option<Self> {
         let transform = world.get::<&Transform>(entity).ok()?;
         let surface = world.get::<&WaylandSurface>(entity).ok()?;
+        let lift = world.get::<&Lift>(entity).map(|l| l.amount).unwrap_or(0.0);
         (surface.size.0 > 0 && surface.size.1 > 0).then(|| Self {
-            translation: transform.translation,
+            translation: transform.translation + transform.rotation.rotate_vector(Vector3::unit_z()) * lift,
             rotation: transform.rotation,
             scale: transform.scale,
             size: surface.size,
@@ -98,7 +99,7 @@ pub fn spring_step(
     (position, velocity)
 }
 
-fn scalar_spring_step(value: f32, velocity: f32, target: f32, stiffness: f32, dt: f32) -> (f32, f32) {
+pub(crate) fn scalar_spring_step(value: f32, velocity: f32, target: f32, stiffness: f32, dt: f32) -> (f32, f32) {
     let (p, v) = spring_step(Vector3::new(value, 0.0, 0.0), Vector3::new(velocity, 0.0, 0.0), Vector3::new(target, 0.0, 0.0), stiffness, dt);
     (p.x, v.x)
 }

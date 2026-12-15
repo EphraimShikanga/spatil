@@ -253,22 +253,6 @@ impl SpatilState {
             .map(|(entity, _)| entity)
     }
 
-    /// Toplevels in switching order. Until A6 adds recency, mapped windows go by id.
-    pub fn window_order(&self) -> Vec<Entity> {
-        let mut windows: Vec<(Entity, u32, Option<u64>)> = self
-            .world
-            .query::<(&WaylandSurface, Option<&Minimized>)>()
-            .without::<&crate::scene::components::Popup>()
-            .without::<&crate::scene::components::Tethered>()
-            .iter()
-            .filter(|(_, (s, _))| !s.closing)
-            .map(|(entity, (s, minimized))| (entity, s.window_id, minimized.map(|m| m.order)))
-            .collect();
-        windows.sort_by_key(|(_, id, _)| *id);
-        let entries: Vec<(Entity, Option<u64>)> = windows.into_iter().map(|(e, _, o)| (e, o)).collect();
-        minimized_last(&entries)
-    }
-
     pub fn minimize_window(&mut self, entity: Entity) {
         let entity = self.family_root(entity);
         if self.is_minimized(entity) || self.toplevel_for(entity).is_none() {
@@ -323,7 +307,7 @@ impl SpatilState {
         true
     }
 
-    fn spring_to(&mut self, entity: Entity, target: Vector3<f32>) {
+    pub(crate) fn spring_to(&mut self, entity: Entity, target: Vector3<f32>) {
         let _ = self.world.remove_one::<Tween>(entity);
         if !self.config.animation.enabled {
             let _ = self.world.remove_one::<Velocity>(entity);

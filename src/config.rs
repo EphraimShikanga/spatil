@@ -456,6 +456,8 @@ fn default_keybindings() -> HashMap<String, String> {
         ("Super+Right".to_string(), "focus right".to_string()),
         ("Super+Up".to_string(), "focus up".to_string()),
         ("Super+Down".to_string(), "focus down".to_string()),
+        ("Alt+Tab".to_string(), "focus_next".to_string()),
+        ("Alt+Shift+Tab".to_string(), "focus_prev".to_string()),
         ("Super+Shift+Left".to_string(), "move_window left".to_string()),
         ("Super+Shift+Right".to_string(), "move_window right".to_string()),
         ("Super+Shift+Up".to_string(), "move_window up".to_string()),
@@ -698,6 +700,8 @@ mod tests {
         assert_eq!(bound("XF86AudioMicMute"), Some(Action::MicMute));
         assert_eq!(bound("XF86MonBrightnessDown"), Some(Action::Brightness(keybindings::Adjust::Decrease)));
         assert_eq!(bound("Super+l"), Some(Action::Lock));
+        assert_eq!(bound("Alt+Tab"), Some(Action::FocusNext));
+        assert_eq!(bound("Alt+Shift+Tab"), Some(Action::FocusPrev));
         let own: SpatilConfig = toml::from_str("[shell]\nfamiliar_enabled = false\n").unwrap();
         let own = own.compile_keybindings();
         assert!(!own.values().any(|a| *a == Action::Lock), "Super+L belongs to the user's own shell");

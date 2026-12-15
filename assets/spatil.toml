@@ -302,6 +302,11 @@ temperature = 4000
 #   "minimize"       — sink the focused window far back into the world, still alive.
 #                      A click on it, an app activating it or `restore_window <id>`
 #                      over IPC brings it back. Unbound by default.
+#   "focus_next" / "focus_prev" — switch windows, most recent first. Hold the
+#                      binding's modifier (Alt) and press again (Tab) to step; the
+#                      camera frames each window in turn and lifts it. Letting go
+#                      focuses it (restoring it if minimized); Escape cancels.
+#                      Taken by an app holding a shortcuts inhibitor.
 #   "zoom <in|out>" / "reset_view" — move the camera / ease it back to default.
 #   "orbit <left|right|up|down>" — nudge the camera around the world.
 #   "tilt <up|down>" — recline the windows more or less (strata only; live).
@@ -348,6 +353,8 @@ temperature = 4000
 "Super+minus" = "zoom out"
 "Super+0" = "reset_view"
 # "Super+h" = "minimize"
+"Alt+Tab" = "focus_next"
+"Alt+Shift+Tab" = "focus_prev"
 # Move Familiar between corners without the mouse:
 # "Super+Shift+1" = "orb top_left"
 # "Super+Shift+2" = "orb top_right"

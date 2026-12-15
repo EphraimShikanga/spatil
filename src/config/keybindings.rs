@@ -1,6 +1,6 @@
 use std::str::FromStr;
 
-use smithay::input::keyboard::{Keysym, ModifiersState, xkb};
+use smithay::input::keyboard::{Keysym, ModifiersState, keysyms, xkb};
 
 use crate::renderer::orb::Corner;
 use crate::scene::mode::SceneMode;
@@ -64,6 +64,9 @@ pub enum Action {
     SetScene(SceneMode),
     ChangeVt(i32),
     Focus(Direction),
+    /// Alt+Tab-style switching, most recent first; Alt's release commits.
+    FocusNext,
+    FocusPrev,
     MoveWindow(Direction),
     Pan(Direction),
     Present,
@@ -136,6 +139,8 @@ impl Action {
             "dismiss" => Some(Action::Dismiss),
             "fullscreen" => Some(Action::Fullscreen),
             "minimize" => Some(Action::Minimize),
+            "focus_next" => Some(Action::FocusNext),
+            "focus_prev" => Some(Action::FocusPrev),
             "reset_view" => Some(Action::ResetView),
             "familiar" => Some(Action::Familiar),
             "lock" => Some(Action::Lock),
@@ -234,6 +239,10 @@ impl KeyCombo {
         if (0x41..=0x5a).contains(&self.sym) {
             self.sym += 0x20;
         }
+        // Shift+Tab produces ISO_Left_Tab; a binding names it "Shift+Tab".
+        if self.sym == keysyms::KEY_ISO_Left_Tab {
+            self.sym = keysyms::KEY_Tab;
+        }
         self
     }
 }
@@ -242,6 +251,13 @@ impl KeyCombo {
 mod tests {
     use super::*;
     use smithay::input::keyboard::keysyms;
+
+    #[test]
+    fn shift_tab_matches_a_shift_tab_binding() {
+        let combo = KeyCombo::parse("Alt+Shift+Tab").unwrap();
+        let mods = ModifiersState { alt: true, shift: true, ..Default::default() };
+        assert_eq!(KeyCombo::from_state(&mods, Keysym::from(keysyms::KEY_ISO_Left_Tab)), combo);
+    }
 
     #[test]
     fn parses_modifiers_and_named_key() {
@@ -279,6 +295,8 @@ mod tests {
         );
         assert_eq!(Action::parse("close_window"), Some(Action::CloseWindow));
         assert_eq!(Action::parse("minimize"), Some(Action::Minimize));
+        assert_eq!(Action::parse("focus_next"), Some(Action::FocusNext));
+        assert_eq!(Action::parse("focus_prev"), Some(Action::FocusPrev));
         assert_eq!(Action::parse("quit"), Some(Action::Quit));
         assert_eq!(Action::parse("change_vt 2"), Some(Action::ChangeVt(2)));
         assert_eq!(Action::parse("change_vt x"), None);

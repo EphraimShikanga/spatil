@@ -28,6 +28,7 @@ impl SeatHandler for SpatilState {
         let focused = focused.map(|surface| self.root_surface(surface));
         self.wgpu_state.focused_surface = focused.as_ref().map(|s| s.id());
         self.escape_focus_moved(self.wgpu_state.focused_surface.clone().as_ref());
+        self.note_focus_for_switching(focused.as_ref());
         self.refresh_shortcuts_inhibitors();
 
         let client = focused.as_ref().and_then(|surface| {
