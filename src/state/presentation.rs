@@ -126,10 +126,10 @@ impl SpatilState {
         let (ambient, ambient_size) = match saved {
             Some(saved) => saved,
             None => {
-                let Ok(transform) = self.world.get::<&Transform>(entity) else {
+                let Some(resting) = animation::resting_pose(&self.world, entity) else {
                     return;
                 };
-                (AnimSnapshot::of(&transform), self.configured_size(&surface))
+                (resting, self.configured_size(&surface))
             }
         };
 

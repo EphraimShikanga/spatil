@@ -183,6 +183,23 @@ pub fn integrate(world: &mut World, dt_ms: f32, physics: Physics) {
     }
 }
 
+/// Where a window is headed rather than where it is this frame: the end of its tween, or
+/// its spring's anchor. A pose saved to return to must be this, or interrupting an
+/// animation saves a point part-way and the window creeps on every round trip.
+pub fn resting_pose(world: &World, entity: Entity) -> Option<AnimSnapshot> {
+    if let Ok(tween) = world.get::<&Tween>(entity) {
+        return Some(tween.end);
+    }
+    let mut pose = AnimSnapshot::of(&*world.get::<&Transform>(entity).ok()?);
+    if let Ok(spring) = world.get::<&Spring>(entity) {
+        pose.translation = match spring.axis {
+            Some(axis) => pose.translation + axis * (spring.anchor - pose.translation).dot(axis),
+            None => spring.anchor,
+        };
+    }
+    Some(pose)
+}
+
 pub fn open_start(mode: SceneMode, resting: &AnimSnapshot) -> AnimSnapshot {
     let mut s = *resting;
     s.opacity = 0.0;
@@ -293,6 +310,44 @@ mod tests {
         }
         assert!(Easing::EaseOutExpo.apply(0.5) > 0.5);
         assert!(Easing::EaseOutCubic.apply(0.5) > 0.5);
+    }
+
+    fn pose_at(x: f32) -> AnimSnapshot {
+        let mut transform = Transform::default();
+        transform.translation = Vector3::new(x, 0.0, 0.0);
+        AnimSnapshot::of(&transform)
+    }
+
+    #[test]
+    fn presenting_again_mid_return_does_not_creep() {
+        let mut world = World::new();
+        let window = spawn_at(&mut world, 0.0);
+        let home = pose_at(0.0);
+        let presented = pose_at(3.0);
+        for _ in 0..10 {
+            let saved = resting_pose(&world, window).unwrap();
+            assert!(saved.translation.x.abs() < 1e-5, "home drifted to {:?}", saved.translation);
+            let now = AnimSnapshot::of(&world.get::<&Transform>(window).unwrap());
+            tween_entity(&mut world, window, now, presented, 280.0, Easing::EaseOutCubic, OnComplete::Remove);
+            update(&mut world, 300.0);
+            let now = AnimSnapshot::of(&world.get::<&Transform>(window).unwrap());
+            tween_entity(&mut world, window, now, home, 280.0, Easing::EaseOutCubic, OnComplete::Remove);
+            // Pressed again before the return finishes: the window is visibly short of home.
+            update(&mut world, 200.0);
+            assert!(world.get::<&Transform>(window).unwrap().translation.x > 0.01);
+        }
+    }
+
+    #[test]
+    fn a_settling_window_rests_at_its_spring_anchor() {
+        let mut world = World::new();
+        let window = spawn_at(&mut world, 1.0);
+        let spring = Spring { anchor: Vector3::new(2.0, 0.0, 5.0), axis: None, stiffness: 1.0, damping: 1.0 };
+        world.insert(window, (Velocity::linear(Vector3::new(1.0, 0.0, 0.0)), spring)).unwrap();
+        assert_eq!(resting_pose(&world, window).unwrap().translation, Vector3::new(2.0, 0.0, 5.0));
+        let axis = Spring { anchor: Vector3::new(9.0, 0.0, 5.0), axis: Some(Vector3::unit_z()), stiffness: 1.0, damping: 1.0 };
+        world.insert_one(window, axis).unwrap();
+        assert_eq!(resting_pose(&world, window).unwrap().translation, Vector3::new(1.0, 0.0, 5.0));
     }
 
     fn physics() -> Physics {

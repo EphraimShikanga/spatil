@@ -8,7 +8,7 @@ use smithay::wayland::shell::xdg::ToplevelSurface;
 
 use crate::input::resize::{WindowPlane, window_geometry};
 use crate::scene::WORLD_SCALE;
-use crate::scene::animation::{AnimSnapshot, Tween};
+use crate::scene::animation::{self, AnimSnapshot, Tween};
 use crate::scene::components::{
     Billboard, Maximized, Minimized, Presentation, Spring, Transform, Velocity, WaylandSurface,
     WindowState,
@@ -61,7 +61,7 @@ impl SpatilState {
             return;
         }
         if !self.is_maximized(entity) {
-            let Ok(pose) = self.world.get::<&Transform>(entity).map(|t| AnimSnapshot::of(&t)) else {
+            let Some(pose) = animation::resting_pose(&self.world, entity) else {
                 return;
             };
             let size = self.geometry_size(entity, &toplevel);
@@ -266,7 +266,7 @@ impl SpatilState {
             self.drag = None;
         }
         self.drop_resize_of(entity);
-        let Ok(current) = self.world.get::<&Transform>(entity).map(|t| AnimSnapshot::of(&t)) else {
+        let Some(current) = animation::resting_pose(&self.world, entity) else {
             return;
         };
         let pose = ambient.unwrap_or(current);
