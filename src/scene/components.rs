@@ -142,3 +142,22 @@ pub struct Popup {
 pub struct Parent {
     pub entity: Entity,
 }
+
+/// A dialog pulled toward a spot on its parent window (see `scene::tether`).
+pub struct Tethered {
+    pub parent: Entity,
+    /// Centre-relative fractions of the parent's face, y up.
+    pub spot: (f32, f32),
+    /// 1 for a window's dialog, 2 for that dialog's dialog, and so on.
+    pub level: u32,
+    pub velocity: Vector3<f32>,
+    /// Size multiplier while rising out of the parent; 1 once open.
+    pub grow: f32,
+    pub grow_velocity: f32,
+}
+
+/// The client marked this dialog modal (`xdg_dialog_v1.set_modal`).
+pub struct Modal;
+
+/// How far a parent is dimmed behind its modal dialog, 0..1.
+pub struct ModalDim(pub f32);

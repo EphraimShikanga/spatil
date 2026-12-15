@@ -6,6 +6,7 @@ use winit::event::{ElementState, MouseButton, MouseScrollDelta};
 
 use crate::input::drag::{BTN_LEFT, BTN_MIDDLE, BTN_RIGHT};
 use crate::input::raycast::{raycast_entity, raycast_surface};
+use crate::scene::components::WaylandSurface;
 use crate::shell::module::ModuleId;
 use crate::state::SpatilState;
 
@@ -201,8 +202,14 @@ impl SpatilState {
                     }
                 }
                 None => {
-                    let focus =
-                        raycast_surface(self, self.pointer_location).map(|(surface, _)| surface);
+                    let hit = raycast_entity(self, self.pointer_location);
+                    let modal = hit
+                        .as_ref()
+                        .and_then(|hit| self.modal_redirect(self.window_entity(hit.entity)));
+                    let focus = match modal {
+                        Some(dialog) => self.world.get::<&WaylandSurface>(dialog).ok().map(|s| s.surface.clone()),
+                        None => hit.map(|hit| hit.surface),
+                    };
                     keyboard.set_focus(self, focus, serial);
                 }
             }

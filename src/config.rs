@@ -170,6 +170,8 @@ pub struct Animation {
     pub damping: f32,
     pub spring_stiffness: f32,
     pub spring_damping: f32,
+    /// How hard a dialog is pulled after its parent window; 0 pins it rigidly.
+    pub tether_stiffness: f32,
 }
 
 impl Default for Animation {
@@ -183,6 +185,7 @@ impl Default for Animation {
             damping: 0.02,
             spring_stiffness: 220.0,
             spring_damping: 22.0,
+            tether_stiffness: 160.0,
         }
     }
 }
@@ -670,6 +673,7 @@ mod tests {
         assert_eq!(example.animation.damping, defaults.animation.damping);
         assert_eq!(example.animation.spring_stiffness, defaults.animation.spring_stiffness);
         assert_eq!(example.animation.spring_damping, defaults.animation.spring_damping);
+        assert_eq!(example.animation.tether_stiffness, defaults.animation.tether_stiffness);
         assert_eq!(example.session.lock_command, defaults.session.lock_command);
         assert_eq!(example.session.lock_before_sleep, defaults.session.lock_before_sleep);
         assert_eq!(example.night_light, defaults.night_light);

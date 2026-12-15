@@ -230,6 +230,13 @@ impl SpatilState {
         };
 
         let anchor = drag.last_position - drag.plane_normal * HOVER_LIFT;
+        if self.is_dialog(drag.entity) {
+            if let Ok(transform) = self.world.query_one_mut::<&mut Transform>(drag.entity) {
+                transform.translation = anchor;
+            }
+            self.repin_dialog(drag.entity);
+            return true;
+        }
         let speed = drag.velocity.magnitude();
         let throw = if speed > MAX_THROW_SPEED {
             drag.velocity * (MAX_THROW_SPEED / speed)

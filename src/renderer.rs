@@ -27,7 +27,7 @@ use smithay::reexports::wayland_server::backend::ObjectId;
 use crate::config::{Input, SceneGraph, Shell, SpatilConfig};
 use crate::scene::animation::SceneTransition;
 use crate::scene::camera_controller::CameraController;
-use crate::scene::components::{Popup, Presentation, Transform, WaylandSurface, WindowState};
+use crate::scene::components::{ModalDim, Popup, Presentation, Tethered, Transform, WaylandSurface, WindowState};
 use crate::scene::mode::{self, AetherView, SceneMode};
 use crate::scene::systems::update_world_matrices;
 
@@ -49,6 +49,23 @@ pub use dmabuf::{query_dmabuf_modifiers, query_render_modifiers};
 pub(crate) use dmabuf::query_render_node_dev_t;
 
 const POPUP_SORT_EPSILON: f32 = 1e-3;
+/// A dialog sorts this far in front of its parent: past any stack of the parent's menus.
+const DIALOG_SORT_STEP: f32 = 64.0 * POPUP_SORT_EPSILON;
+/// How far a window's colour goes toward the dim colour behind its modal dialog.
+const MODAL_PARENT_DIM: f32 = 0.35;
+/// Parent chains are cut here; smithay refuses loops, this is a backstop.
+const MAX_DIALOG_CHAIN: u32 = 16;
+
+/// The glass tint, then the dim over it, as one tint (the shader mixes once).
+fn dim_tint(tint: [f32; 4], dim: [f32; 3], amount: f32) -> [f32; 4] {
+    let a = tint[3];
+    let total = a + amount - a * amount;
+    if total <= 1e-6 {
+        return tint;
+    }
+    let mix = |g: f32, d: f32| (g * a * (1.0 - amount) + d * amount) / total;
+    [mix(tint[0], dim[0]), mix(tint[1], dim[1]), mix(tint[2], dim[2]), total]
+}
 
 fn lerp4(a: [f32; 4], b: [f32; 4], t: f32) -> [f32; 4] {
     [
@@ -829,24 +846,41 @@ impl WgpuState {
 
         // Each quad writes its own uniform buffer so both the shadow and color
         // passes read final values without a mid-pass rewrite.
+        // A dialog belongs to its window's family: raised with it, sorted just in front of it.
+        let tethers: HashMap<hecs::Entity, hecs::Entity> =
+            world.query::<&Tethered>().iter().map(|(entity, t)| (entity, t.parent)).collect();
+        let family = |entity: hecs::Entity| {
+            let (mut root, mut levels) = (entity, 0);
+            while let Some(&parent) = tethers.get(&root) {
+                root = parent;
+                levels += 1;
+                if levels >= MAX_DIALOG_CHAIN {
+                    break;
+                }
+            }
+            (root, levels)
+        };
+        let sort_key = |entity: hecs::Entity, own: f32| match family(entity) {
+            (_, 0) => own,
+            (root, levels) => depth_key.get(&root).copied().unwrap_or(own) + levels as f32 * DIALOG_SORT_STEP,
+        };
+        let dim_colour = self.interaction.backdrop_dim_color;
         let mut draw_list: Vec<(usize, f32)> = Vec::new();
         let mut modal_list: Vec<(usize, f32)> = Vec::new();
-        for (entity, (transform, wayland_surface, presentation, popup)) in world
+        for (entity, (transform, wayland_surface, popup, modal_dim)) in world
             .query::<(
                 &Transform,
                 &WaylandSurface,
-                Option<&Presentation>,
                 Option<&Popup>,
+                Option<&ModalDim>,
             )>()
             .iter()
         {
             if !wayland_surface.visible {
                 continue;
             }
-            let state = match popup {
-                Some(popup) => raised.get(&popup.root).copied().unwrap_or(WindowState::Ambient),
-                None => presentation.map_or(WindowState::Ambient, |p| p.state),
-            };
+            let window = popup.map_or(entity, |popup| popup.root);
+            let state = raised.get(&family(window).0).copied().unwrap_or(WindowState::Ambient);
             let modal = state != WindowState::Ambient;
             if world_hidden && !modal {
                 continue;
@@ -877,7 +911,14 @@ impl WgpuState {
                         } else {
                             0.0
                         },
-                        tint: window_tint,
+                        tint: match modal_dim {
+                            Some(dim) if dim.0 > 0.0 => dim_tint(
+                                window_tint,
+                                [dim_colour[0], dim_colour[1], dim_colour[2]],
+                                MODAL_PARENT_DIM * dim.0,
+                            ),
+                            _ => window_tint,
+                        },
                         border_color: self.interaction.focus_border_color,
                         surface_alpha: if quad.has_alpha { 1.0 } else { 0.0 },
                         _pad: 0.0,
@@ -886,10 +927,10 @@ impl WgpuState {
                 );
                 let key = match popup {
                     Some(popup) => {
-                        depth_key.get(&popup.root).copied().unwrap_or(model.w.z)
-                            + (popup.depth + 1) as f32 * POPUP_SORT_EPSILON
+                        let root = depth_key.get(&popup.root).copied().unwrap_or(model.w.z);
+                        sort_key(popup.root, root) + (popup.depth + 1) as f32 * POPUP_SORT_EPSILON
                     }
-                    None => depth_key.get(&entity).copied().unwrap_or(model.w.z),
+                    None => sort_key(entity, depth_key.get(&entity).copied().unwrap_or(model.w.z)),
                 };
                 if modal {
                     modal_list.push((idx, key));
@@ -1427,5 +1468,31 @@ mod shader_tests {
         validate("text.wgsl", include_str!("shaders/text.wgsl"));
         validate("panel.wgsl", include_str!("shaders/panel.wgsl"));
         validate("night_light.wgsl", include_str!("shaders/night_light.wgsl"));
+    }
+}
+
+#[cfg(test)]
+mod dim_tests {
+    use super::dim_tint;
+
+    #[test]
+    fn a_dim_over_clear_glass_is_just_the_dim() {
+        assert_eq!(dim_tint([0.0; 4], [0.1, 0.2, 0.3], 0.35), [0.1, 0.2, 0.3, 0.35]);
+        assert_eq!(dim_tint([0.5, 0.5, 0.5, 0.2], [0.0; 3], 0.0), [0.5, 0.5, 0.5, 0.2]);
+    }
+
+    #[test]
+    fn a_dim_over_tinted_glass_matches_mixing_twice() {
+        let (glass, dim, amount) = ([0.8, 0.4, 0.2, 0.3], [0.1, 0.1, 0.1], 0.35);
+        let tint = dim_tint(glass, dim, amount);
+        let texel = 0.6;
+        let twice = |c: usize| {
+            let once = texel + (glass[c] - texel) * glass[3];
+            once + (dim[c] - once) * amount
+        };
+        for c in 0..3 {
+            let once = texel + (tint[c] - texel) * tint[3];
+            assert!((once - twice(c)).abs() < 1e-5, "channel {c}: {once} vs {}", twice(c));
+        }
     }
 }

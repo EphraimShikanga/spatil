@@ -122,6 +122,9 @@ present_ms = 280    # present/dismiss/fullscreen animation, and the backdrop dim
 damping = 0.02
 spring_stiffness = 220.0
 spring_damping = 22.0
+# Dialogs float in front of their window and follow it on a spring (always settling
+# without a bounce): higher trails less. 0 pins them rigidly to the window.
+tether_stiffness = 160.0
 
 # World interaction: how you drag windows around the 3D world and move the camera.
 #

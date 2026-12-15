@@ -5,6 +5,7 @@ pub mod lock_phase;
 pub mod popups;
 pub mod presentation;
 pub mod presentation_time;
+pub mod dialogs;
 pub mod window_state;
 
 use std::collections::HashMap;
@@ -32,7 +33,7 @@ use crate::shell::power::init_power;
 use crate::shell::tray::{Tray, init_tray};
 use crate::scene::WORLD_SCALE;
 use crate::scene::animation::{self, AnimSnapshot, Easing, OnComplete, Physics, Tween};
-use crate::scene::components::{Billboard, Placement, Popup, Spotlight, Transform, WaylandSurface, WindowState};
+use crate::scene::components::{Billboard, Placement, Popup, Spotlight, Tethered, Transform, WaylandSurface, WindowState};
 use crate::scene::mode::{SceneMode, default_transform};
 use crate::scene::systems::update_map_visibility;
 use smithay::backend::allocator::{Format, Fourcc};
@@ -123,6 +124,8 @@ pub struct SpatilState {
     pub data_device_state: DataDeviceState,
     pub xdg_activation_state: XdgActivationState,
     pub xdg_decoration_state: smithay::wayland::shell::xdg::decoration::XdgDecorationState,
+    pub xdg_dialog_state: smithay::wayland::shell::xdg::dialog::XdgDialogState,
+    pub xdg_foreign_state: smithay::wayland::xdg_foreign::XdgForeignState,
     pub viewporter_state: smithay::wayland::viewporter::ViewporterState,
     pub single_pixel_buffer_state: smithay::wayland::single_pixel_buffer::SinglePixelBufferState,
     pub presentation_state: smithay::wayland::presentation::PresentationState,
@@ -250,6 +253,8 @@ impl SpatilState {
         seat.add_pointer();
         let output_manager_state = OutputManagerState::new_with_xdg_output::<Self>(&display_handle);
         let xdg_activation_state = XdgActivationState::new::<Self>(&display_handle);
+        let xdg_dialog_state = smithay::wayland::shell::xdg::dialog::XdgDialogState::new::<Self>(&display_handle);
+        let xdg_foreign_state = smithay::wayland::xdg_foreign::XdgForeignState::new::<Self>(&display_handle);
         let xdg_decoration_state =
             smithay::wayland::shell::xdg::decoration::XdgDecorationState::new::<Self>(&display_handle);
         let viewporter_state = smithay::wayland::viewporter::ViewporterState::new::<Self>(&display_handle);
@@ -354,6 +359,8 @@ impl SpatilState {
             data_device_state,
             xdg_activation_state,
             xdg_decoration_state,
+            xdg_dialog_state,
+            xdg_foreign_state,
             viewporter_state,
             single_pixel_buffer_state,
             presentation_state,
@@ -489,9 +496,10 @@ impl SpatilState {
         };
         let minimized: Vec<ObjectId> = self
             .world
-            .query::<(&WaylandSurface, &crate::scene::components::Minimized)>()
+            .query::<&WaylandSurface>()
             .iter()
-            .map(|(_, (s, _))| s.id.clone())
+            .filter(|(entity, _)| self.is_minimized(self.family_root(*entity)))
+            .map(|(_, s)| s.id.clone())
             .collect();
         for toplevel in &self.toplevels {
             let root = toplevel.wl_surface();
@@ -522,6 +530,10 @@ impl SpatilState {
         let mode = self.config.scene_graph.scene_mode();
         let open_ms = self.config.animation.open_ms;
         for entity in revealed {
+            if self.is_dialog(entity) {
+                crate::scene::tether::rise_start(&mut self.world, entity);
+                continue;
+            }
             let Some(resting) = self
                 .world
                 .get::<&Transform>(entity)
@@ -570,6 +582,7 @@ impl SpatilState {
         }
         let physics = self.physics();
         animation::integrate(&mut self.world, dt_ms, physics);
+        self.tick_dialogs(dt_ms);
         self.wgpu_state.camera_controller.tick(dt_ms, physics);
         self.wgpu_state.scene_transition.tick(dt_ms);
         self.tick_backdrop(dt_ms);
@@ -768,7 +781,7 @@ impl SpatilState {
             .query::<(&Transform, &WaylandSurface, Option<&Placement>, Option<&Popup>)>()
             .iter()
         {
-            if surface.closing || popup.is_some() {
+            if surface.closing || popup.is_some() || self.world.satisfies::<&Tethered>(entity).unwrap_or(false) {
                 continue;
             }
             let start = AnimSnapshot::of(transform);
@@ -835,6 +848,7 @@ impl SpatilState {
         let entities: Vec<_> = self
             .world
             .query::<(&WaylandSurface, Option<&Popup>)>()
+            .without::<&Tethered>()
             .iter()
             .filter(|(_, (_, popup))| popup.is_none())
             .map(|(entity, _)| entity)
@@ -851,6 +865,7 @@ impl SpatilState {
     fn placeable_entities(&self) -> Vec<hecs::Entity> {
         self.world
             .query::<(&WaylandSurface, Option<&Popup>)>()
+            .without::<&Tethered>()
             .iter()
             .filter(|(_, (s, popup))| !s.closing && popup.is_none())
             .map(|(entity, _)| entity)
@@ -858,6 +873,9 @@ impl SpatilState {
     }
 
     pub fn remember_placement_in(&mut self, entity: hecs::Entity, mode: SceneMode) {
+        if self.is_dialog(entity) {
+            return;
+        }
         let Ok(snapshot) = self.world.get::<&Transform>(entity).map(|t| AnimSnapshot::of(&t)) else {
             return;
         };

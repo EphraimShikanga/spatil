@@ -89,6 +89,7 @@ impl XdgShellHandler for SpatilState {
         }
 
         if let Some(entity) = entity_to_close {
+            self.release_dialogs_of(entity);
             self.drop_resize_of(entity);
             self.despawn_popups_of(entity);
             if self.config.animation.enabled {
@@ -131,6 +132,10 @@ impl XdgShellHandler for SpatilState {
     // Clients fullscreen themselves, so this path must work without our keybinding.
     fn fullscreen_request(&mut self, surface: ToplevelSurface, _output: Option<WlOutput>) {
         match self.entity_for_surface(&surface.wl_surface().id()) {
+            // A tethered dialog's place is in front of its window.
+            Some(entity) if self.is_dialog(entity) => {
+                surface.send_configure();
+            }
             Some(entity) => self.raise_window(entity, WindowState::Fullscreen),
             // No scene entity yet: the client is still owed a configure or it hangs.
             None => {
@@ -194,6 +199,9 @@ impl XdgShellHandler for SpatilState {
 
     fn maximize_request(&mut self, surface: ToplevelSurface) {
         match self.entity_for_surface(&surface.wl_surface().id()) {
+            Some(entity) if self.is_dialog(entity) => {
+                surface.send_configure();
+            }
             Some(entity) => self.maximize_window(entity),
             None => {
                 surface.send_configure();
@@ -214,6 +222,10 @@ impl XdgShellHandler for SpatilState {
         if let Some(entity) = self.entity_for_surface(&surface.wl_surface().id()) {
             self.minimize_window(entity);
         }
+    }
+
+    fn parent_changed(&mut self, surface: ToplevelSurface) {
+        self.tether_to_parent(&surface);
     }
 
     fn ack_configure(&mut self, surface: WlSurface, configure: Configure) {

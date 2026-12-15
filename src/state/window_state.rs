@@ -259,6 +259,7 @@ impl SpatilState {
             .world
             .query::<(&WaylandSurface, Option<&Minimized>)>()
             .without::<&crate::scene::components::Popup>()
+            .without::<&crate::scene::components::Tethered>()
             .iter()
             .filter(|(_, (s, _))| !s.closing)
             .map(|(entity, (s, minimized))| (entity, s.window_id, minimized.map(|m| m.order)))
@@ -269,6 +270,7 @@ impl SpatilState {
     }
 
     pub fn minimize_window(&mut self, entity: Entity) {
+        let entity = self.family_root(entity);
         if self.is_minimized(entity) || self.toplevel_for(entity).is_none() {
             return;
         }
@@ -306,6 +308,7 @@ impl SpatilState {
 
     /// Springs a minimized window back and focuses it; false if it was not minimized.
     pub fn restore_window(&mut self, entity: Entity) -> bool {
+        let entity = self.family_root(entity);
         if self.session_locked() {
             return false;
         }

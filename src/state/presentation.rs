@@ -8,11 +8,13 @@ use smithay::wayland::shell::xdg::ToplevelSurface;
 use crate::scene::WORLD_SCALE;
 use crate::scene::animation::{self, AnimSnapshot, Easing, OnComplete};
 use crate::scene::components::{
-    Billboard, Maximized, Minimized, Presentation, Transform, Transient, WaylandSurface, WindowState,
+    Billboard, Maximized, Minimized, Modal, ModalDim, Presentation, Tethered, Transform, Transient, WaylandSurface,
+    WindowState,
 };
 use crate::state::SpatilState;
 
 impl SpatilState {
+    /// The focused window's family root: window actions on a dialog act on its window.
     pub fn focused_entity(&self) -> Option<Entity> {
         let focused = self.seat.get_keyboard()?.current_focus()?;
         let root = self.root_surface(&focused);
@@ -20,13 +22,14 @@ impl SpatilState {
             .query::<&WaylandSurface>()
             .iter()
             .find(|(_, s)| s.id == root.id() && !s.closing)
-            .map(|(entity, _)| entity)
+            .map(|(entity, _)| self.family_root(entity))
     }
 
     pub fn focus_entity(&mut self, entity: Entity) {
         if self.session_locked() {
             return;
         }
+        let entity = self.modal_dialog_of(entity).unwrap_or(entity);
         let Some(surface) = self
             .world
             .get::<&WaylandSurface>(entity)
@@ -188,7 +191,7 @@ impl SpatilState {
     }
 
     pub fn dismiss_on_backdrop(&mut self, hit: Option<Entity>) -> bool {
-        let window = hit.map(|entity| self.window_entity(entity));
+        let window = hit.map(|entity| self.family_root(self.window_entity(entity)));
         for entity in self.spotlit_windows() {
             if window == Some(entity) {
                 continue;
@@ -233,6 +236,11 @@ impl SpatilState {
                     "state": state,
                     "maximized": self.world.satisfies::<&Maximized>(entity).unwrap_or(false),
                     "minimized": self.world.satisfies::<&Minimized>(entity).unwrap_or(false),
+                    "parent": self.world.get::<&Tethered>(entity).ok()
+                        .and_then(|t| self.world.get::<&WaylandSurface>(t.parent).ok().map(|s| s.window_id)),
+                    "modal": self.world.satisfies::<&Modal>(entity).unwrap_or(false),
+                    "dimmed": self.world.get::<&ModalDim>(entity).map(|d| d.0).unwrap_or(0.0),
+                    "scale": [transform.scale.x, transform.scale.y],
                     "visible": surface.visible,
                     "closing": surface.closing,
                     "size": [surface.size.0, surface.size.1],
@@ -248,6 +256,8 @@ impl SpatilState {
             "under_cursor_local": hit.as_ref().map(|h| [h.local_point.x, h.local_point.y]),
             "spotlit": self.spotlit_windows().iter().map(|e| format!("{e:?}")).collect::<Vec<_>>(),
             "modal": self.modal_window().map(|(e, s)| format!("{e:?} {s:?}")),
+            "focused": self.focused_window()
+                .and_then(|e| self.world.get::<&WaylandSurface>(e).ok().map(|s| s.window_id)),
             "windows": windows,
             "order": self.window_order().iter().filter_map(|e| {
                 self.world.get::<&WaylandSurface>(*e).ok().map(|s| s.window_id)
@@ -326,6 +336,9 @@ impl SpatilState {
     }
 
     pub(crate) fn restore_billboard(&mut self, entity: Entity) {
+        if self.is_dialog(entity) {
+            return;
+        }
         let ambient = self
             .world
             .get::<&Presentation>(entity)
@@ -346,6 +359,7 @@ impl SpatilState {
 
     /// Brings a window to the user: spotlit if it was out in the world, and focused.
     pub fn activate_window(&mut self, entity: Entity) {
+        let entity = self.family_root(entity);
         if self.restore_window(entity) {
             return;
         }

@@ -308,6 +308,7 @@ impl SpatilState {
             if billboard {
                 let _ = self.world.insert_one(entity, Billboard);
             }
+            self.repin_dialog(entity);
             self.remember_placement(entity);
         }
     }

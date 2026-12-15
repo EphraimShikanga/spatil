@@ -8,10 +8,10 @@ use crate::config::Direction;
 use crate::renderer::pipeline::Camera;
 use crate::scene::WORLD_SCALE;
 use crate::scene::animation::Tween;
-use crate::scene::components::{Billboard, Minimized, Parent, Popup, Transform, WaylandSurface};
+use crate::scene::components::{Billboard, Minimized, Parent, Popup, Tethered, Transform, WaylandSurface};
 use crate::scene::mode::billboard_rotation;
 
-const POPUP_LIFT: f32 = 0.02;
+pub const POPUP_LIFT: f32 = 0.02;
 
 pub fn strata_window_placement(window_id: u32) -> Vector3<f32> {
     const COLS: u32 = 3;
@@ -76,6 +76,7 @@ pub fn focus_in_direction(
 
     let candidates: Vec<_> = world
         .query::<(&Transform, &WaylandSurface, Option<&Popup>, Option<&Minimized>)>()
+        .without::<&Tethered>()
         .iter()
         .filter(|(entity, (_, surface, popup, minimized))| {
             *entity != from && surface.visible && !surface.closing && popup.is_none() && minimized.is_none()
@@ -125,7 +126,7 @@ fn pick_in_direction(
     forward.or(wrapped).map(|(_, entity)| entity)
 }
 
-fn local_matrix(transform: &Transform) -> Matrix4<f32> {
+pub(crate) fn local_matrix(transform: &Transform) -> Matrix4<f32> {
     let translation = Matrix4::from_translation(transform.translation);
     let rotation = Matrix4::from(transform.rotation);
     let scale = Matrix4::from_nonuniform_scale(
@@ -222,6 +223,7 @@ pub fn update_world_matrices(world: &mut World, camera: &Camera) {
         transform.world_matrix = matrix;
     }
 
+    crate::scene::tether::pose_dialogs(world);
     pose_popups(world);
 
     // Second pass: Apply parent transforms
