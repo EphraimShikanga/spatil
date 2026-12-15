@@ -129,6 +129,12 @@ pub struct SpatilState {
     pub primary_selection_state: smithay::wayland::selection::primary_selection::PrimarySelectionState,
     /// Feedback for the frame flipped but not yet on screen (DRM).
     pub presentation_in_flight: Vec<smithay::wayland::presentation::PresentationFeedbackCallback>,
+    pub pointer_constraints_state: smithay::wayland::pointer_constraints::PointerConstraintsState,
+    pub relative_pointer_state: smithay::wayland::relative_pointer::RelativePointerManagerState,
+    /// The surface whose lock or confinement is active.
+    pub pointer_constraint: Option<smithay::reexports::wayland_server::protocol::wl_surface::WlSurface>,
+    /// A window let go with Super+Escape; not constrained again until refocused.
+    pub constraint_released_for: Option<smithay::reexports::wayland_server::backend::ObjectId>,
     pub cursor_shape_state: smithay::wayland::cursor_shape::CursorShapeManagerState,
     pub session_lock_state: smithay::wayland::session_lock::SessionLockManagerState,
     pub session_lock: lock::SessionLock,
@@ -252,6 +258,10 @@ impl SpatilState {
             &display_handle,
             libc::CLOCK_MONOTONIC as u32,
         );
+        let pointer_constraints_state =
+            smithay::wayland::pointer_constraints::PointerConstraintsState::new::<Self>(&display_handle);
+        let relative_pointer_state =
+            smithay::wayland::relative_pointer::RelativePointerManagerState::new::<Self>(&display_handle);
         let cursor_shape_state = smithay::wayland::cursor_shape::CursorShapeManagerState::new::<Self>(&display_handle);
         let session_lock_state =
             smithay::wayland::session_lock::SessionLockManagerState::new::<Self, _>(&display_handle, |_| true);
@@ -344,6 +354,10 @@ impl SpatilState {
             presentation_state,
             primary_selection_state,
             presentation_in_flight: Vec::new(),
+            pointer_constraints_state,
+            relative_pointer_state,
+            pointer_constraint: None,
+            constraint_released_for: None,
             cursor_shape_state,
             session_lock_state,
             session_lock: Default::default(),
@@ -559,6 +573,9 @@ impl SpatilState {
         self.tick_tooltip(dt_ms);
         self.tick_menu(dt_ms);
         self.flush_resize();
+        // Focus changes and moving windows both start or end constraints; never from inside
+        // focus_changed, which may run under the pointer's lock.
+        self.refresh_pointer_constraint();
         self.update_cursor();
         self.publish_hud_text();
         // Derived, not latched: a Presented window that is *closed* rather than

@@ -22,6 +22,7 @@ enum Handled {
     TalkKeyUp,
     Input(Keysym),
     TypeInstead(String),
+    ReleasePointer,
 }
 
 fn vt_switch_target(sym: Keysym) -> Option<i32> {
@@ -70,6 +71,10 @@ impl SpatilState {
             if let Some(route) = data.locked_key_route(mods, sym) {
                 return route;
             }
+            // Fixed, not configurable: the way out must not depend on the config being sane.
+            if mods.logo && sym.raw() == keysyms::KEY_Escape && data.pointer_constraint.is_some() {
+                return FilterResult::Intercept(Handled::ReleasePointer);
+            }
             // An open menu grabs the keyboard outright, so arrow keys drive it
             // instead of reaching whichever client still holds focus underneath.
             if data.menu_is_open() {
@@ -117,6 +122,9 @@ impl SpatilState {
             Some(Handled::Input(sym)) => self.hud_input_keysym(sym),
             Some(Handled::Menu(sym)) => self.menu_key(sym),
             Some(Handled::CloseCard) => self.card_escape(),
+            Some(Handled::ReleasePointer) => {
+                self.release_pointer_constraint();
+            }
             None => {}
         }
     }

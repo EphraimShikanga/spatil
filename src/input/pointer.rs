@@ -11,7 +11,7 @@ use crate::state::SpatilState;
 
 impl SpatilState {
     pub fn handle_pointer_motion(&mut self, position: PhysicalPosition<f64>) {
-        self.dispatch_pointer_motion_absolute(position.x, position.y);
+        self.dispatch_constrained_motion((position.x, position.y).into());
     }
 
     pub fn dispatch_pointer_motion_absolute(&mut self, x: f64, y: f64) {
@@ -73,6 +73,7 @@ impl SpatilState {
         let time = self.input_time();
         pointer.motion(self, focus, &MotionEvent { location, serial, time });
         pointer.frame(self);
+        self.refresh_pointer_constraint();
     }
 
     pub fn handle_pointer_button(&mut self, button: MouseButton, state: ElementState) {
@@ -300,6 +301,7 @@ impl SpatilState {
         let time = self.input_time();
         pointer.motion(self, focus, &MotionEvent { location, serial, time });
         pointer.frame(self);
+        self.refresh_pointer_constraint();
     }
 
     fn locked_pointer_button(&mut self, button: u32, state: ButtonState) {

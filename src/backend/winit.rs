@@ -4,7 +4,7 @@ use std::time::Instant;
 use smithay::reexports::calloop::EventLoop as CalloopEventLoop;
 use smithay::reexports::wayland_server::DisplayHandle;
 use winit::application::ApplicationHandler;
-use winit::event::WindowEvent;
+use winit::event::{DeviceEvent, DeviceId, WindowEvent};
 use winit::event_loop::{ActiveEventLoop, EventLoop};
 use winit::window::{Window, WindowId};
 
@@ -56,6 +56,14 @@ impl ApplicationHandler for SpatilApp {
 
             state.run_autostart();
             self.state = Some(state);
+        }
+    }
+
+    fn device_event(&mut self, _event_loop: &ActiveEventLoop, _device: DeviceId, event: DeviceEvent) {
+        // The host's raw mouse delta: what relative-pointer clients see, nested.
+        if let (Some(state), DeviceEvent::MouseMotion { delta }) = (&mut self.state, event) {
+            let utime = Instant::now().duration_since(state.start_time).as_micros() as u64;
+            state.send_relative_motion(delta.into(), delta.into(), utime);
         }
     }
 

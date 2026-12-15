@@ -312,6 +312,9 @@ temperature = 4000
 #                      off (familiar_enabled = false), so your own shell owns it.
 #   Media keys take their XF86 keysym names; no modifiers are needed.
 #
+# Super+Escape is fixed and cannot be rebound: when a game or 3D app has locked or
+# confined the pointer, it lets go until you focus that window again.
+#
 # NOTE: defining this table replaces the built-in defaults entirely.
 [keybindings]
 "Super+Return" = "exec kitty"

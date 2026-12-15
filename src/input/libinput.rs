@@ -1,5 +1,5 @@
 use smithay::backend::input::{
-    Axis, AxisSource, InputEvent, KeyboardKeyEvent, PointerAxisEvent, PointerButtonEvent,
+    Axis, AxisSource, Event, InputEvent, KeyboardKeyEvent, PointerAxisEvent, PointerButtonEvent,
     PointerMotionEvent,
 };
 use smithay::backend::libinput::LibinputInputBackend;
@@ -15,14 +15,8 @@ impl SpatilState {
                 self.dispatch_key(event.key_code(), event.state());
             }
             InputEvent::PointerMotion { event } => {
-                // Relative accelerated delta, raw feels sluggish, accumulated
-                // into the cursor position and clamped to the output.
-                let delta = event.delta();
-                let w = self.wgpu_state.width.max(1) as f64;
-                let h = self.wgpu_state.height.max(1) as f64;
-                let x = (self.pointer_location.x + delta.x).clamp(0.0, w - 1.0);
-                let y = (self.pointer_location.y + delta.y).clamp(0.0, h - 1.0);
-                self.dispatch_pointer_motion_absolute(x, y);
+                // The accelerated delta moves the cursor; raw feels sluggish.
+                self.dispatch_pointer_motion_relative(event.delta(), event.delta_unaccel(), event.time());
             }
             InputEvent::PointerButton { event } => {
                 self.dispatch_pointer_button(event.button_code(), event.state());

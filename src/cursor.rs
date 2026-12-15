@@ -231,6 +231,8 @@ pub struct CursorContext {
     pub spatil: Option<CursorIcon>,
     /// A client surface has pointer focus.
     pub client_focused: bool,
+    /// A client holds the pointer still; it draws its own view of where it is.
+    pub pointer_locked: bool,
     pub client: ClientCursor,
 }
 
@@ -247,6 +249,9 @@ pub fn choose(ctx: CursorContext) -> Choice {
     }
     if ctx.locked {
         return if ctx.lock_surface_focused { client_choice(ctx.client) } else { Choice::Named(CursorIcon::Default) };
+    }
+    if ctx.pointer_locked {
+        return Choice::Hidden;
     }
     if let Some(icon) = ctx.spatil {
         return Choice::Named(icon);
@@ -389,6 +394,7 @@ impl SpatilState {
             lock_surface_focused: focus.as_ref().is_some_and(|f| self.lock_surfaces().contains(f)),
             spatil: self.spatil_cursor(),
             client_focused: focus.is_some(),
+            pointer_locked: self.pointer_locked(),
             client,
         }
     }
@@ -625,6 +631,7 @@ mod tests {
             lock_surface_focused: false,
             spatil: None,
             client_focused: true,
+            pointer_locked: false,
             client,
         }
     }
@@ -663,5 +670,13 @@ mod tests {
         assert_eq!(choose(locked), Choice::Named(CursorIcon::Default), "a stale client request is ignored");
         let on_locker = CursorContext { lock_surface_focused: true, ..locked };
         assert_eq!(choose(on_locker), Choice::Hidden, "the locker may hide it");
+    }
+
+    #[test]
+    fn a_pointer_lock_hides_the_cursor() {
+        let locked = CursorContext { pointer_locked: true, ..ctx(ClientCursor::Named(CursorIcon::Default)) };
+        assert_eq!(choose(locked), Choice::Hidden);
+        let session = CursorContext { locked: true, ..locked };
+        assert_eq!(choose(session), Choice::Named(CursorIcon::Default), "the session lock decides first");
     }
 }
