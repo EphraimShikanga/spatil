@@ -1,4 +1,5 @@
 pub mod constraints;
+pub mod devices;
 pub mod drag;
 pub mod input_method;
 mod keyboard;

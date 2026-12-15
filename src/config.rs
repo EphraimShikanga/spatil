@@ -99,6 +99,9 @@ pub struct Input {
     pub backdrop_dim: f32,
     pub backdrop_dim_color: String,
     pub present_fill: f32,
+    /// Read raw so a bad entry is reported and skipped instead of failing the whole file.
+    pub touchpad: toml::Table,
+    pub mouse: toml::Table,
 }
 
 impl Default for Input {
@@ -117,6 +120,8 @@ impl Default for Input {
             backdrop_dim: 0.55,
             backdrop_dim_color: "#000000".to_string(),
             present_fill: 0.8,
+            touchpad: toml::Table::new(),
+            mouse: toml::Table::new(),
         }
     }
 }
@@ -679,6 +684,9 @@ mod tests {
         assert_eq!(example.session.lock_command, defaults.session.lock_command);
         assert_eq!(example.session.lock_before_sleep, defaults.session.lock_before_sleep);
         assert_eq!(example.night_light, defaults.night_light);
+        let (example_devices, errors) = crate::input::devices::DeviceSettings::from_config(&example.input);
+        assert!(errors.is_empty(), "{errors:?}");
+        assert_eq!(example_devices, crate::input::devices::DeviceSettings::from_config(&defaults.input).0);
 
         // A subset, not equality: the example may demo extra bindings. What must not
         // happen is a default going undocumented, or documented differently.

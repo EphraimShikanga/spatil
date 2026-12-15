@@ -172,6 +172,33 @@ backdrop_dim = 0.55           # how far the world darkens behind a presented win
 backdrop_dim_color = "#000000"
 present_fill = 0.8            # fraction of the screen a presented window covers
 
+# libinput settings for the touchpad and for mice (trackpoints included), applied when a
+# device appears and again whenever this file is saved. Native session only; a nested
+# Spatil has no libinput devices. Every key is optional: an unset key keeps the device's
+# own default, except tap, which is on here (libinput leaves it off). A bad value is
+# reported in the log and skipped; the rest of the file still applies.
+[input.touchpad]
+tap = true
+# tap_button_map = "lrm"           # lrm | lmr: what a 1/2/3-finger tap clicks
+# tap_drag = true
+# tap_drag_lock = false
+# natural_scroll = true
+# scroll_method = "two_finger"     # two_finger | edge | on_button_down | none
+# click_method = "clickfinger"     # clickfinger | button_areas
+# accel_profile = "adaptive"       # adaptive | flat
+# accel_speed = 0.0                # -1.0 to 1.0
+# disable_while_typing = true
+# middle_emulation = false
+# left_handed = false
+# disable_on_external_mouse = false
+
+[input.mouse]
+# natural_scroll = false
+# accel_profile = "adaptive"
+# accel_speed = 0.0
+# middle_emulation = false
+# left_handed = false
+
 # Familiar: the native orb that replaces a taskbar/status bar. It is the system
 # clock, and after `idle_ms` of stillness your mouse cursor glides onto the orb and
 # becomes the sweeping second hand until you touch the mouse again. It stays quiet

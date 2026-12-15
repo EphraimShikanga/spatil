@@ -8,7 +8,6 @@ use smithay::backend::drm::{
     DrmDevice, DrmDeviceFd, DrmEvent, DrmEventMetadata, DrmEventTime, DrmNode, DrmSurface, NodeType,
     PlaneConfig, PlaneState,
 };
-use smithay::backend::input::InputEvent;
 use smithay::backend::libinput::{LibinputInputBackend, LibinputSessionInterface};
 use smithay::backend::session::libseat::LibSeatSession;
 use smithay::backend::session::{Event as SessionEvent, Session};
@@ -243,9 +242,6 @@ fn try_run(config: SpatilConfig) -> Result<(), String> {
     calloop
         .handle()
         .insert_source(libinput_backend, |event, _, state: &mut SpatilState| {
-            if let InputEvent::DeviceAdded { .. } | InputEvent::DeviceRemoved { .. } = event {
-                return;
-            }
             state.process_input_event(event);
         })
         .map_err(|e| format!("insert libinput source: {e}"))?;

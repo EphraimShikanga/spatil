@@ -36,7 +36,8 @@ impl SpatilState {
             | InputEvent::GestureHoldEnd { .. } => {
                 tracing::trace!("touchpad gesture (unhandled until phase 3)");
             }
-            InputEvent::DeviceAdded { .. } | InputEvent::DeviceRemoved { .. } => {}
+            InputEvent::DeviceAdded { device } => self.device_added(device),
+            InputEvent::DeviceRemoved { device } => self.device_removed(&device),
             _ => {}
         }
     }
