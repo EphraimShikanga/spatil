@@ -5,6 +5,7 @@ mod libinput;
 mod pointer;
 pub mod raycast;
 pub mod resize;
+pub mod shortcuts_inhibit;
 pub mod window_grab;
 
 use crate::state::SpatilState;

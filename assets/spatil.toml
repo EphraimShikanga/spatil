@@ -313,7 +313,9 @@ temperature = 4000
 #   Media keys take their XF86 keysym names; no modifiers are needed.
 #
 # Super+Escape is fixed and cannot be rebound: when a game or 3D app has locked or
-# confined the pointer, it lets go until you focus that window again.
+# confined the pointer, or an app (a VM, a remote desktop) takes every key for itself,
+# the window lets go of both until you focus it again. While an app takes every key,
+# only the "lock" binding and VT switches still reach Spatil.
 #
 # NOTE: defining this table replaces the built-in defaults entirely.
 [keybindings]

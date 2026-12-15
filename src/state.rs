@@ -131,10 +131,13 @@ pub struct SpatilState {
     pub presentation_in_flight: Vec<smithay::wayland::presentation::PresentationFeedbackCallback>,
     pub pointer_constraints_state: smithay::wayland::pointer_constraints::PointerConstraintsState,
     pub relative_pointer_state: smithay::wayland::relative_pointer::RelativePointerManagerState,
+    pub keyboard_shortcuts_inhibit_state: smithay::wayland::keyboard_shortcuts_inhibit::KeyboardShortcutsInhibitState,
+    pub shortcuts_inhibitors: Vec<smithay::wayland::keyboard_shortcuts_inhibit::KeyboardShortcutsInhibitor>,
     /// The surface whose lock or confinement is active.
     pub pointer_constraint: Option<smithay::reexports::wayland_server::protocol::wl_surface::WlSurface>,
-    /// A window let go with Super+Escape; not constrained again until refocused.
-    pub constraint_released_for: Option<smithay::reexports::wayland_server::backend::ObjectId>,
+    /// A window let go with Super+Escape: no pointer constraint or shortcuts inhibitor until
+    /// it is refocused.
+    pub escaped: Option<smithay::reexports::wayland_server::backend::ObjectId>,
     pub cursor_shape_state: smithay::wayland::cursor_shape::CursorShapeManagerState,
     pub session_lock_state: smithay::wayland::session_lock::SessionLockManagerState,
     pub session_lock: lock::SessionLock,
@@ -262,6 +265,8 @@ impl SpatilState {
             smithay::wayland::pointer_constraints::PointerConstraintsState::new::<Self>(&display_handle);
         let relative_pointer_state =
             smithay::wayland::relative_pointer::RelativePointerManagerState::new::<Self>(&display_handle);
+        let keyboard_shortcuts_inhibit_state =
+            smithay::wayland::keyboard_shortcuts_inhibit::KeyboardShortcutsInhibitState::new::<Self>(&display_handle);
         let cursor_shape_state = smithay::wayland::cursor_shape::CursorShapeManagerState::new::<Self>(&display_handle);
         let session_lock_state =
             smithay::wayland::session_lock::SessionLockManagerState::new::<Self, _>(&display_handle, |_| true);
@@ -356,8 +361,10 @@ impl SpatilState {
             presentation_in_flight: Vec::new(),
             pointer_constraints_state,
             relative_pointer_state,
+            keyboard_shortcuts_inhibit_state,
+            shortcuts_inhibitors: Vec::new(),
             pointer_constraint: None,
-            constraint_released_for: None,
+            escaped: None,
             cursor_shape_state,
             session_lock_state,
             session_lock: Default::default(),
@@ -576,6 +583,7 @@ impl SpatilState {
         // Focus changes and moving windows both start or end constraints; never from inside
         // focus_changed, which may run under the pointer's lock.
         self.refresh_pointer_constraint();
+        self.refresh_shortcuts_inhibitors();
         self.update_cursor();
         self.publish_hud_text();
         // Derived, not latched: a Presented window that is *closed* rather than

@@ -27,7 +27,8 @@ impl SeatHandler for SpatilState {
     fn focus_changed(&mut self, seat: &Seat<Self>, focused: Option<&WlSurface>) {
         let focused = focused.map(|surface| self.root_surface(surface));
         self.wgpu_state.focused_surface = focused.as_ref().map(|s| s.id());
-        self.constraint_focus_moved(self.wgpu_state.focused_surface.clone().as_ref());
+        self.escape_focus_moved(self.wgpu_state.focused_surface.clone().as_ref());
+        self.refresh_shortcuts_inhibitors();
 
         let client = focused.as_ref().and_then(|surface| {
             self.display_handle.get_client(surface.id()).ok()

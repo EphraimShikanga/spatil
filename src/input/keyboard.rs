@@ -22,7 +22,7 @@ enum Handled {
     TalkKeyUp,
     Input(Keysym),
     TypeInstead(String),
-    ReleasePointer,
+    Escape,
 }
 
 fn vt_switch_target(sym: Keysym) -> Option<i32> {
@@ -72,8 +72,8 @@ impl SpatilState {
                 return route;
             }
             // Fixed, not configurable: the way out must not depend on the config being sane.
-            if mods.logo && sym.raw() == keysyms::KEY_Escape && data.pointer_constraint.is_some() {
-                return FilterResult::Intercept(Handled::ReleasePointer);
+            if mods.logo && sym.raw() == keysyms::KEY_Escape && data.escapable() {
+                return FilterResult::Intercept(Handled::Escape);
             }
             // An open menu grabs the keyboard outright, so arrow keys drive it
             // instead of reaching whichever client still holds focus underneath.
@@ -83,6 +83,9 @@ impl SpatilState {
             // A focused HUD text input takes every key, not the client underneath.
             if data.hud_input_focused() {
                 return FilterResult::Intercept(Handled::Input(sym));
+            }
+            if data.shortcuts_inhibited() {
+                return data.inhibited_key_route(mods, sym);
             }
             if data.agent.phase() == crate::shell::agent::AgentPhase::Listening
                 && sym.raw() == keysyms::KEY_Escape
@@ -122,9 +125,7 @@ impl SpatilState {
             Some(Handled::Input(sym)) => self.hud_input_keysym(sym),
             Some(Handled::Menu(sym)) => self.menu_key(sym),
             Some(Handled::CloseCard) => self.card_escape(),
-            Some(Handled::ReleasePointer) => {
-                self.release_pointer_constraint();
-            }
+            Some(Handled::Escape) => self.escape_focused_window(),
             None => {}
         }
     }
@@ -174,6 +175,17 @@ impl SpatilState {
     }
 
     /// While locked every key goes to the lock surface, except a VT switch and the media keys.
+    /// The client takes every key but the ways out: locking and VT switches.
+    fn inhibited_key_route(&self, mods: &ModifiersState, sym: Keysym) -> FilterResult<Handled> {
+        if let Some(vt) = vt_switch_target(sym) {
+            return FilterResult::Intercept(Handled::Act(Action::ChangeVt(vt)));
+        }
+        match self.keybindings.get(&KeyCombo::from_state(mods, sym)) {
+            Some(Action::Lock) => FilterResult::Intercept(Handled::Act(Action::Lock)),
+            _ => FilterResult::Forward,
+        }
+    }
+
     fn locked_key_route(&self, mods: &ModifiersState, sym: Keysym) -> Option<FilterResult<Handled>> {
         let vt = vt_switch_target(sym);
         let bound = self.keybindings.get(&KeyCombo::from_state(mods, sym));

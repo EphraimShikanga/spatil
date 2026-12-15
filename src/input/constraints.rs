@@ -4,7 +4,6 @@ use cgmath::{Matrix4, SquareMatrix, Vector3, Vector4};
 use smithay::desktop::{WindowSurfaceType, layer_map_for_output};
 use smithay::input::pointer::{PointerHandle, RelativeMotionEvent};
 use smithay::reexports::wayland_server::Resource;
-use smithay::reexports::wayland_server::backend::ObjectId;
 use smithay::reexports::wayland_server::protocol::wl_surface::WlSurface;
 use smithay::utils::{Logical, Point, Rectangle};
 use smithay::wayland::compositor::{RectangleKind, RegionAttributes};
@@ -138,7 +137,7 @@ impl SpatilState {
         let candidate = pointer.current_focus().filter(|surface| {
             let root = self.root_surface(surface).id();
             self.wgpu_state.focused_surface.as_ref() == Some(&root)
-                && self.constraint_released_for.as_ref() != Some(&root)
+                && self.escaped.as_ref() != Some(&root)
                 && (!self.session_locked() || self.lock_surfaces().contains(surface))
         });
         if let Some(current) = self.pointer_constraint.clone()
@@ -192,21 +191,10 @@ impl SpatilState {
         }
     }
 
-    /// Super+Escape: lets go of the pointer until the window is focused again.
-    pub fn release_pointer_constraint(&mut self) -> bool {
-        let (Some(surface), Some(pointer)) = (self.pointer_constraint.clone(), self.seat.get_pointer()) else {
-            return false;
-        };
-        self.constraint_released_for = Some(self.root_surface(&surface).id());
-        self.deactivate_constraint(&surface, &pointer);
-        tracing::info!("pointer constraint released");
-        true
-    }
-
-    /// A window released with Super+Escape may be constrained again once refocused.
-    pub fn constraint_focus_moved(&mut self, root: Option<&ObjectId>) {
-        if self.constraint_released_for.as_ref() != root {
-            self.constraint_released_for = None;
+    pub fn release_pointer_constraint(&mut self) {
+        if let (Some(surface), Some(pointer)) = (self.pointer_constraint.clone(), self.seat.get_pointer()) {
+            self.deactivate_constraint(&surface, &pointer);
+            tracing::info!("pointer constraint released");
         }
     }
 
