@@ -125,6 +125,7 @@ pub struct SpatilState {
     pub xdg_activation_state: XdgActivationState,
     pub xdg_decoration_state: smithay::wayland::shell::xdg::decoration::XdgDecorationState,
     pub xdg_dialog_state: smithay::wayland::shell::xdg::dialog::XdgDialogState,
+    pub ime: crate::input::input_method::InputMethodStates,
     pub foreign_toplevel_list_state: smithay::wayland::foreign_toplevel_list::ForeignToplevelListState,
     pub foreign_toplevels: HashMap<ObjectId, smithay::wayland::foreign_toplevel_list::ForeignToplevelHandle>,
     pub xdg_foreign_state: smithay::wayland::xdg_foreign::XdgForeignState,
@@ -255,6 +256,7 @@ impl SpatilState {
         seat.add_pointer();
         let output_manager_state = OutputManagerState::new_with_xdg_output::<Self>(&display_handle);
         let xdg_activation_state = XdgActivationState::new::<Self>(&display_handle);
+        let ime = crate::input::input_method::InputMethodStates::new(&display_handle);
         let foreign_toplevel_list_state =
             smithay::wayland::foreign_toplevel_list::ForeignToplevelListState::new::<Self>(&display_handle);
         let xdg_dialog_state = smithay::wayland::shell::xdg::dialog::XdgDialogState::new::<Self>(&display_handle);
@@ -364,6 +366,7 @@ impl SpatilState {
             xdg_activation_state,
             xdg_decoration_state,
             xdg_dialog_state,
+            ime,
             foreign_toplevel_list_state,
             foreign_toplevels: HashMap::new(),
             xdg_foreign_state,
@@ -603,6 +606,7 @@ impl SpatilState {
         // focus_changed, which may run under the pointer's lock.
         self.refresh_pointer_constraint();
         self.refresh_shortcuts_inhibitors();
+        self.sync_input_method();
         self.update_cursor();
         self.publish_hud_text();
         // Derived, not latched: a Presented window that is *closed* rather than

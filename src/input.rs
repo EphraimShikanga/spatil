@@ -1,5 +1,6 @@
 pub mod constraints;
 pub mod drag;
+pub mod input_method;
 mod keyboard;
 mod libinput;
 mod pointer;

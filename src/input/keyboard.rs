@@ -25,6 +25,15 @@ enum Handled {
     Escape,
 }
 
+/// Of Spatil's actions, what still runs while a client or input method takes the keys.
+fn reserved_action(bound: Option<&Action>, vt: Option<i32>) -> Option<Action> {
+    match (vt, bound) {
+        (Some(vt), _) => Some(Action::ChangeVt(vt)),
+        (None, Some(Action::Lock)) => Some(Action::Lock),
+        _ => None,
+    }
+}
+
 fn vt_switch_target(sym: Keysym) -> Option<i32> {
     let raw = sym.raw();
     (keysyms::KEY_XF86Switch_VT_1..=keysyms::KEY_XF86Switch_VT_12)
@@ -58,6 +67,8 @@ impl SpatilState {
         let serial = SERIAL_COUNTER.next_serial();
         let time = self.input_time();
 
+        // Read before `input`: the filter runs under the keyboard's lock.
+        let reserved_only = self.shortcuts_inhibited() || self.ime_keyboard_grabbed();
         // A bound press is intercepted (its action returned); releases forward.
         let handled = keyboard.input::<Handled, _>(self, keycode, key_state, serial, time, |data, mods, handle| {
             if key_state != KeyState::Pressed {
@@ -84,8 +95,8 @@ impl SpatilState {
             if data.hud_input_focused() {
                 return FilterResult::Intercept(Handled::Input(sym));
             }
-            if data.shortcuts_inhibited() {
-                return data.inhibited_key_route(mods, sym);
+            if reserved_only {
+                return data.reserved_key_route(mods, sym);
             }
             if data.agent.phase() == crate::shell::agent::AgentPhase::Listening
                 && sym.raw() == keysyms::KEY_Escape
@@ -175,14 +186,13 @@ impl SpatilState {
     }
 
     /// While locked every key goes to the lock surface, except a VT switch and the media keys.
-    /// The client takes every key but the ways out: locking and VT switches.
-    fn inhibited_key_route(&self, mods: &ModifiersState, sym: Keysym) -> FilterResult<Handled> {
-        if let Some(vt) = vt_switch_target(sym) {
-            return FilterResult::Intercept(Handled::Act(Action::ChangeVt(vt)));
-        }
-        match self.keybindings.get(&KeyCombo::from_state(mods, sym)) {
-            Some(Action::Lock) => FilterResult::Intercept(Handled::Act(Action::Lock)),
-            _ => FilterResult::Forward,
+    /// The client (inhibiting shortcuts) or the input method (holding the keyboard) takes
+    /// every key but the ways out: locking and VT switches.
+    fn reserved_key_route(&self, mods: &ModifiersState, sym: Keysym) -> FilterResult<Handled> {
+        let bound = self.keybindings.get(&KeyCombo::from_state(mods, sym));
+        match reserved_action(bound, vt_switch_target(sym)) {
+            Some(action) => FilterResult::Intercept(Handled::Act(action)),
+            None => FilterResult::Forward,
         }
     }
 
@@ -307,6 +317,15 @@ impl SpatilState {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn only_the_ways_out_survive_a_client_taking_the_keys() {
+        assert!(matches!(reserved_action(Some(&Action::Lock), None), Some(Action::Lock)));
+        assert!(matches!(reserved_action(None, Some(3)), Some(Action::ChangeVt(3))));
+        assert!(reserved_action(Some(&Action::Present), None).is_none());
+        assert!(reserved_action(Some(&Action::CloseWindow), None).is_none());
+        assert!(reserved_action(None, None).is_none());
+    }
 
     #[test]
     fn vt_keysyms_map_to_terminals() {
