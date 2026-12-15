@@ -527,6 +527,9 @@ impl SpatilState {
         if let Some(surface) = self.client_cursor_surface() {
             send(&surface);
         }
+        if let Some(surface) = self.ime_popup_surface() {
+            send(&surface);
+        }
     }
 
     pub fn reveal_pending(&mut self) {

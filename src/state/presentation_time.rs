@@ -4,6 +4,7 @@ use std::time::Duration;
 
 use smithay::reexports::wayland_protocols::wp::presentation_time::server::wp_presentation_feedback::Kind;
 use smithay::utils::IsAlive;
+use smithay::reexports::wayland_server::Resource;
 use smithay::reexports::wayland_server::protocol::wl_surface::WlSurface;
 use smithay::desktop::PopupManager;
 use smithay::utils::{Clock, Monotonic};
@@ -58,6 +59,10 @@ impl SpatilState {
         surfaces.extend(self.lock_surfaces().into_iter().map(|s| (s, locked)));
         if let Some(cursor) = self.client_cursor_surface() {
             surfaces.push((cursor, true));
+        }
+        if let Some(popup) = self.ime_popup_surface() {
+            let shown = self.wgpu_state.hud_layout.iter().any(|q| q.id == popup.id());
+            surfaces.push((popup, shown));
         }
         surfaces
     }

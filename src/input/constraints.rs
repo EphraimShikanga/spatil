@@ -245,7 +245,7 @@ impl SpatilState {
         }
     }
 
-    fn surface_to_screen_point(&self, surface: &WlSurface, at: Point<f64, Logical>) -> Option<Point<f64, Logical>> {
+    pub(crate) fn surface_to_screen_point(&self, surface: &WlSurface, at: Point<f64, Logical>) -> Option<Point<f64, Logical>> {
         match self.placement(surface)? {
             Placement::Screen { origin, .. } => Some(at + origin),
             Placement::World { model, size } => {

@@ -71,6 +71,10 @@ impl SpatilState {
                 }
             }
         }
+        // The candidate window draws over every layer, never behind the 3D scene.
+        if let (Some(rect), Some(surface)) = (self.ime_popup_rect(), self.ime_popup_surface()) {
+            layout.push(HudQuad { id: surface.id(), rect });
+        }
         self.wgpu_state.hud_layout = layout;
     }
 

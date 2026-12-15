@@ -75,7 +75,7 @@ impl CompositorHandler for SpatilState {
         };
 
         let layer_target = match (&target_toplevel, &popup_root, &lock_target) {
-            (None, None, None) => self.layer_commit_target(surface),
+            (None, None, None) => self.layer_commit_target(surface).or_else(|| self.ime_commit_target(surface)),
             (None, None, Some(lock)) => Some(lock.clone()),
             _ => None,
         };
