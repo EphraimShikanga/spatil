@@ -63,6 +63,7 @@ impl SpatilState {
                 root,
                 depth: popup_depth(popup),
                 offset: (0, 0),
+                sub: None,
             },
         ));
         tracing::debug!(?entity, "spawned popup entity");
@@ -98,6 +99,7 @@ impl SpatilState {
             let _ = self.world.despawn(entity);
         }
         self.wgpu_state.remove_texture(surface_id);
+        self.despawn_subsurfaces_on(surface_id);
     }
 
     pub fn despawn_popups_of(&mut self, root: Entity) {

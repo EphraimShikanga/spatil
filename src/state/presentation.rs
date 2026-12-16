@@ -8,7 +8,7 @@ use smithay::wayland::shell::xdg::ToplevelSurface;
 use crate::scene::WORLD_SCALE;
 use crate::scene::animation::{self, AnimSnapshot, Easing, OnComplete};
 use crate::scene::components::{
-    Billboard, Maximized, Minimized, Modal, ModalDim, Presentation, Tethered, Transform, Transient, WaylandSurface,
+    Billboard, Maximized, Minimized, Modal, ModalDim, Popup, Presentation, Tethered, Transform, Transient, WaylandSurface,
     WindowState,
 };
 use crate::state::SpatilState;
@@ -245,6 +245,9 @@ impl SpatilState {
                     "closing": surface.closing,
                     "size": [surface.size.0, surface.size.1],
                     "at": [transform.translation.x, transform.translation.y, transform.translation.z],
+                    "subsurface": self.world.get::<&Popup>(entity).ok().and_then(|p| {
+                        p.sub.as_ref().map(|sub| serde_json::json!({ "place": sub.place, "offset": [p.offset.0, p.offset.1] }))
+                    }),
                 })
             })
             .collect();

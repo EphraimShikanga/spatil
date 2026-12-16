@@ -936,7 +936,7 @@ impl WgpuState {
                 let key = match popup {
                     Some(popup) => {
                         let root = depth_key.get(&popup.root).copied().unwrap_or(model.w.z);
-                        sort_key(popup.root, root) + (popup.depth + 1) as f32 * POPUP_SORT_EPSILON
+                        sort_key(popup.root, root) + popup.layer() * POPUP_SORT_EPSILON
                     }
                     None => sort_key(entity, depth_key.get(&entity).copied().unwrap_or(model.w.z)),
                 };

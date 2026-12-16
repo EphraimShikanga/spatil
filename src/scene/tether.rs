@@ -111,7 +111,7 @@ fn rise_alpha(grow: f32) -> f32 {
 
 fn deepest_menus(world: &World) -> HashMap<Entity, u32> {
     let mut deepest = HashMap::new();
-    for (_, popup) in world.query::<&Popup>().iter() {
+    for (_, popup) in world.query::<&Popup>().iter().filter(|(_, popup)| popup.sub.is_none()) {
         let entry = deepest.entry(popup.root).or_insert(popup.depth);
         *entry = (*entry).max(popup.depth);
     }

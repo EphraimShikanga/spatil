@@ -3,6 +3,7 @@ pub mod layers;
 pub mod lock;
 pub mod lock_phase;
 pub mod popups;
+pub mod subsurfaces;
 pub mod presentation;
 pub mod presentation_time;
 pub mod dialogs;

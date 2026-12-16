@@ -5,7 +5,7 @@ use smithay::reexports::wayland_server::{Client, Resource};
 use smithay::wayland::buffer::BufferHandler;
 use smithay::wayland::compositor::{
     BufferAssignment, CompositorClientState, CompositorHandler, CompositorState, SurfaceAttributes,
-    TraversalAction, with_states, with_surface_tree_downward,
+    TraversalAction, is_sync_subsurface, with_states, with_surface_tree_downward,
 };
 use smithay::backend::allocator::Buffer;
 use smithay::reexports::wayland_server::backend::ObjectId;
@@ -18,6 +18,7 @@ use smithay::{delegate_compositor, delegate_shm, delegate_single_pixel_buffer, d
 
 use crate::state::SpatilState;
 use crate::state::client::ClientState;
+use crate::state::subsurfaces::{carrier_of, is_subsurface, note_subsurface_commit};
 
 pub fn tree_contains(root: &WlSurface, surface: &WlSurface) -> bool {
     if root == surface {
@@ -52,6 +53,9 @@ impl CompositorHandler for SpatilState {
 
     fn destroyed(&mut self, surface: &WlSurface) {
         self.cursor_surface_destroyed(surface);
+        if is_subsurface(surface) {
+            self.despawn_subsurface(&surface.id());
+        }
     }
 
     fn commit(&mut self, surface: &WlSurface) {
@@ -59,7 +63,21 @@ impl CompositorHandler for SpatilState {
         if self.commit_cursor_surface(surface) {
             return;
         }
+        if is_subsurface(surface) {
+            note_subsurface_commit(surface);
+            // A synchronized subsurface's state waits for its parent's commit.
+            if !is_sync_subsurface(surface) {
+                self.apply_subsurfaces(&carrier_of(surface), surface);
+            }
+            return;
+        }
+        self.commit_root(surface);
+        self.apply_subsurfaces(surface, surface);
+    }
+}
 
+impl SpatilState {
+    fn commit_root(&mut self, surface: &WlSurface) {
         let lock_target = self.lock_commit_target(surface);
         let mut target_toplevel = None;
         for toplevel in &self.toplevels {
@@ -130,6 +148,12 @@ impl CompositorHandler for SpatilState {
             self.broadcast_event(&crate::ipc::SpatilEvent::new("window_committed", window_id));
         }
 
+        self.import_surface_buffer(surface, &target_surface_id);
+    }
+
+    /// Puts the surface's current buffer on `target`'s quad, then applies its size and crop.
+    pub(crate) fn import_surface_buffer(&mut self, surface: &WlSurface, target_surface_id: &ObjectId) {
+        let target_surface_id = target_surface_id.clone();
         let buffer = with_states(surface, |states| {
             match &states
                 .cached_state
@@ -155,12 +179,8 @@ impl CompositorHandler for SpatilState {
             return;
         };
         let (crop, size) = surface_view(viewport.src, viewport.dst, buffer_size);
-        let subsurface = popup_root.is_none() && layer_target.is_none() && !is_toplevel;
 
         if let Ok(pixel) = get_single_pixel_buffer(&buffer) {
-            if subsurface {
-                return;
-            }
             let [r, g, b, a] = pixel.rgba8888();
             self.wgpu_state.upload_shm_texture(target_surface_id.clone(), 1, 1, 4, &[b, g, r, a], pixel.has_alpha());
             self.apply_surface_view(&target_surface_id, crop, size);
@@ -179,7 +199,7 @@ impl CompositorHandler for SpatilState {
             } else {
                 self.apply_surface_view(&target_surface_id, crop, size);
                 self.frame_stats.record_dmabuf_commit();
-                tracing::trace!(surface_id = ?surface.id(), buffer_id = ?buffer.id(), "attached imported dmabuf texture to toplevel surface");
+                tracing::trace!(surface_id = ?surface.id(), buffer_id = ?buffer.id(), "attached imported dmabuf texture");
             }
             return;
         }
@@ -219,24 +239,17 @@ impl CompositorHandler for SpatilState {
 
         match import_result {
             Ok(Some((bytes, width, height, stride, has_alpha))) => {
-                // HACK: Ignore tiny subsurface commits (like Kitty's CSD window decorations)
-                // so they don't overwrite the main terminal texture in our single-quad
-                // renderer.
-                if subsurface && (width < 100 || height < 100) {
-                    tracing::info!(surface_id = ?surface.id(), width, height, "ignoring tiny subsurface SHM texture to prevent overwriting the main quad");
-                } else {
-                    tracing::info!(surface_id = ?surface.id(), width, height, stride, "uploading SHM texture for toplevel surface");
-                    self.wgpu_state.upload_shm_texture(
-                        target_surface_id.clone(),
-                        width,
-                        height,
-                        stride,
-                        &bytes,
-                        has_alpha,
-                    );
-                    self.frame_stats.record_shm_upload(upload_started.elapsed());
-                    self.apply_surface_view(&target_surface_id, crop, size);
-                }
+                tracing::trace!(surface_id = ?surface.id(), width, height, stride, "uploading SHM texture");
+                self.wgpu_state.upload_shm_texture(
+                    target_surface_id.clone(),
+                    width,
+                    height,
+                    stride,
+                    &bytes,
+                    has_alpha,
+                );
+                self.frame_stats.record_shm_upload(upload_started.elapsed());
+                self.apply_surface_view(&target_surface_id, crop, size);
             }
             Ok(None) => {
                 tracing::warn!("unsupported SHM buffer format, skipping texture import");
@@ -246,9 +259,7 @@ impl CompositorHandler for SpatilState {
             }
         }
     }
-}
 
-impl SpatilState {
     /// The surface's crop and its size on screen, then everything that follows a new size.
     fn apply_surface_view(&mut self, id: &ObjectId, crop: [f32; 4], size: (u32, u32)) {
         self.wgpu_state.set_quad_crop(id, crop);

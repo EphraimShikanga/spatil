@@ -144,7 +144,7 @@ fn popup_pose(
     root_size: (u32, u32),
     size: (u32, u32),
     offset: (i32, i32),
-    depth: u32,
+    layer: f32,
 ) -> Option<(Vector3<f32>, Vector3<f32>)> {
     if root_size.0 == 0 || root_size.1 == 0 || size.0 == 0 || size.1 == 0 {
         return None;
@@ -156,7 +156,7 @@ fn popup_pose(
     let local = Vector3::new(
         fx * root_scale.x,
         fy * root_scale.y,
-        (depth + 1) as f32 * POPUP_LIFT,
+        layer * POPUP_LIFT,
     );
     Some((
         root_translation + root_rotation * local,
@@ -169,30 +169,37 @@ fn popup_pose(
 }
 
 fn pose_popups(world: &mut World) {
-    let roots: HashMap<Entity, (Vector3<f32>, Quaternion<f32>, Vector3<f32>, (u32, u32), f32)> =
-        world
-            .query::<(&Transform, &WaylandSurface)>()
-            .iter()
-            .map(|(entity, (t, s))| {
-                (entity, (t.translation, t.rotation, t.scale, s.size, t.opacity))
-            })
-            .collect();
+    type Root = (Vector3<f32>, Quaternion<f32>, Vector3<f32>, (u32, u32), f32, bool);
+    let roots: HashMap<Entity, Root> = world
+        .query::<(&Transform, &WaylandSurface)>()
+        .without::<&Popup>()
+        .iter()
+        .map(|(entity, (t, s))| {
+            // The world matrix's translation, so a lifted window carries its popups up too.
+            let lifted = t.world_matrix.w.truncate();
+            (entity, (lifted, t.rotation, t.scale, s.size, t.opacity, s.visible))
+        })
+        .collect();
 
     let popups: Vec<_> = world
         .query::<(&Popup, &WaylandSurface)>()
         .iter()
         .map(|(entity, (popup, surface))| {
-            (entity, popup.root, popup.depth, popup.offset, surface.size)
+            (entity, popup.root, popup.layer(), popup.offset, surface.size, popup.sub.is_some())
         })
         .collect();
 
-    for (entity, root, depth, offset, size) in popups {
-        let Some(&(root_pos, root_rot, root_scale, root_size, root_opacity)) = roots.get(&root)
+    for (entity, root, layer, offset, size, sub) in popups {
+        let Some(&(root_pos, root_rot, root_scale, root_size, root_opacity, root_visible)) = roots.get(&root)
         else {
             continue;
         };
+        // A subsurface arrives with its window's first buffer, before the window is shown.
+        if sub && let Ok(surface) = world.query_one_mut::<&mut WaylandSurface>(entity) {
+            surface.visible = root_visible;
+        }
         let Some((translation, scale)) = popup_pose(
-            root_pos, root_rot, root_scale, root_size, size, offset, depth,
+            root_pos, root_rot, root_scale, root_size, size, offset, layer,
         ) else {
             continue;
         };
@@ -253,6 +260,7 @@ pub fn update_world_matrices(world: &mut World, camera: &Camera) {
 mod tests {
     use super::*;
     use cgmath::{One, Rotation3};
+    use smithay::reexports::wayland_server::backend::ObjectId;
 
     fn scene() -> (World, Vec<Entity>) {
         let mut world = World::new();
@@ -318,10 +326,10 @@ mod tests {
     fn pose(
         offset: (i32, i32),
         size: (u32, u32),
-        depth: u32,
+        layer: f32,
     ) -> (Vector3<f32>, Vector3<f32>) {
         let (translation, rotation, scale, root_size) = root();
-        popup_pose(translation, rotation, scale, root_size, size, offset, depth)
+        popup_pose(translation, rotation, scale, root_size, size, offset, layer)
             .expect("both sides have committed")
     }
 
@@ -329,23 +337,43 @@ mod tests {
     fn a_popup_lands_where_the_protocol_offset_puts_it_on_the_window() {
         // A 200x100 menu at the window's top-left corner: its centre sits a tenth of the
         // window in from the left edge and a twelfth down from the top.
-        let (translation, scale) = pose((0, 0), (200, 100), 0);
+        let (translation, scale) = pose((0, 0), (200, 100), 1.0);
         assert!((translation.x - (-0.3)).abs() < 1e-5, "{translation:?}");
         assert!((translation.y - 0.25).abs() < 1e-5, "{translation:?}");
         assert!((scale.x - 0.2).abs() < 1e-5, "{scale:?}");
         assert!((scale.y - 0.1).abs() < 1e-5, "{scale:?}");
 
         // Centred on the window: dead centre, whatever the popup's own size.
-        let (centered, _) = pose((300, 250), (200, 100), 0);
+        let (centered, _) = pose((300, 250), (200, 100), 1.0);
         assert!(centered.x.abs() < 1e-5 && centered.y.abs() < 1e-5, "{centered:?}");
     }
 
     #[test]
     fn each_popup_level_stacks_further_toward_the_viewer() {
-        let (menu, _) = pose((0, 0), (200, 100), 0);
-        let (submenu, _) = pose((0, 0), (200, 100), 1);
+        let (menu, _) = pose((0, 0), (200, 100), 1.0);
+        let (submenu, _) = pose((0, 0), (200, 100), 2.0);
         assert!(menu.z > 0.0, "a popup sits in front of its window, not in it");
         assert!(submenu.z > menu.z, "{submenu:?} should stack over {menu:?}");
+    }
+
+    #[test]
+    fn a_subsurface_below_its_window_sits_behind_it_and_one_above_in_front() {
+        let below = Popup { root: Entity::DANGLING, depth: 0, offset: (0, 0), sub: Some(sub(0, -1)) };
+        let above = Popup { root: Entity::DANGLING, depth: 0, offset: (0, 0), sub: Some(sub(0, 2)) };
+        let menu = Popup { root: Entity::DANGLING, depth: 0, offset: (0, 0), sub: None };
+        let (behind, _) = pose((0, 0), (200, 100), below.layer());
+        let (front, _) = pose((0, 0), (200, 100), above.layer());
+        let (over, _) = pose((0, 0), (200, 100), menu.layer());
+        assert!(behind.z < 0.0 && front.z > 0.0, "{behind:?} {front:?}");
+        assert!(over.z > front.z, "a menu stays over the window's subsurfaces");
+        let far = Popup { root: Entity::DANGLING, depth: 0, offset: (0, 0), sub: Some(sub(0, 99)) };
+        assert!(far.layer() < menu.layer(), "places past the band share its edge");
+        let on_menu = Popup { root: Entity::DANGLING, depth: 0, offset: (0, 0), sub: Some(sub(1, -1)) };
+        assert!(on_menu.layer() > front.z / POPUP_LIFT, "a menu's subsurface stays with the menu");
+    }
+
+    fn sub(level: u32, place: i32) -> crate::scene::components::Sublayer {
+        crate::scene::components::Sublayer { carrier: ObjectId::null(), level, place }
     }
 
     #[test]
@@ -353,7 +381,7 @@ mod tests {
         // Mid open-animation the window is at half scale while its buffer is unchanged:
         // the popup must halve with it, and stay on the same spot of the pane.
         let (translation, rotation, scale, root_size) = root();
-        let (full, full_scale) = pose((0, 0), (200, 100), 0);
+        let (full, full_scale) = pose((0, 0), (200, 100), 1.0);
         let (half, half_scale) = popup_pose(
             translation,
             rotation,
@@ -361,7 +389,7 @@ mod tests {
             root_size,
             (200, 100),
             (0, 0),
-            0,
+            1.0,
         )
         .expect("committed");
         assert!((half.x - full.x / 2.0).abs() < 1e-5, "{half:?} vs {full:?}");
@@ -377,7 +405,7 @@ mod tests {
         let (translation, _, scale, root_size) = root();
         let rotation = Quaternion::from_angle_y(cgmath::Deg(90.0));
         let (posed, _) =
-            popup_pose(translation, rotation, scale, root_size, (200, 100), (0, 0), 0)
+            popup_pose(translation, rotation, scale, root_size, (200, 100), (0, 0), 1.0)
                 .expect("committed");
         assert!((posed.z - 0.3).abs() < 1e-5, "{posed:?}");
         assert!(posed.x.abs() < 0.1, "{posed:?}");
@@ -387,10 +415,10 @@ mod tests {
     fn a_popup_has_no_pose_before_either_side_has_committed() {
         let (translation, rotation, scale, _) = root();
         assert!(
-            popup_pose(translation, rotation, scale, (0, 0), (200, 100), (0, 0), 0).is_none()
+            popup_pose(translation, rotation, scale, (0, 0), (200, 100), (0, 0), 1.0).is_none()
         );
         assert!(
-            popup_pose(translation, rotation, scale, (800, 600), (0, 0), (0, 0), 0).is_none()
+            popup_pose(translation, rotation, scale, (800, 600), (0, 0), (0, 0), 1.0).is_none()
         );
     }
 }

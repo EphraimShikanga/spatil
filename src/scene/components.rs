@@ -144,10 +144,37 @@ impl WaylandSurface {
 
 pub const POPUP_WINDOW_ID: u32 = 0;
 
+/// A surface drawn in its root window's plane: an xdg popup, or a subsurface when `sub` is set.
 pub struct Popup {
     pub root: Entity,
     pub depth: u32,
     pub offset: (i32, i32),
+    pub sub: Option<Sublayer>,
+}
+
+pub struct Sublayer {
+    /// The toplevel or popup surface whose tree it hangs from.
+    pub carrier: ObjectId,
+    /// The carrier's own layer: 0 for the window, a popup's `depth + 1`.
+    pub level: u32,
+    /// Its place in the carrier's stack: negative below the carrier, positive above.
+    pub place: i32,
+}
+
+/// Subsurface places per popup level; places past it share the outermost one.
+pub const SUBLAYER_STEPS: i32 = 8;
+
+impl Popup {
+    /// Height above the root window's plane, in popup levels.
+    pub fn layer(&self) -> f32 {
+        match &self.sub {
+            None => (self.depth + 1) as f32,
+            Some(sub) => {
+                let outer = SUBLAYER_STEPS - 1;
+                sub.level as f32 + sub.place.clamp(-outer, outer) as f32 / SUBLAYER_STEPS as f32
+            }
+        }
+    }
 }
 
 pub struct Parent {

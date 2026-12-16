@@ -10,6 +10,7 @@ use smithay::wayland::shell::wlr_layer::{
 
 use crate::renderer::hud::HudQuad;
 use crate::state::SpatilState;
+use crate::state::subsurfaces::surface_stack;
 
 const HIT_ORDER: [WlrLayer; 2] = [WlrLayer::Overlay, WlrLayer::Top];
 const DRAW_ORDER: [WlrLayer; 2] = [WlrLayer::Top, WlrLayer::Overlay];
@@ -53,20 +54,10 @@ impl SpatilState {
                         continue;
                     };
                     let surface = mapped.wl_surface();
-                    let origin = (geo.loc.x as f32, geo.loc.y as f32);
-                    if let Some(rect) = self.hud_rect(&surface.id(), origin) {
-                        layout.push(HudQuad { id: surface.id(), rect });
-                    }
+                    self.push_hud_tree(&mut layout, surface, (geo.loc.x, geo.loc.y));
                     for (popup, location) in PopupManager::popups_for_surface(surface) {
                         let offset = location - popup.geometry().loc;
-                        let id = popup.wl_surface().id();
-                        let origin = (
-                            (geo.loc.x + offset.x) as f32,
-                            (geo.loc.y + offset.y) as f32,
-                        );
-                        if let Some(rect) = self.hud_rect(&id, origin) {
-                            layout.push(HudQuad { id, rect });
-                        }
+                        self.push_hud_tree(&mut layout, popup.wl_surface(), (geo.loc.x + offset.x, geo.loc.y + offset.y));
                     }
                 }
             }
@@ -76,6 +67,17 @@ impl SpatilState {
             layout.push(HudQuad { id: surface.id(), rect });
         }
         self.wgpu_state.hud_layout = layout;
+    }
+
+    /// The surface and its mapped subsurfaces, bottom to top, from `origin` in screen pixels.
+    fn push_hud_tree(&self, layout: &mut Vec<HudQuad>, surface: &WlSurface, origin: (i32, i32)) {
+        for layered in surface_stack(surface, None).into_iter().filter(|l| l.mapped) {
+            let id = layered.surface.id();
+            let at = ((origin.0 + layered.offset.0) as f32, (origin.1 + layered.offset.1) as f32);
+            if let Some(rect) = self.hud_rect(&id, at) {
+                layout.push(HudQuad { id, rect });
+            }
+        }
     }
 
     fn hud_rect(&self, id: &ObjectId, origin: (f32, f32)) -> Option<[f32; 4]> {
