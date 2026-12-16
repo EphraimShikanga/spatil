@@ -162,10 +162,9 @@ pub struct GestureSession {
 }
 
 impl SpatilState {
-    /// The world point a pan or pinch holds onto: the window under the pointer, else the
+    /// The world point a pan or pinch holds onto at `location`: the window there, else the
     /// Strata floor in front of the camera, else the focal plane.
-    fn gesture_anchor(&self) -> Vector3<f32> {
-        let location = self.pointer_location;
+    pub(crate) fn world_anchor(&self, location: Point<f64, Logical>) -> Vector3<f32> {
         if let Some(hit) = raycast_entity(self, location) {
             return hit.world_hit;
         }
@@ -178,12 +177,19 @@ impl SpatilState {
         self.cursor_on_focal_plane().unwrap_or_else(|| self.wgpu_state.camera.target.to_vec())
     }
 
-    fn momentum_in_flight(&self) -> bool {
+    /// World units per screen pixel at the depth of the anchor under `location`.
+    pub(crate) fn pan_units(&self, location: Point<f64, Logical>) -> f32 {
+        let camera = &self.wgpu_state.camera;
+        let depth = (self.world_anchor(location) - camera.eye.to_vec()).dot(camera.forward());
+        units_per_pixel(depth, camera.fovy, self.wgpu_state.height as f32)
+    }
+
+    pub(crate) fn momentum_in_flight(&self) -> bool {
         self.wgpu_state.camera_controller.gliding()
             || self.world.query::<&Velocity>().iter().any(|(_, v)| v.linear.magnitude2() > 0.0)
     }
 
-    fn stop_momentum(&mut self) {
+    pub(crate) fn stop_momentum(&mut self) {
         self.wgpu_state.camera_controller.stop_glide();
         for (_, velocity) in self.world.query_mut::<&mut Velocity>() {
             velocity.linear = Vector3::zero();
@@ -220,14 +226,9 @@ impl SpatilState {
         };
         let route = route(kind, &input);
         let world = match route {
-            Route::Pan => {
-                let camera = &self.wgpu_state.camera;
-                let depth = (self.gesture_anchor() - camera.eye.to_vec()).dot(camera.forward());
-                let units = units_per_pixel(depth, camera.fovy, self.wgpu_state.height as f32);
-                World::Pan { units, last_ms: time_ms, samples: Vec::new() }
-            }
+            Route::Pan => World::Pan { units: self.pan_units(location), last_ms: time_ms, samples: Vec::new() },
             Route::FourFinger => World::FourFinger { travel: (0.0, 0.0), axis: None, done: 0, opened: false },
-            Route::Pinch => World::Pinch { pivot: self.gesture_anchor(), last_scale: 1.0 },
+            Route::Pinch => World::Pinch { pivot: self.world_anchor(location), last_scale: 1.0 },
             _ => World::None,
         };
         if route == Route::StopMomentum {

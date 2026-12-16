@@ -23,7 +23,7 @@ const CENTRE_LIFT: f32 = 0.2;
 const MAX_THROW_SPEED: f32 = 12.0;
 
 /// Pointer travel (host px) under which a world grab is a click, not a drag.
-const TAP_SLOP: f64 = 6.0;
+pub const TAP_SLOP: f64 = 6.0;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum DragKind {

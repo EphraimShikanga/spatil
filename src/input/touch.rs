@@ -2,6 +2,7 @@
 
 use std::collections::HashMap;
 
+use cgmath::{InnerSpace, Vector3};
 use hecs::Entity;
 use smithay::backend::input::{ButtonState, TouchSlot};
 use smithay::input::touch::{
@@ -11,7 +12,8 @@ use smithay::reexports::wayland_server::protocol::wl_surface::WlSurface;
 use smithay::utils::{Logical, Point, SERIAL_COUNTER, Serial};
 use smithay::wayland::shell::xdg::ToplevelSurface;
 
-use crate::input::drag::BTN_LEFT;
+use crate::input::drag::{BTN_LEFT, TAP_SLOP};
+use crate::input::gestures::{pan_delta, pinch_steps, release_velocity, PanSample};
 use crate::input::raycast::{raycast_entity, surface_point};
 use crate::state::SpatilState;
 
@@ -50,6 +52,47 @@ struct TouchPoint {
 pub struct TouchRuntime {
     points: HashMap<TouchSlot, TouchPoint>,
     hud: Option<TouchSlot>,
+    world: Option<WorldTouch>,
+}
+
+/// Fingers on empty world move the camera like the touchpad's pan and pinch, at the
+/// fingers' own scale (the world follows them; a spread to twice the gap halves the
+/// distance to the pivot).
+struct WorldTouch {
+    /// In landing order; the first two drive the camera.
+    fingers: Vec<(TouchSlot, Point<f64, Logical>)>,
+    /// Modal: the fingers do nothing but a tap.
+    frozen: bool,
+    units: f32,
+    pivot: Vector3<f32>,
+    last: Option<Pair>,
+    samples: Vec<PanSample>,
+    last_ms: u32,
+    /// The first finger's landing point while it is still a tap.
+    tap: Option<Point<f64, Logical>>,
+}
+
+/// Two fingers as a midpoint, the gap between them and the angle of the line through them.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Pair {
+    pub mid: Point<f64, Logical>,
+    pub gap: f64,
+    /// Degrees, clockwise on screen.
+    pub angle: f64,
+}
+
+pub fn pair(a: Point<f64, Logical>, b: Point<f64, Logical>) -> Pair {
+    let (dx, dy) = (b.x - a.x, b.y - a.y);
+    Pair {
+        mid: ((a.x + b.x) / 2.0, (a.y + b.y) / 2.0).into(),
+        gap: (dx * dx + dy * dy).sqrt(),
+        angle: dy.atan2(dx).to_degrees(),
+    }
+}
+
+/// The turn from `from` to `to`, the short way round, in degrees.
+pub fn twist(from: f64, to: f64) -> f64 {
+    (to - from + 540.0).rem_euclid(360.0) - 180.0
 }
 
 /// smithay's default touch grab sends every later finger to the first finger's surface;
@@ -243,9 +286,13 @@ impl SpatilState {
         self.note_input();
         self.cursor.touched = true;
         let serial = SERIAL_COUNTER.next_serial();
+        if !self.session_locked() && self.momentum_in_flight() {
+            self.stop_momentum();
+        }
         let owner = self.touch_route(at, serial);
         self.touch.points.insert(slot, TouchPoint { at, owner: owner.clone() });
         match owner {
+            Owner::World => self.world_touch_down(slot, at),
             Owner::Hud => {
                 self.touch.hud = Some(slot);
                 self.dispatch_pointer_motion_absolute(at.x, at.y);
@@ -274,7 +321,11 @@ impl SpatilState {
                 self.dispatch_pointer_motion_absolute(at.x, at.y);
                 return;
             }
-            Owner::World | Owner::Ignored => return,
+            Owner::World => {
+                self.world_touch_motion(slot, at);
+                return;
+            }
+            Owner::Ignored => return,
             Owner::WindowGrab => at,
             Owner::Client { origin, plane: Some(entity), .. } => {
                 // smithay subtracts the origin it was given at down; add the plane point back.
@@ -307,7 +358,8 @@ impl SpatilState {
                     touch.up(self, &UpEvent { slot, serial, time });
                 }
             }
-            _ => {}
+            Owner::World => self.world_touch_up(slot, false),
+            Owner::Ignored => {}
         }
     }
 
@@ -317,6 +369,7 @@ impl SpatilState {
             self.dispatch_pointer_button(BTN_LEFT, ButtonState::Released);
         }
         self.touch.points.clear();
+        self.touch.world = None;
         if let Some(touch) = self.seat.get_touch() {
             touch.cancel(self);
         }
@@ -384,9 +437,167 @@ impl SpatilState {
             .map(|(slot, p)| serde_json::json!({ "slot": i32::from(*slot), "at": [p.at.x, p.at.y], "owner": p.owner.name() }))
             .collect();
         serde_json::json!({
+            "world_fingers": self.touch.world.as_ref().map_or(0, |w| w.fingers.len()),
             "points": points,
             "hud": self.touch.hud.map(i32::from),
             "cursor_touched": self.cursor.touched,
         })
+    }
+}
+
+impl WorldTouch {
+    fn centre(&self) -> Option<Pair> {
+        match self.fingers.as_slice() {
+            [] => None,
+            [(_, a)] => Some(Pair { mid: *a, gap: 0.0, angle: 0.0 }),
+            [(_, a), (_, b), ..] => Some(pair(*a, *b)),
+        }
+    }
+}
+
+impl SpatilState {
+    fn world_touch_down(&mut self, slot: TouchSlot, at: Point<f64, Logical>) {
+        let frozen = self.world_is_modal();
+        let now = self.input_time();
+        let world = self.touch.world.get_or_insert_with(|| WorldTouch {
+            fingers: Vec::new(),
+            frozen,
+            units: 0.0,
+            pivot: Vector3::new(0.0, 0.0, 0.0),
+            last: None,
+            samples: Vec::new(),
+            last_ms: now,
+            tap: Some(at),
+        });
+        if !world.fingers.is_empty() {
+            world.tap = None;
+        }
+        world.fingers.push((slot, at));
+        self.rebase_world_touch();
+    }
+
+    /// A finger came or went: the camera holds still, and the next motion measures from here.
+    fn rebase_world_touch(&mut self) {
+        let Some(centre) = self.touch.world.as_ref().and_then(WorldTouch::centre) else {
+            return;
+        };
+        let units = self.pan_units(centre.mid);
+        let pivot = self.world_anchor(centre.mid);
+        if let Some(world) = &mut self.touch.world {
+            world.units = units;
+            world.pivot = pivot;
+            world.last = Some(centre);
+        }
+    }
+
+    fn world_touch_motion(&mut self, slot: TouchSlot, at: Point<f64, Logical>) {
+        let locked = self.session_locked();
+        let now = self.input_time();
+        let zoom_speed = self.config.input.zoom_speed.clamp(0.01, 0.9);
+        let (right, up) = self.wgpu_state.camera.screen_axes();
+        let Some(world) = &mut self.touch.world else {
+            return;
+        };
+        let Some(finger) = world.fingers.iter_mut().find(|(s, _)| *s == slot) else {
+            return;
+        };
+        finger.1 = at;
+        if let Some(start) = world.tap {
+            let (dx, dy) = (at.x - start.x, at.y - start.y);
+            if dx * dx + dy * dy > TAP_SLOP * TAP_SLOP {
+                world.tap = None;
+            }
+        }
+        if world.frozen || locked {
+            return;
+        }
+        let (Some(now_pair), Some(last)) = (world.centre(), world.last) else {
+            return;
+        };
+        world.last = Some(now_pair);
+        let moved = pan_delta((now_pair.mid.x - last.mid.x, now_pair.mid.y - last.mid.y), right, up, world.units, 1.0);
+        world.samples.push((world.last_ms, now, moved));
+        if world.samples.len() > 64 {
+            world.samples.drain(..32);
+        }
+        world.last_ms = now;
+        let two = world.fingers.len() >= 2;
+        let pivot = world.pivot;
+        let controller = &mut self.wgpu_state.camera_controller;
+        controller.pan_by(moved);
+        if two {
+            let steps = pinch_steps(last.gap, now_pair.gap, 1.0, zoom_speed);
+            // The pan kept the pivot under the midpoint, so zooming toward it keeps it there.
+            if steps.is_finite() && steps != 0.0 {
+                controller.zoom_toward(pivot, steps, zoom_speed);
+            }
+            controller.orbit(twist(last.angle, now_pair.angle) as f32, 0.0);
+        }
+    }
+
+    fn world_touch_up(&mut self, slot: TouchSlot, cancelled: bool) {
+        let Some(world) = &mut self.touch.world else {
+            return;
+        };
+        world.fingers.retain(|(s, _)| *s != slot);
+        if !world.fingers.is_empty() {
+            self.rebase_world_touch();
+            return;
+        }
+        let world = self.touch.world.take().expect("checked above");
+        if cancelled || self.session_locked() {
+            return;
+        }
+        if let Some(at) = world.tap {
+            // A tap does what a click there does.
+            self.dispatch_pointer_motion_absolute(at.x, at.y);
+            self.dispatch_pointer_button(BTN_LEFT, ButtonState::Pressed);
+            self.dispatch_pointer_button(BTN_LEFT, ButtonState::Released);
+            return;
+        }
+        if world.frozen {
+            return;
+        }
+        let velocity = release_velocity(&world.samples, self.input_time());
+        if self.config.animation.enabled && velocity.magnitude2() > 0.0 {
+            self.wgpu_state.camera_controller.glide(velocity);
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn p(x: f64, y: f64) -> Point<f64, Logical> {
+        (x, y).into()
+    }
+
+    #[test]
+    fn two_fingers_give_their_midpoint_gap_and_angle() {
+        let two = pair(p(100.0, 100.0), p(200.0, 100.0));
+        assert_eq!(two.mid, p(150.0, 100.0));
+        assert!((two.gap - 100.0).abs() < 1e-9);
+        assert!(two.angle.abs() < 1e-9);
+        // Screen y grows downward, so turning the line clockwise raises its angle.
+        let turned = pair(p(100.0, 100.0), p(100.0, 200.0));
+        assert!((turned.angle - 90.0).abs() < 1e-9);
+    }
+
+    #[test]
+    fn a_twist_takes_the_short_way_round() {
+        assert!((twist(10.0, 30.0) - 20.0).abs() < 1e-9);
+        assert!((twist(170.0, -170.0) - 20.0).abs() < 1e-9);
+        assert!((twist(-170.0, 170.0) + 20.0).abs() < 1e-9);
+    }
+
+    #[test]
+    fn spreading_to_twice_the_gap_zooms_like_the_touchpad_pinch_at_scale_two() {
+        let (before, after) = (pair(p(0.0, 0.0), p(100.0, 0.0)), pair(p(-50.0, 0.0), p(150.0, 0.0)));
+        let fingers = pinch_steps(before.gap, after.gap, 1.0, 0.1);
+        let touchpad = pinch_steps(1.0, 2.0, 1.0, 0.1);
+        assert!((fingers - touchpad).abs() < 1e-5);
+        assert!(fingers > 0.0, "spreading moves in");
+        assert_eq!(before.mid, after.mid, "a symmetric spread does not pan");
     }
 }

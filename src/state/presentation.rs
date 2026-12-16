@@ -258,6 +258,10 @@ impl SpatilState {
             "modal": self.modal_window().map(|(e, s)| format!("{e:?} {s:?}")),
             "ime_popup": self.ime_popup_rect(),
             "lid_closed": self.lid_closed,
+            "camera": {
+                "eye": [self.wgpu_state.camera.eye.x, self.wgpu_state.camera.eye.y, self.wgpu_state.camera.eye.z],
+                "target": [self.wgpu_state.camera.target.x, self.wgpu_state.camera.target.y, self.wgpu_state.camera.target.z],
+            },
             "switch_candidate": self.switching.as_ref().and_then(|s| s.session.candidate())
                 .and_then(|e| self.world.get::<&WaylandSurface>(e).ok().map(|s| s.window_id)),
             "focused": self.focused_window()
