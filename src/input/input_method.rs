@@ -14,6 +14,7 @@ use smithay::wayland::virtual_keyboard::VirtualKeyboardManagerState;
 use smithay::{delegate_input_method_manager, delegate_text_input_manager, delegate_virtual_keyboard_manager};
 
 use crate::handlers::compositor::tree_contains;
+use crate::renderer::SurfaceQuad;
 use crate::scene::components::WaylandSurface;
 use crate::state::SpatilState;
 
@@ -100,7 +101,7 @@ impl SpatilState {
             return None;
         }
         let id = popup.wl_surface().id();
-        let (_, quad) = self.wgpu_state.quads.iter().find(|(q, _)| *q == id)?;
+        let (_, SurfaceQuad { quad, .. }) = self.wgpu_state.quads.iter().find(|(q, _)| *q == id)?;
         let caret = popup.text_input_rectangle();
         let (x, y) = (caret.loc.x as f64, caret.loc.y as f64);
         let (w, h) = (caret.size.w as f64, caret.size.h as f64);

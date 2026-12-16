@@ -361,7 +361,7 @@ impl SpatilState {
         let top = geometry.art[1] + (ART - NORMAL * 12.5 - NORMAL * 11.0) * 0.5;
         let (title, _) = crate::hud::text::fit(&now.track.title, &font, 12.5, 500, width);
         let (artist, _) = crate::hud::text::fit(&now.track.artist, &font, 11.0, REGULAR, width);
-        let runs = &mut self.wgpu_state.text_runs;
+        let runs = &mut self.wgpu_state.hud.text_runs;
         runs.push(TextRun {
             text: title,
             x,

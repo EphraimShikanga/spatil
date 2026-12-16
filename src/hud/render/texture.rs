@@ -1,14 +1,12 @@
 use cgmath::SquareMatrix;
 use wgpu::util::DeviceExt;
 
-use crate::renderer::pipeline::QuadUniform;
+use super::quad::QuadUniform;
 
-/// A committed surface's texture plus its per-quad uniform buffer and bind
-/// groups (color pass at `@group(0)`, shadow pass at `@group(1)`).
+/// A texture with its own quad uniform buffer and bind group.
 pub struct TexturedQuad {
     pub texture: wgpu::Texture,
     pub bind_group: wgpu::BindGroup,
-    pub shadow_bind_group: wgpu::BindGroup,
     pub uniform_buffer: wgpu::Buffer,
     pub width: u32,
     pub height: u32,
@@ -23,7 +21,6 @@ impl TexturedQuad {
         device: &wgpu::Device,
         queue: &wgpu::Queue,
         bind_group_layout: &wgpu::BindGroupLayout,
-        shadow_quad_layout: &wgpu::BindGroupLayout,
         width: u32,
         height: u32,
         stride: u32,
@@ -81,7 +78,6 @@ impl TexturedQuad {
         Self::assemble(
             device,
             bind_group_layout,
-            shadow_quad_layout,
             texture,
             width,
             height,
@@ -94,7 +90,6 @@ impl TexturedQuad {
     pub fn from_wgpu_texture(
         device: &wgpu::Device,
         bind_group_layout: &wgpu::BindGroupLayout,
-        shadow_quad_layout: &wgpu::BindGroupLayout,
         texture: wgpu::Texture,
         width: u32,
         height: u32,
@@ -104,7 +99,6 @@ impl TexturedQuad {
         Self::assemble(
             device,
             bind_group_layout,
-            shadow_quad_layout,
             texture,
             width,
             height,
@@ -116,7 +110,6 @@ impl TexturedQuad {
     fn assemble(
         device: &wgpu::Device,
         bind_group_layout: &wgpu::BindGroupLayout,
-        shadow_quad_layout: &wgpu::BindGroupLayout,
         texture: wgpu::Texture,
         width: u32,
         height: u32,
@@ -167,19 +160,9 @@ impl TexturedQuad {
             ],
         });
 
-        let shadow_bind_group = device.create_bind_group(&wgpu::BindGroupDescriptor {
-            label: Some("quad shadow bind group"),
-            layout: shadow_quad_layout,
-            entries: &[wgpu::BindGroupEntry {
-                binding: 0,
-                resource: uniform_buffer.as_entire_binding(),
-            }],
-        });
-
         Self {
             texture,
             bind_group,
-            shadow_bind_group,
             uniform_buffer,
             width,
             height,

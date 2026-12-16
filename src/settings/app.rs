@@ -10,24 +10,25 @@ use winit::event_loop::{ActiveEventLoop, EventLoop};
 use winit::window::{Window, WindowId};
 
 use crate::config::SpatilConfig;
-use crate::renderer::WgpuState;
 use crate::settings::{HEIGHT, Section, Settings, Values, WIDTH};
 use crate::hud::canvas::Canvas;
 use crate::hud::hudlog::HudLog;
+use crate::hud::render::snapshot::Snapshotter;
+use crate::hud::render::{HudRenderer, gpu};
 
-/// One frame of the client into `wgpu`'s HUD lists: the window, then any open menu above it.
-pub fn frame(settings: &mut Settings, wgpu: &mut WgpuState, log: &mut HudLog) {
-    wgpu.panels.clear();
-    wgpu.text_runs.clear();
-    wgpu.tray_layout.clear();
-    wgpu.overlay_panels.clear();
-    wgpu.overlay_runs.clear();
-    wgpu.hud_segments.clear();
+/// One frame of the client into `hud`'s lists: the window, then any open menu above it.
+pub fn frame(settings: &mut Settings, hud: &mut HudRenderer, log: &mut HudLog) {
+    hud.panels.clear();
+    hud.text_runs.clear();
+    hud.tray_layout.clear();
+    hud.overlay_panels.clear();
+    hud.overlay_runs.clear();
+    hud.segments.clear();
     let mut canvas = Canvas::new(&settings.font, log.enabled);
     settings.draw(&mut canvas);
-    crate::hud::canvas::commit(wgpu, log, canvas);
+    crate::hud::canvas::commit(hud, log, canvas);
     let font = settings.font.clone();
-    settings.menu.draw(&font, 13.0, &mut wgpu.overlay_panels, &mut wgpu.overlay_runs);
+    settings.menu.draw(&font, 13.0, &mut hud.overlay_panels, &mut hud.overlay_runs);
 }
 
 struct App {
@@ -35,8 +36,7 @@ struct App {
     window: Option<Arc<Window>>,
     surface: Option<wgpu::Surface<'static>>,
     surface_config: Option<wgpu::SurfaceConfiguration>,
-    wgpu: Option<WgpuState>,
-    world: hecs::World,
+    hud: Option<HudRenderer>,
     settings: Settings,
     log: HudLog,
     last: Instant,
@@ -55,13 +55,19 @@ impl ApplicationHandler for App {
             .with_decorations(false)
             .with_transparent(true);
         let window = Arc::new(event_loop.create_window(attrs).expect("a window"));
-        let (mut wgpu, surface, surface_config) = pollster::block_on(WgpuState::new_winit(window.clone(), &self.config));
-        wgpu.hud_scale = window.scale_factor() as f32;
-        wgpu.flat_backdrop = Some([0.0, 0.0, 0.0, 0.0]);
+        let size = window.inner_size();
+        let gpu = pollster::block_on(gpu::open_window(window.clone(), (size.width, size.height), |_| wgpu::Features::empty()));
+        self.hud = Some(HudRenderer::new(
+            &gpu.device,
+            &gpu.queue,
+            gpu.config.format,
+            (gpu.config.width, gpu.config.height),
+            window.scale_factor() as f32,
+            &self.config.shell,
+        ));
         self.window = Some(window);
-        self.surface = Some(surface);
-        self.surface_config = Some(surface_config);
-        self.wgpu = Some(wgpu);
+        self.surface = Some(gpu.surface);
+        self.surface_config = Some(gpu.config);
     }
 
     fn window_event(&mut self, event_loop: &ActiveEventLoop, _id: WindowId, event: WindowEvent) {
@@ -78,11 +84,11 @@ impl ApplicationHandler for App {
                 }
             }
             WindowEvent::Resized(size) => {
-                if let (Some(surface), Some(config), Some(wgpu)) = (&self.surface, &mut self.surface_config, &mut self.wgpu) {
+                if let (Some(surface), Some(config), Some(hud)) = (&self.surface, &mut self.surface_config, &mut self.hud) {
                     config.width = size.width.max(1);
                     config.height = size.height.max(1);
-                    surface.configure(&wgpu.device, config);
-                    wgpu.resize(config.width, config.height);
+                    surface.configure(&hud.device, config);
+                    hud.resize(config.width, config.height);
                 }
             }
             WindowEvent::CursorMoved { position, .. } => {
@@ -118,21 +124,21 @@ impl App {
         self.last = Instant::now();
         let (stiffness, damping) = (self.config.animation.spring_stiffness, self.config.animation.spring_damping);
         self.settings.tick(dt.min(50.0), stiffness, damping);
-        let (Some(surface), Some(config), Some(wgpu)) = (&self.surface, &self.surface_config, &mut self.wgpu) else {
+        let (Some(surface), Some(config), Some(hud)) = (&self.surface, &self.surface_config, &mut self.hud) else {
             return;
         };
-        frame(&mut self.settings, wgpu, &mut self.log);
+        frame(&mut self.settings, hud, &mut self.log);
         let texture = match surface.get_current_texture() {
             wgpu::CurrentSurfaceTexture::Success(t) | wgpu::CurrentSurfaceTexture::Suboptimal(t) => t,
             wgpu::CurrentSurfaceTexture::Outdated | wgpu::CurrentSurfaceTexture::Lost => {
-                surface.configure(&wgpu.device, config);
+                surface.configure(&hud.device, config);
                 return;
             }
             _ => return,
         };
         let view = texture.texture.create_view(&wgpu::TextureViewDescriptor::default());
-        wgpu.render(&mut self.world, &view);
-        wgpu.queue.present(texture);
+        hud.render(&view, [0.0; 4]);
+        hud.queue.present(texture);
     }
 }
 
@@ -149,8 +155,7 @@ pub fn run() {
         window: None,
         surface: None,
         surface_config: None,
-        wgpu: None,
-        world: hecs::World::new(),
+        hud: None,
         settings,
         log: HudLog::default(),
         last: Instant::now(),
@@ -171,23 +176,20 @@ pub fn snapshot(dir: &std::path::Path) {
     }
     for scale in [1u32, 2] {
         let (w, h) = (WIDTH as u32 * scale, HEIGHT as u32 * scale);
-        let mut gpu = match crate::hud::render::snapshot::headless_sized(&config, w, h) {
-            Ok(g) => g,
+        let mut hud = match HudRenderer::headless((w, h), scale as f32, &config.shell) {
+            Ok(h) => h,
             Err(err) => {
                 eprintln!("spatil-settings snapshot: {err}");
                 return;
             }
         };
-        gpu.hud_scale = scale as f32;
-        gpu.flat_backdrop = Some([0.0, 0.0, 0.0, 1.0]);
-        let shooter = match crate::hud::render::snapshot::Snapshotter::sized(&gpu, dir, w, h) {
+        let shooter = match Snapshotter::new(&hud.device, dir, w, h) {
             Ok(s) => s,
             Err(err) => {
                 eprintln!("spatil-settings snapshot: {err}");
                 return;
             }
         };
-        let mut world = hecs::World::new();
         for (section, name, reference) in [
             (Section::World, "settings-world", "SettingsScene"),
             (Section::Familiar, "settings-familiar", "SettingsFamiliar"),
@@ -196,9 +198,10 @@ pub fn snapshot(dir: &std::path::Path) {
             let mut settings = Settings::new(Values::design(), None, &config.shell.font);
             settings.section = section;
             let mut log = HudLog { enabled: scale == 1, entries: Vec::new() };
-            frame(&mut settings, &mut gpu, &mut log);
+            frame(&mut settings, &mut hud, &mut log);
             let suffix = if scale == 1 { String::new() } else { format!("@{scale}x") };
-            match shooter.capture(&mut gpu, &mut world, &format!("{name}{suffix}")) {
+            let (device, queue) = (hud.device.clone(), hud.queue.clone());
+            match shooter.capture(&device, &queue, &format!("{name}{suffix}"), |view| hud.render(view, [0.0, 0.0, 0.0, 1.0])) {
                 Ok(path) => println!("{}", path.display()),
                 Err(err) => eprintln!("spatil-settings snapshot {name}: {err}"),
             }

@@ -368,8 +368,8 @@ impl SpatilState {
         }
         let ink = Ink::new(self.wgpu_state.orb.body_color);
         let font = self.config.shell.font.clone();
-        let mut panels = std::mem::take(&mut self.wgpu_state.panels);
-        let mut runs = std::mem::take(&mut self.wgpu_state.text_runs);
+        let mut panels = std::mem::take(&mut self.wgpu_state.hud.panels);
+        let mut runs = std::mem::take(&mut self.wgpu_state.hud.text_runs);
         let mut buttons = Vec::new();
         let paint = Paint { font: &font, alpha };
 
@@ -466,8 +466,8 @@ impl SpatilState {
             }
         }
 
-        self.wgpu_state.panels = panels;
-        self.wgpu_state.text_runs = runs;
+        self.wgpu_state.hud.panels = panels;
+        self.wgpu_state.hud.text_runs = runs;
         self.banner.buttons = buttons;
     }
 

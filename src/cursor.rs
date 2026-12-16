@@ -410,7 +410,7 @@ impl SpatilState {
             self.show_hw_cursor(None);
             self.wgpu_state.cursor_plane_draw = None;
             let image = self.theme_image(CursorIcon::Default);
-            let k = self.wgpu_state.hud_scale;
+            let k = self.wgpu_state.hud.scale;
             self.wgpu_state.cursor_draw = (flight.alpha > 0.002).then(|| {
                 CursorDraw::posed(
                     image.source,

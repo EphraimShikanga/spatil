@@ -1,12 +1,83 @@
+use bytemuck::{Pod, Zeroable};
 use cgmath::Matrix4;
-use smithay::reexports::wayland_server::backend::ObjectId;
+use wgpu::util::DeviceExt;
 
-use crate::renderer::pipeline::Vertex;
+use super::texture::TexturedQuad;
 
-pub struct HudQuad {
-    pub id: ObjectId,
-    pub rect: [f32; 4],
+#[repr(C)]
+#[derive(Copy, Clone, Pod, Zeroable)]
+pub struct QuadUniform {
+    pub mvp: [[f32; 4]; 4],
+    pub model: [[f32; 4]; 4],
+    pub uv_scale: [f32; 2],
+    pub alpha: f32,
+    pub border_width: f32,
+    pub tint: [f32; 4],
+    pub border_color: [f32; 4],
+    pub surface_alpha: f32,
+    pub _pad: f32,
+    pub uv_offset: [f32; 2],
 }
+
+impl QuadUniform {
+    /// A quad drawn straight to the screen: no border, tint or model of its own.
+    pub fn flat(mvp: Matrix4<f32>, quad: &TexturedQuad, alpha: f32) -> Self {
+        let (uv_offset, uv_scale) = quad.uv();
+        Self {
+            mvp: mvp.into(),
+            model: mvp.into(),
+            uv_scale,
+            alpha,
+            border_width: 0.0,
+            tint: [0.0; 4],
+            border_color: [0.0; 4],
+            surface_alpha: if quad.has_alpha { 1.0 } else { 0.0 },
+            _pad: 0.0,
+            uv_offset,
+        }
+    }
+}
+
+#[repr(C)]
+#[derive(Copy, Clone, Pod, Zeroable)]
+pub struct Vertex {
+    pub position: [f32; 3],
+    pub uv: [f32; 2],
+}
+
+impl Vertex {
+    const ATTRIBS: [wgpu::VertexAttribute; 2] =
+        wgpu::vertex_attr_array![0 => Float32x3, 1 => Float32x2];
+
+    pub fn layout() -> wgpu::VertexBufferLayout<'static> {
+        wgpu::VertexBufferLayout {
+            array_stride: std::mem::size_of::<Vertex>() as wgpu::BufferAddress,
+            step_mode: wgpu::VertexStepMode::Vertex,
+            attributes: &Self::ATTRIBS,
+        }
+    }
+}
+
+// Unit quad in the XY plane, centered at the origin, spanning [-0.5, 0.5].
+const QUAD_VERTICES: &[Vertex] = &[
+    Vertex {
+        position: [-0.5, -0.5, 0.0],
+        uv: [0.0, 1.0],
+    },
+    Vertex {
+        position: [0.5, -0.5, 0.0],
+        uv: [1.0, 1.0],
+    },
+    Vertex {
+        position: [0.5, 0.5, 0.0],
+        uv: [1.0, 0.0],
+    },
+    Vertex {
+        position: [-0.5, 0.5, 0.0],
+        uv: [0.0, 0.0],
+    },
+];
+const QUAD_INDICES: &[u16] = &[0, 1, 2, 0, 2, 3];
 
 pub struct TrayQuad {
     pub key: String,
@@ -64,21 +135,58 @@ pub fn hud_mvp(rect: [f32; 4], screen_w: f32, screen_h: f32) -> Matrix4<f32> {
     )
 }
 
-pub struct HudPipeline {
-    pub pipeline: wgpu::RenderPipeline,
+pub fn shader(device: &wgpu::Device) -> wgpu::ShaderModule {
+    device.create_shader_module(wgpu::include_wgsl!("../../shaders/quad.wgsl"))
 }
 
-impl HudPipeline {
-    pub fn new(
-        device: &wgpu::Device,
-        surface_format: wgpu::TextureFormat,
-        quad_bind_group_layout: &wgpu::BindGroupLayout,
-    ) -> Self {
-        let shader = device.create_shader_module(wgpu::include_wgsl!("../../shaders/quad.wgsl"));
+/// The unit quad every texture is drawn on, and the pipeline that puts it flat on the screen.
+pub struct QuadPass {
+    pub pipeline: wgpu::RenderPipeline,
+    pub bind_group_layout: wgpu::BindGroupLayout,
+    vertex_buffer: wgpu::Buffer,
+    index_buffer: wgpu::Buffer,
+}
+
+impl QuadPass {
+    pub fn new(device: &wgpu::Device, surface_format: wgpu::TextureFormat) -> Self {
+        let shader = shader(device);
+
+        let bind_group_layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
+            label: Some("quad bind group layout"),
+            entries: &[
+                wgpu::BindGroupLayoutEntry {
+                    binding: 0,
+                    // vs reads mvp/uv_scale; fs reads alpha/tint (glass material).
+                    visibility: wgpu::ShaderStages::VERTEX_FRAGMENT,
+                    ty: wgpu::BindingType::Buffer {
+                        ty: wgpu::BufferBindingType::Uniform,
+                        has_dynamic_offset: false,
+                        min_binding_size: None,
+                    },
+                    count: None,
+                },
+                wgpu::BindGroupLayoutEntry {
+                    binding: 1,
+                    visibility: wgpu::ShaderStages::FRAGMENT,
+                    ty: wgpu::BindingType::Texture {
+                        sample_type: wgpu::TextureSampleType::Float { filterable: true },
+                        view_dimension: wgpu::TextureViewDimension::D2,
+                        multisampled: false,
+                    },
+                    count: None,
+                },
+                wgpu::BindGroupLayoutEntry {
+                    binding: 2,
+                    visibility: wgpu::ShaderStages::FRAGMENT,
+                    ty: wgpu::BindingType::Sampler(wgpu::SamplerBindingType::Filtering),
+                    count: None,
+                },
+            ],
+        });
 
         let pipeline_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
             label: Some("hud pipeline layout"),
-            bind_group_layouts: &[Some(quad_bind_group_layout)],
+            bind_group_layouts: &[Some(&bind_group_layout)],
             immediate_size: 0,
         });
 
@@ -114,7 +222,42 @@ impl HudPipeline {
             cache: None,
         });
 
-        Self { pipeline }
+        let vertex_buffer = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
+            label: Some("quad vertex buffer"),
+            contents: bytemuck::cast_slice(QUAD_VERTICES),
+            usage: wgpu::BufferUsages::VERTEX,
+        });
+        let index_buffer = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
+            label: Some("quad index buffer"),
+            contents: bytemuck::cast_slice(QUAD_INDICES),
+            usage: wgpu::BufferUsages::INDEX,
+        });
+
+        Self { pipeline, bind_group_layout, vertex_buffer, index_buffer }
+    }
+
+    pub fn bind(&self, pass: &mut wgpu::RenderPass<'_>) {
+        pass.set_vertex_buffer(0, self.vertex_buffer.slice(..));
+        pass.set_index_buffer(self.index_buffer.slice(..), wgpu::IndexFormat::Uint16);
+    }
+
+    pub fn draw(&self, pass: &mut wgpu::RenderPass<'_>, group: u32, bind_group: &wgpu::BindGroup) {
+        pass.set_bind_group(group, bind_group, &[]);
+        pass.draw_indexed(0..QUAD_INDICES.len() as u32, 0, 0..1);
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    pub fn texture(
+        &self,
+        device: &wgpu::Device,
+        queue: &wgpu::Queue,
+        width: u32,
+        height: u32,
+        stride: u32,
+        bytes: &[u8],
+        has_alpha: bool,
+    ) -> TexturedQuad {
+        TexturedQuad::from_bytes(device, queue, &self.bind_group_layout, width, height, stride, bytes, has_alpha)
     }
 }
 

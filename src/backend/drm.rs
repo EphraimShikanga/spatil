@@ -25,6 +25,7 @@ use crate::config::SpatilConfig;
 use crate::cursor::CursorImage;
 use crate::output::{EdidIdentity, ModeCandidate, OutputInfo, parse_mode_spec, select_mode};
 use crate::frame_stats::FrameSample;
+use crate::hud::render::gpu;
 use crate::renderer::{self, WgpuState};
 use crate::state::SpatilState;
 
@@ -134,7 +135,7 @@ fn try_run(config: SpatilConfig) -> Result<(), String> {
         picked.info.current.refresh as f64 / 1000.0,
     );
 
-    let instance = renderer::new_vulkan_instance();
+    let instance = gpu::vulkan_instance();
     let adapter = pick_adapter(&instance, render_dev)?;
     tracing::info!("wgpu adapter: {}", adapter.get_info().name);
     if !adapter
@@ -143,7 +144,7 @@ fn try_run(config: SpatilConfig) -> Result<(), String> {
     {
         return Err("adapter lacks VULKAN_EXTERNAL_MEMORY_DMA_BUF -- cannot scan out".into());
     }
-    let (device, queue) = pollster::block_on(renderer::request_device(&adapter));
+    let (device, queue) = pollster::block_on(gpu::request_device(&adapter, renderer::device_features(&adapter)));
 
     // Only modifiers the driver says it can rasterize sRGB into. Never widen this set:
     // rendering into an unadvertised modifier (e.g. Linear on NVIDIA) hangs the GPU

@@ -335,7 +335,7 @@ pub fn date_line() -> String {
 impl SpatilState {
     /// Hands a canvas to this frame's HUD base layer, uploading icons new to this scale.
     pub fn commit_canvas(&mut self, canvas: Canvas) {
-        crate::hud::canvas::commit(&mut self.wgpu_state, &mut self.hud_log, canvas);
+        crate::hud::canvas::commit(&mut self.wgpu_state.hud, &mut self.hud_log, canvas);
     }
 
     pub fn card_rect(&self) -> Option<[f32; 4]> {

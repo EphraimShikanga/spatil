@@ -1,0 +1,88 @@
+use smithay::reexports::wayland_server::backend::ObjectId;
+
+use super::WgpuState;
+use crate::hud::render::texture::TexturedQuad;
+use crate::services::tray::TrayPixmap;
+
+/// A committed surface's textured quad, with the bind group that casts its shadow.
+pub struct SurfaceQuad {
+    pub quad: TexturedQuad,
+    pub shadow_bind_group: wgpu::BindGroup,
+}
+
+impl WgpuState {
+    pub fn upload_shm_texture(
+        &mut self,
+        id: ObjectId,
+        width: u32,
+        height: u32,
+        stride: u32,
+        bytes: &[u8],
+        has_alpha: bool,
+    ) {
+        let quad = self.hud.quads.texture(&self.device, &self.queue, width, height, stride, bytes, has_alpha);
+        self.set_quad(id, quad);
+    }
+
+    /// Attaches a previously imported dmabuf texture (keyed by `wl_buffer` id) to a
+    /// surface's quad. Returns `false` if no imported texture exists for that buffer.
+    pub fn attach_dmabuf_texture(&mut self, surface_id: ObjectId, buffer_id: &ObjectId) -> bool {
+        let Some((texture, width, height, uv_scale, has_alpha)) =
+            self.dmabuf_textures.get(buffer_id)
+        else {
+            return false;
+        };
+        let quad = TexturedQuad::from_wgpu_texture(
+            &self.device,
+            &self.hud.quads.bind_group_layout,
+            texture.clone(),
+            *width,
+            *height,
+            *uv_scale,
+            *has_alpha,
+        );
+        self.set_quad(surface_id, quad);
+        true
+    }
+
+    pub fn remove_dmabuf_texture(&mut self, buffer_id: &ObjectId) {
+        self.dmabuf_textures.remove(buffer_id);
+    }
+
+    pub fn set_orb_art(&mut self, art: Option<&TrayPixmap>) {
+        let art = art.map(|a| (a.width, a.height, a.bgra.as_slice()));
+        self.orb_pipeline.set_art(&self.device, &self.queue, art);
+    }
+
+    pub fn upload_cursor_image(&mut self, key: String, width: u32, height: u32, bgra: &[u8]) {
+        let quad = self.hud.quads.texture(&self.device, &self.queue, width, height, width * 4, bgra, true);
+        self.cursor_images.insert(key, quad);
+    }
+
+    pub fn remove_texture(&mut self, id: &ObjectId) {
+        self.quads.retain(|(qid, _)| qid != id);
+    }
+
+    fn set_quad(&mut self, id: ObjectId, quad: TexturedQuad) {
+        let shadow_bind_group = self.device.create_bind_group(&wgpu::BindGroupDescriptor {
+            label: Some("quad shadow bind group"),
+            layout: &self.shadow_pipeline.quad_bind_group_layout,
+            entries: &[wgpu::BindGroupEntry {
+                binding: 0,
+                resource: quad.uniform_buffer.as_entire_binding(),
+            }],
+        });
+        let quad = SurfaceQuad { quad, shadow_bind_group };
+        if let Some(existing) = self.quads.iter_mut().find(|(qid, _)| *qid == id) {
+            existing.1 = quad;
+        } else {
+            self.quads.push((id, quad));
+        }
+    }
+
+    pub fn set_quad_crop(&mut self, id: &ObjectId, crop: [f32; 4]) {
+        if let Some((_, quad)) = self.quads.iter_mut().find(|(qid, _)| qid == id) {
+            quad.quad.crop = crop;
+        }
+    }
+}

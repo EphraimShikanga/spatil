@@ -8,7 +8,7 @@ use smithay::wayland::shell::wlr_layer::{
     KeyboardInteractivity, Layer as WlrLayer, LayerSurfaceData,
 };
 
-use crate::hud::render::quad::HudQuad;
+use crate::renderer::{HudQuad, SurfaceQuad};
 use crate::state::SpatilState;
 use crate::state::subsurfaces::surface_stack;
 
@@ -81,7 +81,7 @@ impl SpatilState {
     }
 
     fn hud_rect(&self, id: &ObjectId, origin: (f32, f32)) -> Option<[f32; 4]> {
-        let (_, quad) = self.wgpu_state.quads.iter().find(|(qid, _)| qid == id)?;
+        let (_, SurfaceQuad { quad, .. }) = self.wgpu_state.quads.iter().find(|(qid, _)| qid == id)?;
         Some([origin.0, origin.1, quad.width as f32, quad.height as f32])
     }
 

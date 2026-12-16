@@ -311,8 +311,8 @@ impl SpatilState {
         }
         for (name, pixmap) in &self.notify.icons {
             let key = format!("{ICON_KEY}{name}");
-            if !self.wgpu_state.has_tray_icon(&key) {
-                self.wgpu_state.upload_tray_icon(key, pixmap.width, pixmap.height, &pixmap.bgra);
+            if !self.wgpu_state.hud.has_tray_icon(&key) {
+                self.wgpu_state.hud.upload_tray_icon(key, pixmap.width, pixmap.height, &pixmap.bgra);
             }
         }
     }

@@ -3,6 +3,7 @@ use hecs::Entity;
 use smithay::reexports::wayland_server::protocol::wl_surface::WlSurface;
 use smithay::utils::{Logical, Point};
 
+use crate::renderer::SurfaceQuad;
 use crate::scene::components::{Transform, WaylandSurface};
 use crate::state::SpatilState;
 
@@ -79,7 +80,7 @@ pub fn plane_point(
 
 /// The surface's size, not its texture's: a viewport may scale one to the other.
 fn surface_size(state: &SpatilState, surface: &WaylandSurface) -> Option<(u32, u32)> {
-    let (_, quad) = state.wgpu_state.quads.iter().find(|(id, _)| *id == surface.id)?;
+    let (_, SurfaceQuad { quad, .. }) = state.wgpu_state.quads.iter().find(|(id, _)| *id == surface.id)?;
     Some(match surface.size {
         (0, _) | (_, 0) => (quad.width, quad.height),
         size => size,

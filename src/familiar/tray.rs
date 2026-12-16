@@ -171,11 +171,11 @@ impl SpatilState {
     }
 
     pub fn tick_modules(&mut self) {
-        self.wgpu_state.panels.clear();
-        self.wgpu_state.text_runs.clear();
-        self.wgpu_state.hud_segments.clear();
+        self.wgpu_state.hud.panels.clear();
+        self.wgpu_state.hud.text_runs.clear();
+        self.wgpu_state.hud.segments.clear();
         for key in std::mem::take(&mut self.tray.stale_icons) {
-            self.wgpu_state.remove_tray_icon(&ModuleId::Tray(key).key());
+            self.wgpu_state.hud.remove_tray_icon(&ModuleId::Tray(key).key());
         }
 
         let open = self
@@ -185,21 +185,20 @@ impl SpatilState {
             .map_or(0.0, |frame| frame.open);
         let modules = self.shell_modules();
 
-        if !self.wgpu_state.tray_icons.is_empty() {
+        if !self.wgpu_state.hud.tray_icons.is_empty() {
             let live: Vec<String> = modules.iter().map(|m| m.id.key()).collect();
-            self.wgpu_state
-                .tray_icons
+            self.wgpu_state.hud.tray_icons
                 .retain(|key, _| key.starts_with("dest:") || live.iter().any(|k| k == key));
         }
 
         for module in modules.iter().filter(|m| m.drawable()) {
             let key = module.id.key();
-            if self.wgpu_state.has_tray_icon(&key) {
+            if self.wgpu_state.hud.has_tray_icon(&key) {
                 continue;
             }
             let Some(icon) = &module.icon else { continue };
             let (w, h, bgra) = (icon.width, icon.height, icon.bgra.clone());
-            self.wgpu_state.upload_tray_icon(key, w, h, &bgra);
+            self.wgpu_state.hud.upload_tray_icon(key, w, h, &bgra);
         }
 
         let warn = modules.iter().any(|m| m.urgent && !matches!(m.id, ModuleId::Tray(_)));
@@ -207,7 +206,7 @@ impl SpatilState {
             frame.warn = warn as u8 as f32;
         }
         self.module_slots.clear();
-        self.wgpu_state.tray_layout.clear();
+        self.wgpu_state.hud.tray_layout.clear();
         self.draw_card(open);
         self.draw_banner();
         self.draw_crown();

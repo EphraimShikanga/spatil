@@ -10,6 +10,7 @@ use smithay::wayland::compositor::{RectangleKind, RegionAttributes};
 use smithay::wayland::pointer_constraints::{PointerConstraint, PointerConstraintsHandler, with_pointer_constraint};
 use smithay::{delegate_pointer_constraints, delegate_relative_pointer};
 
+use crate::renderer::SurfaceQuad;
 use crate::scene::components::{Transform, WaylandSurface};
 use crate::state::SpatilState;
 
@@ -217,7 +218,7 @@ impl SpatilState {
         let (_, (transform, wayland)) = query.iter().find(|(_, (_, s))| s.id == id)?;
         let size = match wayland.size {
             (0, _) | (_, 0) => {
-                let (_, quad) = self.wgpu_state.quads.iter().find(|(q, _)| *q == id)?;
+                let (_, SurfaceQuad { quad, .. }) = self.wgpu_state.quads.iter().find(|(q, _)| *q == id)?;
                 (quad.width as f64, quad.height as f64)
             }
             (w, h) => (w as f64, h as f64),

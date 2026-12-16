@@ -2,6 +2,7 @@
 
 use crate::hud::render::quad::TrayQuad;
 use crate::hud::render::panel::PanelInstance;
+use crate::hud::render::{HudRenderer, HudSegment};
 use crate::hud::render::text::TextRun;
 use crate::hud::hudlog::HudLog;
 use crate::hud::widgets::with_alpha;
@@ -485,20 +486,20 @@ impl Canvas {
 
 /// A canvas into a renderer's HUD base layer (the compositor's, or a client's), its icons
 /// uploaded at the HUD scale, its layout record appended to `log`.
-pub fn commit(wgpu: &mut crate::renderer::WgpuState, log: &mut HudLog, canvas: Canvas) {
+pub fn commit(hud: &mut HudRenderer, log: &mut HudLog, canvas: Canvas) {
     {
-        let scale = wgpu.hud_scale;
+        let scale = hud.scale;
         let base = [
-            wgpu.panels.len(),
-            wgpu.tray_layout.len(),
-            wgpu.text_runs.len(),
+            hud.panels.len(),
+            hud.tray_layout.len(),
+            hud.text_runs.len(),
         ];
         let lens = [canvas.panels.len(), canvas.icons.len(), canvas.runs.len()];
         // Pixmaps follow the canvas's icons in the quad list, so they join its last segment.
         let quads = lens[1] + canvas.pixmaps.len();
         for (i, (clip, start)) in canvas.segments.iter().enumerate() {
             let end = canvas.segments.get(i + 1).map_or([lens[0], quads, lens[2]], |(_, m)| *m);
-            wgpu.hud_segments.push(crate::renderer::HudSegment {
+            hud.segments.push(HudSegment {
                 clip: *clip,
                 start: [base[0] + start[0], base[1] + start[1], base[2] + start[2]],
                 end: [base[0] + end[0], base[1] + end[1], base[2] + end[2]],
@@ -511,7 +512,7 @@ pub fn commit(wgpu: &mut crate::renderer::WgpuState, log: &mut HudLog, canvas: C
             let n = seen.entry(variant.clone()).or_insert(0);
             let key = format!("{variant}#{n}");
             *n += 1;
-            if !wgpu.has_tray_icon(&key) {
+            if !hud.has_tray_icon(&key) {
                 let pixmap = match &icon.markup {
                     Some(svg) => crate::hud::icons::rasterize_fit(svg, icon.rect[2], icon.rect[3], scale),
                     None => crate::hud::icons::render(&icon.name, scale, &icon.recolor, icon.fit.then_some((icon.rect[2], icon.rect[3]))),
@@ -520,13 +521,13 @@ pub fn commit(wgpu: &mut crate::renderer::WgpuState, log: &mut HudLog, canvas: C
                     tracing::warn!("no design icon called {:?}", icon.name);
                     continue;
                 };
-                wgpu.upload_tray_icon(key.clone(), pixmap.width, pixmap.height, &pixmap.bgra);
+                hud.upload_tray_icon(key.clone(), pixmap.width, pixmap.height, &pixmap.bgra);
             }
-            wgpu.tray_layout.push(TrayQuad { key, rect: icon.rect, alpha: icon.alpha, corners: icon.corners });
+            hud.tray_layout.push(TrayQuad { key, rect: icon.rect, alpha: icon.alpha, corners: icon.corners });
         }
-        wgpu.tray_layout.extend(canvas.pixmaps);
-        wgpu.panels.extend(canvas.panels);
-        wgpu.text_runs.extend(canvas.runs);
+        hud.tray_layout.extend(canvas.pixmaps);
+        hud.panels.extend(canvas.panels);
+        hud.text_runs.extend(canvas.runs);
         if log.enabled {
             log.entries.extend(canvas.log.entries);
         }

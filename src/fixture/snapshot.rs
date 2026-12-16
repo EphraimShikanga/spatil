@@ -1,6 +1,6 @@
 //! Drives the real shell state headlessly through the orb's states and snapshots each one.
 
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
 use smithay::backend::input::ButtonState;
@@ -10,9 +10,13 @@ use smithay::reexports::wayland_server::Display;
 use crate::config::SpatilConfig;
 use crate::input::drag::BTN_LEFT;
 use crate::renderer::orb::Corner;
-use crate::hud::render::snapshot::{self, HEIGHT, Snapshotter, WIDTH};
+use crate::hud::render::gpu;
+use crate::hud::render::snapshot::{FORMAT, Snapshotter};
+use crate::renderer::{WgpuState, device_features};
 use crate::state::SpatilState;
 
+const WIDTH: u32 = 900;
+const HEIGHT: u32 = 600;
 const FRAME_MS: f32 = 1000.0 / 60.0;
 
 /// The time every mockup shows: hour hand at 76 degrees, minute hand at 192.
@@ -120,6 +124,22 @@ fn agent_states(
     state.agent.privacy = false;
 }
 
+/// A compositor renderer with no surface; the DRM path builds the same way.
+fn headless(config: &SpatilConfig, width: u32, height: u32) -> Result<WgpuState, String> {
+    let (adapter, device, queue) = gpu::headless(device_features)?;
+    Ok(WgpuState::from_device(device, queue, &adapter, FORMAT, width, height, config))
+}
+
+/// Snapshots are compared with the design: never tinted, whatever the config says.
+fn capture_frame(shooter: &Snapshotter, gpu: &mut WgpuState, world: &mut hecs::World, name: &str) -> Result<PathBuf, String> {
+    let (device, queue) = (gpu.device.clone(), gpu.queue.clone());
+    shooter.capture(&device, &queue, name, |view| {
+        let night_light = std::mem::replace(&mut gpu.night_light, [1.0; 3]);
+        gpu.render(world, view);
+        gpu.night_light = night_light;
+    })
+}
+
 pub fn run(out_dir: &Path) {
     let config = SpatilConfig::load();
 
@@ -128,14 +148,14 @@ pub fn run(out_dir: &Path) {
         std::thread::sleep(Duration::from_millis(10));
     }
 
-    let gpu = match snapshot::headless(&config) {
+    let gpu = match headless(&config, WIDTH, HEIGHT) {
         Ok(gpu) => gpu,
         Err(err) => {
             eprintln!("hud-snapshot: {err}");
             return;
         }
     };
-    let shooter = match Snapshotter::new(&gpu, out_dir) {
+    let shooter = match Snapshotter::new(&gpu.device, out_dir, WIDTH, HEIGHT) {
         Ok(s) => s,
         Err(err) => {
             eprintln!("hud-snapshot: {err}");
@@ -158,7 +178,7 @@ pub fn run(out_dir: &Path) {
     state.rearrange_layers();
 
     let shot = |state: &mut SpatilState, name: &str| {
-        match shooter.capture(&mut state.wgpu_state, &mut state.world, name) {
+        match capture_frame(&shooter, &mut state.wgpu_state, &mut state.world, name) {
             Ok(path) => println!("{}", path.display()),
             Err(err) => eprintln!("hud-snapshot {name}: {err}"),
         }
@@ -658,10 +678,10 @@ fn design_state(scale: u32, out_dir: &Path) -> Result<(SpatilState, EventLoop<'s
         std::thread::sleep(Duration::from_millis(10));
     }
     let (w, h) = (DESIGN_W * scale, DESIGN_H * scale);
-    let mut gpu = snapshot::headless_sized(&config, w, h)?;
-    gpu.hud_scale = scale as f32;
+    let mut gpu = headless(&config, w, h)?;
+    gpu.hud.scale = scale as f32;
     gpu.flat_backdrop = Some(crate::config::parse_hex_color("#0A0A0C"));
-    let shooter = Snapshotter::sized(&gpu, out_dir, w, h)?;
+    let shooter = Snapshotter::new(&gpu.device, out_dir, w, h)?;
 
     let event_loop = EventLoop::<'static, SpatilState>::try_new().map_err(|e| e.to_string())?;
     let display = Display::<SpatilState>::new().map_err(|e| e.to_string())?;
@@ -685,7 +705,7 @@ fn design_fixture_at(out_dir: &Path, scale: u32, only: Option<&str>) -> Result<(
         state.hud_log.clear();
         // One more frame so the log holds exactly what this capture shows.
         state.tick_animations(FRAME_MS);
-        match shooter.capture(&mut state.wgpu_state, &mut state.world, &format!("{name}{suffix}")) {
+        match capture_frame(&shooter, &mut state.wgpu_state, &mut state.world, &format!("{name}{suffix}")) {
             Ok(path) => println!("{}", path.display()),
             Err(err) => eprintln!("hud-snapshot {name}: {err}"),
         }
@@ -735,11 +755,11 @@ impl SpatilState {
     fn prepare_fixture(&mut self) {
         self.card.keep_awake = true;
         self.agent.focus = false;
-        let scale = self.wgpu_state.hud_scale;
+        let scale = self.wgpu_state.hud.scale;
         for (key, name) in [("dest:fixture:cloud", "tray-cloud"), ("dest:fixture:chat", "tray-chat"), ("dest:fixture:shield", "tray-shield")] {
             let icon = crate::hud::icons::markup(name).and_then(|svg| crate::hud::icons::rasterize(svg, scale));
             if let Some(icon) = icon {
-                self.wgpu_state.upload_tray_icon(key.to_string(), icon.width, icon.height, &icon.bgra);
+                self.wgpu_state.hud.upload_tray_icon(key.to_string(), icon.width, icon.height, &icon.bgra);
             }
         }
     }

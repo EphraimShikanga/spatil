@@ -140,7 +140,7 @@ impl SpatilState {
     }
 
     pub fn text_report(&self) -> serde_json::Value {
-        let (glyphs, atlas_glyphs, atlas_resets, fonts_ready) = self.wgpu_state.text_report();
+        let (glyphs, atlas_glyphs, atlas_resets, fonts_ready) = self.wgpu_state.hud.text_report();
         serde_json::json!({
             "fonts_ready": fonts_ready,
             "font": self.config.shell.font,
@@ -149,7 +149,7 @@ impl SpatilState {
             "glyphs": glyphs,
             "atlas_glyphs": atlas_glyphs,
             "atlas_resets": atlas_resets,
-            "runs": self.wgpu_state.text_runs.len(),
+            "runs": self.wgpu_state.hud.text_runs.len(),
             "dwell_ms": DWELL.as_millis() as u64,
             "hovered": self.tooltip.hovered.as_ref().map(|(id, _)| id.key()),
             "tooltip": {
@@ -196,10 +196,10 @@ impl SpatilState {
     /// the base layer itself in `tick_modules`.
     pub fn publish_hud_text(&mut self) {
         if let Some(run) = self.clock_digits() {
-            self.wgpu_state.text_runs.push(run);
+            self.wgpu_state.hud.text_runs.push(run);
         }
-        let mut panels = std::mem::take(&mut self.wgpu_state.overlay_panels);
-        let mut runs = std::mem::take(&mut self.wgpu_state.overlay_runs);
+        let mut panels = std::mem::take(&mut self.wgpu_state.hud.overlay_panels);
+        let mut runs = std::mem::take(&mut self.wgpu_state.hud.overlay_runs);
         panels.clear();
         runs.clear();
         if let Some((panel, run)) = self.tooltip_draw() {
@@ -207,8 +207,8 @@ impl SpatilState {
             runs.push(run);
         }
         self.menu_draw(&mut panels, &mut runs);
-        self.wgpu_state.overlay_panels = panels;
-        self.wgpu_state.overlay_runs = runs;
+        self.wgpu_state.hud.overlay_panels = panels;
+        self.wgpu_state.hud.overlay_runs = runs;
     }
 
     fn clock_digits(&self) -> Option<TextRun> {

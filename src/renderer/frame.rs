@@ -1,0 +1,568 @@
+use std::collections::HashMap;
+
+use cgmath::{InnerSpace, Matrix4, Point3, SquareMatrix, Vector3};
+
+use super::WgpuState;
+use super::backdrop::BackdropUniform;
+use super::cursor::CursorSource;
+use super::grid::GridUniform;
+use super::night_light::NightLightUniform;
+use super::orb::OrbUniform;
+use super::particles::ParticleUniform;
+use super::pipeline::OPENGL_TO_WGPU_MATRIX;
+use super::shadow::LightUniform;
+use crate::hud::render::gpu::begin_pass;
+use crate::hud::render::quad::{QuadUniform, hud_mvp, projected_mvp};
+use crate::hud::render::texture::TexturedQuad;
+use crate::scene::components::{ModalDim, Popup, Presentation, Tethered, Transform, WaylandSurface, WindowState};
+use crate::scene::systems::update_world_matrices;
+
+const POPUP_SORT_EPSILON: f32 = 1e-3;
+/// A dialog sorts this far in front of its parent: past any stack of the parent's menus.
+const DIALOG_SORT_STEP: f32 = 64.0 * POPUP_SORT_EPSILON;
+/// How far a window's colour goes toward the dim colour behind its modal dialog.
+const MODAL_PARENT_DIM: f32 = 0.35;
+/// Parent chains are cut here; smithay refuses loops, this is a backstop.
+const MAX_DIALOG_CHAIN: u32 = 16;
+
+/// What the last frame drew, for the session-lock report.
+#[derive(Debug, Clone, Copy, Default, serde::Serialize)]
+pub struct FrameDraw {
+    pub locked: bool,
+    pub solid: bool,
+    pub lock_surfaces: usize,
+    pub windows: usize,
+    pub hud_layers: usize,
+    pub tray: usize,
+    pub panels: usize,
+    pub text_glyphs: usize,
+    pub orb: bool,
+    pub cursor: bool,
+    pub night_light: bool,
+}
+
+/// The glass tint, then the dim over it, as one tint (the shader mixes once).
+fn dim_tint(tint: [f32; 4], dim: [f32; 3], amount: f32) -> [f32; 4] {
+    let a = tint[3];
+    let total = a + amount - a * amount;
+    if total <= 1e-6 {
+        return tint;
+    }
+    let mix = |g: f32, d: f32| (g * a * (1.0 - amount) + d * amount) / total;
+    [mix(tint[0], dim[0]), mix(tint[1], dim[1]), mix(tint[2], dim[2]), total]
+}
+
+fn lerp4(a: [f32; 4], b: [f32; 4], t: f32) -> [f32; 4] {
+    [
+        a[0] + (b[0] - a[0]) * t,
+        a[1] + (b[1] - a[1]) * t,
+        a[2] + (b[2] - a[2]) * t,
+        a[3] + (b[3] - a[3]) * t,
+    ]
+}
+
+/// The frustum covers a screen's worth of floor at `WORLD_SCALE`, plus a margin.
+fn light_view_projection(light_position: [f32; 3], screen: (u32, u32)) -> Matrix4<f32> {
+    let eye = Point3::new(light_position[0], light_position[1], light_position[2]);
+    let target = Point3::new(0.0, 0.0, 0.0);
+    let view = Matrix4::look_at_rh(eye, target, Vector3::unit_y());
+    let radius = screen.0.max(screen.1) as f32 / crate::scene::WORLD_SCALE / 2.0 + 3.0;
+    let proj = cgmath::ortho(-radius, radius, -radius, radius, 0.1, 30.0);
+    OPENGL_TO_WGPU_MATRIX * proj * view
+}
+
+/// The matrices a frame's passes share.
+struct View {
+    view_proj: Matrix4<f32>,
+    inv_view_proj: Matrix4<f32>,
+    light_view_proj: Matrix4<f32>,
+}
+
+/// Visible surfaces as (index into `quads`, sort key), back to front.
+struct Windows {
+    /// In the world.
+    ambient: Vec<(usize, f32)>,
+    /// Raised over it.
+    raised: Vec<(usize, f32)>,
+}
+
+impl WgpuState {
+    /// Draws one frame into `view` (a winit swapchain image or a DRM scanout texture)
+    /// and submits it. The backend owns acquire/present; this never touches a `Surface`.
+    pub fn render(&mut self, world: &mut hecs::World, view: &wgpu::TextureView) {
+        if let Some(lock) = self.lock_view.clone() {
+            self.render_locked(&lock, view);
+            return;
+        }
+        let night_light = self.prepare_night_light();
+        let mut encoder = self
+            .device
+            .create_command_encoder(&wgpu::CommandEncoderDescriptor {
+                label: Some("Render Encoder"),
+            });
+
+        let presence = self.scene_presence();
+        self.pose_camera();
+        // After the camera, because billboards are turned to face it.
+        update_world_matrices(world, &self.camera);
+
+        // A fullscreen window is the whole picture: the world behind is not dimmed,
+        // it is not drawn.
+        let raised: HashMap<hecs::Entity, WindowState> = world
+            .query::<(&Presentation, &WaylandSurface)>()
+            .iter()
+            .filter(|(_, (p, s))| p.state != WindowState::Ambient && s.visible)
+            .map(|(entity, (p, _))| (entity, p.state))
+            .collect();
+        let world_hidden = raised.values().any(|s| *s == WindowState::Fullscreen);
+        let field_alpha = if world_hidden { 0.0 } else { presence };
+        let grid_alpha = if world_hidden { 0.0 } else { 1.0 - presence };
+        let flat = self.flat_backdrop.is_some();
+        let draw_particles = field_alpha > 0.001 && !flat;
+        let draw_grid = grid_alpha > 0.001 && !flat;
+        let dim = self.backdrop_dim * self.interaction.backdrop_dim_color[3];
+        let draw_backdrop = dim > 0.001 && !world_hidden;
+        let clear = self
+            .flat_backdrop
+            .unwrap_or_else(|| lerp4(self.strata.void_color, self.aether.void_color, presence));
+        let matrices = View {
+            view_proj: self.camera.build_view_projection_matrix(),
+            inv_view_proj: self
+                .camera
+                .build_inverse_view_projection_matrix()
+                .unwrap_or_else(|| Matrix4::identity()),
+            light_view_proj: light_view_projection(self.strata.light_position, (self.width, self.height)),
+        };
+
+        let windows = self.prepare_windows(world, &matrices, &raised, world_hidden, presence);
+        self.hud.shape();
+        let layers = self.prepare_layers();
+        self.prepare_orb();
+        (self.hud.accent, self.hud.body) = (self.orb.accent_color, self.orb.body_color);
+        self.hud.upload();
+        let cursor_drawn = self.prepare_cursor();
+
+        // Runs even with no windows, so the map is cleared to 1.0 (unoccluded)
+        // every frame rather than sampled stale by the grid.
+        if draw_grid && self.strata.enable_shadows {
+            self.draw_shadows(&mut encoder, &matrices, &windows.ambient);
+        }
+        if draw_grid {
+            self.prepare_grid(&matrices, grid_alpha);
+        }
+        if draw_backdrop {
+            self.prepare_backdrop(dim);
+        }
+        if draw_particles {
+            self.prepare_particles(&matrices, field_alpha);
+        }
+
+        {
+            let mut pass = begin_pass(&mut encoder, "Render Pass", view, &self.depth_texture_view, clear);
+            // Backdrop first, windows, then the floor last (fills where no window drew).
+            if draw_particles {
+                self.draw_particles(&mut pass);
+            }
+            self.draw_windows(&mut pass, &windows.ambient);
+            if draw_grid {
+                self.draw_grid(&mut pass);
+            }
+            // The world is complete; darken all of it, then the modal window draws
+            // on top undimmed.
+            if draw_backdrop {
+                self.draw_backdrop(&mut pass);
+            }
+            self.draw_raised(&mut pass, &windows.raised);
+            self.draw_layers(&mut pass, &layers);
+            self.draw_orb(&mut pass);
+            self.hud.draw(&mut pass);
+            if cursor_drawn {
+                self.draw_cursor(&mut pass);
+            }
+            self.draw_night_light(&mut pass, night_light);
+        }
+
+        self.queue.submit(std::iter::once(encoder.finish()));
+        self.last_frame = FrameDraw {
+            windows: windows.ambient.len() + windows.raised.len(),
+            hud_layers: layers.len(),
+            tray: self.hud.icon_count(),
+            panels: self.hud.panel_count(),
+            text_glyphs: self.hud.glyph_count(),
+            orb: self.orb_frame.is_some(),
+            cursor: cursor_drawn,
+            night_light,
+            ..FrameDraw::default()
+        };
+    }
+
+    /// Sorts the visible surfaces and writes their uniforms.
+    fn prepare_windows(
+        &self,
+        world: &hecs::World,
+        view: &View,
+        raised: &HashMap<hecs::Entity, WindowState>,
+        world_hidden: bool,
+        presence: f32,
+    ) -> Windows {
+        let depth_key: HashMap<hecs::Entity, f32> = world
+            .query::<&Transform>()
+            .iter()
+            .map(|(entity, transform)| (entity, transform.world_matrix.w.z))
+            .collect();
+        let window_alpha = 1.0 + (self.aether.glass_alpha - 1.0) * presence;
+        let window_tint = lerp4([0.0; 4], self.aether.glass_tint, presence);
+
+        // Each quad writes its own uniform buffer so both the shadow and color
+        // passes read final values without a mid-pass rewrite.
+        // A dialog belongs to its window's family: raised with it, sorted just in front of it.
+        let tethers: HashMap<hecs::Entity, hecs::Entity> =
+            world.query::<&Tethered>().iter().map(|(entity, t)| (entity, t.parent)).collect();
+        let family = |entity: hecs::Entity| {
+            let (mut root, mut levels) = (entity, 0);
+            while let Some(&parent) = tethers.get(&root) {
+                root = parent;
+                levels += 1;
+                if levels >= MAX_DIALOG_CHAIN {
+                    break;
+                }
+            }
+            (root, levels)
+        };
+        let sort_key = |entity: hecs::Entity, own: f32| match family(entity) {
+            (_, 0) => own,
+            (root, levels) => depth_key.get(&root).copied().unwrap_or(own) + levels as f32 * DIALOG_SORT_STEP,
+        };
+        let dim_colour = self.interaction.backdrop_dim_color;
+        let mut draw_list: Vec<(usize, f32)> = Vec::new();
+        let mut modal_list: Vec<(usize, f32)> = Vec::new();
+        for (entity, (transform, wayland_surface, popup, modal_dim)) in world
+            .query::<(
+                &Transform,
+                &WaylandSurface,
+                Option<&Popup>,
+                Option<&ModalDim>,
+            )>()
+            .iter()
+        {
+            if !wayland_surface.visible {
+                continue;
+            }
+            let window = popup.map_or(entity, |popup| popup.root);
+            let state = raised.get(&family(window).0).copied().unwrap_or(WindowState::Ambient);
+            let modal = state != WindowState::Ambient;
+            if world_hidden && !modal {
+                continue;
+            }
+            // Aether's glass would let the clear colour bleed through the pane.
+            let alpha = if state == WindowState::Fullscreen { 1.0 } else { window_alpha };
+            if let Some(idx) = self
+                .quads
+                .iter()
+                .position(|(qid, _)| *qid == wayland_surface.id)
+            {
+                let model = transform.world_matrix;
+                let focused = self
+                    .focused_surface
+                    .as_ref()
+                    .is_some_and(|id| *id == wayland_surface.id);
+                let quad = &self.quads[idx].1.quad;
+                self.queue.write_buffer(
+                    &quad.uniform_buffer,
+                    0,
+                    bytemuck::cast_slice(&[QuadUniform {
+                        mvp: (view.view_proj * model).into(),
+                        model: model.into(),
+                        uv_scale: quad.uv().1,
+                        alpha: alpha * transform.opacity,
+                        border_width: if focused {
+                            self.interaction.focus_border_width
+                        } else {
+                            0.0
+                        },
+                        tint: match modal_dim {
+                            Some(dim) if dim.0 > 0.0 => dim_tint(
+                                window_tint,
+                                [dim_colour[0], dim_colour[1], dim_colour[2]],
+                                MODAL_PARENT_DIM * dim.0,
+                            ),
+                            _ => window_tint,
+                        },
+                        border_color: self.interaction.focus_border_color,
+                        surface_alpha: if quad.has_alpha { 1.0 } else { 0.0 },
+                        _pad: 0.0,
+                        uv_offset: quad.uv().0,
+                    }]),
+                );
+                let key = match popup {
+                    Some(popup) => {
+                        let root = depth_key.get(&popup.root).copied().unwrap_or(model.w.z);
+                        sort_key(popup.root, root) + popup.layer() * POPUP_SORT_EPSILON
+                    }
+                    None => sort_key(entity, depth_key.get(&entity).copied().unwrap_or(model.w.z)),
+                };
+                if modal {
+                    modal_list.push((idx, key));
+                } else {
+                    draw_list.push((idx, key));
+                }
+            }
+        }
+        let back_to_front =
+            |a: &(usize, f32), b: &(usize, f32)| a.1.partial_cmp(&b.1).unwrap_or(std::cmp::Ordering::Equal);
+        draw_list.sort_by(back_to_front);
+        modal_list.sort_by(back_to_front);
+        Windows { ambient: draw_list, raised: modal_list }
+    }
+
+    /// Writes the layer-shell surfaces' uniforms; returns their quads, back to front.
+    fn prepare_layers(&self) -> Vec<usize> {
+        let (screen_w, screen_h) = (self.width.max(1) as f32, self.height.max(1) as f32);
+        let mut hud_list: Vec<usize> = Vec::new();
+        for entry in &self.hud_layout {
+            let Some(idx) = self.quads.iter().position(|(qid, _)| *qid == entry.id) else {
+                continue;
+            };
+            let quad = &self.quads[idx].1.quad;
+            let mvp = hud_mvp(entry.rect, screen_w, screen_h);
+            self.queue.write_buffer(&quad.uniform_buffer, 0, bytemuck::cast_slice(&[QuadUniform::flat(mvp, quad, 1.0)]));
+            hud_list.push(idx);
+        }
+        hud_list
+    }
+
+    fn prepare_orb(&self) {
+        let Some(frame) = &self.orb_frame else { return };
+        let screen = [self.width.max(1) as f32, self.height.max(1) as f32];
+        self.queue.write_buffer(
+            &self.orb_pipeline.uniform_buffer,
+            0,
+            bytemuck::cast_slice(&[OrbUniform::new(frame, &self.orb, screen, self.hud.scale)]),
+        );
+    }
+
+    fn draw_shadows(&self, encoder: &mut wgpu::CommandEncoder, view: &View, windows: &[(usize, f32)]) {
+        self.queue.write_buffer(
+            &self.shadow_pipeline.light_uniform_buffer,
+            0,
+            bytemuck::cast_slice(&[LightUniform {
+                view_proj: view.light_view_proj.into(),
+            }]),
+        );
+
+        let mut shadow_pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
+            label: Some("Shadow Pass"),
+            color_attachments: &[],
+            depth_stencil_attachment: Some(wgpu::RenderPassDepthStencilAttachment {
+                view: &self.shadow_map.view,
+                depth_ops: Some(wgpu::Operations {
+                    load: wgpu::LoadOp::Clear(1.0),
+                    store: wgpu::StoreOp::Store,
+                }),
+                stencil_ops: None,
+            }),
+            occlusion_query_set: None,
+            timestamp_writes: None,
+            multiview_mask: None,
+        });
+        shadow_pass.set_pipeline(&self.shadow_pipeline.pipeline);
+        shadow_pass.set_bind_group(0, &self.shadow_pipeline.light_bind_group, &[]);
+        self.hud.quads.bind(&mut shadow_pass);
+        for &(idx, _) in windows {
+            self.hud.quads.draw(&mut shadow_pass, 1, &self.quads[idx].1.shadow_bind_group);
+        }
+    }
+
+    fn prepare_grid(&self, view: &View, opacity: f32) {
+        self.queue.write_buffer(
+            &self.grid_pipeline.uniform_buffer,
+            0,
+            bytemuck::cast_slice(&[GridUniform {
+                inv_view_proj: view.inv_view_proj.into(),
+                light_view_proj: view.light_view_proj.into(),
+                camera_eye: [self.camera.eye.x, self.camera.eye.y, self.camera.eye.z, 1.0],
+                grid_color: self.strata.grid_color,
+                void_color: self.strata.void_color,
+                axis_color: self.strata.axis_color,
+                grid_extent: self.strata.grid_extent,
+                grid_level: self.strata.grid_level,
+                grid_spacing: self.strata.grid_spacing,
+                fog_density: self.strata.fog_density,
+                enable_shadows: if self.strata.enable_shadows { 1.0 } else { 0.0 },
+                opacity,
+                _pad: [0.0; 2],
+            }]),
+        );
+    }
+
+    fn prepare_backdrop(&self, dim: f32) {
+        let [r, g, b, _] = self.interaction.backdrop_dim_color;
+        self.queue.write_buffer(
+            &self.backdrop_pipeline.uniform_buffer,
+            0,
+            bytemuck::cast_slice(&[BackdropUniform { color: [r, g, b, dim] }]),
+        );
+    }
+
+    fn prepare_particles(&self, view: &View, field_alpha: f32) {
+        let forward = self.camera.forward();
+        let right = forward.cross(self.camera.up).normalize();
+        let cam_up = right.cross(forward);
+        self.queue.write_buffer(
+            &self.particle_pipeline.uniform_buffer,
+            0,
+            bytemuck::cast_slice(&[ParticleUniform {
+                view_proj: view.view_proj.into(),
+                camera_right: [right.x, right.y, right.z, 0.0],
+                camera_up: [cam_up.x, cam_up.y, cam_up.z, 0.0],
+                camera_eye: [self.camera.eye.x, self.camera.eye.y, self.camera.eye.z, 1.0],
+                bg_color: self.aether.void_color,
+                color: self.aether.particle_color,
+                size: self.aether.particle_size,
+                fog_density: self.aether.fog_density,
+                field_alpha,
+                _pad: 0.0,
+            }]),
+        );
+    }
+
+    fn draw_particles(&self, pass: &mut wgpu::RenderPass<'_>) {
+        pass.set_pipeline(&self.particle_pipeline.pipeline);
+        pass.set_bind_group(0, &self.particle_pipeline.uniform_bind_group, &[]);
+        pass.set_vertex_buffer(0, self.particle_instances.slice(..));
+        pass.draw(0..6, 0..self.aether.particle_count);
+    }
+
+    fn draw_windows(&self, pass: &mut wgpu::RenderPass<'_>, windows: &[(usize, f32)]) {
+        pass.set_pipeline(&self.quad_pipeline.pipeline);
+        self.hud.quads.bind(pass);
+        for &(idx, _) in windows {
+            self.hud.quads.draw(pass, 0, &self.quads[idx].1.quad.bind_group);
+        }
+    }
+
+    fn draw_grid(&self, pass: &mut wgpu::RenderPass<'_>) {
+        pass.set_pipeline(&self.grid_pipeline.pipeline);
+        pass.set_bind_group(0, &self.grid_pipeline.uniform_bind_group, &[]);
+        pass.set_bind_group(1, &self.grid_pipeline.shadow_bind_group, &[]);
+        pass.draw(0..3, 0..1);
+    }
+
+    fn draw_backdrop(&self, pass: &mut wgpu::RenderPass<'_>) {
+        pass.set_pipeline(&self.backdrop_pipeline.pipeline);
+        pass.set_bind_group(0, &self.backdrop_pipeline.uniform_bind_group, &[]);
+        pass.draw(0..3, 0..1);
+    }
+
+    /// A window at the raised window's depth (a maximized one) must not punch through it.
+    fn draw_raised(&self, pass: &mut wgpu::RenderPass<'_>, windows: &[(usize, f32)]) {
+        if windows.is_empty() {
+            return;
+        }
+        pass.set_pipeline(&self.quad_pipeline.over);
+        self.hud.quads.bind(pass);
+        for &(idx, _) in windows {
+            self.hud.quads.draw(pass, 0, &self.quads[idx].1.quad.bind_group);
+        }
+    }
+
+    fn draw_layers(&self, pass: &mut wgpu::RenderPass<'_>, layers: &[usize]) {
+        if layers.is_empty() {
+            return;
+        }
+        pass.set_pipeline(&self.hud.quads.pipeline);
+        self.hud.quads.bind(pass);
+        for &idx in layers {
+            self.hud.quads.draw(pass, 0, &self.quads[idx].1.quad.bind_group);
+        }
+    }
+
+    fn draw_orb(&self, pass: &mut wgpu::RenderPass<'_>) {
+        if self.orb_frame.is_none() {
+            return;
+        }
+        pass.set_pipeline(&self.orb_pipeline.pipeline);
+        pass.set_bind_group(0, &self.orb_pipeline.uniform_bind_group, &[]);
+        pass.draw(0..6, 0..1);
+    }
+
+    fn cursor_quad(&self) -> Option<&TexturedQuad> {
+        match &self.cursor_draw.as_ref()?.source {
+            CursorSource::Theme(key) => self.cursor_images.get(key),
+            CursorSource::Surface(id) => self.quads.iter().find(|(qid, _)| qid == id).map(|(_, q)| &q.quad),
+        }
+    }
+
+    /// Writes the cursor quad's uniform; false when there is nothing to draw.
+    pub(super) fn prepare_cursor(&self) -> bool {
+        let (Some(draw), Some(quad)) = (self.cursor_draw.as_ref(), self.cursor_quad()) else {
+            return false;
+        };
+        let mvp = projected_mvp(draw.corners, self.width.max(1) as f32, self.height.max(1) as f32);
+        self.queue.write_buffer(
+            &quad.uniform_buffer,
+            0,
+            bytemuck::cast_slice(&[QuadUniform::flat(mvp, quad, draw.alpha)]),
+        );
+        true
+    }
+
+    pub(super) fn draw_cursor(&self, pass: &mut wgpu::RenderPass<'_>) {
+        let Some(quad) = self.cursor_quad() else { return };
+        pass.set_scissor_rect(0, 0, self.width, self.height);
+        pass.set_pipeline(&self.hud.quads.pipeline);
+        self.hud.quads.bind(pass);
+        self.hud.quads.draw(pass, 0, &quad.bind_group);
+    }
+
+    /// Uploads the multiplier; false when it is white and the pass can be skipped.
+    pub(super) fn prepare_night_light(&self) -> bool {
+        let [r, g, b] = self.night_light;
+        if [r, g, b].iter().all(|c| *c >= 1.0 - 1.0 / 512.0) {
+            return false;
+        }
+        self.queue.write_buffer(
+            &self.night_light_pipeline.uniform_buffer,
+            0,
+            bytemuck::cast_slice(&[NightLightUniform { mult: [r, g, b, 1.0] }]),
+        );
+        true
+    }
+
+    /// Last in the pass, so it covers windows, HUD and cursor alike.
+    pub(super) fn draw_night_light(&self, pass: &mut wgpu::RenderPass<'_>, active: bool) {
+        if !active {
+            return;
+        }
+        pass.set_scissor_rect(0, 0, self.width.max(1), self.height.max(1));
+        pass.set_pipeline(&self.night_light_pipeline.pipeline);
+        pass.set_bind_group(0, &self.night_light_pipeline.uniform_bind_group, &[]);
+        pass.draw(0..3, 0..1);
+    }
+}
+
+#[cfg(test)]
+mod dim_tests {
+    use super::dim_tint;
+
+    #[test]
+    fn a_dim_over_clear_glass_is_just_the_dim() {
+        assert_eq!(dim_tint([0.0; 4], [0.1, 0.2, 0.3], 0.35), [0.1, 0.2, 0.3, 0.35]);
+        assert_eq!(dim_tint([0.5, 0.5, 0.5, 0.2], [0.0; 3], 0.0), [0.5, 0.5, 0.5, 0.2]);
+    }
+
+    #[test]
+    fn a_dim_over_tinted_glass_matches_mixing_twice() {
+        let (glass, dim, amount) = ([0.8, 0.4, 0.2, 0.3], [0.1, 0.1, 0.1], 0.35);
+        let tint = dim_tint(glass, dim, amount);
+        let texel = 0.6;
+        let twice = |c: usize| {
+            let once = texel + (glass[c] - texel) * glass[3];
+            once + (dim[c] - once) * amount
+        };
+        for c in 0..3 {
+            let once = texel + (tint[c] - texel) * tint[3];
+            assert!((once - twice(c)).abs() < 1e-5, "channel {c}: {once} vs {}", twice(c));
+        }
+    }
+}
