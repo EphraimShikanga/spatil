@@ -505,6 +505,32 @@ fn arrival(state: &mut SpatilState, event_loop: &mut EventLoop<'static, SpatilSt
     shot(state, "arrival-3", Some(Crop { reference: "Arrival", ours: [0.0, 548.0, 440.0, 272.0], at: [0.0, 548.0] }));
 }
 
+/// Level, one crop per design frame. Frames 1-6 are the closed orb (24px from the frame's
+/// corner, as ours is from the screen's); frame 7 is compared on the card's foot.
+fn level(state: &mut SpatilState, event_loop: &mut EventLoop<'static, SpatilState>, shot: &Shot<'_>) {
+    use crate::shell::agent::AgentPhase;
+    let frame = |top: f32, height: f32| Crop { reference: "Level", ours: [0.0, 740.0 - (height - 80.0), 440.0, height], at: [0.0, top] };
+    let show = |state: &mut SpatilState, event_loop: &mut EventLoop<'static, SpatilState>, name: &str, kind: &str, args: &[f32], crop: Crop| {
+        state.level_command(kind, args);
+        settle(state, event_loop, 1200.0);
+        shot(state, name, Some(crop));
+    };
+    show(state, event_loop, "level-1", "volume", &[0.62], frame(0.0, 196.0));
+    show(state, event_loop, "level-2", "volume", &[0.62, 1.0], frame(198.0, 176.0));
+    show(state, event_loop, "level-3", "brightness", &[0.40], frame(376.0, 176.0));
+    show(state, event_loop, "level-4", "mic", &[0.0, 1.0], frame(554.0, 176.0));
+    show(state, event_loop, "level-5", "layout", &[], frame(732.0, 176.0));
+    // Frame 6 is Familiar working (the 0.45 arc) with the banner kept back for this frame.
+    state.agent.script_phase(AgentPhase::Working { step: 9, total: 20 });
+    state.hold_banner_back(true);
+    show(state, event_loop, "level-6", "volume", &[0.62], frame(910.0, 176.0));
+    state.hold_banner_back(false);
+    state.agent.script_phase(AgentPhase::Idle);
+    state.open_card_for_fixture();
+    settle(state, event_loop, 1200.0);
+    show(state, event_loop, "level-7", "volume", &[0.62], Crop { reference: "Level", ours: [48.0, 740.0, 380.0, 68.0], at: [48.0, 1382.0] });
+}
+
 fn alerts(state: &mut SpatilState, event_loop: &mut EventLoop<'static, SpatilState>, shot: &Shot<'_>) {
     open_panel(state, event_loop, crate::shell::card::Panel::Alerts);
     shot(state, "alerts", None);
@@ -596,6 +622,7 @@ pub const DESIGN_SCREENS: &[DesignScreen] = &[
     DesignScreen { name: "Capture", run: capture },
     DesignScreen { name: "Privacy", run: privacy },
     DesignScreen { name: "Arrival", run: arrival },
+    DesignScreen { name: "Level", run: level },
     DesignScreen { name: "Alerts", run: alerts },
     DesignScreen { name: "Calendar", run: calendar },
     DesignScreen { name: "Windows", run: windows },
@@ -734,6 +761,8 @@ impl SpatilState {
         self.card.keep_awake = true;
         self.card.ask = Default::default();
         self.banner.arrival = None;
+        self.hold_banner_back(false);
+        self.level = Default::default();
         self.dispatch_pointer_motion_absolute(20.0, 20.0);
     }
 

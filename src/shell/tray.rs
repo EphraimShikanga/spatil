@@ -326,6 +326,7 @@ impl SpatilState {
         self.draw_card(open);
         self.draw_banner();
         self.draw_crown();
+        self.draw_level();
     }
 
     pub fn module_at(&self, point: Point<f64, Logical>) -> Option<ModuleId> {

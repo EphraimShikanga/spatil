@@ -353,13 +353,15 @@ impl SpatilState {
             (true, true) => x0 + 170.0,
             (true, false) => x0 + 80.0,
         };
-        // A drawn-out crown strip lies over the time for as long as it is hovered.
+        // A drawn-out strip (the crown's, or Level's) lies over the foot while it is out;
+        // the buttons draw above the orb shader's strip, so they step back with the time.
+        let covered = self.foot_covered();
         let saved = c.alpha;
-        c.alpha *= 1.0 - self.crown_covers_time();
+        c.alpha *= 1.0 - covered;
         c.text("foot.time", &time, block_x, top - 0.19, 28.0, 300, 0.5, hex("#F2F4F8"));
         c.text("foot.date", date, block_x, top + 35.17, 12.5, 400, 0.0, hex("#9AA3AF"));
-        c.alpha = saved;
         if !actions {
+            c.alpha = saved;
             return;
         }
         for (i, (id, icon, target)) in [("foot.settings", "settings", Target::Settings), ("foot.power", "power", Target::Power)]
@@ -370,8 +372,11 @@ impl SpatilState {
             let hover = self.hovering(&target);
             widgets::button(c, id, rect, 11.0, Style::Icon(Some("#1D2128")), "", 0.0, 0, hover);
             c.icon(&format!("{id}.icon"), icon, rect[0] + 9.5, rect[1] + 9.5);
-            self.card.hits.push(target, rect);
+            if covered < 0.5 {
+                self.card.hits.push(target, rect);
+            }
         }
+        c.alpha = saved;
     }
 
     /// What each Overview target does.

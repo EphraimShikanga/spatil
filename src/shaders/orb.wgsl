@@ -55,6 +55,8 @@ struct OrbUniform {
     band_style: vec4<f32>,
     band_fill: vec4<f32>,
     band_highlight: vec4<f32>,
+    // Level: dial morph, muted, plain strip (no art, glyphs or line), 0.
+    level: vec4<f32>,
 };
 
 @group(0) @binding(0)
@@ -69,6 +71,8 @@ const SHADOW: f32 = 28.0;
 // Design units are px at a 56px orb; the shader's face has radius 1.
 const UNIT: f32 = 1.0 / 28.0;
 const MARK_OUTER: f32 = 23.8 * UNIT;
+// The face is r28 in the design's 60-unit viewBox, so it fills 28/30 of the orb's box.
+const FACE: f32 = 28.0 / 30.0;
 
 struct VertexOutput {
     @builtin(position) clip_position: vec4<f32>,
@@ -269,7 +273,7 @@ fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
     let half = max(orb.rect.z, 1.0) * 0.5;
     let centre = orb.rect.xy + vec2<f32>(half);
     // Hover: the face grows from r28 to r29.2.
-    let radius_px = half * (1.0 + orb.hover * (1.2 / 28.0) * (1.0 - orb.open));
+    let radius_px = half * FACE * (1.0 + orb.hover * (1.2 / 28.0) * (1.0 - orb.open));
 
     let card_half = orb.card.zw * 0.5;
     let card_sd = rounded_box(in.pixel - (orb.card.xy + card_half), card_half, orb.shape.x);
@@ -354,19 +358,21 @@ fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
             c = mix(c, veil(c, vec3<f32>(1.0), 0.06), cover * (1.0 - below));
         }
 
-        let art_shape = box_sd(in.pixel, orb.strip_art, 8.0 * orb.screen.z);
-        var art = art_at(in.pixel, orb.strip_art);
-        art = mix(art, veil(art, vec3<f32>(1.0), 0.08), fill(abs(art_shape + 0.5 * orb.screen.z) - 0.5 * orb.screen.z, aa_px));
-        c = mix(c, art, fill(art_shape, aa_px));
+        if (orb.level.z < 0.5) {
+            let art_shape = box_sd(in.pixel, orb.strip_art, 8.0 * orb.screen.z);
+            var art = art_at(in.pixel, orb.strip_art);
+            art = mix(art, veil(art, vec3<f32>(1.0), 0.08), fill(abs(art_shape + 0.5 * orb.screen.z) - 0.5 * orb.screen.z, aa_px));
+            c = mix(c, art, fill(art_shape, aa_px));
 
-        let play_glyph = select(1, 0, orb.strip_style.z > 0.5);
-        let glyphs = min(glyph_sd(in.pixel, orb.glyphs.xy, play_glyph), glyph_sd(in.pixel, orb.glyphs.zw, 2));
-        c = mix(c, orb.ink.rgb, fill(glyphs, aa_px));
+            let play_glyph = select(1, 0, orb.strip_style.z > 0.5);
+            let glyphs = min(glyph_sd(in.pixel, orb.glyphs.xy, play_glyph), glyph_sd(in.pixel, orb.glyphs.zw, 2));
+            c = mix(c, orb.ink.rgb, fill(glyphs, aa_px));
 
-        let track = vec4<f32>(orb.line.x, orb.line.y, orb.line.z, 2.0 * orb.screen.z);
-        let played = vec4<f32>(orb.line.x, orb.line.y, orb.line.z * orb.line.w, 2.0 * orb.screen.z);
-        c = mix(c, veil(c, orb.ink.rgb, 0.14), fill(box_sd(in.pixel, track, 0.0), aa_px));
-        c = mix(c, orb.ink.rgb, fill(box_sd(in.pixel, played, 0.0), aa_px));
+            let track = vec4<f32>(orb.line.x, orb.line.y, orb.line.z, 2.0 * orb.screen.z);
+            let played = vec4<f32>(orb.line.x, orb.line.y, orb.line.z * orb.line.w, 2.0 * orb.screen.z);
+            c = mix(c, veil(c, orb.ink.rgb, 0.14), fill(box_sd(in.pixel, track, 0.0), aa_px));
+            c = mix(c, orb.ink.rgb, fill(box_sd(in.pixel, played, 0.0), aa_px));
+        }
 
         color = over(color, vec4<f32>(c, cover * k));
     }
@@ -400,24 +406,29 @@ fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
         let ring_alpha = mix(mix(0.10, 0.14, lift), 0.07, ambient);
         f = vec4<f32>(mix(f.rgb, veil(f.rgb, vec3<f32>(1.0), ring_alpha), ring), f.a);
 
-        // The twelve marks: hour indices at rest, voice bars from the rim while it listens or speaks.
+        // The twelve marks: hour indices at rest, voice bars from the rim while it listens or
+        // speaks, twelve equal marks filling clockwise as Level.
         let step = TAU / 12.0;
         let k = i32(round(atan2(p.x, p.y) / step));
         let dir = dial(f32(k) * step);
         let quarter = (k % 3) == 0;
+        let level = orb.level.x;
         let rest_inner = select(20.7, 18.5, quarter) * UNIT;
         let rest_half = select(0.55, 0.9, quarter) * UNIT;
         let voice_inner = MARK_OUTER - (2.5 + 12.3 * mark_level(k)) * UNIT;
         let mark = radial_sd(
             p,
             dir,
-            mix(rest_inner, voice_inner, voice),
+            mix(mix(rest_inner, voice_inner, voice), 18.5 * UNIT, level),
             MARK_OUTER,
-            mix(rest_half, 0.95 * UNIT, voice),
+            mix(mix(rest_half, 0.95 * UNIT, voice), 0.9 * UNIT, level),
         );
         let rest_alpha = select(0.34, 0.62, quarter) * mix(1.0, 0.7, ambient) * mix(1.0, 0.28, dim);
         let rest_rgb = veil(f.rgb, vec3<f32>(1.0), rest_alpha);
-        let mark_rgb = mix(rest_rgb, mix(orb.ink.rgb, accent, tint), voice);
+        // Level: a 16% white base with the lit stroke over it, both composited in sRGB.
+        let lit = mix(orb.ink.rgb, orb.quiet.rgb, orb.level.y);
+        let level_rgb = veil(veil(f.rgb, vec3<f32>(1.0), 0.16), lit, mark_level(k));
+        let mark_rgb = mix(mix(rest_rgb, mix(orb.ink.rgb, accent, tint), voice), level_rgb, level);
         f = vec4<f32>(mix(f.rgb, mark_rgb, fill(mark, aa)), f.a);
 
         if (orb.warn > 0.001) {

@@ -207,12 +207,21 @@ impl SpatilState {
         self.crown.hovered = self.crown_contains(point) && !self.orb_contains(point);
     }
 
-    /// How much of the card's time the drawn-out strip covers, 0..1.
-    pub fn crown_covers_time(&self) -> f32 {
-        match self.crown.geometry {
+    /// How much of the card's foot a drawn-out strip (the crown's or Level's) covers, 0..1.
+    pub fn foot_covered(&self) -> f32 {
+        let crown = match self.crown.geometry {
             Some(g) if g.in_card => self.crown.strip_alpha.value().clamp(0.0, 1.0),
             _ => 0.0,
-        }
+        };
+        crown.max(self.level_covers_foot())
+    }
+
+    /// Closes the crown strip at once for Level's, returning the width it was drawn out to.
+    pub fn crown_yield_strip(&mut self) -> f32 {
+        let width = self.crown_strip_rect().map_or(0.0, |r| r[2]);
+        self.crown.strip = Tween::new(0.0, STRIP_MS, STRIP_CURVE);
+        self.crown.strip_alpha = Tween::new(0.0, STRIP_FADE_MS, EASE);
+        width
     }
 
     pub fn crown_press(&mut self, point: Point<f64, Logical>) -> bool {
@@ -265,12 +274,15 @@ impl SpatilState {
         let dt = dt_ms / 1000.0;
         let card_settled = self.orb.open_value() < 0.02 || self.orb.open_value() > 0.98;
         let flashing = flash_active(self.crown.flash_until, std::time::Instant::now()) && !self.session_locked();
+        // Level's strip takes the strip slot, and the crown's tab steps back while it is out.
+        let level = self.level_strip_out();
         let out = (self.crown.hovered || flashing)
             && self.crown.now.is_some()
             && self.banner_rect().is_none()
-            && card_settled;
+            && card_settled
+            && !level;
         // A banner lies over the side the crown faces, so the crown steps aside for it.
-        let visible = self.crown.now.is_some() && self.banner_rect().is_none();
+        let visible = self.crown.now.is_some() && self.banner_rect().is_none() && !level;
         let crown = &mut self.crown;
         crown.shown.tick(visible as u8 as f32, stiffness, damping, dt);
         let target = out as u8 as f32;

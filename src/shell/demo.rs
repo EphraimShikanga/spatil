@@ -330,6 +330,15 @@ pub const VOICES: [&str; 2] = ["Calm voice", "Bright voice"];
 pub const ACCENTS: [(&str, &str); 5] =
     [("Blue", "#4A90E2"), ("Teal", "#3BA99C"), ("Violet", "#8B7CF6"), ("Rose", "#D9708A"), ("Graphite", "#B8BFC9")];
 
+/// The Level design's second lines and layout, for the fixture.
+#[derive(Debug, Clone, PartialEq)]
+pub struct LevelSample {
+    pub speakers: String,
+    pub display: String,
+    pub layout_name: String,
+    pub layout_code: String,
+}
+
 // ---- Everything ----
 
 #[derive(Debug, Clone, PartialEq)]
@@ -340,6 +349,7 @@ pub struct Demo {
     pub spatial: bool,
     pub apps: Vec<SoundApp>,
     pub input: String,
+    pub level: LevelSample,
     pub battery_left: String,
     pub battery_detail: String,
     pub power_mode: PowerMode,
@@ -421,6 +431,12 @@ impl Demo {
                 SoundApp { name: s("Music"), volume: 0.6, dot: [238.0, 26.0], radius: 4.0, near: false },
             ],
             input: s("Built-in microphone"),
+            level: LevelSample {
+                speakers: s("Built-in speakers"),
+                display: s("Built-in display"),
+                layout_name: s("French (AZERTY)"),
+                layout_code: s("FR"),
+            },
             battery_left: s("4 h 10 min left"),
             battery_detail: s("On battery · health 94%"),
             power_mode: PowerMode::Balanced,

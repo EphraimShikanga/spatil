@@ -65,6 +65,15 @@ impl SpatilState {
                 let event = super::protocol::SpatilEvent::with_data("frame_stats", self.frame_stats_report());
                 self.broadcast_event(&event);
             }
+            "level" => {
+                if !self.level_command(cmd.text.as_deref().unwrap_or(""), &cmd.args) {
+                    tracing::warn!("level needs text: volume|brightness|mic|layout and args [value, muted]; got {cmd:?}");
+                }
+            }
+            "level_state" => {
+                let event = super::protocol::SpatilEvent::with_data("level_state", self.level_report());
+                self.broadcast_event(&event);
+            }
             "lid" => match cmd.args.first() {
                 Some(v) => self.dispatch_lid(*v > 0.5),
                 None => tracing::warn!("lid needs args [1] (closed) or [0] (open); got {cmd:?}"),

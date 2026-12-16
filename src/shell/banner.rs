@@ -103,6 +103,7 @@ pub struct BannerRuntime {
     pub arrival: Option<(crate::shell::demo::Alert, f32)>,
     /// How long the arrival holds before it folds: 4s, or 10s for a critical notification.
     pub arrival_hold_ms: f32,
+    held_back: bool,
 }
 
 impl Default for BannerRuntime {
@@ -118,6 +119,7 @@ impl Default for BannerRuntime {
             plan: None,
             arrival: None,
             arrival_hold_ms: ALERT_HOLD_MS,
+            held_back: false,
         }
     }
 }
@@ -187,7 +189,7 @@ fn plan_text(font: &str, said: &str, steps: &[String]) -> PlanText {
 
 impl SpatilState {
     fn banner_kind(&self) -> Option<Kind> {
-        if self.orb_expanded() || self.card_rect().is_some() {
+        if self.orb_expanded() || self.card_rect().is_some() || self.banner.held_back {
             return None;
         }
         Kind::of(self.agent.phase()).or(self.banner.arrival.as_ref().map(|_| Kind::Alert))
@@ -258,6 +260,23 @@ impl SpatilState {
         } else {
             banner.content_ms += dt_ms;
         }
+    }
+
+    /// An agent banner (not an arrival) is out or on its way.
+    pub fn voice_banner_out(&self) -> bool {
+        !self.banner.held_back && self.banner_kind().is_some_and(|k| k != Kind::Alert)
+    }
+
+    /// Ends an arrival's hold now: it folds into its rim dot on the next tick.
+    pub fn fold_arrival_now(&mut self) {
+        if let Some((_, ms)) = self.banner.arrival.as_ref() {
+            self.banner.arrival_hold_ms = *ms;
+        }
+    }
+
+    /// Keeps the agent's banner back, for a fixture frame that shows the dial alone.
+    pub fn hold_banner_back(&mut self, held: bool) {
+        self.banner.held_back = held;
     }
 
     pub fn banner_rect(&self) -> Option<[f32; 4]> {

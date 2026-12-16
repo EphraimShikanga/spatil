@@ -182,6 +182,7 @@ pub struct SpatilState {
     pub agent: AgentRuntime,
     pub banner: BannerRuntime,
     pub crown: CrownRuntime,
+    pub level: crate::shell::level::LevelRuntime,
     pub hud_log: crate::shell::hudlog::HudLog,
     /// The design's sample data in place of live services (`--fixture design`).
     pub fixture: Option<crate::shell::control::ControlData>,
@@ -432,6 +433,7 @@ impl SpatilState {
             agent: AgentRuntime::default(),
             banner: BannerRuntime::default(),
             crown: CrownRuntime::default(),
+            level: Default::default(),
             hud_log: Default::default(),
             fixture: None,
             demo: crate::shell::demo::Demo::design(),

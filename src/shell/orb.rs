@@ -5,7 +5,7 @@ use smithay::utils::{Logical, Point, Rectangle};
 
 use crate::config::SessionState;
 use crate::cursor::FlightCursor;
-use crate::renderer::orb::{Corner, OrbFrame, SECOND_HAND};
+use crate::renderer::orb::{Corner, FACE, OrbFrame, SECOND_HAND};
 use crate::scene::animation::spring_step;
 use crate::state::SpatilState;
 
@@ -199,6 +199,12 @@ fn flight_pose(
     }
 }
 
+/// The face's own square inside the orb's box: where the card morphs from.
+pub fn face_rect(orb: [f32; 4]) -> [f32; 4] {
+    let inset = orb[2] * 0.5 * (1.0 - FACE);
+    [orb[0] + inset, orb[1] + inset, orb[2] - 2.0 * inset, orb[3] - 2.0 * inset]
+}
+
 fn nearest_corner(centre: (f32, f32), zone: Rectangle<i32, Logical>) -> Corner {
     let mid_x = zone.loc.x as f32 + zone.size.w as f32 * 0.5;
     let mid_y = zone.loc.y as f32 + zone.size.h as f32 * 0.5;
@@ -248,11 +254,13 @@ impl SpatilState {
         let busy = self.agent.phase() != crate::shell::agent::AgentPhase::Idle;
         let ambient_target = (idle && !hovered && !expanded && !busy) as u8 as f32;
         self.orb.ambient.tick(ambient_target, stiffness, damping, dt);
-        let look = self.agent.tick(dt_ms, stiffness, damping);
+        let mut look = self.agent.tick(dt_ms, stiffness, damping);
         self.tick_banner(dt_ms);
         let open = self.orb.open.value.clamp(0.0, 1.0);
         self.tick_card(dt_ms, open);
         self.tick_crown(dt_ms);
+        self.tick_level(dt_ms);
+        let level = self.level_look(&mut look);
 
         self.advance_holds();
         self.settle_orb(dt);
@@ -263,15 +271,15 @@ impl SpatilState {
 
         let secs = self.orb.frozen_clock.unwrap_or_else(seconds_of_day);
         let ambient = self.orb.ambient.value.clamp(0.0, 1.0);
-        let radius = rect.size.w as f32 * 0.5;
+        let half = rect.size.w as f32 * 0.5;
         let flight = flight_pose(
             ambient,
             (
                 self.pointer_location.x as f32,
                 self.pointer_location.y as f32,
             ),
-            (rect.loc.x as f32 + radius, rect.loc.y as f32 + radius),
-            radius,
+            (rect.loc.x as f32 + half, rect.loc.y as f32 + half),
+            half * FACE,
             TAU * (secs / 60.0).fract(),
         );
 
@@ -288,18 +296,14 @@ impl SpatilState {
             dial: if self.wgpu_state.orb.digits { 0.0 } else { 1.0 },
             ambient,
             hand: flight.hand,
-            card: [
-                rect.loc.x as f32,
-                rect.loc.y as f32,
-                rect.size.w as f32,
-                rect.size.h as f32,
-            ],
-            card_radius: radius,
+            card: face_rect([rect.loc.x as f32, rect.loc.y as f32, rect.size.w as f32, rect.size.h as f32]),
+            card_radius: half * FACE,
             blend: 0.0,
             warn: 0.0,
             facing: self.orb_corner().facing(),
             agent: look,
             crown: Default::default(),
+            level,
             surface_alpha: 1.0,
             shadow: [0.0; 3],
             band: Default::default(),

@@ -85,6 +85,9 @@ const ICONS: &[(&str, &str, &str, usize)] = &[
     ("chevron-down-12", include_str!("../../assets/icons/familiar/chevron-down-12.svg"), "SettingsFamiliar", 68),
     ("lock-small", include_str!("../../assets/icons/familiar/lock-small.svg"), "SettingsAgent", 79),
     ("face-analog", include_str!("../../assets/icons/familiar/face-analog.svg"), "SettingsFamiliar", 44),
+    ("level-muted", include_str!("../../assets/icons/familiar/level-muted.svg"), "Level", 20),
+    ("level-mic-off", include_str!("../../assets/icons/familiar/level-mic-off.svg"), "Level", 46),
+    ("level-keyboard", include_str!("../../assets/icons/familiar/level-keyboard.svg"), "Level", 58),
 ];
 
 /// The World toggle's glyph, the design's CSS 3D plane projected (`tests/familiar_world_grid_svg.py`).

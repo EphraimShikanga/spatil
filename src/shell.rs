@@ -14,6 +14,7 @@ pub mod demo;
 pub mod hudlog;
 pub mod icons;
 pub mod launch;
+pub mod level;
 pub mod logind;
 pub mod menu;
 pub mod module;

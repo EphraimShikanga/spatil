@@ -625,11 +625,12 @@ impl SpatilState {
         let corner = self.orb_corner();
         let full = anchor(corner, orb, self.card.height.max(1.0));
         let t = ease(open);
-        let morph: [f32; 4] = std::array::from_fn(|i| lerp(orb[i], full[i], t));
+        let face = crate::shell::orb::face_rect(orb);
+        let morph: [f32; 4] = std::array::from_fn(|i| lerp(face[i], full[i], t));
         let band = self.card_band(corner, orb, full, t);
         if let Some(frame) = self.wgpu_state.orb_frame.as_mut() {
             frame.card = morph;
-            frame.card_radius = lerp(orb[2] * 0.5, RADIUS, t);
+            frame.card_radius = lerp(face[2] * 0.5, RADIUS, t);
             frame.blend = 96.0 * t * (1.0 - t);
             // `box-shadow: 0 24px 60px rgba(0,0,0,0.6)`
             frame.shadow = [0.6 * t, 24.0, 60.0];

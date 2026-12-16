@@ -44,6 +44,8 @@ impl Corner {
 
 /// The ambient second hand's tip, 24 of the face's 28 design units.
 pub const SECOND_HAND: f32 = 24.0 / 28.0;
+/// The face's radius over half the orb's box: r28 in the design's 60-unit viewBox.
+pub const FACE: f32 = 28.0 / 30.0;
 
 pub struct OrbParams {
     pub enabled: bool,
@@ -141,6 +143,7 @@ pub struct OrbFrame {
     pub facing: f32,
     pub agent: crate::shell::agent::AgentLook,
     pub crown: crate::shell::crown::CrownLook,
+    pub level: crate::shell::level::LevelLook,
     /// Opacity of the card/banner surface; the banner fades in and out with it.
     pub surface_alpha: f32,
     /// The surface's `box-shadow`: alpha, y offset px, blur px.
@@ -203,6 +206,7 @@ pub struct OrbUniform {
     pub band_style: [f32; 4],
     pub band_fill: [f32; 4],
     pub band_highlight: [f32; 4],
+    pub level: [f32; 4],
 }
 
 impl OrbUniform {
@@ -227,7 +231,8 @@ impl OrbUniform {
             alert: a.alert,
             warn: frame.warn,
             shape: [frame.card_radius * k, frame.blend * k, frame.facing, a.focus],
-            agent_a: [a.fold, a.park, a.voice, a.tint],
+            // Level folds the hands with Listening's fold.
+            agent_a: [a.fold.max(frame.level.dial), a.park, a.voice, a.tint],
             agent_b: [a.dim, a.step_alpha, a.step_angle, a.ring_hub],
             agent_c: [a.solid_hub, a.arc, a.progress, a.privacy],
             marks: std::array::from_fn(|i| std::array::from_fn(|j| a.marks[i * 4 + j])),
@@ -256,6 +261,7 @@ impl OrbUniform {
             band_style: [frame.band.alpha, 22.0 * k, 0.5, 0.0],
             band_fill: frame.band.fill,
             band_highlight: frame.band.highlight,
+            level: [frame.level.dial, frame.level.muted, frame.level.plain_strip, 0.0],
         }
     }
 }
