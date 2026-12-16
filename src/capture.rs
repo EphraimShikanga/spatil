@@ -325,6 +325,7 @@ impl SpatilState {
             "scene": self.scene_report(),
             "orb": self.orb_report(),
             "input_devices": self.input_devices_report(),
+            "borrowed": self.borrowed_report(),
             "switch": self.switch_report(),
             "gesture": self.gesture_report(),
             "touch": self.touch_report(),

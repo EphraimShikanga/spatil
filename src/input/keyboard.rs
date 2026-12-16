@@ -26,6 +26,7 @@ enum Handled {
     Escape,
     CancelSwitch,
     PowerKey,
+    ReleaseGrab,
 }
 
 /// Of Spatil's actions, what still runs while a client or input method takes the keys.
@@ -85,6 +86,10 @@ impl SpatilState {
                 return FilterResult::Forward;
             }
             let sym = handle.modified_sym();
+            // Nested with a grabbed touchpad, the way to get it back must work whatever else holds the keys.
+            if data.is_grab_release_chord(mods, sym) {
+                return FilterResult::Intercept(Handled::ReleaseGrab);
+            }
             if let Some(route) = data.locked_key_route(mods, sym) {
                 return route;
             }
@@ -165,6 +170,7 @@ impl SpatilState {
             Some(Handled::CloseCard) => self.card_escape(),
             Some(Handled::Escape) => self.escape_focused_window(),
             Some(Handled::PowerKey) => self.power_key_pressed(),
+            Some(Handled::ReleaseGrab) => self.release_borrowed_grabs(),
             None => {}
         }
         self.switch_keys_released(&mods);

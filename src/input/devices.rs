@@ -223,6 +223,8 @@ pub struct KeptDevice {
     pub applied: Vec<(&'static str, serde_json::Value)>,
     /// Keys already reported as unsupported, so each is logged once.
     unsupported: Vec<&'static str>,
+    /// Opened by nested Spatil itself rather than the session's seat.
+    pub borrowed: bool,
 }
 
 fn traits_of(device: &Device) -> DeviceTraits {
@@ -414,7 +416,7 @@ fn apply_settings(kept: &mut KeptDevice, s: &PointerSettings) {
 impl SpatilState {
     pub fn device_added(&mut self, device: Device) {
         let class = classify(traits_of(&device));
-        let mut kept = KeptDevice { device, class, applied: Vec::new(), unsupported: Vec::new() };
+        let mut kept = KeptDevice { device, class, applied: Vec::new(), unsupported: Vec::new(), borrowed: false };
         match class {
             DeviceClass::Touchpad => apply_settings(&mut kept, &self.device_settings.touchpad),
             DeviceClass::Mouse => apply_settings(&mut kept, &self.device_settings.mouse),
@@ -457,12 +459,16 @@ impl SpatilState {
             .map(|kept| {
                 let settings: serde_json::Map<String, serde_json::Value> =
                     kept.applied.iter().map(|(k, v)| (k.to_string(), v.clone())).collect();
-                serde_json::json!({
+                let mut entry = serde_json::json!({
                     "name": kept.device.name(),
                     "sysname": kept.device.sysname(),
                     "class": kept.class.as_str(),
                     "settings": settings,
-                })
+                });
+                if kept.borrowed {
+                    entry["borrowed"] = true.into();
+                }
+                entry
             })
             .collect()
     }

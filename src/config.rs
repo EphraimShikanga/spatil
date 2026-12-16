@@ -32,6 +32,7 @@ pub struct SpatilConfig {
     pub autostart: Autostart,
     pub session: Session,
     pub night_light: NightLightConfig,
+    pub debug: DebugOptions,
     pub keybindings: HashMap<String, String>,
 }
 
@@ -428,6 +429,14 @@ impl Default for NightLightConfig {
     }
 }
 
+#[derive(Debug, Clone, Default, PartialEq, Deserialize)]
+#[serde(default)]
+pub struct DebugOptions {
+    /// Real devices nested Spatil opens itself: "touchpad", "touchscreen", "switches",
+    /// "power_button". Ignored on DRM.
+    pub nested_devices: Vec<String>,
+}
+
 #[derive(Debug, Clone, Deserialize)]
 #[serde(default)]
 pub struct Session {
@@ -548,6 +557,7 @@ impl Default for SpatilConfig {
             autostart: Autostart::default(),
             session: Session::default(),
             night_light: NightLightConfig::default(),
+            debug: DebugOptions::default(),
             keybindings: default_keybindings(),
         }
     }

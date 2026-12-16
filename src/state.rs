@@ -232,6 +232,8 @@ pub struct SpatilState {
     pub capture: crate::capture::Capture,
     /// libinput devices (DRM only), with what was applied to each.
     pub input_devices: Vec<crate::input::devices::KeptDevice>,
+    /// Nested only: the real devices opened through a libinput path context.
+    pub borrowed: Option<crate::input::borrow::Borrowed>,
     pub device_settings: crate::input::devices::DeviceSettings,
     pub lid_closed: bool,
     /// The effective xkb layout last seen, to notice a switch.
@@ -469,6 +471,7 @@ impl SpatilState {
             frame_stats: crate::frame_stats::FrameStats::new(env_flag("SPATIL_FRAME_STATS")),
             capture: crate::capture::Capture::default(),
             input_devices: Vec::new(),
+            borrowed: None,
             device_settings: Default::default(),
             lid_closed: false,
             keyboard_layout: None,
@@ -789,6 +792,7 @@ impl SpatilState {
         self.load_device_settings(&config.input, false);
         self.load_gesture_config(&config.input.gestures, false);
         self.load_power_key(&config, false);
+        self.reload_borrowed_devices(&config);
         self.load_lid_actions(&config.session, false);
         self.request_output_mode(&config.output);
         self.reload_cursor_theme(&config.cursor);

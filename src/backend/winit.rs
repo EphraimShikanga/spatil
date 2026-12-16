@@ -56,6 +56,9 @@ impl ApplicationHandler for SpatilApp {
 
             state.run_autostart();
             self.state = Some(state);
+            if let Some(state) = self.state.as_mut() {
+                state.start_borrowing();
+            }
         }
     }
 
@@ -113,7 +116,8 @@ impl ApplicationHandler for SpatilApp {
             WindowEvent::MouseWheel { delta, .. } => {
                 state.handle_pointer_axis(delta);
             }
-            WindowEvent::Touch(touch) => state.handle_touch(touch),
+            WindowEvent::Touch(touch) if !state.touchscreen_borrowed() => state.handle_touch(touch),
+            WindowEvent::Focused(focused) => state.borrow_focus(focused),
             WindowEvent::RedrawRequested => {
                 let started = Instant::now();
                 state.reveal_pending();

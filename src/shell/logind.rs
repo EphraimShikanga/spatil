@@ -185,6 +185,11 @@ pub enum Step {
     Nothing,
 }
 
+/// Dry-run, except the power-key inhibitor while the power button is borrowed.
+pub fn inhibit_dry_run(kind: Inhibitor, dry_run: bool, power_key_live: bool) -> bool {
+    dry_run && !(kind == Inhibitor::PowerKey && power_key_live)
+}
+
 /// Whether to take, close, or only log an inhibitor, given whether one is already held.
 pub fn inhibit_step(kind: Inhibitor, want: bool, held: bool, dry_run: bool) -> Step {
     match (want, held) {
@@ -241,6 +246,9 @@ pub enum LogindRequest {
     LockedHint(bool),
     /// Take or drop the power-key inhibitor.
     PowerKey(bool),
+    /// The real power button is borrowed by nested Spatil: the power-key inhibitor is taken for
+    /// real even under dry-run, so the key reaches Spatil instead of powering off.
+    PowerKeyLive(bool),
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -284,7 +292,17 @@ fn run(config: Config, events: Sender<LogindEvent>, requests: Receiver<LogindReq
             }
         };
         // Requests are served even without logind, so dry-run lines still appear.
-        let rpc = Rpc { connection: connection.clone(), events: events.clone(), config, session: session.clone(), keep_awake: None, sleep_delay: None, power_key: None };
+        let rpc = Rpc {
+            connection: connection.clone(),
+            events: events.clone(),
+            config,
+            session: session.clone(),
+            keep_awake: None,
+            sleep_delay: None,
+            power_key: None,
+            power_key_wanted: config.power_key,
+            power_key_live: false,
+        };
         let _ = std::thread::Builder::new().name("spatil-logind-rpc".into()).spawn(move || rpc.serve(requests));
 
         if let Some(connection) = connection {
@@ -456,6 +474,8 @@ struct Rpc {
     keep_awake: Option<OwnedFd>,
     sleep_delay: Option<OwnedFd>,
     power_key: Option<OwnedFd>,
+    power_key_wanted: bool,
+    power_key_live: bool,
 }
 
 impl Rpc {
@@ -488,7 +508,16 @@ impl Rpc {
             LogindRequest::SleepLocked => self.inhibit(Inhibitor::SleepDelay, false).await,
             LogindRequest::Resumed if self.config.lock_before_sleep => self.inhibit(Inhibitor::SleepDelay, true).await,
             LogindRequest::Resumed => {}
-            LogindRequest::PowerKey(on) => self.inhibit(Inhibitor::PowerKey, on).await,
+            LogindRequest::PowerKey(on) => {
+                self.power_key_wanted = on;
+                self.inhibit(Inhibitor::PowerKey, on).await;
+            }
+            LogindRequest::PowerKeyLive(live) => {
+                self.power_key_live = live;
+                // Whatever is held was taken under the other rule; start again under this one.
+                self.power_key = None;
+                self.inhibit(Inhibitor::PowerKey, self.power_key_wanted).await;
+            }
         }
     }
 
@@ -537,7 +566,7 @@ impl Rpc {
             Inhibitor::SleepDelay => &mut self.sleep_delay,
             Inhibitor::PowerKey => &mut self.power_key,
         };
-        match inhibit_step(kind, want, held, self.config.dry_run) {
+        match inhibit_step(kind, want, held, inhibit_dry_run(kind, self.config.dry_run, self.power_key_live)) {
             Step::Nothing => {}
             Step::DryRun(line) => tracing::info!("{line}"),
             Step::Release => *slot = None,
@@ -687,6 +716,15 @@ mod tests {
         for want in [true, false] {
             assert_ne!(inhibit_step(Inhibitor::KeepAwake, want, false, true), Step::Take);
         }
+    }
+
+    #[test]
+    fn a_borrowed_power_button_takes_only_the_power_key_inhibitor_for_real() {
+        assert!(!inhibit_dry_run(Inhibitor::PowerKey, true, true));
+        assert!(inhibit_dry_run(Inhibitor::PowerKey, true, false));
+        assert!(inhibit_dry_run(Inhibitor::KeepAwake, true, true), "keep awake still dry-runs");
+        assert!(inhibit_dry_run(Inhibitor::SleepDelay, true, true));
+        assert!(!inhibit_dry_run(Inhibitor::KeepAwake, false, false), "DRM is never dry-run");
     }
 
     #[test]

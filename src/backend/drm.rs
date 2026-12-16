@@ -208,6 +208,7 @@ fn try_run(config: SpatilConfig) -> Result<(), String> {
         picked.info.clone(),
     );
     state.run_autostart();
+    state.note_borrowing_ignored();
     state.frame_stats.set_refresh_hz(refresh_hz);
     state.drm = Some(DrmOutput {
         session: session.clone(),

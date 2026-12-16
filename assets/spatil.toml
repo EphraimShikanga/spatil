@@ -326,6 +326,21 @@ on_lid_open = ""            #   "lock", "exec <cmd>", "hook <script>". Empty doe
 enabled = false
 temperature = 4000
 
+# Development aids. Ignored on the real screen (DRM).
+#
+# nested_devices: real devices a nested Spatil (in a window under another compositor)
+# opens itself, so touchpad gestures, libinput settings, the lid and touch can be tested
+# in a window. Any of "touchpad", "touchscreen", "switches" (the lid), "power_button".
+# Needs read/write access to /dev/input (be in the `input` group). Keyboards and mice are
+# never opened. While Spatil's window has focus the touchpad and touchscreen are taken
+# from the host (it stops seeing them); focus elsewhere, quitting, a crash, or
+# Super+Alt+F6 gives them back. Switches and the power button are shared, never taken:
+# logind still suspends on the lid. With "power_button" and power_key = "menu", Spatil
+# holds logind's power-key inhibitor while it runs. SPATIL_NESTED_DEVICES=touchpad,switches
+# overrides this for one run.
+# [debug]
+# nested_devices = []
+
 # Keybindings: "Combo" = "action".
 #
 # Combo syntax: modifiers joined with '+', then the key, e.g. "Super+Shift+Return".
