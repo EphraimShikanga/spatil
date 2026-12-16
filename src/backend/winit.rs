@@ -6,6 +6,7 @@ use smithay::reexports::wayland_server::DisplayHandle;
 use winit::application::ApplicationHandler;
 use winit::event::{DeviceEvent, DeviceId, WindowEvent};
 use winit::event_loop::{ActiveEventLoop, EventLoop};
+use winit::platform::wayland::WindowAttributesExtWayland;
 use winit::window::{Window, WindowId};
 
 use crate::backend;
@@ -32,7 +33,10 @@ struct SpatilApp {
 impl ApplicationHandler for SpatilApp {
     fn resumed(&mut self, event_loop: &ActiveEventLoop) {
         if self.window.is_none() {
-            let window_attributes = Window::default_attributes().with_title("Spatil Compositor");
+            // The app id lets the host compositor's window rules find the nested window.
+            let window_attributes =
+                WindowAttributesExtWayland::with_name(Window::default_attributes(), "spatil-nested", "")
+                    .with_title("Spatil Compositor");
             let window = Arc::new(event_loop.create_window(window_attributes).unwrap());
             // Spatil draws the cursor itself, so the host's must not show over it.
             window.set_cursor_visible(false);

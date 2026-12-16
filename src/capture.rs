@@ -76,6 +76,10 @@ pub fn stamp(year: i32, month: i32, day: i32, hour: i32, minute: i32, second: i3
     format!("{year:04}-{month:02}-{day:02}_{hour:02}-{minute:02}-{second:02}")
 }
 
+pub fn expired(deadline_ms: u64, now_ms: u64) -> bool {
+    now_ms > deadline_ms
+}
+
 /// `$XDG_PICTURES_DIR/Spatil`, else `~/Pictures/Spatil`.
 pub fn screenshot_dir(pictures: Option<&str>, home: &Path) -> PathBuf {
     match pictures.filter(|p| !p.is_empty()) {
@@ -195,6 +199,21 @@ impl SpatilState {
         if !self.capture.pending.contains(&kind) {
             self.capture.pending.push(kind);
         }
+    }
+
+    /// IPC: `text` may be a deadline in Unix milliseconds. A request read after it is dropped,
+    /// because a host script that gave up waiting has made its own bundle by then.
+    pub fn ipc_capture(&mut self, kind: Kind, text: Option<&str>) {
+        let now_ms = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map_or(0, |d| d.as_millis() as u64);
+        if let Some(deadline) = text.and_then(|t| t.trim().parse::<u64>().ok())
+            && expired(deadline, now_ms)
+        {
+            tracing::info!("dropping a {} request that arrived {} ms after its deadline", kind.command(), now_ms - deadline);
+            return;
+        }
+        self.request_capture(kind);
     }
 
     /// After a frame's render: draws the same frame again offscreen if a capture is waiting.
@@ -342,6 +361,13 @@ impl SpatilState {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_request_past_its_deadline_has_expired() {
+        assert!(expired(1_000, 1_001));
+        assert!(!expired(1_000, 1_000));
+        assert!(!expired(1_000, 999));
+    }
 
     #[test]
     fn stamps_are_zero_padded() {
