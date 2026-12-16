@@ -7,6 +7,7 @@ use winit::platform::scancode::PhysicalKeyExtScancode;
 use crate::config::{Action, Direction, KeyCombo, SpatilConfig};
 use crate::config::keybindings::Adjust;
 use crate::scene::systems;
+use crate::shell::level::LevelKind;
 use crate::state::SpatilState;
 use crate::state::lock_phase::{self, KeyRoute, LockedKey};
 
@@ -207,10 +208,22 @@ impl SpatilState {
             Action::Tilt(adjust) => self.tilt_windows(adjust.sign() * TILT_STEP_DEGREES),
             Action::OrbCorner(corner) => self.set_orb_corner(corner),
             Action::Familiar => {}
-            Action::Volume(adjust) => self.volume_step(adjust == Adjust::Increase),
-            Action::VolumeMute => self.volume_mute(),
-            Action::MicMute => self.mic_mute(),
-            Action::Brightness(adjust) => self.brightness_step(adjust == Adjust::Increase),
+            Action::Volume(adjust) => {
+                self.volume_step(adjust == Adjust::Increase);
+                self.show_level(LevelKind::Volume, None);
+            }
+            Action::VolumeMute => {
+                self.volume_mute();
+                self.show_level(LevelKind::Volume, None);
+            }
+            Action::MicMute => {
+                self.mic_mute();
+                self.show_level(LevelKind::Mic, None);
+            }
+            Action::Brightness(adjust) => {
+                self.brightness_step(adjust == Adjust::Increase);
+                self.show_level(LevelKind::Brightness, None);
+            }
             Action::Media(command) => self.media_key(command),
             Action::Lock => self.lock_session(),
         }

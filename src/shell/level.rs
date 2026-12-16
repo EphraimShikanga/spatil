@@ -322,6 +322,12 @@ impl SpatilState {
         self.level_showing() || self.level.strip.value() > 0.01
     }
 
+    /// The drawn-out strip is under `point`.
+    pub fn level_contains(&self, point: smithay::utils::Point<f64, smithay::utils::Logical>) -> bool {
+        let t = self.level.strip.value();
+        t > 0.05 && self.level.geometry.is_some_and(|g| crate::shell::card::inside(g.strip_at(t), point))
+    }
+
     /// How much of the card's foot the drawn-out strip covers, 0..1.
     pub fn level_covers_foot(&self) -> f32 {
         match self.level.geometry {

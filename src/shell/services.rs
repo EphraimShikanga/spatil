@@ -245,6 +245,10 @@ impl SpatilState {
         if self.fixture.is_some() {
             return;
         }
+        if let Some(source) = self.sound.as_mut().and_then(|s| s.default_source.and_then(|i| s.sources.get_mut(i))) {
+            source.muted = !source.muted;
+            self.refresh_sound();
+        }
         self.sound_request(SoundRequest::SetMute { target: SoundTarget::DefaultSource, mute: Mute::Toggle });
     }
 }

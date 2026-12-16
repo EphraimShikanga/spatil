@@ -38,6 +38,7 @@ impl SpatilState {
         // No hover tooltips on card items.
         let in_card = self.card_contains(self.pointer_location);
         self.cursor.hud_hover = on_orb
+            || self.level_contains(self.pointer_location)
             || hovered_module.is_some()
             || (self.menu_is_open() && self.menu_contains(self.pointer_location));
         self.set_hovered_module(hovered_module.filter(|id| matches!(id, ModuleId::Tray(_)) && !in_card));
@@ -138,6 +139,10 @@ impl SpatilState {
             return;
         }
         if button_state == ButtonState::Released && self.crown_contains(self.pointer_location) {
+            return;
+        }
+        // Level's strip is not interactive, but it lies over the world: nothing reaches through.
+        if self.level_contains(self.pointer_location) && !self.orb_contains(self.pointer_location) {
             return;
         }
         if button_state == ButtonState::Pressed
@@ -266,6 +271,9 @@ impl SpatilState {
         if let Some(steps) = wheel_steps(&frame)
             && self.crown_scroll(self.pointer_location, steps)
         {
+            return;
+        }
+        if self.level_contains(self.pointer_location) {
             return;
         }
         if let Some(steps) = wheel_steps(&frame)
