@@ -171,7 +171,7 @@ pub fn snapshot(dir: &std::path::Path) {
     }
     for scale in [1u32, 2] {
         let (w, h) = (WIDTH as u32 * scale, HEIGHT as u32 * scale);
-        let mut gpu = match crate::renderer::snapshot::headless_sized(&config, w, h) {
+        let mut gpu = match crate::hud::render::snapshot::headless_sized(&config, w, h) {
             Ok(g) => g,
             Err(err) => {
                 eprintln!("spatil-settings snapshot: {err}");
@@ -180,7 +180,7 @@ pub fn snapshot(dir: &std::path::Path) {
         };
         gpu.hud_scale = scale as f32;
         gpu.flat_backdrop = Some([0.0, 0.0, 0.0, 1.0]);
-        let shooter = match crate::renderer::snapshot::Snapshotter::sized(&gpu, dir, w, h) {
+        let shooter = match crate::hud::render::snapshot::Snapshotter::sized(&gpu, dir, w, h) {
             Ok(s) => s,
             Err(err) => {
                 eprintln!("spatil-settings snapshot: {err}");

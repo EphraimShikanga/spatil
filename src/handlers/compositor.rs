@@ -354,7 +354,7 @@ mod tests {
     #[test]
     fn the_crop_sits_inside_a_padded_texture() {
         // A dmabuf padded to 1024 for 800 used pixels scales its UVs by 0.78125.
-        let (offset, scale) = crate::renderer::texture::crop_uv([0.25, 0.0, 0.5, 1.0], [0.78125, 1.0]);
+        let (offset, scale) = crate::hud::render::texture::crop_uv([0.25, 0.0, 0.5, 1.0], [0.78125, 1.0]);
         assert_eq!(offset, [0.1953125, 0.0]);
         assert_eq!(scale, [0.390625, 1.0]);
     }

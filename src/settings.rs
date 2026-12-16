@@ -6,7 +6,7 @@ pub mod config_edit;
 use smithay::utils::{Logical, Point};
 
 use crate::config::{ACCENTS, IDLE_CHOICES, SpatilConfig};
-use crate::renderer::panel::PanelInstance;
+use crate::hud::render::panel::PanelInstance;
 use crate::hud::canvas::{Align, Canvas};
 use crate::hud::css3d::{self, M4};
 use crate::hud::menu::{MenuNode, MenuRuntime, Toggle};

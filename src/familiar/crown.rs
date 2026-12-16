@@ -6,7 +6,7 @@ use smithay::utils::{Logical, Point};
 
 use crate::config::parse_hex_color;
 use crate::renderer::orb::Corner;
-use crate::renderer::text::TextRun;
+use crate::hud::render::text::TextRun;
 use crate::hud::motion::{EASE, Tween};
 use crate::hud::widgets::{inside, with_alpha};
 use crate::services::mpris::{MprisRequest, NowPlaying, Playback};

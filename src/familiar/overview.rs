@@ -106,7 +106,7 @@ impl SpatilState {
 
     fn draw_privacy(&mut self, c: &mut Canvas, x0: f32, top: f32) {
         use crate::hud::canvas::{Align, Run};
-        use crate::renderer::panel::PanelInstance;
+        use crate::hud::render::panel::PanelInstance;
         for (i, (row, user)) in self.privacy_shown().into_iter().enumerate() {
             let y = top + 52.0 * i as f32;
             let rect = [x0 + 16.0, y, 348.0, 46.0];

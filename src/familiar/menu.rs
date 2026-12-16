@@ -1,8 +1,8 @@
 use smithay::utils::{Logical, Point};
 
 use crate::hud::menu::{MenuNode, OpenMenu, Toggle};
-use crate::renderer::panel::PanelInstance;
-use crate::renderer::text::TextRun;
+use crate::hud::render::panel::PanelInstance;
+use crate::hud::render::text::TextRun;
 use crate::state::SpatilState;
 
 impl SpatilState {

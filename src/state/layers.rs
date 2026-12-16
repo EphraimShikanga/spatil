@@ -8,7 +8,7 @@ use smithay::wayland::shell::wlr_layer::{
     KeyboardInteractivity, Layer as WlrLayer, LayerSurfaceData,
 };
 
-use crate::renderer::hud::HudQuad;
+use crate::hud::render::quad::HudQuad;
 use crate::state::SpatilState;
 use crate::state::subsurfaces::surface_stack;
 

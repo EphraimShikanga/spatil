@@ -10,7 +10,7 @@ use smithay::reexports::wayland_server::Display;
 use crate::config::SpatilConfig;
 use crate::input::drag::BTN_LEFT;
 use crate::renderer::orb::Corner;
-use crate::renderer::snapshot::{self, HEIGHT, Snapshotter, WIDTH};
+use crate::hud::render::snapshot::{self, HEIGHT, Snapshotter, WIDTH};
 use crate::state::SpatilState;
 
 const FRAME_MS: f32 = 1000.0 / 60.0;

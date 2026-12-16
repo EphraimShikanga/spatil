@@ -4,5 +4,6 @@ pub mod hudlog;
 pub mod icons;
 pub mod menu;
 pub mod motion;
+pub mod render;
 pub mod text;
 pub mod widgets;

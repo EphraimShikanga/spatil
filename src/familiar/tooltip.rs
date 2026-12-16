@@ -2,8 +2,8 @@ use std::time::{Duration, Instant};
 
 use smithay::utils::{Logical, Rectangle};
 
-use crate::renderer::panel::{PanelInstance, PanelKind};
-use crate::renderer::text::TextRun;
+use crate::hud::render::panel::{PanelInstance, PanelKind};
+use crate::hud::render::text::TextRun;
 use crate::hud::motion::spring_step;
 use crate::familiar::module::ModuleId;
 use crate::state::SpatilState;

@@ -2,7 +2,7 @@
 //! (`AgentRun`), and the card-open voice flow (`VoiceCard`), driving stage 1's phases.
 
 use crate::renderer::orb::Corner;
-use crate::renderer::panel::PanelInstance;
+use crate::hud::render::panel::PanelInstance;
 use crate::familiar::agent::AgentPhase;
 use crate::hud::canvas::{Align, Canvas, Run, Tag};
 use crate::familiar::card::{Panel, Target};

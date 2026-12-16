@@ -4,7 +4,7 @@
 use std::collections::HashMap;
 
 use crate::config::parse_hex_color;
-use crate::renderer::panel::PanelInstance;
+use crate::hud::render::panel::PanelInstance;
 use crate::hud::canvas::Canvas;
 use crate::hud::motion::Eased;
 

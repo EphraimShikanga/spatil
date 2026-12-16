@@ -1,7 +1,7 @@
 use cgmath::Matrix4;
 use smithay::reexports::wayland_server::backend::ObjectId;
 
-use super::pipeline::Vertex;
+use crate::renderer::pipeline::Vertex;
 
 pub struct HudQuad {
     pub id: ObjectId,
@@ -74,7 +74,7 @@ impl HudPipeline {
         surface_format: wgpu::TextureFormat,
         quad_bind_group_layout: &wgpu::BindGroupLayout,
     ) -> Self {
-        let shader = device.create_shader_module(wgpu::include_wgsl!("../shaders/quad.wgsl"));
+        let shader = device.create_shader_module(wgpu::include_wgsl!("../../shaders/quad.wgsl"));
 
         let pipeline_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
             label: Some("hud pipeline layout"),

@@ -1,7 +1,7 @@
 //! The Sound selector, laid out from `Sound.spec.json`.
 
 use crate::renderer::orb::Corner;
-use crate::renderer::panel::PanelInstance;
+use crate::hud::render::panel::PanelInstance;
 use crate::hud::canvas::{Align, Canvas, Run};
 use crate::familiar::card::{Slider, Target};
 use crate::familiar::card::Panel;

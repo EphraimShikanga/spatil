@@ -1,7 +1,7 @@
 //! The Capture panel, laid out from `Capture.spec.json`, with the targets' CSS 3D art.
 
 use crate::renderer::orb::Corner;
-use crate::renderer::panel::PanelInstance;
+use crate::hud::render::panel::PanelInstance;
 use crate::hud::canvas::{Align, Canvas};
 use crate::familiar::card::Target;
 use crate::hud::css3d::{self, M4};

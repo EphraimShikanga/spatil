@@ -1,8 +1,8 @@
 //! One frame of HUD drawing in logical pixels: plates, text boxes, icons, and their layout record.
 
-use crate::renderer::hud::TrayQuad;
-use crate::renderer::panel::PanelInstance;
-use crate::renderer::text::TextRun;
+use crate::hud::render::quad::TrayQuad;
+use crate::hud::render::panel::PanelInstance;
+use crate::hud::render::text::TextRun;
 use crate::hud::hudlog::HudLog;
 use crate::hud::widgets::with_alpha;
 

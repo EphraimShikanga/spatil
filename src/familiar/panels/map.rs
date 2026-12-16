@@ -1,7 +1,7 @@
 //! The Map destination: a small projected model of the world, laid out from `Map.spec.json`.
 
 use crate::renderer::orb::Corner;
-use crate::renderer::panel::PanelInstance;
+use crate::hud::render::panel::PanelInstance;
 use crate::hud::canvas::{Align, Canvas, Run};
 use crate::familiar::card::Target;
 use crate::hud::css3d::{self, M4};

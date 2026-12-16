@@ -106,7 +106,7 @@ pub fn headless(config: &SpatilConfig) -> Result<WgpuState, String> {
 }
 
 pub fn headless_sized(config: &SpatilConfig, width: u32, height: u32) -> Result<WgpuState, String> {
-        let instance = super::new_vulkan_instance();
+        let instance = crate::renderer::new_vulkan_instance();
         let adapter = pollster::block_on(instance.request_adapter(&wgpu::RequestAdapterOptions {
             power_preference: wgpu::PowerPreference::default(),
             compatible_surface: None,
@@ -114,7 +114,7 @@ pub fn headless_sized(config: &SpatilConfig, width: u32, height: u32) -> Result<
             apply_limit_buckets: false,
         }))
         .map_err(|e| format!("no adapter: {e}"))?;
-        let (device, queue) = pollster::block_on(super::request_device(&adapter));
+        let (device, queue) = pollster::block_on(crate::renderer::request_device(&adapter));
 
         Ok(WgpuState::from_device(device, queue, &adapter, FORMAT, width, height, config))
 }

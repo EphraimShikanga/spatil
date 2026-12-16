@@ -278,7 +278,7 @@ pub struct PanelPipeline {
 
 impl PanelPipeline {
     pub fn new(device: &wgpu::Device, surface_format: wgpu::TextureFormat) -> Self {
-        let shader = device.create_shader_module(wgpu::include_wgsl!("../shaders/panel.wgsl"));
+        let shader = device.create_shader_module(wgpu::include_wgsl!("../../shaders/panel.wgsl"));
 
         let uniform_bind_group_layout =
             device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
