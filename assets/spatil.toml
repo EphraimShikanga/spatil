@@ -42,8 +42,17 @@ size = 0               # pixels, e.g. 24, 32, 48
 [keyboard]
 repeat_rate = 25       # repeats per second
 repeat_delay = 200     # ms before repeat starts
-xkb_layout = "us"
 xkb_model = "pc105"
+# One layout, or several to switch between ("us,fr"). Each switch shows on the orb.
+xkb_layout = "us"
+# One variant per layout, in the same order (",azerty" leaves the first plain).
+xkb_variant = ""
+# xkb options, comma-separated: "ctrl:nocaps" makes Caps Lock a Control key,
+# "grp:alt_shift_toggle" switches layouts with Alt+Shift.
+xkb_options = ""
+xkb_rules = ""
+# Turn Num Lock on at startup and whenever the keymap is reloaded.
+numlock = false
 
 [windows]
 default_width = 800
@@ -366,6 +375,10 @@ temperature = 4000
 #   "media <play_pause|pause|play|next|previous|stop>" — the player Familiar's crown
 #                      shows (nothing happens with nothing playing); the crown's strip
 #                      slides out for a moment. Works while locked.
+#   "layout <next|prev>" — switch to the next or previous layout in [keyboard]
+#                      xkb_layout; the orb shows the new one. Unbound by default,
+#                      e.g. "Super+space" = "layout next" (or use an xkb option
+#                      such as grp:alt_shift_toggle instead).
 #   "lock"           — lock the session (Super+L). Left unbound while Familiar is
 #                      off (familiar_enabled = false), so your own shell owns it.
 #   Media keys take their XF86 keysym names; no modifiers are needed.

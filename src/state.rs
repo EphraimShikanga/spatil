@@ -38,7 +38,6 @@ use crate::scene::components::{Billboard, Placement, Popup, Spotlight, Tethered,
 use crate::scene::mode::{SceneMode, default_transform};
 use crate::scene::systems::update_map_visibility;
 use smithay::backend::allocator::{Format, Fourcc};
-use smithay::input::keyboard::XkbConfig;
 use smithay::input::{Seat, SeatState};
 use smithay::utils::{Logical, Point};
 use smithay::reexports::calloop::{LoopHandle, LoopSignal};
@@ -233,6 +232,8 @@ pub struct SpatilState {
     pub input_devices: Vec<crate::input::devices::KeptDevice>,
     pub device_settings: crate::input::devices::DeviceSettings,
     pub lid_closed: bool,
+    /// The effective xkb layout last seen, to notice a switch.
+    pub keyboard_layout: Option<u32>,
     centred: CentredWindows,
     window_id_counter: u32,
 }
@@ -254,17 +255,7 @@ impl SpatilState {
         let data_device_state = DataDeviceState::new::<Self>(&display_handle);
         let mut seat_state = SeatState::new();
         let mut seat = seat_state.new_wl_seat(&display_handle, "seat0");
-        let xkb_config = XkbConfig {
-            layout: &config.keyboard.xkb_layout,
-            model: &config.keyboard.xkb_model,
-            ..Default::default()
-        };
-        seat.add_keyboard(
-            xkb_config,
-            config.keyboard.repeat_delay,
-            config.keyboard.repeat_rate,
-        )
-        .expect("failed to initialize the keyboard");
+        crate::input::xkb::add_keyboard(&mut seat, &config.keyboard);
         seat.add_pointer();
         let output_manager_state = OutputManagerState::new_with_xdg_output::<Self>(&display_handle);
         let xdg_activation_state = XdgActivationState::new::<Self>(&display_handle);
@@ -475,6 +466,7 @@ impl SpatilState {
             input_devices: Vec::new(),
             device_settings: Default::default(),
             lid_closed: false,
+            keyboard_layout: None,
             centred: CentredWindows::default(),
             window_id_counter: 1,
         };
@@ -485,6 +477,7 @@ impl SpatilState {
         let config = state.config.clone();
         state.load_power_key(&config, true);
         state.load_lid_actions(&config.session, true);
+        state.init_keyboard();
         state.card.night_light = state.night_light.enabled;
         if crate::shell::services::live_services() {
             let tray_requests = init_tray(&state.loop_handle);
@@ -785,17 +778,8 @@ impl SpatilState {
             self.forget_orb_corner();
         }
 
-        if let Some(keyboard) = self.seat.get_keyboard() {
-            keyboard.change_repeat_info(config.keyboard.repeat_rate, config.keyboard.repeat_delay);
-            let xkb_config = XkbConfig {
-                layout: &config.keyboard.xkb_layout,
-                model: &config.keyboard.xkb_model,
-                ..Default::default()
-            };
-            if let Err(err) = keyboard.set_xkb_config(self, xkb_config) {
-                tracing::warn!("failed to apply reloaded xkb config: {err:?}");
-            }
-        }
+        let old_keyboard = self.config.keyboard.clone();
+        self.reload_keyboard(&old_keyboard, &config.keyboard);
 
         self.load_device_settings(&config.input, false);
         self.load_gesture_config(&config.input.gestures, false);

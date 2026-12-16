@@ -74,6 +74,15 @@ impl SpatilState {
                 let event = super::protocol::SpatilEvent::with_data("level_state", self.level_report());
                 self.broadcast_event(&event);
             }
+            "keyboard_state" => {
+                let event = super::protocol::SpatilEvent::with_data("keyboard_state", self.keyboard_report());
+                self.broadcast_event(&event);
+            }
+            "keyboard_layout" => {
+                if !self.keyboard_layout_command(cmd.text.as_deref().unwrap_or("")) {
+                    tracing::warn!("keyboard_layout needs text: next|prev; got {cmd:?}");
+                }
+            }
             "lid" => match cmd.args.first() {
                 Some(v) => self.dispatch_lid(*v > 0.5),
                 None => tracing::warn!("lid needs args [1] (closed) or [0] (open); got {cmd:?}"),

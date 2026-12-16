@@ -168,6 +168,8 @@ impl SpatilState {
             None => {}
         }
         self.switch_keys_released(&mods);
+        // xkb's group options switch layouts inside the key itself.
+        self.note_layout(true);
     }
 
     pub(crate) fn run_action(&mut self, action: Action) {
@@ -226,6 +228,7 @@ impl SpatilState {
             }
             Action::Media(command) => self.media_key(command),
             Action::Lock => self.lock_session(),
+            Action::Layout(step) => self.step_layout(step),
         }
     }
 

@@ -241,8 +241,14 @@ pub struct General {
 pub struct Keyboard {
     pub repeat_rate: i32,
     pub repeat_delay: i32,
-    pub xkb_layout: String,
+    pub xkb_rules: String,
     pub xkb_model: String,
+    /// One or more layouts, xkb's comma list (`"us,fr"`).
+    pub xkb_layout: String,
+    /// One variant per layout, same order (`",azerty"`).
+    pub xkb_variant: String,
+    pub xkb_options: String,
+    pub numlock: bool,
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -484,9 +490,36 @@ impl Default for Keyboard {
         Self {
             repeat_rate: 25,
             repeat_delay: 200,
-            xkb_layout: "us".to_string(),
+            xkb_rules: String::new(),
             xkb_model: "pc105".to_string(),
+            xkb_layout: "us".to_string(),
+            xkb_variant: String::new(),
+            xkb_options: String::new(),
+            numlock: false,
         }
+    }
+}
+
+impl Keyboard {
+    /// Empty fields fall back to xkbcommon's defaults (the `XKB_DEFAULT_*` variables).
+    pub fn xkb_config(&self) -> smithay::input::keyboard::XkbConfig<'_> {
+        smithay::input::keyboard::XkbConfig {
+            rules: self.xkb_rules.trim(),
+            model: self.xkb_model.trim(),
+            layout: self.xkb_layout.trim(),
+            variant: self.xkb_variant.trim(),
+            options: Some(self.xkb_options.trim()).filter(|o| !o.is_empty()).map(str::to_string),
+        }
+    }
+
+    /// Whether going from `self` to `next` needs a new keymap.
+    pub fn keymap_changed(&self, next: &Keyboard) -> bool {
+        self.xkb_rules != next.xkb_rules
+            || self.xkb_model != next.xkb_model
+            || self.xkb_layout != next.xkb_layout
+            || self.xkb_variant != next.xkb_variant
+            || self.xkb_options != next.xkb_options
+            || self.numlock != next.numlock
     }
 }
 
@@ -742,6 +775,39 @@ mod tests {
         assert_eq!(fallback, PowerKey::Menu);
         assert!(error.unwrap().contains("menu | logind"));
         assert_eq!(Session::default().power_key_mode().0, PowerKey::Menu);
+    }
+
+    #[test]
+    fn keyboard_takes_variants_options_rules_and_numlock() {
+        let cfg: SpatilConfig = toml::from_str(
+            "[keyboard]\nxkb_layout = \"us,fr\"\nxkb_variant = \",azerty\"\n\
+             xkb_options = \"ctrl:nocaps,grp:alt_shift_toggle\"\nxkb_rules = \"evdev\"\nnumlock = true\n",
+        )
+        .unwrap();
+        let kb = &cfg.keyboard;
+        assert_eq!(kb.xkb_layout, "us,fr");
+        assert!(kb.numlock);
+        let xkb = kb.xkb_config();
+        assert_eq!((xkb.rules, xkb.model, xkb.layout, xkb.variant), ("evdev", "pc105", "us,fr", ",azerty"));
+        assert_eq!(xkb.options.as_deref(), Some("ctrl:nocaps,grp:alt_shift_toggle"));
+
+        let defaults = Keyboard::default();
+        assert!(!defaults.numlock);
+        assert_eq!((defaults.xkb_rules.as_str(), defaults.xkb_variant.as_str()), ("", ""));
+        assert_eq!(defaults.xkb_config().options, None);
+    }
+
+    #[test]
+    fn only_keymap_fields_need_a_new_keymap() {
+        let old = Keyboard::default();
+        let mut next = old.clone();
+        next.repeat_rate = 40;
+        assert!(!old.keymap_changed(&next));
+        next.xkb_options = "ctrl:nocaps".into();
+        assert!(old.keymap_changed(&next));
+        let mut next = old.clone();
+        next.numlock = true;
+        assert!(old.keymap_changed(&next));
     }
 
     #[test]

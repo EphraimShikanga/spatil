@@ -128,10 +128,14 @@ pub fn layout_content(name: &str, code: &str) -> LevelContent {
     }
 }
 
-/// The short code for layout `index` of an xkb layout list (`"us,fr"`): uppercase, at most 3 letters.
-pub fn layout_code(layouts: &str, index: usize) -> String {
-    let name = layouts.split(',').nth(index).unwrap_or("").trim();
-    name.chars().filter(|c| c.is_ascii_alphabetic()).take(3).collect::<String>().to_ascii_uppercase()
+/// The short code for layout `index` of an xkb layout list (`"us,fr"`): uppercase, at most 3
+/// letters. With no entry for it (an empty list), the letters come from the xkb `name`.
+pub fn layout_code(layouts: &str, index: usize, name: &str) -> String {
+    let code = |text: &str| text.chars().filter(|c| c.is_ascii_alphabetic()).take(3).collect::<String>().to_ascii_uppercase();
+    match code(layouts.split(',').nth(index).unwrap_or("")) {
+        listed if !listed.is_empty() => listed,
+        _ => code(name),
+    }
 }
 
 /// Lit opacity of each mark, indexed from twelve o'clock: the mark at i o'clock gets
@@ -399,7 +403,8 @@ impl SpatilState {
             let layout = xkb.active_layout();
             (xkb.layout_name(layout).to_string(), layout.0 as usize)
         });
-        (name, layout_code(&self.config.keyboard.xkb_layout, index))
+        let code = layout_code(&self.config.keyboard.xkb_layout, index, &name);
+        (name, code)
     }
 
     pub fn tick_level(&mut self, dt_ms: f32) {
@@ -611,10 +616,13 @@ mod tests {
 
     #[test]
     fn layout_codes_are_short_and_uppercase() {
-        assert_eq!(layout_code("us,fr", 1), "FR");
-        assert_eq!(layout_code("us", 0), "US");
-        assert_eq!(layout_code(" de , latam", 1), "LAT");
-        assert_eq!(layout_code("us", 3), "");
+        assert_eq!(layout_code("us,fr", 1, "French"), "FR");
+        assert_eq!(layout_code("us", 0, "English (US)"), "US");
+        assert_eq!(layout_code(" de , latam", 1, "Spanish (Latin American)"), "LAT");
+        assert_eq!(layout_code("us,fr", 0, "English (Dvorak)"), "US");
+        assert_eq!(layout_code("", 0, "English (US)"), "ENG");
+        assert_eq!(layout_code("us", 3, "Arabic"), "ARA");
+        assert_eq!(layout_code("", 0, ""), "");
     }
 
     #[test]

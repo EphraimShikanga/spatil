@@ -11,6 +11,7 @@ pub mod resize;
 pub mod shortcuts_inhibit;
 mod switches;
 pub mod window_grab;
+pub mod xkb;
 
 use crate::state::SpatilState;
 

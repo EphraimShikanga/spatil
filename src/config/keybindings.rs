@@ -114,6 +114,13 @@ pub enum Action {
     Brightness(Adjust),
     Media(MediaCommand),
     Lock,
+    Layout(LayoutStep),
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum LayoutStep {
+    Next,
+    Prev,
 }
 
 impl Action {
@@ -150,6 +157,11 @@ impl Action {
                 "brightness" => match arg {
                     "up" => Some(Action::Brightness(Adjust::Increase)),
                     "down" => Some(Action::Brightness(Adjust::Decrease)),
+                    _ => None,
+                },
+                "layout" => match arg {
+                    "next" => Some(Action::Layout(LayoutStep::Next)),
+                    "prev" | "previous" => Some(Action::Layout(LayoutStep::Prev)),
                     _ => None,
                 },
                 "tilt" => match arg {
@@ -369,6 +381,10 @@ mod tests {
         assert_eq!(Action::parse("volume down"), Some(Action::Volume(Adjust::Decrease)));
         assert_eq!(Action::parse("volume mute"), Some(Action::VolumeMute));
         assert_eq!(Action::parse("mic mute"), Some(Action::MicMute));
+        assert_eq!(Action::parse("layout next"), Some(Action::Layout(LayoutStep::Next)));
+        assert_eq!(Action::parse("layout prev"), Some(Action::Layout(LayoutStep::Prev)));
+        assert_eq!(Action::parse("layout sideways"), None);
+        assert_eq!(Action::parse("layout"), None);
         assert_eq!(Action::parse("brightness up"), Some(Action::Brightness(Adjust::Increase)));
         assert_eq!(Action::parse("brightness down"), Some(Action::Brightness(Adjust::Decrease)));
         assert_eq!(Action::parse("lock"), Some(Action::Lock));
