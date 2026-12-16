@@ -138,6 +138,7 @@ pub struct SpatilState {
     pub presentation_in_flight: Vec<smithay::wayland::presentation::PresentationFeedbackCallback>,
     pub pointer_constraints_state: smithay::wayland::pointer_constraints::PointerConstraintsState,
     pub relative_pointer_state: smithay::wayland::relative_pointer::RelativePointerManagerState,
+    pub pointer_gestures_state: smithay::wayland::pointer_gestures::PointerGesturesState,
     pub keyboard_shortcuts_inhibit_state: smithay::wayland::keyboard_shortcuts_inhibit::KeyboardShortcutsInhibitState,
     pub shortcuts_inhibitors: Vec<smithay::wayland::keyboard_shortcuts_inhibit::KeyboardShortcutsInhibitor>,
     /// The surface whose lock or confinement is active.
@@ -283,6 +284,8 @@ impl SpatilState {
             smithay::wayland::pointer_constraints::PointerConstraintsState::new::<Self>(&display_handle);
         let relative_pointer_state =
             smithay::wayland::relative_pointer::RelativePointerManagerState::new::<Self>(&display_handle);
+        let pointer_gestures_state =
+            smithay::wayland::pointer_gestures::PointerGesturesState::new::<Self>(&display_handle);
         let keyboard_shortcuts_inhibit_state =
             smithay::wayland::keyboard_shortcuts_inhibit::KeyboardShortcutsInhibitState::new::<Self>(&display_handle);
         let cursor_shape_state = smithay::wayland::cursor_shape::CursorShapeManagerState::new::<Self>(&display_handle);
@@ -384,6 +387,7 @@ impl SpatilState {
             presentation_in_flight: Vec::new(),
             pointer_constraints_state,
             relative_pointer_state,
+            pointer_gestures_state,
             keyboard_shortcuts_inhibit_state,
             shortcuts_inhibitors: Vec::new(),
             pointer_constraint: None,

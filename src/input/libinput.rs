@@ -1,10 +1,12 @@
 use smithay::backend::input::{
-    Axis, AxisSource, Event, InputEvent, KeyboardKeyEvent, PointerAxisEvent, PointerButtonEvent,
+    Axis, AxisSource, Event, GestureBeginEvent, GestureEndEvent, GesturePinchUpdateEvent,
+    GestureSwipeUpdateEvent, InputEvent, KeyboardKeyEvent, PointerAxisEvent, PointerButtonEvent,
     PointerMotionEvent,
 };
 use smithay::backend::libinput::LibinputInputBackend;
 use smithay::input::pointer::AxisFrame;
 
+use crate::input::gestures::GestureKind;
 use crate::state::SpatilState;
 
 impl SpatilState {
@@ -26,16 +28,16 @@ impl SpatilState {
                 self.dispatch_pointer_axis(frame);
             }
 
-            InputEvent::GestureSwipeBegin { .. }
-            | InputEvent::GestureSwipeUpdate { .. }
-            | InputEvent::GestureSwipeEnd { .. }
-            | InputEvent::GesturePinchBegin { .. }
-            | InputEvent::GesturePinchUpdate { .. }
-            | InputEvent::GesturePinchEnd { .. }
-            | InputEvent::GestureHoldBegin { .. }
-            | InputEvent::GestureHoldEnd { .. } => {
-                tracing::trace!("touchpad gesture (unhandled until phase 3)");
+            InputEvent::GestureSwipeBegin { event } => self.gesture_begin(GestureKind::Swipe, event.fingers()),
+            InputEvent::GestureSwipeUpdate { event } => self.gesture_swipe_update(event.delta()),
+            InputEvent::GestureSwipeEnd { event } => self.gesture_end(GestureKind::Swipe, event.cancelled()),
+            InputEvent::GesturePinchBegin { event } => self.gesture_begin(GestureKind::Pinch, event.fingers()),
+            InputEvent::GesturePinchUpdate { event } => {
+                self.gesture_pinch_update(event.delta(), event.scale(), event.rotation())
             }
+            InputEvent::GesturePinchEnd { event } => self.gesture_end(GestureKind::Pinch, event.cancelled()),
+            InputEvent::GestureHoldBegin { event } => self.gesture_begin(GestureKind::Hold, event.fingers()),
+            InputEvent::GestureHoldEnd { event } => self.gesture_end(GestureKind::Hold, event.cancelled()),
             InputEvent::DeviceAdded { device } => self.device_added(device),
             InputEvent::DeviceRemoved { device } => self.device_removed(&device),
             _ => {}
