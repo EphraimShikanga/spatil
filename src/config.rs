@@ -428,11 +428,30 @@ pub struct Session {
     /// The ext-session-lock client run by the "lock" action, Super+L and the Session panel.
     pub lock_command: String,
     pub lock_before_sleep: bool,
+    /// "menu": the power key opens the Session panel; "logind": logind's HandlePowerKey.
+    pub power_key: String,
 }
 
 impl Default for Session {
     fn default() -> Self {
-        Self { lock_command: "hyprlock".to_string(), lock_before_sleep: true }
+        Self { lock_command: "hyprlock".to_string(), lock_before_sleep: true, power_key: "menu".to_string() }
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum PowerKey {
+    Menu,
+    Logind,
+}
+
+impl Session {
+    /// The power key mode, with a message when the value is not one of the two.
+    pub fn power_key_mode(&self) -> (PowerKey, Option<String>) {
+        match self.power_key.as_str() {
+            "menu" => (PowerKey::Menu, None),
+            "logind" => (PowerKey::Logind, None),
+            other => (PowerKey::Menu, Some(format!("[session] power_key = {other:?}: expected menu | logind; using menu"))),
+        }
     }
 }
 
@@ -699,6 +718,17 @@ mod tests {
     }
 
     #[test]
+    fn the_power_key_mode_parses_and_falls_back_to_the_menu() {
+        let mode = |v: &str| Session { power_key: v.to_string(), ..Default::default() }.power_key_mode();
+        assert_eq!(mode("menu"), (PowerKey::Menu, None));
+        assert_eq!(mode("logind"), (PowerKey::Logind, None));
+        let (fallback, error) = mode("Logind");
+        assert_eq!(fallback, PowerKey::Menu);
+        assert!(error.unwrap().contains("menu | logind"));
+        assert_eq!(Session::default().power_key_mode().0, PowerKey::Menu);
+    }
+
+    #[test]
     fn compiles_keybindings_skipping_bad_entries() {
         let cfg: SpatilConfig = toml::from_str(
             "[keybindings]\n\"Super+Return\" = \"exec alacritty\"\n\"Bogus+zzz\" = \"quit\"\n",
@@ -734,6 +764,7 @@ mod tests {
         assert_eq!(example.animation.tether_stiffness, defaults.animation.tether_stiffness);
         assert_eq!(example.session.lock_command, defaults.session.lock_command);
         assert_eq!(example.session.lock_before_sleep, defaults.session.lock_before_sleep);
+        assert_eq!(example.session.power_key, defaults.session.power_key);
         assert_eq!(example.night_light, defaults.night_light);
         let (example_devices, errors) = crate::input::devices::DeviceSettings::from_config(&example.input);
         assert!(errors.is_empty(), "{errors:?}");

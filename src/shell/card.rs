@@ -206,6 +206,8 @@ pub struct CardRuntime {
     pub ask: crate::shell::panels::agent::AskUi,
     /// How far the card steps back under the voice flow.
     pub voice: Eased,
+    /// The power key opened the Session panel, so Escape there closes the card.
+    pub power_opened: bool,
 }
 
 impl Default for CardRuntime {
@@ -237,6 +239,7 @@ impl Default for CardRuntime {
             map_quads: Vec::new(),
             ask: Default::default(),
             voice: Eased::default(),
+            power_opened: false,
         }
     }
 }
@@ -277,6 +280,7 @@ impl CardRuntime {
         self.wifi.expanded = None;
         self.wifi.input_focused = false;
         self.dragging = None;
+        self.power_opened = false;
     }
 }
 
@@ -418,6 +422,8 @@ impl SpatilState {
         if self.card.wifi.expanded.is_some() {
             self.card.wifi.expanded = None;
             self.card.wifi.input_focused = false;
+        } else if self.card.power_opened && self.card.top() == Panel::Session {
+            self.close_orb();
         } else if !self.card.back() {
             self.close_orb();
         }

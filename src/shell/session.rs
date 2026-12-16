@@ -79,7 +79,11 @@ pub fn init_logind(state: &mut SpatilState) {
         tracing::warn!("could not insert the logind event source: {err}");
         return;
     }
-    let config = logind::Config { dry_run: state.logind.dry_run.dry_run, lock_before_sleep: state.config.session.lock_before_sleep };
+    let config = logind::Config {
+        dry_run: state.logind.dry_run.dry_run,
+        lock_before_sleep: state.config.session.lock_before_sleep,
+        power_key: state.power_key_menu(&state.config),
+    };
     state.logind.requests = logind::spawn(config, tx);
 }
 
@@ -138,6 +142,40 @@ impl SpatilState {
         self.logind_send(LogindRequest::Perform(action));
     }
 
+    /// Whether the power key is Spatil's: "menu", and a card to open.
+    pub fn power_key_menu(&self, config: &crate::config::SpatilConfig) -> bool {
+        config.shell.familiar_enabled && config.session.power_key_mode().0 == crate::config::PowerKey::Menu
+    }
+
+    /// Reports a bad mode when it is loaded, and takes or drops the inhibitor when it changes.
+    pub fn load_power_key(&mut self, config: &crate::config::SpatilConfig, initial: bool) {
+        if initial || config.session.power_key != self.config.session.power_key {
+            if let Some(error) = config.session.power_key_mode().1 {
+                tracing::warn!("{error}");
+            }
+        }
+        let (now, before) = (self.power_key_menu(config), self.power_key_menu(&self.config));
+        if !initial && now != before {
+            self.logind_send(LogindRequest::PowerKey(now));
+        }
+    }
+
+    /// XF86PowerOff in "menu" mode: the Session panel, or closed if it is already showing.
+    pub fn power_key_pressed(&mut self) {
+        use crate::shell::card::Panel;
+        if self.session_locked() {
+            return self.session_command(SessionCommand::Sleep);
+        }
+        if self.orb_expanded() && self.card.top() == Panel::Session {
+            return self.close_orb();
+        }
+        if !self.orb_expanded() {
+            self.open_orb();
+        }
+        self.card_push(Panel::Session);
+        self.card.power_opened = true;
+    }
+
     pub fn keep_awake_toggled(&mut self) {
         self.card.keep_awake = !self.card.keep_awake;
         self.logind_send(LogindRequest::KeepAwake(self.card.keep_awake));
@@ -168,6 +206,7 @@ impl SpatilState {
                 "sleep": g.sleep, "log_out": g.log_out, "restart": g.restart, "shut_down": g.shut_down,
             })),
             "keep_awake": self.card.keep_awake,
+            "power_key": if self.power_key_menu(&self.config) { "menu" } else { "logind" },
         })
     }
 

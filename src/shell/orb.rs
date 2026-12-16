@@ -487,6 +487,7 @@ impl SpatilState {
 
     pub fn close_orb(&mut self) {
         self.orb.expanded = false;
+        self.card.power_opened = false;
     }
 
     pub fn set_orb_hover(&mut self, hovered: bool) {

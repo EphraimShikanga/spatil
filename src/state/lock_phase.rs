@@ -100,6 +100,8 @@ pub enum KeyRoute {
     /// A volume, mic-mute or brightness binding: runs while locked.
     Media,
     SpawnLocker,
+    /// The power key in "menu" mode: suspend.
+    Suspend,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -107,6 +109,8 @@ pub enum LockedKey {
     VtSwitch,
     Media,
     Lock,
+    /// XF86PowerOff while the power key is Spatil's.
+    Power,
     Other,
 }
 
@@ -116,6 +120,7 @@ pub fn locked_key(phase: LockPhase, key: LockedKey) -> Option<KeyRoute> {
         (LockPhase::Unlocked, _) => None,
         (_, LockedKey::VtSwitch) => Some(KeyRoute::VtSwitch),
         (_, LockedKey::Media) => Some(KeyRoute::Media),
+        (_, LockedKey::Power) => Some(KeyRoute::Suspend),
         (LockPhase::LockedWithoutLocker, LockedKey::Lock) => Some(KeyRoute::SpawnLocker),
         _ => Some(KeyRoute::Forward),
     }
@@ -215,6 +220,9 @@ mod tests {
         assert_eq!(locked_key(LockPhase::LockedWithoutLocker, LockedKey::Media), Some(KeyRoute::Media));
         assert_eq!(locked_key(LockPhase::LockedWithoutLocker, LockedKey::Lock), Some(KeyRoute::SpawnLocker));
         assert_eq!(locked_key(LockPhase::LockedWithoutLocker, LockedKey::Other), Some(KeyRoute::Forward));
+        assert_eq!(locked_key(LockPhase::Locked, LockedKey::Power), Some(KeyRoute::Suspend));
+        assert_eq!(locked_key(LockPhase::LockedWithoutLocker, LockedKey::Power), Some(KeyRoute::Suspend));
+        assert_eq!(locked_key(LockPhase::Unlocked, LockedKey::Power), None);
     }
 
     #[test]

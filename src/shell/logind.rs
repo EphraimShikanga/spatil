@@ -155,6 +155,8 @@ pub enum Inhibitor {
     KeepAwake,
     /// Lock before sleep: "sleep", delay, released once the lock is up.
     SleepDelay,
+    /// The power key opens the Session panel: "handle-power-key", block, for Spatil's life.
+    PowerKey,
 }
 
 impl Inhibitor {
@@ -162,6 +164,7 @@ impl Inhibitor {
         match self {
             Self::KeepAwake => ("idle:sleep", "Spatil", "Keep awake", "block"),
             Self::SleepDelay => ("sleep", "Spatil", "Lock the screen before sleep", "delay"),
+            Self::PowerKey => ("handle-power-key", "Spatil", "The power key opens the Session panel", "block"),
         }
     }
 
@@ -169,6 +172,7 @@ impl Inhibitor {
         match self {
             Self::KeepAwake => "Inhibit idle:sleep",
             Self::SleepDelay => "Inhibit sleep delay",
+            Self::PowerKey => "Inhibit handle-power-key",
         }
     }
 }
@@ -219,6 +223,8 @@ pub struct Session {
 pub struct Config {
     pub dry_run: bool,
     pub lock_before_sleep: bool,
+    /// Hold the power-key inhibitor from the start.
+    pub power_key: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -233,6 +239,8 @@ pub enum LogindRequest {
     Resumed,
     /// Session.SetLockedHint, on lock and unlock.
     LockedHint(bool),
+    /// Take or drop the power-key inhibitor.
+    PowerKey(bool),
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -276,7 +284,7 @@ fn run(config: Config, events: Sender<LogindEvent>, requests: Receiver<LogindReq
             }
         };
         // Requests are served even without logind, so dry-run lines still appear.
-        let rpc = Rpc { connection: connection.clone(), events: events.clone(), config, session: session.clone(), keep_awake: None, sleep_delay: None };
+        let rpc = Rpc { connection: connection.clone(), events: events.clone(), config, session: session.clone(), keep_awake: None, sleep_delay: None, power_key: None };
         let _ = std::thread::Builder::new().name("spatil-logind-rpc".into()).spawn(move || rpc.serve(requests));
 
         if let Some(connection) = connection {
@@ -447,12 +455,16 @@ struct Rpc {
     /// Closing (dropping) an inhibitor's fd releases it.
     keep_awake: Option<OwnedFd>,
     sleep_delay: Option<OwnedFd>,
+    power_key: Option<OwnedFd>,
 }
 
 impl Rpc {
     fn serve(mut self, requests: Receiver<LogindRequest>) {
         if self.config.lock_before_sleep {
             pollster::block_on(self.inhibit(Inhibitor::SleepDelay, true));
+        }
+        if self.config.power_key {
+            pollster::block_on(self.inhibit(Inhibitor::PowerKey, true));
         }
         while let Ok(request) = requests.recv() {
             pollster::block_on(self.handle(request));
@@ -476,6 +488,7 @@ impl Rpc {
             LogindRequest::SleepLocked => self.inhibit(Inhibitor::SleepDelay, false).await,
             LogindRequest::Resumed if self.config.lock_before_sleep => self.inhibit(Inhibitor::SleepDelay, true).await,
             LogindRequest::Resumed => {}
+            LogindRequest::PowerKey(on) => self.inhibit(Inhibitor::PowerKey, on).await,
         }
     }
 
@@ -517,10 +530,12 @@ impl Rpc {
         let held = match kind {
             Inhibitor::KeepAwake => self.keep_awake.is_some(),
             Inhibitor::SleepDelay => self.sleep_delay.is_some(),
+            Inhibitor::PowerKey => self.power_key.is_some(),
         };
         let slot = match kind {
             Inhibitor::KeepAwake => &mut self.keep_awake,
             Inhibitor::SleepDelay => &mut self.sleep_delay,
+            Inhibitor::PowerKey => &mut self.power_key,
         };
         match inhibit_step(kind, want, held, self.config.dry_run) {
             Step::Nothing => {}
@@ -678,6 +693,12 @@ mod tests {
     fn the_inhibitors_are_as_specified() {
         assert_eq!(Inhibitor::KeepAwake.args(), ("idle:sleep", "Spatil", "Keep awake", "block"));
         assert_eq!(Inhibitor::SleepDelay.args().3, "delay");
+        let (what, _, _, mode) = Inhibitor::PowerKey.args();
+        assert_eq!((what, mode), ("handle-power-key", "block"));
+        assert_eq!(
+            inhibit_step(Inhibitor::PowerKey, true, false, true),
+            Step::DryRun("dry-run: Inhibit handle-power-key".into())
+        );
     }
 
     #[test]

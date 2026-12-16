@@ -24,6 +24,7 @@ enum Handled {
     TypeInstead(String),
     Escape,
     CancelSwitch,
+    PowerKey,
 }
 
 /// Of Spatil's actions, what still runs while a client or input method takes the keys.
@@ -85,6 +86,10 @@ impl SpatilState {
             let sym = handle.modified_sym();
             if let Some(route) = data.locked_key_route(mods, sym) {
                 return route;
+            }
+            // Fixed, like the VT keys: in "menu" mode the power key never reaches a client.
+            if sym.raw() == keysyms::KEY_XF86PowerOff && data.power_key_menu(&data.config) {
+                return FilterResult::Intercept(Handled::PowerKey);
             }
             // Fixed, not configurable: the way out must not depend on the config being sane.
             if mods.logo && sym.raw() == keysyms::KEY_Escape && data.escapable() {
@@ -158,6 +163,7 @@ impl SpatilState {
             Some(Handled::Menu(sym)) => self.menu_key(sym),
             Some(Handled::CloseCard) => self.card_escape(),
             Some(Handled::Escape) => self.escape_focused_window(),
+            Some(Handled::PowerKey) => self.power_key_pressed(),
             None => {}
         }
         self.switch_keys_released(&mods);
@@ -224,8 +230,10 @@ impl SpatilState {
     fn locked_key_route(&self, mods: &ModifiersState, sym: Keysym) -> Option<FilterResult<Handled>> {
         let vt = vt_switch_target(sym);
         let bound = self.keybindings.get(&KeyCombo::from_state(mods, sym));
+        let power = sym.raw() == keysyms::KEY_XF86PowerOff && self.power_key_menu(&self.config);
         let key = match (vt, bound) {
             (Some(_), _) => LockedKey::VtSwitch,
+            _ if power => LockedKey::Power,
             (_, Some(Action::Volume(_) | Action::VolumeMute | Action::MicMute | Action::Brightness(_) | Action::Media(_))) => {
                 LockedKey::Media
             }
@@ -240,6 +248,7 @@ impl SpatilState {
                 None => FilterResult::Forward,
             },
             KeyRoute::SpawnLocker => FilterResult::Intercept(Handled::Act(Action::Lock)),
+            KeyRoute::Suspend => FilterResult::Intercept(Handled::PowerKey),
         };
         Some(route)
     }

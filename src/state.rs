@@ -478,6 +478,8 @@ impl SpatilState {
         let input = state.config.input.clone();
         state.load_device_settings(&input, true);
         state.load_gesture_config(&input.gestures, true);
+        let config = state.config.clone();
+        state.load_power_key(&config, true);
         state.card.night_light = state.night_light.enabled;
         if crate::shell::services::live_services() {
             let tray_requests = init_tray(&state.loop_handle);
@@ -792,6 +794,7 @@ impl SpatilState {
 
         self.load_device_settings(&config.input, false);
         self.load_gesture_config(&config.input.gestures, false);
+        self.load_power_key(&config, false);
         self.request_output_mode(&config.output);
         self.reload_cursor_theme(&config.cursor);
 

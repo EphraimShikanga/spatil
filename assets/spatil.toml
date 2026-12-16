@@ -298,6 +298,11 @@ exec = [
 [session]
 lock_command = "hyprlock"   # any ext-session-lock client: hyprlock, swaylock, gtklock
 lock_before_sleep = true    # lock first when the system goes to sleep
+power_key = "menu"          # menu: the power key opens Familiar's Session panel (press
+                            #   again or Escape to close; while locked it suspends), and
+                            #   Spatil holds logind's power-key inhibitor while it runs.
+                            # logind: logind's HandlePowerKey applies (often power off).
+                            # With familiar_enabled = false the key is always logind's.
 
 # Night light warms every output: windows, HUD, cursor and the lock screen. The
 # colour is a blackbody at `temperature` Kelvin (6500 = neutral, 4000 = warm, 2700 =
