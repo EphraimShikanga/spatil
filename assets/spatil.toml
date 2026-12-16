@@ -199,6 +199,17 @@ tap = true
 # middle_emulation = false
 # left_handed = false
 
+# Touchpad gestures (native session only). Three fingers drag the world like a map and it
+# glides to a stop when you lift; resting fingers on the pad stops the glide. Four fingers
+# left and right walk through your windows (Alt+Tab); lifting picks the one in view. Two
+# fingers pinch to zoom and twist to orbit over empty space; over a window the pinch is the
+# app's (hold the world modifier to zoom the world anyway). While a window is presented or
+# fullscreen, or a game holds the pointer, gestures go to the app.
+[input.gestures]
+enabled = true    # false: every gesture goes to the app under the pointer
+pan_speed = 1.0   # 1.0 keeps the world exactly under your fingers
+pinch_speed = 1.0
+
 # Familiar: the native orb that replaces a taskbar/status bar. It is the system
 # clock, and after `idle_ms` of stillness your mouse cursor glides onto the orb and
 # becomes the sweeping second hand until you touch the mouse again. It stays quiet

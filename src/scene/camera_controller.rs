@@ -8,6 +8,15 @@ const ZOOM_MAX: f32 = 4.0;
 const PITCH_LIMIT: f32 = 85.0;
 const WALK_FRACTION: f32 = 0.25;
 const WALK_MIN: f32 = 0.1;
+/// World units per second under which a glide stops.
+const GLIDE_REST: f32 = 0.01;
+
+/// One step of a released pan: the distance moved and the speed left, decaying like a throw.
+pub fn glide_step(velocity: Vector3<f32>, dt: f32, damping: f32) -> (Vector3<f32>, Vector3<f32>) {
+    let moved = velocity * dt;
+    let left = velocity * damping.clamp(1e-6, 1.0).powf(dt);
+    if left.magnitude() < GLIDE_REST { (moved, Vector3::zero()) } else { (moved, left) }
+}
 
 #[derive(Debug, Clone, Copy)]
 pub struct CameraController {
@@ -15,6 +24,8 @@ pub struct CameraController {
     pub orbit_pitch: f32,
     pub pan: Vector3<f32>,
     pub zoom: f32,
+    /// The pan request's own velocity after a released gesture pan.
+    glide: Vector3<f32>,
     current: View,
     velocity: View,
 }
@@ -44,6 +55,7 @@ impl Default for CameraController {
             orbit_pitch: 0.0,
             pan: Vector3::zero(),
             zoom: 1.0,
+            glide: Vector3::zero(),
             current: rest,
             velocity: View { zoom: 0.0, ..rest },
         }
@@ -61,7 +73,20 @@ impl CameraController {
     }
 
     pub fn look_at(&mut self, point: Vector3<f32>) {
+        self.glide = Vector3::zero();
         self.pan = point;
+    }
+
+    pub fn glide(&mut self, velocity: Vector3<f32>) {
+        self.glide = velocity;
+    }
+
+    pub fn stop_glide(&mut self) {
+        self.glide = Vector3::zero();
+    }
+
+    pub fn gliding(&self) -> bool {
+        self.glide != Vector3::zero()
     }
 
     pub fn zoom_toward(&mut self, pivot: Vector3<f32>, steps: f32, speed: f32) {
@@ -94,6 +119,7 @@ impl CameraController {
     }
 
     pub fn set_pose(&mut self, pose: CameraPose) {
+        self.glide = Vector3::zero();
         self.orbit_yaw = pose.yaw;
         self.orbit_pitch = pose.pitch;
         self.pan = pose.pan;
@@ -101,6 +127,7 @@ impl CameraController {
     }
 
     pub fn reset(&mut self) {
+        self.glide = Vector3::zero();
         self.orbit_yaw = 0.0;
         self.orbit_pitch = 0.0;
         self.pan = Vector3::zero();
@@ -111,6 +138,11 @@ impl CameraController {
         let dt = (dt_ms / 1000.0).min(0.05);
         if dt <= 0.0 {
             return;
+        }
+        if self.gliding() {
+            let (moved, left) = glide_step(self.glide, dt, physics.damping);
+            self.pan += moved;
+            self.glide = left;
         }
         let (k, d) = (physics.spring_stiffness, physics.spring_damping);
         let step = |pos: &mut f32, vel: &mut f32, anchor: f32| {
@@ -306,6 +338,31 @@ mod tests {
         assert!((pan - Vector3::new(4.0, -1.0, 2.0)).magnitude() < 0.01, "pan {pan:?}");
         // Going somewhere must not silently re-aim the camera.
         assert!((yaw - 30.0).abs() < 0.01, "look_at should keep the angles, yaw {yaw}");
+    }
+
+    #[test]
+    fn a_glide_decays_with_damping_and_stops() {
+        let v = Vector3::new(1.0, 0.0, 0.0);
+        let (moved, left) = glide_step(v, 0.5, 0.04);
+        assert!((moved.x - 0.5).abs() < 1e-6);
+        assert!((left.x - 0.2).abs() < 1e-5, "0.04^0.5 of the speed survives half a second: {left:?}");
+
+        let mut c = CameraController::default();
+        c.glide(v);
+        settle(&mut c);
+        assert!(!c.gliding(), "a glide comes to rest");
+        assert!(c.pan.x > 0.2, "and travelled: {:?}", c.pan);
+    }
+
+    #[test]
+    fn aiming_the_camera_stops_a_glide() {
+        let mut c = CameraController::default();
+        c.glide(Vector3::new(1.0, 0.0, 0.0));
+        c.look_at(Vector3::new(0.0, 1.0, 0.0));
+        assert!(!c.gliding());
+        c.glide(Vector3::new(1.0, 0.0, 0.0));
+        c.reset();
+        assert!(!c.gliding());
     }
 
     #[test]

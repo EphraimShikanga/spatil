@@ -149,6 +149,8 @@ pub struct SpatilState {
     /// Windows by when they last had keyboard focus, most recent first.
     pub mru: Vec<hecs::Entity>,
     pub switching: Option<switching::Switching>,
+    /// The touchpad gesture in progress and where it was routed at begin.
+    pub gesture: Option<crate::input::gestures::GestureSession>,
     pub cursor_shape_state: smithay::wayland::cursor_shape::CursorShapeManagerState,
     pub session_lock_state: smithay::wayland::session_lock::SessionLockManagerState,
     pub session_lock: lock::SessionLock,
@@ -394,6 +396,7 @@ impl SpatilState {
             escaped: None,
             mru: Vec::new(),
             switching: None,
+            gesture: None,
             cursor_shape_state,
             session_lock_state,
             session_lock: Default::default(),
@@ -474,6 +477,7 @@ impl SpatilState {
         state.restore_orb_corner(&SessionState::load());
         let input = state.config.input.clone();
         state.load_device_settings(&input, true);
+        state.load_gesture_config(&input.gestures, true);
         state.card.night_light = state.night_light.enabled;
         if crate::shell::services::live_services() {
             let tray_requests = init_tray(&state.loop_handle);
@@ -613,6 +617,9 @@ impl SpatilState {
         animation::integrate(&mut self.world, dt_ms, physics);
         self.tick_dialogs(dt_ms);
         self.tick_switching(dt_ms);
+        if self.session_locked() {
+            self.wgpu_state.camera_controller.stop_glide();
+        }
         self.wgpu_state.camera_controller.tick(dt_ms, physics);
         self.wgpu_state.scene_transition.tick(dt_ms);
         self.tick_backdrop(dt_ms);
@@ -784,6 +791,7 @@ impl SpatilState {
         }
 
         self.load_device_settings(&config.input, false);
+        self.load_gesture_config(&config.input.gestures, false);
         self.request_output_mode(&config.output);
         self.reload_cursor_theme(&config.cursor);
 

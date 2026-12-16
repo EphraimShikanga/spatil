@@ -307,7 +307,7 @@ impl SpatilState {
         self.cursor_on_focal_plane().unwrap_or(fallback)
     }
 
-    fn cursor_on_focal_plane(&self) -> Option<Vector3<f32>> {
+    pub(crate) fn cursor_on_focal_plane(&self) -> Option<Vector3<f32>> {
         let camera = &self.wgpu_state.camera;
         raycast::cursor_ray(self, self.pointer_location)?
             .plane_hit(camera.target.to_vec(), -camera.forward())

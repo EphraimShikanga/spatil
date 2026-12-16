@@ -42,6 +42,23 @@ impl Held {
     }
 }
 
+/// Who opened a switch, and so who may end it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Owner {
+    Keys(Held),
+    Gesture,
+}
+
+impl Owner {
+    pub fn ends_on_keys(&self, mods: &ModifiersState) -> bool {
+        matches!(self, Owner::Keys(held) if !held.still(mods))
+    }
+
+    pub fn ends_on_lift(&self) -> bool {
+        *self == Owner::Gesture
+    }
+}
+
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Step<T> {
     pub left: Option<T>,
@@ -60,17 +77,17 @@ pub struct Switch<T> {
     index: Option<usize>,
     stepped: bool,
     start: CameraPose,
-    pub held: Held,
+    pub owner: Owner,
 }
 
 impl<T: Copy + PartialEq> Switch<T> {
     /// `None` when there is nothing to switch to but the focused window.
-    pub fn begin(order: Vec<T>, focused: Option<T>, start: CameraPose, held: Held) -> Option<Self> {
+    pub fn begin(order: Vec<T>, focused: Option<T>, start: CameraPose, owner: Owner) -> Option<Self> {
         if !order.iter().any(|w| Some(*w) != focused) {
             return None;
         }
         let index = focused.and_then(|f| order.iter().position(|w| *w == f));
-        Some(Self { candidates: order, index, stepped: false, start, held })
+        Some(Self { candidates: order, index, stepped: false, start, owner })
     }
 
     pub fn candidate(&self) -> Option<T> {
@@ -151,13 +168,18 @@ impl SpatilState {
 
     /// `focus_next` / `focus_prev`: opens a switch on the first press, steps on the next.
     pub fn switch_windows(&mut self, forward: bool, mods: &ModifiersState) {
+        self.switch_step(forward, Owner::Keys(Held::of(mods)));
+    }
+
+    /// Steps the open switch, whoever owns it, or opens one owned by `owner`.
+    pub fn switch_step(&mut self, forward: bool, owner: Owner) {
         if self.session_locked() {
             return;
         }
         if self.switching.is_none() {
             let pose = self.wgpu_state.camera_controller.pose();
             let focused = self.focused_entity();
-            let Some(session) = Switch::begin(self.window_order(), focused, pose, Held::of(mods)) else {
+            let Some(session) = Switch::begin(self.window_order(), focused, pose, owner) else {
                 return;
             };
             self.switching = Some(Switching { session, risen: None });
@@ -216,10 +238,17 @@ impl SpatilState {
         }
     }
 
-    /// After every key: once the binding's modifiers are all up, the switch commits.
+    /// After every key: once the binding's modifiers are all up, a key-owned switch commits.
     pub fn switch_keys_released(&mut self, mods: &ModifiersState) {
-        if self.switching.as_ref().is_some_and(|s| !s.session.held.still(mods)) {
+        if self.switching.as_ref().is_some_and(|s| s.session.owner.ends_on_keys(mods)) {
             self.finish_switch(true);
+        }
+    }
+
+    /// The fingers lifted (commit) or the gesture was cancelled: ends a gesture-owned switch.
+    pub fn switch_gesture_ended(&mut self, cancelled: bool) {
+        if self.switching.as_ref().is_some_and(|s| s.session.owner.ends_on_lift()) {
+            self.finish_switch(!cancelled);
         }
     }
 
@@ -295,7 +324,7 @@ mod tests {
         CameraPose { yaw: 0.0, pitch: 0.0, pan: Vector3::new(pan, 0.0, 0.0), zoom: 1.0 }
     }
 
-    const ALT: Held = Held { ctrl: false, alt: true, logo: false };
+    const ALT: Owner = Owner::Keys(Held { ctrl: false, alt: true, logo: false });
 
     #[test]
     fn the_order_is_most_recent_first_then_never_focused_by_id() {
@@ -373,5 +402,27 @@ mod tests {
         mods.alt = false;
         assert!(!held.still(&mods));
         assert!(!Held::default().still(&ModifiersState::default()), "an unmodified binding commits at once");
+    }
+
+    #[test]
+    fn only_the_owner_ends_a_switch() {
+        let up = ModifiersState::default();
+        let alt = ModifiersState { alt: true, ..Default::default() };
+        let keys = Owner::Keys(Held::of(&alt));
+        assert!(!keys.ends_on_keys(&alt), "Alt still held");
+        assert!(keys.ends_on_keys(&up), "Alt released ends a key switch");
+        assert!(!keys.ends_on_lift(), "lifting a 4-finger swipe that only stepped it does not");
+        assert!(!Owner::Gesture.ends_on_keys(&up), "a gesture switch has no held keys to release");
+        assert!(Owner::Gesture.ends_on_lift());
+    }
+
+    #[test]
+    fn stepping_keeps_the_owner() {
+        let mut switch = Switch::begin(vec![1, 2, 3], Some(1), pose(0.0), Owner::Gesture).unwrap();
+        switch.step(true, |_| true);
+        // Alt+Tab during a gesture switch steps the same session.
+        switch.step(true, |_| true);
+        assert_eq!(switch.owner, Owner::Gesture);
+        assert_eq!(switch.end(true, |_| true), Ending::Focus(3));
     }
 }

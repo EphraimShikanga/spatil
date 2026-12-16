@@ -102,6 +102,39 @@ pub struct Input {
     /// Read raw so a bad entry is reported and skipped instead of failing the whole file.
     pub touchpad: toml::Table,
     pub mouse: toml::Table,
+    pub gestures: Gestures,
+}
+
+#[derive(Debug, Clone, PartialEq, Deserialize)]
+#[serde(default)]
+pub struct Gestures {
+    /// False forwards every gesture to clients.
+    pub enabled: bool,
+    pub pan_speed: f32,
+    pub pinch_speed: f32,
+}
+
+impl Default for Gestures {
+    fn default() -> Self {
+        Self { enabled: true, pan_speed: 1.0, pinch_speed: 1.0 }
+    }
+}
+
+impl Gestures {
+    /// `(pan_speed, pinch_speed)` with a bad value replaced by 1.0, and one message per bad value.
+    pub fn speeds(&self) -> ((f32, f32), Vec<String>) {
+        let mut errors = Vec::new();
+        let mut check = |name: &str, v: f32| {
+            if v.is_finite() && v > 0.0 {
+                v
+            } else {
+                errors.push(format!("[input.gestures] {name} = {v}: expected a number above 0; using 1.0"));
+                1.0
+            }
+        };
+        let speeds = (check("pan_speed", self.pan_speed), check("pinch_speed", self.pinch_speed));
+        (speeds, errors)
+    }
 }
 
 impl Default for Input {
@@ -122,6 +155,7 @@ impl Default for Input {
             present_fill: 0.8,
             touchpad: toml::Table::new(),
             mouse: toml::Table::new(),
+            gestures: Gestures::default(),
         }
     }
 }
@@ -648,6 +682,18 @@ mod tests {
     }
 
     #[test]
+    fn gesture_speeds_fall_back_on_bad_values() {
+        let cfg: SpatilConfig =
+            toml::from_str("[input.gestures]\nenabled = false\npan_speed = -2.0\npinch_speed = 1.5\n").unwrap();
+        assert!(!cfg.input.gestures.enabled);
+        let ((pan, pinch), errors) = cfg.input.gestures.speeds();
+        assert_eq!((pan, pinch), (1.0, 1.5));
+        assert_eq!(errors.len(), 1);
+        assert!(errors[0].contains("pan_speed"));
+        assert_eq!(Gestures::default().speeds().1.len(), 0);
+    }
+
+    #[test]
     fn compiles_keybindings_skipping_bad_entries() {
         let cfg: SpatilConfig = toml::from_str(
             "[keybindings]\n\"Super+Return\" = \"exec alacritty\"\n\"Bogus+zzz\" = \"quit\"\n",
@@ -687,6 +733,7 @@ mod tests {
         let (example_devices, errors) = crate::input::devices::DeviceSettings::from_config(&example.input);
         assert!(errors.is_empty(), "{errors:?}");
         assert_eq!(example_devices, crate::input::devices::DeviceSettings::from_config(&defaults.input).0);
+        assert_eq!(example.input.gestures, defaults.input.gestures);
 
         // A subset, not equality: the example may demo extra bindings. What must not
         // happen is a default going undocumented, or documented differently.
