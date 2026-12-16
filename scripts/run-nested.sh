@@ -5,7 +5,8 @@
 #
 # --devices sets SPATIL_NESTED_DEVICES for this run: the real devices nested Spatil opens
 # itself. RUST_LOG defaults to info. The log goes to the terminal and, without colour
-# codes, to logs/<date_time>.log, with logs/latest.log pointing at it.
+# codes, to logs/<date_time>.log, with logs/latest.log pointing at it. Bug bundles go to
+# $SPATIL_BUGS_DIR, by default bugs/ next to the repo.
 set -euo pipefail
 
 repo=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
@@ -28,12 +29,14 @@ fi
 cargo build --release --manifest-path "$repo/Cargo.toml"
 
 state=${XDG_STATE_HOME:-$HOME/.local/state}/spatil
-mkdir -p "$state/logs" "$state/bugs"
+bugs=${SPATIL_BUGS_DIR:-$(dirname "$repo")/bugs}
+mkdir -p "$state/logs" "$bugs"
 log=$state/logs/$(date +%F_%H-%M-%S).log
 : > "$log"
 ln -sfn "$(basename "$log")" "$state/logs/latest.log"
 
 export SPATIL_BACKEND=winit
+export SPATIL_BUGS_DIR=$bugs
 export RUST_LOG=${RUST_LOG:-info}
 if [[ -n $devices ]]; then
     export SPATIL_NESTED_DEVICES=$devices
@@ -53,7 +56,7 @@ fi
         echo "   socket:   ${sock:-(not up yet; see the log)}"
         echo "   display:  WAYLAND_DISPLAY=${wayland:-?}"
         echo "   log:      $log  (also $state/logs/latest.log)"
-        echo "   bugs:     $state/bugs/  (newest: $state/bugs/latest)"
+        echo "   bugs:     $bugs/  (newest: $bugs/latest)"
         echo "   devices:  ${devices:-from [debug] nested_devices}"
         echo
     } >&2

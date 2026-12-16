@@ -3,7 +3,8 @@
 #
 #   scripts/run-tty.sh [spatil args...]
 #
-# Logs like run-nested.sh to ~/.local/state/spatil/logs/ (latest.log points at it). On
+# Logs like run-nested.sh to ~/.local/state/spatil/logs/ (latest.log points at it), and
+# bug bundles go to $SPATIL_BUGS_DIR, by default bugs/ next to the repo. On
 # exit it prints the log and any bug bundles made during the run. Super+Shift+q quits
 # Spatil; Ctrl+Alt+F1 (or wherever Hyprland lives) switches back without quitting.
 set -euo pipefail
@@ -27,13 +28,15 @@ cargo build --release --manifest-path "$repo/Cargo.toml"
 
 state=${XDG_STATE_HOME:-$HOME/.local/state}/spatil
 pictures=${XDG_PICTURES_DIR:-$HOME/Pictures}/Spatil
-mkdir -p "$state/logs" "$state/bugs"
+bugs=${SPATIL_BUGS_DIR:-$(dirname "$repo")/bugs}
+mkdir -p "$state/logs" "$bugs"
 log=$state/logs/$(date +%F_%H-%M-%S).log
 : > "$log"
 ln -sfn "$(basename "$log")" "$state/logs/latest.log"
 marker=$(mktemp)
 
 export SPATIL_BACKEND=drm
+export SPATIL_BUGS_DIR=$bugs
 export RUST_LOG=${RUST_LOG:-info}
 
 set +e
@@ -44,7 +47,7 @@ set -e
 echo
 echo "Spatil exited ($status)."
 echo "  log:     $log"
-mapfile -t bundles < <(find "$state/bugs" -mindepth 1 -maxdepth 1 -type d -newer "$marker" | sort)
+mapfile -t bundles < <(find "$bugs" -mindepth 1 -maxdepth 1 -type d -newer "$marker" | sort)
 if ((${#bundles[@]})); then
     echo "  bundles from this run:"
     printf '    %s\n' "${bundles[@]}"

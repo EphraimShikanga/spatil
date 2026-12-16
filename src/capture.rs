@@ -88,8 +88,11 @@ pub fn screenshot_dir(pictures: Option<&str>, home: &Path) -> PathBuf {
     }
 }
 
-/// `$XDG_STATE_HOME/spatil/bugs`, else `~/.local/state/spatil/bugs`.
-pub fn bugs_dir(state: Option<&str>, home: &Path) -> PathBuf {
+/// `$SPATIL_BUGS_DIR`, else `$XDG_STATE_HOME/spatil/bugs`, else `~/.local/state/spatil/bugs`.
+pub fn bugs_dir(chosen: Option<&str>, state: Option<&str>, home: &Path) -> PathBuf {
+    if let Some(dir) = chosen.filter(|p| !p.is_empty()) {
+        return PathBuf::from(dir);
+    }
     match state.filter(|p| !p.is_empty()) {
         Some(dir) => PathBuf::from(dir).join("spatil/bugs"),
         None => home.join(".local/state/spatil/bugs"),
@@ -165,7 +168,11 @@ impl Job {
             let result = rgba.clone().and_then(|rgba| match kind {
                 Kind::Screenshot => write_screenshot(&self.stamp, self.width, self.height, &rgba),
                 Kind::BugBundle => {
-                    let bugs = bugs_dir(std::env::var("XDG_STATE_HOME").ok().as_deref(), &home());
+                    let bugs = bugs_dir(
+                        std::env::var("SPATIL_BUGS_DIR").ok().as_deref(),
+                        std::env::var("XDG_STATE_HOME").ok().as_deref(),
+                        &home(),
+                    );
                     let scene = self.scene.clone().unwrap_or_default();
                     write_bundle(&bugs, &self.stamp, self.width, self.height, &rgba, &scene, &crate::log_ring::contents())
                 }
@@ -380,8 +387,10 @@ mod tests {
         assert_eq!(screenshot_dir(Some("/p"), home), PathBuf::from("/p/Spatil"));
         assert_eq!(screenshot_dir(None, home), PathBuf::from("/home/u/Pictures/Spatil"));
         assert_eq!(screenshot_dir(Some(""), home), PathBuf::from("/home/u/Pictures/Spatil"));
-        assert_eq!(bugs_dir(Some("/s"), home), PathBuf::from("/s/spatil/bugs"));
-        assert_eq!(bugs_dir(None, home), PathBuf::from("/home/u/.local/state/spatil/bugs"));
+        assert_eq!(bugs_dir(Some("/w/bugs"), Some("/s"), home), PathBuf::from("/w/bugs"));
+        assert_eq!(bugs_dir(Some(""), Some("/s"), home), PathBuf::from("/s/spatil/bugs"));
+        assert_eq!(bugs_dir(None, Some("/s"), home), PathBuf::from("/s/spatil/bugs"));
+        assert_eq!(bugs_dir(None, None, home), PathBuf::from("/home/u/.local/state/spatil/bugs"));
     }
 
     #[test]

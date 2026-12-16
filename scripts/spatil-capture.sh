@@ -7,13 +7,14 @@
 #   scripts/spatil-capture.sh record   start recording the Spatil window with wf-recorder,
 #                                      or stop the recording running
 #
-# Bundles go to $XDG_STATE_HOME/spatil/bugs/ (~/.local/state/spatil/bugs/), with `latest`
-# pointing at the newest. The socket is $SPATIL_SOCKET, else general.socket_name from
+# Bundles go to $SPATIL_BUGS_DIR, by default bugs/ next to the repo (where run-nested.sh
+# points Spatil too), with `latest` pointing at the newest. The socket is $SPATIL_SOCKET, else general.socket_name from
 # ~/.config/spatil/spatil.toml, else spatil-0. Needs hyprctl, jq, grim, python3, notify-send.
 set -uo pipefail
 
+repo=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
 state=${XDG_STATE_HOME:-$HOME/.local/state}/spatil
-bugs=$state/bugs
+bugs=${SPATIL_BUGS_DIR:-$(dirname "$repo")/bugs}
 runtime=${XDG_RUNTIME_DIR:-/tmp}
 
 notify() {
