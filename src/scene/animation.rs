@@ -17,19 +17,6 @@ pub struct Physics {
     pub spring_damping: f32,
 }
 
-pub fn spring_step(
-    pos: f32,
-    vel: f32,
-    anchor: f32,
-    stiffness: f32,
-    damping: f32,
-    dt: f32,
-) -> (f32, f32) {
-    let accel = stiffness * (anchor - pos) - damping * vel;
-    let vel = vel + accel * dt;
-    (pos + vel * dt, vel)
-}
-
 #[derive(Debug, Clone, Copy)]
 pub enum Easing {
     Linear,

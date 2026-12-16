@@ -8,121 +8,10 @@ use smithay::utils::{Logical, Point};
 
 use crate::input::drag::{BTN_MIDDLE, BTN_RIGHT};
 use crate::familiar::module::{self, ModuleAction, ModuleId, ModuleState};
-use crate::services::tray::menu::MenuNode;
+use crate::hud::menu::{MenuNode, Toggle};
+use crate::services::tray::menu::{DbusMenuNode, DbusToggle};
+use crate::services::tray::{TrayEvent, TrayItem, TrayRequest, TrayRole, TrayStatus};
 use crate::state::SpatilState;
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum TrayRole {
-    Unavailable,
-    Owner,
-    Guest,
-}
-
-impl TrayRole {
-    pub fn as_str(self) -> &'static str {
-        match self {
-            Self::Unavailable => "unavailable",
-            Self::Owner => "owner",
-            Self::Guest => "guest",
-        }
-    }
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum TrayStatus {
-    Passive,
-    Active,
-    NeedsAttention,
-}
-
-impl TrayStatus {
-    pub fn parse(raw: &str) -> Self {
-        match raw.trim().to_ascii_lowercase().as_str() {
-            "passive" => Self::Passive,
-            "needsattention" => Self::NeedsAttention,
-            _ => Self::Active,
-        }
-    }
-
-    pub fn as_str(self) -> &'static str {
-        match self {
-            Self::Passive => "passive",
-            Self::Active => "active",
-            Self::NeedsAttention => "needs_attention",
-        }
-    }
-}
-
-#[derive(Debug, Clone)]
-pub struct TrayPixmap {
-    pub width: u32,
-    pub height: u32,
-    pub bgra: Vec<u8>,
-}
-
-#[derive(Debug, Clone)]
-pub struct TrayItem {
-    pub key: String,
-    pub bus: String,
-    pub owner: Option<String>,
-    pub path: String,
-    pub id: String,
-    pub title: String,
-    pub status: TrayStatus,
-    pub icon_name: String,
-    pub pixmap: Option<TrayPixmap>,
-    pub menu: Option<String>,
-    pub tooltip: String,
-}
-
-impl TrayItem {
-    pub fn visible(&self) -> bool {
-        self.status != TrayStatus::Passive
-    }
-
-    pub fn answers_to(&self, name: &str) -> bool {
-        self.bus == name || self.owner.as_deref() == Some(name)
-    }
-
-    fn pixels(&self) -> Option<&[u8]> {
-        self.pixmap.as_ref().map(|p| p.bgra.as_slice())
-    }
-}
-
-pub enum TrayEvent {
-    Unavailable,
-    Role(TrayRole),
-    Discovered { bus: String, path: String },
-    Changed(String),
-    OwnerLost(String),
-    Updated(Box<TrayItem>),
-    Removed(String),
-    Menu { key: String, root: Box<MenuNode> },
-}
-
-pub enum TrayRequest {
-    Refresh { bus: String, path: String },
-    Activate { bus: String, path: String, x: i32, y: i32 },
-    SecondaryActivate { bus: String, path: String, x: i32, y: i32 },
-    ContextMenu { bus: String, path: String, x: i32, y: i32 },
-    Scroll { bus: String, path: String, delta: i32 },
-    FetchMenu { bus: String, path: String, key: String },
-    MenuEvent { bus: String, path: String, id: i32 },
-}
-
-impl TrayRequest {
-    pub fn address(&self) -> (&str, &str) {
-        match self {
-            Self::Refresh { bus, path }
-            | Self::Activate { bus, path, .. }
-            | Self::SecondaryActivate { bus, path, .. }
-            | Self::ContextMenu { bus, path, .. }
-            | Self::Scroll { bus, path, .. }
-            | Self::FetchMenu { bus, path, .. }
-            | Self::MenuEvent { bus, path, .. } => (bus, path),
-        }
-    }
-}
 
 #[derive(Default)]
 pub struct Tray {
@@ -130,12 +19,6 @@ pub struct Tray {
     items: Vec<TrayItem>,
     requests: Option<StdSender<TrayRequest>>,
     stale_icons: Vec<String>,
-}
-
-impl Default for TrayRole {
-    fn default() -> Self {
-        Self::Unavailable
-    }
 }
 
 impl Tray {
@@ -219,14 +102,13 @@ impl Tray {
 
 pub fn init_tray(loop_handle: &LoopHandle<'static, SpatilState>) -> Option<StdSender<TrayRequest>> {
     let (event_tx, event_rx) = calloop_channel::<TrayEvent>();
-    let (request_tx, request_rx) = channel::<TrayRequest>();
 
     let inserted = loop_handle.insert_source(event_rx, |event, _, state: &mut SpatilState| {
         let Event::Msg(event) = event else {
             return;
         };
         if let TrayEvent::Menu { key, root } = event {
-            state.present_tray_menu(key, *root);
+            state.present_tray_menu(key, menu_node(*root));
             return;
         }
         if let Some(followup) = state.tray.apply(event) {
@@ -238,15 +120,21 @@ pub fn init_tray(loop_handle: &LoopHandle<'static, SpatilState>) -> Option<StdSe
         return None;
     }
 
-    let spawned = std::thread::Builder::new()
-        .name("spatil-tray".into())
-        .spawn(move || crate::services::tray::bus::run(event_tx, request_rx));
-    match spawned {
-        Ok(_) => Some(request_tx),
-        Err(err) => {
-            tracing::warn!("could not start the tray thread: {err}; system tray disabled");
-            None
-        }
+    crate::services::tray::spawn(event_tx)
+}
+
+fn menu_node(node: DbusMenuNode) -> MenuNode {
+    MenuNode {
+        id: node.id,
+        label: node.label,
+        enabled: node.enabled,
+        separator: node.separator,
+        toggle: node.toggle.map(|toggle| match toggle {
+            DbusToggle::Checkmark(on) => Toggle::Checkmark(on),
+            DbusToggle::Radio(on) => Toggle::Radio(on),
+        }),
+        submenu: node.submenu,
+        children: node.children.into_iter().map(menu_node).collect(),
     }
 }
 
@@ -454,7 +342,7 @@ impl SpatilState {
     }
 }
 
-fn print_menu(node: &MenuNode, depth: usize) {
+fn print_menu(node: &DbusMenuNode, depth: usize) {
     let indent = "  ".repeat(depth);
     for child in &node.children {
         if child.separator {
@@ -621,6 +509,7 @@ impl SpatilState {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::services::tray::TrayPixmap;
 
     fn item(key: &str, status: TrayStatus) -> TrayItem {
         TrayItem {

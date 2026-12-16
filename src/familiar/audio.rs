@@ -5,7 +5,7 @@ use std::sync::Arc;
 use smithay::reexports::calloop::LoopHandle;
 use smithay::reexports::calloop::channel::{Event, channel};
 
-use crate::familiar::icon_source;
+use crate::services::tray::icon::icon_source;
 use crate::familiar::module::{ModuleId, ModuleState};
 use crate::services::pipewire::{self, Request, SoundState};
 use crate::state::SpatilState;
@@ -217,7 +217,7 @@ mod tests {
     fn every_state_names_an_icon_that_exists_in_a_real_theme() {
         for volume in [0.0, 0.2, 0.5, 0.9] {
             let name = AudioStatus { volume, muted: false }.icon_name();
-            if crate::familiar::icon_source(name).is_none() {
+            if crate::services::tray::icon::icon_source(name).is_none() {
                 eprintln!("no icon theme provides {name}; skipping");
                 return;
             }

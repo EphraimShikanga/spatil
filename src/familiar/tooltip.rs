@@ -4,7 +4,7 @@ use smithay::utils::{Logical, Rectangle};
 
 use crate::renderer::panel::{PanelInstance, PanelKind};
 use crate::renderer::text::TextRun;
-use crate::scene::animation::spring_step;
+use crate::hud::motion::spring_step;
 use crate::familiar::module::ModuleId;
 use crate::state::SpatilState;
 
@@ -180,7 +180,7 @@ impl SpatilState {
                 } else {
                     module.tooltip
                 };
-                crate::hud::text::sanitize(&text)
+                crate::services::sanitize::sanitize(&text)
             })
             .unwrap_or_default()
     }

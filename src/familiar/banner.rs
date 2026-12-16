@@ -9,7 +9,7 @@ use crate::renderer::orb::Corner;
 use crate::renderer::panel::PanelInstance;
 use crate::renderer::text::TextRun;
 use crate::familiar::agent::{AgentEvent, AgentPhase};
-use crate::familiar::card::{inside, with_alpha};
+use crate::hud::widgets::{inside, with_alpha};
 use crate::hud::motion::{EASE, EASE_OUT, Tween, cubic_bezier};
 use crate::state::SpatilState;
 use crate::hud::text::REGULAR;

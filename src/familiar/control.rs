@@ -1,16 +1,6 @@
 //! What the control centre shows: live from the services, or the design's sample data.
 
-#[derive(Debug, Clone, PartialEq)]
-pub struct WifiNetwork {
-    pub ssid: String,
-    pub strength: u8,
-    pub secured: bool,
-    /// 802.1X: joined through the control app, not a password row.
-    pub enterprise: bool,
-    pub frequency_mhz: u32,
-    /// A saved NetworkManager connection exists for it.
-    pub saved: bool,
-}
+pub use crate::services::nm::WifiNetwork;
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct Battery {

@@ -4,17 +4,15 @@ use std::collections::HashMap;
 use std::sync::mpsc::Receiver;
 use std::time::Instant;
 
+use calloop::channel::Sender;
 use futures_util::stream::StreamExt;
-use smithay::reexports::calloop::LoopHandle;
-use smithay::reexports::calloop::channel::{Event, Sender, channel};
 use zbus::fdo::DBusProxy;
 use zbus::message::Type as MessageType;
 use zbus::proxy::CacheProperties;
 use zbus::zvariant::OwnedValue;
 use zbus::{Connection, MatchRule, MessageStream, proxy};
 
-use crate::familiar::tray::TrayPixmap;
-use crate::state::SpatilState;
+use super::tray::TrayPixmap;
 
 const PREFIX: &str = "org.mpris.MediaPlayer2.";
 const PATH: &str = "/org/mpris/MediaPlayer2";
@@ -121,8 +119,8 @@ pub fn parse_track(meta: &HashMap<String, OwnedValue>) -> Track {
         })
         .unwrap_or(0);
     Track {
-        title: crate::hud::text::sanitize(&text(meta, "xesam:title").unwrap_or_default()),
-        artist: crate::hud::text::sanitize(&artist),
+        title: crate::services::sanitize::sanitize(&text(meta, "xesam:title").unwrap_or_default()),
+        artist: crate::services::sanitize::sanitize(&artist),
         art_url: text(meta, "mpris:artUrl").unwrap_or_default(),
         length_us,
     }
@@ -138,21 +136,11 @@ pub fn load_art(url: &str) -> Option<TrayPixmap> {
     None
 }
 
-pub fn init_mpris(loop_handle: &LoopHandle<'static, SpatilState>) -> Option<std::sync::mpsc::Sender<MprisRequest>> {
-    let (tx, rx) = channel::<Option<NowPlaying>>();
-    let inserted = loop_handle.insert_source(rx, |event, _, state: &mut SpatilState| {
-        if let Event::Msg(now) = event {
-            state.set_now_playing(now);
-        }
-    });
-    if let Err(err) = inserted {
-        tracing::warn!("could not insert the MPRIS event source: {err}");
-        return None;
-    }
+pub fn spawn(events: Sender<Option<NowPlaying>>) -> Option<std::sync::mpsc::Sender<MprisRequest>> {
     let (requests, incoming) = std::sync::mpsc::channel();
     if let Err(err) = std::thread::Builder::new()
         .name("spatil-mpris".into())
-        .spawn(move || run(tx, incoming))
+        .spawn(move || run(events, incoming))
     {
         tracing::warn!("could not start the MPRIS thread: {err}");
         return None;

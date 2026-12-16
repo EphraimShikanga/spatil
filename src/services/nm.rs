@@ -4,15 +4,11 @@ use std::collections::{BTreeMap, HashMap};
 use std::sync::mpsc::Receiver;
 use std::sync::{Arc, Mutex};
 
+use calloop::channel::Sender;
 use futures_util::stream::StreamExt;
-use smithay::reexports::calloop::LoopHandle;
-use smithay::reexports::calloop::channel::{Event, Sender, channel};
 use zbus::message::Type as MessageType;
 use zbus::zvariant::{OwnedObjectPath, OwnedValue, Value};
 use zbus::{Connection, MatchRule, Message, MessageStream};
-
-use crate::familiar::control::WifiNetwork;
-use crate::state::SpatilState;
 
 const SERVICE: &str = "org.freedesktop.NetworkManager";
 const ROOT: &str = "/org/freedesktop/NetworkManager";
@@ -41,6 +37,18 @@ const ACTIVE_WRONG_SECRETS: [u32; 2] = [9, 10];
 const DEVICE_WRONG_SECRETS: [u32; 2] = [7, 8];
 /// NM_802_11_AP_SEC_KEY_MGMT_802_1X and _EAP_SUITE_B_192.
 const KEY_MGMT_ENTERPRISE: u32 = 0x200 | 0x2000;
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct WifiNetwork {
+    pub ssid: String,
+    pub strength: u8,
+    pub secured: bool,
+    /// 802.1X: joined through the control app, not a password row.
+    pub enterprise: bool,
+    pub frequency_mhz: u32,
+    /// A saved NetworkManager connection exists for it.
+    pub saved: bool,
+}
 
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct NetState {
@@ -124,7 +132,7 @@ impl Ap {
         match name {
             "Ssid" => {
                 if let Some(bytes) = as_bytes(value) {
-                    self.ssid = crate::hud::text::sanitize(&String::from_utf8_lossy(&bytes));
+                    self.ssid = crate::services::sanitize::sanitize(&String::from_utf8_lossy(&bytes));
                 }
             }
             "Strength" => self.strength = as_u32(value).map_or(self.strength, |s| s.min(100) as u8),
@@ -311,25 +319,11 @@ fn publish(shared: &Handle, events: &Sender<NetEvent>) {
     }
 }
 
-pub fn init_nm(loop_handle: &LoopHandle<'static, SpatilState>) -> Option<std::sync::mpsc::Sender<NetRequest>> {
-    let (tx, rx) = channel::<NetEvent>();
-    let inserted = loop_handle.insert_source(rx, |event, _, state: &mut SpatilState| {
-        if let Event::Msg(event) = event {
-            match event {
-                NetEvent::State(net) => state.net = net,
-                NetEvent::WrongPassword(ssid) => state.wifi_wrong_password(ssid),
-                NetEvent::Failed(ssid) => state.wifi_failed(ssid),
-            }
-        }
-    });
-    if let Err(err) = inserted {
-        tracing::warn!("could not insert the Wi-Fi event source: {err}");
-        return None;
-    }
+pub fn spawn(events: Sender<NetEvent>) -> Option<std::sync::mpsc::Sender<NetRequest>> {
     let (requests, incoming) = std::sync::mpsc::channel();
     std::thread::Builder::new()
         .name("spatil-wifi".into())
-        .spawn(move || run(tx, incoming))
+        .spawn(move || run(events, incoming))
         .map_err(|err| tracing::warn!("could not start the Wi-Fi thread: {err}"))
         .ok()?;
     Some(requests)
@@ -430,7 +424,7 @@ async fn saved_connections(connection: &Connection) -> HashMap<String, String> {
         let Ok(all) = reply.body().deserialize::<HashMap<String, HashMap<String, OwnedValue>>>() else { continue };
         let ssid = all.get("802-11-wireless").and_then(|w| w.get("ssid")).and_then(|v| as_bytes(v));
         if let Some(bytes) = ssid {
-            out.insert(crate::hud::text::sanitize(&String::from_utf8_lossy(&bytes)), path.to_string());
+            out.insert(crate::services::sanitize::sanitize(&String::from_utf8_lossy(&bytes)), path.to_string());
         }
     }
     out
@@ -747,7 +741,7 @@ mod tests {
         assert_eq!((ap.ssid.as_str(), ap.strength, ap.frequency), ("Kamau_Home", 82, 2437));
         let net = ap.network(false);
         assert!(net.secured && !net.enterprise);
-        assert_eq!(crate::familiar::wifi_panel::band_name(net.frequency_mhz), "2.4 GHz");
+        assert_eq!(net.frequency_mhz, 2437);
     }
 
     #[test]

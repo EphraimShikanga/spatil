@@ -1,34 +1,15 @@
-use std::sync::Arc;
-
+use calloop::channel::Sender;
 use futures_util::stream::StreamExt;
-use smithay::reexports::calloop::LoopHandle;
-use smithay::reexports::calloop::channel::{Event, Sender, channel};
 use zbus::message::Type as MessageType;
 use zbus::{Connection, MatchRule, MessageStream, proxy};
 
-use crate::familiar::icon_source;
-use crate::familiar::module::{ModuleId, ModuleState};
-use crate::services::power_profiles::{self, Charge, PowerEvent, PowerRequest, Profiles};
-use crate::state::SpatilState;
+use super::power_profiles::Charge;
+use super::tray::TrayPixmap;
+use super::tray::icon::icon_source;
 
 const SERVICE: &str = "org.freedesktop.UPower";
 const DISPLAY_DEVICE: &str = "/org/freedesktop/UPower/devices/DisplayDevice";
 const LOW: f64 = 15.0;
-
-/// What the Power panel reads beyond the overview's `control::Battery`.
-#[derive(Debug, Clone, PartialEq)]
-pub struct PowerLive {
-    pub charge: Charge,
-    pub seconds: i64,
-    pub health: Option<f64>,
-    pub profiles: Profiles,
-}
-
-impl Default for PowerLive {
-    fn default() -> Self {
-        Self { charge: Charge::Unknown, seconds: 0, health: None, profiles: Profiles::Absent }
-    }
-}
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct BatteryStatus {
@@ -52,14 +33,6 @@ impl BatteryStatus {
             full: false,
             upower_icon: String::new(),
             seconds: 0,
-        }
-    }
-
-    /// What the control centre's Battery tile reads.
-    pub fn reading(&self) -> crate::familiar::control::Battery {
-        crate::familiar::control::Battery {
-            percent: self.percentage.round().clamp(0.0, 100.0) as u8,
-            seconds: (self.seconds > 0).then_some(self.seconds as u64),
         }
     }
 
@@ -155,56 +128,19 @@ async fn read_status(connection: &Connection) -> BatteryStatus {
     }
 }
 
-/// The DisplayDevice reading; None when there is no battery.
-type Reading = Option<(ModuleState, crate::familiar::control::Battery, Charge, i64)>;
+/// The DisplayDevice reading and its theme icon, decoded on the worker; None when there is no battery.
+pub type BatteryUpdate = Option<(BatteryStatus, Option<TrayPixmap>)>;
 
-/// Starts the UPower and power-profiles workers; returns the profile request sender.
-pub fn init_power(loop_handle: &LoopHandle<'static, SpatilState>) -> Option<std::sync::mpsc::Sender<PowerRequest>> {
-    let (tx, rx) = channel::<Reading>();
-    let inserted = loop_handle.insert_source(rx, |event, _, state: &mut SpatilState| {
-        if let Event::Msg(reading) = event {
-            match reading {
-                Some((module, status, charge, seconds)) => {
-                    state.battery = Some(module);
-                    state.battery_status = Some(status);
-                    state.power.charge = charge;
-                    state.power.seconds = seconds;
-                }
-                None => {
-                    state.battery = None;
-                    state.battery_status = None;
-                }
-            }
-        }
-    });
-    if let Err(err) = inserted {
-        tracing::warn!("could not insert the battery event source: {err}");
-        return None;
-    }
+pub fn spawn(events: Sender<BatteryUpdate>) {
     if let Err(err) = std::thread::Builder::new()
         .name("spatil-power".into())
-        .spawn(move || run(tx))
+        .spawn(move || run(events))
     {
         tracing::warn!("could not start the battery thread: {err}");
     }
-
-    let (tx, rx) = channel::<PowerEvent>();
-    let inserted = loop_handle.insert_source(rx, |event, _, state: &mut SpatilState| {
-        if let Event::Msg(event) = event {
-            match event {
-                PowerEvent::Profiles(profiles) => state.power.profiles = profiles,
-                PowerEvent::Health(health) => state.power.health = health,
-            }
-        }
-    });
-    if let Err(err) = inserted {
-        tracing::warn!("could not insert the power profiles event source: {err}");
-        return None;
-    }
-    power_profiles::spawn(tx)
 }
 
-fn run(tx: Sender<Reading>) {
+fn run(tx: Sender<BatteryUpdate>) {
     pollster::block_on(async move {
         let Ok(connection) = Connection::system().await else {
             tracing::info!("no system bus; the battery module is unavailable");
@@ -230,7 +166,7 @@ fn run(tx: Sender<Reading>) {
     });
 }
 
-async fn publish(connection: &Connection, tx: &Sender<Reading>, last: &mut Option<BatteryStatus>) {
+async fn publish(connection: &Connection, tx: &Sender<BatteryUpdate>, last: &mut Option<BatteryStatus>) {
     let status = read_status(connection).await;
     if last.as_ref() == Some(&status) {
         return;
@@ -242,19 +178,8 @@ async fn publish(connection: &Connection, tx: &Sender<Reading>, last: &mut Optio
     }
     tracing::info!("power: {}", status.summary());
 
-    let mut module = ModuleState::new(ModuleId::Battery);
-    let name = status.icon_name();
-    module.icon = icon_source(&name)
-        .or_else(|| icon_source("battery-full-symbolic"))
-        .map(Arc::new);
-    module.level = status.level();
-    module.active = !status.urgent();
-    module.urgent = status.urgent();
-    module.label = status.summary();
-    module.tooltip = status.summary();
-    module.title = "Battery".to_string();
-    module.detail = status.detail();
-    let _ = tx.send(Some((module, status.reading(), status.charge, status.seconds)));
+    let icon = icon_source(&status.icon_name()).or_else(|| icon_source("battery-full-symbolic"));
+    let _ = tx.send(Some((status.clone(), icon)));
     *last = Some(status);
 }
 

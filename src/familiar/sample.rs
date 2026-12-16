@@ -1,7 +1,5 @@
 //! All demo data, copied from the design, and its transitions.
 
-use crate::familiar::control::{Battery, ControlData, TrayEntry, WifiNetwork};
-
 /// Where a panel's data comes from.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Source {
@@ -308,28 +306,6 @@ pub struct Suggestion {
     pub text: String,
 }
 
-// ---- Settings ----
-
-#[derive(Debug, Clone, PartialEq)]
-pub struct SettingsValues {
-    pub depth_of_field: bool,
-    pub accent: usize,
-    pub clock_face_digital: bool,
-    pub model: usize,
-    pub agent_on: bool,
-    pub answer_to_name: bool,
-    pub speak: bool,
-    pub voice: usize,
-    pub may: [bool; 3],
-    pub send_titles: bool,
-}
-
-pub const MODELS: [&str; 2] = ["Fast", "Thorough"];
-pub const IDLE_CHOICES: [&str; 5] = ["3 seconds", "5 seconds", "10 seconds", "30 seconds", "Never"];
-pub const VOICES: [&str; 2] = ["Calm voice", "Bright voice"];
-pub const ACCENTS: [(&str, &str); 5] =
-    [("Blue", "#4A90E2"), ("Teal", "#3BA99C"), ("Violet", "#8B7CF6"), ("Rose", "#D9708A"), ("Graphite", "#B8BFC9")];
-
 /// The Level design's second lines and layout, for the fixture.
 #[derive(Debug, Clone, PartialEq)]
 pub struct LevelSample {
@@ -377,7 +353,6 @@ pub struct Demo {
     pub run: Vec<Vec<Inline>>,
     pub run_pending: Vec<String>,
     pub voice_transcript: String,
-    pub settings: SettingsValues,
 }
 
 fn s(v: &str) -> String {
@@ -562,62 +537,12 @@ impl Demo {
             ],
             run_pending: Vec::new(),
             voice_transcript: s("bring my editor in front of me"),
-            settings: SettingsValues {
-                depth_of_field: true,
-                accent: 0,
-                clock_face_digital: false,
-                model: 0,
-                agent_on: true,
-                answer_to_name: false,
-                speak: true,
-                voice: 0,
-                may: [true, true, false],
-                send_titles: true,
-            },
         };
         // Arrival's banner is the Messages card, its body as Arrival.dc.html writes it; the
         // others follow in turn.
         demo.arrivals = [1, 0, 2].iter().map(|&i| Alert { stacked: Vec::new(), ..demo.alerts[i].clone() }).collect();
         demo.arrivals[0].preview = Some(s("Pushed the fix. Can you try it…"));
         demo
-    }
-
-    /// The overview's sample data (stage 2's fixture).
-    pub fn control() -> ControlData {
-        let net = |ssid: &str, strength: u8, secured: bool, freq: u32| WifiNetwork {
-            ssid: ssid.to_string(),
-            strength,
-            secured,
-            enterprise: false,
-            frequency_mhz: freq,
-            saved: false,
-        };
-        ControlData {
-            wifi_available: true,
-            wifi_on: true,
-            wifi_blocked: false,
-            wifi_connecting: false,
-            current: Some(WifiNetwork { saved: true, ..net("AUDREY", 55, true, 5180) }),
-            networks: vec![
-                net("Kamau_Home", 82, true, 2437),
-                net("HomeNet-5G", 61, true, 5240),
-                net("Office-Guest", 41, false, 2412),
-                net("Mifi-2A7C", 18, true, 2462),
-            ],
-            bluetooth_on: true,
-            bluetooth_blocked: false,
-            bluetooth_device: Some("Headphones".to_string()),
-            battery: Some(Battery { percent: 72, seconds: Some(4 * 3600 + 10 * 60) }),
-            volume: 0.74,
-            output: "Speakers".to_string(),
-            brightness: Some(0.60),
-            display: "Built-in".to_string(),
-            tray: ["dest:fixture:cloud", "dest:fixture:chat", "dest:fixture:shield"]
-                .into_iter()
-                .map(|key| TrayEntry { key: key.to_string(), module: None })
-                .collect(),
-            date: "Friday 27 November".to_string(),
-        }
     }
 
     // ---- Transitions ----

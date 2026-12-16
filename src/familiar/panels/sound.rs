@@ -51,11 +51,11 @@ impl SpatilState {
                 outputs: sound
                     .sinks
                     .iter()
-                    .map(|s| SoundOutput { name: crate::hud::text::sanitize(&s.name), icon: s.icon.design_icon() })
+                    .map(|s| SoundOutput { name: crate::services::sanitize::sanitize(&s.name), icon: s.icon.design_icon() })
                     .collect(),
                 chosen: sound.default_sink,
-                apps: sound.apps.iter().map(|a| (crate::hud::text::sanitize(&a.name), a.volume)).collect(),
-                input: sound.input().map(|i| crate::hud::text::sanitize(&i.name)),
+                apps: sound.apps.iter().map(|a| (crate::services::sanitize::sanitize(&a.name), a.volume)).collect(),
+                input: sound.input().map(|i| crate::services::sanitize::sanitize(&i.name)),
             },
             _ => Listing {
                 outputs: self.demo.outputs.clone(),

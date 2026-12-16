@@ -18,23 +18,23 @@ pub const WANTED_PROPERTIES: &[&str] = &[
 ];
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Toggle {
+pub enum DbusToggle {
     Checkmark(bool),
     Radio(bool),
 }
 
 #[derive(Debug, Clone)]
-pub struct MenuNode {
+pub struct DbusMenuNode {
     pub id: i32,
     pub label: String,
     pub enabled: bool,
     pub separator: bool,
-    pub toggle: Option<Toggle>,
+    pub toggle: Option<DbusToggle>,
     pub submenu: bool,
-    pub children: Vec<MenuNode>,
+    pub children: Vec<DbusMenuNode>,
 }
 
-impl Default for MenuNode {
+impl Default for DbusMenuNode {
     fn default() -> Self {
         Self {
             id: 0,
@@ -45,12 +45,6 @@ impl Default for MenuNode {
             submenu: false,
             children: Vec::new(),
         }
-    }
-}
-
-impl MenuNode {
-    pub fn selectable(&self) -> bool {
-        !self.separator && self.enabled
     }
 }
 
@@ -135,24 +129,24 @@ fn as_i32(value: &Value<'_>) -> Option<i32> {
 fn node_from_parts(
     id: i32,
     properties: &HashMap<String, OwnedValue>,
-    children: Vec<MenuNode>,
-) -> MenuNode {
+    children: Vec<DbusMenuNode>,
+) -> DbusMenuNode {
     let get = |key: &str| properties.get(key).map(|v| Value::from(v.clone()));
     let kind = get("type").and_then(|v| as_str(&v)).unwrap_or_default();
     let toggle_type = get("toggle-type").and_then(|v| as_str(&v)).unwrap_or_default();
     // -1 means indeterminate, which reads better as unchecked than as checked.
     let toggle_state = get("toggle-state").and_then(|v| as_i32(&v)).unwrap_or(-1);
 
-    MenuNode {
+    DbusMenuNode {
         id,
-        label: crate::hud::text::sanitize(&strip_mnemonics(
+        label: super::super::sanitize::sanitize(&strip_mnemonics(
             &get("label").and_then(|v| as_str(&v)).unwrap_or_default(),
         )),
         enabled: get("enabled").and_then(|v| as_bool(&v)).unwrap_or(true),
         separator: kind == "separator",
         toggle: match toggle_type.as_str() {
-            "checkmark" => Some(Toggle::Checkmark(toggle_state == 1)),
-            "radio" => Some(Toggle::Radio(toggle_state == 1)),
+            "checkmark" => Some(DbusToggle::Checkmark(toggle_state == 1)),
+            "radio" => Some(DbusToggle::Radio(toggle_state == 1)),
             _ => None,
         },
         submenu: get("children-display")
@@ -165,7 +159,7 @@ fn node_from_parts(
 }
 
 /// Applications supply this tree, so depth and item count are both capped.
-pub fn parse(raw: &RawNode) -> MenuNode {
+pub fn parse(raw: &RawNode) -> DbusMenuNode {
     let mut budget = MAX_ITEMS;
     let mut root = parse_raw(raw, 0, &mut budget);
     tidy(&mut root);
@@ -174,8 +168,8 @@ pub fn parse(raw: &RawNode) -> MenuNode {
 
 /// Drops leading, trailing and repeated separators, which applications emit
 /// freely because a hidden item between two of them leaves a double rule.
-fn tidy(node: &mut MenuNode) {
-    let mut kept: Vec<MenuNode> = Vec::with_capacity(node.children.len());
+fn tidy(node: &mut DbusMenuNode) {
+    let mut kept: Vec<DbusMenuNode> = Vec::with_capacity(node.children.len());
     for mut child in node.children.drain(..) {
         if child.separator {
             if kept.last().map(|prev| prev.separator).unwrap_or(true) {
@@ -193,7 +187,7 @@ fn tidy(node: &mut MenuNode) {
     node.children = kept;
 }
 
-fn parse_raw(raw: &RawNode, depth: usize, budget: &mut usize) -> MenuNode {
+fn parse_raw(raw: &RawNode, depth: usize, budget: &mut usize) -> DbusMenuNode {
     let children = if depth >= MAX_DEPTH {
         Vec::new()
     } else {
@@ -205,7 +199,7 @@ fn parse_raw(raw: &RawNode, depth: usize, budget: &mut usize) -> MenuNode {
     node_from_parts(raw.0, &raw.1, children)
 }
 
-fn parse_value(value: &OwnedValue, depth: usize, budget: &mut usize) -> Option<MenuNode> {
+fn parse_value(value: &OwnedValue, depth: usize, budget: &mut usize) -> Option<DbusMenuNode> {
     if *budget == 0 {
         return None;
     }
@@ -271,22 +265,22 @@ mod tests {
             .collect()
     }
 
-    fn tree(children: Vec<MenuNode>) -> MenuNode {
-        MenuNode {
+    fn tree(children: Vec<DbusMenuNode>) -> DbusMenuNode {
+        DbusMenuNode {
             children,
             ..Default::default()
         }
     }
 
-    fn sep() -> MenuNode {
-        MenuNode {
+    fn sep() -> DbusMenuNode {
+        DbusMenuNode {
             separator: true,
             ..Default::default()
         }
     }
 
-    fn labelled(name: &str) -> MenuNode {
-        MenuNode {
+    fn labelled(name: &str) -> DbusMenuNode {
+        DbusMenuNode {
             label: name.to_string(),
             ..Default::default()
         }
@@ -348,17 +342,15 @@ mod tests {
     }
 
     #[test]
-    fn a_separator_is_recognised_and_is_not_selectable() {
+    fn a_separator_is_recognised() {
         let node = node_from_parts(1, &props(&[("type", Value::from("separator"))]), Vec::new());
         assert!(node.separator);
-        assert!(!node.selectable());
     }
 
     #[test]
-    fn a_disabled_item_is_not_selectable() {
+    fn a_disabled_item_is_recognised() {
         let node = node_from_parts(1, &props(&[("enabled", Value::from(false))]), Vec::new());
         assert!(!node.enabled);
-        assert!(!node.selectable());
     }
 
     #[test]
@@ -371,7 +363,7 @@ mod tests {
             ]),
             Vec::new(),
         );
-        assert_eq!(checked.toggle, Some(Toggle::Checkmark(true)));
+        assert_eq!(checked.toggle, Some(DbusToggle::Checkmark(true)));
 
         let radio = node_from_parts(
             2,
@@ -381,7 +373,7 @@ mod tests {
             ]),
             Vec::new(),
         );
-        assert_eq!(radio.toggle, Some(Toggle::Radio(false)));
+        assert_eq!(radio.toggle, Some(DbusToggle::Radio(false)));
     }
 
     #[test]
@@ -394,7 +386,7 @@ mod tests {
             ]),
             Vec::new(),
         );
-        assert_eq!(node.toggle, Some(Toggle::Checkmark(false)));
+        assert_eq!(node.toggle, Some(DbusToggle::Checkmark(false)));
     }
 
     #[test]

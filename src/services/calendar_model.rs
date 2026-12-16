@@ -91,7 +91,7 @@ pub enum CalRequest {
     Range { today: Date, month: (i32, u32) },
 }
 
-/// A row of the upcoming list, shaped like `demo::CalendarEvent`, plus the link Join opens.
+/// A row of the upcoming list, shaped like the calendar panel's, plus the link Join opens.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Upcoming {
     pub key: ItemKey,

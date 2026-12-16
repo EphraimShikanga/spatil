@@ -1,6 +1,6 @@
 //! Night light: a blackbody colour-temperature multiplier in linear light, eased on a spring.
 
-use crate::scene::animation::spring_step;
+use crate::hud::motion::spring_step;
 use crate::state::SpatilState;
 
 pub const NEUTRAL_K: f32 = 6500.0;

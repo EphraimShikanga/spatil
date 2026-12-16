@@ -636,7 +636,7 @@ impl WgpuState {
         self.tray_icons.insert(key, quad);
     }
 
-    pub fn set_orb_art(&mut self, art: Option<&crate::familiar::tray::TrayPixmap>) {
+    pub fn set_orb_art(&mut self, art: Option<&crate::services::tray::TrayPixmap>) {
         let art = art.map(|a| (a.width, a.height, a.bgra.as_slice()));
         self.orb_pipeline.set_art(&self.device, &self.queue, art);
     }

@@ -8,10 +8,10 @@ use crate::config::parse_hex_color;
 use crate::renderer::orb::Corner;
 use crate::renderer::text::TextRun;
 use crate::hud::motion::{EASE, Tween};
-use crate::familiar::card::{inside, with_alpha};
+use crate::hud::widgets::{inside, with_alpha};
 use crate::services::mpris::{MprisRequest, NowPlaying, Playback};
-use crate::familiar::orb::Eased;
-use crate::familiar::tray::TrayPixmap;
+use crate::hud::motion::Eased;
+use crate::services::tray::TrayPixmap;
 use crate::state::SpatilState;
 use crate::hud::text::REGULAR;
 

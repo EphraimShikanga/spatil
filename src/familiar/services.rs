@@ -73,7 +73,7 @@ impl SpatilState {
                 .sound
                 .as_ref()
                 .and_then(|s| s.master())
-                .map(|m| crate::hud::text::sanitize(&m.name))
+                .map(|m| crate::services::sanitize::sanitize(&m.name))
                 .filter(|n| !n.is_empty())
                 .unwrap_or_else(|| "Output".to_string()),
             brightness: self.backlight.as_ref().map(|b| b.level()),

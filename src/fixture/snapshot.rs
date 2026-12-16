@@ -316,7 +316,7 @@ fn crown(
         rate: 0.0,
         at: Instant::now(),
     };
-    let art = crate::familiar::tray::TrayPixmap {
+    let art = crate::services::tray::TrayPixmap {
         width: 64,
         height: 64,
         bgra: [0x3D, 0x70, 0xC2, 0xFF].repeat(64 * 64),
@@ -670,7 +670,7 @@ fn design_state(scale: u32, out_dir: &Path) -> Result<(SpatilState, EventLoop<'s
     std::mem::forget(display);
     state.preview_orb_corner(Corner::BottomRight);
     state.freeze_orb_clock(MOCKUP_TIME);
-    state.fixture = Some(crate::familiar::sample::Demo::control());
+    state.fixture = Some(crate::fixture::control::sample());
     state.prepare_fixture();
     state.rearrange_layers();
     state.dispatch_pointer_motion_absolute(20.0, 20.0);
@@ -753,7 +753,7 @@ impl SpatilState {
         self.close_orb();
         self.card.reset();
         self.demo = crate::familiar::sample::Demo::design();
-        self.fixture = Some(crate::familiar::sample::Demo::control());
+        self.fixture = Some(crate::fixture::control::sample());
         self.agent.script_phase(crate::familiar::agent::AgentPhase::Idle);
         self.agent.focus = false;
         self.agent.privacy = false;

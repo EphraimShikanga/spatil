@@ -11,4 +11,5 @@ pub mod pipewire;
 pub mod power;
 pub mod power_profiles;
 pub mod running;
+pub mod sanitize;
 pub mod tray;

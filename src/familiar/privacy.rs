@@ -73,7 +73,7 @@ impl SpatilState {
         }
         self.live_privacy()
             .into_iter()
-            .map(|u| (PrivacyRow { what: u.kind.what().to_string(), app: crate::hud::text::sanitize(&u.app), icon: u.kind.icon() }, Some(u)))
+            .map(|u| (PrivacyRow { what: u.kind.what().to_string(), app: crate::services::sanitize::sanitize(&u.app), icon: u.kind.icon() }, Some(u)))
             .collect()
     }
 

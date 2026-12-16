@@ -4,12 +4,11 @@ use smithay::utils::{Logical, Point};
 
 use crate::config::parse_hex_color;
 use crate::renderer::orb::{Band, Corner};
-use crate::scene::animation::spring_step;
+use crate::hud::motion::{Eased, spring_step};
 use crate::hud::canvas::Canvas;
 use crate::familiar::control::ControlData;
 use crate::familiar::module::ModuleId;
-use crate::familiar::orb::Eased;
-use crate::hud::widgets::{HitList, InputKey, InputOutcome, TextInput};
+use crate::hud::widgets::{HitList, InputKey, InputOutcome, TextInput, inside};
 use crate::state::SpatilState;
 
 pub const WIDTH: f32 = 380.0;
@@ -195,7 +194,7 @@ pub struct CardRuntime {
     pub bt_drawn: std::collections::HashMap<usize, String>,
     pub night_light: bool,
     pub keep_awake: bool,
-    pub switches: crate::familiar::panels::Switches,
+    pub switches: crate::hud::widgets::Switches,
     /// The month the Calendar shows, when moved off today's.
     pub calendar: Option<(i32, u32)>,
     pub map_pose: crate::familiar::panels::map::MapPose,
@@ -309,15 +308,6 @@ fn ease(t: f32) -> f32 {
     t * t * (3.0 - 2.0 * t)
 }
 
-pub(crate) fn inside(rect: [f32; 4], point: Point<f64, Logical>) -> bool {
-    crate::hud::widgets::inside(rect, point)
-}
-
-pub(crate) fn with_alpha(mut color: [f32; 4], alpha: f32) -> [f32; 4] {
-    color[3] *= alpha;
-    color
-}
-
 fn local_date() -> Option<(i32, i32, i32)> {
     let mut tm: libc::tm = unsafe { std::mem::zeroed() };
     let now = unsafe { libc::time(std::ptr::null_mut()) };
@@ -343,6 +333,11 @@ pub fn date_line() -> String {
 }
 
 impl SpatilState {
+    /// Hands a canvas to this frame's HUD base layer, uploading icons new to this scale.
+    pub fn commit_canvas(&mut self, canvas: Canvas) {
+        crate::hud::canvas::commit(&mut self.wgpu_state, &mut self.hud_log, canvas);
+    }
+
     pub fn card_rect(&self) -> Option<[f32; 4]> {
         self.card.rect
     }

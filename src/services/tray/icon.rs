@@ -4,6 +4,16 @@ use super::TrayPixmap;
 
 const WANTED: u16 = 32;
 const MAX_EDGE: u32 = 256;
+pub const SYMBOLIC_TINT: [u8; 3] = [0xDC, 0xE3, 0xEC];
+
+pub fn icon_source(name: &str) -> Option<TrayPixmap> {
+    let path = resolve(name, None)?;
+    let mut pixmap = decode(&path)?;
+    if is_symbolic(&path) {
+        tint(&mut pixmap, SYMBOLIC_TINT);
+    }
+    Some(pixmap)
+}
 
 pub fn resolve(name: &str, theme_path: Option<&str>) -> Option<PathBuf> {
     if name.is_empty() {

@@ -111,7 +111,7 @@ fn load_icon(name: &str) -> Option<IconPixmap> {
     }
     let mut pixmap = icon::decode(&path)?;
     if icon::is_symbolic(&path) {
-        icon::tint(&mut pixmap, crate::familiar::SYMBOLIC_TINT);
+        icon::tint(&mut pixmap, crate::services::tray::icon::SYMBOLIC_TINT);
     }
     Some(IconPixmap { width: pixmap.width, height: pixmap.height, bgra: pixmap.bgra })
 }

@@ -3,9 +3,8 @@
 use crate::renderer::hud::TrayQuad;
 use crate::renderer::panel::PanelInstance;
 use crate::renderer::text::TextRun;
-use crate::familiar::card::with_alpha;
 use crate::hud::hudlog::HudLog;
-use crate::state::SpatilState;
+use crate::hud::widgets::with_alpha;
 
 /// One design icon placed this frame.
 #[derive(Debug, Clone, PartialEq)]
@@ -482,13 +481,6 @@ impl Canvas {
         self.log.shape(id, "icon", rect, None, 0.0);
     }
 
-}
-
-impl SpatilState {
-    /// Hands a canvas to this frame's HUD base layer, uploading icons new to this scale.
-    pub fn commit_canvas(&mut self, canvas: Canvas) {
-        commit(&mut self.wgpu_state, &mut self.hud_log, canvas);
-    }
 }
 
 /// A canvas into a renderer's HUD base layer (the compositor's, or a client's), its icons

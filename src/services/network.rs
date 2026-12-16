@@ -1,15 +1,11 @@
-use std::sync::Arc;
-
+use calloop::channel::Sender;
 use futures_util::stream::StreamExt;
-use smithay::reexports::calloop::LoopHandle;
-use smithay::reexports::calloop::channel::{Event, Sender, channel};
 use zbus::message::Type as MessageType;
 use zbus::zvariant::OwnedObjectPath;
 use zbus::{Connection, MatchRule, MessageStream, proxy};
 
-use crate::familiar::icon_source;
-use crate::familiar::module::{ModuleId, ModuleState};
-use crate::state::SpatilState;
+use super::tray::TrayPixmap;
+use super::tray::icon::icon_source;
 
 const SERVICE: &str = "org.freedesktop.NetworkManager";
 
@@ -228,26 +224,19 @@ pub fn probe() {
     });
 }
 
-pub fn init_network(loop_handle: &LoopHandle<'static, SpatilState>) {
-    let (tx, rx) = channel::<ModuleState>();
-    let inserted = loop_handle.insert_source(rx, |event, _, state: &mut SpatilState| {
-        if let Event::Msg(module) = event {
-            state.network = Some(module);
-        }
-    });
-    if let Err(err) = inserted {
-        tracing::warn!("could not insert the network event source: {err}");
-        return;
-    }
+/// The status and its theme icon, decoded on the worker.
+pub type NetworkUpdate = (NetworkStatus, Option<TrayPixmap>);
+
+pub fn spawn(events: Sender<NetworkUpdate>) {
     if let Err(err) = std::thread::Builder::new()
         .name("spatil-network".into())
-        .spawn(move || run(tx))
+        .spawn(move || run(events))
     {
         tracing::warn!("could not start the network thread: {err}");
     }
 }
 
-fn run(tx: Sender<ModuleState>) {
+fn run(tx: Sender<NetworkUpdate>) {
     pollster::block_on(async move {
         let connection = match Connection::system().await {
             Ok(connection) => connection,
@@ -286,7 +275,7 @@ fn run(tx: Sender<ModuleState>) {
 
 async fn publish(
     connection: &Connection,
-    tx: &Sender<ModuleState>,
+    tx: &Sender<NetworkUpdate>,
     last: &mut Option<NetworkStatus>,
 ) {
     let status = read_status(connection).await;
@@ -295,16 +284,8 @@ async fn publish(
     }
     tracing::info!("network: {}", status.summary());
 
-    let mut module = ModuleState::new(ModuleId::Network);
-    module.icon = icon_source(status.icon_name()).map(Arc::new);
-    module.level = status.level();
-    module.active = status.connected;
-    module.urgent = !status.connected;
-    module.label = status.summary();
-    module.tooltip = status.summary();
-    module.title = status.title().to_string();
-    module.detail = status.detail();
-    let _ = tx.send(module);
+    let icon = icon_source(status.icon_name());
+    let _ = tx.send((status.clone(), icon));
     *last = Some(status);
 }
 
@@ -342,7 +323,7 @@ mod tests {
         ];
         for status in states {
             let name = status.icon_name();
-            if crate::familiar::icon_source(name).is_none() {
+            if crate::services::tray::icon::icon_source(name).is_none() {
                 eprintln!("no icon theme provides {name}; skipping (none installed?)");
                 return;
             }

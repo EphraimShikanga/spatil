@@ -1,6 +1,11 @@
 //! The design's own icons (`spatil/assets/icons/familiar/`), rasterised with resvg per HUD scale.
 
-use crate::familiar::tray::TrayPixmap;
+#[derive(Debug, Clone)]
+pub struct Pixmap {
+    pub width: u32,
+    pub height: u32,
+    pub bgra: Vec<u8>,
+}
 
 /// (name, markup, spec screen, spec node): each file is that node's `<svg>`, verbatim but for
 /// an added `xmlns` and dropped aria attributes.
@@ -129,7 +134,7 @@ pub fn recolored(svg: &str, recolor: &[(String, String)]) -> String {
 }
 
 /// An icon rasterised at `scale`, recoloured, at its own size or fitted into `fit`.
-pub fn render(name: &str, scale: f32, recolor: &[(String, String)], fit: Option<(f32, f32)>) -> Option<TrayPixmap> {
+pub fn render(name: &str, scale: f32, recolor: &[(String, String)], fit: Option<(f32, f32)>) -> Option<Pixmap> {
     let svg = recolored(markup(name)?, recolor);
     match fit {
         None => rasterize(&svg, scale),
@@ -138,7 +143,7 @@ pub fn render(name: &str, scale: f32, recolor: &[(String, String)], fit: Option<
 }
 
 /// Rasterises into a `w`x`h` box (logical) at `scale`, aspect kept and centred (SVG `meet`).
-pub fn rasterize_fit(svg: &str, w: f32, h: f32, scale: f32) -> Option<TrayPixmap> {
+pub fn rasterize_fit(svg: &str, w: f32, h: f32, scale: f32) -> Option<Pixmap> {
     let tree = resvg::usvg::Tree::from_str(svg, &resvg::usvg::Options::default()).ok()?;
     let size = tree.size();
     let (pw, ph) = ((w * scale).round().max(1.0) as u32, (h * scale).round().max(1.0) as u32);
@@ -149,16 +154,16 @@ pub fn rasterize_fit(svg: &str, w: f32, h: f32, scale: f32) -> Option<TrayPixmap
     Some(bgra(&pixmap))
 }
 
-fn bgra(pixmap: &resvg::tiny_skia::Pixmap) -> TrayPixmap {
+fn bgra(pixmap: &resvg::tiny_skia::Pixmap) -> Pixmap {
     let mut out = Vec::with_capacity(pixmap.data().len());
     for px in pixmap.data().chunks_exact(4) {
         out.extend_from_slice(&[px[2], px[1], px[0], px[3]]);
     }
-    TrayPixmap { width: pixmap.width(), height: pixmap.height(), bgra: out }
+    Pixmap { width: pixmap.width(), height: pixmap.height(), bgra: out }
 }
 
 /// Rasterises at `scale` times the icon's own size, into the BGRA the HUD quads take.
-pub fn rasterize(svg: &str, scale: f32) -> Option<TrayPixmap> {
+pub fn rasterize(svg: &str, scale: f32) -> Option<Pixmap> {
     let tree = resvg::usvg::Tree::from_str(svg, &resvg::usvg::Options::default())
         .map_err(|err| tracing::warn!("design icon does not parse: {err}"))
         .ok()?;

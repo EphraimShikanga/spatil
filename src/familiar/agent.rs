@@ -1,7 +1,7 @@
 //! Familiar's agent phases, voice levels and complications; driven over IPC until an agent exists.
 
 use crate::hud::motion::{EASE_IN_OUT, Tween, cubic_bezier};
-use crate::familiar::orb::Eased;
+use crate::hud::motion::Eased;
 
 pub const MARKS: usize = 12;
 const MARK_SAMPLE_MS: f32 = 40.0;
@@ -243,17 +243,17 @@ impl AgentRuntime {
     }
 
     pub fn set_transcript(&mut self, text: &str) {
-        self.transcript = crate::hud::text::sanitize_to(text, TRANSCRIPT_CHARS);
+        self.transcript = crate::services::sanitize::sanitize_to(text, TRANSCRIPT_CHARS);
     }
 
     pub fn set_answer(&mut self, text: &str) {
-        self.answer = crate::hud::text::sanitize_to(text, TRANSCRIPT_CHARS);
+        self.answer = crate::services::sanitize::sanitize_to(text, TRANSCRIPT_CHARS);
     }
 
     pub fn set_plan(&mut self, lines: &[String]) {
         self.plan = lines
             .iter()
-            .map(|l| crate::hud::text::sanitize(l))
+            .map(|l| crate::services::sanitize::sanitize(l))
             .filter(|l| !l.is_empty())
             .collect();
     }

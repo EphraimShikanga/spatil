@@ -30,8 +30,8 @@ use crate::hud::menu::MenuRuntime;
 use crate::familiar::tooltip::TooltipRuntime;
 use crate::familiar::module::{ModuleId, ModuleState};
 use crate::familiar::bluetooth::init_bluetooth;
-use crate::services::network::init_network;
-use crate::services::power::init_power;
+use crate::familiar::network::init_network;
+use crate::familiar::power::init_power;
 use crate::familiar::tray::{Tray, init_tray};
 use crate::scene::WORLD_SCALE;
 use crate::scene::animation::{self, AnimSnapshot, Easing, OnComplete, Physics, Tween};
@@ -211,7 +211,7 @@ pub struct SpatilState {
     pub bt_discovery: Option<smithay::reexports::calloop::RegistrationToken>,
     pub battery_status: Option<crate::familiar::control::Battery>,
     /// UPower's charge and health, and power-profiles-daemon's modes, for the Power panel.
-    pub power: crate::services::power::PowerLive,
+    pub power: crate::familiar::power::PowerLive,
     pub power_requests: Option<std::sync::mpsc::Sender<crate::services::power_profiles::PowerRequest>>,
     pub calendar: crate::services::calendar_model::CalendarLive,
     /// logind's worker, dry-run record and Can* gates (familiar/session.rs).
@@ -503,13 +503,13 @@ impl SpatilState {
             crate::familiar::session::init_logind(&mut state);
             state.bt_requests = init_bluetooth(&state.loop_handle);
             state.sound_requests = crate::familiar::audio::init_sound(&state.loop_handle);
-            state.net_requests = crate::services::nm::init_nm(&state.loop_handle);
+            state.net_requests = crate::familiar::nm::init_nm(&state.loop_handle);
             crate::familiar::notify::init_notifications(&mut state);
             let loop_handle = state.loop_handle.clone();
             if let Some(backlight) = state.backlight.as_mut() {
-                backlight.start(&loop_handle);
+                crate::familiar::backlight::init_backlight(&loop_handle, backlight);
             }
-            let mpris = crate::services::mpris::init_mpris(&state.loop_handle);
+            let mpris = crate::familiar::mpris::init_mpris(&state.loop_handle);
             state.attach_mpris(mpris);
         }
         state

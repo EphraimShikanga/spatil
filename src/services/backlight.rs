@@ -2,16 +2,10 @@
 
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Condvar, Mutex};
-use std::time::Duration;
 
-use smithay::reexports::calloop::LoopHandle;
-use smithay::reexports::calloop::channel::{Event, Sender, channel};
-use smithay::reexports::calloop::timer::{TimeoutAction, Timer};
-
-use crate::state::SpatilState;
+use calloop::channel::Sender;
 
 const CLASS: &str = "/sys/class/backlight";
-const READ_EVERY: Duration = Duration::from_secs(1);
 /// Media-key step, as a fraction of `max_brightness`.
 pub const KEY_STEP: f32 = 0.05;
 
@@ -72,7 +66,7 @@ impl Pending {
 }
 
 #[derive(Debug, Clone, Copy)]
-struct Level {
+pub struct Level {
     raw: u32,
     generation: u64,
 }
@@ -93,7 +87,7 @@ pub struct Backlight {
     pub internal: bool,
     generation: u64,
     worker: Option<Arc<Slot>>,
-    polling: bool,
+    pub polling: bool,
 }
 
 impl std::fmt::Debug for Backlight {
@@ -223,7 +217,7 @@ impl Backlight {
         self.worker.is_some()
     }
 
-    fn apply(&mut self, level: Level) {
+    pub fn apply(&mut self, level: Level) {
         // A read that overtook a newer drag would snap the knob back for a second.
         if level.generation == self.generation {
             self.current = level.raw.min(self.max);
@@ -231,24 +225,12 @@ impl Backlight {
     }
 
     /// Starts `spatil-backlight`: one thread, so at most one SetBrightness is ever in flight.
-    pub fn start(&mut self, loop_handle: &LoopHandle<'static, SpatilState>) {
-        let (tx, rx) = channel::<Level>();
-        let inserted = loop_handle.insert_source(rx, |event, _, state: &mut SpatilState| {
-            if let Event::Msg(level) = event
-                && let Some(backlight) = state.backlight.as_mut()
-            {
-                backlight.apply(level);
-            }
-        });
-        if let Err(err) = inserted {
-            tracing::warn!("could not insert the backlight event source: {err}");
-            return;
-        }
+    pub fn start(&mut self, events: Sender<Level>) {
         let slot = Arc::new(Slot::default());
         let (worker_slot, name, path, max) = (slot.clone(), self.name.clone(), self.dir.join("brightness"), self.max);
         let spawned = std::thread::Builder::new()
             .name("spatil-backlight".into())
-            .spawn(move || run(&worker_slot, &name, &path, max, &tx));
+            .spawn(move || run(&worker_slot, &name, &path, max, &events));
         match spawned {
             Ok(_) => self.worker = Some(slot),
             Err(err) => tracing::warn!("could not start the backlight thread: {err}"),
@@ -309,36 +291,6 @@ fn run(slot: &Slot, name: &str, path: &Path, max: u32, tx: &Sender<Level>) {
                     return;
                 }
             }
-        }
-    }
-}
-
-impl SpatilState {
-    /// Card open: read the level now, then every second while the card stays open.
-    pub fn on_card_opened(&mut self) {
-        if self.fixture.is_some() {
-            return;
-        }
-        let Some(backlight) = self.backlight.as_mut().filter(|b| b.is_live()) else { return };
-        backlight.request_read();
-        if backlight.polling {
-            return;
-        }
-        let timer = Timer::from_duration(READ_EVERY);
-        let inserted = self.loop_handle.insert_source(timer, |_, _, state: &mut SpatilState| {
-            let open = state.orb_expanded();
-            let Some(backlight) = state.backlight.as_mut() else { return TimeoutAction::Drop };
-            if open {
-                backlight.request_read();
-                TimeoutAction::ToDuration(READ_EVERY)
-            } else {
-                backlight.polling = false;
-                TimeoutAction::Drop
-            }
-        });
-        match inserted {
-            Ok(_) => backlight.polling = true,
-            Err(err) => tracing::warn!("could not start the backlight read timer: {err}"),
         }
     }
 }

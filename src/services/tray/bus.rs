@@ -1,7 +1,7 @@
 use std::sync::mpsc::Receiver;
 
 use futures_util::stream::StreamExt;
-use smithay::reexports::calloop::channel::Sender;
+use calloop::channel::Sender;
 use zbus::fdo::{DBusProxy, RequestNameFlags, RequestNameReply};
 use zbus::message::Header;
 use zbus::object_server::SignalEmitter;
@@ -9,7 +9,7 @@ use zbus::zvariant::OwnedObjectPath;
 use zbus::message::Type as MessageType;
 use zbus::{Connection, MatchRule, MessageStream, interface, proxy};
 
-use super::menu::{DBusMenuProxy, MAX_DEPTH, MenuNode, WANTED_PROPERTIES, parse};
+use super::menu::{DBusMenuProxy, MAX_DEPTH, DbusMenuNode, WANTED_PROPERTIES, parse};
 use super::{TrayEvent, TrayItem, TrayPixmap, TrayRequest, TrayRole, TrayStatus};
 
 pub const WATCHER_NAME: &str = "org.kde.StatusNotifierWatcher";
@@ -381,7 +381,7 @@ pub async fn read_item(
             super::icon::resolve(&icon_name, theme_path.as_deref()).and_then(|found| {
                 let mut decoded = super::icon::decode(&found)?;
                 if super::icon::is_symbolic(&found) {
-                    super::icon::tint(&mut decoded, crate::familiar::SYMBOLIC_TINT);
+                    super::icon::tint(&mut decoded, super::icon::SYMBOLIC_TINT);
                 }
                 Some(decoded)
             })
@@ -441,11 +441,11 @@ async fn menu_proxy<'a>(
         .await
 }
 
-pub async fn probe_menu(connection: &Connection, bus: &str, path: &str) -> zbus::Result<MenuNode> {
+pub async fn probe_menu(connection: &Connection, bus: &str, path: &str) -> zbus::Result<DbusMenuNode> {
     fetch_menu(connection, bus, path).await
 }
 
-async fn fetch_menu(connection: &Connection, bus: &str, path: &str) -> zbus::Result<MenuNode> {
+async fn fetch_menu(connection: &Connection, bus: &str, path: &str) -> zbus::Result<DbusMenuNode> {
     let proxy = menu_proxy(connection, bus, path).await?;
     // Advisory: applications populate lazily off it, but many never implement it.
     let _ = proxy.about_to_show(0).await;
@@ -507,7 +507,7 @@ async fn dispatch_request(
                     tracing::debug!("tray item {bus}{path} has no usable menu: {err}");
                     let _ = events.send(TrayEvent::Menu {
                         key: key.clone(),
-                        root: Box::new(MenuNode::default()),
+                        root: Box::new(DbusMenuNode::default()),
                     });
                 }
             }

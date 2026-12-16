@@ -430,10 +430,7 @@ impl SpatilState {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::familiar::sample::Demo;
-    fn design_fixture() -> crate::familiar::control::ControlData {
-        Demo::control()
-    }
+    use crate::fixture::control::sample as design_fixture;
 
     #[test]
     fn the_overview_is_as_tall_as_the_design() {

@@ -1,6 +1,7 @@
 use cgmath::{InnerSpace, Vector3, Zero};
 
-use crate::scene::animation::{Physics, spring_step};
+use crate::hud::motion::spring_step;
+use crate::scene::animation::Physics;
 
 const ZOOM_MIN: f32 = 0.25;
 const ZOOM_MAX: f32 = 4.0;

@@ -11,12 +11,9 @@ pub mod session;
 pub mod sound;
 pub mod windows;
 
-use std::collections::HashMap;
-
 use crate::renderer::orb::Corner;
 use crate::hud::canvas::Canvas;
 use crate::familiar::card::Target;
-use crate::familiar::orb::Eased;
 use crate::hud::widgets::{self, Style, hex};
 use crate::state::SpatilState;
 
@@ -62,37 +59,6 @@ pub enum HeadEnd<'a> {
     Action(&'a str),
     /// A plain label in the same place (the Map's world mode).
     Label(&'a str),
-}
-
-/// Eased switch knobs by key, so each panel's switches slide.
-#[derive(Default)]
-pub struct Switches {
-    values: HashMap<String, Eased>,
-    targets: HashMap<String, f32>,
-}
-
-impl Switches {
-    /// The knob position for `key`, now heading to `on`; a new key starts where it should be.
-    pub fn value(&mut self, key: &str, on: bool) -> f32 {
-        let target = on as u8 as f32;
-        self.targets.insert(key.to_string(), target);
-        self.values
-            .entry(key.to_string())
-            .or_insert_with(|| {
-                let mut e = Eased::default();
-                e.snap(target);
-                e
-            })
-            .value
-            .clamp(0.0, 1.0)
-    }
-
-    pub fn tick(&mut self, stiffness: f32, damping: f32, dt: f32) {
-        for (key, eased) in self.values.iter_mut() {
-            let target = self.targets.get(key).copied().unwrap_or(eased.value);
-            eased.tick(target, stiffness, damping, dt);
-        }
-    }
 }
 
 impl SpatilState {

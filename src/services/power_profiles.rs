@@ -29,7 +29,7 @@ pub enum Profile {
 }
 
 impl Profile {
-    /// Same order as the panel's segments (`demo::PowerMode::ALL`).
+    /// Same order as the panel's segments.
     pub const ALL: [Self; 3] = [Self::PowerSaver, Self::Balanced, Self::Performance];
 
     pub fn from_name(name: &str) -> Option<Self> {

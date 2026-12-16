@@ -62,6 +62,39 @@ impl Tween {
     }
 }
 
+pub fn spring_step(
+    pos: f32,
+    vel: f32,
+    anchor: f32,
+    stiffness: f32,
+    damping: f32,
+    dt: f32,
+) -> (f32, f32) {
+    let accel = stiffness * (anchor - pos) - damping * vel;
+    let vel = vel + accel * dt;
+    (pos + vel * dt, vel)
+}
+
+#[derive(Default, Clone, Copy)]
+pub struct Eased {
+    pub value: f32,
+    velocity: f32,
+}
+
+impl Eased {
+    pub fn snap(&mut self, value: f32) {
+        self.value = value;
+        self.velocity = 0.0;
+    }
+
+    pub fn tick(&mut self, target: f32, stiffness: f32, damping: f32, dt: f32) {
+        let (value, velocity) =
+            spring_step(self.value, self.velocity, target, stiffness, damping, dt);
+        self.value = value.clamp(-0.2, 1.2);
+        self.velocity = velocity;
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -86,5 +119,19 @@ mod tests {
         assert!((t.value() - mid).abs() < 1e-6, "no jump on retarget");
         t.tick(400.0);
         assert_eq!(t.value(), 0.0);
+    }
+
+    #[test]
+    fn a_spring_scalar_converges_on_its_target() {
+        let mut eased = Eased::default();
+        for _ in 0..600 {
+            eased.tick(1.0, 220.0, 22.0, 1.0 / 60.0);
+        }
+        assert!((eased.value - 1.0).abs() < 0.01, "settled at {}", eased.value);
+
+        for _ in 0..600 {
+            eased.tick(0.0, 220.0, 22.0, 1.0 / 60.0);
+        }
+        assert!(eased.value.abs() < 0.01, "settled at {}", eased.value);
     }
 }

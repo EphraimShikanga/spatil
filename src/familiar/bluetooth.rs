@@ -7,7 +7,7 @@ use smithay::reexports::calloop::LoopHandle;
 use smithay::reexports::calloop::channel::{Event, channel};
 
 use crate::services::bluez::{BluezState, BtEvent, BtRequest, Group};
-use crate::familiar::icon_source;
+use crate::services::tray::icon::icon_source;
 use crate::familiar::module::{ModuleId, ModuleState};
 use crate::state::SpatilState;
 
@@ -169,7 +169,7 @@ mod tests {
             BluetoothStatus { powered: false, ..powered(&[]) },
         ] {
             let name = status.icon_name();
-            if crate::familiar::icon_source(name).is_none() {
+            if crate::services::tray::icon::icon_source(name).is_none() {
                 eprintln!("no icon theme provides {name}; skipping");
                 return;
             }

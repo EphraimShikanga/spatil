@@ -5,14 +5,12 @@ pub mod config_edit;
 
 use smithay::utils::{Logical, Point};
 
-use crate::config::SpatilConfig;
+use crate::config::{ACCENTS, IDLE_CHOICES, SpatilConfig};
 use crate::renderer::panel::PanelInstance;
 use crate::hud::canvas::{Align, Canvas};
 use crate::hud::css3d::{self, M4};
-use crate::familiar::sample::{ACCENTS, IDLE_CHOICES, MODELS, VOICES};
-use crate::hud::menu::MenuRuntime;
-use crate::familiar::panels::Switches;
-use crate::services::tray::menu::{MenuNode, Toggle};
+use crate::hud::menu::{MenuNode, MenuRuntime, Toggle};
+use crate::hud::widgets::Switches;
 use crate::hud::widgets::{self, HitList, hex, mix, over, with_canvas_alpha};
 
 pub const WIDTH: f32 = 960.0;
@@ -31,6 +29,8 @@ const NAV: [(&str, &str); 9] = [
 ];
 const NAV_IDS: [&str; 9] = ["world", "familiar", "agent", "motion", "navigation", "sound", "displays", "keyboard", "startup"];
 const CORNERS: [&str; 4] = ["top_left", "top_right", "bottom_left", "bottom_right"];
+const MODELS: [&str; 2] = ["Fast", "Thorough"];
+const VOICES: [&str; 2] = ["Calm voice", "Bright voice"];
 const IDLE_MS: [u64; 4] = [3000, 5000, 10000, 30000];
 /// Window recline's slider end, in degrees: the design puts 45° at 56%.
 const RECLINE_MAX: f32 = 45.0 / 0.56;
@@ -59,6 +59,18 @@ pub enum Hit {
     Replace,
 }
 
+/// The agent section's choices; nothing backs them yet.
+#[derive(Debug, Clone, PartialEq)]
+pub struct AgentValues {
+    pub model: usize,
+    pub agent_on: bool,
+    pub answer_to_name: bool,
+    pub speak: bool,
+    pub voice: usize,
+    pub may: [bool; 3],
+    pub send_titles: bool,
+}
+
 /// What the controls show: read from spatil.toml where a key exists, the design's values
 /// otherwise (and for the snapshot).
 #[derive(Debug, Clone, PartialEq)]
@@ -76,7 +88,7 @@ pub struct Values {
     pub accent: usize,
     pub idle: usize,
     pub own_shell: bool,
-    pub agent: crate::familiar::sample::SettingsValues,
+    pub agent: AgentValues,
 }
 
 impl Values {
@@ -96,7 +108,15 @@ impl Values {
             accent: 0,
             idle: 1,
             own_shell: false,
-            agent: crate::familiar::sample::Demo::design().settings,
+            agent: AgentValues {
+                model: 0,
+                agent_on: true,
+                answer_to_name: false,
+                speak: true,
+                voice: 0,
+                may: [true, true, false],
+                send_titles: true,
+            },
         }
     }
 
@@ -698,7 +718,7 @@ impl Settings {
 
     pub fn tick(&mut self, dt_ms: f32, stiffness: f32, damping: f32) {
         self.switches.tick(stiffness, damping, dt_ms / 1000.0);
-        let zone = smithay::utils::Rectangle::new((0, 0).into(), (WIDTH as i32, HEIGHT as i32).into());
+        let zone = [0.0, 0.0, WIDTH, HEIGHT];
         let font = self.font.clone();
         self.menu.tick_in(dt_ms, &font, 13.0, zone);
     }

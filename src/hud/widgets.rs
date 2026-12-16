@@ -1,11 +1,12 @@
 //! The HUD widgets: switch, sliders, text input, buttons, rings, rows, segmented controls,
 //! cards, chips, steps, swatches, the month grid, grouped rows, confirm rows and dropdowns.
 
-use smithay::utils::{Logical, Point};
+use std::collections::HashMap;
 
 use crate::config::parse_hex_color;
 use crate::renderer::panel::PanelInstance;
 use crate::hud::canvas::Canvas;
+use crate::hud::motion::Eased;
 
 pub type Rect = [f32; 4];
 
@@ -46,6 +47,11 @@ pub fn hovered(base: &str) -> &'static str {
     }
 }
 
+pub fn with_alpha(mut color: [f32; 4], alpha: f32) -> [f32; 4] {
+    color[3] *= alpha;
+    color
+}
+
 /// `color` at the canvas's current opacity, for panels built by hand.
 pub fn with_canvas_alpha(c: &Canvas, mut color: [f32; 4]) -> [f32; 4] {
     color[3] *= c.alpha;
@@ -56,8 +62,9 @@ pub fn fill(base: &str, hover: bool) -> [f32; 4] {
     hex(if hover { hovered(base) } else { base })
 }
 
-pub fn inside(rect: Rect, point: Point<f64, Logical>) -> bool {
-    let (x, y) = (point.x as f32, point.y as f32);
+pub fn inside(rect: Rect, point: impl Into<(f64, f64)>) -> bool {
+    let (x, y) = point.into();
+    let (x, y) = (x as f32, y as f32);
     x >= rect[0] && x < rect[0] + rect[2] && y >= rect[1] && y < rect[1] + rect[3]
 }
 
@@ -82,7 +89,8 @@ impl<T: Clone> HitList<T> {
         self.items.push((target, rect));
     }
 
-    pub fn at(&self, point: Point<f64, Logical>) -> Option<T> {
+    pub fn at(&self, point: impl Into<(f64, f64)>) -> Option<T> {
+        let point = point.into();
         self.items.iter().rev().find(|(_, r)| inside(*r, point)).map(|(t, _)| t.clone())
     }
 
@@ -622,6 +630,37 @@ pub fn small_slider(c: &mut Canvas, id: &str, track: Rect, value: f32) {
     c.plate(&format!("{id}.knob"), knob, 6.0, hex("#F2F4F8"));
 }
 
+/// Eased switch knobs by key, so each panel's switches slide.
+#[derive(Default)]
+pub struct Switches {
+    values: HashMap<String, Eased>,
+    targets: HashMap<String, f32>,
+}
+
+impl Switches {
+    /// The knob position for `key`, now heading to `on`; a new key starts where it should be.
+    pub fn value(&mut self, key: &str, on: bool) -> f32 {
+        let target = on as u8 as f32;
+        self.targets.insert(key.to_string(), target);
+        self.values
+            .entry(key.to_string())
+            .or_insert_with(|| {
+                let mut e = Eased::default();
+                e.snap(target);
+                e
+            })
+            .value
+            .clamp(0.0, 1.0)
+    }
+
+    pub fn tick(&mut self, stiffness: f32, damping: f32, dt: f32) {
+        for (key, eased) in self.values.iter_mut() {
+            let target = self.targets.get(key).copied().unwrap_or(eased.value);
+            eased.tick(target, stiffness, damping, dt);
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -732,8 +771,8 @@ mod tests {
         let mut hits = HitList::default();
         hits.push("tile", [0.0, 0.0, 100.0, 50.0]);
         hits.push("chip", [10.0, 10.0, 30.0, 30.0]);
-        assert_eq!(hits.at((20.0, 20.0).into()), Some("chip"));
-        assert_eq!(hits.at((80.0, 20.0).into()), Some("tile"));
-        assert_eq!(hits.at((200.0, 20.0).into()), None);
+        assert_eq!(hits.at((20.0, 20.0)), Some("chip"));
+        assert_eq!(hits.at((80.0, 20.0)), Some("tile"));
+        assert_eq!(hits.at((200.0, 20.0)), None);
     }
 }

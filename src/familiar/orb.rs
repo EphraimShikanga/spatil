@@ -6,33 +6,13 @@ use smithay::utils::{Logical, Point, Rectangle};
 use crate::config::SessionState;
 use crate::cursor::FlightCursor;
 use crate::renderer::orb::{Corner, FACE, OrbFrame, SECOND_HAND};
-use crate::scene::animation::spring_step;
+use crate::hud::motion::{Eased, spring_step};
 use crate::state::SpatilState;
-
-#[derive(Default, Clone, Copy)]
-pub struct Eased {
-    pub value: f32,
-    velocity: f32,
-}
 
 impl OrbRuntime {
     /// The card's eased openness.
     pub fn open_value(&self) -> f32 {
         self.open.value
-    }
-}
-
-impl Eased {
-    pub fn snap(&mut self, value: f32) {
-        self.value = value;
-        self.velocity = 0.0;
-    }
-
-    pub fn tick(&mut self, target: f32, stiffness: f32, damping: f32, dt: f32) {
-        let (value, velocity) =
-            spring_step(self.value, self.velocity, target, stiffness, damping, dt);
-        self.value = value.clamp(-0.2, 1.2);
-        self.velocity = velocity;
     }
 }
 
@@ -809,19 +789,5 @@ mod tests {
     #[test]
     fn a_long_press_stays_a_click_while_the_agent_is_busy() {
         assert_eq!(Press::Pending.advance(2000.0, 0.0, false), Press::Pending);
-    }
-
-    #[test]
-    fn a_spring_scalar_converges_on_its_target() {
-        let mut eased = Eased::default();
-        for _ in 0..600 {
-            eased.tick(1.0, 220.0, 22.0, 1.0 / 60.0);
-        }
-        assert!((eased.value - 1.0).abs() < 0.01, "settled at {}", eased.value);
-
-        for _ in 0..600 {
-            eased.tick(0.0, 220.0, 22.0, 1.0 / 60.0);
-        }
-        assert!(eased.value.abs() < 0.01, "settled at {}", eased.value);
     }
 }

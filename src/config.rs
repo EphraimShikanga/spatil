@@ -380,6 +380,12 @@ impl Default for Aether {
     }
 }
 
+/// The choices a client offers for `shell.idle_ms`.
+pub const IDLE_CHOICES: [&str; 5] = ["3 seconds", "5 seconds", "10 seconds", "30 seconds", "Never"];
+/// The choices a client offers for `shell.familiar_accent`.
+pub const ACCENTS: [(&str, &str); 5] =
+    [("Blue", "#4A90E2"), ("Teal", "#3BA99C"), ("Violet", "#8B7CF6"), ("Rose", "#D9708A"), ("Graphite", "#B8BFC9")];
+
 /// Parses `#RRGGBB` / `#RRGGBBAA` into linear-space RGBA; invalid input yields
 /// opaque black. The bytes are treated as sRGB and decoded for the sRGB swapchain.
 pub fn parse_hex_color(hex: &str) -> [f32; 4] {

@@ -5,7 +5,7 @@ use crate::renderer::orb::Corner;
 use crate::familiar::agent::{AgentPhase, MARKS};
 use crate::hud::canvas::Canvas;
 use crate::hud::motion::{EASE, Tween};
-use crate::familiar::orb::Eased;
+use crate::hud::motion::Eased;
 use crate::state::SpatilState;
 
 const STRIP_W: f32 = 228.0;
@@ -329,7 +329,7 @@ impl SpatilState {
     /// The drawn-out strip is under `point`.
     pub fn level_contains(&self, point: smithay::utils::Point<f64, smithay::utils::Logical>) -> bool {
         let t = self.level.strip.value();
-        t > 0.05 && self.level.geometry.is_some_and(|g| crate::familiar::card::inside(g.strip_at(t), point))
+        t > 0.05 && self.level.geometry.is_some_and(|g| crate::hud::widgets::inside(g.strip_at(t), point))
     }
 
     /// How much of the card's foot the drawn-out strip covers, 0..1.
@@ -354,7 +354,7 @@ impl SpatilState {
                 let (level, muted) = self.level.pinned.unwrap_or(live);
                 let device = match (fixture, master) {
                     (Some(_), _) => demo.speakers.clone(),
-                    (None, Some(m)) => crate::hud::text::sanitize(&m.name),
+                    (None, Some(m)) => crate::services::sanitize::sanitize(&m.name),
                     (None, None) => "Output".to_string(),
                 };
                 volume_content(level, muted, &device)
@@ -378,7 +378,7 @@ impl SpatilState {
                 let muted = self.level.pinned.map_or(live, |p| p.1);
                 let device = match (fixture, input) {
                     (Some(_), _) => self.demo.input.clone(),
-                    (None, Some(s)) => crate::hud::text::sanitize(&s.name),
+                    (None, Some(s)) => crate::services::sanitize::sanitize(&s.name),
                     (None, None) => "Microphone".to_string(),
                 };
                 mic_content(muted, &device)
