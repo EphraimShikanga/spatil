@@ -97,8 +97,11 @@ pub struct Maximized {
     pub size: (i32, i32),
     pub pose: AnimSnapshot,
     pub camera: CameraPose,
+    /// The front of the stack: the geometry's centre for the most recent maximized window.
     pub centre: Vector3<f32>,
     pub rotation: Quaternion<f32>,
+    /// Away from the camera it was fitted for; older maximized windows step back along it.
+    pub back: Vector3<f32>,
 }
 
 /// Raised toward the viewer along the window's normal (the switching candidate); applied

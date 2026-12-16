@@ -291,7 +291,7 @@ impl Default for LevelRuntime {
 impl SpatilState {
     /// A Level change: shows or updates the strip and the dial for `kind`.
     pub fn show_level(&mut self, kind: LevelKind, pinned: Option<(f32, bool)>) {
-        if self.session_locked() || !self.wgpu_state.orb.enabled {
+        if self.session_locked() || !self.wgpu_state.orb.enabled || self.orb_stands_aside() {
             return;
         }
         if kind == LevelKind::Layout && self.fixture.is_none() {

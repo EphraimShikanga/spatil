@@ -124,6 +124,8 @@ const QUAD_INDICES: &[u16] = &[0, 1, 2, 0, 2, 3];
 
 pub struct QuadPipeline {
     pub pipeline: wgpu::RenderPipeline,
+    /// For raised windows: drawn back to front over the finished world, which never hides them.
+    pub over: wgpu::RenderPipeline,
     pub bind_group_layout: wgpu::BindGroupLayout,
     pub vertex_buffer: wgpu::Buffer,
     pub index_buffer: wgpu::Buffer,
@@ -173,8 +175,8 @@ impl QuadPipeline {
             immediate_size: 0,
         });
 
-        let pipeline = device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
-            label: Some("quad pipeline"),
+        let build = |label: &str, depth_compare: wgpu::CompareFunction| device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+            label: Some(label),
             layout: Some(&pipeline_layout),
             vertex: wgpu::VertexState {
                 module: &shader,
@@ -196,7 +198,7 @@ impl QuadPipeline {
             depth_stencil: Some(wgpu::DepthStencilState {
                 format: wgpu::TextureFormat::Depth32Float,
                 depth_write_enabled: Some(true),
-                depth_compare: Some(wgpu::CompareFunction::Less),
+                depth_compare: Some(depth_compare),
                 stencil: wgpu::StencilState::default(),
                 bias: wgpu::DepthBiasState::default(),
             }),
@@ -204,6 +206,8 @@ impl QuadPipeline {
             multiview_mask: None,
             cache: None,
         });
+        let pipeline = build("quad pipeline", wgpu::CompareFunction::Less);
+        let over = build("raised quad pipeline", wgpu::CompareFunction::Always);
 
         let vertex_buffer = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
             label: Some("quad vertex buffer"),
@@ -218,6 +222,7 @@ impl QuadPipeline {
 
         Self {
             pipeline,
+            over,
             bind_group_layout,
             vertex_buffer,
             index_buffer,

@@ -151,6 +151,10 @@ pub struct SpatilState {
     /// The touchpad gesture in progress and where it was routed at begin.
     pub gesture: Option<crate::input::gestures::GestureSession>,
     pub touch: crate::input::touch::TouchRuntime,
+    /// The area maximized windows were last fitted to.
+    pub maximized_area: Option<smithay::utils::Rectangle<i32, smithay::utils::Logical>>,
+    /// Maximized windows by recency, as they are stacked: the first at the front.
+    pub maximized_stack: Vec<hecs::Entity>,
     pub cursor_shape_state: smithay::wayland::cursor_shape::CursorShapeManagerState,
     pub session_lock_state: smithay::wayland::session_lock::SessionLockManagerState,
     pub session_lock: lock::SessionLock,
@@ -396,6 +400,8 @@ impl SpatilState {
             switching: None,
             gesture: None,
             touch: Default::default(),
+            maximized_area: None,
+            maximized_stack: Vec::new(),
             cursor_shape_state,
             session_lock_state,
             session_lock: Default::default(),
@@ -631,6 +637,7 @@ impl SpatilState {
         self.wgpu_state.camera_controller.tick(dt_ms, physics);
         self.wgpu_state.scene_transition.tick(dt_ms);
         self.tick_backdrop(dt_ms);
+        self.tick_maximized();
         self.tick_session_lock();
         self.tick_night_light(dt_ms);
         self.tick_orb(dt_ms);

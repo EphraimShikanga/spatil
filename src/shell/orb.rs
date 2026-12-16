@@ -231,11 +231,14 @@ impl SpatilState {
     }
 
     pub fn tick_orb(&mut self, dt_ms: f32) {
-        let params = &self.wgpu_state.orb;
-        if !params.enabled {
+        if !self.wgpu_state.orb.enabled || self.orb_stands_aside() {
+            if self.orb.expanded {
+                self.close_orb();
+            }
             self.clear_orb();
             return;
         }
+        let params = &self.wgpu_state.orb;
 
         // Keep awake (the control centre's toggle) holds off Spatil's own idle.
         // Locked, the idle flight would hide the real cursor over the locker.
@@ -411,12 +414,26 @@ impl SpatilState {
         layer_map_for_output(&self.output).non_exclusive_zone()
     }
 
-    fn orb_resting_rect(&self) -> Option<Rectangle<i32, Logical>> {
+    /// Where the orb rests when shown, and its corner; also while a fullscreen window hides it.
+    pub fn orb_home(&self) -> Option<(Rectangle<i32, Logical>, Corner)> {
         let params = &self.wgpu_state.orb;
         if !params.enabled {
             return None;
         }
-        corner_rect(self.orb_zone(), self.orb_corner(), params.size, params.margin)
+        let corner = self.orb_corner();
+        corner_rect(self.orb_zone(), corner, params.size, params.margin).map(|rect| (rect, corner))
+    }
+
+    /// A fullscreen window has the whole screen: the orb and all of Familiar's HUD stand aside.
+    pub fn orb_stands_aside(&self) -> bool {
+        matches!(self.modal_window(), Some((_, crate::scene::components::WindowState::Fullscreen)))
+    }
+
+    fn orb_resting_rect(&self) -> Option<Rectangle<i32, Logical>> {
+        if self.orb_stands_aside() {
+            return None;
+        }
+        self.orb_home().map(|(rect, _)| rect)
     }
 
     pub fn orb_rect(&self) -> Option<Rectangle<i32, Logical>> {

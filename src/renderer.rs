@@ -754,7 +754,7 @@ impl WgpuState {
         }
     }
 
-    fn settled_camera(&self, mode: SceneMode) -> Camera {
+    pub(crate) fn settled_camera(&self, mode: SceneMode) -> Camera {
         let mut camera = self.camera;
         self.frame_with(&mut camera, mode, 0.0);
         camera
@@ -1211,7 +1211,8 @@ impl WgpuState {
             }
 
             if !modal_list.is_empty() {
-                render_pass.set_pipeline(&self.quad_pipeline.pipeline);
+                // A window at the raised window's depth (a maximized one) must not punch through it.
+                render_pass.set_pipeline(&self.quad_pipeline.over);
                 render_pass.set_vertex_buffer(0, self.quad_pipeline.vertex_buffer.slice(..));
                 render_pass.set_index_buffer(
                     self.quad_pipeline.index_buffer.slice(..),
