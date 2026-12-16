@@ -1,6 +1,6 @@
 use smithay::backend::input::{Axis, AxisSource, ButtonState};
 use smithay::input::pointer::{AxisFrame, ButtonEvent, MotionEvent};
-use smithay::utils::SERIAL_COUNTER;
+use smithay::utils::{Logical, Point, Serial, SERIAL_COUNTER};
 use winit::dpi::PhysicalPosition;
 use winit::event::{ElementState, MouseButton, MouseScrollDelta};
 
@@ -191,33 +191,8 @@ impl SpatilState {
         let serial = SERIAL_COUNTER.next_serial();
         let time = self.input_time();
 
-        // Click-to-focus
-        if button_state == ButtonState::Pressed
-            && let Some(keyboard) = self.seat.get_keyboard()
-            && !keyboard.is_grabbed()
-            && self.exclusive_layer().is_none()
-        {
-            let hud = self
-                .layer_surface_under(self.pointer_location)
-                .map(|(surface, _)| surface);
-            match hud {
-                Some(surface) => {
-                    if self.layer_accepts_focus(&surface) {
-                        keyboard.set_focus(self, Some(surface), serial);
-                    }
-                }
-                None => {
-                    let hit = raycast_entity(self, self.pointer_location);
-                    let modal = hit
-                        .as_ref()
-                        .and_then(|hit| self.modal_redirect(self.window_entity(hit.entity)));
-                    let focus = match modal {
-                        Some(dialog) => self.world.get::<&WaylandSurface>(dialog).ok().map(|s| s.surface.clone()),
-                        None => hit.map(|hit| hit.surface),
-                    };
-                    keyboard.set_focus(self, focus, serial);
-                }
-            }
+        if button_state == ButtonState::Pressed {
+            self.focus_at(self.pointer_location, serial);
         }
 
         pointer.button(
@@ -302,6 +277,32 @@ impl SpatilState {
 }
 
 impl SpatilState {
+    /// Click-to-focus, for a press or a touch at `location`.
+    pub(crate) fn focus_at(&mut self, location: Point<f64, Logical>, serial: Serial) {
+        let Some(keyboard) = self.seat.get_keyboard() else {
+            return;
+        };
+        if keyboard.is_grabbed() || self.exclusive_layer().is_some() {
+            return;
+        }
+        match self.layer_surface_under(location).map(|(surface, _)| surface) {
+            Some(surface) => {
+                if self.layer_accepts_focus(&surface) {
+                    keyboard.set_focus(self, Some(surface), serial);
+                }
+            }
+            None => {
+                let hit = raycast_entity(self, location);
+                let modal = hit.as_ref().and_then(|hit| self.modal_redirect(self.window_entity(hit.entity)));
+                let focus = match modal {
+                    Some(dialog) => self.world.get::<&WaylandSurface>(dialog).ok().map(|s| s.surface.clone()),
+                    None => hit.map(|hit| hit.surface),
+                };
+                keyboard.set_focus(self, focus, serial);
+            }
+        }
+    }
+
     /// Every lock surface covers its output from the origin, so surface-local is screen space.
     fn locked_pointer_motion(&mut self) {
         let (w, h) = (self.wgpu_state.width.max(1) as f64, self.wgpu_state.height.max(1) as f64);

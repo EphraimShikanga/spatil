@@ -83,6 +83,15 @@ impl SpatilState {
                     tracing::warn!("keyboard_layout needs text: next|prev; got {cmd:?}");
                 }
             }
+            "touch" => {
+                if !self.touch_command(cmd.text.as_deref().unwrap_or(""), &cmd.args) {
+                    tracing::warn!("touch needs text: down|motion|up|cancel and args [slot, x, y]; got {cmd:?}");
+                }
+            }
+            "touch_state" => {
+                let event = super::protocol::SpatilEvent::with_data("touch_state", self.touch_report());
+                self.broadcast_event(&event);
+            }
             "lid" => match cmd.args.first() {
                 Some(v) => self.dispatch_lid(*v > 0.5),
                 None => tracing::warn!("lid needs args [1] (closed) or [0] (open); got {cmd:?}"),

@@ -150,6 +150,7 @@ pub struct SpatilState {
     pub switching: Option<switching::Switching>,
     /// The touchpad gesture in progress and where it was routed at begin.
     pub gesture: Option<crate::input::gestures::GestureSession>,
+    pub touch: crate::input::touch::TouchRuntime,
     pub cursor_shape_state: smithay::wayland::cursor_shape::CursorShapeManagerState,
     pub session_lock_state: smithay::wayland::session_lock::SessionLockManagerState,
     pub session_lock: lock::SessionLock,
@@ -257,6 +258,7 @@ impl SpatilState {
         let mut seat = seat_state.new_wl_seat(&display_handle, "seat0");
         crate::input::xkb::add_keyboard(&mut seat, &config.keyboard);
         seat.add_pointer();
+        seat.add_touch_with_default_grab(crate::input::touch::default_touch_grab);
         let output_manager_state = OutputManagerState::new_with_xdg_output::<Self>(&display_handle);
         let xdg_activation_state = XdgActivationState::new::<Self>(&display_handle);
         let ime = crate::input::input_method::InputMethodStates::new(&display_handle);
@@ -390,6 +392,7 @@ impl SpatilState {
             mru: Vec::new(),
             switching: None,
             gesture: None,
+            touch: Default::default(),
             cursor_shape_state,
             session_lock_state,
             session_lock: Default::default(),

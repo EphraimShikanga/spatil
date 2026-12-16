@@ -113,6 +113,7 @@ impl ApplicationHandler for SpatilApp {
             WindowEvent::MouseWheel { delta, .. } => {
                 state.handle_pointer_axis(delta);
             }
+            WindowEvent::Touch(touch) => state.handle_touch(touch),
             WindowEvent::RedrawRequested => {
                 let started = Instant::now();
                 state.reveal_pending();

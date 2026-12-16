@@ -224,6 +224,7 @@ pub enum ClientCursor {
 pub struct CursorContext {
     /// Familiar's idle flight carries its own cursor.
     pub flight: bool,
+    pub touched: bool,
     pub locked: bool,
     /// A lock surface has pointer focus; only it may set the cursor while locked.
     pub lock_surface_focused: bool,
@@ -244,7 +245,7 @@ pub enum Choice {
 }
 
 pub fn choose(ctx: CursorContext) -> Choice {
-    if ctx.flight {
+    if ctx.flight || ctx.touched {
         return Choice::Hidden;
     }
     if ctx.locked {
@@ -316,6 +317,8 @@ pub struct CursorRuntime {
     /// False while the pointer is outside the nested window.
     pub inside: bool,
     pub flight: Option<FlightCursor>,
+    /// A finger touched the screen since the pointer last moved.
+    pub touched: bool,
     /// The last committed cursor surface.
     pub surface: Option<SurfaceCursor>,
 }
@@ -337,6 +340,7 @@ impl CursorRuntime {
             hud_hover: false,
             inside: true,
             flight: None,
+            touched: false,
             surface: None,
         }
     }
@@ -390,6 +394,7 @@ impl SpatilState {
         };
         CursorContext {
             flight: self.cursor.flight.is_some(),
+            touched: self.cursor.touched,
             locked: self.session_locked(),
             lock_surface_focused: focus.as_ref().is_some_and(|f| self.lock_surfaces().contains(f)),
             spatil: self.spatil_cursor(),
@@ -627,6 +632,7 @@ mod tests {
     fn ctx(client: ClientCursor) -> CursorContext {
         CursorContext {
             flight: false,
+            touched: false,
             locked: false,
             lock_surface_focused: false,
             spatil: None,
@@ -662,6 +668,14 @@ mod tests {
     fn the_flight_hides_everything() {
         let flying = CursorContext { flight: true, spatil: Some(CursorIcon::Grabbing), ..ctx(ClientCursor::Surface { alive: true }) };
         assert_eq!(choose(flying), Choice::Hidden);
+    }
+
+    #[test]
+    fn a_touch_hides_the_cursor_until_the_pointer_moves() {
+        let touched = CursorContext { touched: true, spatil: Some(CursorIcon::Grabbing), ..ctx(ClientCursor::Named(CursorIcon::Text)) };
+        assert_eq!(choose(touched), Choice::Hidden);
+        assert_eq!(choose(CursorContext { locked: true, ..touched }), Choice::Hidden);
+        assert_eq!(choose(CursorContext { touched: false, ..touched }), Choice::Named(CursorIcon::Grabbing));
     }
 
     #[test]

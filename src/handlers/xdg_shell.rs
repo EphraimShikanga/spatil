@@ -158,15 +158,19 @@ impl XdgShellHandler for SpatilState {
         if self.session_locked() || self.world_is_modal() {
             return;
         }
-        let Some(start) = self.client_grab_start(&surface, serial) else {
-            tracing::debug!(surface = ?surface.wl_surface().id(), "ignoring a move without a matching pointer grab");
-            return;
-        };
         let Some(entity) = self.entity_for_surface(&surface.wl_surface().id()) else {
             return;
         };
-        if self.begin_client_move(entity, self.pointer_location) {
-            self.install_window_grab(start, serial);
+        if let Some(start) = self.client_grab_start(&surface, serial) {
+            if self.begin_client_move(entity, self.pointer_location) {
+                self.install_window_grab(start, serial);
+            }
+        } else if let Some(start) = self.client_touch_grab_start(&surface, serial) {
+            if self.begin_client_move(entity, self.touch_grab_point(&start)) {
+                self.install_window_touch_grab(start, serial);
+            }
+        } else {
+            tracing::debug!(surface = ?surface.wl_surface().id(), "ignoring a move without a matching pointer or touch grab");
         }
     }
 
@@ -183,18 +187,22 @@ impl XdgShellHandler for SpatilState {
         let Some(edges) = Edges::from_xdg(edges) else {
             return;
         };
-        let Some(start) = self.client_grab_start(&surface, serial) else {
-            tracing::debug!(surface = ?surface.wl_surface().id(), "ignoring a resize without a matching pointer grab");
-            return;
-        };
         let Some(entity) = self.entity_for_surface(&surface.wl_surface().id()) else {
             return;
         };
         if self.is_maximized(entity) {
             return;
         }
-        if self.begin_client_resize(&surface, entity, edges, self.pointer_location) {
-            self.install_window_grab(start, serial);
+        if let Some(start) = self.client_grab_start(&surface, serial) {
+            if self.begin_client_resize(&surface, entity, edges, self.pointer_location) {
+                self.install_window_grab(start, serial);
+            }
+        } else if let Some(start) = self.client_touch_grab_start(&surface, serial) {
+            if self.begin_client_resize(&surface, entity, edges, self.touch_grab_point(&start)) {
+                self.install_window_touch_grab(start, serial);
+            }
+        } else {
+            tracing::debug!(surface = ?surface.wl_surface().id(), "ignoring a resize without a matching pointer or touch grab");
         }
     }
 

@@ -10,6 +10,7 @@ pub mod raycast;
 pub mod resize;
 pub mod shortcuts_inhibit;
 mod switches;
+pub mod touch;
 pub mod window_grab;
 pub mod xkb;
 

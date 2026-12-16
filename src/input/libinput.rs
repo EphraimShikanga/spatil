@@ -1,8 +1,9 @@
 use smithay::backend::input::{
     Axis, AxisSource, Event, GestureBeginEvent, GestureEndEvent, GesturePinchUpdateEvent,
     GestureSwipeUpdateEvent, InputEvent, Switch, SwitchState, SwitchToggleEvent, KeyboardKeyEvent, PointerAxisEvent, PointerButtonEvent,
-    PointerMotionEvent,
+    PointerMotionEvent, AbsolutePositionEvent, TouchEvent,
 };
+use smithay::utils::{Logical, Point};
 use smithay::backend::libinput::LibinputInputBackend;
 use smithay::input::pointer::AxisFrame;
 
@@ -47,10 +48,29 @@ impl SpatilState {
                     _ => {}
                 }
             }
+            InputEvent::TouchDown { event } => {
+                let at = self.touch_point(&event);
+                self.dispatch_touch_down(event.slot(), at);
+            }
+            InputEvent::TouchMotion { event } => {
+                let at = self.touch_point(&event);
+                self.dispatch_touch_motion(event.slot(), at);
+            }
+            InputEvent::TouchUp { event } => self.dispatch_touch_up(event.slot()),
+            InputEvent::TouchCancel { .. } => self.dispatch_touch_cancel(),
+            InputEvent::TouchFrame { .. } => self.dispatch_touch_frame(),
             InputEvent::DeviceAdded { device } => self.device_added(device),
             InputEvent::DeviceRemoved { device } => self.device_removed(&device),
             _ => {}
         }
+    }
+}
+
+impl SpatilState {
+    /// With one output the touchscreen spans it; several outputs will map it by connector.
+    fn touch_point<E: AbsolutePositionEvent<LibinputInputBackend>>(&self, event: &E) -> Point<f64, Logical> {
+        let (w, h) = self.screen_size();
+        (event.x_transformed(w as i32), event.y_transformed(h as i32)).into()
     }
 }
 

@@ -231,7 +231,7 @@ impl SpatilState {
         }
     }
 
-    fn screen_size(&self) -> (f64, f64) {
+    pub(crate) fn screen_size(&self) -> (f64, f64) {
         (self.wgpu_state.width.max(1) as f64, self.wgpu_state.height.max(1) as f64)
     }
 
@@ -287,6 +287,7 @@ impl SpatilState {
     /// An absolute position (the host's cursor, nested): frozen while locked, held inside
     /// while confined.
     pub fn dispatch_constrained_motion(&mut self, target: Point<f64, Logical>) {
+        self.cursor.touched = false;
         match self.active_constraint() {
             Some((_, Active::Locked)) => self.note_input(),
             Some((surface, Active::Confined(region))) => {
