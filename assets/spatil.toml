@@ -354,6 +354,9 @@ temperature = 4000
 #   "volume <up|down>" / "volume mute" — 5% (capped at 100%) or mute toggle on the
 #                      default output; "mic mute" toggles the default input.
 #   "brightness <up|down>" — 5% on the backlight (down stops at 1%, never black).
+#   "media <play_pause|pause|play|next|previous|stop>" — the player Familiar's crown
+#                      shows (nothing happens with nothing playing); the crown's strip
+#                      slides out for a moment. Works while locked.
 #   "lock"           — lock the session (Super+L). Left unbound while Familiar is
 #                      off (familiar_enabled = false), so your own shell owns it.
 #   Media keys take their XF86 keysym names; no modifiers are needed.
@@ -413,4 +416,9 @@ temperature = 4000
 "XF86AudioMicMute" = "mic mute"
 "XF86MonBrightnessUp" = "brightness up"
 "XF86MonBrightnessDown" = "brightness down"
+"XF86AudioPlay" = "media play_pause"
+"XF86AudioPause" = "media pause"
+"XF86AudioNext" = "media next"
+"XF86AudioPrev" = "media previous"
+"XF86AudioStop" = "media stop"
 "Super+L" = "lock"

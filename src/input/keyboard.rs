@@ -205,6 +205,7 @@ impl SpatilState {
             Action::VolumeMute => self.volume_mute(),
             Action::MicMute => self.mic_mute(),
             Action::Brightness(adjust) => self.brightness_step(adjust == Adjust::Increase),
+            Action::Media(command) => self.media_key(command),
             Action::Lock => self.lock_session(),
         }
     }
@@ -225,7 +226,9 @@ impl SpatilState {
         let bound = self.keybindings.get(&KeyCombo::from_state(mods, sym));
         let key = match (vt, bound) {
             (Some(_), _) => LockedKey::VtSwitch,
-            (_, Some(Action::Volume(_) | Action::VolumeMute | Action::MicMute | Action::Brightness(_))) => LockedKey::Media,
+            (_, Some(Action::Volume(_) | Action::VolumeMute | Action::MicMute | Action::Brightness(_) | Action::Media(_))) => {
+                LockedKey::Media
+            }
             (_, Some(Action::Lock)) => LockedKey::Lock,
             _ => LockedKey::Other,
         };

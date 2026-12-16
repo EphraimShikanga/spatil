@@ -6,7 +6,7 @@ pub mod watcher;
 
 pub use bootstrap::bootstrap_config_dir;
 pub use state::SessionState;
-pub use keybindings::{Action, Direction, KeyCombo, Modifier};
+pub use keybindings::{Action, Direction, KeyCombo, MediaCommand, Modifier};
 pub use watcher::spawn_config_watcher;
 
 use std::collections::HashMap;
@@ -520,6 +520,11 @@ fn default_keybindings() -> HashMap<String, String> {
         ("XF86AudioMicMute".to_string(), "mic mute".to_string()),
         ("XF86MonBrightnessUp".to_string(), "brightness up".to_string()),
         ("XF86MonBrightnessDown".to_string(), "brightness down".to_string()),
+        ("XF86AudioPlay".to_string(), "media play_pause".to_string()),
+        ("XF86AudioPause".to_string(), "media pause".to_string()),
+        ("XF86AudioNext".to_string(), "media next".to_string()),
+        ("XF86AudioPrev".to_string(), "media previous".to_string()),
+        ("XF86AudioStop".to_string(), "media stop".to_string()),
         ("Super+L".to_string(), "lock".to_string()),
     ])
 }
@@ -754,6 +759,8 @@ mod tests {
         assert_eq!(bound("XF86AudioMute"), Some(Action::VolumeMute));
         assert_eq!(bound("XF86AudioMicMute"), Some(Action::MicMute));
         assert_eq!(bound("XF86MonBrightnessDown"), Some(Action::Brightness(keybindings::Adjust::Decrease)));
+        assert_eq!(bound("XF86AudioPlay"), Some(Action::Media(MediaCommand::PlayPause)));
+        assert_eq!(bound("XF86AudioPrev"), Some(Action::Media(MediaCommand::Previous)));
         assert_eq!(bound("Super+l"), Some(Action::Lock));
         assert_eq!(bound("Alt+Tab"), Some(Action::FocusNext));
         assert_eq!(bound("Alt+Shift+Tab"), Some(Action::FocusPrev));

@@ -121,6 +121,12 @@ impl CrownGeometry {
 const STRIP_MS: f32 = 380.0;
 const STRIP_CURVE: [f32; 4] = [0.2, 0.9, 0.25, 1.0];
 const STRIP_FADE_MS: f32 = 180.0;
+/// How long a media key draws the strip out after the last press.
+pub const MEDIA_FLASH: std::time::Duration = std::time::Duration::from_millis(1500);
+
+pub fn flash_active(until: Option<std::time::Instant>, now: std::time::Instant) -> bool {
+    until.is_some_and(|until| now < until)
+}
 
 pub struct CrownRuntime {
     now: Option<NowPlaying>,
@@ -132,6 +138,8 @@ pub struct CrownRuntime {
     art_url: Option<String>,
     has_art: bool,
     geometry: Option<CrownGeometry>,
+    /// A media key draws the strip out, as hover does, until then.
+    flash_until: Option<std::time::Instant>,
 }
 
 impl Default for CrownRuntime {
@@ -146,6 +154,7 @@ impl Default for CrownRuntime {
             art_url: None,
             has_art: false,
             geometry: None,
+            flash_until: None,
         }
     }
 }
@@ -224,6 +233,22 @@ impl SpatilState {
         true
     }
 
+    /// A media key: the request to the crown's player, and the strip drawn out briefly.
+    pub fn media_key(&mut self, command: crate::config::MediaCommand) {
+        use crate::config::MediaCommand::*;
+        self.request(match command {
+            PlayPause => MprisRequest::PlayPause,
+            Play => MprisRequest::Play,
+            Pause => MprisRequest::Pause,
+            Next => MprisRequest::Next,
+            Previous => MprisRequest::Previous,
+            Stop => MprisRequest::Stop,
+        });
+        if self.crown.now.is_some() && !self.session_locked() {
+            self.crown.flash_until = Some(std::time::Instant::now() + MEDIA_FLASH);
+        }
+    }
+
     pub fn crown_scroll(&mut self, point: Point<f64, Logical>, steps: f32) -> bool {
         if !self.crown_contains(point) {
             return false;
@@ -239,7 +264,11 @@ impl SpatilState {
         );
         let dt = dt_ms / 1000.0;
         let card_settled = self.orb.open_value() < 0.02 || self.orb.open_value() > 0.98;
-        let out = self.crown.hovered && self.crown.now.is_some() && self.banner_rect().is_none() && card_settled;
+        let flashing = flash_active(self.crown.flash_until, std::time::Instant::now()) && !self.session_locked();
+        let out = (self.crown.hovered || flashing)
+            && self.crown.now.is_some()
+            && self.banner_rect().is_none()
+            && card_settled;
         // A banner lies over the side the crown faces, so the crown steps aside for it.
         let visible = self.crown.now.is_some() && self.banner_rect().is_none();
         let crown = &mut self.crown;
@@ -345,6 +374,15 @@ impl SpatilState {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_media_key_draws_the_strip_for_its_window() {
+        let now = std::time::Instant::now();
+        assert!(!flash_active(None, now));
+        let until = now + MEDIA_FLASH;
+        assert!(flash_active(Some(until), now + std::time::Duration::from_millis(1499)));
+        assert!(!flash_active(Some(until), now + MEDIA_FLASH));
+    }
 
     const ORB: [f32; 4] = [1844.0, 1004.0, 56.0, 56.0];
 

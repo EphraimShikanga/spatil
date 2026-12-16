@@ -54,6 +54,33 @@ impl Adjust {
     }
 }
 
+/// What a media key asks of the player the crown shows.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum MediaCommand {
+    PlayPause,
+    Pause,
+    Play,
+    Next,
+    Previous,
+    Stop,
+}
+
+impl FromStr for MediaCommand {
+    type Err = ();
+
+    fn from_str(s: &str) -> Result<Self, Self::Err> {
+        Ok(match s {
+            "play_pause" => Self::PlayPause,
+            "pause" => Self::Pause,
+            "play" => Self::Play,
+            "next" => Self::Next,
+            "previous" => Self::Previous,
+            "stop" => Self::Stop,
+            _ => return Err(()),
+        })
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Action {
     Exec(String),
@@ -85,6 +112,7 @@ pub enum Action {
     VolumeMute,
     MicMute,
     Brightness(Adjust),
+    Media(MediaCommand),
     Lock,
 }
 
@@ -118,6 +146,7 @@ impl Action {
                     _ => None,
                 },
                 "mic" if arg == "mute" => Some(Action::MicMute),
+                "media" => arg.parse().ok().map(Action::Media),
                 "brightness" => match arg {
                     "up" => Some(Action::Brightness(Adjust::Increase)),
                     "down" => Some(Action::Brightness(Adjust::Decrease)),
@@ -343,6 +372,14 @@ mod tests {
         assert_eq!(Action::parse("brightness up"), Some(Action::Brightness(Adjust::Increase)));
         assert_eq!(Action::parse("brightness down"), Some(Action::Brightness(Adjust::Decrease)));
         assert_eq!(Action::parse("lock"), Some(Action::Lock));
+        assert_eq!(Action::parse("media play_pause"), Some(Action::Media(MediaCommand::PlayPause)));
+        assert_eq!(Action::parse("media pause"), Some(Action::Media(MediaCommand::Pause)));
+        assert_eq!(Action::parse("media play"), Some(Action::Media(MediaCommand::Play)));
+        assert_eq!(Action::parse("media next"), Some(Action::Media(MediaCommand::Next)));
+        assert_eq!(Action::parse("media previous"), Some(Action::Media(MediaCommand::Previous)));
+        assert_eq!(Action::parse("media stop"), Some(Action::Media(MediaCommand::Stop)));
+        assert_eq!(Action::parse("media rewind"), None);
+        assert_eq!(Action::parse("media"), None);
         assert_eq!(Action::parse("mic up"), None);
         assert_eq!(Action::parse("volume loud"), None);
     }
@@ -356,6 +393,11 @@ mod tests {
             ("XF86AudioMicMute", keysyms::KEY_XF86AudioMicMute),
             ("XF86MonBrightnessUp", keysyms::KEY_XF86MonBrightnessUp),
             ("XF86MonBrightnessDown", keysyms::KEY_XF86MonBrightnessDown),
+            ("XF86AudioPlay", keysyms::KEY_XF86AudioPlay),
+            ("XF86AudioPause", keysyms::KEY_XF86AudioPause),
+            ("XF86AudioNext", keysyms::KEY_XF86AudioNext),
+            ("XF86AudioPrev", keysyms::KEY_XF86AudioPrev),
+            ("XF86AudioStop", keysyms::KEY_XF86AudioStop),
         ] {
             let combo = KeyCombo::parse(name).unwrap_or_else(|| panic!("{name}"));
             assert_eq!(combo.sym, sym, "{name}");

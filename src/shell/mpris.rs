@@ -22,7 +22,11 @@ const PATH: &str = "/org/mpris/MediaPlayer2";
 #[proxy(interface = "org.mpris.MediaPlayer2.Player", default_path = "/org/mpris/MediaPlayer2")]
 trait Player {
     fn play_pause(&self) -> zbus::Result<()>;
+    fn play(&self) -> zbus::Result<()>;
+    fn pause(&self) -> zbus::Result<()>;
     fn next(&self) -> zbus::Result<()>;
+    fn previous(&self) -> zbus::Result<()>;
+    fn stop(&self) -> zbus::Result<()>;
     #[zbus(property)]
     fn playback_status(&self) -> zbus::Result<String>;
     #[zbus(property)]
@@ -88,7 +92,11 @@ impl NowPlaying {
 
 pub enum MprisRequest {
     PlayPause(String),
+    Play(String),
+    Pause(String),
     Next(String),
+    Previous(String),
+    Stop(String),
     Volume(String, f64),
 }
 
@@ -272,14 +280,24 @@ fn spawn_request_worker(connection: Connection, requests: Receiver<MprisRequest>
 
 async fn dispatch(connection: &Connection, request: MprisRequest) {
     let bus = match &request {
-        MprisRequest::PlayPause(bus) | MprisRequest::Next(bus) | MprisRequest::Volume(bus, _) => bus,
+        MprisRequest::PlayPause(bus)
+        | MprisRequest::Play(bus)
+        | MprisRequest::Pause(bus)
+        | MprisRequest::Next(bus)
+        | MprisRequest::Previous(bus)
+        | MprisRequest::Stop(bus)
+        | MprisRequest::Volume(bus, _) => bus,
     };
     let Some(proxy) = player(connection, bus).await else {
         return;
     };
     let result = match request {
         MprisRequest::PlayPause(_) => proxy.play_pause().await,
+        MprisRequest::Play(_) => proxy.play().await,
+        MprisRequest::Pause(_) => proxy.pause().await,
         MprisRequest::Next(_) => proxy.next().await,
+        MprisRequest::Previous(_) => proxy.previous().await,
+        MprisRequest::Stop(_) => proxy.stop().await,
         MprisRequest::Volume(_, delta) => match proxy.volume().await {
             Ok(volume) => proxy.set_volume((volume + delta).clamp(0.0, 1.0)).await,
             Err(err) => Err(err),
