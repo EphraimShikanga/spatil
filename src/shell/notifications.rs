@@ -79,6 +79,8 @@ pub enum NotifyRequest {
     Invoke { id: u32, key: String, token: Option<String>, close: bool },
     /// Take the name (ReplaceExisting) or let it go ("Use my own shell instead").
     Claim(bool),
+    /// Spatil's own notice, with an id from the same pool as the bus's.
+    Post { summary: String, body: String },
 }
 
 /// The Alerts absent-state line.
@@ -516,7 +518,32 @@ async fn owner_process(dbus: &DBusProxy<'_>) -> Option<String> {
     Some(comm.trim().to_string()).filter(|c| !c.is_empty())
 }
 
+/// A notice from Spatil itself, as a Notify from app "Spatil" would arrive.
+pub fn own_notice(id: u32, summary: String, body: String, arrived_ms: u64) -> Incoming {
+    Incoming {
+        id,
+        replaced: false,
+        app: "Spatil".to_string(),
+        app_key: "spatil".to_string(),
+        icon: None,
+        pixmap: None,
+        summary,
+        body,
+        actions: Vec::new(),
+        urgency: 1,
+        resident: false,
+        transient: false,
+        expire_timeout: -1,
+        arrived_ms,
+    }
+}
+
 async fn handle(connection: &Connection, shared: &Shared, events: &Sender<NotifyEvent>, request: NotifyRequest) {
+    if let NotifyRequest::Post { summary, body } = request {
+        let Ok((id, _)) = shared.ids.lock().map(|mut ids| ids.allocate(0)) else { return };
+        let _ = events.send(NotifyEvent::Notify(own_notice(id, summary, body, now_ms())));
+        return;
+    }
     let Ok(emitter) = SignalEmitter::new(connection, PATH) else { return };
     let release = |id| shared.ids.lock().is_ok_and(|mut ids| ids.release(id));
     match request {
@@ -539,6 +566,7 @@ async fn handle(connection: &Connection, shared: &Shared, events: &Sender<Notify
                 let _ = Server::notification_closed(&emitter, id, CloseReason::Dismissed as u32).await;
             }
         }
+        NotifyRequest::Post { .. } => {}
         NotifyRequest::Claim(want) => {
             shared.wanted.store(want, Ordering::SeqCst);
             if !want && shared.owner.swap(false, Ordering::SeqCst) {

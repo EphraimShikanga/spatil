@@ -173,6 +173,8 @@ impl ApplicationHandler for SpatilApp {
                 } else {
                     state.frame_stats.record_skipped();
                 }
+                state.render_capture();
+                state.poll_capture();
 
                 self.calloop
                     .dispatch(Some(std::time::Duration::from_millis(1)), state)

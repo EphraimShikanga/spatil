@@ -421,6 +421,16 @@ impl SpatilState {
         }
     }
 
+    /// A notice from Spatil itself, through the notifications worker like any other.
+    pub fn post_own_notice(&mut self, summary: &str, body: &str) {
+        let sent = self.notify.requests.as_ref().is_some_and(|tx| {
+            tx.send(NotifyRequest::Post { summary: summary.to_string(), body: body.to_string() }).is_ok()
+        });
+        if !sent {
+            tracing::info!("no notifications worker to show {summary:?}: {body}");
+        }
+    }
+
     pub fn notify_report(&self) -> serde_json::Value {
         let source = match self.panel_source(Panel::Alerts) {
             crate::shell::demo::Source::Live => "live",

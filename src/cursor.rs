@@ -408,6 +408,7 @@ impl SpatilState {
     pub fn update_cursor(&mut self) {
         if let Some(flight) = self.cursor.flight {
             self.show_hw_cursor(None);
+            self.wgpu_state.cursor_plane_draw = None;
             let image = self.theme_image(CursorIcon::Default);
             let k = self.wgpu_state.hud_scale;
             self.wgpu_state.cursor_draw = (flight.alpha > 0.002).then(|| {
@@ -429,15 +430,16 @@ impl SpatilState {
             Choice::ClientSurface => self.client_cursor_image(),
         };
         let on_plane = self.show_hw_cursor(image.as_ref());
-        self.wgpu_state.cursor_draw = match image {
-            Some(image) if !on_plane && self.cursor.inside => Some(CursorDraw::upright(
+        let draw = image.map(|image| {
+            CursorDraw::upright(
                 image.source,
                 (self.pointer_location.x as f32, self.pointer_location.y as f32),
                 (image.size.0 as f32, image.size.1 as f32),
                 (image.hotspot.0 as f32, image.hotspot.1 as f32),
-            )),
-            _ => None,
-        };
+            )
+        });
+        self.wgpu_state.cursor_draw = draw.clone().filter(|_| !on_plane && self.cursor.inside);
+        self.wgpu_state.cursor_plane_draw = draw.filter(|_| on_plane);
     }
 
     fn client_cursor_image(&mut self) -> Option<CursorImage> {

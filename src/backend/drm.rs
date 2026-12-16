@@ -358,6 +358,7 @@ impl SpatilState {
         self.wgpu_state.render(&mut self.world, &view);
         let feedback = self.take_frame_feedback();
         let rendered = Instant::now();
+        self.render_capture();
 
         // Block until the GPU write completes before scanning out. A KMS in-fence
         // would avoid the CPU stall, but wgpu 30 exposes no exportable fence from
@@ -424,6 +425,7 @@ impl SpatilState {
             gpu_wait: Some(waited - rendered),
             total: started.elapsed(),
         });
+        self.poll_capture();
 
         self.send_frame_callbacks();
         if let Err(err) = self.display_handle.flush_clients() {

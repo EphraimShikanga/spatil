@@ -229,6 +229,8 @@ impl SpatilState {
             Action::Media(command) => self.media_key(command),
             Action::Lock => self.lock_session(),
             Action::Layout(step) => self.step_layout(step),
+            Action::Screenshot => self.request_capture(crate::capture::Kind::Screenshot),
+            Action::BugBundle => self.request_capture(crate::capture::Kind::BugBundle),
         }
     }
 

@@ -165,6 +165,8 @@ pub struct WgpuState {
     pub night_light: [f32; 3],
     /// The cursor as a HUD quad, drawn last; `None` while the plane shows it, or nothing does.
     pub cursor_draw: Option<CursorDraw>,
+    /// What the cursor plane shows, as the same quad, for frame captures.
+    pub cursor_plane_draw: Option<CursorDraw>,
     /// Theme frames by `SpatilState`'s key; dropped when the theme changes.
     pub cursor_images: HashMap<String, TexturedQuad>,
     pub tray_icons: HashMap<String, TexturedQuad>,
@@ -205,6 +207,9 @@ pub struct WgpuState {
     /// Set while the session is locked: draw only this (state/lock.rs).
     pub lock_view: Option<LockView>,
     pub last_frame: FrameDraw,
+    /// The colour format every pipeline renders into.
+    pub format: wgpu::TextureFormat,
+    pub adapter_name: String,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -372,6 +377,7 @@ impl WgpuState {
             night_light_pipeline,
             night_light: [1.0; 3],
             cursor_draw: None,
+            cursor_plane_draw: None,
             cursor_images: HashMap::new(),
             hud_scale: config.output.scale.max(1) as f32,
             flat_backdrop: None,
@@ -405,6 +411,8 @@ impl WgpuState {
             dmabuf_modifiers,
             lock_view: None,
             last_frame: FrameDraw::default(),
+            format,
+            adapter_name: adapter.get_info().name,
         }
     }
 

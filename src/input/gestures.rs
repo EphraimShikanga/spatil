@@ -184,6 +184,20 @@ impl SpatilState {
         units_per_pixel(depth, camera.fovy, self.wgpu_state.height as f32)
     }
 
+    /// The gesture in progress, for bug bundles.
+    pub fn gesture_report(&self) -> serde_json::Value {
+        let session = self.gesture.as_ref().map(|g| {
+            let world = match &g.world {
+                World::None => "none",
+                World::Pan { .. } => "pan",
+                World::FourFinger { .. } => "four_finger",
+                World::Pinch { .. } => "pinch",
+            };
+            serde_json::json!({ "kind": format!("{:?}", g.kind), "route": format!("{:?}", g.route), "world": world })
+        });
+        serde_json::json!({ "active": session, "momentum": self.momentum_in_flight() })
+    }
+
     pub(crate) fn momentum_in_flight(&self) -> bool {
         self.wgpu_state.camera_controller.gliding()
             || self.world.query::<&Velocity>().iter().any(|(_, v)| v.linear.magnitude2() > 0.0)

@@ -100,6 +100,8 @@ impl SpatilState {
                 let event = super::protocol::SpatilEvent::with_data("input_devices", self.input_devices_report());
                 self.broadcast_event(&event);
             }
+            "screenshot" => self.request_capture(crate::capture::Kind::Screenshot),
+            "bug_bundle" => self.request_capture(crate::capture::Kind::BugBundle),
             "frame_stats_reset" => self.frame_stats.reset(),
             "night_light" => self.set_night_light(cmd.args.first().is_some_and(|v| *v > 0.5)),
             "night_light_state" => {

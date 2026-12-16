@@ -594,6 +594,8 @@ fn default_keybindings() -> HashMap<String, String> {
         ("XF86AudioPrev".to_string(), "media previous".to_string()),
         ("XF86AudioStop".to_string(), "media stop".to_string()),
         ("Super+L".to_string(), "lock".to_string()),
+        ("Print".to_string(), "screenshot".to_string()),
+        ("Super+Print".to_string(), "bug_bundle".to_string()),
     ])
 }
 

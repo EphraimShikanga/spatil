@@ -115,6 +115,10 @@ pub enum Action {
     Media(MediaCommand),
     Lock,
     Layout(LayoutStep),
+    /// The next frame as a PNG in the pictures folder.
+    Screenshot,
+    /// The next frame, the scene and the log, in a folder under the state dir.
+    BugBundle,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -185,6 +189,8 @@ impl Action {
             "reset_view" => Some(Action::ResetView),
             "familiar" => Some(Action::Familiar),
             "lock" => Some(Action::Lock),
+            "screenshot" => Some(Action::Screenshot),
+            "bug_bundle" => Some(Action::BugBundle),
             _ => None,
         }
     }
@@ -388,6 +394,8 @@ mod tests {
         assert_eq!(Action::parse("brightness up"), Some(Action::Brightness(Adjust::Increase)));
         assert_eq!(Action::parse("brightness down"), Some(Action::Brightness(Adjust::Decrease)));
         assert_eq!(Action::parse("lock"), Some(Action::Lock));
+        assert_eq!(Action::parse("screenshot"), Some(Action::Screenshot));
+        assert_eq!(Action::parse("bug_bundle"), Some(Action::BugBundle));
         assert_eq!(Action::parse("media play_pause"), Some(Action::Media(MediaCommand::PlayPause)));
         assert_eq!(Action::parse("media pause"), Some(Action::Media(MediaCommand::Pause)));
         assert_eq!(Action::parse("media play"), Some(Action::Media(MediaCommand::Play)));

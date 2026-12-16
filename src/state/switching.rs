@@ -94,6 +94,10 @@ impl<T: Copy + PartialEq> Switch<T> {
         self.stepped.then(|| self.index.map(|i| self.candidates[i])).flatten()
     }
 
+    pub fn candidates(&self) -> &[T] {
+        &self.candidates
+    }
+
     /// The next live candidate either way, wrapping; `None` once every candidate is gone.
     pub fn step(&mut self, forward: bool, alive: impl Fn(T) -> bool) -> Option<Step<T>> {
         let n = self.candidates.len();
@@ -164,6 +168,20 @@ impl SpatilState {
 
     pub fn switching(&self) -> bool {
         self.switching.is_some()
+    }
+
+    /// The open switch, for bug bundles: who owns it, the order and the candidate.
+    pub fn switch_report(&self) -> serde_json::Value {
+        let Some(switching) = &self.switching else { return serde_json::Value::Null };
+        let id = |e: &Entity| self.world.get::<&WaylandSurface>(*e).ok().map(|s| s.window_id);
+        serde_json::json!({
+            "owner": match switching.session.owner {
+                Owner::Keys(_) => "keys",
+                Owner::Gesture => "gesture",
+            },
+            "order": switching.session.candidates().iter().filter_map(id).collect::<Vec<_>>(),
+            "candidate": switching.session.candidate().as_ref().and_then(id),
+        })
     }
 
     /// `focus_next` / `focus_prev`: opens a switch on the first press, steps on the next.

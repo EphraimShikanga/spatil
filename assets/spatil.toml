@@ -381,6 +381,14 @@ temperature = 4000
 #                      such as grp:alt_shift_toggle instead).
 #   "lock"           — lock the session (Super+L). Left unbound while Familiar is
 #                      off (familiar_enabled = false), so your own shell owns it.
+#   "screenshot"     — save the next frame, cursor included, as
+#                      $XDG_PICTURES_DIR/Spatil/spatil-<date_time>.png (else
+#                      ~/Pictures/Spatil/). A notification gives the path.
+#   "bug_bundle"     — save a bug report folder under $XDG_STATE_HOME/spatil/bugs/
+#                      (else ~/.local/state/spatil/bugs/): frame.png, scene.json (windows,
+#                      camera, focus, devices, gestures, touch, build) and log.txt (the
+#                      last 2000 log lines). bugs/latest points at the newest one.
+#                      Both do nothing while the session is locked.
 #   Media keys take their XF86 keysym names; no modifiers are needed.
 #
 # Super+Escape is fixed and cannot be rebound: when a game or 3D app has locked or
@@ -444,3 +452,5 @@ temperature = 4000
 "XF86AudioPrev" = "media previous"
 "XF86AudioStop" = "media stop"
 "Super+L" = "lock"
+"Print" = "screenshot"
+"Super+Print" = "bug_bundle"

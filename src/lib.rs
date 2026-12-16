@@ -2,12 +2,14 @@
 //! with the `spatil-settings` client.
 
 pub mod backend;
+pub mod capture;
 pub mod config;
 pub mod cursor;
 pub mod frame_stats;
 pub mod handlers;
 pub mod input;
 pub mod ipc;
+pub mod log_ring;
 pub mod output;
 pub mod renderer;
 pub mod scene;

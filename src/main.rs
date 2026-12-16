@@ -1,8 +1,8 @@
 use spatil::config::{self, SpatilConfig};
-use spatil::{backend, shell, text};
+use spatil::{backend, log_ring, shell, text};
 
 fn main() {
-    tracing_subscriber::fmt::init();
+    log_ring::init();
     // The DRM backend blanks the screen, so a panic on stderr is invisible on a TTY.
     // Route it through tracing to land in the same redirectable log stream
     let default_hook = std::panic::take_hook();

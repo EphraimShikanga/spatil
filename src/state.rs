@@ -229,6 +229,7 @@ pub struct SpatilState {
     pub cursor_hidden: bool,
     pub cursor: crate::cursor::CursorRuntime,
     pub frame_stats: crate::frame_stats::FrameStats,
+    pub capture: crate::capture::Capture,
     /// libinput devices (DRM only), with what was applied to each.
     pub input_devices: Vec<crate::input::devices::KeptDevice>,
     pub device_settings: crate::input::devices::DeviceSettings,
@@ -466,6 +467,7 @@ impl SpatilState {
             cursor_hidden: false,
             cursor,
             frame_stats: crate::frame_stats::FrameStats::new(env_flag("SPATIL_FRAME_STATS")),
+            capture: crate::capture::Capture::default(),
             input_devices: Vec::new(),
             device_settings: Default::default(),
             lid_closed: false,
