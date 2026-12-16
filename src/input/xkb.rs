@@ -6,7 +6,7 @@ use smithay::utils::SERIAL_COUNTER;
 
 use crate::config::keybindings::LayoutStep;
 use crate::config::Keyboard;
-use crate::shell::level::LevelKind;
+use crate::familiar::level::LevelKind;
 use crate::state::SpatilState;
 
 const CAPS_LOCK_KEYCODE: u32 = 66;

@@ -4,7 +4,7 @@ use bytemuck::{Pod, Zeroable};
 use cosmic_text::CacheKey;
 use wgpu::util::DeviceExt;
 
-use crate::text::GlyphImage;
+use crate::hud::text::GlyphImage;
 
 pub const ATLAS_SIZE: u32 = 1024;
 const GLYPH_PAD: u32 = 1;

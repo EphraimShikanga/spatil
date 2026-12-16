@@ -122,7 +122,7 @@ impl SpatilState {
             }
             "agent_phase" => {
                 let name = cmd.text.as_deref().unwrap_or("");
-                match crate::shell::agent::AgentPhase::parse(name, &cmd.args) {
+                match crate::familiar::agent::AgentPhase::parse(name, &cmd.args) {
                     Some(phase) => self.agent.script_phase(phase),
                     None => tracing::warn!("agent_phase needs text: idle|listening|thinking|waiting|working|answering|done; got {cmd:?}"),
                 }
@@ -142,7 +142,7 @@ impl SpatilState {
                 let event = super::protocol::SpatilEvent::with_data("session_state", self.session_report());
                 self.broadcast_event(&event);
             }
-            "familiar_session" => match cmd.text.as_deref().and_then(crate::shell::session::SessionCommand::parse) {
+            "familiar_session" => match cmd.text.as_deref().and_then(crate::familiar::session::SessionCommand::parse) {
                 Some(command) => self.session_command(command),
                 None => tracing::warn!("familiar_session needs text: lock|sleep|logout|restart|shutdown; got {cmd:?}"),
             },

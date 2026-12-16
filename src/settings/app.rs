@@ -12,8 +12,8 @@ use winit::window::{Window, WindowId};
 use crate::config::SpatilConfig;
 use crate::renderer::WgpuState;
 use crate::settings::{HEIGHT, Section, Settings, Values, WIDTH};
-use crate::shell::canvas::Canvas;
-use crate::shell::hudlog::HudLog;
+use crate::hud::canvas::Canvas;
+use crate::hud::hudlog::HudLog;
 
 /// One frame of the client into `wgpu`'s HUD lists: the window, then any open menu above it.
 pub fn frame(settings: &mut Settings, wgpu: &mut WgpuState, log: &mut HudLog) {
@@ -25,7 +25,7 @@ pub fn frame(settings: &mut Settings, wgpu: &mut WgpuState, log: &mut HudLog) {
     wgpu.hud_segments.clear();
     let mut canvas = Canvas::new(&settings.font, log.enabled);
     settings.draw(&mut canvas);
-    crate::shell::canvas::commit(wgpu, log, canvas);
+    crate::hud::canvas::commit(wgpu, log, canvas);
     let font = settings.font.clone();
     settings.menu.draw(&font, 13.0, &mut wgpu.overlay_panels, &mut wgpu.overlay_runs);
 }
@@ -138,8 +138,8 @@ impl App {
 
 pub fn run() {
     let config = SpatilConfig::load();
-    crate::text::warm_fonts(|| {});
-    while !crate::text::fonts_ready() {
+    crate::hud::text::warm_fonts(|| {});
+    while !crate::hud::text::fonts_ready() {
         std::thread::sleep(Duration::from_millis(10));
     }
     let settings = Settings::new(Values::from_config(&config), SpatilConfig::config_path(), &config.shell.font);
@@ -165,8 +165,8 @@ pub fn run() {
 /// with a layout record and the crop of the reference it is (the window at 40,30 in it).
 pub fn snapshot(dir: &std::path::Path) {
     let config = SpatilConfig::load();
-    crate::text::warm_fonts(|| {});
-    while !crate::text::fonts_ready() {
+    crate::hud::text::warm_fonts(|| {});
+    while !crate::hud::text::fonts_ready() {
         std::thread::sleep(Duration::from_millis(10));
     }
     for scale in [1u32, 2] {

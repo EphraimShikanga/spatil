@@ -7,7 +7,7 @@ use winit::event::{ElementState, MouseButton, MouseScrollDelta};
 use crate::input::drag::{BTN_LEFT, BTN_MIDDLE, BTN_RIGHT};
 use crate::input::raycast::{raycast_entity, raycast_surface};
 use crate::scene::components::WaylandSurface;
-use crate::shell::module::ModuleId;
+use crate::familiar::module::ModuleId;
 use crate::state::SpatilState;
 
 impl SpatilState {

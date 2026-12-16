@@ -272,7 +272,7 @@ fn client_choice(client: ClientCursor) -> Choice {
     }
 }
 
-/// Familiar's idle flight, in HUD-logical pixels (`shell/orb.rs`).
+/// Familiar's idle flight, in HUD-logical pixels (`familiar/orb.rs`).
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct FlightCursor {
     pub pos: (f32, f32),
@@ -333,7 +333,7 @@ pub struct SurfaceCursor {
 
 impl CursorRuntime {
     pub fn new(settings: CursorSettings) -> Self {
-        crate::shell::launch::set_child_cursor(&settings.theme, settings.size);
+        crate::familiar::launch::set_child_cursor(&settings.theme, settings.size);
         Self {
             theme: CursorTheme::load(settings),
             client: CursorImageStatus::default_named(),
@@ -353,7 +353,7 @@ impl SpatilState {
             return;
         }
         tracing::info!("cursor theme {:?} at {}px", settings.theme, settings.size);
-        crate::shell::launch::set_child_cursor(&settings.theme, settings.size);
+        crate::familiar::launch::set_child_cursor(&settings.theme, settings.size);
         self.cursor.theme = CursorTheme::load(settings);
         self.wgpu_state.cursor_images.clear();
     }

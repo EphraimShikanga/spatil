@@ -21,18 +21,18 @@ use cgmath::Vector3;
 use crate::config::{Action, KeyCombo, SessionState, SpatilConfig};
 use crate::input::drag::{Drag, Navigate};
 use crate::renderer::WgpuState;
-use crate::shell::agent::AgentRuntime;
-use crate::shell::banner::BannerRuntime;
-use crate::shell::card::CardRuntime;
-use crate::shell::crown::CrownRuntime;
-use crate::shell::orb::OrbRuntime;
-use crate::shell::menu::MenuRuntime;
-use crate::shell::tooltip::TooltipRuntime;
-use crate::shell::module::{ModuleId, ModuleState};
-use crate::shell::bluetooth::init_bluetooth;
-use crate::shell::network::init_network;
-use crate::shell::power::init_power;
-use crate::shell::tray::{Tray, init_tray};
+use crate::familiar::agent::AgentRuntime;
+use crate::familiar::banner::BannerRuntime;
+use crate::familiar::card::CardRuntime;
+use crate::familiar::crown::CrownRuntime;
+use crate::familiar::orb::OrbRuntime;
+use crate::hud::menu::MenuRuntime;
+use crate::familiar::tooltip::TooltipRuntime;
+use crate::familiar::module::{ModuleId, ModuleState};
+use crate::familiar::bluetooth::init_bluetooth;
+use crate::services::network::init_network;
+use crate::services::power::init_power;
+use crate::familiar::tray::{Tray, init_tray};
 use crate::scene::WORLD_SCALE;
 use crate::scene::animation::{self, AnimSnapshot, Easing, OnComplete, Physics, Tween};
 use crate::scene::components::{Billboard, Placement, Popup, Spotlight, Tethered, Transform, WaylandSurface, WindowState};
@@ -159,7 +159,7 @@ pub struct SpatilState {
     pub cursor_shape_state: smithay::wayland::cursor_shape::CursorShapeManagerState,
     pub session_lock_state: smithay::wayland::session_lock::SessionLockManagerState,
     pub session_lock: lock::SessionLock,
-    pub night_light: crate::shell::night_light::NightLight,
+    pub night_light: crate::familiar::night_light::NightLight,
     pub output_manager_state: OutputManagerState,
     pub dmabuf_state: DmabufState,
     pub dmabuf_global: Option<DmabufGlobal>,
@@ -187,12 +187,12 @@ pub struct SpatilState {
     pub agent: AgentRuntime,
     pub banner: BannerRuntime,
     pub crown: CrownRuntime,
-    pub level: crate::shell::level::LevelRuntime,
-    pub hud_log: crate::shell::hudlog::HudLog,
+    pub level: crate::familiar::level::LevelRuntime,
+    pub hud_log: crate::hud::hudlog::HudLog,
     /// The design's sample data in place of live services (`--fixture design`).
-    pub fixture: Option<crate::shell::control::ControlData>,
-    /// Every panel's demo data (`shell/demo.rs`); mutated by the controls that have no backend.
-    pub demo: crate::shell::demo::Demo,
+    pub fixture: Option<crate::familiar::control::ControlData>,
+    /// Every panel's demo data (`familiar/sample.rs`); mutated by the controls that have no backend.
+    pub demo: crate::familiar::sample::Demo,
     pub card: CardRuntime,
     pub tray: Tray,
     pub module_slots: Vec<(ModuleId, [f32; 4])>,
@@ -203,34 +203,34 @@ pub struct SpatilState {
     pub battery: Option<ModuleState>,
     pub bluetooth: Option<ModuleState>,
     pub audio: Option<ModuleState>,
-    pub bluetooth_status: Option<crate::shell::bluetooth::BluetoothStatus>,
+    pub bluetooth_status: Option<crate::familiar::bluetooth::BluetoothStatus>,
     /// BlueZ's adapter and devices; None while absent (or not yet heard).
-    pub bt: Option<crate::shell::bluez::BluezState>,
-    pub bt_requests: Option<std::sync::mpsc::Sender<crate::shell::bluez::BtRequest>>,
+    pub bt: Option<crate::services::bluez::BluezState>,
+    pub bt_requests: Option<std::sync::mpsc::Sender<crate::services::bluez::BtRequest>>,
     /// Polls the card while discovery runs, to stop it once the panel closes.
     pub bt_discovery: Option<smithay::reexports::calloop::RegistrationToken>,
-    pub battery_status: Option<crate::shell::control::Battery>,
+    pub battery_status: Option<crate::familiar::control::Battery>,
     /// UPower's charge and health, and power-profiles-daemon's modes, for the Power panel.
-    pub power: crate::shell::power::PowerLive,
-    pub power_requests: Option<std::sync::mpsc::Sender<crate::shell::power_profiles::PowerRequest>>,
-    pub calendar: crate::shell::calendar_model::CalendarLive,
-    /// logind's worker, dry-run record and Can* gates (shell/session.rs).
-    pub logind: crate::shell::session::Logind,
-    pub audio_status: Option<crate::shell::audio::AudioStatus>,
+    pub power: crate::services::power::PowerLive,
+    pub power_requests: Option<std::sync::mpsc::Sender<crate::services::power_profiles::PowerRequest>>,
+    pub calendar: crate::services::calendar_model::CalendarLive,
+    /// logind's worker, dry-run record and Can* gates (familiar/session.rs).
+    pub logind: crate::familiar::session::Logind,
+    pub audio_status: Option<crate::familiar::audio::AudioStatus>,
     /// The PipeWire graph's model; None until the worker reports, or while PipeWire is absent.
-    pub sound: Option<crate::shell::pipewire::SoundState>,
-    pub sound_requests: Option<std::sync::mpsc::Sender<crate::shell::pipewire::Request>>,
+    pub sound: Option<crate::services::pipewire::SoundState>,
+    pub sound_requests: Option<std::sync::mpsc::Sender<crate::services::pipewire::Request>>,
     /// Processes holding `/dev/video*` outside PipeWire, scanned while privacy is on.
-    pub direct_camera: Vec<crate::shell::pipewire::V4l2User>,
+    pub direct_camera: Vec<crate::services::pipewire::V4l2User>,
     /// Volumes set here that PipeWire has not echoed yet (`audio::hold_local`).
-    pub sound_local: crate::shell::audio::LocalVolumes,
+    pub sound_local: crate::familiar::audio::LocalVolumes,
     /// Capture nodes Stop muted, hidden until PipeWire's graph catches up.
     pub privacy_stopped: Vec<(u32, std::time::Instant)>,
-    pub backlight: Option<crate::shell::services::Backlight>,
-    pub net: crate::shell::nm::NetState,
-    pub net_requests: Option<std::sync::mpsc::Sender<crate::shell::nm::NetRequest>>,
-    /// The notification server's state and the Alerts model (shell/notify.rs).
-    pub notify: crate::shell::notify::NotifyLive,
+    pub backlight: Option<crate::familiar::services::Backlight>,
+    pub net: crate::services::nm::NetState,
+    pub net_requests: Option<std::sync::mpsc::Sender<crate::services::nm::NetRequest>>,
+    /// The notification server's state and the Alerts model (familiar/notify.rs).
+    pub notify: crate::familiar::notify::NotifyLive,
     pub cursor_hidden: bool,
     pub cursor: crate::cursor::CursorRuntime,
     pub frame_stats: crate::frame_stats::FrameStats,
@@ -406,8 +406,8 @@ impl SpatilState {
             cursor_shape_state,
             session_lock_state,
             session_lock: Default::default(),
-            night_light: crate::shell::night_light::NightLight::new(
-                crate::shell::services::live_services() && config.night_light.enabled,
+            night_light: crate::familiar::night_light::NightLight::new(
+                crate::familiar::services::live_services() && config.night_light.enabled,
                 config.night_light.temperature,
             ),
             output_manager_state,
@@ -440,7 +440,7 @@ impl SpatilState {
             level: Default::default(),
             hud_log: Default::default(),
             fixture: None,
-            demo: crate::shell::demo::Demo::design(),
+            demo: crate::familiar::sample::Demo::design(),
             card: CardRuntime::default(),
             tray: Tray::default(),
             module_slots: Vec::new(),
@@ -459,8 +459,8 @@ impl SpatilState {
             power: Default::default(),
             power_requests: None,
             calendar: Default::default(),
-            logind: crate::shell::session::Logind {
-                dry_run: crate::shell::logind::DryRunLog::new(crate::shell::session::dry_run_now()),
+            logind: crate::familiar::session::Logind {
+                dry_run: crate::services::logind::DryRunLog::new(crate::familiar::session::dry_run_now()),
                 ..Default::default()
             },
             audio_status: None,
@@ -469,7 +469,7 @@ impl SpatilState {
             direct_camera: Vec::new(),
             sound_local: Default::default(),
             privacy_stopped: Vec::new(),
-            backlight: crate::shell::services::Backlight::probe(),
+            backlight: crate::familiar::services::Backlight::probe(),
             net: Default::default(),
             net_requests: None,
             notify: Default::default(),
@@ -494,22 +494,22 @@ impl SpatilState {
         state.load_lid_actions(&config.session, true);
         state.init_keyboard();
         state.card.night_light = state.night_light.enabled;
-        if crate::shell::services::live_services() {
+        if crate::familiar::services::live_services() {
             let tray_requests = init_tray(&state.loop_handle);
             state.tray.attach(tray_requests);
             init_network(&state.loop_handle);
             state.power_requests = init_power(&state.loop_handle);
-            state.calendar = crate::shell::panels::calendar::init_calendar(&state.loop_handle);
-            crate::shell::session::init_logind(&mut state);
+            state.calendar = crate::familiar::panels::calendar::init_calendar(&state.loop_handle);
+            crate::familiar::session::init_logind(&mut state);
             state.bt_requests = init_bluetooth(&state.loop_handle);
-            state.sound_requests = crate::shell::audio::init_sound(&state.loop_handle);
-            state.net_requests = crate::shell::nm::init_nm(&state.loop_handle);
-            crate::shell::notify::init_notifications(&mut state);
+            state.sound_requests = crate::familiar::audio::init_sound(&state.loop_handle);
+            state.net_requests = crate::services::nm::init_nm(&state.loop_handle);
+            crate::familiar::notify::init_notifications(&mut state);
             let loop_handle = state.loop_handle.clone();
             if let Some(backlight) = state.backlight.as_mut() {
                 backlight.start(&loop_handle);
             }
-            let mpris = crate::shell::mpris::init_mpris(&state.loop_handle);
+            let mpris = crate::services::mpris::init_mpris(&state.loop_handle);
             state.attach_mpris(mpris);
         }
         state
@@ -697,7 +697,7 @@ impl SpatilState {
     pub fn run_autostart(&self) {
         let config_dir = SpatilConfig::config_dir();
         for entry in &self.config.autostart.exec {
-            let mut cmd = crate::shell::launch::shell_command(entry);
+            let mut cmd = crate::familiar::launch::shell_command(entry);
             if let Some(dir) = &config_dir {
                 cmd.current_dir(dir);
             }

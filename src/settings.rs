@@ -7,13 +7,13 @@ use smithay::utils::{Logical, Point};
 
 use crate::config::SpatilConfig;
 use crate::renderer::panel::PanelInstance;
-use crate::shell::canvas::{Align, Canvas};
-use crate::shell::css3d::{self, M4};
-use crate::shell::demo::{ACCENTS, IDLE_CHOICES, MODELS, VOICES};
-use crate::shell::menu::MenuRuntime;
-use crate::shell::panels::Switches;
-use crate::shell::tray::menu::{MenuNode, Toggle};
-use crate::shell::widgets::{self, HitList, hex, mix, over, with_canvas_alpha};
+use crate::hud::canvas::{Align, Canvas};
+use crate::hud::css3d::{self, M4};
+use crate::familiar::sample::{ACCENTS, IDLE_CHOICES, MODELS, VOICES};
+use crate::hud::menu::MenuRuntime;
+use crate::familiar::panels::Switches;
+use crate::services::tray::menu::{MenuNode, Toggle};
+use crate::hud::widgets::{self, HitList, hex, mix, over, with_canvas_alpha};
 
 pub const WIDTH: f32 = 960.0;
 pub const HEIGHT: f32 = 620.0;
@@ -76,7 +76,7 @@ pub struct Values {
     pub accent: usize,
     pub idle: usize,
     pub own_shell: bool,
-    pub agent: crate::shell::demo::SettingsValues,
+    pub agent: crate::familiar::sample::SettingsValues,
 }
 
 impl Values {
@@ -96,7 +96,7 @@ impl Values {
             accent: 0,
             idle: 1,
             own_shell: false,
-            agent: crate::shell::demo::Demo::design().settings,
+            agent: crate::familiar::sample::Demo::design().settings,
         }
     }
 

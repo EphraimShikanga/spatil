@@ -7,7 +7,7 @@ use winit::platform::scancode::PhysicalKeyExtScancode;
 use crate::config::{Action, Direction, KeyCombo, SpatilConfig};
 use crate::config::keybindings::Adjust;
 use crate::scene::systems;
-use crate::shell::level::LevelKind;
+use crate::familiar::level::LevelKind;
 use crate::state::SpatilState;
 use crate::state::lock_phase::{self, KeyRoute, LockedKey};
 
@@ -116,13 +116,13 @@ impl SpatilState {
             if reserved_only {
                 return data.reserved_key_route(mods, sym, !inhibited);
             }
-            if data.agent.phase() == crate::shell::agent::AgentPhase::Listening
+            if data.agent.phase() == crate::familiar::agent::AgentPhase::Listening
                 && sym.raw() == keysyms::KEY_Escape
             {
                 return FilterResult::Intercept(Handled::CancelListening);
             }
             // Starting to type while it listens switches to typing mode.
-            if data.agent.phase() == crate::shell::agent::AgentPhase::Listening
+            if data.agent.phase() == crate::familiar::agent::AgentPhase::Listening
                 && !mods.ctrl
                 && !mods.alt
                 && !mods.logo
@@ -181,7 +181,7 @@ impl SpatilState {
     pub(crate) fn run_action(&mut self, action: Action) {
         match action {
             Action::Exec(cmd) => {
-                if let Err(err) = crate::shell::launch::shell_command(&cmd).spawn() {
+                if let Err(err) = crate::familiar::launch::shell_command(&cmd).spawn() {
                     tracing::warn!("failed to exec {cmd:?}: {err}");
                 }
             }
@@ -278,7 +278,7 @@ impl SpatilState {
     }
 
     fn hud_input_keysym(&mut self, sym: Keysym) {
-        use crate::shell::widgets::InputKey;
+        use crate::hud::widgets::InputKey;
         let key = match sym.raw() {
             keysyms::KEY_BackSpace => Some(InputKey::Backspace),
             keysyms::KEY_Delete | keysyms::KEY_KP_Delete => Some(InputKey::Delete),
@@ -353,7 +353,7 @@ impl SpatilState {
             tracing::warn!("cannot run hook {spec:?}: no config dir");
             return;
         };
-        let spawn = crate::shell::launch::shell_command(spec)
+        let spawn = crate::familiar::launch::shell_command(spec)
             .current_dir(&hooks_dir)
             .spawn();
         if let Err(err) = spawn {

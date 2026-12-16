@@ -1,5 +1,5 @@
 use spatil::config::{self, SpatilConfig};
-use spatil::{backend, log_ring, shell, text};
+use spatil::{backend, familiar, fixture, hud, log_ring, services};
 
 fn main() {
     log_ring::init();
@@ -20,11 +20,11 @@ fn main() {
 
     config::bootstrap_config_dir();
     if std::env::args().any(|a| a == "--network-probe") {
-        shell::network::probe();
+        services::network::probe();
         return;
     }
     if std::env::args().any(|a| a == "--tray-probe") {
-        shell::tray::probe();
+        familiar::tray::probe();
         return;
     }
     if let Some(dir) = std::env::args().skip_while(|a| a != "--hud-snapshot").nth(1) {
@@ -32,16 +32,16 @@ fn main() {
         match fixture.as_deref() {
             Some("design") => {
                 let only = std::env::args().skip_while(|a| a != "--screen").nth(1);
-                shell::snapshot::run_design_fixture(std::path::Path::new(&dir), only.as_deref())
+                fixture::snapshot::run_design_fixture(std::path::Path::new(&dir), only.as_deref())
             }
             Some(other) => eprintln!("hud-snapshot: unknown fixture {other:?}; try `design`"),
-            None => shell::snapshot::run(std::path::Path::new(&dir)),
+            None => fixture::snapshot::run(std::path::Path::new(&dir)),
         }
         return;
     }
     if std::env::args().any(|a| a == "--font-probe") {
         let config = SpatilConfig::load();
-        text::probe(&config.shell.font, config.shell.font_size);
+        hud::text::probe(&config.shell.font, config.shell.font_size);
         return;
     }
 
@@ -57,7 +57,7 @@ fn main() {
     }
 
     let warm_started = std::time::Instant::now();
-    text::warm_fonts(move || {
+    hud::text::warm_fonts(move || {
         tracing::info!("fonts ready in {:?}", warm_started.elapsed());
     });
 

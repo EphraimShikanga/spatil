@@ -1,0 +1,14 @@
+pub mod backlight;
+pub mod bluez;
+pub mod calendar_model;
+pub mod logind;
+pub mod mpris;
+pub mod network;
+pub mod nm;
+pub mod notifications;
+pub mod notify_model;
+pub mod pipewire;
+pub mod power;
+pub mod power_profiles;
+pub mod running;
+pub mod tray;

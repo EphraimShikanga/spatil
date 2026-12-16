@@ -141,9 +141,9 @@ pub struct OrbFrame {
     pub warn: f32,
     /// Dial angle pointing from the orb toward the screen, where the alert pip sits.
     pub facing: f32,
-    pub agent: crate::shell::agent::AgentLook,
-    pub crown: crate::shell::crown::CrownLook,
-    pub level: crate::shell::level::LevelLook,
+    pub agent: crate::familiar::agent::AgentLook,
+    pub crown: crate::familiar::crown::CrownLook,
+    pub level: crate::familiar::level::LevelLook,
     /// Opacity of the card/banner surface; the banner fades in and out with it.
     pub surface_alpha: f32,
     /// The surface's `box-shadow`: alpha, y offset px, blur px.

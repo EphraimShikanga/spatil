@@ -14,7 +14,7 @@ use smithay::input::keyboard::{Keysym, ModifiersState, keysyms};
 use smithay::reexports::input::event::{DeviceEvent, EventTrait};
 use smithay::reexports::input::{Device, Event as LiEvent, Libinput, LibinputInterface};
 
-use crate::shell::logind::LogindRequest;
+use crate::services::logind::LogindRequest;
 use crate::state::SpatilState;
 
 pub const RELEASE_CHORD: &str = "Super+Alt+F6";
