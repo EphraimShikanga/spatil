@@ -231,6 +231,7 @@ pub struct SpatilState {
     /// libinput devices (DRM only), with what was applied to each.
     pub input_devices: Vec<crate::input::devices::KeptDevice>,
     pub device_settings: crate::input::devices::DeviceSettings,
+    pub lid_closed: bool,
     centred: CentredWindows,
     window_id_counter: u32,
 }
@@ -471,6 +472,7 @@ impl SpatilState {
             frame_stats: crate::frame_stats::FrameStats::new(env_flag("SPATIL_FRAME_STATS")),
             input_devices: Vec::new(),
             device_settings: Default::default(),
+            lid_closed: false,
             centred: CentredWindows::default(),
             window_id_counter: 1,
         };
@@ -480,6 +482,7 @@ impl SpatilState {
         state.load_gesture_config(&input.gestures, true);
         let config = state.config.clone();
         state.load_power_key(&config, true);
+        state.load_lid_actions(&config.session, true);
         state.card.night_light = state.night_light.enabled;
         if crate::shell::services::live_services() {
             let tray_requests = init_tray(&state.loop_handle);
@@ -795,6 +798,7 @@ impl SpatilState {
         self.load_device_settings(&config.input, false);
         self.load_gesture_config(&config.input.gestures, false);
         self.load_power_key(&config, false);
+        self.load_lid_actions(&config.session, false);
         self.request_output_mode(&config.output);
         self.reload_cursor_theme(&config.cursor);
 

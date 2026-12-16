@@ -207,6 +207,7 @@ impl SpatilState {
             })),
             "keep_awake": self.card.keep_awake,
             "power_key": if self.power_key_menu(&self.config) { "menu" } else { "logind" },
+            "lid_closed": self.lid_closed,
         })
     }
 

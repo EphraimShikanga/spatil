@@ -257,6 +257,7 @@ impl SpatilState {
             "spotlit": self.spotlit_windows().iter().map(|e| format!("{e:?}")).collect::<Vec<_>>(),
             "modal": self.modal_window().map(|(e, s)| format!("{e:?} {s:?}")),
             "ime_popup": self.ime_popup_rect(),
+            "lid_closed": self.lid_closed,
             "switch_candidate": self.switching.as_ref().and_then(|s| s.session.candidate())
                 .and_then(|e| self.world.get::<&WaylandSurface>(e).ok().map(|s| s.window_id)),
             "focused": self.focused_window()

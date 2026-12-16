@@ -9,6 +9,7 @@ mod pointer;
 pub mod raycast;
 pub mod resize;
 pub mod shortcuts_inhibit;
+mod switches;
 pub mod window_grab;
 
 use crate::state::SpatilState;

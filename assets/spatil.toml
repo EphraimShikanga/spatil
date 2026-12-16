@@ -303,6 +303,10 @@ power_key = "menu"          # menu: the power key opens Familiar's Session panel
                             #   Spatil holds logind's power-key inhibitor while it runs.
                             # logind: logind's HandlePowerKey applies (often power off).
                             # With familiar_enabled = false the key is always logind's.
+on_lid_close = ""           # an action run when the lid closes, as in [keybindings]:
+on_lid_open = ""            #   "lock", "exec <cmd>", "hook <script>". Empty does nothing.
+                            # logind still handles the lid itself (HandleLidSwitch), and
+                            # the IPC socket emits a "lid" event either way.
 
 # Night light warms every output: windows, HUD, cursor and the lock screen. The
 # colour is a blackbody at `temperature` Kelvin (6500 = neutral, 4000 = warm, 2700 =

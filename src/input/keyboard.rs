@@ -169,7 +169,7 @@ impl SpatilState {
         self.switch_keys_released(&mods);
     }
 
-    fn run_action(&mut self, action: Action) {
+    pub(crate) fn run_action(&mut self, action: Action) {
         match action {
             Action::Exec(cmd) => {
                 if let Err(err) = crate::shell::launch::shell_command(&cmd).spawn() {

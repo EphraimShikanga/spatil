@@ -1,6 +1,6 @@
 use smithay::backend::input::{
     Axis, AxisSource, Event, GestureBeginEvent, GestureEndEvent, GesturePinchUpdateEvent,
-    GestureSwipeUpdateEvent, InputEvent, KeyboardKeyEvent, PointerAxisEvent, PointerButtonEvent,
+    GestureSwipeUpdateEvent, InputEvent, Switch, SwitchState, SwitchToggleEvent, KeyboardKeyEvent, PointerAxisEvent, PointerButtonEvent,
     PointerMotionEvent,
 };
 use smithay::backend::libinput::LibinputInputBackend;
@@ -38,6 +38,15 @@ impl SpatilState {
             InputEvent::GesturePinchEnd { event } => self.gesture_end(GestureKind::Pinch, event.cancelled(), event.time_msec()),
             InputEvent::GestureHoldBegin { event } => self.gesture_begin(GestureKind::Hold, event.fingers(), event.time_msec()),
             InputEvent::GestureHoldEnd { event } => self.gesture_end(GestureKind::Hold, event.cancelled(), event.time_msec()),
+            InputEvent::SwitchToggle { event } => {
+                // The libinput event's inherent `switch()` returns the raw libinput enum.
+                let on = SwitchToggleEvent::<LibinputInputBackend>::state(&event) == SwitchState::On;
+                match SwitchToggleEvent::<LibinputInputBackend>::switch(&event) {
+                    Some(Switch::Lid) => self.dispatch_lid(on),
+                    Some(Switch::TabletMode) => self.dispatch_tablet_mode(on),
+                    _ => {}
+                }
+            }
             InputEvent::DeviceAdded { device } => self.device_added(device),
             InputEvent::DeviceRemoved { device } => self.device_removed(&device),
             _ => {}

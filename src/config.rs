@@ -430,11 +430,17 @@ pub struct Session {
     pub lock_before_sleep: bool,
     /// "menu": the power key opens the Session panel; "logind": logind's HandlePowerKey.
     pub power_key: String,
+    /// Action strings run when the lid closes / opens; empty does nothing.
+    pub on_lid_close: String,
+    pub on_lid_open: String,
 }
 
 impl Default for Session {
     fn default() -> Self {
-        Self { lock_command: "hyprlock".to_string(), lock_before_sleep: true, power_key: "menu".to_string() }
+        Self { lock_command: "hyprlock".to_string(), lock_before_sleep: true, power_key: "menu".to_string(),
+            on_lid_close: String::new(),
+            on_lid_open: String::new(),
+        }
     }
 }
 
@@ -452,6 +458,16 @@ impl Session {
             "logind" => (PowerKey::Logind, None),
             other => (PowerKey::Menu, Some(format!("[session] power_key = {other:?}: expected menu | logind; using menu"))),
         }
+    }
+
+    /// The action for a lid change: `Ok(None)` when empty, `Err` with a message when unparsable.
+    pub fn lid_action(key: &str, value: &str) -> Result<Option<Action>, String> {
+        if value.trim().is_empty() {
+            return Ok(None);
+        }
+        Action::parse(value)
+            .map(Some)
+            .ok_or_else(|| format!("[session] {key} = {value:?}: not an action; ignoring it"))
     }
 }
 
@@ -729,6 +745,19 @@ mod tests {
     }
 
     #[test]
+    fn lid_actions_are_action_strings() {
+        assert_eq!(Session::lid_action("on_lid_close", ""), Ok(None));
+        assert_eq!(Session::lid_action("on_lid_close", "  "), Ok(None));
+        assert_eq!(Session::lid_action("on_lid_close", "lock"), Ok(Some(Action::Lock)));
+        assert_eq!(
+            Session::lid_action("on_lid_open", "exec notify-send hi"),
+            Ok(Some(Action::Exec("notify-send hi".into())))
+        );
+        assert_eq!(Session::lid_action("on_lid_open", "hook dock.sh"), Ok(Some(Action::Hook("dock.sh".into()))));
+        assert!(Session::lid_action("on_lid_close", "suspend").unwrap_err().contains("on_lid_close"));
+    }
+
+    #[test]
     fn compiles_keybindings_skipping_bad_entries() {
         let cfg: SpatilConfig = toml::from_str(
             "[keybindings]\n\"Super+Return\" = \"exec alacritty\"\n\"Bogus+zzz\" = \"quit\"\n",
@@ -765,6 +794,8 @@ mod tests {
         assert_eq!(example.session.lock_command, defaults.session.lock_command);
         assert_eq!(example.session.lock_before_sleep, defaults.session.lock_before_sleep);
         assert_eq!(example.session.power_key, defaults.session.power_key);
+        assert_eq!(example.session.on_lid_close, defaults.session.on_lid_close);
+        assert_eq!(example.session.on_lid_open, defaults.session.on_lid_open);
         assert_eq!(example.night_light, defaults.night_light);
         let (example_devices, errors) = crate::input::devices::DeviceSettings::from_config(&example.input);
         assert!(errors.is_empty(), "{errors:?}");
