@@ -151,7 +151,7 @@ export const FOCUS: Record<string, string> = {
 };
 
 /** Features that aren't built yet but can be tried on the page: what their pane offers. */
-export const PREVIEW: Record<string, 'try' | 'hold' | 'map' | 'bend' | 'overview'> = {
+export const PREVIEW: Record<string, 'try' | 'hold' | 'map' | 'bend' | 'overview' | 'scrub' | 'places' | 'fps'> = {
   'depth-of-field': 'try',
   'x-ray-peek': 'hold',
   'tidy-desk': 'try',
@@ -159,6 +159,27 @@ export const PREVIEW: Record<string, 'try' | 'hold' | 'map' | 'bend' | 'overview
   minimap: 'map',
   'curved-walls': 'bend',
   constellations: 'try',
+  'world-undo': 'try',
+  timeline: 'scrub',
+  places: 'places',
+  'session-restore': 'try',
+  'render-on-demand': 'fps',
+  idle: 'try',
+  'bug-bundles': 'try',
+  'input-replay': 'try',
+  'scene-inspector': 'try',
+};
+
+/** What a preview's own button says before it is pressed, where "Try it" would say too little. */
+export const TRY_LABEL: Record<string, string> = {
+  'world-undo': 'Undo (Ctrl+Z)',
+  timeline: 'Rewind',
+  places: 'Save this place',
+  'session-restore': 'Forget my arrangement',
+  idle: 'Try it, then keep still',
+  'bug-bundles': 'Save a bundle (B)',
+  'input-replay': 'Replay my last 30 seconds',
+  'scene-inspector': 'Inspect a pane',
 };
 
 export const PASSES: { key: string; name: string; toggle?: boolean }[] = [

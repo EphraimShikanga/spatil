@@ -46,6 +46,20 @@ const posterAlt = (slug: string) => {
 
     <a class="wordmark" href="/">Spatil</a>
     <p class="counter" aria-hidden="true"><span data-count>00 / {String(last).padStart(2, '0')}</span><span data-count-title>{flat.title}</span></p>
+    <p class="fps" data-fps aria-hidden="true" hidden><b data-fps-n>0</b> frames a second</p>
+    <div class="idle-veil" data-idle-veil aria-hidden="true"></div>
+    <p class="pill" data-idle-pill hidden>Move to stay</p>
+    <p class="pill" data-replay-pill hidden>Replaying your last 30 seconds <i data-replay-bar></i> <kbd>Esc</kbd> stops it</p>
+    <p class="toast" data-toast role="status" aria-live="polite" hidden></p>
+    <aside class="inspector" data-inspector aria-label="Scene inspector" hidden>
+      <header><span>Scene inspector</span><button type="button" data-inspector-close>Done (Esc)</button></header>
+      <pre data-inspector-out>Click a pane.</pre>
+    </aside>
+    <div class="fake-cursor" data-fake-cursor aria-hidden="true" hidden>
+      <svg viewBox="0 0 24 24" width="24" height="24">
+        <path d="M5 3 L5 19 L9.5 14.8 L12.6 21 L15.2 19.8 L12.2 13.7 L18.2 13.4 Z" fill="#fff" stroke="#000" stroke-width="1.2" stroke-linejoin="round"></path>
+      </svg>
+    </div>
     <div class="corner-scene" role="group" aria-label="Scene">
       <button type="button" data-scene-set="strata" aria-pressed="true">Strata</button>
       <button type="button" data-scene-set="aether" aria-pressed="false">Aether</button>
@@ -276,6 +290,133 @@ const posterAlt = (slug: string) => {
     stroke: var(--accent);
     stroke-width: 1.5;
     stroke-dasharray: 5 4;
+  }
+  .fps {
+    position: fixed;
+    right: 40px;
+    top: 112px;
+    z-index: 4;
+    margin: 0;
+    font-family: var(--mono);
+    font-size: 12px;
+    color: var(--t2);
+  }
+  .fps b {
+    display: inline-block;
+    min-width: 2.5ch;
+    text-align: right;
+    color: var(--accent);
+    font-weight: 500;
+  }
+  .idle-veil {
+    position: fixed;
+    inset: 0;
+    z-index: 2;
+    background: #000;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 1.6s ease;
+  }
+  :global(html[data-idle]) .idle-veil {
+    opacity: 0.42;
+  }
+  .pill,
+  .toast {
+    position: fixed;
+    left: 50%;
+    bottom: 104px;
+    z-index: 60;
+    margin: 0;
+    padding: 9px 16px;
+    border-radius: 999px;
+    transform: translateX(-50%);
+    background: var(--s2);
+    box-shadow: 0 0 0 1px var(--s3), 0 12px 32px rgba(0, 0, 0, 0.45);
+    font-size: 13px;
+    color: var(--text);
+    white-space: nowrap;
+  }
+  .toast {
+    bottom: 156px;
+    pointer-events: none;
+  }
+  .pill i {
+    display: inline-block;
+    width: 80px;
+    height: 3px;
+    margin: 0 8px;
+    vertical-align: middle;
+    border-radius: 2px;
+    background: linear-gradient(90deg, var(--accent) var(--p, 0%), var(--s3) var(--p, 0%));
+  }
+  .pill kbd {
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--t2);
+  }
+  :global(html[data-replaying]) .track :global(.card-frame) {
+    visibility: hidden;
+  }
+  :global(html[data-replaying]) .world {
+    pointer-events: none !important;
+  }
+  :global(html[data-replaying]) .world :global(.pane) {
+    pointer-events: none !important;
+  }
+  .inspector {
+    position: fixed;
+    right: 24px;
+    top: 112px;
+    z-index: 60;
+    width: 340px;
+    max-height: calc(100vh - 140px);
+    overflow: auto;
+    border-radius: 12px;
+    background: var(--s2);
+    box-shadow: 0 0 0 1px var(--s3), 0 18px 40px rgba(0, 0, 0, 0.5);
+  }
+  .inspector header {
+    position: sticky;
+    top: 0;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 10px 14px;
+    background: var(--s2);
+    font-size: 13px;
+  }
+  .inspector button {
+    font-size: 12px;
+    color: var(--t2);
+  }
+  .inspector pre {
+    margin: 0;
+    padding: 0 14px 14px;
+    font-family: var(--mono);
+    font-size: 11.5px;
+    line-height: 1.5;
+    color: var(--t2);
+    white-space: pre-wrap;
+  }
+  :global(html[data-inspecting]) .world :global(.pane) {
+    cursor: help;
+  }
+  .fake-cursor[hidden] {
+    display: none;
+  }
+  .fake-cursor {
+    position: fixed;
+    left: 0;
+    top: 0;
+    z-index: 100000;
+    width: 24px;
+    height: 24px;
+    pointer-events: none;
+    transform-origin: 5px 3px;
+  }
+  :global(html[data-idle-cursor]),
+  :global(html[data-idle-cursor] *) {
+    cursor: none !important;
   }
   .snap-reveal {
     position: absolute;

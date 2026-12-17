@@ -4,6 +4,8 @@ import type { ChapterPlace } from './layout';
 import { Track, type Pose } from './track';
 import { wireTouches } from './touch';
 import { wirePreviews } from './previews';
+import { wireMemory } from './memory';
+import { wireIdle } from './idle';
 
 export interface Spatil {
   frame(now: number): boolean;
@@ -42,6 +44,19 @@ export interface Spatil {
   console(line: string): string;
   backend(): string;
   adapter(): string;
+  undo(): number;
+  arrangement(): string;
+  apply_arrangement(text: string): boolean;
+  timeline_span(): Float64Array;
+  show_time(t: number): void;
+  end_show(): void;
+  start_replay(): boolean;
+  stop_replay(): void;
+  replaying(): boolean;
+  replay_progress(): number;
+  inspect(i: number): string;
+  bundle(): string;
+  ambient_step(value: number, velocity: number, goal: number, dtMs: number): Float32Array;
   free(): void;
 }
 
@@ -53,6 +68,7 @@ export interface Module {
   pull_focus(current: number, target: number, dt: number): number;
   see_through(distance: number, farthest: number): boolean;
   in_lasso(outline: Float32Array, x: number, y: number): boolean;
+  idle_flight(ambient: number, px: number, py: number, cx: number, cy: number, radius: number, secondAngle: number): Float32Array;
 }
 
 interface WorldData {
@@ -91,6 +107,8 @@ export class Landing {
   readonly onChapter: ((n: number) => void)[] = [];
   /** Called after every drawn frame with the panes' exported floats and the frame's time. */
   readonly onFrame: ((panes: Float32Array, now: number) => void)[] = [];
+  /** Called when the world comes to rest and the page stops drawing. */
+  readonly onRest: (() => void)[] = [];
   private raf = 0;
   private presented = -1;
   private chapterShown = -1;
@@ -153,6 +171,8 @@ export class Landing {
     html.dataset.backend = s.backend().toLowerCase();
     wireTouches(this);
     wirePreviews(this);
+    wireMemory(this);
+    wireIdle(this);
     this.update(true);
   }
 
@@ -209,6 +229,11 @@ export class Landing {
     const s = this.spatil;
     if (s) {
       const pose = new Float32Array(t.pose());
+      // A replay flies the camera itself.
+      if (s.replaying()) {
+        this.schedule();
+        return;
+      }
       if (cut) s.camera_cut(pose);
       else s.camera_goal(pose);
       s.set_reveal(t.reveal());
@@ -263,6 +288,7 @@ export class Landing {
       for (const f of this.onFrame) f(a, now);
     }
     if (moving) this.schedule();
+    else for (const f of this.onRest) f();
   }
 
   /** Assigns every pane the matrix the wasm computed from the canvas's own camera. */

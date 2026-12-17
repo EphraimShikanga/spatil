@@ -23,8 +23,8 @@ const TOUCH: Record<string, string> = {
   get: 'Copy the two commands. Spatil opens in a window on your own desktop.',
 };
 // The previews this chapter offers, as buttons that drive them from the card (and from the keyboard).
-const previews = feats.filter((f) => PREVIEW[f.slug] && PREVIEW[f.slug] !== 'map');
-const HINT: Record<string, string> = { 'x-ray-peek': ' (hold X)', overview: ' (Esc)' };
+const previews = feats.filter((f) => PREVIEW[f.slug] && PREVIEW[f.slug] !== 'map' && PREVIEW[f.slug] !== 'fps');
+const HINT: Record<string, string> = { 'x-ray-peek': ' (hold X)', overview: ' (Esc)', 'world-undo': ' (Ctrl+Z)', 'bug-bundles': ' (B)' };
 const touch = TOUCH[ch.slug] ?? focus?.touch ?? feats.find((f) => f.touch)?.touch;
 ---
 
