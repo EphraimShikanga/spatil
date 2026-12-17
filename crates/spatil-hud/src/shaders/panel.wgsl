@@ -1,3 +1,6 @@
+// The branches around derivatives are on flat inputs, the same over a whole primitive.
+diagnostic(off, derivative_uniformity);
+
 struct PanelUniform {
     screen: vec4<f32>,
     fill: vec4<f32>,

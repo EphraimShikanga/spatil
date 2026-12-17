@@ -3028,6 +3028,7 @@ dependencies = [
  "serde",
  "serde_json",
  "spatil-config",
+ "spatil-familiar",
  "spatil-hud",
  "spatil-ipc",
  "wasm-bindgen",

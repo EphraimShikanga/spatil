@@ -203,6 +203,22 @@ pub enum MediaRequest {
     Volume(f64),
 }
 
+/// What an action on the sample data would have done, for a host that can show it.
+#[derive(Debug, Clone, PartialEq)]
+pub enum Sampled {
+    /// "lock the screen", after "On your desk, this would".
+    Would(String),
+    /// Fly to a window: its group in the Windows panel, and its place in it.
+    Window(usize, usize),
+    Group(usize),
+    Lone(usize),
+    SpreadOut,
+    /// A window standing on the Map, by its index.
+    MapWindow(usize),
+    MapView(usize),
+    SaveView,
+}
+
 /// What Familiar asks its host to do.
 #[derive(Debug, Clone, PartialEq)]
 pub enum Request {
@@ -233,6 +249,9 @@ pub enum Request {
     ToggleScene,
     SaveCorner(spatil_config::Corner),
     MenuEvent { bus: String, path: String, id: i32 },
+    /// The answer's Undo button.
+    AgentUndo,
+    Sampled(Sampled),
 }
 
 #[cfg(test)]

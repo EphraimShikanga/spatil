@@ -9,6 +9,7 @@ use spatil_hud::widgets::{self, hex, mix, over};
 use crate::card::Target;
 use crate::panels::{self, HeadEnd};
 use crate::Familiar;
+use crate::system::Sampled;
 
 const GAP: f32 = 12.0;
 const WELL: [f32; 2] = [348.0, 270.0];
@@ -257,8 +258,8 @@ impl Familiar {
         {
             let p = [point.x as f32, point.y as f32];
             let hit = self.card.map_quads.iter().rev().find(|(_, q)| in_quad(q, p)).map(|(i, _)| *i);
-            if let Some(w) = hit.and_then(|i| self.demo.map_windows.get(i)) {
-                crate::sample::log(&format!("fly to {}", w.group));
+            if let Some((i, w)) = hit.and_then(|i| Some((i, self.demo.map_windows.get(i)?))) {
+                self.sampled(&format!("fly to {}", w.group), Sampled::MapWindow(i));
             }
         }
     }
@@ -270,11 +271,11 @@ impl Familiar {
             Target::MapCentre => self.card.map_pose = MapPose::default(),
             Target::MapView(i) => {
                 if let Some(v) = self.demo.views.get(i) {
-                    crate::sample::log(&format!("fly to saved view {}", v.name));
+                    self.sampled(&format!("fly to saved view {}", v.name), Sampled::MapView(i));
                     self.demo.view = i;
                 }
             }
-            Target::MapSave => crate::sample::log("save this view"),
+            Target::MapSave => self.sampled("save this view", Sampled::SaveView),
             _ => {}
         }
     }

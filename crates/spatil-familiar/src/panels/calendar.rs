@@ -206,7 +206,7 @@ impl Familiar {
                 if let Some(ev) = self.calendar_events().get(i) {
                     match &ev.link {
                         Some(link) => self.ask(Request::OpenLink(link.clone())),
-                        None => crate::sample::log(&format!("join {}", ev.title)),
+                        None => self.would(&format!("join {}", ev.title), &format!("join {}", ev.title)),
                     }
                 }
             }

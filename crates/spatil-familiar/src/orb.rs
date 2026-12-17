@@ -298,6 +298,12 @@ impl Familiar {
         }
     }
 
+    /// Puts the orb at `pos` (its box's corner), from where it springs to rest.
+    pub fn place_orb(&mut self, pos: (f32, f32)) {
+        self.orb.pos = Some(pos);
+        self.orb.pos_velocity = (0.0, 0.0);
+    }
+
     fn clear_orb(&mut self) {
         self.frame = None;
         self.flight = None;

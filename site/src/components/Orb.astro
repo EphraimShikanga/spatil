@@ -101,7 +101,8 @@ const switches = [
     html.dataset.motion = stored('motion') ?? (matchMedia('(prefers-reduced-motion: reduce)').matches ? 'reduce' : 'full');
     html.dataset.sound = stored('sound') ?? 'on';
     html.dataset.scene = stored('scene') ?? 'strata';
-    const corner = stored('orb');
+    // In its own chapters the live control centre holds the orb's corner.
+    const corner = html.dataset.familiarLive ?? stored('orb');
     if (corner) html.dataset.orb = corner;
     else delete html.dataset.orb;
     const light = stored('theme') ?? (matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark');
@@ -316,6 +317,28 @@ const switches = [
   :global([data-familiar='off']) .orb,
   :global([data-hud='off']) .orb-root {
     display: none;
+  }
+  /* Familiar's own orb is on show: this one stands in the same place, unseen, for the keyboard. */
+  :global([data-familiar-live]) .orb {
+    left: var(--familiar-x);
+    top: var(--familiar-y);
+    right: auto;
+    bottom: auto;
+    width: var(--familiar-size);
+    height: var(--familiar-size);
+    margin: 0;
+    box-shadow: none;
+    pointer-events: none;
+    transition: none;
+  }
+  :global([data-familiar-live]) .orb > :global(*),
+  :global([data-lock-orb]) .orb {
+    visibility: hidden;
+  }
+  :global([data-kept-awake]) .orb {
+    box-shadow:
+      0 0 0 2px var(--accent),
+      0 10px 28px rgba(0, 0, 0, 0.55);
   }
   .orb:focus-visible {
     outline-offset: 4px;

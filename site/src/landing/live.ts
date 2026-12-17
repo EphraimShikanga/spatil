@@ -8,6 +8,10 @@ import { wireMemory } from './memory';
 import { wireIdle } from './idle';
 import { wireSound } from './sound';
 import { wireWorlds } from './worlds';
+import { wireFamiliar, type FamiliarHost, type FamiliarView } from './familiar';
+import { wireAsk } from './ask';
+import { wireSettings } from './settings';
+import { wireLaptop } from './laptop';
 
 export interface Spatil {
   frame(now: number): boolean;
@@ -26,6 +30,8 @@ export interface Spatil {
   drag(x: number, y: number, now: number): void;
   release(now: number): boolean;
   minimized(i: number): boolean;
+  send_home(i: number, atOnce: boolean): void;
+  stand(i: number, x: number, y: number, z: number): void;
   restore(i: number): void;
   present(i: number): void;
   dismiss(): void;
@@ -70,6 +76,9 @@ export interface Spatil {
 export interface Module {
   default: (opts: { module_or_path: string }) => Promise<unknown>;
   Spatil: { start(canvas: HTMLCanvasElement, backend: string, layout: string, w: number, h: number): Promise<Spatil> };
+  FamiliarView: { start(canvas: HTMLCanvasElement, backend: string): Promise<FamiliarView> };
+  load_fonts(files: Uint8Array[]): void;
+  accents(): string;
   night_light(kelvin: number): Float32Array;
   blur(gap: number): number;
   pull_focus(current: number, target: number, dt: number): number;
@@ -80,7 +89,7 @@ export interface Module {
 }
 
 interface WorldData {
-  panes: { chapter: number; hidden: boolean }[];
+  panes: { chapter: number; hidden: boolean; title: string; pos: [number, number, number] }[];
   chapters: ChapterPlace[];
 }
 
@@ -117,6 +126,10 @@ export class Landing {
   readonly onFrame: ((panes: Float32Array, now: number) => void)[] = [];
   /** Called when the world comes to rest and the page stops drawing. */
   readonly onRest: (() => void)[] = [];
+  /** What keeps the page from dimming when nobody is looking. */
+  readonly awake = new Set<string>();
+  familiar: FamiliarHost | null = null;
+  build: 'webgpu' | 'webgl' = 'webgl';
   private raf = 0;
   private presented = -1;
   private chapterShown = -1;
@@ -164,6 +177,7 @@ export class Landing {
         spatil.free();
         return;
       }
+      this.build = build;
       this.mod = mod;
       this.spatil = spatil;
     } catch (err) {
@@ -183,6 +197,10 @@ export class Landing {
     wireIdle(this);
     wireSound(this);
     wireWorlds(this);
+    wireFamiliar(this);
+    wireAsk(this);
+    wireSettings(this);
+    wireLaptop(this);
     this.update(true);
   }
 
@@ -263,7 +281,7 @@ export class Landing {
     this.root.toggleAttribute('data-past-shape', n >= 4);
     const url = n === 0 ? location.pathname + location.search : `#${c.slug}`;
     if (prev !== -1 && url !== location.hash && !(n === 0 && !location.hash)) history.replaceState(history.state, '', url);
-    this.spatil?.set_origin(n, c.x, 0, 0);
+    this.spatil?.set_origin(n, c.x, 0, c.z);
     if (prev === 3) this.spatil?.unframe();
     for (const f of this.onChapter) f(n);
   }

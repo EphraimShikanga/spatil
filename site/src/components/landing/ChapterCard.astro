@@ -16,7 +16,8 @@ const TOUCH: Record<string, string> = {
   focus: "Click a pane: it comes forward and the world dims. Esc puts it back. Open a pane's menu, then drag the pane.",
   find: 'The camera frames each pane in turn.',
   shape: 'Switch the scene: it crossfades in half a second, then the switch stays in the corner.',
-  familiar: 'The orb was here all along. Drag it to a corner, and warm the page with night light.',
+  familiar: 'The orb was here all along. Drag it to a corner, then click it: every panel works.',
+  ask: 'Hold the orb.',
   others: 'Switch the orb off, and a bar of your own takes the top of the screen.',
   glass: 'Turn each pass off and watch the scene lose it.',
   worlds: 'Tidewater, live: the sky follows your clock, and the panes reflect in the water.',
@@ -24,6 +25,7 @@ const TOUCH: Record<string, string> = {
 };
 // A line under the touch that says what is a preview.
 const CAPTION: Record<string, string> = {
+  ask: 'Preview: a scripted exchange, played by the real orb states and panels. No microphone is used.',
   hear: 'Preview: two loops through Web Audio panners. Drag the panes left, right and back. Nothing plays until you press Play.',
   worlds: 'Preview: a world pack running in your browser.',
 };
@@ -93,6 +95,19 @@ const touch = ch.slug === 'get' ? undefined : (TOUCH[ch.slug] ?? focus?.touch ??
             </p>
           )}
           {caption && <p class="caption">{caption}</p>}
+          {ch.slug === 'familiar' && (
+            <div class="passes">
+              <button type="button" class="act" data-act="open">
+                Open it
+              </button>
+              <button type="button" class="act" data-act="notify">
+                Send a notification
+              </button>
+              <button type="button" class="act" data-act="track" aria-pressed="false">
+                Play a track
+              </button>
+            </div>
+          )}
           {ch.slug === 'glass' && (
             <div class="passes" role="group" aria-label="Render passes">
               {PASSES.filter((p) => p.toggle).map((p) => (
@@ -189,6 +204,10 @@ const touch = ch.slug === 'get' ? undefined : (TOUCH[ch.slug] ?? focus?.touch ??
     margin: 0;
     font-size: 14.5px;
     color: var(--text);
+  }
+  .touch svg + span {
+    flex: 1;
+    min-width: 0;
   }
   .touch svg {
     flex: none;
@@ -337,6 +356,14 @@ const touch = ch.slug === 'get' ? undefined : (TOUCH[ch.slug] ?? focus?.touch ??
     background: var(--s3);
     color: var(--text);
     box-shadow: none;
+  }
+  .passes .act {
+    background: var(--s3);
+    color: var(--text);
+    box-shadow: none;
+  }
+  .passes .act[aria-pressed='true'] {
+    box-shadow: 0 0 0 1.5px var(--accent);
   }
   @media (max-width: 860px) {
     .card {

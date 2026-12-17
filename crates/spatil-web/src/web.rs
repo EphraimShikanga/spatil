@@ -1,5 +1,7 @@
 //! The page's side: the canvas and the GPU, the landing's controls, and the console.
 
+mod familiar;
+
 use cgmath::Vector3;
 use serde::Deserialize;
 use spatil_config::SpatilConfig;
@@ -44,6 +46,49 @@ fn pose(a: &[f32]) -> Option<Pose> {
     Some(Pose { eye: [x, y, z], pitch, yaw, shift, fovy })
 }
 
+struct Open {
+    surface: wgpu::Surface<'static>,
+    adapter: wgpu::Adapter,
+    device: wgpu::Device,
+    queue: wgpu::Queue,
+    size: (u32, u32),
+}
+
+/// A canvas's surface and its GPU; in WebGL each canvas has a GPU of its own.
+async fn open_canvas(canvas: HtmlCanvasElement, backend: &str) -> Result<Open, JsValue> {
+    let backends = match backend {
+        "webgl" => wgpu::Backends::GL,
+        "webgpu" => wgpu::Backends::BROWSER_WEBGPU,
+        _ => wgpu::Backends::BROWSER_WEBGPU | wgpu::Backends::GL,
+    };
+    let instance = wgpu::util::new_instance_with_webgpu_detection(wgpu::InstanceDescriptor {
+        backends,
+        ..wgpu::InstanceDescriptor::new_without_display_handle()
+    })
+    .await;
+    let size = (canvas.width().max(1), canvas.height().max(1));
+    let surface = instance.create_surface(wgpu::SurfaceTarget::Canvas(canvas)).map_err(err)?;
+    let adapter = instance
+        .request_adapter(&wgpu::RequestAdapterOptions {
+            power_preference: wgpu::PowerPreference::default(),
+            compatible_surface: Some(&surface),
+            force_fallback_adapter: false,
+            apply_limit_buckets: false,
+        })
+        .await
+        .map_err(err)?;
+    let limits = match adapter.get_info().backend {
+        wgpu::Backend::Gl => wgpu::Limits::downlevel_webgl2_defaults(),
+        _ => wgpu::Limits::default(),
+    }
+    .using_resolution(adapter.limits());
+    let (device, queue) = adapter
+        .request_device(&wgpu::DeviceDescriptor { label: None, required_limits: limits, ..Default::default() })
+        .await
+        .map_err(err)?;
+    Ok(Open { surface, adapter, device, queue, size })
+}
+
 #[wasm_bindgen]
 impl Spatil {
     /// `backend` is "webgpu", "webgl", or anything else for WebGPU where the browser has it.
@@ -53,37 +98,8 @@ impl Spatil {
         console_error_panic_hook::set_once();
         let layout: Layout = serde_json::from_str(&layout).map_err(err)?;
 
-        let backends = match backend.as_str() {
-            "webgl" => wgpu::Backends::GL,
-            "webgpu" => wgpu::Backends::BROWSER_WEBGPU,
-            _ => wgpu::Backends::BROWSER_WEBGPU | wgpu::Backends::GL,
-        };
-        let instance = wgpu::util::new_instance_with_webgpu_detection(wgpu::InstanceDescriptor {
-            backends,
-            ..wgpu::InstanceDescriptor::new_without_display_handle()
-        })
-        .await;
-        let (width, height) = (canvas.width().max(1), canvas.height().max(1));
-        let surface = instance.create_surface(wgpu::SurfaceTarget::Canvas(canvas)).map_err(err)?;
-        let adapter = instance
-            .request_adapter(&wgpu::RequestAdapterOptions {
-                power_preference: wgpu::PowerPreference::default(),
-                compatible_surface: Some(&surface),
-                force_fallback_adapter: false,
-                apply_limit_buckets: false,
-            })
-            .await
-            .map_err(err)?;
+        let Open { surface, adapter, device, queue, size: (width, height) } = open_canvas(canvas, &backend).await?;
         let info = adapter.get_info();
-        let limits = match info.backend {
-            wgpu::Backend::Gl => wgpu::Limits::downlevel_webgl2_defaults(),
-            _ => wgpu::Limits::default(),
-        }
-        .using_resolution(adapter.limits());
-        let (device, queue) = adapter
-            .request_device(&wgpu::DeviceDescriptor { label: None, required_limits: limits, ..Default::default() })
-            .await
-            .map_err(err)?;
 
         let caps = surface.get_capabilities(&adapter);
         let format = caps.formats.first().copied().ok_or_else(|| err("the canvas offers no format"))?;
@@ -218,6 +234,19 @@ impl Spatil {
             p.hidden = hidden;
             self.dirty = true;
         }
+    }
+
+    /// Sends a pane back where the page started it, on its spring or at once.
+    pub fn send_home(&mut self, i: usize, at_once: bool) {
+        self.scene.send_home(i, at_once);
+        self.dirty = true;
+    }
+
+    /// Brings a pane to `x, y, z` in the chapter's coordinates; not a move undo takes back.
+    pub fn stand(&mut self, i: usize, x: f32, y: f32, z: f32) {
+        let to = self.scene.origin + Vector3::new(x, y, z);
+        self.scene.pose_pane(i, to, 0.0);
+        self.dirty = true;
     }
 
     pub fn grab(&mut self, i: usize, x: f32, y: f32, now_ms: f64) {

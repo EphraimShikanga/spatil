@@ -144,6 +144,17 @@ impl Scene {
             .collect()
     }
 
+    /// Sends pane `i` back where the page started it, on its spring or at once.
+    pub fn send_home(&mut self, i: usize, at_once: bool) {
+        if let Some(start) = self.memory.start.get(i).copied() {
+            self.set_place(i, start);
+            let p = &mut self.panes[i];
+            if at_once {
+                p.pos.place(p.home);
+            }
+        }
+    }
+
     /// Sends every pane to its place in `arrangement`, and the rest to where they started.
     pub fn apply(&mut self, arrangement: &Arrangement) {
         for i in 0..self.panes.len() {

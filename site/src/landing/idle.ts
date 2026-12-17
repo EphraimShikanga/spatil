@@ -59,6 +59,9 @@ export function wireIdle(l: Landing): void {
     raf = requestAnimationFrame(fly);
   };
   const flight = (to: number) => {
+    // In its own chapters Familiar flies the cursor itself.
+    l.familiar?.setIdle(to === 1);
+    if (to === 1 && l.familiar?.shown) return;
     goal = to;
     if (!raf) raf = requestAnimationFrame(fly);
   };
@@ -91,6 +94,10 @@ export function wireIdle(l: Landing): void {
   for (const t of ['pointermove', 'pointerdown', 'keydown', 'wheel', 'touchstart', 'scroll']) addEventListener(t, input, { signal, passive: true, capture: true });
   const timer = window.setInterval(() => {
     if (document.hidden) return;
+    if (l.awake.size) {
+      last = performance.now();
+      return;
+    }
     const idle = performance.now() - last;
     if (state === 'awake' && idle >= DIM_AFTER_MS) dim();
     if (state === 'dim' && idle >= FLY_AFTER_MS && !reduced()) {

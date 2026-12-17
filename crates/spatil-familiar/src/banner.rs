@@ -297,8 +297,11 @@ impl Familiar {
             return true;
         }
         let hit = self.banner.buttons.iter().find(|(_, r)| inside(*r, point)).map(|(b, _)| *b);
-        if let Some(button) = hit {
-            self.agent.apply(button.event());
+        if let Some(button) = hit
+            && self.agent.apply(button.event())
+            && button == BannerButton::Undo
+        {
+            self.ask(crate::system::Request::AgentUndo);
         }
         true
     }
@@ -414,12 +417,15 @@ impl Familiar {
             }
             Kind::Answering => {
                 let (x, width) = pill_column(corner, rect, ANSWER_ORB_PAD);
-                let undo_w = spatil_hud::text::measure("Undo", &font, 12.0, MEDIUM) + 24.0;
-                let undo = [x + width - undo_w, rect[1] + (rect[3] - 32.0) * 0.5 + rise, undo_w, 32.0];
-                paint.button(&mut panels, &mut runs, undo, 10.0, "Undo", 12.0, MEDIUM, ink.button, ink.text);
-                buttons.push((BannerButton::Undo, undo));
-
-                let text_w = width - undo_w - 10.0;
+                // A request that did nothing has nothing to undo.
+                let mut text_w = width;
+                if !self.agent.script.steps.is_empty() {
+                    let undo_w = spatil_hud::text::measure("Undo", &font, 12.0, MEDIUM) + 24.0;
+                    let undo = [x + width - undo_w, rect[1] + (rect[3] - 32.0) * 0.5 + rise, undo_w, 32.0];
+                    paint.button(&mut panels, &mut runs, undo, 10.0, "Undo", 12.0, MEDIUM, ink.button, ink.text);
+                    buttons.push((BannerButton::Undo, undo));
+                    text_w -= undo_w + 10.0;
+                }
                 let lines = spatil_hud::text::wrap(&self.agent.answer, &font, 13.0, REGULAR, text_w, 2);
                 let line = 13.0 * 1.4;
                 let block = NORMAL * 11.0 + 3.0 + line * lines.len().max(1) as f32;

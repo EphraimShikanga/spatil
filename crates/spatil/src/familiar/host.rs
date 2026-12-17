@@ -352,6 +352,8 @@ impl SpatilState {
                 state.save();
             }
             Request::MenuEvent { bus, path, id } => self.send_menu_event(bus, path, id),
+            // Nothing to undo until the agent exists, and nothing behind the sample data.
+            Request::AgentUndo | Request::Sampled(_) => {}
         }
     }
 

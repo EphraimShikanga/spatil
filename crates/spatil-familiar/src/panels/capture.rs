@@ -204,14 +204,19 @@ impl Familiar {
             Target::CaptureClipboard => self.demo.capture.clipboard = !self.demo.capture.clipboard,
             Target::CapturePrimary => {
                 let cap = &self.demo.capture;
-                crate::sample::log(&format!(
+                let does = match cap.kind {
+                    CaptureKind::Screenshot => format!("take a screenshot of {}", cap.target.label().to_lowercase()),
+                    CaptureKind::Recording => format!("record {}", cap.target.label().to_lowercase()),
+                };
+                let line = format!(
                     "{} of {} (delay {}, cursor {}, clipboard {})",
                     cap.kind.primary().to_lowercase(),
                     cap.target.label().to_lowercase(),
                     DELAYS[cap.delay],
                     cap.cursor,
                     cap.clipboard
-                ));
+                );
+                self.would(&line, &does);
                 self.close_orb();
             }
             _ => {}

@@ -31,6 +31,24 @@ pub mod mock {
     pub const ANSWER_MS: f32 = 4500.0;
 }
 
+/// What the stand-in conversation says. With no steps, it answers without a plan.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Script {
+    pub said: String,
+    pub steps: Vec<String>,
+    pub answer: String,
+}
+
+impl Default for Script {
+    fn default() -> Self {
+        Self {
+            said: mock::SAID.to_string(),
+            steps: mock::STEPS.iter().map(|s| s.to_string()).collect(),
+            answer: mock::ANSWER.to_string(),
+        }
+    }
+}
+
 /// The `vu` keyframes: dash length along a voice mark, in design units, per keyframe offset.
 const VU_KEYS: [(f32, f32); 5] = [(0.0, 2.5), (0.3, 8.0), (0.55, 4.0), (0.8, 11.0), (1.0, 2.5)];
 /// `.vu0`..`.vu3`: each mark's class is `(i * 7) % 4`.
@@ -158,6 +176,7 @@ pub struct AgentRuntime {
     pub transcript: String,
     pub answer: String,
     pub plan: Vec<String>,
+    pub script: Script,
     /// Set over IPC: shows the sample privacy rows.
     pub privacy: bool,
     /// Some app uses the microphone or camera (PipeWire).
@@ -251,6 +270,14 @@ impl AgentRuntime {
 
     pub fn set_plan(&mut self, lines: &[String]) {
         self.plan = lines.iter().filter(|l| !l.is_empty()).cloned().collect();
+    }
+
+    /// Puts another conversation in the stand-in's mouth, from the start.
+    pub fn set_script(&mut self, script: Script) {
+        self.script = script;
+        self.transcript.clear();
+        self.answer.clear();
+        self.plan.clear();
     }
 
     fn live_level(&self) -> f32 {
@@ -356,17 +383,21 @@ impl AgentRuntime {
     /// by while working, then the answer, then the sweep home.
     fn stand_in(&mut self) {
         use AgentPhase::*;
-        let words: Vec<&str> = mock::SAID.split(' ').collect();
         match self.phase {
             Listening => {
+                let words: Vec<&str> = self.script.said.split(' ').collect();
                 let n = ((self.phase_ms / mock::WORD_MS) as usize).min(words.len());
                 self.transcript = words[..n].join(" ");
             }
             Thinking => {
-                self.transcript = mock::SAID.to_string();
+                self.transcript = self.script.said.clone();
                 if self.phase_ms >= mock::THINK_MS {
+                    if self.script.steps.is_empty() {
+                        self.answer = self.script.answer.clone();
+                        return self.set_phase(Answering);
+                    }
                     if self.plan.is_empty() {
-                        self.plan = mock::STEPS.iter().map(|s| s.to_string()).collect();
+                        self.plan = self.script.steps.clone();
                     }
                     self.set_phase(WaitingForYou);
                 }
@@ -376,7 +407,7 @@ impl AgentRuntime {
                 self.phase = Working { step, total };
                 if self.phase_ms >= mock::WORK_MS {
                     if self.answer.is_empty() {
-                        self.answer = mock::ANSWER.to_string();
+                        self.answer = self.script.answer.clone();
                     }
                     self.set_phase(Answering);
                 }

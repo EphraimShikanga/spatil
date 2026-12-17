@@ -14,7 +14,7 @@ const { pane: p, i } = Astro.props;
 const f = p.feature;
 const lit = ['feature', 'app'].includes(p.kind) && (p.status === 'works' || p.status === 'designed');
 const size = `width:${Math.round(p.w * 1000)}px;height:${Math.round(p.h * 1000)}px`;
-const interactive = ['console', 'terminal', 'links', 'dialog', 'pass'].includes(p.kind);
+const interactive = ['console', 'terminal', 'links', 'dialog', 'pass'].includes(p.kind) || p.key === 'settings-window';
 const pad = (n: number) => String(n).padStart(2, '0');
 const preview = p.kind === 'feature' && f ? PREVIEW[f.slug] : undefined;
 const loop = LOOPS.find((l) => l.key === p.key);
@@ -46,6 +46,16 @@ const TTY = [
   ['#F2F4F8', '$ █'],
 ];
 const TIDES = Array.from({ length: 24 }, (_, i) => 70 + Math.sin((i / 24) * Math.PI * 4 - 0.6) * 55);
+const CAST_LINES: Record<string, string[]> = {
+  'agent-kitty': ['~/spatil $ cargo test', 'running 645 tests', 'test result: ok', '~/spatil $ █'],
+  'agent-code': ['fn orb(p: vec2<f32>) -> vec4<f32> {', '    let d = length(p) - radius;', '    let face = smoothstep(1.0, 0.0, d);', '    return mix(body, rim, face);', '}'],
+};
+/** The settings pane's sliders: the key each writes, its range, and its default. */
+const SETTINGS = [
+  { label: 'Grid', key: 'scene_graph.strata.grid_spacing', min: 0.1, max: 0.6, step: 0.02, value: 0.2, digits: 2 },
+  { label: 'Fog', key: 'scene_graph.strata.fog_density', min: 0, max: 0.6, step: 0.01, value: 0.15, digits: 2 },
+  { label: 'Springs', key: 'animation.spring_stiffness', min: 60, max: 420, step: 10, value: 220, digits: 1 },
+];
 const STATES = ['Ambient', 'Spotlit', 'Presented', 'Fullscreen'];
 const LOG = [
   ['in', '{"command": "scene_state"}'],
@@ -129,6 +139,13 @@ const LOG = [
             Go back to it
           </button>
         )}
+        {f.slug === 'settings-app' && (
+          <button type="button" class="try" data-settings-open tabindex="-1">
+            Open it
+          </button>
+        )}
+        {f.slug === 'kept-awake' && <canvas class="video" data-video width="320" height="180" aria-hidden="true" />}
+        {f.slug === 'agent-actions' && <div class="cmds" data-agent-log />}
         {preview === 'fps' && <p class="hint">Watch the frame counter by the chapter number: still, it reads 0.</p>}
         {preview === 'hold' && (
           <button type="button" class="try" data-hold tabindex="-1">
@@ -225,7 +242,70 @@ const LOG = [
     )
   }
   {
-    p.kind === 'app' && !loop && !tide && p.key !== 'window-3' && (
+    p.key === 'settings-window' && (
+      <section class="settings" aria-label="Settings">
+        <div class="head">
+          <span>Settings</span>
+          <button type="button" data-settings-reset>
+            Reset
+          </button>
+          <button type="button" data-settings-close>
+            Close
+          </button>
+        </div>
+        <div class="set-rows">
+          <div class="set-row">
+            <span>Clock</span>
+            <div class="set-seg" role="group" aria-label="Clock">
+              <button type="button" data-clock="analog" aria-pressed="true">
+                Analog
+              </button>
+              <button type="button" data-clock="digital" aria-pressed="false">
+                Digital
+              </button>
+            </div>
+          </div>
+          <div class="set-row">
+            <span>Accent</span>
+            <div class="swatches" role="group" aria-label="Accent" data-swatches />
+          </div>
+          {SETTINGS.map((r) => (
+            <label class="set-row">
+              <span>{r.label}</span>
+              <input type="range" min={r.min} max={r.max} step={r.step} value={r.value} data-set={r.key} data-digits={r.digits} />
+            </label>
+          ))}
+        </div>
+        <p class="toml" data-toml aria-live="polite">
+          spatil.toml, as it ships
+        </p>
+      </section>
+    )
+  }
+  {
+    p.kind === 'app' && p.key?.startsWith('agent-') && (
+      <>
+        <div class="head">{p.title}</div>
+        {CAST_LINES[p.key] ? (
+          <div class="cast-mono">
+            {CAST_LINES[p.key].map((line) => (
+              <p>{line}</p>
+            ))}
+          </div>
+        ) : (
+          <div class="cast-web">
+            <i class="url">smithay.github.io</i>
+            <b>smithay 0.7</b>
+            <i style="width:88%" />
+            <i style="width:72%" />
+            <i style="width:80%" />
+          </div>
+        )}
+      </>
+    )
+  }
+  {
+    p.kind === 'app' && !loop && !tide && !p.key && (
       <>
         <div class="head">{p.title}</div>
         <div class="bars">
@@ -239,7 +319,18 @@ const LOG = [
   {p.kind === 'shot' && <Shot />}
   {p.kind === 'lead' && <Lead copy />}
   {
-    p.kind === 'dialog' && (
+    p.kind === 'dialog' && p.key === 'notice' && (
+      <div class="dialog notice" role="status">
+        <p>Design review</p>
+        <p class="soft">In 10 min</p>
+        <button type="button" data-notice-close>
+          Dismiss
+        </button>
+      </div>
+    )
+  }
+  {
+    p.kind === 'dialog' && p.key !== 'notice' && (
       <div class="dialog" role="dialog" aria-label="Window states">
         <p>Snap to the left half</p>
         <p class="soft">It follows the window on a spring.</p>
@@ -466,6 +557,159 @@ const LOG = [
   .try[aria-pressed='true'] {
     box-shadow: 0 0 0 1.5px var(--accent);
   }
+  .video {
+    position: absolute;
+    inset: 32px 0 auto;
+    width: 100%;
+    height: calc(100% - 32px);
+    object-fit: cover;
+    display: none;
+  }
+  .pane[data-playing] {
+    opacity: 1 !important;
+    background: var(--s2);
+  }
+  [data-playing] .video {
+    display: block;
+  }
+  [data-playing] .summary {
+    visibility: hidden;
+  }
+  .cmds:empty {
+    display: none;
+  }
+  .cmds {
+    position: absolute;
+    inset: 33px 0 0;
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-end;
+    padding: 6px 10px 9px;
+    overflow: hidden;
+    background: var(--deep);
+    font-family: var(--mono);
+    font-size: 8.5px;
+    line-height: 1.35;
+    color: var(--t2);
+  }
+  .cmds :global(p) {
+    margin: 2px 0 0;
+    word-break: break-all;
+  }
+  .cmds :global(p:last-child) {
+    color: var(--text);
+  }
+  .cast-mono {
+    padding: 9px 11px;
+    font-family: var(--mono);
+    font-size: 8.5px;
+    line-height: 1.6;
+    color: var(--t2);
+  }
+  .cast-mono p {
+    margin: 0;
+    white-space: pre;
+    overflow: hidden;
+  }
+  .cast-web {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding: 9px 11px;
+    font-size: 12px;
+  }
+  .cast-web b {
+    font-weight: 500;
+  }
+  .cast-web i {
+    display: block;
+    height: 4px;
+    border-radius: 2px;
+    background: var(--s3);
+  }
+  .cast-web .url {
+    height: auto;
+    padding: 3px 8px;
+    border-radius: 7px;
+    font-style: normal;
+    font-size: 9.5px;
+    color: var(--t2);
+  }
+  .settings {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    font-size: 12.5px;
+  }
+  .settings .head button {
+    padding: 0 6px;
+    font-size: 11.5px;
+    color: var(--t2);
+  }
+  .settings .head button:hover {
+    color: var(--text);
+  }
+  .set-rows {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-evenly;
+    padding: 4px 16px;
+  }
+  .set-row {
+    display: grid;
+    grid-template-columns: 72px minmax(0, 1fr);
+    align-items: center;
+    min-height: 30px;
+    color: var(--t2);
+  }
+  .set-row input {
+    width: 100%;
+    accent-color: var(--accent);
+  }
+  .set-seg {
+    justify-self: start;
+    display: inline-flex;
+    padding: 2px;
+    border-radius: 9px;
+    background: var(--deep);
+  }
+  .set-seg button {
+    height: 24px;
+    padding: 0 12px;
+    border-radius: 7px;
+    font-size: 12px;
+    color: var(--t2);
+  }
+  .set-seg button[aria-pressed='true'] {
+    background: var(--s3);
+    color: var(--text);
+  }
+  .swatches {
+    display: flex;
+    gap: 10px;
+  }
+  .swatches :global(button) {
+    width: 20px;
+    height: 20px;
+    border-radius: 50%;
+  }
+  .swatches :global(button[aria-pressed='true']) {
+    box-shadow:
+      0 0 0 2px var(--s2),
+      0 0 0 4px var(--text);
+  }
+  .toml {
+    margin: 0;
+    padding: 9px 16px 11px;
+    border-top: 1px solid rgba(255, 255, 255, 0.06);
+    font-family: var(--mono);
+    font-size: 10.5px;
+    color: var(--t2);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
   .map {
     position: absolute;
     left: 10px;
@@ -558,6 +802,9 @@ const LOG = [
   .dialog .soft {
     color: var(--t2);
     font-size: 11.5px;
+  }
+  .notice p:first-child {
+    font-weight: 500;
   }
   .dialog button {
     position: absolute;

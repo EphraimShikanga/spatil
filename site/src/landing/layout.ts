@@ -1,5 +1,6 @@
 // The landing's world, built from features.toml: where every pane stands, chapter by chapter.
 // Lengths are world units (1000 design px); positions come from a 1440 × 900 frame.
+import { CAST } from './cast';
 import { chapters, features, STATUS_ORDER, type Chapter, type Feature, type Status } from '../data/features';
 
 export type PaneKind = 'feature' | 'app' | 'shot' | 'lead' | 'dialog' | 'console' | 'terminal' | 'links' | 'pass' | 'label' | 'far';
@@ -131,6 +132,7 @@ const OPTIONS: Record<string, LayoutOptions> = {
   find: { w: 290, h: 190, focus: 'window-switching' },
   shape: { w: 290, h: 190, focus: 'aether' },
   familiar: { rx0: 640, rx1: 1010, w: 200, h: 136, rowStep: 260, bandGap: 300, maxFront: 2, focus: 'orb' },
+  ask: { rx0: 640, rx1: 1010, w: 210, h: 146, start: -200, skip: new Set(['agent']) },
   hear: { skip: new Set(['spatial-audio']) },
   others: { rx0: 690, rx1: 1400, w: 210, h: 144, focus: 'layer-shell' },
   glass: { rx0: 640, rx1: 1420, w: 200, h: 120, start: -2400, skip: new Set(['renderer']) },
@@ -169,6 +171,12 @@ export const PREVIEW: Record<string, 'try' | 'hold' | 'map' | 'bend' | 'overview
   'bug-bundles': 'try',
   'input-replay': 'try',
   'scene-inspector': 'try',
+  'notifications-in-place': 'try',
+  'capture-panel': 'try',
+  agent: 'try',
+  'clipboard-history': 'try',
+  'kept-awake': 'try',
+  'spatil-lock': 'try',
 };
 
 /** What a preview's own button says before it is pressed, where "Try it" would say too little. */
@@ -181,6 +189,10 @@ export const TRY_LABEL: Record<string, string> = {
   'bug-bundles': 'Save a bundle (B)',
   'input-replay': 'Replay my last 30 seconds',
   'scene-inspector': 'Inspect a pane',
+  'notifications-in-place': 'Notify from a pane',
+  'capture-panel': 'Open the panel',
+  'clipboard-history': 'Ask for a link',
+  'kept-awake': 'Play the video',
 };
 
 /** Chapter 7's two loops: a pane each, nearer on the left and further back on the right. */
@@ -273,6 +285,17 @@ function chapterPanes(ch: Chapter, [ox, oz]: [number, number]): WorldPane[] {
       });
     }
   }
+  if (ch.slug === 'familiar') {
+    const from = out.find((p) => p.feature?.slug === 'calendar');
+    if (from) {
+      const [x, , z] = from.pos;
+      out.push({ ...panel('dialog', 'Calendar', place(0, 0, 190, 84), { key: 'notice', hidden: true, shadow: false }), pos: [x - 0.02, from.h + 0.014, z + 0.03] });
+    }
+    out.push(panel('app', 'Settings', place(826, 40, 350, 306), { key: 'settings-window', hidden: true }));
+  }
+  if (ch.slug === 'ask') {
+    for (const w of CAST) out.push({ kind: 'app', chapter: ch.n, title: w.title, status: 'works', w: w.w, h: w.h, pos: [w.home[0] + ox, w.home[1], w.home[2] + oz], key: w.key, hidden: true });
+  }
   if (ch.slug === 'glass') {
     PASSES.forEach((pass, i) => {
       out.push(panel('pass', pass.name, place(700 + i * 52, -1100 + i * 125, 330, 200, 650 - i * 8), { yaw: -16, key: pass.key, shadow: false }));
@@ -348,7 +371,7 @@ export function buildWorld(): World {
     panes.push(...own);
     // A phone frames the chapter's panel when it has one, else its front row.
     const panel = own.filter((p) => ['console', 'terminal'].includes(p.kind));
-    const front = panel.length ? panel : own.filter((p) => p.front || p.kind !== 'feature');
+    const front = panel.length ? panel : own.filter((p) => !(p.hidden && p.key) && (p.front || p.kind !== 'feature'));
     const xs = front.length ? front.flatMap((p) => [p.pos[0] - p.w / 2, p.pos[0] + p.w / 2]) : [ox - 0.6, ox + 0.6];
     places.push({ n: ch.n, slug: ch.slug, title: ch.title, x: ox, z: oz, front: [Math.min(...xs), Math.max(...xs)] });
   }

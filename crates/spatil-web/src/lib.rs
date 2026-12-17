@@ -1,6 +1,7 @@
-//! Spatil's renderer in the browser: the landing's world, its camera and physics, and the console.
+//! Spatil in the browser: the landing's world, its camera and physics, the console, and Familiar.
 
 pub mod console;
+pub mod desk;
 pub mod render;
 pub mod scene;
 #[cfg(target_arch = "wasm32")]

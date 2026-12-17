@@ -176,13 +176,14 @@ impl Familiar {
             return self.session_activate_live(target);
         }
         match target {
-            Target::SessionLock => crate::sample::log("lock"),
-            Target::SessionSleep => crate::sample::log("sleep"),
+            Target::SessionLock => self.would("lock", "lock the screen"),
+            Target::SessionSleep => self.would("sleep", "sleep"),
             Target::SessionRow(action) => self.demo.confirm = Some(action),
             Target::SessionCancel => self.demo.confirm = None,
             Target::SessionConfirm => {
                 if let Some(action) = self.demo.session_confirm() {
-                    tracing::info!("demo: {}", action.label().to_lowercase());
+                    let does = action.label().to_lowercase();
+                    self.would(&does, &does);
                 }
             }
             _ => {}

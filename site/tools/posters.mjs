@@ -9,7 +9,7 @@ import { chrome, sleep } from './cdp.mjs';
 const site = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const dist = path.join(site, 'dist');
 const out = path.join(site, 'public', 'posters');
-const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.wasm': 'application/wasm', '.json': 'application/json', '.svg': 'image/svg+xml', '.webp': 'image/webp', '.woff2': 'font/woff2' };
+const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.wasm': 'application/wasm', '.json': 'application/json', '.svg': 'image/svg+xml', '.webp': 'image/webp', '.woff2': 'font/woff2', '.ttf': 'font/ttf' };
 
 const server = createServer((req, res) => {
   let file = path.join(dist, decodeURIComponent(new URL(req.url, 'http://x').pathname));
@@ -47,6 +47,8 @@ function frameChapter(n) {
   const boxes = [...document.querySelectorAll('[data-world] > .pane')]
     .filter((e) => e.dataset.chapter === String(n) && e.dataset.kind !== 'label' && !e.hidden && e.style.visibility !== 'hidden')
     .map((e) => e.getBoundingClientRect());
+  // The control centre's open card, where its chapters show it.
+  if (document.documentElement.dataset.familiarLive) boxes.push({ left: 1028, top: 367, right: 1408, bottom: 876 });
   const [vw, vh] = [innerWidth, innerHeight];
   if (!boxes.length) return { x: 0, y: 0, width: vw, height: vh };
   const l = Math.min(...boxes.map((b) => b.left));
@@ -65,7 +67,7 @@ mkdirSync(out, { recursive: true });
 const slugs = await c.js("[...document.querySelectorAll('section.stop')].map((s) => s.id)");
 for (let n = 1; n < slugs.length; n++) {
   await c.js(`scrollTo({ top: ${n + 1} * innerHeight, behavior: 'instant' })`);
-  await sleep(3200);
+  await sleep(['familiar', 'ask'].includes(slugs[n]) ? 6000 : 3200);
   const file = path.join(out, `${slugs[n]}.webp`);
   await c.capture(file, 'webp', 80, await c.js(`(${frameChapter})(${n})`));
   console.log(`${slugs[n]}.webp ${Math.round(statSync(file).size / 1024)} KiB`);

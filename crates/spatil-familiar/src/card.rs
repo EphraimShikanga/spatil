@@ -276,6 +276,10 @@ impl CardRuntime {
         true
     }
 
+    pub fn has_note(&self) -> bool {
+        self.note.is_some()
+    }
+
     pub fn reset(&mut self) {
         self.stack.truncate(1);
         self.shown = Panel::Overview;

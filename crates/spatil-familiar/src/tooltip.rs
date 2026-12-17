@@ -30,6 +30,11 @@ impl TooltipRuntime {
     pub fn visible(&self) -> bool {
         self.alpha > 0.01 && !self.text.is_empty()
     }
+
+    /// Hovering, and not shown yet.
+    pub fn waiting(&self) -> bool {
+        self.hovered.as_ref().is_some_and(|(id, _)| self.shown.as_ref() != Some(id))
+    }
 }
 
 /// Places the tooltip beside `anchor`, kept inside `zone`.

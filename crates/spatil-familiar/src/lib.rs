@@ -167,6 +167,28 @@ impl Familiar {
         self.requests.push(request);
     }
 
+    /// An action on the sample data: logged, and told to a host that can act it out.
+    pub(crate) fn sampled(&mut self, line: &str, act: system::Sampled) {
+        sample::log(line);
+        self.ask(Request::Sampled(act));
+    }
+
+    pub(crate) fn would(&mut self, line: &str, does: &str) {
+        self.sampled(line, system::Sampled::Would(does.to_string()));
+    }
+
+    /// Something on show is on a timer, so frames that look still are about to change.
+    pub fn waiting(&self) -> bool {
+        self.agent.phase() != agent::AgentPhase::Idle
+            || self.card.ask.flow != panels::agent::Flow::None
+            || self.banner.arrival.is_some()
+            || self.level_showing()
+            || self.card.has_note()
+            || self.orb_dragging()
+            || self.crown_flashing()
+            || self.tooltip.waiting()
+    }
+
     /// Draws everything but the overlay into the HUD's base layer; `warn` lights the amber arc.
     pub fn draw(&mut self, hud: &mut HudRenderer, warn: bool) {
         let open = self.frame.as_ref().map_or(0.0, |frame| frame.open);

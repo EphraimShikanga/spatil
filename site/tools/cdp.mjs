@@ -8,11 +8,12 @@ export const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 const VK = { Escape: 27, '/': 191, '?': 191, ArrowLeft: 37, ArrowRight: 39, Enter: 13 };
 
-/** Starts Chrome at `width`×`height`; `webgl` gives it SwiftShader, so WebGL2 works with no GPU. */
-export async function chrome({ width = 1440, height = 900, webgl = false } = {}) {
+/** Starts Chrome at `width`×`height`; `webgl` and `webgpu` give it SwiftShader, so each works with no GPU. */
+export async function chrome({ width = 1440, height = 900, webgl = false, webgpu = false } = {}) {
   const profile = mkdtempSync(path.join(tmpdir(), 'site-chrome-'));
   const port = 9800 + Math.floor(Math.random() * 400);
-  const flags = webgl ? ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] : [];
+  const flags = webgl || webgpu ? ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] : [];
+  if (webgpu) flags.push('--enable-unsafe-webgpu', '--use-webgpu-adapter=swiftshader');
   const proc = spawn('google-chrome-stable', [
     '--headless=new', `--user-data-dir=${profile}`, `--remote-debugging-port=${port}`, '--no-first-run',
     `--window-size=${width},${height}`, '--hide-scrollbars', ...flags, 'about:blank',

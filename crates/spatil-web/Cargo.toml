@@ -12,6 +12,7 @@ crate-type = ["cdylib", "rlib"]
 
 [dependencies]
 spatil-config.workspace = true
+spatil-familiar.workspace = true
 spatil-hud.workspace = true
 spatil-ipc.workspace = true
 bytemuck.workspace = true
@@ -19,6 +20,9 @@ cgmath.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 wgpu.workspace = true
+
+[dev-dependencies]
+wgpu = { workspace = true, features = ["noop"] }
 
 [features]
 default = ["webgl"]

@@ -10,6 +10,7 @@ use crate::card::Target;
 use crate::sample::{DemoWindow, WindowGroup};
 use crate::panels::{self, HeadEnd};
 use crate::Familiar;
+use crate::system::Sampled;
 
 const GAP: f32 = 12.0;
 /// Further groups are drawn at 62% (`opacity: 0.62`), composited over the card in sRGB.
@@ -163,20 +164,20 @@ impl Familiar {
 
     pub fn windows_activate(&mut self, target: Target) {
         match target {
-            Target::HeadAction => crate::sample::log("spread out"),
+            Target::HeadAction => self.sampled("spread out", Sampled::SpreadOut),
             Target::BringHere(g) => {
                 if let Some(group) = self.demo.groups.get(g) {
-                    crate::sample::log(&format!("bring {} here", group.name));
+                    self.sampled(&format!("bring {} here", group.name), Sampled::Group(g));
                 }
             }
             Target::WindowThumb(g, i) => {
                 if let Some(w) = self.demo.groups.get(g).and_then(|g| g.windows.get(i)) {
-                    crate::sample::log(&format!("fly to {} ({})", w.app, w.title));
+                    self.sampled(&format!("fly to {} ({})", w.app, w.title), Sampled::Window(g, i));
                 }
             }
             Target::LoneWindow(i) => {
                 if let Some(w) = self.demo.lone.get(i) {
-                    crate::sample::log(&format!("fly to {} ({})", w.app, w.title));
+                    self.sampled(&format!("fly to {} ({})", w.app, w.title), Sampled::Lone(i));
                 }
             }
             _ => {}

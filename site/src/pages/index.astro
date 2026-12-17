@@ -44,6 +44,15 @@ const posterAlt = (slug: string) => {
       <div class="dimmer" data-dimmer hidden></div>
     </div>
 
+    <canvas class="familiar-canvas" data-familiar-canvas aria-hidden="true" hidden></canvas>
+    <p class="kept" data-kept aria-hidden="true" hidden>Kept awake by the video pane</p>
+    <div class="lock" data-lock role="dialog" aria-label="A picture of a lock screen" hidden>
+      <div class="lock-face" data-lock-face aria-hidden="true"></div>
+      <b data-lock-time></b>
+      <span data-lock-date></span>
+      <div class="lock-dots" data-lock-dots aria-hidden="true"></div>
+      <p>An animation only: there is nothing to type. Click to end it.</p>
+    </div>
     <a class="wordmark" href="/">Spatil</a>
     <p class="counter" aria-hidden="true"><span data-count>00 / {String(last).padStart(2, '0')}</span><span data-count-title>{flat.title}</span></p>
     <p class="fps" data-fps aria-hidden="true" hidden><b data-fps-n>0</b> frames a second</p>
@@ -414,6 +423,132 @@ const posterAlt = (slug: string) => {
     font-family: var(--mono);
     font-size: 12px;
     color: var(--t2);
+  }
+  .fps[data-large] {
+    top: 64px;
+    font-size: 14px;
+  }
+  .landing:has(.fps[data-large]) .corner-scene {
+    opacity: 0 !important;
+    pointer-events: none !important;
+  }
+  .fps[data-large] b {
+    display: block;
+    font-size: 44px;
+    line-height: 1.1;
+  }
+  .familiar-canvas {
+    position: fixed;
+    inset: 0;
+    z-index: 40;
+    width: 100vw;
+    height: 100vh;
+    pointer-events: none;
+    touch-action: none;
+  }
+  .familiar-canvas[hidden],
+  .kept[hidden],
+  .lock[hidden] {
+    display: none;
+  }
+  .kept {
+    position: fixed;
+    z-index: 49;
+    height: 26px;
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0 10px;
+    display: flex;
+    align-items: center;
+    border-radius: 8px;
+    background: #22272f;
+    box-shadow: 0 8px 20px rgba(0, 0, 0, 0.5);
+    font-size: 12px;
+    color: var(--text);
+    white-space: nowrap;
+    pointer-events: none;
+  }
+  .lock {
+    position: fixed;
+    inset: 0;
+    z-index: 90;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    color: var(--text);
+    cursor: default;
+  }
+  .lock::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    background: rgba(6, 7, 9, 0.72);
+    animation: lock-in 500ms ease both;
+  }
+  .lock[data-leaving]::before {
+    opacity: 0;
+    animation: none;
+    transition: opacity 500ms ease;
+  }
+  .lock > :not(.lock-face) {
+    animation: lock-in 420ms 380ms ease both;
+  }
+  .lock[data-leaving] > :not(.lock-face) {
+    visibility: hidden;
+  }
+  @keyframes lock-in {
+    from {
+      opacity: 0;
+    }
+  }
+  .lock-face {
+    width: min(240px, 36vh);
+    aspect-ratio: 1;
+    border-radius: 50%;
+    box-shadow: 0 30px 80px rgba(0, 0, 0, 0.6);
+  }
+  .lock b {
+    margin-top: 26px;
+    font-size: 54px;
+    font-weight: 300;
+    line-height: 1;
+    font-variant-numeric: tabular-nums;
+  }
+  .lock > span {
+    margin-top: 10px;
+    font-size: 15px;
+    color: var(--t2);
+  }
+  .lock-dots {
+    margin-top: 26px;
+    width: 168px;
+    height: 34px;
+    border-radius: 17px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 9px;
+    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.1);
+  }
+  .lock-dots :global(i) {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--text);
+    animation: lock-in 160ms ease both;
+  }
+  .lock p {
+    margin: 22px 0 0;
+    font-size: 12.5px;
+    color: var(--t2);
+  }
+  :global(html[data-locked]) .world :global(.pane > *) {
+    visibility: hidden !important;
+  }
+  :global(html[data-locked]) .track :global(.card-frame) {
+    visibility: hidden;
   }
   .fps b {
     display: inline-block;

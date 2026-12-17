@@ -213,6 +213,10 @@ impl Familiar {
         }
     }
 
+    pub fn crown_flashing(&self) -> bool {
+        flash_active(self.crown.flash_until, self.now_ms)
+    }
+
     pub fn crown_scroll(&mut self, point: Point, steps: f32) -> bool {
         if !self.crown_contains(point) {
             return false;
