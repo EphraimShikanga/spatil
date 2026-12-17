@@ -6,7 +6,7 @@ use spatil_config::{Corner, SessionState};
 use spatil_hud::motion::{Eased, spring_step};
 
 use crate::cursor::FlightCursor;
-use crate::renderer::orb::{FACE, OrbFrame, SECOND_HAND};
+use crate::renderer::orb::{FACE, OrbFrame, flight_pose};
 use crate::state::SpatilState;
 
 impl OrbRuntime {
@@ -17,18 +17,9 @@ impl OrbRuntime {
 }
 
 const TAU: f32 = std::f32::consts::TAU;
-const HANDOFF: f32 = 0.72;
 const TAP_SLOP: f64 = 6.0;
 const SETTLED: f32 = 0.5;
 
-fn ease(t: f32) -> f32 {
-    let t = t.clamp(0.0, 1.0);
-    t * t * (3.0 - 2.0 * t)
-}
-
-fn ramp(v: f32, lo: f32, hi: f32) -> f32 {
-    ((v - lo) / (hi - lo)).clamp(0.0, 1.0)
-}
 
 const HOLD_MS: f32 = 300.0;
 
@@ -131,52 +122,6 @@ fn corner_rect(
         Corner::BottomRight => (right, bottom),
     };
     Some(Rectangle::new(loc.into(), (size, size).into()))
-}
-
-#[derive(Debug, Clone, Copy, PartialEq)]
-pub struct Flight {
-    pub cursor_pos: (f32, f32),
-    pub arrow_alpha: f32,
-    pub arrow_angle: f32,
-    pub arrow_shrink: f32,
-    pub hand: f32,
-    pub hide_real_cursor: bool,
-}
-
-fn flight_pose(
-    ambient: f32,
-    pointer: (f32, f32),
-    orb_centre: (f32, f32),
-    orb_radius: f32,
-    second_angle: f32,
-) -> Flight {
-    let a = ambient.clamp(0.0, 1.0);
-    let travel = ease(ramp(a, 0.0, HANDOFF));
-    let hand = ease(ramp(a, HANDOFF, 1.0));
-
-    let reach = SECOND_HAND * orb_radius;
-    let tip = (
-        orb_centre.0 + second_angle.sin() * reach,
-        orb_centre.1 - second_angle.cos() * reach,
-    );
-
-    let shortest = if second_angle > std::f32::consts::PI {
-        second_angle - TAU
-    } else {
-        second_angle
-    };
-
-    Flight {
-        cursor_pos: (
-            pointer.0 + (tip.0 - pointer.0) * travel,
-            pointer.1 + (tip.1 - pointer.1) * travel,
-        ),
-        arrow_alpha: 1.0 - hand,
-        arrow_angle: shortest * travel,
-        arrow_shrink: 1.0 - 0.45 * hand,
-        hand,
-        hide_real_cursor: a > 0.001,
-    }
 }
 
 /// The face's own square inside the orb's box: where the card morphs from.
