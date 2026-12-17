@@ -1,5 +1,6 @@
 use super::*;
-use cgmath::{Matrix, Matrix4, SquareMatrix, Vector4};
+use cgmath::{InnerSpace, Matrix, Matrix4, SquareMatrix, Vector4};
+use spatil_hud::world::memory;
 
 const W: f32 = 1440.0;
 const H: f32 = 900.0;
@@ -211,7 +212,7 @@ fn reduced_motion_arrives_at_once() {
     s.camera_goal(Pose { eye: [4.0, 0.484, 1.5], ..chapter_pose() });
     s.set_aether(true);
     s.present(0);
-    assert!(s.tick(16.0) == false || s.tick(16.0) == false);
+    assert!(!s.tick(16.0) || !s.tick(16.0));
     assert_eq!(s.pose().eye[0], 4.0);
     assert_eq!(s.aether(), 1.0);
 }
@@ -266,8 +267,8 @@ fn walls_bend_around_the_eye_and_flatten_back_to_where_they_stood() {
     s.bend(&[0, 1], 1.0);
     settle(&mut s);
     let eye = s.pose().eye;
-    for i in 0..2 {
-        let p = s.panes[i].pos.value();
+    for pane in &s.panes {
+        let p = pane.pos.value();
         let r = ((p.x - eye[0]).powi(2) + (p.z - eye[2]).powi(2)).sqrt();
         assert!((r - 1.5).abs() < 1e-3, "on the circle through its old distance ahead: {r}");
     }
@@ -287,4 +288,116 @@ fn the_tidy_desk_sends_a_pane_back_by_its_shared_depth_and_brings_it_home() {
     s.tidy(0, false);
     settle(&mut s);
     assert!(s.panes[0].pos.value().z.abs() < 1e-3);
+}
+
+fn throw_right(s: &mut Scene, i: usize, t0: f64) {
+    let [x0, y0] = css_point(s, i, 115.0, 80.0);
+    s.grab(i, x0, y0, t0);
+    for k in 1..=4 {
+        s.drag(x0 + 40.0 * k as f32, y0, t0 + 16.0 * k as f64);
+    }
+    s.release(t0 + 400.0);
+    settle(s);
+}
+
+#[test]
+fn undo_puts_a_moved_pane_back_and_a_click_is_not_a_move() {
+    let mut s = scene(vec![spec(0.0, 0.0, Status::Works), spec(0.6, 0.0, Status::Works)]);
+    let [x, y] = css_point(&s, 1, 115.0, 80.0);
+    s.grab(1, x, y, 0.0);
+    s.release(20.0);
+    assert!(!s.can_undo(), "a click moves nothing");
+    throw_right(&mut s, 0, 100.0);
+    assert!(s.panes[0].home.x > 0.05);
+    assert_eq!(s.undo(), Some(0));
+    settle(&mut s);
+    assert!(s.panes[0].home.x.abs() < 1e-4 && s.panes[0].pos.value().x.abs() < 1e-3);
+    assert_eq!(s.undo(), None);
+}
+
+#[test]
+fn undo_takes_back_a_minimize_and_a_restore_in_turn() {
+    let mut s = scene(vec![spec(0.0, 0.0, Status::Works)]);
+    s.minimize(0);
+    s.restore(0);
+    assert_eq!(s.undo(), Some(0));
+    assert!(s.panes[0].minimized, "undoing the restore minimizes it again");
+    assert_eq!(s.undo(), Some(0));
+    assert!(!s.panes[0].minimized);
+    settle(&mut s);
+    assert!(s.panes[0].pos.value().z.abs() < 1e-3);
+}
+
+#[test]
+fn an_arrangement_lists_what_moved_and_applies_back_through_text() {
+    let mut s = scene(vec![spec(0.0, 0.0, Status::Works), spec(0.6, 0.0, Status::Works)]);
+    assert!(s.arrangement().is_empty());
+    s.move_pane(1, Vector3::new(1.0, 0.2, -0.5));
+    s.minimize(0);
+    let text = memory::encode(&s.arrangement());
+    assert_eq!(s.arrangement().len(), 2);
+    s.apply(&Vec::new());
+    settle(&mut s);
+    assert!(s.arrangement().is_empty(), "an empty arrangement is where the page laid them out");
+    s.apply(&memory::decode(&text).unwrap());
+    settle(&mut s);
+    assert!(s.panes[0].minimized);
+    assert!((s.panes[1].home - Vector3::new(1.0, 0.2, -0.5)).magnitude() < 1e-3);
+}
+
+#[test]
+fn the_timeline_keeps_each_rest_and_showing_the_past_returns_to_now() {
+    let mut s = scene(vec![spec(0.0, 0.0, Status::Works)]);
+    assert!(s.rested(0.0));
+    assert!(!s.rested(10.0), "the same rest twice is kept once");
+    s.move_pane(0, Vector3::new(0.5, 0.0, 0.0));
+    settle(&mut s);
+    assert!(s.rested(1000.0));
+    s.show_time(500.0);
+    settle(&mut s);
+    assert!(s.panes[0].home.x.abs() < 1e-4, "at 500 ms the pane had not moved yet");
+    assert!(!s.rested(1500.0), "the past is not a new rest");
+    s.end_show();
+    settle(&mut s);
+    assert!((s.panes[0].home.x - 0.5).abs() < 1e-4);
+    assert_eq!(s.timeline_len(), 2);
+}
+
+#[test]
+fn a_replay_starts_from_before_the_moves_plays_them_and_ends_where_it_began() {
+    let mut s = scene(vec![spec(0.0, 0.0, Status::Works), spec(0.6, 0.0, Status::Works)]);
+    s.rested(0.0);
+    throw_right(&mut s, 0, 1000.0);
+    s.rested(2000.0);
+    let thrown = s.panes[0].home;
+    let undo = s.memory_counts().0;
+    assert!(s.start_replay(5000.0));
+    settle(&mut s);
+    assert!(s.panes[0].home.x.abs() < 1e-4, "the replay starts from before the throw");
+    let mut now = 5000.0;
+    let mut peak: f32 = 0.0;
+    while s.replay_step(now) {
+        s.tick(16.0);
+        peak = peak.max(s.panes[0].pos.value().x);
+        now += 16.0;
+        assert!(now < 20_000.0, "the replay never ended");
+    }
+    assert!(peak > 0.05, "the throw played back");
+    settle(&mut s);
+    assert!((s.panes[0].home - thrown).magnitude() < 1e-3, "it ends where the world stood");
+    assert_eq!(s.memory_counts().0, undo, "a replay adds nothing to undo");
+    assert!(!s.start_replay(60_000.0), "nothing happened in the last 30 seconds");
+}
+
+#[test]
+fn the_inspector_and_bundle_describe_every_pane() {
+    let mut s = scene(vec![spec(0.0, 0.0, Status::Works), spec(0.6, 0.0, Status::Planned)]);
+    s.move_pane(1, Vector3::new(1.0, 0.0, 0.0));
+    let one = s.inspect(1);
+    assert_eq!(one["status"], "planned");
+    assert_eq!(one["moved"], true);
+    assert_eq!(s.inspect(9), serde_json::Value::Null);
+    let b = s.bundle();
+    assert_eq!(b["panes"].as_array().unwrap().len(), 2);
+    assert_eq!(b["memory"]["moved"], 1);
 }

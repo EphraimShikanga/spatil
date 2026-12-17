@@ -9,7 +9,7 @@ use web_sys::HtmlCanvasElement;
 use crate::console::{self, Reply};
 use crate::render::Renderer;
 use crate::scene::{PaneSpec, Pose, SITE_SCALE, Scene};
-use spatil_hud::world::{arrange, focus};
+use spatil_hud::world::{arrange, focus, memory};
 
 #[derive(Deserialize)]
 struct Layout {
@@ -32,6 +32,11 @@ pub struct Spatil {
 
 fn err(e: impl std::fmt::Display) -> JsValue {
     JsValue::from_str(&e.to_string())
+}
+
+/// The page's clock, ms: the one pointer events are stamped with.
+fn clock() -> f64 {
+    web_sys::window().and_then(|w| w.performance()).map_or(0.0, |p| p.now())
 }
 
 fn pose(a: &[f32]) -> Option<Pose> {
@@ -116,7 +121,11 @@ impl Spatil {
     /// Advances to `now_ms` and draws the canvas; false once nothing moves and nothing changed.
     pub fn frame(&mut self, now_ms: f64) -> bool {
         let dt = self.last_ms.map_or(1000.0 / 60.0, |last| (now_ms - last) as f32);
-        let moving = self.scene.tick(dt);
+        let replaying = self.scene.replay_step(now_ms);
+        let moving = self.scene.tick(dt) || replaying;
+        if !moving {
+            self.scene.rested(now_ms);
+        }
         self.last_ms = moving.then_some(now_ms);
         let texture = match self.surface.get_current_texture() {
             wgpu::CurrentSurfaceTexture::Success(t) | wgpu::CurrentSurfaceTexture::Suboptimal(t) => t,
@@ -152,6 +161,7 @@ impl Spatil {
 
     /// `[x, y, z, pitch, yaw, shift, fovy]`: the camera travels there on the spring.
     pub fn camera_goal(&mut self, pose_: &[f32]) {
+        self.scene.at(clock());
         if let Some(p) = pose(pose_) {
             self.scene.camera_goal(p);
             self.dirty = true;
@@ -159,6 +169,7 @@ impl Spatil {
     }
 
     pub fn camera_cut(&mut self, pose_: &[f32]) {
+        self.scene.at(clock());
         if let Some(p) = pose(pose_) {
             self.scene.camera_cut(p);
             self.dirty = true;
@@ -228,16 +239,19 @@ impl Spatil {
     }
 
     pub fn restore(&mut self, i: usize) {
+        self.scene.at(clock());
         self.scene.restore(i);
         self.dirty = true;
     }
 
     pub fn present(&mut self, i: usize) {
+        self.scene.at(clock());
         self.scene.present(i);
         self.dirty = true;
     }
 
     pub fn dismiss(&mut self) {
+        self.scene.at(clock());
         self.scene.dismiss();
         self.dirty = true;
     }
@@ -273,11 +287,13 @@ impl Spatil {
     }
 
     pub fn frame_pane(&mut self, i: usize) {
+        self.scene.at(clock());
         self.scene.frame(i);
         self.dirty = true;
     }
 
     pub fn unframe(&mut self) {
+        self.scene.at(clock());
         self.scene.unframe();
         self.dirty = true;
     }
@@ -325,12 +341,92 @@ impl Spatil {
 
     /// One console line; the reply as JSON: `{"ok":true}`, the event, or `{"error":"…"}`.
     pub fn console(&mut self, line: &str) -> String {
+        self.scene.at(clock());
         self.dirty = true;
         match console::run(&mut self.scene, line) {
             Reply::Done => r#"{"ok":true}"#.to_string(),
             Reply::Event(json) => json,
             Reply::Error(message) => serde_json::json!({ "error": message }).to_string(),
         }
+    }
+
+    /// Puts the last moved pane back: the pane, or -1 if there was nothing to undo.
+    pub fn undo(&mut self) -> i32 {
+        self.dirty = true;
+        self.scene.undo().map_or(-1, |i| i as i32)
+    }
+
+    /// The panes that stand somewhere other than where the page laid them out, as text.
+    pub fn arrangement(&self) -> String {
+        memory::encode(&self.scene.arrangement())
+    }
+
+    /// Sends the panes to the places `text` holds; false, and nothing moves, if it isn't one.
+    pub fn apply_arrangement(&mut self, text: &str) -> bool {
+        let Some(arrangement) = memory::decode(text) else { return false };
+        if arrangement.iter().any(|(id, _)| *id as usize >= self.scene.panes.len()) {
+            return false;
+        }
+        self.scene.apply(&arrangement);
+        self.dirty = true;
+        true
+    }
+
+    /// The timeline's first and last times, ms; empty before the world first rests.
+    pub fn timeline_span(&self) -> Vec<f64> {
+        self.scene.timeline_span().map_or(Vec::new(), |(a, b)| vec![a, b])
+    }
+
+    pub fn show_time(&mut self, t: f64) {
+        self.scene.show_time(t);
+        self.dirty = true;
+    }
+
+    pub fn end_show(&mut self) {
+        self.scene.end_show();
+        self.dirty = true;
+    }
+
+    /// Plays back the last 30 seconds; false if nothing happened in them.
+    pub fn start_replay(&mut self) -> bool {
+        self.dirty = true;
+        self.scene.start_replay(clock())
+    }
+
+    pub fn stop_replay(&mut self) {
+        self.scene.stop_replay();
+        self.dirty = true;
+    }
+
+    pub fn replaying(&self) -> bool {
+        self.scene.replaying()
+    }
+
+    pub fn replay_progress(&self) -> f32 {
+        self.scene.replay_progress()
+    }
+
+    /// Pane `i` as the inspector shows it, JSON.
+    pub fn inspect(&self, i: usize) -> String {
+        self.scene.inspect(i).to_string()
+    }
+
+    /// A bug bundle's report, JSON, keyed as the compositor keys its own.
+    pub fn bundle(&self) -> String {
+        serde_json::json!({
+            "scene": self.scene.bundle(),
+            "build": { "version": env!("CARGO_PKG_VERSION") },
+            "backend": self.backend,
+            "adapter": self.adapter,
+        })
+        .to_string()
+    }
+
+    /// One step of the idle spring: `[value, velocity]` after `dt_ms` toward `goal`.
+    pub fn ambient_step(&self, value: f32, velocity: f32, goal: f32, dt_ms: f32) -> Vec<f32> {
+        let (k, c) = (self.scene.look.stiffness, self.scene.look.damping);
+        let (v, vel) = spatil_hud::motion::spring_step(value, velocity, goal, k, c, dt_ms.clamp(0.0, 50.0) / 1000.0);
+        vec![v, vel]
     }
 
     pub fn backend(&self) -> String {
@@ -342,7 +438,6 @@ impl Spatil {
     }
 }
 
-/// Night light's linear-light multiplier for `kelvin`, as the compositor applies it.
 /// Depth of field's blur, px, for a pane `gap` page units from the focus.
 #[wasm_bindgen]
 pub fn blur(gap: f32) -> f32 {
@@ -367,6 +462,15 @@ pub fn in_lasso(outline: &[f32], x: f32, y: f32) -> bool {
     arrange::in_lasso([x, y], &outline)
 }
 
+/// The idle cursor's flight onto the orb, as the compositor flies it: `[x, y, arrow alpha,
+/// arrow angle, arrow shrink, hand, hide the real cursor]`.
+#[wasm_bindgen]
+pub fn idle_flight(ambient: f32, px: f32, py: f32, cx: f32, cy: f32, radius: f32, second_angle: f32) -> Vec<f32> {
+    let f = spatil_hud::orb::flight_pose(ambient, (px, py), (cx, cy), radius, second_angle);
+    vec![f.cursor_pos.0, f.cursor_pos.1, f.arrow_alpha, f.arrow_angle, f.arrow_shrink, f.hand, f.hide_real_cursor as u8 as f32]
+}
+
+/// Night light's linear-light multiplier for `kelvin`, as the compositor applies it.
 #[wasm_bindgen]
 pub fn night_light(kelvin: f32) -> Vec<f32> {
     spatil_hud::night_light::multiplier(kelvin).to_vec()

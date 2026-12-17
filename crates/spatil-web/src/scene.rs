@@ -5,10 +5,15 @@ use serde::Deserialize;
 use spatil_config::{SceneMode, SpatilConfig};
 use spatil_hud::motion::{EASE_IN_OUT, Tween, spring_step};
 use spatil_hud::world::arrange;
+use spatil_hud::world::memory::Place;
 use spatil_hud::world::pipeline::OPENGL_TO_WGPU_MATRIX;
 
 /// Site units per compositor unit: the site's panes are about a third of a window's size, so a
 /// length read from a config is scaled by this.
+mod history;
+pub use history::{Event, REPLAY_MS};
+use history::Memory;
+
 pub const SITE_SCALE: f32 = 0.36;
 /// Floats per pane in [`Scene::export`]: a CSS `matrix3d`, opacity, view depth, visible.
 pub const STRIDE: usize = 20;
@@ -361,14 +366,18 @@ pub struct Scene {
     pub overview: bool,
     /// While walls are bent: what they bend from.
     bend_base: Option<BendBase>,
+    pub memory: Memory,
 }
 
 impl Scene {
     pub fn new(config: &SpatilConfig, specs: &[PaneSpec], pose: Pose) -> Self {
         let look = Look::from_config(config);
         let aether = if config.scene_graph.scene_mode() == SceneMode::Aether { 1.0 } else { 0.0 };
+        let panes: Vec<Pane> = specs.iter().enumerate().map(|(i, s)| Pane::new(s, i)).collect();
+        let start = panes.iter().map(|p| Place { home: p.home.into(), yaw: p.yaw, minimized: false }).collect();
         Self {
-            panes: specs.iter().enumerate().map(|(i, s)| Pane::new(s, i)).collect(),
+            panes,
+            memory: Memory::new(start),
             camera: pose.to_array().map(Spring::new),
             rest: pose,
             reveal: Spring::new(0.0),
@@ -408,6 +417,9 @@ impl Scene {
     }
 
     pub fn camera_goal(&mut self, pose: Pose) {
+        if pose != self.rest {
+            self.log(Event::Camera(pose));
+        }
         self.rest = pose;
         self.aim(pose);
     }
@@ -494,6 +506,8 @@ impl Scene {
         p.yaw = 0.0;
         p.home = centre + Vector3::new(p.pivot[0] * w, p.pivot[1] * h, 0.0);
         p.pos.place(p.home);
+        let place = Place { home: p.home.into(), yaw: p.yaw + p.turn.goal, minimized: p.minimized };
+        self.memory.set_start(i, place);
     }
 
     fn ray(&self, sx: f32, sy: f32) -> Option<(Vector3<f32>, Vector3<f32>)> {
@@ -526,6 +540,8 @@ impl Scene {
         p.glide = None;
         p.soft = false;
         p.lift.goal = HELD_LIFT;
+        self.memory.now = now_ms;
+        self.log(Event::Grab(i));
     }
 
     pub fn drag(&mut self, sx: f32, sy: f32, now_ms: f64) {
@@ -541,6 +557,9 @@ impl Scene {
         if held.samples.len() > 8 {
             held.samples.remove(0);
         }
+        let at = p.pos.value();
+        self.memory.now = now_ms;
+        self.log(Event::Hold(i, at.into()));
     }
 
     /// Lets go of the held pane: it glides, or a flick down minimizes it. True if it minimized.
@@ -549,13 +568,20 @@ impl Scene {
         let p = &mut self.panes[i];
         let held = p.held.take().unwrap();
         let velocity = release_velocity(&held.samples, now_ms);
-        if velocity.y < -FLICK_SPEED && -velocity.y > velocity.x.abs() * 1.5 {
+        let moved = held.samples.len() >= 2;
+        let minimized = velocity.y < -FLICK_SPEED && -velocity.y > velocity.x.abs() * 1.5;
+        self.memory.now = now_ms;
+        self.log(Event::Release { pane: i, velocity: velocity.into(), moved, minimized });
+        if minimized {
             self.minimize(i);
             return true;
         }
+        if moved && let Some(before) = self.place(i) {
+            self.remember(i, before);
+        }
         let p = &mut self.panes[i];
         p.lift.goal = 0.0;
-        if held.samples.len() < 2 {
+        if !moved {
             return false;
         }
         if velocity.magnitude() < GLIDE_STOP {
@@ -570,6 +596,9 @@ impl Scene {
 
     pub fn minimize(&mut self, i: usize) {
         let depth = self.look.minimize_depth;
+        if let Some(before) = self.place(i).filter(|p| !p.minimized) {
+            self.remember(i, before);
+        }
         let Some(p) = self.panes.get_mut(i) else { return };
         p.minimized = true;
         p.glide = None;
@@ -581,6 +610,10 @@ impl Scene {
 
     pub fn restore(&mut self, i: usize) {
         let depth = self.look.minimize_depth;
+        if let Some(before) = self.place(i).filter(|p| p.minimized) {
+            self.remember(i, before);
+            self.log(Event::Restore(i));
+        }
         let Some(p) = self.panes.get_mut(i) else { return };
         if p.minimized {
             p.minimized = false;
@@ -594,6 +627,7 @@ impl Scene {
         if i >= self.panes.len() {
             return;
         }
+        self.log(Event::Present(i));
         if self.presented != Some(i) {
             self.presented = Some(i);
             self.present = Tween::new(0.0, self.ms(self.look.present_ms), EASE_IN_OUT);
@@ -604,6 +638,9 @@ impl Scene {
     }
 
     pub fn dismiss(&mut self) {
+        if self.presented.is_some() {
+            self.log(Event::Dismiss);
+        }
         self.present.set(0.0);
         self.dim.set(0.0);
     }
@@ -681,6 +718,9 @@ impl Scene {
 
     /// Flies the camera to face pane `i`, lifted from its row, as Alt+Tab frames a window.
     pub fn frame(&mut self, i: usize) {
+        if i < self.panes.len() {
+            self.log(Event::Frame(i));
+        }
         let Some(p) = self.panes.get(i) else { return };
         let mut pose = self.rest;
         let half = (pose.fovy.to_radians() / 2.0).tan();
@@ -697,6 +737,7 @@ impl Scene {
     }
 
     pub fn unframe(&mut self) {
+        self.log(Event::Unframe);
         for q in &mut self.panes {
             if q.held.is_none() {
                 q.lift.goal = 0.0;
@@ -887,8 +928,13 @@ impl Scene {
 
     pub fn move_pane(&mut self, i: usize, local: Vector3<f32>) {
         let origin = self.origin;
-        let Some(p) = self.panes.get_mut(i) else { return };
+        let Some(before) = self.place(i) else { return };
+        self.remember(i, before);
+        let p = &mut self.panes[i];
         p.home = origin + Vector3::new(local.x, local.y.max(0.0), local.z);
+        let home = p.home.into();
+        self.log(Event::Move(i, home));
+        let p = &mut self.panes[i];
         p.minimized = false;
         p.glide = None;
         p.pos.set_goal(p.home);
