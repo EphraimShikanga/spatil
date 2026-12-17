@@ -121,6 +121,8 @@ impl Spatil {
     /// Advances to `now_ms` and draws the canvas; false once nothing moves and nothing changed.
     pub fn frame(&mut self, now_ms: f64) -> bool {
         let dt = self.last_ms.map_or(1000.0 / 60.0, |last| (now_ms - last) as f32);
+        let now = js_sys::Date::new_0();
+        self.scene.clock_hour = now.get_hours() as f32 + now.get_minutes() as f32 / 60.0;
         let replaying = self.scene.replay_step(now_ms);
         let moving = self.scene.tick(dt) || replaying;
         if !moving {
@@ -350,6 +352,28 @@ impl Spatil {
         }
     }
 
+    /// Fades Tidewater in behind the panes, or back out to the grid.
+    pub fn set_tidewater(&mut self, on: bool) {
+        self.scene.set_tidewater(on);
+        self.dirty = true;
+    }
+
+    pub fn world_mix(&self) -> f32 {
+        self.scene.world_mix()
+    }
+
+    /// Where a presented pane centres, as fractions of the viewport's width and height.
+    pub fn set_present_at(&mut self, x: f32, y: f32) {
+        self.scene.present_at = [x.clamp(0.0, 1.0), y.clamp(0.0, 1.0)];
+        self.dirty = true;
+    }
+
+    /// Per pane in `panes`: its reflection's CSS matrix and 1 if it can be drawn, 17 floats each.
+    pub fn mirrors(&self, panes: &[u32]) -> Vec<f32> {
+        let panes: Vec<usize> = panes.iter().map(|&i| i as usize).collect();
+        self.scene.mirrors(&panes)
+    }
+
     /// Per pane in `panes`: its gain, pan and low-pass cutoff (Hz), heard from the camera.
     pub fn voices(&self, panes: &[u32]) -> Vec<f32> {
         panes
@@ -468,6 +492,15 @@ pub fn see_through(distance: f32, farthest: f32) -> bool {
 pub fn in_lasso(outline: &[f32], x: f32, y: f32) -> bool {
     let outline: Vec<[f32; 2]> = outline.as_chunks::<2>().0.to_vec();
     arrange::in_lasso([x, y], &outline)
+}
+
+/// The JSON a console line sends: itself if it is JSON, else its `spatil msg` words parsed.
+#[wasm_bindgen]
+pub fn command_json(line: &str) -> String {
+    match console::command(line) {
+        Ok(cmd) => serde_json::to_string(&cmd).unwrap_or_default(),
+        Err(message) => serde_json::json!({ "error": message }).to_string(),
+    }
 }
 
 /// The idle cursor's flight onto the orb, as the compositor flies it: `[x, y, arrow alpha,

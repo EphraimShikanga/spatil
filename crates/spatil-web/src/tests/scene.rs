@@ -413,3 +413,54 @@ fn a_pane_sounds_from_where_it_stands() {
     settle(&mut s);
     assert!(s.voice(0).unwrap().pan > 0.2, "drag it right and its sound goes right");
 }
+
+#[test]
+fn tidewater_fades_in_over_the_grid_and_out_again() {
+    let mut s = scene(vec![spec(0.0, 0.0, Status::Works)]);
+    assert!(s.tidewater_frame().is_none());
+    s.set_tidewater(true);
+    s.tick(100.0);
+    let mid = s.world_mix();
+    assert!(mid > 0.0 && mid < 1.0);
+    for _ in 0..30 {
+        s.tick(50.0);
+    }
+    assert_eq!(s.tidewater_frame().unwrap().opacity, 1.0, "a finished fade lands exactly, so the grid is no longer drawn");
+    s.set_tidewater(false);
+    settle(&mut s);
+    assert!(s.tidewater_frame().is_none());
+}
+
+#[test]
+fn the_water_keeps_moving_and_the_sky_keeps_the_hour() {
+    let mut s = scene(vec![spec(0.0, 0.0, Status::Works)]);
+    s.set_tidewater(true);
+    for _ in 0..30 {
+        s.tick(50.0);
+    }
+    let t = s.tidewater_frame().unwrap().time;
+    assert!(s.tick(16.0), "the water keeps the page drawing");
+    assert!(s.tidewater_frame().unwrap().time > t);
+    s.clock_hour = 0.0;
+    let night = s.tidewater_frame().unwrap().sky;
+    s.clock_hour = 12.0;
+    assert!(s.tidewater_frame().unwrap().sky.zenith[2] > night.zenith[2] * 3.0, "noon is brighter than midnight");
+}
+
+#[test]
+fn a_reflection_hangs_below_the_water_line_upside_down() {
+    let s = scene(vec![spec(0.0, 0.0, Status::Works)]);
+    let pane = css_point(&s, 0, 115.0, 20.0);
+    let m = s.mirrors(&[0]);
+    assert_eq!(m.len(), 17);
+    let mm: &[f32; 16] = m[..16].try_into().unwrap();
+    let mm: Matrix4<f32> = *<&Matrix4<f32>>::from(mm);
+    let at = |v: f32| {
+        let p = mm * Vector4::new(115.0, v, 0.0, 1.0);
+        [p.x / p.w, p.y / p.w]
+    };
+    let (top, bottom) = (at(20.0), at(140.0));
+    assert!(top[1] > pane[1] && top[1] > bottom[1], "the pane's top is the reflection's lowest point");
+    assert!((top[0] - pane[0]).abs() < 1.0, "straight below it");
+    assert_eq!(m[16], 1.0);
+}

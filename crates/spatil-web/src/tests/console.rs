@@ -62,3 +62,14 @@ fn look_at_and_reset_view_move_the_camera() {
     while s.tick(16.0) {}
     assert!((s.pose().eye[0] - 56.0).abs() < 1e-3);
 }
+
+#[test]
+fn spatil_msg_lines_are_the_same_commands_as_json() {
+    let mut s = scene();
+    assert_eq!(run(&mut s, "spatil msg move 2 0.3 0.1 -0.9"), Reply::Done);
+    while s.tick(1000.0 / 60.0) {}
+    assert!((s.local(1) - Vector3::new(0.3, 0.1, -0.9)).magnitude() < 1e-5);
+    assert_eq!(run(&mut s, "action set_scene aether"), Reply::Done);
+    assert!(s.is_aether());
+    assert!(matches!(run(&mut s, "say 'hello"), Reply::Error(_)), "an unclosed quote is an error");
+}

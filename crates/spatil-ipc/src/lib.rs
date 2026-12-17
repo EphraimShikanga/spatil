@@ -2,6 +2,7 @@
 
 #[cfg(unix)]
 mod client;
+pub mod msg;
 mod protocol;
 
 #[cfg(unix)]

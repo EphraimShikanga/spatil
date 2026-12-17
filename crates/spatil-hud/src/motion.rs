@@ -58,7 +58,9 @@ impl Tween {
     }
 
     pub fn value(&self) -> f32 {
-        self.from + (self.to - self.from) * cubic_bezier(self.curve, self.progress())
+        // The curve is solved numerically, so a finished tween returns its target exactly.
+        let t = self.progress();
+        if t >= 1.0 { self.to } else { self.from + (self.to - self.from) * cubic_bezier(self.curve, t) }
     }
 }
 

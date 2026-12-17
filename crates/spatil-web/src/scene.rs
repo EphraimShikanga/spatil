@@ -6,6 +6,8 @@ use spatil_config::{SceneMode, SpatilConfig};
 use spatil_hud::motion::{EASE_IN_OUT, Tween, spring_step};
 use spatil_hud::world::arrange;
 use spatil_hud::world::memory::Place;
+use spatil_hud::world::sky;
+use spatil_hud::world::tidewater::TidewaterFrame;
 use spatil_hud::world::sound::{self, Voice};
 use spatil_hud::world::pipeline::OPENGL_TO_WGPU_MATRIX;
 
@@ -31,6 +33,11 @@ const FLICK_SPEED: f32 = 1.1;
 const SETTLE: f32 = 1e-4;
 /** Panes this far from the eye have faded out. */
 const FAR: f32 = 7.0;
+/// The Tidewater design's units per page unit: its swell and fog, against these panes.
+const WORLD_UNIT: f32 = 12.0;
+const WORLD_FADE_MS: f32 = 900.0;
+/// Tidewater's water stands this far above the floor, where the W1 frame puts it under its windows.
+const WATER_LEVEL: f32 = 0.06;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Deserialize)]
 #[serde(rename_all = "lowercase")]
@@ -243,7 +250,8 @@ impl Look {
             glide_damping: c.animation.damping,
             tether_stiffness: c.animation.tether_stiffness,
             minimize_depth: c.scene_graph.minimize_depth * SITE_SCALE,
-            present_fill: c.input.present_fill.clamp(0.1, 1.0) * 0.6,
+            // The page's frames present a pane at 600 px of 1440, its design's size.
+            present_fill: c.input.present_fill.clamp(0.1, 1.0) * 0.52,
             present_ms: c.animation.present_ms,
             switch_ms: c.animation.switch_ms,
             reveal_pitch: c.scene_graph.strata.window_pitch,
@@ -358,6 +366,8 @@ pub struct Scene {
     pub group: u32,
     /// CSS px.
     pub viewport: [f32; 2],
+    /// Where a presented pane centres, as fractions of the viewport.
+    pub present_at: [f32; 2],
     /// Reduced motion: every spring and tween arrives at once.
     pub cut: bool,
     pub shadows: bool,
@@ -368,6 +378,13 @@ pub struct Scene {
     /// While walls are bent: what they bend from.
     bend_base: Option<BendBase>,
     pub memory: Memory,
+    /// Whether Tidewater shows, and how far it has faded in over the grid.
+    pub tidewater: bool,
+    world_mix: Tween,
+    /// The water's clock, s.
+    water_time: f32,
+    /// The visitor's hour, which the sky follows.
+    pub clock_hour: f32,
 }
 
 impl Scene {
@@ -379,6 +396,10 @@ impl Scene {
         Self {
             panes,
             memory: Memory::new(start),
+            tidewater: false,
+            world_mix: Tween::new(0.0, WORLD_FADE_MS, EASE_IN_OUT),
+            water_time: 0.0,
+            clock_hour: 12.0,
             camera: pose.to_array().map(Spring::new),
             rest: pose,
             reveal: Spring::new(0.0),
@@ -390,6 +411,7 @@ impl Scene {
             origin: Vector3::zero(),
             group: 0,
             viewport: [1440.0, 900.0],
+            present_at: [0.5, 0.5],
             cut: false,
             shadows: true,
             grid: true,
@@ -757,7 +779,11 @@ impl Scene {
             if self.cut { s.snap() } else { moving |= s.tick(k, c, dt) }
         }
         if self.cut { self.reveal.snap() } else { moving |= self.reveal.tick(k, c, dt) }
-        for t in [&mut self.aether, &mut self.present, &mut self.dim] {
+        if self.world_mix.value() > 0.0 && !self.cut {
+            self.water_time += dt;
+            moving = true;
+        }
+        for t in [&mut self.aether, &mut self.present, &mut self.dim, &mut self.world_mix] {
             moving |= t.progress() < 1.0;
             t.tick(dt_ms);
         }
@@ -858,7 +884,7 @@ impl Scene {
         let fill = self.look.present_fill;
         let d = (p.size[1] / (fill * 2.0 * half)).max(p.size[0] / (fill * 2.0 * half * self.aspect()));
         let (vw, vh) = (self.viewport[0], self.viewport[1]);
-        let dir = self.ray(vw / 2.0, vh / 2.0).map(|r| r.1).unwrap_or(pose.forward());
+        let dir = self.ray(vw * self.present_at[0], vh * self.present_at[1]).map(|r| r.1).unwrap_or(pose.forward());
         let centre = Vector3::from(pose.eye) + dir * (d / dir.dot(pose.forward()).max(0.1));
         let (pitch, yaw) = (pose.pitch, pose.yaw);
         let r = rotation(pitch, yaw);
@@ -885,32 +911,10 @@ impl Scene {
     /// Per pane, [`STRIDE`] floats: the element's CSS `matrix3d` (column-major, element px to
     /// viewport px), its opacity, its distance from the eye, and 1 if it can be drawn.
     pub fn export(&self) -> Vec<f32> {
-        let [vw, vh] = self.viewport;
-        let vp = self.view_proj();
-        let mut screen = Matrix4::identity();
-        screen.x.x = vw / 2.0;
-        screen.y.y = -vh / 2.0;
-        screen.w.x = vw / 2.0;
-        screen.w.y = vh / 2.0;
         let eye = Vector3::from(self.pose().eye);
         let mut out = Vec::with_capacity(self.panes.len() * STRIDE);
         for (i, p) in self.panes.iter().enumerate() {
-            let [ew, eh] = p.element;
-            let mut local = Matrix4::identity();
-            local.x.x = 1.0 / ew;
-            local.y.y = -1.0 / eh;
-            local.w.x = -0.5;
-            local.w.y = 0.5;
-            let clip = vp * self.model(i);
-            let corners = [[-0.5, -0.5], [0.5, -0.5], [0.5, 0.5], [-0.5, 0.5]];
-            let in_front = corners.iter().all(|c| (clip * Vector4::new(c[0], c[1], 0.0, 1.0)).w > 0.06);
-            let mut m = screen * clip * local;
-            // The element's own z is always 0, so its z output is free: keep it the identity so
-            // the matrix stays invertible and the browser can hit-test it.
-            m.x.z = 0.0;
-            m.y.z = 0.0;
-            m.z = Vector4::new(0.0, 0.0, 1.0, 0.0);
-            m.w.z = 0.0;
+            let (m, in_front) = self.css(self.model(i), p.element);
             let at = self.placed(i);
             let m: &[f32; 16] = m.as_ref();
             out.extend_from_slice(m);
@@ -920,6 +924,34 @@ impl Scene {
             out.push(0.0);
         }
         out
+    }
+
+    /// The CSS matrix taking an element of `element` px onto the unit quad `model`, and whether
+    /// all of it is in front of the camera.
+    fn css(&self, model: Matrix4<f32>, element: [f32; 2]) -> (Matrix4<f32>, bool) {
+        let [vw, vh] = self.viewport;
+        let mut screen = Matrix4::identity();
+        screen.x.x = vw / 2.0;
+        screen.y.y = -vh / 2.0;
+        screen.w.x = vw / 2.0;
+        screen.w.y = vh / 2.0;
+        let [ew, eh] = element;
+        let mut local = Matrix4::identity();
+        local.x.x = 1.0 / ew;
+        local.y.y = -1.0 / eh;
+        local.w.x = -0.5;
+        local.w.y = 0.5;
+        let clip = self.view_proj() * model;
+        let corners = [[-0.5, -0.5], [0.5, -0.5], [0.5, 0.5], [-0.5, 0.5]];
+        let in_front = corners.iter().all(|c| (clip * Vector4::new(c[0], c[1], 0.0, 1.0)).w > 0.06);
+        let mut m = screen * clip * local;
+        // The element's own z is always 0, so its z output is free: keep it the identity so
+        // the matrix stays invertible and the browser can hit-test it.
+        m.x.z = 0.0;
+        m.y.z = 0.0;
+        m.z = Vector4::new(0.0, 0.0, 1.0, 0.0);
+        m.w.z = 0.0;
+        (m, in_front)
     }
 
     /// A pane's position relative to the page's origin, which the console speaks in.
@@ -963,6 +995,44 @@ impl Scene {
     /// The panes the console can see: the chapter's, as it numbers them from 1.
     pub fn windows(&self) -> impl Iterator<Item = usize> + '_ {
         self.panes.iter().enumerate().filter(|(_, p)| !p.hidden && p.chapter == self.group).map(|(i, _)| i)
+    }
+
+    /// Fades Tidewater in over the grid, or back out.
+    pub fn set_tidewater(&mut self, on: bool) {
+        self.tidewater = on;
+        self.world_mix = Tween::new(self.world_mix.value(), self.ms(WORLD_FADE_MS), EASE_IN_OUT);
+        self.world_mix.set(if on { 1.0 } else { 0.0 });
+    }
+
+    /// How far Tidewater has faded in over the grid, 0..1.
+    pub fn world_mix(&self) -> f32 {
+        self.world_mix.value()
+    }
+
+    /// Tidewater as drawn this frame, if it shows at all.
+    pub fn tidewater_frame(&self) -> Option<TidewaterFrame> {
+        let opacity = self.world_mix.value();
+        (opacity > 0.0).then(|| TidewaterFrame { sky: sky::sky_at(self.clock_hour), time: self.water_time, opacity, unit: WORLD_UNIT, water: WATER_LEVEL })
+    }
+
+    /// Per pane in `panes`: the CSS matrix of its reflection in Tidewater's water, and
+    /// 1 if it can be drawn.
+    pub fn mirrors(&self, panes: &[usize]) -> Vec<f32> {
+        let flip = Matrix4::from_translation(Vector3::new(0.0, WATER_LEVEL, 0.0))
+            * Matrix4::from_nonuniform_scale(1.0, -1.0, 1.0)
+            * Matrix4::from_translation(Vector3::new(0.0, -WATER_LEVEL, 0.0));
+        let mut out = Vec::with_capacity(panes.len() * 17);
+        for &i in panes {
+            let Some(p) = self.panes.get(i) else {
+                out.extend([0.0; 17]);
+                continue;
+            };
+            let (m, in_front) = self.css(flip * self.model(i), p.element);
+            let m: &[f32; 16] = m.as_ref();
+            out.extend_from_slice(m);
+            out.push(if in_front && !p.hidden { 1.0 } else { 0.0 });
+        }
+        out
     }
 
     /// How pane `i`'s sound reaches the camera, worked out in the compositor's units.

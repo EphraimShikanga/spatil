@@ -1,9 +1,10 @@
-//! Draws what the canvas owns: the floor and its fog, the panes' shadows, and Aether's particles.
+//! Draws what the canvas owns: the floor and its fog, the panes' shadows, Aether's particles, and a world.
 
 use cgmath::{InnerSpace, Matrix4, SquareMatrix, Vector3};
 use spatil_config::parse_hex_color;
 use spatil_hud::render::gpu;
 use spatil_hud::render::quad::{QuadPass, QuadUniform};
+use spatil_hud::world::tidewater::{TidewaterPipeline, TidewaterUniform};
 use spatil_hud::world::grid::{GridPipeline, GridUniform};
 use spatil_hud::world::particles::{self, ParticlePipeline, ParticleUniform};
 use spatil_hud::world::pipeline::light_view_projection;
@@ -33,6 +34,7 @@ pub struct Renderer {
     shadow: ShadowPipeline,
     grid: GridPipeline,
     particles: ParticlePipeline,
+    pub tidewater: TidewaterPipeline,
     particle_instances: wgpu::Buffer,
     particle_count: u32,
     particle_field: [f32; 3],
@@ -46,6 +48,7 @@ impl Renderer {
         let shadow = ShadowPipeline::new(&device);
         let grid = GridPipeline::new(&device, format, &shadow_map);
         let particles = ParticlePipeline::new(&device, format);
+        let tidewater = TidewaterPipeline::new(&device, format);
         let casters = (0..scene.panes.len())
             .map(|_| {
                 let uniform = device.create_buffer(&wgpu::BufferDescriptor {
@@ -76,6 +79,7 @@ impl Renderer {
             shadow,
             grid,
             particles,
+            tidewater,
             casters,
         };
         renderer.sync_particles(scene);
@@ -116,7 +120,9 @@ impl Renderer {
         let (s, a) = (&scene.look.strata, &scene.look.aether);
         let mix = |x: [f32; 4], y: [f32; 4]| [0, 1, 2, 3].map(|i| x[i] + (y[i] - x[i]) * aether);
         let void = mix(parse_hex_color(&s.void_color), parse_hex_color(&a.void_color));
-        let shadows = scene.shadows && s.enable_shadows && aether < 0.5;
+        let world = scene.tidewater_frame();
+        let world_mix = world.map_or(0.0, |w| w.opacity);
+        let shadows = scene.shadows && s.enable_shadows && aether < 0.5 && world_mix < 1.0;
 
         let mut casting = Vec::new();
         if shadows {
@@ -157,11 +163,15 @@ impl Renderer {
                 fog_density: if scene.overview { s.fog_density * 0.08 } else { s.fog_density },
                 enable_shadows: if shadows { 1.0 } else { 0.0 },
                 // The flat page has no floor: it fades in as the reveal plays.
-                opacity: if scene.grid { (1.0 - aether) * (scene.reveal() * 1.8).min(1.0) } else { 0.0 },
+                opacity: if scene.grid { (1.0 - aether) * (scene.reveal() * 1.8).min(1.0) * (1.0 - world_mix) } else { 0.0 },
                 _pad: [0.0; 2],
             }]),
         );
-        let field_alpha = if scene.particles { aether } else { 0.0 };
+        if let Some(frame) = &world {
+            let uniform = TidewaterUniform::new(inv_view_proj.into(), pose.eye, frame);
+            self.queue.write_buffer(&self.tidewater.uniform_buffer, 0, bytemuck::cast_slice(&[uniform]));
+        }
+        let field_alpha = if scene.particles { aether * (1.0 - world_mix) } else { 0.0 };
         if field_alpha > 0.0 {
             // The field travels with the camera, a little ahead of it.
             let field_centre = Vector3::new(eye.x, a.field_height * 0.45, eye.z - 0.4);
@@ -218,10 +228,15 @@ impl Renderer {
                 pass.set_vertex_buffer(0, self.particle_instances.slice(..));
                 pass.draw(0..6, 0..self.particle_count);
             }
-            if scene.grid && aether < 1.0 {
+            if scene.grid && aether < 1.0 && world_mix < 1.0 {
                 pass.set_pipeline(&self.grid.pipeline);
                 pass.set_bind_group(0, &self.grid.uniform_bind_group, &[]);
                 pass.set_bind_group(1, &self.grid.shadow_bind_group, &[]);
+                pass.draw(0..3, 0..1);
+            }
+            if world.is_some() {
+                pass.set_pipeline(&self.tidewater.pipeline);
+                pass.set_bind_group(0, &self.tidewater.bind_group, &[]);
                 pass.draw(0..3, 0..1);
             }
         }
