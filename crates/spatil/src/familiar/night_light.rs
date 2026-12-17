@@ -8,7 +8,7 @@ impl SpatilState {
     /// The quick toggle and IPC `night_light`.
     pub fn set_night_light(&mut self, on: bool) {
         self.night_light.enabled = on;
-        self.card.night_light = on;
+        self.familiar.card.night_light = on;
     }
 
     /// A reload applies `enabled` only when it changed, so the quick toggle survives other edits.

@@ -3,6 +3,8 @@
 use smithay::reexports::calloop::channel::{Event, channel};
 use spatil_services::logind::{self, Action, DryRunLog, Gates, LogindEvent, LogindRequest};
 
+pub use spatil_familiar::system::SessionCommand;
+
 use crate::familiar::sample::SessionAction;
 use crate::state::SpatilState;
 
@@ -18,47 +20,14 @@ pub struct Logind {
     pub running: Option<String>,
 }
 
-/// What the Session panel and IPC `familiar_session` can ask for.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum SessionCommand {
-    Lock,
-    Sleep,
-    Row(SessionAction),
-}
-
-impl SessionCommand {
-    pub fn parse(name: &str) -> Option<Self> {
-        Some(match name {
-            "lock" => Self::Lock,
-            "sleep" => Self::Sleep,
-            "logout" => Self::Row(SessionAction::LogOut),
-            "restart" => Self::Row(SessionAction::Restart),
-            "shutdown" => Self::Row(SessionAction::ShutDown),
-            _ => return None,
-        })
-    }
-
-    /// The logind action behind it; Lock is local (`lock_command`), never LockSession.
-    pub fn action(self) -> Option<Action> {
-        match self {
-            Self::Lock => None,
-            Self::Sleep => Some(Action::Suspend),
-            Self::Row(SessionAction::LogOut) => Some(Action::TerminateSession),
-            Self::Row(SessionAction::Restart) => Some(Action::Reboot),
-            Self::Row(SessionAction::ShutDown) => Some(Action::PowerOff),
-        }
-    }
-}
-
-/// Whether logind's gates allow a command; Lock always works.
-pub fn gated(gates: Option<&Gates>, command: SessionCommand) -> bool {
-    let Some(g) = gates else { return command == SessionCommand::Lock };
+/// The logind action behind a command; Lock is local (`lock_command`), never LockSession.
+pub fn action(command: SessionCommand) -> Option<Action> {
     match command {
-        SessionCommand::Lock => true,
-        SessionCommand::Sleep => g.sleep,
-        SessionCommand::Row(SessionAction::LogOut) => g.log_out,
-        SessionCommand::Row(SessionAction::Restart) => g.restart,
-        SessionCommand::Row(SessionAction::ShutDown) => g.shut_down,
+        SessionCommand::Lock => None,
+        SessionCommand::Sleep => Some(Action::Suspend),
+        SessionCommand::Row(SessionAction::LogOut) => Some(Action::TerminateSession),
+        SessionCommand::Row(SessionAction::Restart) => Some(Action::Reboot),
+        SessionCommand::Row(SessionAction::ShutDown) => Some(Action::PowerOff),
     }
 }
 
@@ -119,25 +88,25 @@ impl SpatilState {
             LogindEvent::PrepareForSleep(_) => self.logind.sleep_pending = false,
             // The toggle is the user's wish: Spatil's own idle hold works without logind's inhibitor.
             LogindEvent::KeepAwake(held) => {
-                if !held && self.card.keep_awake {
+                if !held && self.familiar.card.keep_awake {
                     tracing::warn!("keep awake: no logind inhibitor; only Spatil's own idle hold applies");
                 }
             }
             // Never under dry-run: nothing reaches logind there, so no Done comes back.
             LogindEvent::Done(Action::TerminateSession) => self.should_quit = true,
             LogindEvent::Done(_) => {}
-            LogindEvent::Failed(_, note) => self.card_message(note),
+            LogindEvent::Failed(_, note) => self.familiar.card_message(note),
         }
     }
 
     /// The Session panel's and IPC `familiar_session`'s one path (no Can* gating here).
     pub fn session_command(&mut self, command: SessionCommand) {
-        let Some(action) = command.action() else { return self.lock_session() };
+        let Some(action) = action(command) else { return self.lock_session() };
         if self.logind.dry_run.intercept(action) {
             return;
         }
         if self.logind.requests.is_none() {
-            return self.card_message(logind::failure_note(action, None));
+            return self.familiar.card_message(logind::failure_note(action, None));
         }
         self.logind_send(LogindRequest::Perform(action));
     }
@@ -166,19 +135,21 @@ impl SpatilState {
         if self.session_locked() {
             return self.session_command(SessionCommand::Sleep);
         }
-        if self.orb_expanded() && self.card.top() == Panel::Session {
-            return self.close_orb();
-        }
-        if !self.orb_expanded() {
-            self.open_orb();
-        }
-        self.card_push(Panel::Session);
-        self.card.power_opened = true;
+        self.familiar_do(|f| {
+            if f.orb_expanded() && f.card.top() == Panel::Session {
+                return f.close_orb();
+            }
+            if !f.orb_expanded() {
+                f.open_orb();
+            }
+            f.card_push(Panel::Session);
+            f.card.power_opened = true;
+        });
     }
 
-    pub fn keep_awake_toggled(&mut self) {
-        self.card.keep_awake = !self.card.keep_awake;
-        self.logind_send(LogindRequest::KeepAwake(self.card.keep_awake));
+    pub fn set_keep_awake(&mut self, on: bool) {
+        self.familiar.card.keep_awake = on;
+        self.logind_send(LogindRequest::KeepAwake(on));
     }
 
     /// Reads the running-command sentence once, as a confirm row opens.
@@ -205,7 +176,7 @@ impl SpatilState {
             "gates": self.logind.gates.map(|g| serde_json::json!({
                 "sleep": g.sleep, "log_out": g.log_out, "restart": g.restart, "shut_down": g.shut_down,
             })),
-            "keep_awake": self.card.keep_awake,
+            "keep_awake": self.familiar.card.keep_awake,
             "power_key": if self.power_key_menu(&self.config) { "menu" } else { "logind" },
             "lid_closed": self.lid_closed,
         })

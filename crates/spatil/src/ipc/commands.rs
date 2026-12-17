@@ -6,6 +6,11 @@ use spatil_ipc::{SpatilCommand, SpatilEvent};
 use crate::scene::components::{Transform, WaylandSurface};
 use crate::state::SpatilState;
 
+/// Text an agent sends, as the HUD shows it.
+fn agent_text(text: &Option<String>) -> String {
+    spatil_services::sanitize::sanitize_to(text.as_deref().unwrap_or(""), 2048)
+}
+
 impl SpatilState {
     pub(super) fn apply_ipc_command(&mut self, cmd: SpatilCommand) {
         match cmd.command.as_str() {
@@ -51,11 +56,11 @@ impl SpatilState {
                 self.broadcast_event(&event);
             }
             "menu_state" => {
-                let event = SpatilEvent::with_data("menu_state", self.menu_report());
+                let event = SpatilEvent::with_data("menu_state", self.familiar.menu_report());
                 self.broadcast_event(&event);
             }
             "menu_close" => {
-                self.close_menu();
+                self.familiar.close_menu();
             }
             "text_state" => {
                 let event = SpatilEvent::with_data("text_state", self.text_report());
@@ -71,7 +76,7 @@ impl SpatilState {
                 }
             }
             "level_state" => {
-                let event = SpatilEvent::with_data("level_state", self.level_report());
+                let event = SpatilEvent::with_data("level_state", self.familiar.level_report());
                 self.broadcast_event(&event);
             }
             "keyboard_state" => {
@@ -123,20 +128,23 @@ impl SpatilState {
             "agent_phase" => {
                 let name = cmd.text.as_deref().unwrap_or("");
                 match crate::familiar::agent::AgentPhase::parse(name, &cmd.args) {
-                    Some(phase) => self.agent.script_phase(phase),
+                    Some(phase) => self.familiar.agent.script_phase(phase),
                     None => tracing::warn!("agent_phase needs text: idle|listening|thinking|waiting|working|answering|done; got {cmd:?}"),
                 }
             }
             "agent_level" => {
                 let level = |i: usize| cmd.args.get(i).copied().unwrap_or(0.0);
-                self.agent.set_levels(level(0), level(1));
+                self.familiar.agent.set_levels(level(0), level(1));
             }
-            "agent_transcript" => self.agent.set_transcript(cmd.text.as_deref().unwrap_or("")),
-            "agent_answer" => self.agent.set_answer(cmd.text.as_deref().unwrap_or("")),
-            "agent_plan" => self.agent.set_plan(&cmd.lines),
-            "familiar_privacy" => self.agent.privacy = cmd.args.first().is_some_and(|v| *v > 0.5),
-            "familiar_focus" => self.agent.focus = cmd.args.first().is_some_and(|v| *v > 0.5),
-            "familiar_demo_alert" => self.demo_alert(),
+            "agent_transcript" => self.familiar.agent.set_transcript(&agent_text(&cmd.text)),
+            "agent_answer" => self.familiar.agent.set_answer(&agent_text(&cmd.text)),
+            "agent_plan" => {
+                let lines: Vec<String> = cmd.lines.iter().map(|l| spatil_services::sanitize::sanitize(l)).collect();
+                self.familiar.agent.set_plan(&lines);
+            },
+            "familiar_privacy" => self.familiar.agent.privacy = cmd.args.first().is_some_and(|v| *v > 0.5),
+            "familiar_focus" => self.familiar.agent.focus = cmd.args.first().is_some_and(|v| *v > 0.5),
+            "familiar_demo_alert" => self.familiar_do(|f| f.demo_alert()),
             "familiar_notification" => self.notification_command(cmd.text.as_deref().unwrap_or("")),
             "session_state" => {
                 let event = SpatilEvent::with_data("session_state", self.session_report());
@@ -147,7 +155,7 @@ impl SpatilState {
                 None => tracing::warn!("familiar_session needs text: lock|sleep|logout|restart|shutdown; got {cmd:?}"),
             },
             "familiar_alerts" => {
-                self.agent.alerts = cmd.args.first().map_or(0, |v| v.max(0.0).round() as u32);
+                self.familiar.agent.alerts = cmd.args.first().map_or(0, |v| v.max(0.0).round() as u32);
             }
             "show" | "map" => match cmd.window_id {
                 Some(window_id) if self.reveal_window(window_id) => {}

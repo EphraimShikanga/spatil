@@ -53,7 +53,7 @@ pub fn pick_window(windows: &[(Option<u32>, Option<&str>)], pids: &[u32], app: &
 
 impl SpatilState {
     fn live_privacy(&self) -> Vec<PrivacyUser> {
-        if self.fixture.is_some() {
+        if self.familiar.sampled {
             return Vec::new();
         }
         let now = std::time::Instant::now();
@@ -66,57 +66,42 @@ impl SpatilState {
         pipewire::merge_direct_camera(&users, &self.direct_camera)
     }
 
-    /// The rows the card shows: the demo's while stage 1's IPC override is on, else the live users.
-    pub fn privacy_shown(&self) -> Vec<(PrivacyRow, Option<PrivacyUser>)> {
-        if self.agent.privacy {
-            return self.demo.privacy.iter().map(|r| (r.clone(), None)).collect();
-        }
+    /// The rows the card shows.
+    pub fn privacy_shown(&self) -> Vec<PrivacyRow> {
         self.live_privacy()
-            .into_iter()
-            .map(|u| (PrivacyRow { what: u.kind.what().to_string(), app: spatil_services::sanitize::sanitize(&u.app), icon: u.kind.icon() }, Some(u)))
+            .iter()
+            .map(|u| PrivacyRow {
+                what: u.kind.what().to_string(),
+                app: spatil_services::sanitize::sanitize(&u.app),
+                icon: u.kind.icon(),
+                stoppable: u.kind != PrivacyKind::Camera,
+            })
             .collect()
-    }
-
-    pub fn privacy_rows(&self) -> usize {
-        self.privacy_shown().len()
     }
 
     /// Drives the orb's recording light from the live users.
     pub fn sync_privacy(&mut self) {
-        self.agent.privacy_live = !self.live_privacy().is_empty();
+        self.familiar.agent.privacy_live = !self.live_privacy().is_empty();
     }
 
     pub fn privacy_stop(&mut self, i: usize) {
-        let shown = self.privacy_shown();
-        match shown.get(i) {
-            None => {}
-            Some((_, None)) => {
-                if self.demo.stop_privacy(i) {
-                    self.agent.privacy = false;
-                }
-            }
-            Some((_, Some(user))) if user.kind == PrivacyKind::Microphone => {
-                let now = std::time::Instant::now();
-                self.privacy_stopped.retain(|(_, at)| now.duration_since(*at) < STOP_HIDES);
-                for id in &user.node_ids {
-                    self.sound_request(Request::SetMute { target: Target::Node(*id), mute: Mute::On });
-                    self.privacy_stopped.push((*id, now));
-                }
-                if let Some(sound) = self.sound.as_mut() {
-                    sound.privacy.retain(|u| !(u.kind == user.kind && u.app == user.app));
-                }
-                self.sync_privacy();
-            }
-            Some(_) => {}
+        let Some(user) = self.live_privacy().into_iter().nth(i).filter(|u| u.kind == PrivacyKind::Microphone) else {
+            return;
+        };
+        let now = std::time::Instant::now();
+        self.privacy_stopped.retain(|(_, at)| now.duration_since(*at) < STOP_HIDES);
+        for id in &user.node_ids {
+            self.sound_request(Request::SetMute { target: Target::Node(*id), mute: Mute::On });
+            self.privacy_stopped.push((*id, now));
         }
+        if let Some(sound) = self.sound.as_mut() {
+            sound.privacy.retain(|u| !(u.kind == user.kind && u.app == user.app));
+        }
+        self.sync_privacy();
     }
 
     pub fn privacy_fly(&mut self, i: usize) {
-        let Some((row, user)) = self.privacy_shown().into_iter().nth(i) else {
-            return;
-        };
-        let Some(user) = user else {
-            crate::familiar::sample::log(&format!("fly to {}", row.app));
+        let Some(user) = self.live_privacy().into_iter().nth(i) else {
             return;
         };
         let windows: Vec<(Entity, Option<u32>, Option<String>)> = self
@@ -140,10 +125,10 @@ impl SpatilState {
         match pick_window(&keys, &pids, &user.app) {
             Some(index) => {
                 let entity = windows[index].0;
-                self.close_orb();
+                self.familiar.close_orb();
                 self.activate_window(entity);
             }
-            None => self.card_message(format!("{} has no window", row.app)),
+            None => self.familiar.card_message(format!("{} has no window", spatil_services::sanitize::sanitize(&user.app))),
         }
     }
 }

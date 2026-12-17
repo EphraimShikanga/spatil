@@ -28,7 +28,7 @@ pub fn init_backlight(loop_handle: &LoopHandle<'static, SpatilState>, backlight:
 impl SpatilState {
     /// Card open: read the level now, then every second while the card stays open.
     pub fn on_card_opened(&mut self) {
-        if self.fixture.is_some() {
+        if self.familiar.sampled {
             return;
         }
         let Some(backlight) = self.backlight.as_mut().filter(|b| b.is_live()) else { return };
@@ -38,7 +38,7 @@ impl SpatilState {
         }
         let timer = Timer::from_duration(READ_EVERY);
         let inserted = self.loop_handle.insert_source(timer, |_, _, state: &mut SpatilState| {
-            let open = state.orb_expanded();
+            let open = state.familiar.orb_expanded();
             let Some(backlight) = state.backlight.as_mut() else { return TimeoutAction::Drop };
             if open {
                 backlight.request_read();

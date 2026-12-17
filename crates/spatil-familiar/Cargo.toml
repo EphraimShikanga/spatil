@@ -1,0 +1,22 @@
+[package]
+name = "spatil-familiar"
+description = "Familiar: the orb, its control centre and its on-screen displays, drawn from a plain model of the system"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+
+[features]
+default = ["design-fixture"]
+# The layout record the fidelity tests read.
+design-fixture = ["spatil-hud/design-fixture"]
+
+[dependencies]
+spatil-config.workspace = true
+spatil-hud.workspace = true
+serde_json.workspace = true
+tracing.workspace = true
+
+[dev-dependencies]
+resvg.workspace = true

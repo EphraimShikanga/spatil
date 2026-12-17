@@ -9,16 +9,14 @@ use smithay::reexports::calloop::channel::{Event, channel};
 use smithay::reexports::calloop::timer::{TimeoutAction, Timer};
 use spatil_config::SpatilConfig;
 use spatil_services::notifications::{self, CloseReason, IconPixmap, Incoming, NotifyEvent, NotifyRequest};
-use spatil_services::notify_model::{self, Arrival, Card, Notification, NotifyModel, Span, Stamp, Urgency};
-use spatil_hud::canvas::Run;
+use spatil_services::notify_model::{self, Arrival, Card, Notification, NotifyModel, Stamp, Urgency};
+use spatil_familiar::markup::{self, Span};
+use spatil_familiar::system;
 
 use crate::familiar::card::Panel;
 use crate::familiar::sample::{Alert, EarlierAlert};
 use crate::state::SpatilState;
 
-const BODY_SIZE: f32 = 12.0;
-const BODY_WIDTH: f32 = 282.0;
-const BODY_LINES: usize = 2;
 const ICON_KEY: &str = "dest:notify:";
 
 #[derive(Debug, Clone, Default, PartialEq)]
@@ -40,7 +38,7 @@ pub struct NotifyLive {
     /// Decoded app icons by name, re-uploaded whenever the renderer lost them.
     icons: HashMap<String, IconPixmap>,
     expiry: Option<(u64, RegistrationToken)>,
-    /// The rim-dot count last written, so stage 1's IPC override holds until the model changes.
+    /// The rim-dot count last written, so a count set over IPC holds until the model changes.
     waiting: Option<usize>,
     /// The cards as last drawn: a click's index means these, even if a Notify has since
     /// put a new card on top.
@@ -78,8 +76,8 @@ impl SpatilState {
         for id in ids {
             self.notify.fitted.remove(id);
         }
-        if self.banner.arrival.as_ref().is_some_and(|(a, _)| a.id != 0 && ids.contains(&a.id)) {
-            self.banner.arrival = None;
+        if self.familiar.banner.arrival.as_ref().is_some_and(|(a, _)| a.id != 0 && ids.contains(&a.id)) {
+            self.familiar.banner.arrival = None;
         }
     }
 
@@ -116,61 +114,8 @@ fn load_icon(name: &str) -> Option<IconPixmap> {
     Some(IconPixmap { width: pixmap.width, height: pixmap.height, bgra: pixmap.bgra })
 }
 
-/// The spans with the first `chars` characters kept, an ellipsis appended when cut.
-fn truncate(spans: &[Span], chars: usize) -> Vec<Span> {
-    let mut left = chars;
-    let mut out: Vec<Span> = Vec::new();
-    for span in spans {
-        if left == 0 {
-            break;
-        }
-        let text: String = span.text.chars().take(left).collect();
-        left -= text.chars().count();
-        out.push(Span { text, ..span.clone() });
-    }
-    while let Some(last) = out.last_mut() {
-        let trimmed = last.text.trim_end().len();
-        last.text.truncate(trimmed);
-        if !last.text.is_empty() {
-            last.text.push('…');
-            break;
-        }
-        out.pop();
-    }
-    out
-}
-
-pub fn markup_runs(spans: &[Span], color: [f32; 4]) -> Vec<Run> {
-    spans
-        .iter()
-        .map(|s| {
-            let weight = if s.bold { 700 } else { 400 };
-            Run::text(s.text.clone(), if s.italic { weight | spatil_hud::text::ITALIC } else { weight }, color)
-        })
-        .collect()
-}
-
-fn lines(spans: &[Span], font: &str) -> usize {
-    spatil_hud::canvas::layout_flow(&markup_runs(spans, [1.0; 4]), font, BODY_SIZE, BODY_WIDTH).last().map_or(0, |f| f.line + 1)
-}
-
-/// At most two lines, cut with an ellipsis at the longest prefix that still fits.
-fn fit_body(spans: &[Span], font: &str) -> Vec<Span> {
-    let flat: Vec<Span> = spans.iter().map(|s| Span { text: s.text.replace(['\n', '\t'], " "), ..s.clone() }).collect();
-    if lines(&flat, font) <= BODY_LINES {
-        return flat;
-    }
-    let total: usize = flat.iter().map(|s| s.text.chars().count()).sum();
-    let (mut lo, mut hi) = (0, total);
-    while lo < hi {
-        let mid = (lo + hi).div_ceil(2);
-        if lines(&truncate(&flat, mid), font) <= BODY_LINES {
-            lo = mid;
-        } else {
-            hi = mid - 1;
-        }
-    }
-    truncate(&flat, lo)
+fn spans(body: &[notify_model::Span]) -> Vec<Span> {
+    body.iter().map(|s| Span { text: s.text.clone(), bold: s.bold, italic: s.italic }).collect()
 }
 
 fn notification(incoming: Incoming) -> Notification {
@@ -230,23 +175,23 @@ impl SpatilState {
                     self.notify.icons.entry(name).or_insert(pixmap);
                 }
                 let n = notification(incoming);
-                let font = self.config.shell.font.clone();
-                self.notify.fitted.insert(n.id, fit_body(&n.body, &font));
+                let font = self.familiar.theme.font.clone();
+                self.notify.fitted.insert(n.id, markup::fit_body(&spans(&n.body), &font));
                 let urgency = n.urgency;
-                match self.notify.model.notify(n, self.agent.focus) {
+                match self.notify.model.notify(n, self.familiar.agent.focus) {
                     Arrival::Banner { id, hold_ms } => {
-                        let showing = self.banner.arrival.as_ref().and_then(|(a, _)| self.notify.model.get(a.id)).map(|n| n.urgency);
+                        let showing = self.familiar.banner.arrival.as_ref().and_then(|(a, _)| self.notify.model.get(a.id)).map(|n| n.urgency);
                         if notify_model::takes_banner(showing, urgency)
                             && let Some(alert) = self.live_alert(id)
                         {
-                            self.banner.arrival = Some((alert, 0.0));
-                            self.banner.arrival_hold_ms = hold_ms;
+                            self.familiar.banner.arrival = Some((alert, 0.0));
+                            self.familiar.banner.arrival_hold_ms = hold_ms;
                         }
                     }
                     Arrival::Updated { id } => {
-                        if self.banner.arrival.as_ref().is_some_and(|(a, _)| a.id == id)
+                        if self.familiar.banner.arrival.as_ref().is_some_and(|(a, _)| a.id == id)
                             && let Some(alert) = self.live_alert(id)
-                            && let Some((shown, _)) = self.banner.arrival.as_mut()
+                            && let Some((shown, _)) = self.familiar.banner.arrival.as_mut()
                         {
                             *shown = alert;
                         }
@@ -291,10 +236,10 @@ impl SpatilState {
 
     /// Per frame: Alerts' seen/Earlier transitions, the rim dot, and the app icons' textures.
     pub fn tick_notifications(&mut self) {
-        if self.panel_source(Panel::Alerts) != crate::familiar::sample::Source::Live {
+        if self.familiar.sampled || !self.notify.live() {
             return;
         }
-        let visible = self.orb_expanded() && self.card.top() == Panel::Alerts;
+        let visible = self.familiar.orb_expanded() && self.familiar.card.top() == Panel::Alerts;
         if visible && !self.notify.model.open {
             self.notify.model.opened();
             let gone = self.notify.model.prune(&Stamp::now());
@@ -303,11 +248,11 @@ impl SpatilState {
             let gone = self.notify.model.closed(&Stamp::now());
             self.close_notifications(gone, CloseReason::Undefined);
         }
-        let banner = self.banner.arrival.as_ref().map(|(a, _)| a.id).filter(|id| *id != 0);
+        let banner = self.familiar.banner.arrival.as_ref().map(|(a, _)| a.id).filter(|id| *id != 0);
         let waiting = self.notify.model.waiting(banner);
         if self.notify.waiting != Some(waiting) {
             self.notify.waiting = Some(waiting);
-            self.agent.alerts = waiting as u32;
+            self.familiar.agent.alerts = waiting as u32;
         }
         for (name, pixmap) in &self.notify.icons {
             let key = format!("{ICON_KEY}{name}");
@@ -323,7 +268,7 @@ impl SpatilState {
 
     fn alert_of(&self, card: &Card) -> Alert {
         let stacked: Vec<Alert> = card.stacked.iter().map(|c| self.alert_of(c)).collect();
-        let markup = if stacked.is_empty() { self.notify.fitted.get(&card.id).cloned().unwrap_or_else(|| card.body.clone()) } else { Vec::new() };
+        let markup = if stacked.is_empty() { self.notify.fitted.get(&card.id).cloned().unwrap_or_else(|| spans(&card.body)) } else { Vec::new() };
         Alert {
             id: card.id,
             app: card.app.clone(),
@@ -331,7 +276,7 @@ impl SpatilState {
             pixmap: self.pixmap_key(&card.icon),
             when: card.when.clone(),
             title: card.title.clone(),
-            body: notify_model::plain(if stacked.is_empty() { &markup } else { &card.body }),
+            body: if stacked.is_empty() { markup.iter().map(|s| s.text.as_str()).collect() } else { notify_model::plain(&card.body) },
             actions: card.buttons.iter().map(|b| b.label.clone()).collect(),
             unread: card.unread,
             stacked,
@@ -345,26 +290,19 @@ impl SpatilState {
         Some(self.alert_of(&notify_model::card(n, &Stamp::now())))
     }
 
-    /// The Alerts cards: the live model's when Live, the demo's otherwise.
-    pub fn alert_cards(&self) -> Vec<Alert> {
-        match self.panel_source(Panel::Alerts) {
-            crate::familiar::sample::Source::Live => self.notify.model.view(&Stamp::now()).iter().map(|c| self.alert_of(c)).collect(),
-            crate::familiar::sample::Source::Demo => self.demo.alerts.clone(),
-            crate::familiar::sample::Source::Absent => Vec::new(),
-        }
-    }
-
-    pub fn earlier_rows(&self) -> Vec<EarlierAlert> {
-        match self.panel_source(Panel::Alerts) {
-            crate::familiar::sample::Source::Live => self
+    /// The Alerts panel's lists, or why there are none.
+    pub fn alerts_shown(&self) -> system::Alerts {
+        let now = Stamp::now();
+        system::Alerts {
+            cards: self.notify.drawn.iter().map(|c| self.alert_of(c)).collect(),
+            earlier: self
                 .notify
                 .model
-                .earlier_rows(&Stamp::now())
+                .earlier_rows(&now)
                 .into_iter()
                 .map(|r| EarlierAlert { icon: notify_model::FALLBACK_ICON, pixmap: self.pixmap_key(&r.icon), text: r.text, when: r.when })
                 .collect(),
-            crate::familiar::sample::Source::Demo => self.demo.earlier.clone(),
-            crate::familiar::sample::Source::Absent => Vec::new(),
+            absent: self.notify.absent_line(),
         }
     }
 
@@ -432,7 +370,7 @@ impl SpatilState {
     }
 
     pub fn notify_report(&self) -> serde_json::Value {
-        let source = match self.panel_source(Panel::Alerts) {
+        let source = match self.familiar.panel_source(Panel::Alerts) {
             crate::familiar::sample::Source::Live => "live",
             crate::familiar::sample::Source::Demo => "demo",
             crate::familiar::sample::Source::Absent => "absent",
@@ -444,8 +382,8 @@ impl SpatilState {
             "cards": self.notify.model.cards.iter().map(row).collect::<Vec<_>>(),
             "earlier": self.notify.model.earlier.iter().map(row).collect::<Vec<_>>(),
             "open": self.notify.model.open,
-            "banner": self.banner.arrival.as_ref().map(|(a, _)| a.id),
-            "banner_hold_ms": self.banner.arrival_hold_ms,
+            "banner": self.familiar.banner.arrival.as_ref().map(|(a, _)| a.id),
+            "banner_hold_ms": self.familiar.banner.arrival_hold_ms,
         })
     }
 }

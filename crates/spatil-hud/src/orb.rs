@@ -9,6 +9,7 @@ pub const SECOND_HAND: f32 = 24.0 / 28.0;
 /// The face's radius over half the orb's box: r28 in the design's 60-unit viewBox.
 pub const FACE: f32 = 28.0 / 30.0;
 
+#[derive(Debug, Clone)]
 pub struct OrbParams {
     pub enabled: bool,
     pub corner: Corner,
@@ -22,6 +23,7 @@ pub struct OrbParams {
 }
 
 /// The design's fixed colours, in linear light.
+#[derive(Debug, Clone)]
 pub struct OrbPalette {
     pub ink: [f32; 4],
     pub hand_ink: [f32; 4],
@@ -57,7 +59,7 @@ impl OrbPalette {
             dark: parse_hex_color("#0B0D10"),
             amber: parse_hex_color("#F5A524"),
             quiet: parse_hex_color("#9AA3AF"),
-            // The art the crown mockups show (Crown.dc.html, OrbStates.dc.html), until real art loads.
+            // The crown's placeholder art, until real art loads.
             deep: parse_hex_color("#C2703D"),
         }
     }

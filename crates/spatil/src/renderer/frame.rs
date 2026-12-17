@@ -10,7 +10,6 @@ use super::backdrop::BackdropUniform;
 use super::cursor::CursorSource;
 use super::grid::GridUniform;
 use super::night_light::NightLightUniform;
-use super::orb;
 use super::particles::ParticleUniform;
 use super::pipeline;
 use super::shadow::LightUniform;
@@ -333,7 +332,7 @@ impl WgpuState {
         self.queue.write_buffer(
             &self.orb_pipeline.uniform_buffer,
             0,
-            bytemuck::cast_slice(&[orb::uniform(frame, &self.orb, screen, self.hud.scale)]),
+            bytemuck::cast_slice(&[spatil_familiar::frame::uniform(frame, &self.orb, screen, self.hud.scale)]),
         );
     }
 

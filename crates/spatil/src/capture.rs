@@ -355,7 +355,7 @@ impl SpatilState {
             "switch": self.switch_report(),
             "gesture": self.gesture_report(),
             "touch": self.touch_report(),
-            "level": self.level_report(),
+            "level": self.familiar.level_report(),
             "build": { "commit": env!("SPATIL_GIT_COMMIT"), "version": env!("CARGO_PKG_VERSION") },
             "backend": backend,
             "output": self.output_info.report(),

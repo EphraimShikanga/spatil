@@ -1,29 +1,21 @@
-pub mod agent;
+//! Familiar's host side: the services behind it, and what it asks of the system.
+
+pub use spatil_familiar::{agent, banner, card, control, level, panels, sample};
+
 pub mod audio;
 pub mod backlight;
-pub mod banner;
 pub mod bluetooth;
-pub mod card;
-pub mod control;
-pub mod crown;
-pub mod fixture_slot;
+pub mod calendar;
+pub mod host;
 pub mod launch;
-pub mod level;
-pub mod menu;
 pub mod module;
 pub mod mpris;
 pub mod network;
 pub mod night_light;
 pub mod nm;
 pub mod notify;
-pub mod orb;
-pub mod overview;
-pub mod panels;
 pub mod power;
 pub mod privacy;
-pub mod sample;
 pub mod services;
 pub mod session;
-pub mod tooltip;
 pub mod tray;
-pub mod wifi_panel;

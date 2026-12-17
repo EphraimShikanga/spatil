@@ -132,8 +132,8 @@ impl SpatilState {
         }
         self.drag = None;
         self.navigate = None;
-        self.close_menu();
-        self.cancel_listening();
+        self.familiar.close_menu();
+        self.familiar.cancel_listening();
     }
 
     pub(crate) fn add_lock_surface(&mut self, surface: LockSurface, wl_output: WlOutput) {

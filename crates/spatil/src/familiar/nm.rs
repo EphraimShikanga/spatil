@@ -10,8 +10,8 @@ pub fn init_nm(loop_handle: &LoopHandle<'static, SpatilState>) -> Option<std::sy
         if let Event::Msg(event) = event {
             match event {
                 NetEvent::State(net) => state.net = net,
-                NetEvent::WrongPassword(ssid) => state.wifi_wrong_password(ssid),
-                NetEvent::Failed(ssid) => state.wifi_failed(ssid),
+                NetEvent::WrongPassword(ssid) => state.familiar.wifi_wrong_password(ssid),
+                NetEvent::Failed(ssid) => state.familiar.wifi_failed(ssid),
             }
         }
     });

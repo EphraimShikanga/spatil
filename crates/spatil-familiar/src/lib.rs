@@ -1,0 +1,183 @@
+//! Familiar: the orb, its control centre and its on-screen displays, drawn from a plain model of the system.
+
+pub mod agent;
+pub mod banner;
+pub mod card;
+pub mod control;
+pub mod crown;
+pub mod frame;
+pub mod geom;
+pub mod level;
+pub mod markup;
+pub mod menu;
+pub mod module;
+pub mod orb;
+pub mod overview;
+pub mod panels;
+pub mod sample;
+pub mod system;
+pub mod tooltip;
+pub mod wifi_panel;
+
+use spatil_hud::hudlog::HudLog;
+use spatil_hud::menu::MenuRuntime;
+use spatil_hud::orb::{Flight, OrbParams};
+use spatil_hud::render::HudRenderer;
+
+use agent::AgentRuntime;
+use banner::BannerRuntime;
+use card::{CardRuntime, Panel};
+use control::ControlData;
+use crown::CrownRuntime;
+use frame::OrbFrame;
+use geom::{Point, Rect};
+use level::LevelRuntime;
+use module::ModuleId;
+use orb::OrbRuntime;
+use sample::{Demo, Source};
+use system::{Request, Sources, System};
+use tooltip::TooltipRuntime;
+
+/// The config Familiar draws and moves by.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Theme {
+    pub font: String,
+    pub font_size: f32,
+    pub stiffness: f32,
+    pub damping: f32,
+}
+
+impl Theme {
+    pub fn from_config(config: &spatil_config::SpatilConfig) -> Self {
+        Self {
+            font: config.shell.font.clone(),
+            font_size: config.shell.font_size,
+            stiffness: config.animation.spring_stiffness,
+            damping: config.animation.spring_damping,
+        }
+    }
+}
+
+pub struct Familiar {
+    // What the host sets before each frame and input event.
+    pub theme: Theme,
+    pub params: OrbParams,
+    /// The host's monotonic clock.
+    pub now_ms: f64,
+    pub seconds_of_day: f32,
+    pub idle_for_ms: f32,
+    /// The part of the screen no panel reserves.
+    pub zone: Rect,
+    pub pointer: Point,
+    pub locked: bool,
+    /// Something has the whole screen: the orb and all its HUD are away.
+    pub stands_aside: bool,
+    /// The scene's name on the World toggle and the Map.
+    pub world: &'static str,
+
+    // The system, as shown.
+    pub control: ControlData,
+    pub system: System,
+    pub sources: Sources,
+    /// `control` is sample data, which Familiar changes itself instead of asking.
+    pub sampled: bool,
+    /// The data of every panel that has no backend, and of every panel while `sampled`.
+    pub demo: Demo,
+    /// Each module's tooltip.
+    pub module_names: Vec<(ModuleId, String)>,
+
+    pub orb: OrbRuntime,
+    pub agent: AgentRuntime,
+    pub banner: BannerRuntime,
+    pub card: CardRuntime,
+    pub crown: CrownRuntime,
+    pub level: LevelRuntime,
+    pub menu: MenuRuntime,
+    pub tooltip: TooltipRuntime,
+    /// The modules drawn this frame, for clicks.
+    pub module_slots: Vec<(ModuleId, [f32; 4])>,
+
+    /// The orb as last ticked and drawn; none while it is off or away.
+    pub frame: Option<OrbFrame>,
+    /// The idle cursor on its way to becoming the second hand.
+    pub flight: Option<Flight>,
+    pub hud_log: HudLog,
+    /// What the host has still to do.
+    pub requests: Vec<Request>,
+}
+
+impl Familiar {
+    pub fn new(config: &spatil_config::SpatilConfig) -> Self {
+        Self {
+            theme: Theme::from_config(config),
+            params: OrbParams::from_config(&config.shell),
+            now_ms: 0.0,
+            seconds_of_day: 0.0,
+            idle_for_ms: 0.0,
+            zone: Rect::default(),
+            pointer: Point::default(),
+            locked: false,
+            stands_aside: false,
+            world: "Strata",
+            control: ControlData::default(),
+            system: System::default(),
+            sources: Sources::DEMO,
+            sampled: false,
+            demo: Demo::design(),
+            module_names: Vec::new(),
+            orb: OrbRuntime::default(),
+            agent: AgentRuntime::default(),
+            banner: BannerRuntime::default(),
+            card: CardRuntime::default(),
+            crown: CrownRuntime::default(),
+            level: LevelRuntime::default(),
+            menu: MenuRuntime::default(),
+            tooltip: TooltipRuntime::default(),
+            module_slots: Vec::new(),
+            frame: None,
+            flight: None,
+            hud_log: HudLog::default(),
+            requests: Vec::new(),
+        }
+    }
+
+    /// The theme and the orb from a changed config.
+    pub fn configure(&mut self, config: &spatil_config::SpatilConfig) {
+        self.theme = Theme::from_config(config);
+        self.params = OrbParams::from_config(&config.shell);
+    }
+
+    /// Shows the design's sample data in place of a system.
+    pub fn use_samples(&mut self) {
+        self.sampled = true;
+        self.sources = Sources::DEMO;
+        self.control = sample::control();
+        self.demo = Demo::design();
+    }
+
+    pub fn panel_source(&self, panel: Panel) -> Source {
+        self.sources.of(panel)
+    }
+
+    pub fn control_data(&self) -> ControlData {
+        self.control.clone()
+    }
+
+    pub(crate) fn ask(&mut self, request: Request) {
+        self.requests.push(request);
+    }
+
+    /// Draws everything but the overlay into the HUD's base layer; `warn` lights the amber arc.
+    pub fn draw(&mut self, hud: &mut HudRenderer, warn: bool) {
+        let open = self.frame.as_ref().map_or(0.0, |frame| frame.open);
+        if let Some(frame) = self.frame.as_mut() {
+            frame.warn = warn as u8 as f32;
+        }
+        self.module_slots.clear();
+        hud.tray_layout.clear();
+        self.draw_card(hud, open);
+        self.draw_banner(hud);
+        self.draw_crown(hud);
+        self.draw_level(hud);
+    }
+}

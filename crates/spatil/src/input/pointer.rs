@@ -7,10 +7,14 @@ use winit::event::{ElementState, MouseButton, MouseScrollDelta};
 use crate::input::drag::{BTN_LEFT, BTN_MIDDLE, BTN_RIGHT};
 use crate::input::raycast::{raycast_entity, raycast_surface};
 use crate::scene::components::WaylandSurface;
-use crate::familiar::module::ModuleId;
+use crate::familiar::host::at;
 use crate::state::SpatilState;
 
 impl SpatilState {
+    pub fn note_input(&mut self) {
+        self.last_input = std::time::Instant::now();
+    }
+
     pub fn handle_pointer_motion(&mut self, position: PhysicalPosition<f64>) {
         self.dispatch_constrained_motion((position.x, position.y).into());
     }
@@ -23,25 +27,8 @@ impl SpatilState {
             self.locked_pointer_motion();
             return;
         }
-        if self.menu_is_open() {
-            self.menu_hover(self.pointer_location);
-        }
-        let hovered_module = self.module_at(self.pointer_location);
-        let on_orb = self.orb_contains(self.pointer_location)
-            || self.card_contains(self.pointer_location)
-            || self.banner_contains(self.pointer_location)
-            || self.crown_contains(self.pointer_location)
-            || self.orb_dragging();
-        self.crown_hover(self.pointer_location);
-        self.set_orb_hover(on_orb);
-        self.card_hover(self.pointer_location);
-        // No hover tooltips on card items.
-        let in_card = self.card_contains(self.pointer_location);
-        self.cursor.hud_hover = on_orb
-            || self.level_contains(self.pointer_location)
-            || hovered_module.is_some()
-            || (self.menu_is_open() && self.menu_contains(self.pointer_location));
-        self.set_hovered_module(hovered_module.filter(|id| matches!(id, ModuleId::Tray(_)) && !in_card));
+        let hover = self.familiar_do(|f| f.pointer_hover(f.pointer));
+        self.cursor.hud_hover = hover.over_hud;
         // NDC cursor for the Aether parallax camera (y up), in output pixel space.
         let (w, h) = (
             self.wgpu_state.width.max(1) as f64,
@@ -52,7 +39,7 @@ impl SpatilState {
             (1.0 - y / h * 2.0) as f32,
         ];
         self.move_hw_cursor();
-        if self.orb_drag_motion(self.pointer_location) {
+        if self.familiar_do(|f| f.orb_drag_motion(f.pointer)) {
             return;
         }
         // A live drag owns the pointer; the client sees nothing until release.
@@ -64,7 +51,7 @@ impl SpatilState {
             return;
         };
         let location = self.pointer_location;
-        let focus = if on_orb {
+        let focus = if hover.on_orb {
             None
         } else {
             self.layer_surface_under(location)
@@ -111,22 +98,16 @@ impl SpatilState {
             }
             return;
         }
-        if self.menu_is_open() {
+        if self.familiar.menu_is_open() {
             if button_state == ButtonState::Pressed {
-                match self.menu_at(self.pointer_location) {
-                    Some(index) => self.menu_activate(index),
-                    None if !self.menu_contains(self.pointer_location) => {
-                        self.close_menu();
-                    }
-                    None => {}
-                }
+                self.familiar_do(|f| f.menu_press(f.pointer));
             }
             return;
         }
-        if button_state == ButtonState::Released && self.orb_release() {
+        if button_state == ButtonState::Released && self.familiar_do(|f| f.orb_release()) {
             return;
         }
-        if button_state == ButtonState::Released && self.card_release() {
+        if button_state == ButtonState::Released && self.familiar_do(|f| f.card_release()) {
             return;
         }
         if button_state == ButtonState::Released && self.end_drag() {
@@ -134,15 +115,15 @@ impl SpatilState {
         }
         if button_state == ButtonState::Pressed
             && button_code == BTN_LEFT
-            && self.crown_press(self.pointer_location)
+            && self.familiar_do(|f| f.crown_press(f.pointer))
         {
             return;
         }
-        if button_state == ButtonState::Released && self.crown_contains(self.pointer_location) {
+        if button_state == ButtonState::Released && self.familiar.crown_contains(at(self.pointer_location)) {
             return;
         }
         // Level's strip is not interactive, but it lies over the world: nothing reaches through.
-        if self.level_contains(self.pointer_location) && !self.orb_contains(self.pointer_location) {
+        if self.familiar.level_contains(at(self.pointer_location)) && !self.familiar.orb_contains(at(self.pointer_location)) {
             return;
         }
         if button_state == ButtonState::Pressed
@@ -150,21 +131,21 @@ impl SpatilState {
         {
             return;
         }
-        if button_state == ButtonState::Pressed && self.card_press(self.pointer_location) {
+        if button_state == ButtonState::Pressed && self.familiar_do(|f| f.card_press(f.pointer)) {
             return;
         }
-        if button_state == ButtonState::Released && self.card_contains(self.pointer_location) {
+        if button_state == ButtonState::Released && self.familiar.card_contains(at(self.pointer_location)) {
             return;
         }
-        if button_state == ButtonState::Pressed && self.banner_press(self.pointer_location) {
+        if button_state == ButtonState::Pressed && self.familiar_do(|f| f.banner_press(f.pointer)) {
             return;
         }
-        if button_state == ButtonState::Released && self.banner_contains(self.pointer_location) {
+        if button_state == ButtonState::Released && self.familiar.banner_contains(at(self.pointer_location)) {
             return;
         }
         if button_state == ButtonState::Pressed
             && button_code == BTN_LEFT
-            && self.orb_press(self.pointer_location)
+            && self.familiar_do(|f| f.orb_press(f.pointer))
         {
             return;
         }
@@ -244,11 +225,11 @@ impl SpatilState {
             return;
         }
         if let Some(steps) = wheel_steps(&frame)
-            && self.crown_scroll(self.pointer_location, steps)
+            && self.familiar_do(|f| f.crown_scroll(f.pointer, steps))
         {
             return;
         }
-        if self.level_contains(self.pointer_location) {
+        if self.familiar.level_contains(at(self.pointer_location)) {
             return;
         }
         if let Some(steps) = wheel_steps(&frame)
@@ -257,7 +238,7 @@ impl SpatilState {
             return;
         }
         if let Some(steps) = wheel_steps(&frame)
-            && self.card_scroll(self.pointer_location, steps)
+            && self.familiar_do(|f| f.card_scroll(f.pointer, steps))
         {
             return;
         }

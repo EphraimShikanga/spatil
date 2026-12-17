@@ -134,7 +134,7 @@ impl SpatilState {
         }
 
         let text_input = self.seat.text_input().clone();
-        if self.hud_input_focused() {
+        if self.familiar.hud_input_focused() {
             if !self.ime.text_input_suppressed || text_input.focus().is_some() {
                 text_input.leave();
                 text_input.set_focus(None);

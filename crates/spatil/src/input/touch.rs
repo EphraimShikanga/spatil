@@ -246,17 +246,6 @@ impl SpatilState {
         self.dispatch_touch_frame();
     }
 
-    /// Familiar's HUD at `point`, where a touch acts as the pointer.
-    fn hud_at(&self, point: Point<f64, Logical>) -> bool {
-        self.menu_is_open()
-            || self.orb_contains(point)
-            || self.card_contains(point)
-            || self.banner_contains(point)
-            || self.crown_contains(point)
-            || self.level_contains(point)
-            || self.module_at(point).is_some()
-    }
-
     fn touch_route(&mut self, at: Point<f64, Logical>, serial: Serial) -> Owner {
         if self.session_locked() {
             return match self.lock_surface_under_pointer() {
@@ -264,7 +253,7 @@ impl SpatilState {
                 None => Owner::Ignored,
             };
         }
-        if self.hud_at(at) {
+        if self.familiar.hud_at(crate::familiar::host::at(at)) {
             return if self.touch.hud.is_none() { Owner::Hud } else { Owner::Ignored };
         }
         if let Some((surface, local)) = self.layer_surface_under(at) {

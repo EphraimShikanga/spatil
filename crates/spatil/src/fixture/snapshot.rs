@@ -18,7 +18,7 @@ const WIDTH: u32 = 900;
 const HEIGHT: u32 = 600;
 const FRAME_MS: f32 = 1000.0 / 60.0;
 
-/// The time every mockup shows: hour hand at 76 degrees, minute hand at 192.
+/// The time the design shows: hour hand at 76 degrees, minute hand at 192.
 const MOCKUP_TIME: f32 = 14.0 * 3600.0 + 32.0 * 60.0;
 
 fn pump(state: &mut SpatilState, event_loop: &mut EventLoop<'static, SpatilState>, wall: Duration) {
@@ -63,64 +63,64 @@ fn agent_states(
     state.dispatch_pointer_motion_absolute(450.0, 120.0);
     let calm = Duration::from_millis(900);
 
-    // VoiceProto's sample conversation.
+    // The sample conversation.
     let said = "Group my terminal and browser into a research cluster, push it back, and bring my editor to me";
-    state.agent.set_plan(&[
+    state.familiar.agent.set_plan(&[
         "Group kitty and Firefox into a new constellation, Research".to_string(),
         "Push Research two layers back".to_string(),
         "Bring Code (orb.wgsl) in front of you".to_string(),
     ]);
-    state.agent.set_answer("Done. Research is behind you, Code is in front.");
-    state.agent.set_transcript(&said[..62]);
+    state.familiar.agent.set_answer("Done. Research is behind you, Code is in front.");
+    state.familiar.agent.set_transcript(&said[..62]);
 
-    state.agent.script_phase(AgentPhase::Listening);
+    state.familiar.agent.script_phase(AgentPhase::Listening);
     awake(state, event_loop, Duration::from_millis(90), |_, _| {});
     shot(state, "10-listening-opening");
     awake(state, event_loop, calm, |_, _| {});
     shot(state, "10-listening");
 
-    state.agent.set_transcript(said);
-    state.agent.script_phase(AgentPhase::Thinking);
+    state.familiar.agent.set_transcript(said);
+    state.familiar.agent.script_phase(AgentPhase::Thinking);
     awake(state, event_loop, Duration::from_millis(1250), |_, _| {});
     shot(state, "11-thinking");
 
-    state.agent.script_phase(AgentPhase::WaitingForYou);
+    state.familiar.agent.script_phase(AgentPhase::WaitingForYou);
     awake(state, event_loop, calm, |_, _| {});
     shot(state, "12-waiting");
-    state.preview_orb_corner(Corner::TopLeft);
+    state.familiar.preview_orb_corner(Corner::TopLeft);
     awake(state, event_loop, calm, |_, _| {});
     shot(state, "12-waiting-top-left");
-    state.preview_orb_corner(Corner::BottomRight);
+    state.familiar.preview_orb_corner(Corner::BottomRight);
     awake(state, event_loop, calm, |_, _| {});
 
-    state.agent.script_phase(AgentPhase::Working { step: 1, total: 3 });
+    state.familiar.agent.script_phase(AgentPhase::Working { step: 1, total: 3 });
     awake(state, event_loop, calm, |_, _| {});
     shot(state, "13-working");
 
-    state.agent.script_phase(AgentPhase::Answering);
+    state.familiar.agent.script_phase(AgentPhase::Answering);
     awake(state, event_loop, calm, |_, _| {});
     shot(state, "14-answering");
 
-    state.agent.script_phase(AgentPhase::Done);
+    state.familiar.agent.script_phase(AgentPhase::Done);
     awake(state, event_loop, Duration::from_millis(250), |_, _| {});
     shot(state, "15-done-sweeping");
     awake(state, event_loop, Duration::from_millis(1400), |_, _| {});
     shot(state, "16-done-idle");
 
-    state.agent.alerts = 2;
+    state.familiar.agent.alerts = 2;
     awake(state, event_loop, calm, |_, _| {});
     shot(state, "17-alert");
 
-    state.agent.focus = true;
+    state.familiar.agent.focus = true;
     awake(state, event_loop, calm, |_, _| {});
     shot(state, "18-focus");
 
-    state.agent.alerts = 0;
-    state.agent.focus = false;
-    state.agent.privacy = true;
+    state.familiar.agent.alerts = 0;
+    state.familiar.agent.focus = false;
+    state.familiar.agent.privacy = true;
     awake(state, event_loop, calm, |_, _| {});
     shot(state, "19-privacy");
-    state.agent.privacy = false;
+    state.familiar.agent.privacy = false;
 }
 
 /// A compositor renderer with no surface; the DRM path builds the same way.
@@ -172,8 +172,8 @@ pub fn run(out_dir: &Path) {
         config,
         crate::output::OutputInfo::nested(WIDTH as i32, HEIGHT as i32, 60_000),
     );
-    state.preview_orb_corner(Corner::BottomRight);
-    state.freeze_orb_clock(MOCKUP_TIME);
+    state.familiar.preview_orb_corner(Corner::BottomRight);
+    state.familiar.freeze_orb_clock(MOCKUP_TIME);
     state.rearrange_layers();
 
     let shot = |state: &mut SpatilState, name: &str| {
@@ -187,13 +187,13 @@ pub fn run(out_dir: &Path) {
     pump(&mut state, &mut event_loop, Duration::from_millis(900));
     shot(&mut state, "1-rest");
 
-    let Some(rect) = state.orb_rect() else {
+    let Some(rect) = state.familiar.orb_rect() else {
         eprintln!("hud-snapshot: the orb has no rect at {WIDTH}x{HEIGHT}");
         return;
     };
     let centre = (
-        rect.loc.x as f64 + rect.size.w as f64 * 0.5,
-        rect.loc.y as f64 + rect.size.h as f64 * 0.5,
+        rect.x as f64 + rect.w as f64 * 0.5,
+        rect.y as f64 + rect.h as f64 * 0.5,
     );
     state.dispatch_pointer_motion_absolute(centre.0, centre.1);
     pump(&mut state, &mut event_loop, Duration::from_millis(400));
@@ -208,12 +208,12 @@ pub fn run(out_dir: &Path) {
     pump(&mut state, &mut event_loop, Duration::from_millis(700));
     shot(&mut state, "3-open");
 
-    if let Some((_, r)) = state.module_slots.first().cloned() {
+    if let Some((_, r)) = state.familiar.module_slots.first().cloned() {
         state.dispatch_pointer_motion_absolute((r[0] + r[2] * 0.5) as f64, (r[1] + r[3] * 0.5) as f64);
         pump(&mut state, &mut event_loop, Duration::from_millis(300));
         shot(&mut state, "4-tile-hover");
     }
-    if let Some(r) = state.card_destination_rect(crate::familiar::card::Destination::Calendar) {
+    if let Some(r) = state.familiar.card_destination_rect(crate::familiar::card::Destination::Calendar) {
         state.dispatch_pointer_motion_absolute((r[0] + r[2] * 0.5) as f64, (r[1] + r[3] * 0.5) as f64);
         state.dispatch_pointer_button(BTN_LEFT, ButtonState::Pressed);
         state.dispatch_pointer_button(BTN_LEFT, ButtonState::Released);
@@ -225,14 +225,14 @@ pub fn run(out_dir: &Path) {
     state.dispatch_pointer_button(BTN_LEFT, ButtonState::Pressed);
     state.dispatch_pointer_button(BTN_LEFT, ButtonState::Released);
     pump(&mut state, &mut event_loop, Duration::from_millis(600));
-    println!("orb click while open closes the card: {}", !state.orb_expanded());
+    println!("orb click while open closes the card: {}", !state.familiar.orb_expanded());
     state.dispatch_pointer_button(BTN_LEFT, ButtonState::Pressed);
     state.dispatch_pointer_button(BTN_LEFT, ButtonState::Released);
 
-    state.preview_orb_corner(Corner::TopLeft);
+    state.familiar.preview_orb_corner(Corner::TopLeft);
     pump(&mut state, &mut event_loop, Duration::from_millis(900));
     shot(&mut state, "6-top-left");
-    state.preview_orb_corner(Corner::BottomRight);
+    state.familiar.preview_orb_corner(Corner::BottomRight);
 
     // Off the card first: a click on a tile would launch its control application.
     state.dispatch_pointer_motion_absolute(450.0, 120.0);
@@ -265,7 +265,7 @@ fn awake_until(
     done(state)
 }
 
-/// Holds the orb with no agent and no IPC: the stand-in plays VoiceProto's whole conversation.
+/// Holds the orb with no agent and no IPC: the stand-in plays the whole sample conversation.
 fn stand_in(
     state: &mut SpatilState,
     event_loop: &mut EventLoop<'static, SpatilState>,
@@ -274,10 +274,10 @@ fn stand_in(
 ) {
     use crate::familiar::agent::AgentPhase;
     use crate::familiar::banner::BannerButton;
-    state.agent.script_phase(AgentPhase::Idle);
-    state.agent.set_transcript("");
-    state.agent.set_plan(&[]);
-    state.agent.set_answer("");
+    state.familiar.agent.script_phase(AgentPhase::Idle);
+    state.familiar.agent.set_transcript("");
+    state.familiar.agent.set_plan(&[]);
+    state.familiar.agent.set_answer("");
     state.dispatch_pointer_motion_absolute(centre.0, centre.1);
     state.dispatch_pointer_button(BTN_LEFT, ButtonState::Pressed);
     awake(state, event_loop, Duration::from_millis(1800), |_, _| {});
@@ -285,29 +285,29 @@ fn stand_in(
     state.dispatch_pointer_button(BTN_LEFT, ButtonState::Released);
     awake(state, event_loop, Duration::from_millis(700), |_, _| {});
     shot(state, "31-released-thinking");
-    let plan = awake_until(state, event_loop, Duration::from_secs(6), |s| s.agent.phase() == AgentPhase::WaitingForYou);
+    let plan = awake_until(state, event_loop, Duration::from_secs(6), |s| s.familiar.agent.phase() == AgentPhase::WaitingForYou);
     println!("the stand-in brings a plan: {plan}");
     awake(state, event_loop, Duration::from_millis(700), |_, _| {});
     shot(state, "32-plan");
-    if let Some(r) = state.banner_button(BannerButton::DoIt) {
+    if let Some(r) = state.familiar.banner_button(BannerButton::DoIt) {
         state.dispatch_pointer_motion_absolute((r[0] + r[2] * 0.5) as f64, (r[1] + r[3] * 0.5) as f64);
         state.dispatch_pointer_button(BTN_LEFT, ButtonState::Pressed);
         state.dispatch_pointer_button(BTN_LEFT, ButtonState::Released);
     }
     state.dispatch_pointer_motion_absolute(450.0, 120.0);
     awake_until(state, event_loop, Duration::from_secs(6), |s| {
-        matches!(s.agent.phase(), AgentPhase::Working { step: 1, .. })
+        matches!(s.familiar.agent.phase(), AgentPhase::Working { step: 1, .. })
     });
     awake(state, event_loop, Duration::from_millis(600), |_, _| {});
     shot(state, "33-working");
-    let answer = awake_until(state, event_loop, Duration::from_secs(10), |s| s.agent.phase() == AgentPhase::Answering);
+    let answer = awake_until(state, event_loop, Duration::from_secs(10), |s| s.familiar.agent.phase() == AgentPhase::Answering);
     println!("then the answer: {answer}");
     awake(state, event_loop, Duration::from_millis(900), |_, _| {});
     shot(state, "34-answering");
-    awake_until(state, event_loop, Duration::from_secs(12), |s| s.agent.phase() == AgentPhase::Done);
+    awake_until(state, event_loop, Duration::from_secs(12), |s| s.familiar.agent.phase() == AgentPhase::Done);
     awake(state, event_loop, Duration::from_millis(250), |_, _| {});
     shot(state, "35-sweeping-home");
-    let home = awake_until(state, event_loop, Duration::from_secs(5), |s| s.agent.phase() == AgentPhase::Idle);
+    let home = awake_until(state, event_loop, Duration::from_secs(5), |s| s.familiar.agent.phase() == AgentPhase::Idle);
     println!("and home to the time: {home}");
 }
 
@@ -318,10 +318,10 @@ fn crown(
 ) {
     use crate::familiar::agent::AgentPhase;
     use spatil_services::mpris::{NowPlaying, Playback, Track};
-    state.agent.script_phase(AgentPhase::Idle);
+    state.familiar.agent.script_phase(AgentPhase::Idle);
     state.dispatch_pointer_motion_absolute(450.0, 120.0);
-    println!("now playing on the session bus: {}", state.crown_report()["now_playing"]);
-    // Crown.dc.html's sample track; its art is the mockup's placeholder colour.
+    println!("now playing on the session bus: {}", state.orb_report()["crown"]["now_playing"]);
+    // A sample track; its art is a flat colour.
     let track = |playback| NowPlaying {
         bus: "snapshot".to_string(),
         track: Track {
@@ -352,7 +352,7 @@ fn crown(
     hold(state, event_loop, Playback::Playing);
     shot(state, "20-crown");
 
-    if let Some(r) = state.crown_rect() {
+    if let Some(r) = state.familiar.crown_rect() {
         state.dispatch_pointer_motion_absolute((r[0] + r[2] * 0.5) as f64, (r[1] + r[3] * 0.5) as f64);
     }
     hold(state, event_loop, Playback::Playing);
@@ -361,18 +361,18 @@ fn crown(
     shot(state, "22-crown-paused");
 
     state.dispatch_pointer_motion_absolute(450.0, 120.0);
-    let orb = state.orb_rect().expect("orb");
-    let (cx, cy) = (orb.loc.x as f64 + 28.0, orb.loc.y as f64 + 28.0);
+    let orb = state.familiar.orb_rect().expect("orb");
+    let (cx, cy) = (orb.x as f64 + 28.0, orb.y as f64 + 28.0);
     state.dispatch_pointer_motion_absolute(cx, cy);
     state.dispatch_pointer_button(BTN_LEFT, ButtonState::Pressed);
     state.dispatch_pointer_button(BTN_LEFT, ButtonState::Released);
     hold(state, event_loop, Playback::Playing);
-    if let Some(r) = state.crown_rect() {
+    if let Some(r) = state.familiar.crown_rect() {
         state.dispatch_pointer_motion_absolute((r[0] + r[2] * 0.5) as f64, (r[1] + r[3] * 0.5) as f64);
     }
     hold(state, event_loop, Playback::Playing);
     shot(state, "23-crown-card");
-    state.close_orb();
+    state.familiar.close_orb();
     state.set_now_playing(None);
 }
 
@@ -382,21 +382,21 @@ fn gestures(
     centre: (f64, f64),
 ) {
     use crate::familiar::agent::AgentPhase;
-    state.agent.set_phase(AgentPhase::Idle);
+    state.familiar.agent.set_phase(AgentPhase::Idle);
     state.dispatch_pointer_motion_absolute(centre.0, centre.1);
     state.dispatch_pointer_button(BTN_LEFT, ButtonState::Pressed);
     awake(state, event_loop, Duration::from_millis(450), |_, _| {});
-    println!("holding the orb listens: {}", state.agent.phase() == AgentPhase::Listening);
+    println!("holding the orb listens: {}", state.familiar.agent.phase() == AgentPhase::Listening);
     state.dispatch_pointer_button(BTN_LEFT, ButtonState::Released);
-    println!("letting go sends: {}", state.agent.phase() == AgentPhase::Thinking);
+    println!("letting go sends: {}", state.familiar.agent.phase() == AgentPhase::Thinking);
 
-    state.agent.set_phase(AgentPhase::Idle);
-    let was_open = state.orb_expanded();
+    state.familiar.agent.set_phase(AgentPhase::Idle);
+    let was_open = state.familiar.orb_expanded();
     state.dispatch_pointer_button(BTN_LEFT, ButtonState::Pressed);
     awake(state, event_loop, Duration::from_millis(120), |_, _| {});
     state.dispatch_pointer_button(BTN_LEFT, ButtonState::Released);
-    println!("a quick click toggles the card: {}", state.orb_expanded() != was_open);
-    state.close_orb();
+    println!("a quick click toggles the card: {}", state.familiar.orb_expanded() != was_open);
+    state.familiar.close_orb();
     awake(state, event_loop, Duration::from_millis(500), |_, _| {});
 
     use crate::familiar::banner::BannerButton;
@@ -405,21 +405,21 @@ fn gestures(
         state.dispatch_pointer_button(BTN_LEFT, ButtonState::Pressed);
         state.dispatch_pointer_button(BTN_LEFT, ButtonState::Released);
     };
-    state.agent.set_phase(AgentPhase::WaitingForYou);
+    state.familiar.agent.set_phase(AgentPhase::WaitingForYou);
     awake(state, event_loop, Duration::from_millis(900), |_, _| {});
-    if let Some(r) = state.banner_button(BannerButton::DoIt) {
+    if let Some(r) = state.familiar.banner_button(BannerButton::DoIt) {
         click(state, r);
     }
     println!(
         "Do it starts working: {}",
-        matches!(state.agent.phase(), AgentPhase::Working { step: 0, total: 3 })
+        matches!(state.familiar.agent.phase(), AgentPhase::Working { step: 0, total: 3 })
     );
-    state.agent.set_phase(AgentPhase::Answering);
+    state.familiar.agent.set_phase(AgentPhase::Answering);
     awake(state, event_loop, Duration::from_millis(900), |_, _| {});
-    if let Some(r) = state.banner_button(BannerButton::Undo) {
+    if let Some(r) = state.familiar.banner_button(BannerButton::Undo) {
         click(state, r);
     }
-    println!("Undo ends the answer: {}", state.agent.phase() == AgentPhase::Done);
+    println!("Undo ends the answer: {}", state.familiar.agent.phase() == AgentPhase::Done);
 }
 
 /// The design viewport.
@@ -435,7 +435,7 @@ pub fn settle(state: &mut SpatilState, event_loop: &mut EventLoop<'static, Spati
     }
 }
 
-/// Which part of a storyboard reference a frame is, and where that part is in our frame.
+/// Which part of a reference image a frame is, and where that part is in our frame.
 #[derive(serde::Serialize)]
 pub struct Crop {
     pub reference: &'static str,
@@ -470,7 +470,7 @@ fn main_and_wifi(state: &mut SpatilState, event_loop: &mut EventLoop<'static, Sp
 fn open_panel(state: &mut SpatilState, event_loop: &mut EventLoop<'static, SpatilState>, panel: crate::familiar::card::Panel) {
     state.open_card_for_fixture();
     settle(state, event_loop, 1200.0);
-    state.card_push(panel);
+    state.familiar_do(|f| f.card_push(panel));
     settle(state, event_loop, 1500.0);
 }
 
@@ -491,7 +491,7 @@ fn power(state: &mut SpatilState, event_loop: &mut EventLoop<'static, SpatilStat
 
 fn session(state: &mut SpatilState, event_loop: &mut EventLoop<'static, SpatilState>, shot: &Shot<'_>) {
     open_panel(state, event_loop, crate::familiar::card::Panel::Session);
-    state.card_activate_panel(crate::familiar::card::Target::SessionRow(crate::familiar::sample::SessionAction::ShutDown));
+    state.familiar_do(|f| f.card_activate_panel(crate::familiar::card::Target::SessionRow(crate::familiar::sample::SessionAction::ShutDown)));
     settle(state, event_loop, 1500.0);
     shot(state, "session", None);
 }
@@ -501,25 +501,25 @@ fn capture(state: &mut SpatilState, event_loop: &mut EventLoop<'static, SpatilSt
     shot(state, "capture", None);
 }
 
-/// Privacy.dc.html: frame 1 is the closed orb with its light, frame 2 the card's top rows.
+/// Frame 1 is the closed orb with its light, frame 2 the card's top rows.
 fn privacy(state: &mut SpatilState, event_loop: &mut EventLoop<'static, SpatilState>, shot: &Shot<'_>) {
-    state.agent.privacy = true;
+    state.familiar.agent.privacy = true;
     settle(state, event_loop, 900.0);
     shot(state, "privacy-1", Some(Crop { reference: "Privacy", ours: [0.0, 520.0, 440.0, 300.0], at: [0.0, 0.0] }));
     state.open_card_for_fixture();
     settle(state, event_loop, 1500.0);
-    let card = state.card_rect().unwrap_or([48.0, 0.0, 380.0, 0.0]);
+    let card = state.familiar.card_rect().unwrap_or([48.0, 0.0, 380.0, 0.0]);
     shot(state, "privacy-2", Some(Crop { reference: "Privacy", ours: [card[0], card[1], 380.0, 116.0], at: [30.0, 422.0] }));
 }
 
-/// Arrival.dc.html: the banner out, folded into the dot, and the hollow ring under Focus.
+/// The banner out, folded into the dot, and the hollow ring under Focus.
 fn arrival(state: &mut SpatilState, event_loop: &mut EventLoop<'static, SpatilState>, shot: &Shot<'_>) {
-    state.demo_alert();
+    state.familiar_do(|f| f.demo_alert());
     settle(state, event_loop, 1200.0);
     shot(state, "arrival-1", Some(Crop { reference: "Arrival", ours: [0.0, 548.0, 440.0, 272.0], at: [0.0, 0.0] }));
     settle(state, event_loop, crate::familiar::banner::ALERT_HOLD_MS + 600.0);
     shot(state, "arrival-2", Some(Crop { reference: "Arrival", ours: [0.0, 548.0, 440.0, 272.0], at: [0.0, 274.0] }));
-    state.agent.focus = true;
+    state.familiar.agent.focus = true;
     settle(state, event_loop, 900.0);
     shot(state, "arrival-3", Some(Crop { reference: "Arrival", ours: [0.0, 548.0, 440.0, 272.0], at: [0.0, 548.0] }));
 }
@@ -540,11 +540,11 @@ fn level(state: &mut SpatilState, event_loop: &mut EventLoop<'static, SpatilStat
     show(state, event_loop, "level-4", "mic", &[0.0, 1.0], frame(554.0, 176.0));
     show(state, event_loop, "level-5", "layout", &[], frame(732.0, 176.0));
     // Frame 6 is Familiar working (the 0.45 arc) with the banner kept back for this frame.
-    state.agent.script_phase(AgentPhase::Working { step: 9, total: 20 });
-    state.hold_banner_back(true);
+    state.familiar.agent.script_phase(AgentPhase::Working { step: 9, total: 20 });
+    state.familiar.hold_banner_back(true);
     show(state, event_loop, "level-6", "volume", &[0.62], frame(910.0, 176.0));
-    state.hold_banner_back(false);
-    state.agent.script_phase(AgentPhase::Idle);
+    state.familiar.hold_banner_back(false);
+    state.familiar.agent.script_phase(AgentPhase::Idle);
     state.open_card_for_fixture();
     settle(state, event_loop, 1200.0);
     show(state, event_loop, "level-7", "volume", &[0.62], Crop { reference: "Level", ours: [48.0, 740.0, 380.0, 68.0], at: [48.0, 1382.0] });
@@ -570,12 +570,12 @@ fn map(state: &mut SpatilState, event_loop: &mut EventLoop<'static, SpatilState>
     shot(state, "map", None);
 }
 
-/// AgentAsk.dc.html: typing mode with the design's request in the focused input.
+/// Typing mode with the design's request in the focused input.
 fn agent_ask(state: &mut SpatilState, event_loop: &mut EventLoop<'static, SpatilState>, shot: &Shot<'_>) {
     state.open_card_for_fixture();
     settle(state, event_loop, 1200.0);
-    state.open_typing("Group my terminal and browser into a research cluster");
-    state.hud_input_key(spatil_hud::widgets::InputKey::Home);
+    state.familiar_do(|f| f.open_typing("Group my terminal and browser into a research cluster"));
+    state.familiar_do(|f| f.hud_input_key(spatil_hud::widgets::InputKey::Home));
     settle(state, event_loop, 1500.0);
     shot(state, "agentask", None);
 }
@@ -585,29 +585,28 @@ fn agent_plan(state: &mut SpatilState, event_loop: &mut EventLoop<'static, Spati
     shot(state, "agentplan", None);
 }
 
-/// AgentRun.dc.html: step 2 of 3 under way, the rim a third full.
+/// Step 2 of 3 under way, the rim a third full.
 fn agent_run(state: &mut SpatilState, event_loop: &mut EventLoop<'static, SpatilState>, shot: &Shot<'_>) {
     open_panel(state, event_loop, crate::familiar::card::Panel::AgentRun);
-    state.card.ask.flow = crate::familiar::panels::agent::Flow::Running { step: 1, ms: -60_000.0 };
-    state.script_run_step(1);
+    state.familiar.card.ask.flow = crate::familiar::panels::agent::Flow::Running { step: 1, ms: -60_000.0 };
+    state.familiar_do(|f| f.script_run_step(1));
     settle(state, event_loop, 1200.0);
     shot(state, "agentrun", None);
 }
 
-/// VoiceCard.dc.html: holding the Foot's orb with the card open (compared on the foot strip).
+/// Holding the Foot's orb with the card open (compared on the foot strip).
 fn voice_card(state: &mut SpatilState, event_loop: &mut EventLoop<'static, SpatilState>, shot: &Shot<'_>) {
     state.open_card_for_fixture();
     settle(state, event_loop, 1200.0);
-    let said = state.demo.voice_transcript.clone();
-    state.agent.set_transcript(&said);
-    state.agent.script_phase(crate::familiar::agent::AgentPhase::Listening);
-    // The mockup's `vu` marks as Chrome captured them, 1.5s into the animation
-    // (`--virtual-time-budget=1500`); the shot itself adds the last frame.
+    let said = state.familiar.demo.voice_transcript.clone();
+    state.familiar.agent.set_transcript(&said);
+    state.familiar.agent.script_phase(crate::familiar::agent::AgentPhase::Listening);
+    // The reference shows the voice marks 1.5s into their animation; the shot itself adds the last frame.
     settle(state, event_loop, 1500.0 - FRAME_MS);
     shot(state, "voicecard", Some(Crop { reference: "VoiceCard", ours: [48.0, 740.0, 380.0, 68.0], at: [48.0, 740.0] }));
 }
 
-/// Stage 17's overview routing ("Defined here"): each target pushes its panel.
+/// The Overview's routing: each target pushes its panel.
 fn routing(state: &mut SpatilState, event_loop: &mut EventLoop<'static, SpatilState>, _shot: &Shot<'_>) {
     use crate::familiar::card::{Destination, Panel, Target, Toggle};
     let cases = [
@@ -625,8 +624,8 @@ fn routing(state: &mut SpatilState, event_loop: &mut EventLoop<'static, SpatilSt
         state.reset_for_fixture();
         state.open_card_for_fixture();
         settle(state, event_loop, 300.0);
-        state.card_activate(target.clone());
-        let ok = state.card.top() == panel;
+        state.familiar_do(|f| f.card_activate(target.clone()));
+        let ok = state.familiar.card.top() == panel;
         println!("overview routing {target:?} -> {panel:?}: {}", if ok { "ok" } else { "FAILED" });
     }
 }
@@ -689,9 +688,9 @@ fn design_state(scale: u32, out_dir: &Path) -> Result<(SpatilState, EventLoop<'s
     let mut state = SpatilState::new(display.handle(), event_loop.handle(), event_loop.get_signal(), gpu, config, crate::output::OutputInfo::nested(DESIGN_W as i32, DESIGN_H as i32, 60_000));
     // The display must outlive the state's handle; the fixture is one short process.
     std::mem::forget(display);
-    state.preview_orb_corner(Corner::BottomRight);
-    state.freeze_orb_clock(MOCKUP_TIME);
-    state.fixture.0 = Some(crate::fixture::control::sample());
+    state.familiar.preview_orb_corner(Corner::BottomRight);
+    state.familiar.freeze_orb_clock(MOCKUP_TIME);
+    state.familiar.use_samples();
     state.prepare_fixture();
     state.rearrange_layers();
     state.dispatch_pointer_motion_absolute(20.0, 20.0);
@@ -702,8 +701,8 @@ fn design_fixture_at(out_dir: &Path, scale: u32, only: Option<&str>, frames: boo
     let (mut state, mut event_loop, shooter) = design_state(scale, out_dir)?;
     let suffix = if scale == 1 { String::new() } else { format!("@{scale}x") };
     let shot = |state: &mut SpatilState, name: &str, crop: Option<Crop>| {
-        state.hud_log.enable(scale == 1);
-        state.hud_log.clear();
+        state.familiar.hud_log.enable(scale == 1);
+        state.familiar.hud_log.clear();
         // One more frame so the log holds exactly what this capture shows.
         state.tick_animations(FRAME_MS);
         match capture_frame(&shooter, &mut state.wgpu_state, &mut state.world, &format!("{name}{suffix}")) {
@@ -718,7 +717,7 @@ fn design_fixture_at(out_dir: &Path, scale: u32, only: Option<&str>, frames: boo
         }
         if scale == 1 {
             let path = out_dir.join(format!("{name}.layout.json"));
-            if let Err(err) = std::fs::write(&path, state.hud_log.json()) {
+            if let Err(err) = std::fs::write(&path, state.familiar.hud_log.json()) {
                 eprintln!("hud-snapshot {}: {err}", path.display());
             }
             if let Some(crop) = crop {
@@ -726,7 +725,7 @@ fn design_fixture_at(out_dir: &Path, scale: u32, only: Option<&str>, frames: boo
                 let _ = std::fs::write(&path, serde_json::to_string_pretty(&crop).unwrap_or_default());
             }
         }
-        state.hud_log.enable(false);
+        state.familiar.hud_log.enable(false);
     };
 
     for screen in DESIGN_SCREENS {
@@ -746,13 +745,13 @@ fn design_fixture_at(out_dir: &Path, scale: u32, only: Option<&str>, frames: boo
                 shot(state, &format!("corner-{cname}-{name}"), None);
             };
             for screen in DESIGN_SCREENS.iter().filter(|s| s.name != "Routing") {
-                state.preview_orb_corner(corner);
+                state.familiar.preview_orb_corner(corner);
                 state.reset_for_fixture();
                 settle(&mut state, &mut event_loop, 900.0);
                 (screen.run)(&mut state, &mut event_loop, &corner_shot);
             }
         }
-        state.preview_orb_corner(Corner::BottomRight);
+        state.familiar.preview_orb_corner(Corner::BottomRight);
     }
     Ok(())
 }
@@ -760,7 +759,7 @@ fn design_fixture_at(out_dir: &Path, scale: u32, only: Option<&str>, frames: boo
 fn hud_frame(gpu: &WgpuState) -> String {
     let orb = gpu.orb_frame.as_ref().map(|frame| {
         let screen = [gpu.width.max(1) as f32, gpu.height.max(1) as f32];
-        bytemuck::cast_slice(&[crate::renderer::orb::uniform(frame, &gpu.orb, screen, gpu.hud.scale)]).to_vec()
+        bytemuck::cast_slice(&[spatil_familiar::frame::uniform(frame, &gpu.orb, screen, gpu.hud.scale)]).to_vec()
     });
     let clear = gpu.flat_backdrop.unwrap_or([0.0, 0.0, 0.0, 1.0]);
     serde_json::to_string(&spatil_hud::frame::HudFrame::capture(&gpu.hud, clear, orb)).unwrap_or_default()
@@ -769,8 +768,8 @@ fn hud_frame(gpu: &WgpuState) -> String {
 impl SpatilState {
     /// Toggle states and stand-in tray pixmaps the design's sample data implies.
     fn prepare_fixture(&mut self) {
-        self.card.keep_awake = true;
-        self.agent.focus = false;
+        self.familiar.card.keep_awake = true;
+        self.familiar.agent.focus = false;
         let scale = self.wgpu_state.hud.scale;
         for (key, name) in [("dest:fixture:cloud", "tray-cloud"), ("dest:fixture:chat", "tray-chat"), ("dest:fixture:shield", "tray-shield")] {
             let icon = spatil_hud::icons::markup(name).and_then(|svg| spatil_hud::icons::rasterize(svg, scale));
@@ -781,34 +780,33 @@ impl SpatilState {
     }
 
     fn open_card_for_fixture(&mut self) {
-        self.open_orb();
+        self.familiar_do(|f| f.open_orb());
     }
 
     /// Back to a closed orb with the design's demo data and nothing pending.
     fn reset_for_fixture(&mut self) {
-        self.close_orb();
-        self.card.reset();
-        self.demo = crate::familiar::sample::Demo::design();
-        self.fixture.0 = Some(crate::fixture::control::sample());
-        self.agent.script_phase(crate::familiar::agent::AgentPhase::Idle);
-        self.agent.focus = false;
-        self.agent.privacy = false;
-        self.agent.alerts = 0;
-        self.card.keep_awake = true;
-        self.card.ask = Default::default();
-        self.banner.arrival = None;
-        self.hold_banner_back(false);
-        self.level = Default::default();
+        self.familiar.close_orb();
+        self.familiar.card.reset();
+        self.familiar.use_samples();
+        self.familiar.agent.script_phase(crate::familiar::agent::AgentPhase::Idle);
+        self.familiar.agent.focus = false;
+        self.familiar.agent.privacy = false;
+        self.familiar.agent.alerts = 0;
+        self.familiar.card.keep_awake = true;
+        self.familiar.card.ask = Default::default();
+        self.familiar.banner.arrival = None;
+        self.familiar.hold_banner_back(false);
+        self.familiar.level = Default::default();
         self.dispatch_pointer_motion_absolute(20.0, 20.0);
     }
 
     fn fixture_push_wifi(&mut self) {
-        self.card_push(crate::familiar::card::Panel::Wifi);
+        self.familiar_do(|f| f.card_push(crate::familiar::card::Panel::Wifi));
     }
 
     /// HomeNet-5G open for a password, eight characters typed (the design's "hunter22").
     fn fixture_expand_password(&mut self) {
-        self.card_activate(crate::familiar::card::Target::Network("HomeNet-5G".to_string()));
-        self.hud_input_text("hunter22");
+        self.familiar_do(|f| f.card_activate(crate::familiar::card::Target::Network("HomeNet-5G".to_string())));
+        self.familiar_do(|f| f.hud_input_text("hunter22"));
     }
 }

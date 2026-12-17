@@ -2922,6 +2922,7 @@ dependencies = [
  "serde_json",
  "smithay",
  "spatil-config",
+ "spatil-familiar",
  "spatil-hud",
  "spatil-ipc",
  "spatil-services",
@@ -2945,6 +2946,17 @@ dependencies = [
  "toml_edit",
  "tracing",
  "xkbcommon",
+]
+
+[[package]]
+name = "spatil-familiar"
+version = "0.1.0"
+dependencies = [
+ "resvg",
+ "serde_json",
+ "spatil-config",
+ "spatil-hud",
+ "tracing",
 ]
 
 [[package]]

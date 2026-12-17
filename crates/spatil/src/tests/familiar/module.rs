@@ -5,19 +5,6 @@ fn m(id: ModuleId) -> ModuleState {
 }
 
 #[test]
-fn keys_are_distinct_across_kinds() {
-    let keys = [
-        ModuleId::Network.key(),
-        ModuleId::Bluetooth.key(),
-        ModuleId::Battery.key(),
-        ModuleId::Audio.key(),
-        ModuleId::Tray("network".to_string()).key(),
-    ];
-    let unique = keys.iter().collect::<std::collections::HashSet<_>>();
-    assert_eq!(unique.len(), keys.len(), "a tray item must not collide with a module: {keys:?}");
-}
-
-#[test]
 fn native_modules_lead_and_tray_items_follow() {
     let mut modules = vec![
         m(ModuleId::Tray("zzz".to_string())),

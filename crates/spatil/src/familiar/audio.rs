@@ -133,7 +133,7 @@ impl SpatilState {
                 app.volume = hold_local(&mut self.sound_local, now, id, app.volume);
             }
         }
-        let dragging = matches!(self.card.dragging, Some(crate::familiar::card::Slider::App(_)));
+        let dragging = matches!(self.familiar.card.dragging, Some(crate::familiar::card::Slider::App(_)));
         if let Some(old) = self.sound.as_ref() {
             sound.apps = reconcile_apps(&old.apps, std::mem::take(&mut sound.apps), dragging);
         }

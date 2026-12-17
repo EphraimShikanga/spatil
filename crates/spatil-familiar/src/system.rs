@@ -1,0 +1,240 @@
+//! The system as Familiar shows it: plain data, filled by whoever hosts it.
+
+use crate::card::Panel;
+use crate::control::WifiNetwork;
+use crate::sample::{Alert, BtState, CalendarEvent, EarlierAlert, PrivacyRow, SessionAction, SoundOutput, Source};
+
+/// Where each panel's data comes from; the panels without a backend are always Demo.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Sources {
+    pub wifi: Source,
+    pub bluetooth: Source,
+    pub sound: Source,
+    pub battery: Source,
+    pub calendar: Source,
+    pub session: Source,
+    pub alerts: Source,
+}
+
+impl Sources {
+    pub const DEMO: Self = Self {
+        wifi: Source::Demo,
+        bluetooth: Source::Demo,
+        sound: Source::Demo,
+        battery: Source::Demo,
+        calendar: Source::Demo,
+        session: Source::Demo,
+        alerts: Source::Demo,
+    };
+
+    pub fn of(&self, panel: Panel) -> Source {
+        match panel {
+            Panel::Wifi => self.wifi,
+            Panel::Bluetooth => self.bluetooth,
+            Panel::Sound => self.sound,
+            Panel::Battery => self.battery,
+            Panel::Calendar => self.calendar,
+            Panel::Session => self.session,
+            Panel::Alerts => self.alerts,
+            _ => Source::Demo,
+        }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct BtRow {
+    /// What a click names the device by.
+    pub id: String,
+    pub group: BtState,
+    pub name: String,
+    pub icon: &'static str,
+    pub connected: bool,
+    pub detail: String,
+    pub action: &'static str,
+    pub enabled: bool,
+}
+
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct Bluetooth {
+    pub devices: Vec<BtRow>,
+    pub searching: bool,
+}
+
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct Sound {
+    pub outputs: Vec<SoundOutput>,
+    pub chosen: Option<usize>,
+    /// Each app's name and volume.
+    pub apps: Vec<(String, f32)>,
+    pub input: Option<String>,
+}
+
+/// What Level's strip says about each kind.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct Levels {
+    pub volume: f32,
+    pub muted: bool,
+    pub speakers: String,
+    pub brightness: f32,
+    pub display: String,
+    pub mic_muted: bool,
+    pub mic: String,
+    /// The keyboard layout's name and short code.
+    pub layout: (String, String),
+}
+
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct Power {
+    pub headline: String,
+    pub detail: String,
+    /// The chosen mode and which answer; none without a power-profiles daemon.
+    pub modes: Option<(Option<usize>, [bool; 3])>,
+}
+
+/// Which session actions the system allows.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Gates {
+    pub sleep: bool,
+    pub log_out: bool,
+    pub restart: bool,
+    pub shut_down: bool,
+}
+
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct Session {
+    pub gates: Option<Gates>,
+    /// The confirm row's running-command sentence.
+    pub running: Option<String>,
+}
+
+pub type Date = (i32, u32, u32);
+
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct Calendar {
+    pub today: Date,
+    pub events: Vec<CalendarEvent>,
+    /// The days of the month on show that have events.
+    pub marked: Vec<Date>,
+}
+
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct Alerts {
+    pub cards: Vec<Alert>,
+    pub earlier: Vec<EarlierAlert>,
+    pub absent: String,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct NowPlaying {
+    pub title: String,
+    pub artist: String,
+    pub playing: bool,
+    /// 0..1 of the track.
+    pub progress: f32,
+}
+
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct System {
+    pub bluetooth: Bluetooth,
+    pub sound: Sound,
+    pub levels: Levels,
+    pub power: Power,
+    pub session: Session,
+    pub calendar: Calendar,
+    pub alerts: Alerts,
+    pub privacy: Vec<PrivacyRow>,
+    pub now_playing: Option<NowPlaying>,
+}
+
+/// What the Session panel and IPC `familiar_session` can ask for.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum SessionCommand {
+    Lock,
+    Sleep,
+    Row(SessionAction),
+}
+
+impl SessionCommand {
+    pub fn parse(name: &str) -> Option<Self> {
+        Some(match name {
+            "lock" => Self::Lock,
+            "sleep" => Self::Sleep,
+            "logout" => Self::Row(SessionAction::LogOut),
+            "restart" => Self::Row(SessionAction::Restart),
+            "shutdown" => Self::Row(SessionAction::ShutDown),
+            _ => return None,
+        })
+    }
+}
+
+/// Whether the gates allow a command; Lock always works.
+pub fn gated(gates: Option<&Gates>, command: SessionCommand) -> bool {
+    let Some(g) = gates else { return command == SessionCommand::Lock };
+    match command {
+        SessionCommand::Lock => true,
+        SessionCommand::Sleep => g.sleep,
+        SessionCommand::Row(SessionAction::LogOut) => g.log_out,
+        SessionCommand::Row(SessionAction::Restart) => g.restart,
+        SessionCommand::Row(SessionAction::ShutDown) => g.shut_down,
+    }
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub enum WifiRequest {
+    Power(bool),
+    Disconnect,
+    Saved(WifiNetwork),
+    Join { network: WifiNetwork, password: Option<String> },
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub enum AlertRequest {
+    ClearAll,
+    /// Card and button, as last drawn.
+    Action(usize, usize),
+    Body(usize),
+    Expand(usize),
+}
+
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum MediaRequest {
+    PlayPause,
+    Next,
+    Volume(f64),
+}
+
+/// What Familiar asks its host to do.
+#[derive(Debug, Clone, PartialEq)]
+pub enum Request {
+    CardOpened,
+    PanelOpened(Panel),
+    Wifi(WifiRequest),
+    BluetoothPower(bool),
+    /// The device's action button, by `BtRow::id`.
+    BluetoothDevice(String),
+    Volume(f32),
+    Brightness(f32),
+    AppVolume(usize, f32),
+    SoundOutput(usize),
+    PowerMode(usize),
+    /// A confirm row opened: read what is still running.
+    ReadRunning,
+    Session(SessionCommand),
+    Alerts(AlertRequest),
+    Media(MediaRequest),
+    OpenLink(String),
+    PrivacyStop(usize),
+    PrivacyFly(usize),
+    /// The system's own settings for a module.
+    Launch(crate::module::ModuleId),
+    Settings,
+    KeepAwake(bool),
+    NightLight(bool),
+    ToggleScene,
+    SaveCorner(spatil_config::Corner),
+    MenuEvent { bus: String, path: String, id: i32 },
+}
+
+#[cfg(test)]
+#[path = "tests/system.rs"]
+mod tests;

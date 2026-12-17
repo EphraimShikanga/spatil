@@ -18,17 +18,11 @@ use std::time::Duration;
 
 use cgmath::Vector3;
 use spatil_config::{Action, KeyCombo, SceneMode, SessionState, SpatilConfig};
-use spatil_hud::menu::MenuRuntime;
+use spatil_familiar::Familiar;
 
 use crate::input::drag::{Drag, Navigate};
 use crate::renderer::WgpuState;
-use crate::familiar::agent::AgentRuntime;
-use crate::familiar::banner::BannerRuntime;
-use crate::familiar::card::CardRuntime;
-use crate::familiar::crown::CrownRuntime;
-use crate::familiar::orb::OrbRuntime;
-use crate::familiar::tooltip::TooltipRuntime;
-use crate::familiar::module::{ModuleId, ModuleState};
+use crate::familiar::module::ModuleState;
 use crate::familiar::bluetooth::init_bluetooth;
 use crate::familiar::network::init_network;
 use crate::familiar::power::init_power;
@@ -183,21 +177,9 @@ pub struct SpatilState {
     pub navigate: Option<Navigate>,
     pub pointer_moved: bool,
     pub last_input: Instant,
-    pub orb: OrbRuntime,
-    pub agent: AgentRuntime,
-    pub banner: BannerRuntime,
-    pub crown: CrownRuntime,
-    pub level: crate::familiar::level::LevelRuntime,
-    pub hud_log: spatil_hud::hudlog::HudLog,
-    /// The design's sample data in place of live services (`--fixture design`).
-    pub fixture: crate::familiar::fixture_slot::Fixture,
-    /// Every panel's demo data (`familiar/sample.rs`); mutated by the controls that have no backend.
-    pub demo: crate::familiar::sample::Demo,
-    pub card: CardRuntime,
+    /// The orb, the control centre and the on-screen displays (familiar/host.rs feeds it).
+    pub familiar: Familiar,
     pub tray: Tray,
-    pub module_slots: Vec<(ModuleId, [f32; 4])>,
-    pub tooltip: TooltipRuntime,
-    pub menu: MenuRuntime,
     pub pending_menu: Option<[f32; 4]>,
     pub network: Option<ModuleState>,
     pub battery: Option<ModuleState>,
@@ -229,6 +211,12 @@ pub struct SpatilState {
     pub backlight: Option<crate::familiar::services::Backlight>,
     pub net: spatil_services::nm::NetState,
     pub net_requests: Option<std::sync::mpsc::Sender<spatil_services::nm::NetRequest>>,
+    /// Rescans every 15s while the Wi-Fi panel is open.
+    pub wifi_scan: Option<smithay::reexports::calloop::RegistrationToken>,
+    pub now_playing: Option<spatil_services::mpris::NowPlaying>,
+    pub mpris_requests: Option<std::sync::mpsc::Sender<spatil_services::mpris::MprisRequest>>,
+    /// Where the cover in the orb's art texture came from.
+    pub art_url: Option<String>,
     /// The notification server's state and the Alerts model (familiar/notify.rs).
     pub notify: crate::familiar::notify::NotifyLive,
     pub cursor_hidden: bool,
@@ -366,6 +354,7 @@ impl SpatilState {
         };
 
         let keybindings = config.compile_keybindings();
+        let familiar = Familiar::new(&config);
         let cursor = crate::cursor::CursorRuntime::new(crate::cursor::CursorSettings::from_config(&config.cursor));
 
         let mut state = Self {
@@ -433,19 +422,8 @@ impl SpatilState {
             navigate: None,
             pointer_moved: false,
             last_input: Instant::now(),
-            orb: OrbRuntime::default(),
-            agent: AgentRuntime::default(),
-            banner: BannerRuntime::default(),
-            crown: CrownRuntime::default(),
-            level: Default::default(),
-            hud_log: Default::default(),
-            fixture: Default::default(),
-            demo: crate::familiar::sample::Demo::design(),
-            card: CardRuntime::default(),
+            familiar,
             tray: Tray::default(),
-            module_slots: Vec::new(),
-            tooltip: TooltipRuntime::default(),
-            menu: MenuRuntime::default(),
             pending_menu: None,
             network: None,
             battery: None,
@@ -472,6 +450,10 @@ impl SpatilState {
             backlight: crate::familiar::services::Backlight::probe(),
             net: Default::default(),
             net_requests: None,
+            wifi_scan: None,
+            now_playing: None,
+            mpris_requests: None,
+            art_url: None,
             notify: Default::default(),
             cursor_hidden: false,
             cursor,
@@ -493,13 +475,13 @@ impl SpatilState {
         state.load_power_key(&config, true);
         state.load_lid_actions(&config.session, true);
         state.init_keyboard();
-        state.card.night_light = state.night_light.enabled;
+        state.familiar.card.night_light = state.night_light.enabled;
         if crate::familiar::services::live_services() {
             let tray_requests = init_tray(&state.loop_handle);
             state.tray.attach(tray_requests);
             init_network(&state.loop_handle);
             state.power_requests = init_power(&state.loop_handle);
-            state.calendar = crate::familiar::panels::calendar::init_calendar(&state.loop_handle);
+            state.calendar = crate::familiar::calendar::init_calendar(&state.loop_handle);
             crate::familiar::session::init_logind(&mut state);
             state.bt_requests = init_bluetooth(&state.loop_handle);
             state.sound_requests = crate::familiar::audio::init_sound(&state.loop_handle);
@@ -509,8 +491,7 @@ impl SpatilState {
             if let Some(backlight) = state.backlight.as_mut() {
                 crate::familiar::backlight::init_backlight(&loop_handle, backlight);
             }
-            let mpris = crate::familiar::mpris::init_mpris(&state.loop_handle);
-            state.attach_mpris(mpris);
+            state.mpris_requests = crate::familiar::mpris::init_mpris(&state.loop_handle);
         }
         state
     }
@@ -641,10 +622,7 @@ impl SpatilState {
         self.tick_maximized();
         self.tick_session_lock();
         self.tick_night_light(dt_ms);
-        self.tick_orb(dt_ms);
-        self.tick_modules();
-        self.tick_tooltip(dt_ms);
-        self.tick_menu(dt_ms);
+        self.tick_familiar(dt_ms);
         self.flush_resize();
         // Focus changes and moving windows both start or end constraints; never from inside
         // focus_changed, which may run under the pointer's lock.
@@ -652,7 +630,7 @@ impl SpatilState {
         self.refresh_shortcuts_inhibitors();
         self.sync_input_method();
         self.update_cursor();
-        self.publish_hud_text();
+        self.familiar.publish_hud_text(&mut self.wgpu_state.hud);
         // Derived, not latched: a Presented window that is *closed* rather than
         // dismissed would otherwise leave the parallax frozen for good.
         self.wgpu_state.parallax_frozen =
@@ -812,6 +790,7 @@ impl SpatilState {
                 &config.input,
                 &config.shell,
             );
+        self.familiar.configure(&config);
         let new_mode = config.scene_graph.scene_mode();
         let mode_changed = old_mode != new_mode;
 

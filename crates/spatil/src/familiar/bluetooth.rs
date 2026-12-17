@@ -107,9 +107,9 @@ impl SpatilState {
         match event {
             BtEvent::Absent => self.bt = None,
             BtEvent::State(state) => self.bt = Some(state),
-            BtEvent::CodeNeeded(_) | BtEvent::Failed(_) if !self.orb_expanded() => return,
-            BtEvent::CodeNeeded(_) => return self.card_message(spatil_services::bluez::CODE_NOTE),
-            BtEvent::Failed(note) => return self.card_message(note),
+            BtEvent::CodeNeeded(_) | BtEvent::Failed(_) if !self.familiar.orb_expanded() => return,
+            BtEvent::CodeNeeded(_) => return self.familiar.card_message(spatil_services::bluez::CODE_NOTE),
+            BtEvent::Failed(note) => return self.familiar.card_message(note),
         }
         let status = BluetoothStatus::from_state(self.bt.as_ref());
         if self.bluetooth_status.as_ref() != Some(&status) {

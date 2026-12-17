@@ -1,4 +1,3 @@
-pub mod control;
 pub mod snapshot;
 
 /// Handles `--hud-snapshot DIR [--fixture design [--screen NAME] [--hud-frame]]`; false when it

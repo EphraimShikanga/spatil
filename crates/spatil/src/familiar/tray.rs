@@ -10,6 +10,7 @@ use spatil_services::tray::{TrayEvent, TrayItem, TrayRequest, TrayRole, TrayStat
 use spatil_hud::menu::{MenuNode, Toggle};
 
 use crate::input::drag::{BTN_MIDDLE, BTN_RIGHT};
+use crate::familiar::host::at;
 use crate::familiar::module::{self, ModuleAction, ModuleId, ModuleState};
 use crate::state::SpatilState;
 
@@ -170,20 +171,11 @@ impl SpatilState {
         modules
     }
 
-    pub fn tick_modules(&mut self) {
-        self.wgpu_state.hud.panels.clear();
-        self.wgpu_state.hud.text_runs.clear();
-        self.wgpu_state.hud.segments.clear();
+    /// Uploads the modules' icons, and drops those of modules that are gone.
+    pub fn sync_module_icons(&mut self, modules: &[ModuleState]) {
         for key in std::mem::take(&mut self.tray.stale_icons) {
             self.wgpu_state.hud.remove_tray_icon(&ModuleId::Tray(key).key());
         }
-
-        let open = self
-            .wgpu_state
-            .orb_frame
-            .as_ref()
-            .map_or(0.0, |frame| frame.open);
-        let modules = self.shell_modules();
 
         if !self.wgpu_state.hud.tray_icons.is_empty() {
             let live: Vec<String> = modules.iter().map(|m| m.id.key()).collect();
@@ -197,28 +189,8 @@ impl SpatilState {
                 continue;
             }
             let Some(icon) = &module.icon else { continue };
-            let (w, h, bgra) = (icon.width, icon.height, icon.bgra.clone());
-            self.wgpu_state.hud.upload_tray_icon(key, w, h, &bgra);
+            self.wgpu_state.hud.upload_tray_icon(key, icon.width, icon.height, &icon.bgra);
         }
-
-        let warn = modules.iter().any(|m| m.urgent && !matches!(m.id, ModuleId::Tray(_)));
-        if let Some(frame) = self.wgpu_state.orb_frame.as_mut() {
-            frame.warn = warn as u8 as f32;
-        }
-        self.module_slots.clear();
-        self.wgpu_state.hud.tray_layout.clear();
-        self.draw_card(open);
-        self.draw_banner();
-        self.draw_crown();
-        self.draw_level();
-    }
-
-    pub fn module_at(&self, point: Point<f64, Logical>) -> Option<ModuleId> {
-        let (x, y) = (point.x as f32, point.y as f32);
-        self.module_slots
-            .iter()
-            .find(|(_, r)| x >= r[0] && x < r[0] + r[2] && y >= r[1] && y < r[1] + r[3])
-            .map(|(id, _)| id.clone())
     }
 
     fn tray_address(&self, key: &str) -> Option<(String, String)> {
@@ -237,15 +209,7 @@ impl SpatilState {
     ) -> bool {
         let ModuleId::Tray(key) = id else {
             if action == ModuleAction::Activate || action == ModuleAction::Context {
-                match crate::familiar::launch::resolve(id, &self.config.shell) {
-                    Some(command) => {
-                        if crate::familiar::launch::spawn(&command) {
-                            self.expect_centred_window();
-                            self.close_orb();
-                        }
-                    }
-                    None => tracing::warn!("{}", crate::familiar::launch::describe_missing(id)),
-                }
+                self.launch_module(id);
             }
             return true;
         };
@@ -260,10 +224,7 @@ impl SpatilState {
             // to draw its own, which it cannot do usefully over a 3D compositor.
             ModuleAction::Context => match self.tray_menu_path(key) {
                 Some(menu_path) => {
-                    self.pending_menu = self.module_slots
-                        .iter()
-                        .find(|(slot, _)| slot == id)
-                        .map(|(_, rect)| *rect);
+                    self.pending_menu = self.familiar.module_rect(id);
                     TrayRequest::FetchMenu { bus, path: menu_path, key: key.clone() }
                 }
                 None => TrayRequest::ContextMenu { bus, path, x, y },
@@ -288,7 +249,8 @@ impl SpatilState {
             .pending_menu
             .take()
             .or_else(|| {
-                self.module_slots
+                self.familiar
+                    .module_slots
                     .iter()
                     .find(|(slot, _)| slot.key() == key)
                     .map(|(_, rect)| *rect)
@@ -300,7 +262,7 @@ impl SpatilState {
         let Some(path) = self.tray_menu_path(&key) else {
             return;
         };
-        self.open_menu(key, bus, path, root, anchor);
+        self.familiar.open_menu(key, bus, path, root, anchor);
     }
 
     pub fn send_menu_event(&mut self, bus: String, path: String, id: i32) {
@@ -308,7 +270,7 @@ impl SpatilState {
     }
 
     pub fn module_press(&mut self, point: Point<f64, Logical>, button: u32) -> bool {
-        let Some(id) = self.module_at(point) else {
+        let Some(id) = self.familiar.module_at(at(point)) else {
             return false;
         };
         let action = match button {
@@ -320,7 +282,7 @@ impl SpatilState {
     }
 
     pub fn module_scroll(&mut self, point: Point<f64, Logical>, delta: i32) -> bool {
-        let Some(id) = self.module_at(point) else {
+        let Some(id) = self.familiar.module_at(at(point)) else {
             return false;
         };
         let action = if delta < 0 { ModuleAction::ScrollUp } else { ModuleAction::ScrollDown };

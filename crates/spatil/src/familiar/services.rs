@@ -1,13 +1,12 @@
 //! What the control centre reads from and asks of the system: live data and actions.
 
-use crate::familiar::card::{Panel, Slider};
+use crate::familiar::card::Slider;
 use crate::familiar::control::{ControlData, TrayEntry};
-use crate::familiar::sample::Source;
-use crate::familiar::module::ModuleId;
+use crate::familiar::host::{date_line, wifi_network};
+use crate::familiar::module::{ModuleId, ModuleState};
 use crate::state::SpatilState;
 
 pub use spatil_services::backlight::Backlight;
-use spatil_config::SceneMode;
 use spatil_services::bluez::{BtRequest, Group};
 use spatil_services::nm::NetRequest;
 use spatil_services::pipewire::{Mute, Request as SoundRequest, Target as SoundTarget};
@@ -19,40 +18,9 @@ pub fn live_services() -> bool {
 }
 
 impl SpatilState {
-    /// Demo under the fixture; otherwise Live when the service is `present`, Absent when not.
-    pub fn source(&self, present: bool) -> Source {
-        match (self.fixture.is_some(), present) {
-            (true, _) => Source::Demo,
-            (false, true) => Source::Live,
-            (false, false) => Source::Absent,
-        }
-    }
-
-    /// Where a panel's data comes from; panels without a backend stay Demo.
-    pub fn panel_source(&self, panel: Panel) -> Source {
-        match panel {
-            Panel::Wifi => self.source(self.net.wifi_available),
-            Panel::Bluetooth => self.source(self.bt.is_some()),
-            Panel::Sound => self.source(self.sound.as_ref().is_some_and(|s| !s.sinks.is_empty())),
-            Panel::Battery => self.source(self.battery_status.is_some()),
-            Panel::Calendar => self.source(self.calendar.model.is_live()),
-            Panel::Session => self.source(self.logind.gates.is_some()),
-            Panel::Alerts => self.source(self.notify.live()),
-            _ => Source::Demo,
-        }
-    }
-
-    pub fn world_label(&self) -> &'static str {
-        match self.config.scene_graph.scene_mode() {
-            SceneMode::Strata => "Strata",
-            SceneMode::Aether => "Aether",
-        }
-    }
-
-    pub fn live_control_data(&self) -> ControlData {
-        let tray = self
-            .shell_modules()
-            .into_iter()
+    pub fn live_control_data(&self, modules: &[ModuleState]) -> ControlData {
+        let tray = modules
+            .iter()
             .filter(|m| matches!(m.id, ModuleId::Tray(_)) && m.drawable())
             .map(|m| TrayEntry { key: m.id.key(), module: Some(m.id.clone()) })
             .collect();
@@ -62,8 +30,8 @@ impl SpatilState {
             wifi_on: net.wifi_on,
             wifi_blocked: net.wifi_blocked,
             wifi_connecting: net.connecting,
-            current: net.current.clone(),
-            networks: net.networks.clone(),
+            current: net.current.as_ref().map(wifi_network),
+            networks: net.networks.iter().map(wifi_network).collect(),
             bluetooth_on: self.bt.as_ref().is_some_and(|b| b.on()),
             bluetooth_blocked: self.bt.as_ref().is_some_and(|b| b.rfkill.hard),
             bluetooth_device: self.bt.as_ref().filter(|b| b.on()).and_then(|b| b.group(Group::Connected).first().map(|d| d.label())),
@@ -79,7 +47,7 @@ impl SpatilState {
             brightness: self.backlight.as_ref().map(|b| b.level()),
             display: self.backlight.as_ref().map_or("Display", |b| b.label()).to_string(),
             tray,
-            date: crate::familiar::card::date_line(),
+            date: date_line(),
         }
     }
 
@@ -94,7 +62,7 @@ impl SpatilState {
         match spawned {
             Ok(_) => {
                 self.expect_centred_window();
-                self.close_orb();
+                self.familiar.close_orb();
             }
             Err(err) => tracing::warn!("could not start {program}: {err}"),
         }
@@ -110,10 +78,6 @@ impl SpatilState {
     }
 
     pub fn set_wireless_enabled(&mut self, on: bool) {
-        if let Some(fixture) = self.fixture.as_mut() {
-            fixture.wifi_on = on;
-            return;
-        }
         if self.net.wifi_blocked {
             return;
         }
@@ -122,10 +86,6 @@ impl SpatilState {
     }
 
     pub fn set_bluetooth_powered(&mut self, on: bool) {
-        if let Some(fixture) = self.fixture.as_mut() {
-            fixture.bluetooth_on = on;
-            return;
-        }
         let Some(bt) = self.bt.as_mut() else { return };
         if bt.rfkill.hard {
             return;
@@ -147,19 +107,6 @@ impl SpatilState {
     }
 
     pub fn set_slider(&mut self, slider: Slider, value: f32) {
-        let value = value.clamp(0.0, 1.0);
-        if let Some(fixture) = self.fixture.as_mut() {
-            match slider {
-                Slider::Volume => fixture.volume = value,
-                Slider::Brightness => fixture.brightness = Some(value),
-                Slider::App(i) => {
-                    if let Some(app) = self.demo.apps.get_mut(i) {
-                        app.volume = value;
-                    }
-                }
-            }
-            return;
-        }
         match slider {
             Slider::Volume => {
                 let Some(master) = self.sound.as_mut().and_then(|s| s.default_sink.and_then(|i| s.sinks.get_mut(i))) else {
@@ -191,14 +138,6 @@ impl SpatilState {
         }
     }
 
-    /// An app row's volume: the live app's under PipeWire, the demo's otherwise.
-    pub fn sound_app_volume(&self, i: usize) -> f32 {
-        match self.panel_source(Panel::Sound) {
-            Source::Live => self.sound.as_ref().and_then(|s| s.apps.get(i)).map_or(0.0, |a| a.volume),
-            _ => self.demo.apps.get(i).map_or(0.0, |a| a.volume),
-        }
-    }
-
     /// Applies `change` to the default sink at once, ahead of PipeWire's echo.
     fn with_master(&mut self, change: impl FnOnce(&mut spatil_services::pipewire::Sink)) {
         if let Some(master) = self.sound.as_mut().and_then(|s| s.default_sink.and_then(|i| s.sinks.get_mut(i))) {
@@ -210,8 +149,8 @@ impl SpatilState {
 
     /// The brightness keys: one 5% step on the backlight (the fixture's value under the fixture).
     pub fn brightness_step(&mut self, up: bool) {
-        if let Some(fixture) = self.fixture.as_mut() {
-            if let Some(level) = fixture.brightness.as_mut() {
+        if self.familiar.sampled {
+            if let Some(level) = self.familiar.control.brightness.as_mut() {
                 let step = spatil_services::backlight::KEY_STEP * if up { 1.0 } else { -1.0 };
                 *level = (*level + step).clamp(0.01, 1.0);
             }
@@ -225,8 +164,9 @@ impl SpatilState {
     /// The volume keys: 5% on the default sink, capped at 100%.
     pub fn volume_step(&mut self, up: bool) {
         let delta = if up { 0.05 } else { -0.05 };
-        if let Some(fixture) = self.fixture.as_mut() {
-            fixture.volume = (fixture.volume + delta).clamp(0.0, 1.0);
+        if self.familiar.sampled {
+            let volume = &mut self.familiar.control.volume;
+            *volume = (*volume + delta).clamp(0.0, 1.0);
             return;
         }
         self.with_master(|m| m.volume = (m.volume + delta).clamp(0.0, 1.0));
@@ -234,7 +174,7 @@ impl SpatilState {
     }
 
     pub fn volume_mute(&mut self) {
-        if self.fixture.is_some() {
+        if self.familiar.sampled {
             return;
         }
         self.with_master(|m| m.muted = !m.muted);
@@ -242,7 +182,7 @@ impl SpatilState {
     }
 
     pub fn mic_mute(&mut self) {
-        if self.fixture.is_some() {
+        if self.familiar.sampled {
             return;
         }
         if let Some(source) = self.sound.as_mut().and_then(|s| s.default_source.and_then(|i| s.sources.get_mut(i))) {
