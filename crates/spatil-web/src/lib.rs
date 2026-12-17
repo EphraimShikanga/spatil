@@ -4,5 +4,6 @@ pub mod console;
 pub mod desk;
 pub mod render;
 pub mod scene;
+pub mod screens;
 #[cfg(target_arch = "wasm32")]
 mod web;

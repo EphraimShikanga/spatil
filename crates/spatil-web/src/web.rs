@@ -1,6 +1,7 @@
 //! The page's side: the canvas and the GPU, the landing's controls, and the console.
 
 mod familiar;
+mod screens;
 
 use cgmath::Vector3;
 use serde::Deserialize;

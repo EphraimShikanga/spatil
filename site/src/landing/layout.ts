@@ -177,6 +177,9 @@ export const PREVIEW: Record<string, 'try' | 'hold' | 'map' | 'bend' | 'overview
   'clipboard-history': 'try',
   'kept-awake': 'try',
   'spatil-lock': 'try',
+  'spatil-portal': 'try',
+  'direct-scanout': 'try',
+  glass: 'try',
 };
 
 /** What a preview's own button says before it is pressed, where "Try it" would say too little. */
@@ -193,6 +196,9 @@ export const TRY_LABEL: Record<string, string> = {
   'capture-panel': 'Open the panel',
   'clipboard-history': 'Ask for a link',
   'kept-awake': 'Play the video',
+  'spatil-portal': 'Share something',
+  'direct-scanout': 'Go fullscreen',
+  glass: 'Frost the panes',
 };
 
 /** Chapter 7's two loops: a pane each, nearer on the left and further back on the right. */
@@ -293,6 +299,17 @@ function chapterPanes(ch: Chapter, [ox, oz]: [number, number]): WorldPane[] {
     }
     out.push(panel('app', 'Settings', place(826, 40, 350, 306), { key: 'settings-window', hidden: true }));
   }
+  if (ch.slug === 'screens') {
+    // The chapter's world is the two monitors; what they need stands small below them.
+    out.length = 0;
+    const below = feats.filter((f) => f.slug !== 'multiple-monitors');
+    // One row of 140 px steps: three from x 935, and any more to their left.
+    below.forEach((f, k) => {
+      const sx = 1215 - 140 * ((below.length + 2 - k) % below.length);
+      out.push({ kind: 'far', chapter: ch.n, title: f.name, status: f.status, ...shift(onScreen(sx, 738.75, -900, 190, 110)), shadow: false, small: true });
+    });
+  }
+  if (ch.slug === 'others') out.push(panel('app', 'Share', place(1040, 60, 400, 290, 545), { key: 'portal', hidden: true }));
   if (ch.slug === 'ask') {
     for (const w of CAST) out.push({ kind: 'app', chapter: ch.n, title: w.title, status: 'works', w: w.w, h: w.h, pos: [w.home[0] + ox, w.home[1], w.home[2] + oz], key: w.key, hidden: true });
   }

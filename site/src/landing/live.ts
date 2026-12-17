@@ -12,6 +12,8 @@ import { wireFamiliar, type FamiliarHost, type FamiliarView } from './familiar';
 import { wireAsk } from './ask';
 import { wireSettings } from './settings';
 import { wireLaptop } from './laptop';
+import { wireScreens, type ScreensView } from './screens';
+import { wirePasses } from './passes';
 
 export interface Spatil {
   frame(now: number): boolean;
@@ -77,6 +79,7 @@ export interface Module {
   default: (opts: { module_or_path: string }) => Promise<unknown>;
   Spatil: { start(canvas: HTMLCanvasElement, backend: string, layout: string, w: number, h: number): Promise<Spatil> };
   FamiliarView: { start(canvas: HTMLCanvasElement, backend: string): Promise<FamiliarView> };
+  ScreensView: new () => ScreensView;
   load_fonts(files: Uint8Array[]): void;
   accents(): string;
   night_light(kelvin: number): Float32Array;
@@ -201,6 +204,8 @@ export class Landing {
     wireAsk(this);
     wireSettings(this);
     wireLaptop(this);
+    wireScreens(this);
+    wirePasses(this);
     this.update(true);
   }
 

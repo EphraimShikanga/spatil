@@ -14,7 +14,7 @@ const { pane: p, i } = Astro.props;
 const f = p.feature;
 const lit = ['feature', 'app'].includes(p.kind) && (p.status === 'works' || p.status === 'designed');
 const size = `width:${Math.round(p.w * 1000)}px;height:${Math.round(p.h * 1000)}px`;
-const interactive = ['console', 'terminal', 'links', 'dialog', 'pass'].includes(p.kind) || p.key === 'settings-window';
+const interactive = ['console', 'terminal', 'links', 'dialog', 'pass'].includes(p.kind) || ['settings-window', 'portal'].includes(p.key ?? '');
 const pad = (n: number) => String(n).padStart(2, '0');
 const preview = p.kind === 'feature' && f ? PREVIEW[f.slug] : undefined;
 const loop = LOOPS.find((l) => l.key === p.key);
@@ -283,6 +283,38 @@ const LOG = [
     )
   }
   {
+    p.key === 'portal' && (
+      <section class="settings" aria-label="Share with a call">
+        <div class="head">
+          <span>Share with a call</span>
+        </div>
+        <div class="shares">
+          <button type="button" data-share="window" aria-pressed="false">
+            <svg viewBox="0 0 60 38" aria-hidden="true"><rect x="18" y="9" width="24" height="18" rx="3" class="on" /></svg>
+            A window
+          </button>
+          <button type="button" data-share="constellation" aria-pressed="false">
+            <svg viewBox="0 0 60 38" aria-hidden="true"><rect x="5" y="14" width="18" height="14" rx="3" class="on" /><rect x="21" y="7" width="18" height="14" rx="3" class="on" /><rect x="37" y="14" width="18" height="14" rx="3" class="on" /></svg>
+            A constellation
+          </button>
+          <button type="button" data-share="view" aria-pressed="false">
+            <svg viewBox="0 0 60 38" aria-hidden="true"><rect x="3" y="3" width="54" height="32" rx="4" class="on" /><rect x="12" y="15" width="14" height="10" rx="2" /><rect x="33" y="11" width="16" height="12" rx="2" /></svg>
+            The view
+          </button>
+        </div>
+        <p class="share-note">Whatever isn't in the picture stays yours.</p>
+        <div class="share-row">
+          <button type="button" data-share-cancel>
+            Cancel
+          </button>
+          <button type="button" class="go-on" data-share-go>
+            Share
+          </button>
+        </div>
+      </section>
+    )
+  }
+  {
     p.kind === 'app' && p.key?.startsWith('agent-') && (
       <>
         <div class="head">{p.title}</div>
@@ -345,6 +377,7 @@ const LOG = [
       <div class="pass">
         <span class="num">{pad(Number(p.key ? ['buffers', 'import', 'scene', 'shadows', 'grid', 'windows', 'hud', 'night', 'cursor'].indexOf(p.key) + 1 : 0))}</span>
         <span>{p.title}</span>
+        {p.key === 'cursor' && <span class="direct">Fullscreen: the window's own buffer goes straight to the screen. Nothing is composited.</span>}
       </div>
     )
   }
@@ -648,6 +681,84 @@ const LOG = [
   }
   .settings .head button:hover {
     color: var(--text);
+  }
+  .shares {
+    flex: 1;
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 10px;
+    padding: 16px 16px 6px;
+  }
+  .shares button {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 12px;
+    border-radius: 10px;
+    background: var(--card);
+    font-size: 12.5px;
+    color: var(--t2);
+  }
+  .shares svg {
+    width: 78%;
+    fill: var(--s3);
+  }
+  .shares button[aria-pressed='true'] {
+    box-shadow: inset 0 0 0 1.5px var(--accent);
+    color: var(--text);
+  }
+  .shares button[aria-pressed='true'] .on {
+    fill: color-mix(in srgb, var(--accent) 55%, var(--s3));
+  }
+  .share-note {
+    margin: 0;
+    padding: 4px 16px;
+    font-size: 12px;
+    color: var(--t2);
+  }
+  .share-row {
+    display: flex;
+    justify-content: flex-end;
+    gap: 8px;
+    padding: 6px 16px 16px;
+  }
+  .share-row button {
+    height: 32px;
+    padding: 0 16px;
+    border-radius: 9px;
+    background: var(--s3);
+    color: var(--text);
+  }
+  .share-row .go-on {
+    background: var(--text);
+    color: var(--deep);
+    font-weight: 600;
+  }
+  :global(html[data-glass]) .k-feature,
+  :global(html[data-glass]) .k-pass:not([data-off]) {
+    background: rgba(60, 68, 82, 0.28) !important;
+    backdrop-filter: blur(9px) saturate(1.3);
+    box-shadow:
+      inset 0 0 0 1px rgba(255, 255, 255, 0.16),
+      inset 0 1px 0 rgba(255, 255, 255, 0.22) !important;
+  }
+  :global([data-scanout]) .k-pass:not([data-key='cursor']) .pass {
+    visibility: hidden;
+  }
+  :global([data-scanout]) .k-pass[data-key='cursor'] {
+    background: var(--s2);
+    box-shadow: 0 0 0 2px var(--accent);
+  }
+  .direct {
+    display: none;
+  }
+  :global([data-scanout]) .pass > span:not(.direct) {
+    display: none;
+  }
+  :global([data-scanout]) .direct {
+    display: block;
+    line-height: 1.5;
   }
   .set-rows {
     flex: 1;

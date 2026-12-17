@@ -47,7 +47,8 @@ function frameChapter(n) {
   const boxes = [...document.querySelectorAll('[data-world] > .pane')]
     .filter((e) => e.dataset.chapter === String(n) && e.dataset.kind !== 'label' && !e.hidden && e.style.visibility !== 'hidden')
     .map((e) => e.getBoundingClientRect());
-  // The control centre's open card, where its chapters show it.
+  // What isn't a pane of the scene: the two monitors, and the control centre's open card.
+  if (document.querySelector('[data-landing]').dataset.chapter === 'screens') boxes.push(document.querySelector('[data-desk]').getBoundingClientRect());
   if (document.documentElement.dataset.familiarLive) boxes.push({ left: 1028, top: 367, right: 1408, bottom: 876 });
   const [vw, vh] = [innerWidth, innerHeight];
   if (!boxes.length) return { x: 0, y: 0, width: vw, height: vh };

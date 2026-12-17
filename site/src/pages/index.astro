@@ -44,6 +44,23 @@ const posterAlt = (slug: string) => {
       <div class="dimmer" data-dimmer hidden></div>
     </div>
 
+    <div class="screens-void" aria-hidden="true"></div>
+    <div class="screens" data-screens aria-hidden="true">
+      <div class="desk" data-desk>
+        {[0, 1].map(() => (
+          <div class="monitor" data-monitor>
+            {['Notes', 'Mail', 'Music', 'Crossing the gap'].map((name, k) => (
+              <div class:list={['win', { crossing: k === 3 }]} data-window={k}>
+                <b>{name}</b>
+                {k === 3 ? <p>One window, half on each screen.</p> : [62, 48, 56].map((w) => <i style={`width:${w}%`} />)}
+                <span>Preview</span>
+              </div>
+            ))}
+          </div>
+        ))}
+        <p class="caption">Preview: two cameras into one world. Drag the pane across the gap.</p>
+      </div>
+    </div>
     <canvas class="familiar-canvas" data-familiar-canvas aria-hidden="true" hidden></canvas>
     <p class="kept" data-kept aria-hidden="true" hidden>Kept awake by the video pane</p>
     <div class="lock" data-lock role="dialog" aria-label="A picture of a lock screen" hidden>
@@ -426,16 +443,139 @@ const posterAlt = (slug: string) => {
   }
   .fps[data-large] {
     top: 64px;
-    font-size: 14px;
   }
   .landing:has(.fps[data-large]) .corner-scene {
     opacity: 0 !important;
     pointer-events: none !important;
   }
   .fps[data-large] b {
+    font-size: 28px;
+    color: var(--text);
+  }
+  /* Every screen: the floor gives way to the two monitors, laid out on the 1440 × 900 frame. */
+  .screens-void,
+  .screens {
+    position: fixed;
+    inset: 0;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 320ms ease;
+  }
+  .screens-void {
+    z-index: 0;
+    background: #0a0a0c;
+  }
+  .screens {
+    z-index: 2;
+    --k: min(100vh / 900, 100vw / 1440);
+    visibility: hidden;
+    transition: opacity 320ms ease, visibility 320ms;
+  }
+  :global(html[data-live='on']) [data-chapter='screens']:not([data-overview]) .screens-void,
+  :global(html[data-live='on']) [data-chapter='screens']:not([data-overview]) .screens {
+    opacity: 1;
+    visibility: visible;
+  }
+  .desk {
+    position: absolute;
+    left: calc(50vw - 30 * var(--k));
+    top: calc(26.667vh - 90 * var(--k));
+    width: 680px;
+    height: 470px;
+    transform-origin: 0 0;
+    transform: scale(tan(atan2(var(--k), 1px)));
+  }
+  [data-chapter='screens']:not([data-overview]) .desk {
+    pointer-events: auto;
+    touch-action: none;
+  }
+  .monitor {
+    position: absolute;
+    top: 0;
+    width: 330px;
+    height: 470px;
+    overflow: hidden;
+    border-radius: 6px;
+  }
+  .monitor:nth-child(2) {
+    left: 350px;
+  }
+  .monitor::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-radius: 6px;
+    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.14);
+    pointer-events: none;
+  }
+  .win {
+    position: absolute;
+    left: 0;
+    top: 0;
+    box-sizing: border-box;
+    width: 190px;
+    height: 124px;
+    padding: 0 13px;
+    border-radius: 10px;
+    transform-origin: 0 0;
+    background: color-mix(in srgb, var(--s2) 86%, transparent);
+    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.05);
+    cursor: grab;
+    user-select: none;
+  }
+  .desk[data-held] .win {
+    cursor: grabbing;
+  }
+  .win:nth-child(3) {
+    z-index: -1;
+    opacity: 0.6;
+  }
+  .win.crossing {
+    width: 200px;
+    height: 130px;
+    background: var(--s2);
+    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.05), 0 0 0 2px var(--accent);
+  }
+  .win b {
     display: block;
-    font-size: 44px;
-    line-height: 1.1;
+    margin: 0 -13px 14px;
+    padding: 0 13px;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+    font-size: 13px;
+    font-weight: 500;
+    line-height: 31px;
+  }
+  .win p {
+    margin: -4px 0 0;
+    font-size: 12.5px;
+    line-height: 1.45;
+    color: #c9cfd8;
+  }
+  .win i {
+    display: block;
+    height: 6px;
+    margin-bottom: 9px;
+    border-radius: 3px;
+    background: var(--s3);
+  }
+  .win span {
+    position: absolute;
+    left: 13px;
+    bottom: 9px;
+    font-size: 11.5px;
+    color: var(--t2);
+  }
+  .desk .caption {
+    position: absolute;
+    left: 0;
+    top: 486px;
+    width: 680px;
+    margin: 0;
+    font-size: 12.5px;
+    color: var(--t2);
+  }
+  [data-share-view] .world {
+    box-shadow: inset 0 0 0 3px var(--accent);
   }
   .familiar-canvas {
     position: fixed;
@@ -788,6 +928,13 @@ const posterAlt = (slug: string) => {
     .counter {
       right: 20px;
       top: 24px;
+    }
+    .screens {
+      --k: calc((100vw - 24px) / 680);
+    }
+    .desk {
+      left: 12px;
+      top: 51vh;
     }
     .timeline {
       left: 20px;
