@@ -13,6 +13,7 @@ const tiles = [
 ];
 const switches = [
   { pref: 'motion', label: 'Reduced motion' },
+  { pref: 'sound', label: 'Sound' },
   { pref: 'theme', label: 'Light pages', docsOnly: true },
 ];
 ---
@@ -98,7 +99,7 @@ const switches = [
 
   function apply() {
     html.dataset.motion = stored('motion') ?? (matchMedia('(prefers-reduced-motion: reduce)').matches ? 'reduce' : 'full');
-    html.dataset.sound = stored('sound') ?? 'off';
+    html.dataset.sound = stored('sound') ?? 'on';
     html.dataset.scene = stored('scene') ?? 'strata';
     const corner = stored('orb');
     if (corner) html.dataset.orb = corner;

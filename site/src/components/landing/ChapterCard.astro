@@ -24,7 +24,7 @@ const TOUCH: Record<string, string> = {
 };
 // The previews this chapter offers, as buttons that drive them from the card (and from the keyboard).
 const previews = feats.filter((f) => PREVIEW[f.slug] && PREVIEW[f.slug] !== 'map' && PREVIEW[f.slug] !== 'fps');
-const HINT: Record<string, string> = { 'x-ray-peek': ' (hold X)', overview: ' (Esc)', 'world-undo': ' (Ctrl+Z)', 'bug-bundles': ' (B)' };
+const HINT: Record<string, string> = { 'x-ray-peek': ' (hold X)', overview: ' (Esc)', 'world-undo': ' (Ctrl+Z)', 'bug-bundles': ' (B)', 'spatial-audio': ': Play' };
 const touch = TOUCH[ch.slug] ?? focus?.touch ?? feats.find((f) => f.touch)?.touch;
 ---
 

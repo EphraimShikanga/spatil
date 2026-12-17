@@ -6,6 +6,7 @@ import { wireTouches } from './touch';
 import { wirePreviews } from './previews';
 import { wireMemory } from './memory';
 import { wireIdle } from './idle';
+import { wireSound } from './sound';
 
 export interface Spatil {
   frame(now: number): boolean;
@@ -57,6 +58,7 @@ export interface Spatil {
   inspect(i: number): string;
   bundle(): string;
   ambient_step(value: number, velocity: number, goal: number, dtMs: number): Float32Array;
+  voices(panes: Uint32Array): Float32Array;
   free(): void;
 }
 
@@ -173,6 +175,7 @@ export class Landing {
     wirePreviews(this);
     wireMemory(this);
     wireIdle(this);
+    wireSound(this);
     this.update(true);
   }
 

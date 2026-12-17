@@ -131,6 +131,7 @@ const OPTIONS: Record<string, LayoutOptions> = {
   find: { w: 290, h: 190, focus: 'window-switching' },
   shape: { w: 290, h: 190, focus: 'aether' },
   familiar: { rx0: 640, rx1: 1010, w: 200, h: 136, rowStep: 260, bandGap: 300, maxFront: 2, focus: 'orb' },
+  hear: { rx0: 1200, rx1: 1420, w: 200, h: 136, start: -1500 },
   others: { rx0: 690, rx1: 1400, w: 210, h: 144, focus: 'layer-shell' },
   glass: { rx0: 640, rx1: 1420, w: 200, h: 120, start: -2400, skip: new Set(['renderer']) },
   script: { rx0: 1180, rx1: 1420, start: -700, w: 200, h: 136, skip: new Set(['ipc']) },
@@ -168,6 +169,7 @@ export const PREVIEW: Record<string, 'try' | 'hold' | 'map' | 'bend' | 'overview
   'bug-bundles': 'try',
   'input-replay': 'try',
   'scene-inspector': 'try',
+  'spatial-audio': 'try',
 };
 
 /** What a preview's own button says before it is pressed, where "Try it" would say too little. */
@@ -180,7 +182,14 @@ export const TRY_LABEL: Record<string, string> = {
   'bug-bundles': 'Save a bundle (B)',
   'input-replay': 'Replay my last 30 seconds',
   'scene-inspector': 'Inspect a pane',
+  'spatial-audio': 'Play',
 };
+
+/** Chapter 7's two loops: a pane each, nearer on the left and further back on the right. */
+export const LOOPS = [
+  { key: 'loop-a', title: 'Loop A', copy: 'A plucked loop. Drag me left, right or back.', x: 815, z: 0, w: 225, h: 145 },
+  { key: 'loop-b', title: 'Loop B', copy: 'A soft pulse. Drag me left, right or back.', x: 1115, z: -600, w: 200, h: 130 },
+];
 
 export const PASSES: { key: string; name: string; toggle?: boolean }[] = [
   { key: 'buffers', name: 'Client buffers' },
@@ -249,6 +258,9 @@ function chapterPanes(ch: Chapter, [ox, oz]: [number, number]): WorldPane[] {
     PASSES.forEach((pass, i) => {
       out.push(panel('pass', pass.name, place(700 + i * 52, -1100 + i * 125, 330, 200, 650 - i * 8), { yaw: -16, key: pass.key, shadow: false }));
     });
+  }
+  if (ch.slug === 'hear') {
+    for (const loop of LOOPS) out.push(panel('app', loop.title, place(loop.x, loop.z, loop.w, loop.h), { key: loop.key, front: true }));
   }
   if (ch.slug === 'script') {
     out.push(panel('console', 'Console', place(885, 0, 390, 330, 520), { shadow: true }));

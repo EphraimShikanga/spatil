@@ -1,6 +1,6 @@
 ---
 // One pane of the landing's world; the wasm places it with a CSS matrix.
-import { PREVIEW, TRY_LABEL, type WorldPane } from '../../landing/layout';
+import { LOOPS, PREVIEW, TRY_LABEL, type WorldPane } from '../../landing/layout';
 import { SOURCE } from '../../data/site';
 import Shot from './Shot.astro';
 import Lead from './Lead.astro';
@@ -16,6 +16,7 @@ const size = `width:${Math.round(p.w * 1000)}px;height:${Math.round(p.h * 1000)}
 const interactive = ['console', 'config', 'terminal', 'dialog', 'pass'].includes(p.kind);
 const pad = (n: number) => String(n).padStart(2, '0');
 const preview = p.kind === 'feature' && f ? PREVIEW[f.slug] : undefined;
+const loop = LOOPS.find((l) => l.key === p.key);
 const toml = `[scene_graph]
 mode = "strata"           # or "aether"
 
@@ -119,7 +120,21 @@ damping = 0.02            # how long a throw glides
     )
   }
   {
-    p.kind === 'app' && (
+    p.kind === 'app' && loop && (
+      <>
+        <div class="head">{p.title}</div>
+        <p class="summary">{loop.copy}</p>
+        <div class="voice" aria-hidden="true">
+          <span>Level</span>
+          <i class="level"><b data-level /></i>
+          <span>Pan</span>
+          <i class="pan"><b data-pan /></i>
+        </div>
+      </>
+    )
+  }
+  {
+    p.kind === 'app' && !loop && (
       <>
         <div class="head">{p.title}</div>
         <div class="bars">
@@ -388,6 +403,44 @@ damping = 0.02            # how long a throw glides
   }
   .bend:has([data-scrub]) {
     bottom: 46px;
+  }
+  .voice {
+    position: absolute;
+    left: 13px;
+    right: 13px;
+    bottom: 12px;
+    display: grid;
+    grid-template-columns: auto 1fr;
+    align-items: center;
+    gap: 6px 10px;
+    font-size: 10.5px;
+    color: var(--t2);
+  }
+  .voice i {
+    position: relative;
+    height: 4px;
+    border-radius: 2px;
+    background: var(--s3);
+  }
+  .voice .level b {
+    position: absolute;
+    inset: 0 auto 0 0;
+    width: 0;
+    border-radius: 2px;
+    background: var(--accent);
+  }
+  .voice .pan b {
+    position: absolute;
+    top: -2px;
+    left: 50%;
+    width: 8px;
+    height: 8px;
+    margin-left: -4px;
+    border-radius: 50%;
+    background: var(--accent);
+  }
+  .k-app:has(.voice).playing {
+    box-shadow: 0 0 0 1.5px color-mix(in srgb, var(--accent) 70%, transparent);
   }
   .try[data-recall] {
     left: auto;
