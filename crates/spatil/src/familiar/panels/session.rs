@@ -217,23 +217,5 @@ impl SpatilState {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn the_confirmation_is_as_tall_as_the_design() {
-        assert!((confirm_height(3) - 144.02).abs() < 0.01, "Session.spec.json #27");
-    }
-
-    #[test]
-    fn a_confirmation_without_a_body_drops_its_gap() {
-        assert!((confirm_height(0) - 84.0).abs() < 0.01);
-    }
-
-    #[test]
-    fn glyphs_follow_the_answers() {
-        assert!(glyph(SessionAction::ShutDown, true).1.is_empty(), "the confirmation's own glyph");
-        assert!(glyph(SessionAction::ShutDown, false).1.contains(&("#F2F4F8", "#C9CFD8")));
-        assert!(glyph(SessionAction::LogOut, true).1.contains(&("#C9CFD8", "#F2F4F8")));
-    }
-}
+#[path = "../../tests/familiar/panels/session.rs"]
+mod tests;
