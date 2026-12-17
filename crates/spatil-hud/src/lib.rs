@@ -8,6 +8,7 @@ pub mod hudlog;
 pub mod icons;
 pub mod menu;
 pub mod motion;
+pub mod night_light;
 pub mod orb;
 pub mod render;
 pub mod text;

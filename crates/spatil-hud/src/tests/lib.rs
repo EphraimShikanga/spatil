@@ -19,4 +19,5 @@ fn shaders_are_valid() {
     validate("orb.wgsl", include_str!("../shaders/orb.wgsl"));
     validate("grid.wgsl", include_str!("../shaders/grid.wgsl"));
     validate("shadow.wgsl", include_str!("../shaders/shadow.wgsl"));
+    validate("particles.wgsl", include_str!("../shaders/particles.wgsl"));
 }

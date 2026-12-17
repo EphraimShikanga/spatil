@@ -14,6 +14,5 @@ fn validate(name: &str, src: &str) {
 #[test]
 fn shaders_are_valid() {
     validate("backdrop.wgsl", include_str!("../shaders/backdrop.wgsl"));
-    validate("particles.wgsl", include_str!("../shaders/particles.wgsl"));
     validate("night_light.wgsl", include_str!("../shaders/night_light.wgsl"));
 }

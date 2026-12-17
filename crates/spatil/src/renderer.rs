@@ -7,7 +7,7 @@ mod frame;
 mod lock;
 pub mod night_light;
 pub mod orb;
-pub mod particles;
+pub use spatil_hud::world::particles;
 pub mod scene_params;
 mod state;
 mod textures;
