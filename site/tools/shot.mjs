@@ -77,11 +77,23 @@ const slugs = await js("[...document.querySelectorAll('section.stop')].map((s) =
 const missed = [];
 for (let n = 1; n < slugs.length; n++) {
   await js(`scrollTo({ top: ${n + 1} * innerHeight, behavior: 'instant' })`);
-  await sleep(250);
+  await sleep(400);
   const [hash, count] = await js("[location.hash, document.querySelector('[data-count]').textContent]");
   if (hash !== `#${slugs[n]}` || !count.startsWith(String(n).padStart(2, '0'))) missed.push({ n, hash, count });
 }
 check('scrolling reaches every chapter and sets the fragment', slugs.length > 10 && missed.length === 0, missed);
+
+// A part-way scroll never rests between stops: short of halfway it settles back, past it it plays on.
+const wheel = async (screens) => {
+  await js(`scrollTo({ top: 4 * innerHeight, behavior: 'instant' })`);
+  await sleep(600);
+  await send('Input.dispatchMouseEvent', { type: 'mouseWheel', x: 900, y: 450, deltaX: 0, deltaY: Math.round(900 * screens) });
+  await sleep(1500);
+  return js('scrollY / innerHeight');
+};
+const back = await wheel(0.3);
+const on = await wheel(0.7);
+check('a part-way scroll settles on a stop', Math.abs(back - 4) < 0.01 && Math.abs(on - 5) < 0.01, { back, on });
 
 // ── throw and flick ──
 await chapter(1);

@@ -1,6 +1,6 @@
 ---
 import Base from '../layouts/Base.astro';
-import { chapters, features, STATUS_WORD } from '../data/features';
+import { chapters, features } from '../data/features';
 import { buildWorld, wasmSpecs } from '../landing/layout';
 import ChapterCard from '../components/landing/ChapterCard.astro';
 import WorldPane from '../components/landing/WorldPane.astro';
@@ -13,7 +13,7 @@ const last = chapters.length - 1;
 const data = JSON.stringify({ panes: wasmSpecs(world), chapters: world.chapters });
 const posterAlt = (slug: string) => {
   const own = features.filter((f) => f.chapter === slug);
-  const words = own.slice(0, 4).map((f) => `${f.name} (${STATUS_WORD[f.status].toLowerCase()})`);
+  const words = own.slice(0, 4).map((f) => f.name);
   return `The ${chapters.find((c) => c.slug === slug)?.title} chapter in Spatil's scene: ${words.join(', ')}${own.length > 4 ? ', and more' : ''}.`;
 };
 ---
@@ -71,6 +71,7 @@ const posterAlt = (slug: string) => {
           <button type="button" data-live-on>Show the live scene</button>
           <span>It moves as you scroll; with reduced motion on, the camera cuts instead of travelling.</span>
         </p>
+        <div class="snap-reveal" aria-hidden="true"></div>
       </section>
       {
         chapters.slice(1).map((ch) => (
@@ -249,6 +250,23 @@ const posterAlt = (slug: string) => {
   }
   :global(html:not([data-live='off'])) .flat {
     height: 200vh;
+  }
+  /* Every stop is a snap point, so a move once started always plays to its end. */
+  :global(html[data-live='on']) {
+    scroll-snap-type: y mandatory;
+  }
+  :global(html[data-live='on']) .stop,
+  :global(html[data-live='on']) .snap-reveal {
+    scroll-snap-align: start;
+  }
+  .flat {
+    position: relative;
+  }
+  .snap-reveal {
+    position: absolute;
+    top: 100vh;
+    width: 1px;
+    height: 1px;
   }
   :global(html:not([data-live='off'])) .poster {
     pointer-events: auto;

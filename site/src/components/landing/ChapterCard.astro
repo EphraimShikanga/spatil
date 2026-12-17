@@ -1,6 +1,6 @@
 ---
 // A chapter's copy: its line and body, what to try, and every feature with its status in words.
-import { features, STATUS_ORDER, STATUS_WORD, statusLabel, type Chapter } from '../../data/features';
+import { features, STATUS_ORDER, type Chapter } from '../../data/features';
 import { FOCUS, PASSES } from '../../landing/layout';
 
 interface Props {
@@ -8,7 +8,8 @@ interface Props {
 }
 const { ch } = Astro.props;
 const feats = features.filter((f) => f.chapter === ch.slug);
-const groups = STATUS_ORDER.map((s) => [s, feats.filter((f) => f.status === s)] as const).filter(([, l]) => l.length);
+// Status stays in the world's depths, never in words: what works comes first.
+const listed = STATUS_ORDER.flatMap((s) => feats.filter((f) => f.status === s));
 const focus = feats.find((f) => f.slug === FOCUS[ch.slug]);
 const TOUCH: Record<string, string> = {
   space: 'Drag a pane and throw it. Flick one down and it sinks back; click it to bring it forward.',
@@ -88,23 +89,16 @@ const touch = TOUCH[ch.slug] ?? focus?.touch ?? feats.find((f) => f.touch)?.touc
       )
     }
     {
-      groups.length > 0 && (
-        <dl class="features">
-          {groups.map(([s, list]) => (
-            <div>
-              <dt>{STATUS_WORD[s]}</dt>
-              <dd>
-                {list.map((f, k) => (
-                  <>
-                    {k > 0 && <span aria-hidden="true"> · </span>}
-                    <span title={f.summary}>{f.name}</span>
-                    <span class="visually-hidden">: {f.summary} ({statusLabel(f)})</span>
-                  </>
-                ))}
-              </dd>
-            </div>
+      listed.length > 0 && (
+        <p class="features">
+          {listed.map((f, k) => (
+            <>
+              {k > 0 && <span aria-hidden="true"> · </span>}
+              <span title={f.summary}>{f.name}</span>
+              <span class="visually-hidden">: {f.summary}</span>
+            </>
           ))}
-        </dl>
+        </p>
       )
     }
   </article>
@@ -173,22 +167,8 @@ const touch = TOUCH[ch.slug] ?? focus?.touch ?? feats.find((f) => f.touch)?.touc
   }
   .features {
     margin: 0;
-    display: flex;
-    flex-direction: column;
-    gap: 6px;
     font-size: 12.5px;
     line-height: 1.5;
-  }
-  .features div {
-    display: grid;
-    grid-template-columns: 76px minmax(0, 1fr);
-    gap: 14px;
-  }
-  .features dt {
-    color: var(--t2);
-  }
-  .features dd {
-    margin: 0;
     color: var(--body);
   }
   .seg {
