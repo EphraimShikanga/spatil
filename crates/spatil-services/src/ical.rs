@@ -437,7 +437,7 @@ fn month_days(rule: &RRule, y: i32, m: u32, sd: u32) -> Vec<i64> {
             (1..=n).contains(&d).then_some(first + d - 1)
         })
         .collect();
-    match (by_md.is_empty(), rule.by_day.is_empty()) {
+    match (rule.by_month_day.is_empty(), rule.by_day.is_empty()) {
         (false, false) => by_md.into_iter().filter(|d| rule.by_day.iter().any(|(_, wd)| *wd == weekday(*d))).collect(),
         (false, true) => by_md,
         (true, false) => nth_weekdays(first, n, &rule.by_day),

@@ -248,6 +248,23 @@ fn monthly_and_yearly_rules() {
     assert!(RRule::parse("INTERVAL=2").is_none());
 }
 
+#[test]
+fn a_month_without_the_bymonthday_is_skipped() {
+    let far = at((2030, 1, 1), 0, 0);
+    let s = at((2022, 9, 7), 9, 0);
+    assert_eq!(
+        starts("FREQ=MONTHLY;BYMONTHDAY=29;COUNT=7", s, at((2022, 12, 1), 0, 0), far),
+        vec![(2022, 12, 29), (2023, 1, 29), (2023, 3, 29)],
+        "not February 7, the day the series began"
+    );
+    let s = at((2026, 7, 31), 9, 0);
+    assert_eq!(
+        starts("FREQ=MONTHLY;BYDAY=FR;BYMONTHDAY=31;COUNT=3", s, s, far),
+        vec![(2026, 7, 31), (2027, 12, 31), (2028, 3, 31)],
+        "not every Friday of a shorter month"
+    );
+}
+
 fn local_eat() -> Zone {
     Zone::fixed(3 * 3600)
 }
