@@ -6,6 +6,7 @@ use spatil_config::{SceneMode, SpatilConfig};
 use spatil_hud::motion::{EASE_IN_OUT, Tween, spring_step};
 use spatil_hud::world::arrange;
 use spatil_hud::world::memory::Place;
+use spatil_hud::world::sound::{self, Voice};
 use spatil_hud::world::pipeline::OPENGL_TO_WGPU_MATRIX;
 
 /// Site units per compositor unit: the site's panes are about a third of a window's size, so a
@@ -962,6 +963,16 @@ impl Scene {
     /// The panes the console can see: the chapter's, as it numbers them from 1.
     pub fn windows(&self) -> impl Iterator<Item = usize> + '_ {
         self.panes.iter().enumerate().filter(|(_, p)| !p.hidden && p.chapter == self.group).map(|(i, _)| i)
+    }
+
+    /// How pane `i`'s sound reaches the camera, worked out in the compositor's units.
+    pub fn voice(&self, i: usize) -> Option<Voice> {
+        if i >= self.panes.len() {
+            return None;
+        }
+        let centre = (self.model(i) * Vector4::new(0.0, 0.0, 0.0, 1.0)).truncate();
+        let pose = self.pose();
+        Some(sound::voice(Vector3::from(pose.eye) / SITE_SCALE, pose.forward(), centre / SITE_SCALE))
     }
 
     pub fn goal_of(&self, i: usize) -> Vector3<f32> {

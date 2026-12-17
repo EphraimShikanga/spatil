@@ -350,6 +350,14 @@ impl Spatil {
         }
     }
 
+    /// Per pane in `panes`: its gain, pan and low-pass cutoff (Hz), heard from the camera.
+    pub fn voices(&self, panes: &[u32]) -> Vec<f32> {
+        panes
+            .iter()
+            .flat_map(|&i| self.scene.voice(i as usize).map_or([0.0, 0.0, 20_000.0], |v| [v.gain, v.pan, v.cutoff_hz]))
+            .collect()
+    }
+
     /// Puts the last moved pane back: the pane, or -1 if there was nothing to undo.
     pub fn undo(&mut self) -> i32 {
         self.dirty = true;

@@ -401,3 +401,15 @@ fn the_inspector_and_bundle_describe_every_pane() {
     assert_eq!(b["panes"].as_array().unwrap().len(), 2);
     assert_eq!(b["memory"]["moved"], 1);
 }
+
+#[test]
+fn a_pane_sounds_from_where_it_stands() {
+    let mut s = scene(vec![spec(-0.6, 0.0, Status::Works), spec(0.6, 0.0, Status::Works), spec(0.6, -4.0, Status::Works)]);
+    let [left, right, far] = [0, 1, 2].map(|i| s.voice(i).unwrap());
+    assert!(left.pan < -0.2 && right.pan > 0.2, "{left:?} {right:?}");
+    assert!(far.gain < right.gain, "further back is quieter");
+    assert!(s.voice(3).is_none());
+    s.move_pane(0, Vector3::new(1.2, 0.0, 0.0));
+    settle(&mut s);
+    assert!(s.voice(0).unwrap().pan > 0.2, "drag it right and its sound goes right");
+}
