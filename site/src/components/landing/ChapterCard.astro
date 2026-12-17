@@ -1,7 +1,7 @@
 ---
 // A chapter's copy: its line and body, what to try, and every feature with its status in words.
 import { features, STATUS_ORDER, type Chapter } from '../../data/features';
-import { FOCUS, PASSES } from '../../landing/layout';
+import { FOCUS, PASSES, PREVIEW } from '../../landing/layout';
 
 interface Props {
   ch: Chapter;
@@ -22,6 +22,9 @@ const TOUCH: Record<string, string> = {
   script: 'Type a command, or edit the config. The scene on this page obeys both.',
   get: 'Copy the two commands. Spatil opens in a window on your own desktop.',
 };
+// The previews this chapter offers, as buttons that drive them from the card (and from the keyboard).
+const previews = feats.filter((f) => PREVIEW[f.slug] && PREVIEW[f.slug] !== 'map');
+const HINT: Record<string, string> = { 'x-ray-peek': ' (hold X)', overview: ' (Esc)' };
 const touch = TOUCH[ch.slug] ?? focus?.touch ?? feats.find((f) => f.touch)?.touch;
 ---
 
@@ -85,6 +88,21 @@ const touch = TOUCH[ch.slug] ?? focus?.touch ?? feats.find((f) => f.touch)?.touc
               ))}
             </div>
           )}
+        </div>
+      )
+    }
+    {
+      previews.length > 0 && (
+        <div class="previews">
+          <span>Try what's coming</span>
+          <div>
+            {previews.map((f) => (
+              <button type="button" data-preview-for={f.slug} aria-pressed={PREVIEW[f.slug] === 'overview' ? undefined : 'false'}>
+                {f.name}
+                {HINT[f.slug] ?? ''}
+              </button>
+            ))}
+          </div>
         </div>
       )
     }
@@ -164,6 +182,29 @@ const touch = TOUCH[ch.slug] ?? focus?.touch ?? feats.find((f) => f.touch)?.touc
   }
   .touch .soft {
     color: var(--t2);
+  }
+  .previews {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    font-size: 12.5px;
+    color: var(--t2);
+  }
+  .previews div {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .previews button {
+    height: 30px;
+    padding: 0 12px;
+    border-radius: 9px;
+    background: var(--s3);
+    color: var(--text);
+    font-size: 12.5px;
+  }
+  .previews button[aria-pressed='true'] {
+    box-shadow: 0 0 0 1.5px var(--accent);
   }
   .features {
     margin: 0;

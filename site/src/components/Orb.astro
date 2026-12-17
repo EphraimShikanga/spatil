@@ -13,7 +13,6 @@ const tiles = [
 ];
 const switches = [
   { pref: 'motion', label: 'Reduced motion' },
-  { pref: 'sound', label: 'Sound' },
   { pref: 'theme', label: 'Light pages', docsOnly: true },
 ];
 ---
@@ -348,6 +347,11 @@ const switches = [
     transition:
       transform var(--close-ms) var(--ease-out),
       opacity var(--close-ms) ease;
+  }
+  /* Closed, the card leaves the page: no invisible buttons to catch clicks or focus. */
+  .card[hidden],
+  .scrim[hidden] {
+    display: none;
   }
   .open .card {
     transform: translateX(-50%);

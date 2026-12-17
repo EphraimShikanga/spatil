@@ -262,6 +262,21 @@ const posterAlt = (slug: string) => {
   .flat {
     position: relative;
   }
+  :global(.lasso) {
+    position: fixed;
+    inset: 0;
+    z-index: 70;
+    width: 100vw;
+    height: 100vh;
+    cursor: crosshair;
+    touch-action: none;
+  }
+  :global(.lasso polygon) {
+    fill: color-mix(in srgb, var(--accent) 10%, transparent);
+    stroke: var(--accent);
+    stroke-width: 1.5;
+    stroke-dasharray: 5 4;
+  }
   .snap-reveal {
     position: absolute;
     top: 100vh;

@@ -1,6 +1,6 @@
 ---
 // One pane of the landing's world; the wasm places it with a CSS matrix.
-import type { WorldPane } from '../../landing/layout';
+import { PREVIEW, type WorldPane } from '../../landing/layout';
 import { SOURCE } from '../../data/site';
 import Shot from './Shot.astro';
 import Lead from './Lead.astro';
@@ -15,6 +15,7 @@ const lit = ['feature', 'app'].includes(p.kind) && (p.status === 'works' || p.st
 const size = `width:${Math.round(p.w * 1000)}px;height:${Math.round(p.h * 1000)}px`;
 const interactive = ['console', 'config', 'terminal', 'dialog', 'pass'].includes(p.kind);
 const pad = (n: number) => String(n).padStart(2, '0');
+const preview = p.kind === 'feature' && f ? PREVIEW[f.slug] : undefined;
 const toml = `[scene_graph]
 mode = "strata"           # or "aether"
 
@@ -53,7 +54,7 @@ damping = 0.02            # how long a throw glides
             </button>
           )}
         </div>
-        {lit && p.front ? (
+        {(lit && p.front) || preview ? (
           <p class="summary">{f.summary}</p>
         ) : lit ? (
           <div class="bars">
@@ -68,6 +69,28 @@ damping = 0.02            # how long a throw glides
             <i style="width:74%" />
             <i style="width:40%" />
           </div>
+        )}
+        {preview === 'try' && (
+          <button type="button" class="try" data-try tabindex="-1" aria-pressed="false">
+            Try it
+          </button>
+        )}
+        {preview === 'hold' && (
+          <button type="button" class="try" data-hold tabindex="-1">
+            Hold to peek, or hold X
+          </button>
+        )}
+        {preview === 'overview' && (
+          <button type="button" class="try" data-overview-open tabindex="-1">
+            Show me (Esc)
+          </button>
+        )}
+        {preview === 'map' && <canvas class="map" data-minimap aria-hidden="true" />}
+        {preview === 'bend' && (
+          <label class="bend">
+            <span>Bend</span>
+            <input type="range" min="0" max="100" value="0" data-bend tabindex="-1" />
+          </label>
         )}
         {f.slug === 'raycast-input' && (
           <button type="button" class="ray" data-ray tabindex="-1">
@@ -302,6 +325,59 @@ damping = 0.02            # how long a throw glides
     background: var(--s3);
     font-size: 11.5px;
     color: var(--text);
+  }
+  .try {
+    position: absolute;
+    left: 13px;
+    bottom: 12px;
+    height: 26px;
+    padding: 0 11px;
+    border-radius: 8px;
+    background: var(--s3);
+    font-size: 11.5px;
+    color: var(--text);
+  }
+  .try[aria-pressed='true'] {
+    box-shadow: 0 0 0 1.5px var(--accent);
+  }
+  .map {
+    position: absolute;
+    left: 10px;
+    right: 10px;
+    bottom: 10px;
+    top: 42px;
+    width: calc(100% - 20px);
+    height: calc(100% - 52px);
+    border-radius: 6px;
+  }
+  .k-feature:has(.map) .summary {
+    display: none;
+  }
+  .bend {
+    position: absolute;
+    left: 13px;
+    right: 13px;
+    bottom: 12px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-size: 11.5px;
+    color: var(--t2);
+  }
+  .bend input {
+    flex: 1;
+    accent-color: var(--accent);
+  }
+  :global(.pane.xray) {
+    background: transparent !important;
+    box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, 0.4) !important;
+  }
+  :global(.pane.xray) > :not(.head) {
+    visibility: hidden;
+  }
+  :global(.pane.grouped) {
+    outline: 1.5px solid var(--accent);
+    outline-offset: 4px;
   }
   .ray[data-hit] {
     box-shadow: 0 0 0 1.5px var(--accent);

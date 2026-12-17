@@ -150,6 +150,17 @@ export const FOCUS: Record<string, string> = {
   get: 'nested',
 };
 
+/** Features that aren't built yet but can be tried on the page: what their pane offers. */
+export const PREVIEW: Record<string, 'try' | 'hold' | 'map' | 'bend' | 'overview'> = {
+  'depth-of-field': 'try',
+  'x-ray-peek': 'hold',
+  'tidy-desk': 'try',
+  overview: 'overview',
+  minimap: 'map',
+  'curved-walls': 'bend',
+  constellations: 'try',
+};
+
 export const PASSES: { key: string; name: string; toggle?: boolean }[] = [
   { key: 'buffers', name: 'Client buffers' },
   { key: 'import', name: 'Import: shm and dmabuf' },

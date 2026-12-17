@@ -3,6 +3,7 @@
 import type { ChapterPlace } from './layout';
 import { Track, type Pose } from './track';
 import { wireTouches } from './touch';
+import { wirePreviews } from './previews';
 
 export interface Spatil {
   frame(now: number): boolean;
@@ -27,6 +28,10 @@ export interface Spatil {
   presented(): number;
   dim(): number;
   tether(child: number, parent: number): void;
+  untether(i: number): void;
+  pose_pane(i: number, x: number, y: number, z: number, yaw: number): void;
+  drift(i: number, dz: number, soft: boolean): void;
+  home(i: number): Float32Array;
   frame_pane(i: number): void;
   unframe(): void;
   set_aether(on: boolean): void;
@@ -52,7 +57,9 @@ interface WorldData {
   chapters: ChapterPlace[];
 }
 
-const STRIDE = 20;
+export const STRIDE = 20;
+/** Offsets into a pane's `STRIDE` floats from `Spatil.panes()`. */
+export const DISTANCE = 17;
 const html = document.documentElement;
 const DPR_CAP = 2;
 
@@ -79,6 +86,8 @@ export class Landing {
   mod: Module | null = null;
   /** Called with the chapter's number whenever another chapter comes into view. */
   readonly onChapter: ((n: number) => void)[] = [];
+  /** Called after every drawn frame with the panes' exported floats and the frame's time. */
+  readonly onFrame: ((panes: Float32Array, now: number) => void)[] = [];
   private raf = 0;
   private presented = -1;
   private chapterShown = -1;
@@ -140,6 +149,7 @@ export class Landing {
     html.dataset.live = 'on';
     html.dataset.backend = s.backend().toLowerCase();
     wireTouches(this);
+    wirePreviews(this);
     this.update(true);
   }
 
@@ -245,6 +255,10 @@ export class Landing {
     if (!s) return;
     const moving = s.frame(now);
     this.apply();
+    if (this.onFrame.length) {
+      const a = s.panes();
+      for (const f of this.onFrame) f(a, now);
+    }
     if (moving) this.schedule();
   }
 
