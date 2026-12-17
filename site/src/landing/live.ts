@@ -7,6 +7,7 @@ import { wirePreviews } from './previews';
 import { wireMemory } from './memory';
 import { wireIdle } from './idle';
 import { wireSound } from './sound';
+import { wireWorlds } from './worlds';
 
 export interface Spatil {
   frame(now: number): boolean;
@@ -59,6 +60,10 @@ export interface Spatil {
   bundle(): string;
   ambient_step(value: number, velocity: number, goal: number, dtMs: number): Float32Array;
   voices(panes: Uint32Array): Float32Array;
+  set_tidewater(on: boolean): void;
+  world_mix(): number;
+  set_present_at(x: number, y: number): void;
+  mirrors(panes: Uint32Array): Float32Array;
   free(): void;
 }
 
@@ -70,6 +75,7 @@ export interface Module {
   pull_focus(current: number, target: number, dt: number): number;
   see_through(distance: number, farthest: number): boolean;
   in_lasso(outline: Float32Array, x: number, y: number): boolean;
+  command_json(line: string): string;
   idle_flight(ambient: number, px: number, py: number, cx: number, cy: number, radius: number, secondAngle: number): Float32Array;
 }
 
@@ -176,6 +182,7 @@ export class Landing {
     wireMemory(this);
     wireIdle(this);
     wireSound(this);
+    wireWorlds(this);
     this.update(true);
   }
 
@@ -300,6 +307,8 @@ export class Landing {
     const a = s.panes();
     const top = s.presented();
     if (top !== this.presented) {
+      this.els[this.presented]?.classList.remove('presented');
+      this.els[top]?.classList.add('presented');
       this.presented = top;
       this.root.toggleAttribute('data-presenting', top >= 0);
     }

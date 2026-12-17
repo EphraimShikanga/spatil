@@ -26,11 +26,9 @@ export function wireSound(l: Landing): void {
   const signal = l.ac.signal;
   const els = l.els;
   const panes = ['loop-a', 'loop-b'].map((key) => els.findIndex((el) => el.dataset.key === key));
-  const owner = els.findIndex((el) => el.dataset.slug === 'spatial-audio');
-  if (owner < 0 || panes.some((i) => i < 0)) return;
-  const chapter = Number(els[owner].dataset.chapter);
-  const play = els[owner].querySelector<HTMLButtonElement>('[data-try]')!;
-  const chip = l.root.querySelector<HTMLButtonElement>('[data-preview-for="spatial-audio"]');
+  const play = l.root.querySelector<HTMLButtonElement>('[data-play]');
+  if (!play || panes.some((i) => i < 0)) return;
+  const chapter = Number(els[panes[0]].dataset.chapter);
   const ids = Uint32Array.from(panes);
   let ctx: AudioContext | null = null;
   let master: GainNode | null = null;
@@ -99,9 +97,9 @@ export function wireSound(l: Landing): void {
     const v = s.voices(ids);
     panes.forEach((i, k) => {
       const [gain, pan, cutoff] = [v[k * 3], v[k * 3 + 1], v[k * 3 + 2]];
-      const el = els[i];
-      el.querySelector<HTMLElement>('[data-level]')!.style.width = `${Math.round(gain * 100)}%`;
-      el.querySelector<HTMLElement>('[data-pan]')!.style.left = `${Math.round(((pan + 1) / 2) * 100)}%`;
+      // What each pane sounds like from here, readable without listening.
+      els[i].dataset.gain = gain.toFixed(3);
+      els[i].dataset.pan = pan.toFixed(3);
       if (!ctx || !chains[k]) return;
       const at = ctx.currentTime;
       chains[k].gain.gain.setTargetAtTime(gain, at, GLIDE);
@@ -114,8 +112,6 @@ export function wireSound(l: Landing): void {
   const label = (on: boolean) => {
     play.textContent = on ? 'Stop' : 'Play';
     play.setAttribute('aria-pressed', String(on));
-    chip?.setAttribute('aria-pressed', String(on));
-    for (const i of panes) els[i].classList.toggle('playing', on);
   };
   const start = async () => {
     if (html.dataset.sound === 'off') return toast(l, 'Sound is off. Turn it on in the menu: press the clock.');

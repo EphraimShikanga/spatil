@@ -1,9 +1,25 @@
 // What the landing lets you touch: throw, minimize, present, the tethered dialog, Alt+Tab framing,
-// the scene switch, night light, the bar, the render passes, the console and the config.
+// the scene switch, night light, the bar, the render passes, the console and the terminal.
 import type { Landing } from './live';
 
 const html = document.documentElement;
 const CLICK_SLOP = 5;
+
+/** Where a presented pane centres on a wide screen: the W1 frame's 600 × 296 pane at (700, 220). */
+const PRESENT_AT: [number, number] = [1000 / 1440, 368 / 900];
+
+/** JSON as the console's frames write it: a space after each colon and comma. */
+export function spaced(json: string): string {
+  let out = '';
+  let quoted = false;
+  for (let i = 0; i < json.length; i++) {
+    const c = json[i];
+    out += c;
+    if (c === '"' && json[i - 1] !== '\\') quoted = !quoted;
+    else if (!quoted && (c === ':' || c === ',')) out += ' ';
+  }
+  return out;
+}
 
 const typing = (el: Element | null) => el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement || (el as HTMLElement | null)?.isContentEditable;
 
@@ -69,9 +85,13 @@ export function wireTouches(l: Landing): void {
   addEventListener('pointerup', letGo, { signal });
   addEventListener('pointercancel', letGo, { signal });
   l.dimmer.addEventListener('click', () => (s.dismiss(), kick()), { signal });
+  const presentAt = () => (innerWidth > 860 ? s.set_present_at(...PRESENT_AT) : s.set_present_at(0.5, 0.5));
+  presentAt();
+  addEventListener('resize', presentAt, { signal, passive: true });
   // A window sunk behind its neighbours can't be clicked; leaving the chapter brings it home.
   l.onChapter.push(() => {
     els.forEach((_, i) => s.minimized(i) && s.restore(i));
+    if (s.presented() >= 0) s.dismiss();
     kick();
   });
 
@@ -236,49 +256,22 @@ export function wireTouches(l: Landing): void {
   };
   const run = (text: string) => {
     line('in', '›', text);
+    // A spatil msg line shows the JSON it sends, so the two forms teach each other.
+    const sent = l.mod!.command_json(text);
+    if (!text.startsWith('{') && !sent.startsWith('{"error"')) line('via', '=', spaced(sent));
     const reply = s.console(text);
-    line(reply.includes('"error"') ? 'err' : 'out', ' ', reply);
+    line(reply.includes('"error"') ? 'err' : 'out', ' ', spaced(reply));
     const mode = s.is_aether() ? 'aether' : 'strata';
     if (html.dataset.scene !== mode) setScene(mode);
     kick();
   };
   if (form && log) {
-    let started = false;
-    l.onChapter.push((n) => {
-      if (started || els[index(form)]?.dataset.chapter !== String(n)) return;
-      started = true;
-      log.replaceChildren();
-      run('{"command": "scene_state"}');
-    });
-    l.onChapter.at(-1)!(l.track.current());
     form.addEventListener('submit', (e) => {
       e.preventDefault();
       const input = form.elements.namedItem('line') as HTMLInputElement;
       if (input.value.trim()) run(input.value.trim());
     }, { signal });
-    for (const chip of l.root.querySelectorAll<HTMLButtonElement>('[data-line]')) {
-      chip.addEventListener('click', () => run(chip.dataset.line!), { signal });
-    }
   }
-
-  // ── the config ──
-  const config = l.root.querySelector<HTMLTextAreaElement>('[data-config]');
-  const state = l.root.querySelector<HTMLElement>('[data-config-state]');
-  let pending = 0;
-  config?.addEventListener('input', () => {
-    clearTimeout(pending);
-    pending = window.setTimeout(() => {
-      const err = s.apply_config(config.value);
-      state!.toggleAttribute('data-error', !!err);
-      state!.textContent = err ? err.split('\n')[0].slice(0, 60) : 'Applied';
-      state!.title = err;
-      if (!err) {
-        const mode = s.is_aether() ? 'aether' : 'strata';
-        if (html.dataset.scene !== mode) html.dataset.scene = mode;
-      }
-      kick();
-    }, 180);
-  }, { signal });
 
   // ── the terminal ──
   const copy = l.root.querySelector<HTMLButtonElement>('[data-copy]');
@@ -292,6 +285,7 @@ export function wireTouches(l: Landing): void {
     }
     setTimeout(() => (copy.textContent = 'Copy'), 1600);
   }, { signal });
+  l.root.querySelector('[data-see-everything]')?.addEventListener('click', () => l.setOverview(true), { signal });
 
   // A control in a card that isn't in view takes the scroll there when it gets focus.
   l.root.addEventListener('focusin', (e) => {

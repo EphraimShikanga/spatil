@@ -651,8 +651,7 @@ status = "idea"
 phase = ""
 source = "Ideas #2"
 summary = "World parameters driven over IPC: the sky reddens when CI fails, and it rains when it rains outside."
-demo = "preview"
-touch = "Type world set rain 0.6 in the console."
+demo = "none"
 needs = "Worlds."
 
 [[feature]]

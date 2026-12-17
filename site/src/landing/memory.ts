@@ -96,17 +96,40 @@ export function wireMemory(l: Landing): void {
   );
   button('world-undo')?.addEventListener('click', undo, { signal });
 
-  // ── the timeline: scrub back through this visit; letting go returns to now ──
-  const scrub = els[bySlug('timeline')]?.querySelector<HTMLInputElement>('[data-scrub]');
-  if (scrub) {
+  // ── the timeline: scrub back through this visit on the ruler; letting go returns to now ──
+  const ruler = l.root.querySelector<HTMLElement>('[data-timeline]');
+  const scrub = ruler?.querySelector<HTMLInputElement>('[data-scrub]');
+  if (ruler && scrub) {
     let holding = false;
     let settle = 0;
     let raf = 0;
+    const opened = performance.now();
+    const marks = [...ruler.querySelectorAll<HTMLElement>('[data-mark]')];
+    const at = ruler.querySelector<HTMLElement>('[data-at]')!;
+    const span = () => {
+      const t = s.timeline_span();
+      return t.length === 2 && t[1] - t[0] >= 1 ? [t[0], t[1]] : [opened, performance.now()];
+    };
+    // Times on the page's clock, as the wall clock read them; a short visit shows seconds.
+    const clockAt = (t: number, wide: boolean) =>
+      new Date(Date.now() - (performance.now() - t)).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: wide ? undefined : '2-digit', hour12: false });
+    const paint = () => {
+      const [a, b] = span();
+      const wide = b - a > 4 * 60_000;
+      marks.forEach((m, k) => (m.textContent = k === marks.length - 1 ? 'now' : clockAt(a + ((b - a) * k) / (marks.length - 1), wide)));
+      const v = Number(scrub.value) / 1000;
+      ruler.style.setProperty('--at', v.toFixed(4));
+      at.textContent = clockAt(a + (b - a) * v, wide);
+      scrub.setAttribute('aria-valuetext', at.textContent);
+    };
+    l.onChapter.push(paint);
+    paint();
     const show = (v: number) => {
-      const span = s.timeline_span();
-      if (span.length < 2 || span[1] - span[0] < 1) return false;
+      const t = s.timeline_span();
+      if (t.length < 2 || t[1] - t[0] < 1) return false;
       scrubbing = true;
-      s.show_time(span[0] + ((span[1] - span[0]) * v) / 1000);
+      s.show_time(t[0] + ((t[1] - t[0]) * v) / 1000);
+      paint();
       kick();
       return true;
     };
@@ -115,6 +138,7 @@ export function wireMemory(l: Landing): void {
       raf = 0;
       clearTimeout(settle);
       scrub.value = '1000';
+      paint();
       if (!scrubbing) return;
       scrubbing = false;
       s.end_show();
@@ -127,6 +151,7 @@ export function wireMemory(l: Landing): void {
       () => {
         if (!show(Number(scrub.value))) {
           scrub.value = '1000';
+          paint();
           toast(l, 'Move something first: the timeline keeps each moment the world comes to rest.');
           return;
         }

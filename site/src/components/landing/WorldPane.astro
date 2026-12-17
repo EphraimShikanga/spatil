@@ -1,6 +1,7 @@
 ---
 // One pane of the landing's world; the wasm places it with a CSS matrix.
-import { LOOPS, PREVIEW, TRY_LABEL, type WorldPane } from '../../landing/layout';
+import { LOOPS, PREVIEW, TIDEWATER, TRY_LABEL, type WorldPane } from '../../landing/layout';
+import { features } from '../../data/features';
 import { SOURCE } from '../../data/site';
 import Shot from './Shot.astro';
 import Lead from './Lead.astro';
@@ -13,41 +14,88 @@ const { pane: p, i } = Astro.props;
 const f = p.feature;
 const lit = ['feature', 'app'].includes(p.kind) && (p.status === 'works' || p.status === 'designed');
 const size = `width:${Math.round(p.w * 1000)}px;height:${Math.round(p.h * 1000)}px`;
-const interactive = ['console', 'config', 'terminal', 'dialog', 'pass'].includes(p.kind);
+const interactive = ['console', 'terminal', 'links', 'dialog', 'pass'].includes(p.kind);
 const pad = (n: number) => String(n).padStart(2, '0');
 const preview = p.kind === 'feature' && f ? PREVIEW[f.slug] : undefined;
 const loop = LOOPS.find((l) => l.key === p.key);
-const toml = `[scene_graph]
-mode = "strata"           # or "aether"
-
-[scene_graph.strata]
-grid_color = "#2A2A30"
-grid_spacing = 0.2
-fog_density = 0.15
-enable_shadows = true
-window_pitch = 45.0
-
-[animation]
-spring_stiffness = 220.0
-damping = 0.02            # how long a throw glides
-`;
+const tide = TIDEWATER.find((t) => t.key === p.key);
+const strata = features.find((x) => x.slug === 'strata');
+// Tidewater's windows are drawn as the prototype's 1024-px-wide canvases: `cq` turns its pixels
+// into container units, so the pane can be any size.
+const cq = (px: number) => `${((px / 1024) * 100).toFixed(3)}cqw`;
+const text = (x: number, baseline: number, size: number) => `left:${cq(x)};top:${cq(baseline - size * 0.8)};font-size:${cq(size)}`;
+const CODE = [
+  ['#5F6672', '// Tidewater: the floor mirrors every window'],
+  ['#C9CFD8', 'pub fn draw_world(&mut self, pass: &mut RenderPass) {'],
+  ['#C9CFD8', '    let sky = self.world.sky_at(self.clock.hour());'],
+  ['#C9CFD8', '    self.draw_sky(pass, &sky);'],
+  ['#C9CFD8', '    for window in self.scene.windows() {'],
+  ['#7FA1BD', '        self.draw_reflection(pass, window, FLOOR_Y);'],
+  ['#C9CFD8', '    }'],
+  ['#C9CFD8', '    self.draw_water(pass, &sky, self.calm);'],
+  ['#C9CFD8', '    self.dim_under_windows(pass, 0.5);'],
+  ['#C9CFD8', '}'],
+];
+const TTY = [
+  ['#F2F4F8', '$ ./scripts/run-nested.sh --devices touchpad'],
+  ['#9AA3AF', '   Compiling spatil v0.3.0'],
+  ['#9AA3AF', '    Finished release in 41.2s'],
+  ['#9AA3AF', '   display:  WAYLAND_DISPLAY=spatil-0'],
+  ['#9AA3AF', '   bugs:     ~/.local/state/spatil/bugs'],
+  ['#7FA1BD', '   borrowed: SYNA30BD touchpad (grabbed)'],
+  ['#F2F4F8', '$ █'],
+];
+const TIDES = Array.from({ length: 24 }, (_, i) => 70 + Math.sin((i / 24) * Math.PI * 4 - 0.6) * 55);
+const STATES = ['Ambient', 'Spotlit', 'Presented', 'Fullscreen'];
+const LOG = [
+  ['in', '{"command": "scene_state"}'],
+  ['out', '{"mode": "strata", "windows": 6, "focused": 3}'],
+  ['in', '{"command": "move", "window_id": 3, "args": [0.4, 0.1, -0.6]}'],
+  ['out', '{"ok": true}'],
+  ['in', '{"command": "look_at", "args": [0.4, 0.1, -0.6]}'],
+];
 ---
 
 <div
-  class:list={['pane', `k-${p.kind}`, `s-${p.status}`, { lit, focus: p.focus, small: p.small, front: p.front }]}
+  class:list={['pane', `k-${p.kind}`, `s-${p.status}`, { lit, focus: p.focus, small: p.small, front: p.front, tw: tide }]}
   data-i={i}
   data-kind={p.kind}
   data-chapter={p.chapter}
   data-slug={f?.slug}
   data-key={p.key}
-  style={size}
+  style={tide ? `${size};border-radius:${((34 / 1024) * p.w * 1000).toFixed(1)}px` : size}
   aria-hidden={interactive ? undefined : 'true'}
   hidden={p.hidden}
 >
   {
     p.kind === 'feature' && f && (
       <>
-        <div class="head">
+        {f.slug === 'aether' && strata && (
+          <div class="v-strata">
+            <div class="head">
+              <span>{strata.name}</span>
+            </div>
+            <p class="summary">{strata.summary}</p>
+          </div>
+        )}
+        {f.slug === 'window-states' && (
+          <div class="present-view" aria-hidden="true">
+            <div class="pv-head">{f.name}</div>
+            <div class="pv-body">
+              <p>Presented: at its real size, one buffer pixel to one screen pixel.</p>
+              <div class="pv-states">
+                {STATES.map((st) => (
+                  <div class:list={{ on: st === 'Presented' }}>{st}</div>
+                ))}
+              </div>
+              <div class="pv-esc">
+                <kbd>Esc</kbd>
+                <span>puts it back</span>
+              </div>
+            </div>
+          </div>
+        )}
+        <div class:list={['head', { 'v-aether': f.slug === 'aether' }]}>
           <span>{f.name}</span>
           {f.slug === 'window-states' && (
             <button type="button" class="menu" data-menu aria-label="Window menu" tabindex="-1">
@@ -56,7 +104,7 @@ damping = 0.02            # how long a throw glides
           )}
         </div>
         {(lit && p.front) || preview ? (
-          <p class="summary">{f.summary}</p>
+          <p class:list={['summary', { 'v-aether': f.slug === 'aether' }]}>{f.summary}</p>
         ) : lit ? (
           <div class="bars">
             <i style="width:78%" />
@@ -79,18 +127,6 @@ damping = 0.02            # how long a throw glides
         {preview === 'places' && (
           <button type="button" class="try" data-recall tabindex="-1" disabled>
             Go back to it
-          </button>
-        )}
-        {preview === 'scrub' && (
-          <label class="bend">
-            <span>Then</span>
-            <input type="range" min="0" max="1000" value="1000" data-scrub tabindex="-1" aria-label="Scrub through this visit" />
-            <span>Now</span>
-          </label>
-        )}
-        {preview === 'scrub' && (
-          <button type="button" class="try" data-try tabindex="-1" aria-pressed="false">
-            {TRY_LABEL[f.slug]}
           </button>
         )}
         {preview === 'fps' && <p class="hint">Watch the frame counter by the chapter number: still, it reads 0.</p>}
@@ -122,19 +158,74 @@ damping = 0.02            # how long a throw glides
   {
     p.kind === 'app' && loop && (
       <>
+        <svg class="rings" viewBox="-260 -260 520 520" aria-hidden="true">
+          {[70, 120, 180, 250].map((r, k) => (
+            <circle r={r} stroke-opacity={(0.5 - k * 0.11).toFixed(2)} />
+          ))}
+        </svg>
         <div class="head">{p.title}</div>
         <p class="summary">{loop.copy}</p>
-        <div class="voice" aria-hidden="true">
-          <span>Level</span>
-          <i class="level"><b data-level /></i>
-          <span>Pan</span>
-          <i class="pan"><b data-pan /></i>
-        </div>
+        <p class="foot">Preview</p>
       </>
     )
   }
   {
-    p.kind === 'app' && !loop && (
+    p.kind === 'app' && p.key === 'window-3' && (
+      <>
+        <div class="head">{p.title}</div>
+        <p class="summary">Moved by the command above, then framed by look_at.</p>
+      </>
+    )
+  }
+  {
+    tide && (
+      <>
+        <div class="tw-bar" style={`height:${cq(64)}`}>
+          <i style={`left:${cq(28)};width:${cq(16)};top:${cq(24)}`} />
+          <i style={`left:${cq(58)};width:${cq(16)};top:${cq(24)}`} />
+          <i style={`left:${cq(88)};width:${cq(16)};top:${cq(24)}`} />
+          <span style={`font-size:${cq(26)};line-height:${cq(64)}`}>{p.title}</span>
+        </div>
+        {p.key === 'tw-code' &&
+          CODE.map(([color, line], k) => (
+            <p class="tw-mono" style={text(28, 120 + k * 50, 26)}>
+              <span style="color:#5F6672">{String(k + 1).padStart(2)}</span>
+              <span style={`color:${color};margin-left:${cq(26)}`}>{line}</span>
+            </p>
+          ))}
+        {p.key === 'tw-kitty' &&
+          TTY.map(([color, line], k) => (
+            <p class="tw-mono" style={`${text(34, 128 + k * 58, 28)};color:${color}`}>
+              {line}
+            </p>
+          ))}
+        {p.key === 'tw-tide' && (
+          <>
+            <div style={`position:absolute;left:0;right:0;top:${cq(64)};height:${cq(60)};background:#0F1216`} />
+            <div style={`position:absolute;left:${cq(24)};right:${cq(24)};top:${cq(76)};height:${cq(36)};border-radius:${cq(18)};background:#1D2128`} />
+            <p style={`${text(48, 101, 22)};color:#9AA3AF`}>tides.example/mombasa</p>
+            <p style={`${text(40, 214, 64)};color:#F2F4F8;font-weight:300`}>High tide 14:52</p>
+            <p style={`${text(42, 264, 26)};color:#9AA3AF`}>3.4 m · low at 21:07 · calm sea</p>
+            {TIDES.map((hh, k) => (
+              <i class="tw-tide" style={`left:${cq(42 + k * 39)};top:${cq(520 - hh)};width:${cq(26)};height:${cq(hh)};border-radius:${cq(6)};background:${k === 14 ? '#4A90E2' : '#2B3037'}`} />
+            ))}
+          </>
+        )}
+        {p.key === 'tw-music' && (
+          <>
+            <i class="tw-art" style={`left:${cq(30)};top:${cq(86)};width:${cq(200)};height:${cq(200)};border-radius:${cq(22)}`} />
+            <p style={`${text(270, 160, 44)};color:#F2F4F8;font-weight:500`}>Slow Afternoon</p>
+            <p style={`${text(270, 214, 34)};color:#9AA3AF`}>Lua Ensemble</p>
+            <i class="tw-track" style={`left:${cq(270)};right:${cq(40)};top:${cq(256)};height:${cq(6)}`}>
+              <b />
+            </i>
+          </>
+        )}
+      </>
+    )
+  }
+  {
+    p.kind === 'app' && !loop && !tide && p.key !== 'window-3' && (
       <>
         <div class="head">{p.title}</div>
         <div class="bars">
@@ -171,32 +262,17 @@ damping = 0.02            # how long a throw glides
       <section class="console" aria-label="Console">
         <div class="head">Console</div>
         <div class="log" data-log aria-live="polite">
-          <p class="in">
-            <span>›</span>
-            <code>{'{"command": "scene_state"}'}</code>
-          </p>
+          {LOG.map(([k, t]) => (
+            <p class={k}>
+              <span>{k === 'in' ? '›' : ' '}</span>
+              <code>{t}</code>
+            </p>
+          ))}
         </div>
         <form class="prompt" data-console>
           <span aria-hidden="true">›</span>
-          <input name="line" aria-label="Command, one JSON line" autocomplete="off" spellcheck="false" value={'{"command": "move", "window_id": 1, "args": [0.4, 0.2, -0.6]}'} />
+          <input name="line" aria-label="Command: one JSON line, or spatil msg" autocomplete="off" spellcheck="false" value="spatil msg reset_view" />
         </form>
-        <div class="chips">
-          <button type="button" data-line='{"command": "scene_state"}'>scene_state</button>
-          <button type="button" data-line='{"command": "look_at", "args": [0.4, 0.1, -0.6]}'>look_at</button>
-          <button type="button" data-line='{"command": "action", "text": "toggle_scene"}'>toggle_scene</button>
-          <button type="button" data-line='{"command": "reset_view"}'>reset_view</button>
-        </div>
-      </section>
-    )
-  }
-  {
-    p.kind === 'config' && (
-      <section class="config" aria-label="spatil.toml">
-        <div class="head">
-          <span>spatil.toml</span>
-          <span class="state" data-config-state aria-live="polite">Applied</span>
-        </div>
-        <textarea data-config aria-label="spatil.toml, applied as you type" spellcheck="false">{toml}</textarea>
       </section>
     )
   }
@@ -218,14 +294,31 @@ damping = 0.02            # how long a throw glides
             Copy
           </button>
         </div>
-        <nav class="go" aria-label="Next">
-          <a class="primary" href="/docs/">
-            Read the docs
-          </a>
-          <a href="/docs/start/try-nested/">Try it nested</a>
-          <a href={SOURCE}>Source</a>
-        </nav>
       </section>
+    )
+  }
+  {
+    p.kind === 'links' && (
+      <nav class="go" aria-label="Next">
+        <a class="primary" href="/docs/">
+          Read the docs
+        </a>
+        <button type="button" data-see-everything>
+          See everything
+        </button>
+        <a href={SOURCE}>Source</a>
+      </nav>
+    )
+  }
+  {
+    p.kind === 'far' && (
+      <>
+        <div class="head">{p.title}</div>
+        <div class="hairs">
+          <i style="width:70%" />
+          <i style="width:52%" />
+        </div>
+      </>
     )
   }
   {
@@ -401,47 +494,6 @@ damping = 0.02            # how long a throw glides
     flex: 1;
     accent-color: var(--accent);
   }
-  .bend:has([data-scrub]) {
-    bottom: 46px;
-  }
-  .voice {
-    position: absolute;
-    left: 13px;
-    right: 13px;
-    bottom: 12px;
-    display: grid;
-    grid-template-columns: auto 1fr;
-    align-items: center;
-    gap: 6px 10px;
-    font-size: 10.5px;
-    color: var(--t2);
-  }
-  .voice i {
-    position: relative;
-    height: 4px;
-    border-radius: 2px;
-    background: var(--s3);
-  }
-  .voice .level b {
-    position: absolute;
-    inset: 0 auto 0 0;
-    width: 0;
-    border-radius: 2px;
-    background: var(--accent);
-  }
-  .voice .pan b {
-    position: absolute;
-    top: -2px;
-    left: 50%;
-    width: 8px;
-    height: 8px;
-    margin-left: -4px;
-    border-radius: 50%;
-    background: var(--accent);
-  }
-  .k-app:has(.voice).playing {
-    box-shadow: 0 0 0 1.5px color-mix(in srgb, var(--accent) 70%, transparent);
-  }
   .try[data-recall] {
     left: auto;
     right: 13px;
@@ -539,7 +591,6 @@ damping = 0.02            # how long a throw glides
     color: var(--t2);
   }
   .k-console,
-  .k-config,
   .k-terminal {
     background: var(--deep);
     box-shadow:
@@ -550,24 +601,34 @@ damping = 0.02            # how long a throw glides
     touch-action: auto;
   }
   .console,
-  .config,
   .terminal {
     display: flex;
     flex-direction: column;
     height: 100%;
   }
+  .k-console.focus,
+  .k-terminal.focus {
+    box-shadow:
+      0 0 0 2px var(--accent),
+      0 30px 70px rgba(0, 0, 0, 0.55);
+  }
+  .console .head,
+  .terminal .head {
+    height: 34px;
+    padding: 0 14px;
+  }
   .log {
     flex: 1;
     overflow: auto;
-    padding: 12px 14px 4px;
+    padding: 14px 16px 0;
     font-family: var(--mono);
-    font-size: 12px;
+    font-size: 12.5px;
     line-height: 1.5;
   }
   .log p {
     display: flex;
     gap: 10px;
-    margin: 0 0 6px;
+    margin: 0 0 8px;
     color: var(--t2);
     word-break: break-all;
   }
@@ -576,6 +637,9 @@ damping = 0.02            # how long a throw glides
   }
   .log p.err {
     color: var(--amber);
+  }
+  .log p.via {
+    color: color-mix(in srgb, var(--accent) 80%, var(--t2));
   }
   .log p > span {
     flex: none;
@@ -591,11 +655,11 @@ damping = 0.02            # how long a throw glides
     display: flex;
     gap: 10px;
     align-items: center;
-    margin: 0 14px;
-    padding: 9px 0;
+    margin: 6px 16px 16px;
+    padding-top: 10px;
     border-top: 1px solid rgba(255, 255, 255, 0.06);
     font-family: var(--mono);
-    font-size: 12px;
+    font-size: 12.5px;
   }
   .prompt span {
     color: var(--accent);
@@ -609,57 +673,16 @@ damping = 0.02            # how long a throw glides
     font: inherit;
     outline: none;
   }
-  .chips {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 6px;
-    padding: 0 14px 12px;
-  }
-  .chips button {
-    height: 24px;
-    padding: 0 9px;
-    border-radius: 7px;
-    background: var(--s2);
-    font-family: var(--mono);
-    font-size: 11px;
-    color: var(--t2);
-  }
-  .chips button:hover {
-    color: var(--text);
-  }
-  .config .state {
-    flex: none;
-    font-weight: 400;
-    font-size: 11.5px;
-    color: var(--t2);
-  }
-  .config .state[data-error] {
-    color: var(--amber);
-  }
-  textarea {
-    flex: 1;
-    resize: none;
-    border: 0;
-    margin: 0;
-    padding: 12px 14px;
-    background: transparent;
-    color: var(--body);
-    font-family: var(--mono);
-    font-size: 11.5px;
-    line-height: 1.55;
-    outline: none;
-    white-space: pre;
-  }
   .tty {
-    padding: 16px 18px 8px;
+    padding: 18px 20px 20px;
     font-family: var(--mono);
-    font-size: 13px;
+    font-size: 13.5px;
     line-height: 1.6;
   }
   .tty p {
     display: flex;
     gap: 12px;
-    margin: 0 0 8px;
+    margin: 0 0 10px;
   }
   .tty p > span {
     color: var(--t3);
@@ -676,32 +699,214 @@ damping = 0.02            # how long a throw glides
     padding-left: 22px;
   }
   .tty button {
+    margin-top: 6px;
+    font-family: var(--sans);
+  }
+  .tty button {
     height: 30px;
     padding: 0 12px;
     border-radius: 9px;
     background: var(--s3);
     font-size: 12.5px;
   }
+  .k-links {
+    overflow: visible;
+    background: transparent;
+    cursor: default;
+  }
   .go {
     display: flex;
     gap: 10px;
-    margin-top: auto;
-    padding: 0 18px 18px;
   }
-  .go a {
-    height: 38px;
-    padding: 0 16px;
+  .go a,
+  .go button {
+    height: 40px;
+    padding: 0 18px;
     border-radius: 12px;
     display: flex;
     align-items: center;
     background: var(--s3);
-    font-size: 13.5px;
+    font-size: 14px;
     color: var(--text);
+    white-space: nowrap;
   }
   .go a.primary {
     background: var(--text);
     color: var(--deep);
     font-weight: 600;
+  }
+  .k-far {
+    background: rgba(10, 10, 12, 0.74);
+    box-shadow: inset 0 0 0 1px var(--t3);
+    cursor: default;
+  }
+  .k-far .head {
+    color: var(--t2);
+    border-bottom-color: var(--t3);
+  }
+  .k-far.s-idea {
+    filter: blur(0.5px);
+  }
+  .foot {
+    position: absolute;
+    left: 13px;
+    right: 13px;
+    bottom: 10px;
+    margin: 0;
+    font-size: 11.5px;
+    color: var(--t2);
+  }
+  .k-app:has(.rings) {
+    overflow: visible;
+    isolation: isolate;
+  }
+  .rings {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    z-index: -1;
+    width: 520px;
+    height: 520px;
+    margin: -260px 0 0 -260px;
+    fill: none;
+    stroke: var(--t2);
+    stroke-width: 1;
+    pointer-events: none;
+  }
+  .k-app.s-designed {
+    opacity: 0.85;
+  }
+  .tw {
+    container-type: inline-size;
+    background: #171b22;
+    box-shadow: none;
+  }
+  .tw p {
+    position: absolute;
+    margin: 0;
+    line-height: 1;
+    white-space: pre;
+  }
+  .tw-mono {
+    font-family: var(--mono);
+  }
+  .tw-bar {
+    position: absolute;
+    inset: 0 0 auto;
+    background: #1d2128;
+    text-align: center;
+  }
+  .tw-bar i {
+    position: absolute;
+    aspect-ratio: 1;
+    border-radius: 50%;
+    background: var(--t3);
+  }
+  .tw-bar span {
+    display: block;
+    font-weight: 500;
+    color: var(--t2);
+  }
+  .tw i {
+    position: absolute;
+    display: block;
+  }
+  .tw-art {
+    background: linear-gradient(#c2703d, #7a3f22);
+  }
+  .tw-track {
+    background: rgba(242, 244, 248, 0.14);
+  }
+  .tw-track b {
+    display: block;
+    width: 38%;
+    height: 100%;
+    background: var(--text);
+  }
+  .present-view {
+    display: none;
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 600px;
+    height: 296px;
+    transform: scale(0.5);
+    transform-origin: 0 0;
+  }
+  :global(.pane.presented) .present-view {
+    display: block;
+  }
+  :global(.pane.presented) > .head,
+  :global(.pane.presented) > .summary,
+  :global(.pane.presented) > .bars {
+    display: none;
+  }
+  .pv-head {
+    height: 38px;
+    box-sizing: border-box;
+    padding: 0 16px;
+    display: flex;
+    align-items: center;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+    font-size: 14px;
+    font-weight: 500;
+  }
+  .pv-body {
+    padding: 22px 24px;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+  .pv-body p {
+    margin: 0;
+    max-width: 480px;
+    font-size: 18px;
+    line-height: 1.5;
+    color: var(--text);
+  }
+  .pv-states {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 10px;
+    margin-top: 8px;
+  }
+  .pv-states div {
+    height: 64px;
+    box-sizing: border-box;
+    padding: 10px 12px;
+    display: flex;
+    align-items: flex-end;
+    border-radius: 10px;
+    background: var(--card);
+    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.06);
+    font-size: 12.5px;
+    color: var(--t2);
+  }
+  .pv-states div.on {
+    background: var(--s3);
+    box-shadow: inset 0 0 0 1px rgba(74, 144, 226, 0.7);
+    color: var(--text);
+  }
+  .pv-esc {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-top: 10px;
+    font-size: 13px;
+    color: var(--t2);
+  }
+  .pv-esc kbd {
+    font-family: var(--mono);
+    font-size: 12px;
+    line-height: 1;
+    padding: 4px 7px;
+    border-radius: 6px;
+    background: var(--s3);
+    color: var(--text);
+  }
+  :global(html[data-scene='aether']) .v-strata,
+  :global(html:not([data-scene='aether'])) .v-aether {
+    display: none;
   }
   .k-label {
     width: auto !important;

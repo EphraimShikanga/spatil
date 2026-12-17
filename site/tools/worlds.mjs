@@ -1,5 +1,6 @@
-// Drives W5.3 in headless Chrome on WebGL2: chapter 7's spatial audio, chapter 8's worlds, and
-// the console's `spatil msg` lines and weather.
+// Drives W5.3 in headless Chrome on WebGL2, and the touches redrawn to their W1 frames: chapter
+// 7's spatial audio, chapter 8's Tidewater, chapter 14's console with `spatil msg`, the presented
+// pane in Focus, Shape's card that follows the scene, and Get's links.
 // node tools/worlds.mjs BASE_URL [screenshot_dir]
 import path from 'node:path';
 import { chrome, sleep } from './cdp.mjs';
@@ -17,13 +18,20 @@ const check = (name, ok, note) => {
   if (note !== undefined) notes[name] = note;
 };
 
-const chapter = async (slug) => {
+const chapter = async (slug, wait = 2000) => {
   await js(`scrollTo({ top: ([...document.querySelectorAll('section.stop')].findIndex((s) => s.id === '${slug}') + 1) * innerHeight, behavior: 'instant' })`);
-  await sleep(2000);
+  await sleep(wait);
 };
-const rectOf = (sel) => js(`(() => { const b = document.querySelector('[data-world] > ${sel}').getBoundingClientRect(); return { x: b.left + b.width / 2, y: b.top + b.height / 2, w: b.width, t: b.top }; })()`);
-const chip = (slug) => js(`document.querySelector('[data-chapter-card].active [data-preview-for="${slug}"]').click()`);
+const rectOf = (sel) => js(`(() => { const b = document.querySelector('[data-world] > ${sel}').getBoundingClientRect(); return { x: b.left + b.width / 2, y: b.top + b.height / 2, w: b.width, t: b.top, l: b.left }; })()`);
+const centreOf = (sel) => js(`(() => { const b = document.querySelector('${sel}').getBoundingClientRect(); return [b.left + b.width / 2, b.top + b.height / 2]; })()`);
 const t0 = () => Date.now() / 1000;
+// A real click: a scripted one is no user gesture, so audio would stay suspended.
+const click = async ([x, y]) => {
+  const start = t0();
+  await mouse('mouseMoved', x, y, { buttons: 0, timestamp: start });
+  await mouse('mousePressed', x, y, { timestamp: start + 0.01 });
+  await mouse('mouseReleased', x, y, { timestamp: start + 0.06 });
+};
 const drag = async (from, to, steps = 8, gap = 16) => {
   const start = t0();
   const at = (k) => ({ timestamp: start + (k * gap) / 1000 });
@@ -32,14 +40,16 @@ const drag = async (from, to, steps = 8, gap = 16) => {
   for (let k = 1; k <= steps; k++) await mouse('mouseMoved', from[0] + ((to[0] - from[0]) * k) / steps, from[1] + ((to[1] - from[1]) * k) / steps, at(k + 1));
   await mouse('mouseReleased', to[0], to[1], { timestamp: start + ((steps + 1) * gap) / 1000 + 0.3 });
 };
-const meter = (key) =>
-  js(`(() => { const el = document.querySelector('[data-world] > [data-key="${key}"]'); return { level: parseFloat(el.querySelector('[data-level]').style.width), pan: parseFloat(el.querySelector('[data-pan]').style.left) }; })()`);
-const consoleLine = async (line) => {
-  await js(`(() => { const i = document.querySelector('[data-console-input]'); i.value = ${JSON.stringify(line)}; i.form.requestSubmit(); })()`);
-  await sleep(300);
-  return js(`document.querySelector('[data-console-log]').lastElementChild?.textContent ?? ''`);
+const voice = (key) => js(`(() => { const d = document.querySelector('[data-world] > [data-key="${key}"]').dataset; return { gain: Number(d.gain), pan: Number(d.pan) }; })()`);
+const playPressed = () => js(`document.querySelector('[data-chapter-card].active [data-play]')?.getAttribute('aria-pressed')`);
+const mix = () => js(`Number(getComputedStyle(document.querySelector('[data-landing]')).getPropertyValue('--world-mix') || 0)`);
+const say = async (line) => {
+  await js(`(() => { const f = document.querySelector('[data-console]'); f.elements.namedItem('line').value = ${JSON.stringify(line)}; f.requestSubmit(); })()`);
+  await sleep(1600);
+  return js(`[...document.querySelector('[data-log]').children].slice(-2).map((p) => p.className + ' ' + p.textContent)`);
 };
 
+await send('Emulation.setDeviceMetricsOverride', { width: 1440, height: 900, deviceScaleFactor: 1, mobile: false });
 await send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value: 'dark' }, { name: 'prefers-reduced-motion', value: 'no-preference' }] });
 await c.go(`${base}/?webgl`);
 if (!(await until("document.documentElement.dataset.live === 'on'", 30000))) {
@@ -48,31 +58,84 @@ if (!(await until("document.documentElement.dataset.live === 'on'", 30000))) {
   process.exit(1);
 }
 
+// ── 2 Focus: a presented pane, as its frame draws it ──
+await chapter('focus');
+await click(await centreOf('[data-world] > [data-slug="window-states"]'));
+await sleep(2500);
+const presented = await js(`(() => { const el = document.querySelector('[data-world] > [data-slug="window-states"]'); const b = el.getBoundingClientRect(); return { on: el.classList.contains('presented'), view: getComputedStyle(el.querySelector('.present-view')).display, left: Math.round(b.left), width: Math.round(b.width) }; })()`);
+check("a presented pane shows its four states, right of the card at the frame's 600 px", presented.on && presented.view === 'block' && presented.left > 640 && Math.abs(presented.width - 600) < 40, presented);
+await shot('focus-presented');
+await c.key('Escape', 'Escape');
+await sleep(1500);
+check('Esc puts it back', !(await js(`document.querySelector('[data-world] > [data-slug="window-states"]').classList.contains('presented')`)));
+
+// ── 4 Shape: the front pane is the scene you are in ──
+await chapter('shape');
+const title = () => js(`(() => { const el = document.querySelector('[data-world] > [data-slug="aether"]'); return [...el.querySelectorAll('.head')].find((h) => h.checkVisibility())?.textContent.trim(); })()`);
+const inStrata = await title();
+await js(`document.querySelector('[data-chapter-card].active [data-scene-set="aether"]').click()`);
+await sleep(800);
+const inAether = await title();
+await js(`document.querySelector('[data-chapter-card].active [data-scene-set="strata"]').click()`);
+await sleep(800);
+check("Shape's front pane is Strata's card in Strata and Aether's in Aether", inStrata === 'Strata' && inAether === 'Aether', { inStrata, inAether });
+
 // ── 7 Hear ──
 await chapter('hear');
-const [a0, b0] = [await meter('loop-a'), await meter('loop-b')];
-check('each loop pane shows its voice: B, further back and right, is quieter and further right', b0.pan > a0.pan && b0.pan > 50 && b0.level < a0.level, { a0, b0 });
-// A real click: a scripted one is no user gesture, and audio would stay suspended.
-const playChip = await js(`(() => { const b = document.querySelector('[data-chapter-card].active [data-preview-for="spatial-audio"]').getBoundingClientRect(); return [b.left + b.width / 2, b.top + b.height / 2]; })()`);
-await mouse('mousePressed', playChip[0], playChip[1], { buttons: 1 });
-await mouse('mouseReleased', playChip[0], playChip[1]);
+const [a0, b0] = [await voice('loop-a'), await voice('loop-b')];
+check('B, further back and right, is quieter and further right than A', b0.pan > a0.pan && b0.pan > 0 && b0.gain < a0.gain, { a0, b0 });
+check('each loop pane has its rings', await js(`document.querySelectorAll('[data-world] > [data-key^="loop-"] .rings').length === 2`));
+await click(await centreOf('[data-chapter-card].active [data-play]'));
 await sleep(600);
-const playing = await js(`document.querySelector('[data-world] > [data-slug="spatial-audio"] [data-try]').getAttribute('aria-pressed') === 'true'`);
+const playing = (await playPressed()) === 'true';
 await shot('hear');
 const loopA = await rectOf('[data-key="loop-a"]');
 await drag([loopA.x, loopA.t + 12], [loopA.x + 420, loopA.t + 12]);
 await sleep(1500);
-const a1 = await meter('loop-a');
-check('Play starts the loops, and dragging a pane moves its sound', playing && a1.pan > a0.pan + 10, { playing, before: a0, after: a1 });
-await chapter('worlds');
-check('leaving the chapter stops the sound', await js(`document.querySelector('[data-world] > [data-slug="spatial-audio"] [data-try]').getAttribute('aria-pressed') === 'false'`));
+const a1 = await voice('loop-a');
+check("the card's Play starts the loops, and dragging a pane moves its sound", playing && a1.pan > a0.pan + 0.1, { playing, before: a0, after: a1 });
+await chapter('worlds', 600);
+check('leaving the chapter stops the sound', (await js(`document.querySelector('[data-chapter-card="7"] [data-play]').getAttribute('aria-pressed')`)) === 'false');
 await js(`localStorage.setItem('spatil.sound', 'off'); document.documentElement.dataset.sound = 'off'`);
 await chapter('hear');
-await chip('spatial-audio');
+await click(await centreOf('[data-chapter-card].active [data-play]'));
 await sleep(300);
-check('with Sound off in the menu, Play says so and plays nothing', (await js(`document.querySelector('[data-toast]').textContent`)).startsWith('Sound is off') && (await js(`document.querySelector('[data-world] > [data-slug="spatial-audio"] [data-try]').getAttribute('aria-pressed')`)) === 'false');
+check('with Sound off in the menu, Play says so and plays nothing', (await js(`document.querySelector('[data-toast]').textContent`)).startsWith('Sound is off') && (await playPressed()) === 'false');
 await js(`localStorage.removeItem('spatil.sound'); document.documentElement.dataset.sound = 'on'`);
 check('the menu has a Sound switch', await js(`!!document.querySelector('[data-pref="sound"]')`));
+
+// ── 8 Worlds: Tidewater, and only Tidewater ──
+await chapter('worlds');
+const faded = await until(`Number(getComputedStyle(document.querySelector('[data-landing]')).getPropertyValue('--world-mix') || 0) > 0.95`, 15000);
+await sleep(800);
+const reflections = await js(`[...document.querySelectorAll('.reflections > *')].filter((e) => e.style.visibility === 'visible' && Number(e.style.opacity) > 0.2).length`);
+const windows = await js(`['tw-code', 'tw-kitty', 'tw-tide', 'tw-music'].filter((k) => document.querySelector('[data-world] > [data-key="' + k + '"]')?.style.visibility === 'visible').length`);
+check('Tidewater fades in over the grid in chapter 8', faded && (await js(`document.querySelector('[data-landing]').hasAttribute('data-tidewater')`)), { mix: await mix() });
+check("its windows stand where the frame shows them, each reflected in the water", windows >= 3 && reflections >= 3, { windows, reflections });
+check('there is one world: no picker, no weather', await js(`!document.querySelector('[data-world-kind], [data-calm], [data-world-try]')`));
+await shot('worlds');
+await chapter('time', 500);
+const gone = await until(`Number(getComputedStyle(document.querySelector('[data-landing]')).getPropertyValue('--world-mix') || 0) < 0.02`, 15000);
+check('leaving the chapter fades it back to the grid', gone, { mix: await mix() });
+
+// ── 14 Script: the console, as its frame writes it, takes spatil msg too ──
+await chapter('script');
+const w3 = await rectOf('[data-key="window-3"]');
+// The console speaks in page coordinates, so Window 3 keeps its depth and steps sideways.
+await say('{"command": "scene_state"}');
+const [x3, , z3] = await js(`JSON.parse(document.querySelector('[data-log]').lastElementChild.textContent).data.windows.find((w) => w.id === 3).position`);
+const viaMsg = await say(`spatil msg move 3 ${(x3 + 0.3).toFixed(2)} 0.05 ${z3}`);
+const w3after = await rectOf('[data-key="window-3"]');
+check('a spatil msg line shows its JSON and moves Window 3', viaMsg[0].startsWith('via') && viaMsg[0].includes('"window_id": 3') && Math.abs(w3after.x - w3.x) > 20, { viaMsg, before: w3.x, after: w3after.x });
+const bad = await say("spatil msg move 'unclosed");
+check('a bad line answers with an error', bad.at(-1).startsWith('err'), bad);
+await say('{"command": "reset_view"}');
+
+// ── 16 Get: See everything opens the whole track ──
+await chapter('get');
+await js(`document.querySelector('[data-see-everything]').click()`);
+check('See everything shows the whole track', await until("document.querySelector('[data-landing]').hasAttribute('data-overview')", 3000));
+await c.key('Escape', 'Escape');
 
 check('no console errors', errors.length === 0);
 await c.close();

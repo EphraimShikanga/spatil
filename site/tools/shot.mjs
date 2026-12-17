@@ -1,5 +1,5 @@
 // Drives the live landing in headless Chrome on WebGL2: the handover, every chapter, the touches,
-// the console and config, the glass, the overview, reduced motion, and console errors.
+// the console, the glass, the overview, reduced motion, and console errors.
 // node tools/shot.mjs BASE_URL [screenshot_dir]
 import path from 'node:path';
 import { chrome, sleep } from './cdp.mjs';
@@ -192,7 +192,7 @@ check('the glass toggles', shown > 0 && hiddenAll && night && (await featuresSho
 const script = slugs.indexOf('script');
 await chapter(script);
 const firstReply = await js("document.querySelector('[data-log]').textContent");
-check('the console reports the scene on arrival', firstReply.includes('scene_state'));
+check('the console opens on its example exchange', firstReply.includes('scene_state') && firstReply.includes('look_at'));
 const scriptPanes = await visiblePanes(`(e) => e.dataset.chapter === '${script}'`);
 const say = async (line) => {
   await js(`(() => { const f = document.querySelector('[data-console]'); f.elements.namedItem('line').value = ${JSON.stringify(line)}; f.requestSubmit(); })()`);
@@ -209,22 +209,6 @@ check('the console moves a pane', !moved.includes('error') && shifted, { reply: 
 const wrong = await say('{"command": "fly"}');
 check('the console answers a wrong command with an error', wrong.includes('error'), wrong);
 await say('{"command": "reset_view"}');
-
-// ── the config ──
-const edit = async (text) => {
-  await js(`(() => { const t = document.querySelector('[data-config]'); t.value = ${JSON.stringify(text)}; t.dispatchEvent(new Event('input', { bubbles: true })); })()`);
-  await sleep(700);
-};
-const toml = await js("document.querySelector('[data-config]').value");
-await edit(toml.replace('mode = "strata"', 'mode = "aether"'));
-const configAether = await until("document.querySelector('[data-landing]').hasAttribute('data-aether')", 4000);
-await shot('script-aether');
-await edit(toml.replace('window_pitch = 45.0', 'window_pitch = "steep"'));
-const shows = await js("document.querySelector('[data-config-state]').hasAttribute('data-error')");
-await edit(toml);
-const clean = await until("!document.querySelector('[data-landing]').hasAttribute('data-aether') && !document.querySelector('[data-config-state]').hasAttribute('data-error')", 4000);
-check('a config edit changes the scene', configAether && clean);
-check('a config error is shown', shows);
 
 // ── the overview ──
 await chapter(1);

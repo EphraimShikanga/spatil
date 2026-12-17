@@ -60,6 +60,13 @@ const posterAlt = (slug: string) => {
         <path d="M5 3 L5 19 L9.5 14.8 L12.6 21 L15.2 19.8 L12.2 13.7 L18.2 13.4 Z" fill="#fff" stroke="#000" stroke-width="1.2" stroke-linejoin="round"></path>
       </svg>
     </div>
+    <div class="world-shade" aria-hidden="true"></div>
+    <div class="timeline" data-timeline>
+      <div class="ticks" aria-hidden="true">{Array.from({ length: 49 }, (_, k) => <i class:list={{ major: k % 6 === 0 }} />)}</div>
+      <div class="marks" aria-hidden="true">{[0, 1, 2, 3, 4].map((k) => <span data-mark>{k === 4 ? 'now' : ''}</span>)}</div>
+      <div class="head" aria-hidden="true"><span data-at></span><i></i></div>
+      <input type="range" min="0" max="1000" value="1000" data-scrub aria-label="Timeline: scrub back through this visit" />
+    </div>
     <div class="corner-scene" role="group" aria-label="Scene">
       <button type="button" data-scene-set="strata" aria-pressed="true">Strata</button>
       <button type="button" data-scene-set="aether" aria-pressed="false">Aether</button>
@@ -159,6 +166,113 @@ const posterAlt = (slug: string) => {
   }
   .counter span:last-child {
     color: var(--text);
+  }
+  /* Tidewater: the W1 frame darkens the world behind the card, and gives the counter a pill. */
+  .world-shade {
+    position: fixed;
+    left: 0;
+    top: 0;
+    z-index: 2;
+    width: 760px;
+    height: 100vh;
+    background: linear-gradient(90deg, rgba(10, 10, 12, 0.72), rgba(10, 10, 12, 0));
+    opacity: var(--world-mix, 0);
+    pointer-events: none;
+  }
+  .counter::before {
+    content: '';
+    position: absolute;
+    top: -10px;
+    bottom: -10px;
+    right: -12px;
+    width: 220px;
+    z-index: -1;
+    border-radius: 10px;
+    background: rgba(10, 10, 12, 0.72);
+    opacity: var(--world-mix, 0);
+  }
+  /* Time: the W1 frame's ruler, and the scrubber over it. */
+  .timeline {
+    position: fixed;
+    left: 690px;
+    right: 80px;
+    bottom: 116px;
+    z-index: 3;
+    height: 46px;
+    --at: 1;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 320ms ease;
+  }
+  :global(html[data-live='on']) [data-chapter='time']:not([data-overview]) .timeline {
+    opacity: 1;
+    pointer-events: auto;
+  }
+  .timeline .ticks {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 18px;
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-end;
+  }
+  .timeline .ticks i {
+    width: 1px;
+    height: 6px;
+    background: var(--t3);
+  }
+  .timeline .ticks i.major {
+    height: 12px;
+    background: var(--t2);
+  }
+  .timeline .marks {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    display: flex;
+    justify-content: space-between;
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--t2);
+  }
+  .timeline .head {
+    position: absolute;
+    left: calc(var(--at) * 100%);
+    bottom: 14px;
+    width: 0;
+  }
+  .timeline .head i {
+    position: absolute;
+    left: -1px;
+    bottom: 0;
+    width: 2px;
+    height: 30px;
+    border-radius: 1px;
+    background: var(--text);
+  }
+  .timeline .head span {
+    position: absolute;
+    left: -40px;
+    bottom: 34px;
+    width: 80px;
+    text-align: center;
+    font-family: var(--mono);
+    font-size: 12px;
+    color: var(--text);
+  }
+  .timeline input {
+    position: absolute;
+    inset: -20px 0 0;
+    width: 100%;
+    height: calc(100% + 20px);
+    margin: 0;
+    opacity: 0;
+    cursor: ew-resize;
+  }
+  .timeline:has(input:focus-visible) .head i {
+    box-shadow: 0 0 0 2px var(--accent);
   }
   .corner-scene {
     position: fixed;
@@ -401,6 +515,18 @@ const posterAlt = (slug: string) => {
   :global(html[data-inspecting]) .world :global(.pane) {
     cursor: help;
   }
+  :global(.reflections) {
+    position: absolute;
+    inset: 0;
+    z-index: 0;
+    pointer-events: none;
+  }
+  :global(.reflections > *) {
+    backface-visibility: visible !important;
+    pointer-events: none !important;
+    filter: blur(0.8px);
+    mask-image: linear-gradient(to bottom, transparent 5%, rgba(0, 0, 0, 0.35) 55%, #000 100%);
+  }
   .fake-cursor[hidden] {
     display: none;
   }
@@ -484,6 +610,8 @@ const posterAlt = (slug: string) => {
     background: var(--deep);
   }
   :global(html[data-live='off']) .counter,
+  :global(html[data-live='off']) .timeline,
+  :global(html[data-live='off']) .world-shade,
   :global(html[data-live='off']) .corner-scene {
     display: none;
   }
@@ -525,6 +653,11 @@ const posterAlt = (slug: string) => {
     .counter {
       right: 20px;
       top: 24px;
+    }
+    .timeline {
+      left: 20px;
+      right: 20px;
+      bottom: 96px;
     }
     .corner-scene {
       top: auto;

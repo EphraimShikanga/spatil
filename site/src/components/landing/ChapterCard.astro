@@ -19,13 +19,19 @@ const TOUCH: Record<string, string> = {
   familiar: 'The orb was here all along. Drag it to a corner, and warm the page with night light.',
   others: 'Switch the orb off, and a bar of your own takes the top of the screen.',
   glass: 'Turn each pass off and watch the scene lose it.',
-  script: 'Type a command, or edit the config. The scene on this page obeys both.',
-  get: 'Copy the two commands. Spatil opens in a window on your own desktop.',
+  worlds: 'Tidewater, live: the sky follows your clock, and the panes reflect in the water.',
+  script: 'Type a command. The scene on this page obeys it.',
 };
+// A line under the touch that says what is a preview, as the W1 frames do.
+const CAPTION: Record<string, string> = {
+  hear: 'Preview: two loops through Web Audio panners. Drag the panes left, right and back. Nothing plays until you press Play.',
+  worlds: 'Preview: a world pack running in your browser.',
+};
+const caption = CAPTION[ch.slug];
 // The previews this chapter offers, as buttons that drive them from the card (and from the keyboard).
 const previews = feats.filter((f) => PREVIEW[f.slug] && PREVIEW[f.slug] !== 'map' && PREVIEW[f.slug] !== 'fps');
-const HINT: Record<string, string> = { 'x-ray-peek': ' (hold X)', overview: ' (Esc)', 'world-undo': ' (Ctrl+Z)', 'bug-bundles': ' (B)', 'spatial-audio': ': Play' };
-const touch = TOUCH[ch.slug] ?? focus?.touch ?? feats.find((f) => f.touch)?.touch;
+const HINT: Record<string, string> = { 'x-ray-peek': ' (hold X)', overview: ' (Esc)', 'world-undo': ' (Ctrl+Z)', 'bug-bundles': ' (B)' };
+const touch = ch.slug === 'get' ? undefined : (TOUCH[ch.slug] ?? focus?.touch ?? feats.find((f) => f.touch)?.touch);
 ---
 
 <div class="card-frame" data-chapter-card={ch.n}>
@@ -71,6 +77,13 @@ const touch = TOUCH[ch.slug] ?? focus?.touch ?? feats.find((f) => f.touch)?.touc
             <p>
               <kbd>←</kbd> <kbd>→</kbd> <span>{touch}</span> <span class="soft">Esc shows the whole track.</span>
             </p>
+          ) : ch.slug === 'hear' ? (
+            <p class="play-row">
+              <button type="button" class="play" data-play aria-pressed="false">
+                Play
+              </button>
+              <span>Put on headphones, then press Play.</span>
+            </p>
           ) : (
             <p>
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true">
@@ -79,6 +92,7 @@ const touch = TOUCH[ch.slug] ?? focus?.touch ?? feats.find((f) => f.touch)?.touc
               <span>{touch}</span>
             </p>
           )}
+          {caption && <p class="caption">{caption}</p>}
           {ch.slug === 'glass' && (
             <div class="passes" role="group" aria-label="Render passes">
               {PASSES.filter((p) => p.toggle).map((p) => (
@@ -181,6 +195,31 @@ const touch = TOUCH[ch.slug] ?? focus?.touch ?? feats.find((f) => f.touch)?.touc
     color: var(--icon);
   }
   .touch .soft {
+    color: var(--t2);
+  }
+  .touch .play-row {
+    gap: 14px;
+  }
+  .play {
+    height: 38px;
+    padding: 0 20px;
+    border-radius: 11px;
+    background: var(--text);
+    color: var(--deep);
+    font-size: 14px;
+    font-weight: 600;
+  }
+  .play[aria-pressed='true'] {
+    background: var(--s3);
+    color: var(--text);
+  }
+  .play:disabled {
+    opacity: 0.5;
+  }
+  .touch .caption {
+    display: block;
+    font-size: 12.5px;
+    line-height: 1.45;
     color: var(--t2);
   }
   .previews {

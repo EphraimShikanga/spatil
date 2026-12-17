@@ -2,7 +2,7 @@
 // Lengths are world units (1000 design px); the W1 frames' scene rules, converted.
 import { chapters, features, STATUS_ORDER, type Chapter, type Feature, type Status } from '../data/features';
 
-export type PaneKind = 'feature' | 'app' | 'shot' | 'lead' | 'dialog' | 'console' | 'config' | 'terminal' | 'pass' | 'label';
+export type PaneKind = 'feature' | 'app' | 'shot' | 'lead' | 'dialog' | 'console' | 'terminal' | 'links' | 'pass' | 'label' | 'far';
 
 export interface Reveal {
   offset?: [number, number, number];
@@ -131,11 +131,11 @@ const OPTIONS: Record<string, LayoutOptions> = {
   find: { w: 290, h: 190, focus: 'window-switching' },
   shape: { w: 290, h: 190, focus: 'aether' },
   familiar: { rx0: 640, rx1: 1010, w: 200, h: 136, rowStep: 260, bandGap: 300, maxFront: 2, focus: 'orb' },
-  hear: { rx0: 1200, rx1: 1420, w: 200, h: 136, start: -1500 },
+  hear: { skip: new Set(['spatial-audio']) },
   others: { rx0: 690, rx1: 1400, w: 210, h: 144, focus: 'layer-shell' },
   glass: { rx0: 640, rx1: 1420, w: 200, h: 120, start: -2400, skip: new Set(['renderer']) },
-  script: { rx0: 1180, rx1: 1420, start: -700, w: 200, h: 136, skip: new Set(['ipc']) },
-  get: { w: 290, h: 190, start: -900, skip: new Set(['nested']) },
+  script: { rx0: 1180, rx1: 1420, start: -300, w: 200, h: 136, skip: new Set(['ipc']) },
+  get: { skip: new Set(['nested']) },
 };
 
 /** The touched feature of each chapter, whose `touch` line the copy card shows. */
@@ -152,7 +152,7 @@ export const FOCUS: Record<string, string> = {
 };
 
 /** Features that aren't built yet but can be tried on the page: what their pane offers. */
-export const PREVIEW: Record<string, 'try' | 'hold' | 'map' | 'bend' | 'overview' | 'scrub' | 'places' | 'fps'> = {
+export const PREVIEW: Record<string, 'try' | 'hold' | 'map' | 'bend' | 'overview' | 'places' | 'fps'> = {
   'depth-of-field': 'try',
   'x-ray-peek': 'hold',
   'tidy-desk': 'try',
@@ -161,7 +161,7 @@ export const PREVIEW: Record<string, 'try' | 'hold' | 'map' | 'bend' | 'overview
   'curved-walls': 'bend',
   constellations: 'try',
   'world-undo': 'try',
-  timeline: 'scrub',
+  timeline: 'try',
   places: 'places',
   'session-restore': 'try',
   'render-on-demand': 'fps',
@@ -169,7 +169,6 @@ export const PREVIEW: Record<string, 'try' | 'hold' | 'map' | 'bend' | 'overview
   'bug-bundles': 'try',
   'input-replay': 'try',
   'scene-inspector': 'try',
-  'spatial-audio': 'try',
 };
 
 /** What a preview's own button says before it is pressed, where "Try it" would say too little. */
@@ -182,14 +181,24 @@ export const TRY_LABEL: Record<string, string> = {
   'bug-bundles': 'Save a bundle (B)',
   'input-replay': 'Replay my last 30 seconds',
   'scene-inspector': 'Inspect a pane',
-  'spatial-audio': 'Play',
 };
 
 /** Chapter 7's two loops: a pane each, nearer on the left and further back on the right. */
 export const LOOPS = [
-  { key: 'loop-a', title: 'Loop A', copy: 'A plucked loop. Drag me left, right or back.', x: 815, z: 0, w: 225, h: 145 },
-  { key: 'loop-b', title: 'Loop B', copy: 'A soft pulse. Drag me left, right or back.', x: 1115, z: -600, w: 200, h: 130 },
+  { key: 'loop-a', title: 'Loop A · left', copy: 'Nearer, on the left: louder in your left ear.', x: 820, z: -40, w: 230, h: 150 },
+  { key: 'loop-b', title: 'Loop B · far right', copy: 'Further back and to the right: quieter, in your right ear.', x: 1300, z: -700, w: 230, h: 150 },
 ];
+
+/**
+ * Tidewater's windows, where the W1 frame shows them: `rect` is the pane on the 1440 × 900
+ * frame (left, top, right, bottom), `z` its depth and `yaw` its turn, so the pane lands there.
+ */
+export const TIDEWATER = [
+  { key: 'tw-code', title: 'spatil — src/renderer/world.rs', rect: [318, 268, 628, 485], z: -350, yaw: 22, size: [413, 267] },
+  { key: 'tw-kitty', title: 'kitty — ~/spatil', rect: [712, 325, 995, 520], z: -300, yaw: 0, size: [340, 219] },
+  { key: 'tw-tide', title: 'Tide tables — zen', rect: [1000, 265, 1302, 467], z: -200, yaw: -22, size: [364, 255] },
+  { key: 'tw-music', title: 'Now playing', rect: [970, 527, 1197, 603], z: -15, yaw: -7, size: [231, 75] },
+] as const;
 
 export const PASSES: { key: string; name: string; toggle?: boolean }[] = [
   { key: 'buffers', name: 'Client buffers' },
@@ -206,6 +215,13 @@ export const PASSES: { key: string; name: string; toggle?: boolean }[] = [
 /** A W1 `scene.place` box (x the centre, `bottom` the screen y of its foot, design px) as a pane. */
 function place(x: number, z: number, w: number, h: number, bottom = FLOOR_Y): Pick<WorldPane, 'pos' | 'w' | 'h'> {
   return { pos: [u(x - VX), u(FLOOR_Y - bottom), u(z)], w: u(w), h: u(h) };
+}
+
+const VY = 240;
+/** A pane of size `w` × `h` at depth `z` whose foot's centre lands at (`sx`, `sy`) on the W1 frame. */
+function onScreen(sx: number, sy: number, z: number, w: number, h: number): Pick<WorldPane, 'pos' | 'w' | 'h'> {
+  const s = P / (P - z);
+  return place(VX + (sx - VX) / s, z, w, h, VY + (sy - VY) / s);
 }
 
 function chapterPanes(ch: Chapter, [ox, oz]: [number, number]): WorldPane[] {
@@ -241,6 +257,9 @@ function chapterPanes(ch: Chapter, [ox, oz]: [number, number]): WorldPane[] {
   if (ch.slug === 'focus') {
     const host = out.find((p) => p.feature?.slug === 'window-states');
     if (host) {
+      // Presented, it shows the W1 frame's 600 × 296 pane; at rest it stands in the row at half that.
+      host.w = 0.3;
+      host.h = 0.148;
       out.push({
         kind: 'dialog',
         chapter: ch.n,
@@ -260,14 +279,38 @@ function chapterPanes(ch: Chapter, [ox, oz]: [number, number]): WorldPane[] {
     });
   }
   if (ch.slug === 'hear') {
-    for (const loop of LOOPS) out.push(panel('app', loop.title, place(loop.x, loop.z, loop.w, loop.h), { key: loop.key, front: true }));
+    for (const loop of LOOPS) out.push(panel('app', loop.title, place(loop.x, loop.z, loop.w, loop.h), { key: loop.key, status: 'designed', front: true }));
+  }
+  if (ch.slug === 'worlds') {
+    // The W1 frame's Tidewater: the world's own windows float over the water, the ideas far out
+    // at the horizon (that frame's scene has its floor at 470 and its horizon at 262).
+    out.length = 0;
+    for (const t of TIDEWATER) {
+      const [l, , r, b] = t.rect;
+      out.push(panel('app', t.title, onScreen((l + r) / 2, b, t.z, t.size[0], t.size[1]), { key: t.key, yaw: t.yaw, shadow: false, front: true }));
+    }
+    feats.filter((f) => f.slug !== 'worlds').forEach((f, i) => {
+      const z = -2200 - Math.floor(i / 4) * 700;
+      const s = P / (P - z);
+      const x = 560 + (i % 4) * 260 + (i > 3 ? 130 : 0);
+      out.push({ kind: 'feature', chapter: ch.n, title: f.name, status: f.status, feature: f, ...shift(onScreen(VX + (x - VX) * s, 262 + (470 - 262) * s, z, 220, 140)), shadow: false, small: true });
+    });
   }
   if (ch.slug === 'script') {
-    out.push(panel('console', 'Console', place(885, 0, 390, 330, 520), { shadow: true }));
-    out.push(panel('config', 'spatil.toml', place(1255, -0.001, 320, 330, 520), { shadow: true }));
+    // Window 3 comes third, so the console's `"window_id": 3` is the pane it names.
+    out.splice(2, 0, panel('app', 'Window 3', place(900, -820, 250, 160), { key: 'window-3', front: true }));
+    out.push(panel('console', 'Console', place(925, 0, 470, 256, 466), { shadow: false, focus: true }));
   }
   if (ch.slug === 'get') {
-    out.push(panel('terminal', 'Try it nested', place(1020, 0, 640, 330, 580), { shadow: true }));
+    out.push(panel('terminal', 'Try it nested', place(1020, 0, 640, 206, 436), { shadow: false, focus: true }));
+    out.push(panel('links', 'Next', place(910, 0, 420, 40, 560), { shadow: false }));
+    // Everything that doesn't work yet, small, out in the fog.
+    const coming = features.filter((f) => f.status !== 'works');
+    const far = layoutFeatures(coming, { rx0: 640, rx1: 1430, w: 160, h: 100, start: -1600, rowStep: 220, bandGap: 300 });
+    for (const f of coming) {
+      const s = far.get(f.slug)!;
+      out.push({ kind: 'far', chapter: ch.n, title: f.name, status: f.status, ...shift(place(s.x, s.z, s.w, s.h)), shadow: false, small: true });
+    }
   }
   return out;
 }

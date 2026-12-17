@@ -83,6 +83,8 @@ await sleep(400);
 const scrub = (what) => js(`(() => { const r = document.querySelector('[data-scrub]'); ${what} })()`);
 await scrub(`r.dispatchEvent(new PointerEvent('pointerdown')); r.value = '0'; r.dispatchEvent(new Event('input'));`);
 const past = await settle(PANE);
+const ruler = await js(`(() => { const r = document.querySelector('[data-timeline]'); return { shown: getComputedStyle(r).opacity, at: r.style.getPropertyValue('--at'), head: r.querySelector('[data-at]').textContent, marks: [...r.querySelectorAll('[data-mark]')].map((m) => m.textContent) }; })()`);
+check('the timeline is a ruler of clock times, its playhead where you scrub', ruler.shown === '1' && Number(ruler.at) === 0 && /^\d\d:\d\d/.test(ruler.head) && ruler.marks.at(-1) === 'now' && /^\d\d:\d\d/.test(ruler.marks[0]), ruler);
 await shot('timeline');
 await scrub(`r.dispatchEvent(new PointerEvent('pointerup'));`);
 const present = await settle(PANE);
