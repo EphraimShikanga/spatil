@@ -2916,6 +2916,7 @@ dependencies = [
  "serde",
  "serde_json",
  "smithay",
+ "spatil-ipc",
  "toml",
  "toml_edit",
  "tracing",
@@ -2925,6 +2926,14 @@ dependencies = [
  "winit",
  "xcursor",
  "zbus",
+]
+
+[[package]]
+name = "spatil-ipc"
+version = "0.1.0"
+dependencies = [
+ "serde",
+ "serde_json",
 ]
 
 [[package]]

@@ -126,7 +126,7 @@ impl XdgShellHandler for SpatilState {
 
         // Let scripts react to the window going away.
         if let Some(window_id) = closed_window_id {
-            self.broadcast_event(&crate::ipc::SpatilEvent::new("window_closed", window_id));
+            self.broadcast_event(&spatil_ipc::SpatilEvent::new("window_closed", window_id));
         }
     }
 

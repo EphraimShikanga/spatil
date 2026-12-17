@@ -1,7 +1,4 @@
 mod commands;
-pub mod protocol;
-
-pub use protocol::SpatilEvent;
 
 use std::io::{ErrorKind, Read, Write};
 use std::os::unix::fs::PermissionsExt;
@@ -10,10 +7,10 @@ use std::path::PathBuf;
 
 use smithay::reexports::calloop::generic::Generic;
 use smithay::reexports::calloop::{Interest, LoopHandle, Mode, PostAction};
+use spatil_ipc::{SpatilCommand, SpatilEvent, socket_path};
 
 use crate::config::SpatilConfig;
 use crate::state::SpatilState;
-use protocol::{SpatilCommand, socket_path};
 
 /// Reject an unterminated command line longer than this, bounding the buffer.
 const MAX_COMMAND_SIZE: usize = 64 * 1024;
@@ -26,6 +23,9 @@ pub fn init_ipc(
     config: &SpatilConfig,
 ) -> std::io::Result<PathBuf> {
     let path = socket_path(&config.general.socket_name);
+    if std::env::var_os("XDG_RUNTIME_DIR").is_none_or(|dir| dir.is_empty()) {
+        tracing::warn!("XDG_RUNTIME_DIR unset; using /tmp for the IPC socket (less secure)");
+    }
     std::fs::remove_file(&path).ok();
     if let Some(parent) = path.parent() {
         std::fs::create_dir_all(parent)?;

@@ -338,7 +338,7 @@ impl SpatilState {
                 serde_json::json!({ "error": why })
             }
         };
-        self.broadcast_event(&crate::ipc::SpatilEvent::with_data(kind.command(), data));
+        self.broadcast_event(&spatil_ipc::SpatilEvent::with_data(kind.command(), data));
     }
 
     /// What a bug bundle's scene.json holds.

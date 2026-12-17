@@ -15,6 +15,7 @@ default = ["design-fixture"]
 design-fixture = []
 
 [dependencies]
+spatil-ipc.workspace = true
 smithay.workspace = true
 wgpu.workspace = true
 wgpu-hal.workspace = true

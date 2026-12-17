@@ -12,6 +12,8 @@ authors = ["Ephraim Shikanga <ephraimshikanga@gmail.com>"]
 repository = "https://github.com/EphraimShikanga/spatil"
 
 [workspace.dependencies]
+spatil-ipc = { path = "crates/spatil-ipc" }
+
 # Backend features (backend_drm/gbm/libinput/session_libseat/udev) drive the native
 # DRM/KMS path; renderer_gl / backend_egl are deliberately absent -- we render with
 # wgpu, not Smithay's GlesRenderer.

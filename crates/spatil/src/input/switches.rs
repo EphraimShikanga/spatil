@@ -1,7 +1,8 @@
 //! The lid and tablet-mode switches.
 
+use spatil_ipc::SpatilEvent;
+
 use crate::config::{Action, Session};
-use crate::ipc::protocol::SpatilEvent;
 use crate::state::SpatilState;
 
 impl SpatilState {

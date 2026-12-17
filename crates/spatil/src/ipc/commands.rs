@@ -1,8 +1,8 @@
 use cgmath::Vector3;
 use smithay::reexports::wayland_server::Resource;
 use smithay::reexports::wayland_server::backend::ObjectId;
+use spatil_ipc::{SpatilCommand, SpatilEvent};
 
-use super::protocol::SpatilCommand;
 use crate::scene::components::{Transform, WaylandSurface};
 use crate::state::SpatilState;
 
@@ -39,30 +39,30 @@ impl SpatilState {
                 }
             }
             "output_state" => {
-                self.broadcast_event(&super::protocol::SpatilEvent::with_data("output_state", self.output_info.report()));
+                self.broadcast_event(&SpatilEvent::with_data("output_state", self.output_info.report()));
             }
             "scene_state" => {
                 let event =
-                    super::protocol::SpatilEvent::with_data("scene_state", self.scene_report());
+                    SpatilEvent::with_data("scene_state", self.scene_report());
                 self.broadcast_event(&event);
             }
             "tray_state" => {
-                let event = super::protocol::SpatilEvent::with_data("tray_state", self.tray_report());
+                let event = SpatilEvent::with_data("tray_state", self.tray_report());
                 self.broadcast_event(&event);
             }
             "menu_state" => {
-                let event = super::protocol::SpatilEvent::with_data("menu_state", self.menu_report());
+                let event = SpatilEvent::with_data("menu_state", self.menu_report());
                 self.broadcast_event(&event);
             }
             "menu_close" => {
                 self.close_menu();
             }
             "text_state" => {
-                let event = super::protocol::SpatilEvent::with_data("text_state", self.text_report());
+                let event = SpatilEvent::with_data("text_state", self.text_report());
                 self.broadcast_event(&event);
             }
             "frame_stats" => {
-                let event = super::protocol::SpatilEvent::with_data("frame_stats", self.frame_stats_report());
+                let event = SpatilEvent::with_data("frame_stats", self.frame_stats_report());
                 self.broadcast_event(&event);
             }
             "level" => {
@@ -71,11 +71,11 @@ impl SpatilState {
                 }
             }
             "level_state" => {
-                let event = super::protocol::SpatilEvent::with_data("level_state", self.level_report());
+                let event = SpatilEvent::with_data("level_state", self.level_report());
                 self.broadcast_event(&event);
             }
             "keyboard_state" => {
-                let event = super::protocol::SpatilEvent::with_data("keyboard_state", self.keyboard_report());
+                let event = SpatilEvent::with_data("keyboard_state", self.keyboard_report());
                 self.broadcast_event(&event);
             }
             "keyboard_layout" => {
@@ -93,7 +93,7 @@ impl SpatilState {
                 None => tracing::warn!("action needs text naming a keybinding action; got {cmd:?}"),
             },
             "touch_state" => {
-                let event = super::protocol::SpatilEvent::with_data("touch_state", self.touch_report());
+                let event = SpatilEvent::with_data("touch_state", self.touch_report());
                 self.broadcast_event(&event);
             }
             "lid" => match cmd.args.first() {
@@ -101,7 +101,7 @@ impl SpatilState {
                 None => tracing::warn!("lid needs args [1] (closed) or [0] (open); got {cmd:?}"),
             },
             "input_devices" => {
-                let event = super::protocol::SpatilEvent::with_data("input_devices", self.input_devices_report());
+                let event = SpatilEvent::with_data("input_devices", self.input_devices_report());
                 self.broadcast_event(&event);
             }
             "screenshot" => self.ipc_capture(crate::capture::Kind::Screenshot, cmd.text.as_deref()),
@@ -109,15 +109,15 @@ impl SpatilState {
             "frame_stats_reset" => self.frame_stats.reset(),
             "night_light" => self.set_night_light(cmd.args.first().is_some_and(|v| *v > 0.5)),
             "night_light_state" => {
-                let event = super::protocol::SpatilEvent::with_data("night_light_state", self.night_light_report());
+                let event = SpatilEvent::with_data("night_light_state", self.night_light_report());
                 self.broadcast_event(&event);
             }
             "session_lock_state" => {
-                let event = super::protocol::SpatilEvent::with_data("session_lock_state", self.session_lock_report());
+                let event = SpatilEvent::with_data("session_lock_state", self.session_lock_report());
                 self.broadcast_event(&event);
             }
             "orb_state" => {
-                let event = super::protocol::SpatilEvent::with_data("orb_state", self.orb_report());
+                let event = SpatilEvent::with_data("orb_state", self.orb_report());
                 self.broadcast_event(&event);
             }
             "agent_phase" => {
@@ -139,7 +139,7 @@ impl SpatilState {
             "familiar_demo_alert" => self.demo_alert(),
             "familiar_notification" => self.notification_command(cmd.text.as_deref().unwrap_or("")),
             "session_state" => {
-                let event = super::protocol::SpatilEvent::with_data("session_state", self.session_report());
+                let event = SpatilEvent::with_data("session_state", self.session_report());
                 self.broadcast_event(&event);
             }
             "familiar_session" => match cmd.text.as_deref().and_then(crate::familiar::session::SessionCommand::parse) {

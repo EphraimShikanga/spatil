@@ -145,7 +145,7 @@ impl SpatilState {
             && let Some(window_id) = self.mark_committed(&target_surface_id)
         {
             self.list_toplevel(&target_surface_id);
-            self.broadcast_event(&crate::ipc::SpatilEvent::new("window_committed", window_id));
+            self.broadcast_event(&spatil_ipc::SpatilEvent::new("window_committed", window_id));
         }
 
         self.import_surface_buffer(surface, &target_surface_id);

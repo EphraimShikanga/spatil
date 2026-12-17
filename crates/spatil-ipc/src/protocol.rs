@@ -2,12 +2,12 @@ use std::path::PathBuf;
 
 use serde::{Deserialize, Serialize};
 
-#[derive(Debug, Clone, Serialize)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct SpatilEvent {
     pub event: String,
-    #[serde(skip_serializing_if = "Option::is_none")]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub window_id: Option<u32>,
-    #[serde(skip_serializing_if = "Option::is_none")]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub data: Option<serde_json::Value>,
 }
 
@@ -31,7 +31,7 @@ impl SpatilEvent {
 
 /// A command from a script. Deliberately loose (name + optional target + float
 /// args) so one malformed field is logged and ignored, not fatal to the socket.
-#[derive(Debug, Clone, Deserialize)]
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
 pub struct SpatilCommand {
     pub command: String,
     #[serde(default)]
@@ -44,15 +44,21 @@ pub struct SpatilCommand {
     pub lines: Vec<String>,
 }
 
+impl SpatilCommand {
+    pub fn new(command: impl Into<String>) -> Self {
+        Self {
+            command: command.into(),
+            ..Self::default()
+        }
+    }
+}
+
 /// `$XDG_RUNTIME_DIR/<name>.sock`, falling back to `/tmp` only if the per-user
 /// runtime dir is unset.
 pub fn socket_path(socket_name: &str) -> PathBuf {
     let file = format!("{socket_name}.sock");
     match std::env::var_os("XDG_RUNTIME_DIR") {
         Some(dir) if !dir.is_empty() => PathBuf::from(dir).join(file),
-        _ => {
-            tracing::warn!("XDG_RUNTIME_DIR unset; using /tmp for the IPC socket (less secure)");
-            PathBuf::from("/tmp").join(file)
-        }
+        _ => PathBuf::from("/tmp").join(file),
     }
 }
