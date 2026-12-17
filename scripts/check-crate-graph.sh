@@ -1,0 +1,42 @@
+#!/usr/bin/env bash
+# Checks which crates each workspace member may depend on. Dev-dependencies don't count.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+
+members=$(cargo metadata --format-version 1 --no-deps | grep -oE '"name":"spatil[a-z-]*","version"' | cut -d'"' -f4 | sort -u)
+failed=0
+
+forbid() {
+    local crate=$1 dep tree
+    shift
+    tree=$(cargo tree -p "$crate" -e normal,build --all-features --prefix none --format '{lib}')
+    for dep in "$@"; do
+        if grep -qx "${dep//-/_}" <<<"$tree"; then
+            echo "FAIL: $crate depends on $dep:" >&2
+            cargo tree -p "$crate" -e normal,build --all-features -i "$dep" >&2 || true
+            failed=1
+        fi
+    done
+}
+
+expected="spatil spatil-config spatil-hud spatil-ipc spatil-services spatil-settings"
+if [[ $(xargs <<<"$members") != "$expected" ]]; then
+    echo "FAIL: the workspace members are: $(xargs <<<"$members"); give a new one its rules here" >&2
+    failed=1
+fi
+
+forbid spatil-config   smithay wgpu winit calloop zbus spatil spatil-hud spatil-ipc spatil-services spatil-settings
+forbid spatil-ipc      smithay wgpu winit calloop zbus tracing spatil spatil-config spatil-hud spatil-services spatil-settings
+forbid spatil-hud      smithay winit calloop zbus spatil spatil-ipc spatil-services spatil-settings
+forbid spatil-services smithay wgpu winit spatil spatil-config spatil-hud spatil-ipc spatil-settings
+forbid spatil-settings smithay zbus spatil spatil-services
+forbid spatil          spatil-settings
+
+xkb=$(cargo tree -p spatil -e normal --prefix none --format '{p}' | grep -E '^xkbcommon v' | awk '{print $1, $2}' | sort -u)
+if [[ $(wc -l <<<"$xkb") != 1 ]]; then
+    echo "FAIL: more than one xkbcommon: $(xargs <<<"$xkb")" >&2
+    failed=1
+fi
+
+((failed)) || echo "crate graph ok"
+exit "$failed"
