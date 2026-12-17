@@ -1,0 +1,34 @@
+---
+import Base from '../layouts/Base.astro';
+import Walk, { type Wall } from '../components/Walk.astro';
+import { chapters, features, STATUS_NAME, STATUS_ORDER, type Status } from '../data/features';
+
+const WORDS: Record<Status, [title: string, line: string]> = {
+  works: ['What works', 'All of this is in Spatil today. Each one has a page in the docs, or will soon.'],
+  designed: ['Drawn, not wired', 'The interface is built or designed. What it needs behind it comes next.'],
+  planned: ['On the roadmap', 'Decided on, and not built yet. The roadmap says in which order.'],
+  idea: ['Ideas', 'Written down because they might be good. Nothing here is promised.'],
+};
+const count = (s: Status) => features.filter((f) => f.status === s).length;
+const walls: Wall[] = STATUS_ORDER.map((s) => {
+  const roomy = count(s) <= 9;
+  const own = features.filter((f) => f.status === s);
+  return {
+    id: s,
+    stop: s === 'idea' ? 'Ideas' : STATUS_NAME[s],
+    kicker: `${count(s)} of ${features.length}`,
+    title: WORDS[s][0],
+    line: WORDS[s][1],
+    roomy,
+    more: s === 'planned' ? { text: 'See the roadmap', href: '/roadmap/' } : s === 'works' ? { text: 'When each one landed', href: '/changelog/' } : undefined,
+    groups: roomy
+      ? own.map((f) => ({ features: [f] }))
+      : chapters.map((c) => ({ title: c.title, features: own.filter((f) => f.chapter === c.slug) })).filter((g) => g.features.length),
+  };
+});
+const filter = chapters.filter((c) => features.some((f) => f.chapter === c.slug)).map(({ slug, title }) => ({ slug, title }));
+---
+
+<Base title="Atlas · Spatil" description={`Every Spatil feature in one place: ${count('works')} that work today, and ${features.length - count('works')} on the way.`} surface="landing">
+  <Walk {walls} label="Every feature, by how close it is" {filter} />
+</Base>

@@ -315,7 +315,9 @@ export function wireTouches(l: Landing): void {
     }
     setTimeout(() => (copy.textContent = 'Copy'), 1600);
   }, { signal });
-  l.root.querySelector('[data-see-everything]')?.addEventListener('click', () => l.setOverview(true), { signal });
+  // A link can ask for one feature: its pane comes forward once the camera has arrived.
+  const asked = new URLSearchParams(location.search).get('show');
+  if (asked) setTimeout(() => !signal.aborted && l.present(inChapter(asked, l.track.current())), 900);
 
   // A control in a card that isn't in view takes the scroll there when it gets focus.
   l.root.addEventListener('focusin', (e) => {

@@ -5,11 +5,11 @@ import { SOURCE } from '../data/site';
 
 const tiles = [
   { name: 'Docs', href: '/docs/', d: '<path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5M9 13h7M9 17h5"/>' },
-  { name: 'Atlas', d: '<rect x="3.5" y="4" width="7" height="7" rx="1.5"/><rect x="13.5" y="4" width="7" height="7" rx="1.5"/><rect x="3.5" y="14" width="7" height="6" rx="1.5"/><rect x="13.5" y="14" width="7" height="6" rx="1.5"/>' },
-  { name: 'Roadmap', d: '<path d="M4 18h16M7 18V9M12 18V5M17 18v-6"/>' },
+  { name: 'Atlas', href: '/atlas/', d: '<rect x="3.5" y="4" width="7" height="7" rx="1.5"/><rect x="13.5" y="4" width="7" height="7" rx="1.5"/><rect x="3.5" y="14" width="7" height="6" rx="1.5"/><rect x="13.5" y="14" width="7" height="6" rx="1.5"/>' },
+  { name: 'Roadmap', href: '/roadmap/', d: '<path d="M4 18h16M7 18V9M12 18V5M17 18v-6"/>' },
   { name: 'Download', href: '/docs/start/install/', d: '<path d="M12 4v11M7 11l5 5 5-5M5 20h14"/>' },
   { name: 'Source', href: SOURCE, d: '<path d="M9 8l-5 4 5 4M15 8l5 4-5 4"/>' },
-  { name: 'Changelog', d: '<path d="M12 7v5l3 2"/><circle cx="12" cy="12" r="8"/>' },
+  { name: 'Changelog', href: '/changelog/', d: '<path d="M12 7v5l3 2"/><circle cx="12" cy="12" r="8"/>' },
 ];
 const switches = [
   { pref: 'motion', label: 'Reduced motion' },
@@ -24,20 +24,12 @@ const switches = [
     <SearchBox variant="card" label="Search the docs" placeholder="Search the docs" />
     <div class="tiles">
       {
-        tiles.map((t) =>
-          t.href ? (
-            <a class="tile" href={t.href}>
-              <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" set:html={t.d} />
-              <span>{t.name}</span>
-            </a>
-          ) : (
-            <span class="tile" aria-disabled="true" title={`${t.name} arrives with the Atlas`}>
-              <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" set:html={t.d} />
-              <span>{t.name}</span>
-              <span class="visually-hidden">, not built yet</span>
-            </span>
-          ),
-        )
+        tiles.map((t) => (
+          <a class="tile" href={t.href}>
+            <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" set:html={t.d} />
+            <span>{t.name}</span>
+          </a>
+        ))
       }
     </div>
     <div class="scene-row">
@@ -423,10 +415,6 @@ const switches = [
   }
   a.tile:hover {
     background: var(--s3);
-  }
-  .tile[aria-disabled='true'] {
-    opacity: 0.45;
-    cursor: default;
   }
   .scene-row {
     display: flex;

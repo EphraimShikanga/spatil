@@ -1,7 +1,7 @@
 ---
 // One pane of the landing's world; the wasm places it with a CSS matrix.
 import { LOOPS, PREVIEW, TIDEWATER, TRY_LABEL, type WorldPane } from '../../landing/layout';
-import { chapters, features } from '../../data/features';
+import { chapters, docsHref, features } from '../../data/features';
 import { SOURCE } from '../../data/site';
 import Shot from './Shot.astro';
 import Lead from './Lead.astro';
@@ -217,11 +217,9 @@ const LOG = [
                 Go to {home.title}
               </a>
             )}
-            {f.docs && (
-              <a href={`/docs/${f.docs}/`} tabindex="-1">
-                Read the docs
-              </a>
-            )}
+            <a href={docsHref(f) ?? `/features/${f.slug}/`} tabindex="-1">
+              {docsHref(f) ? 'Read the docs' : 'Read more'}
+            </a>
           </div>
           <div class="pv-esc">
             <kbd>Esc</kbd>
@@ -497,9 +495,7 @@ const LOG = [
         <a class="primary" href="/docs/">
           Read the docs
         </a>
-        <button type="button" data-see-everything>
-          See everything
-        </button>
+        <a href="/atlas/">See everything</a>
         <a href={SOURCE}>Source</a>
       </nav>
     )

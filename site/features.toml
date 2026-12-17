@@ -12,6 +12,10 @@
 # demo:   real | capture | preview | none (how the site shows it)
 # docs:   docs page under /docs/, required for works
 # needs:  what must exist first, required for everything but works
+# shipped: the day it landed, required for works
+#
+# A phase is a stop on the roadmap, in order. A step is an entry in the changelog: it holds the
+# features that shipped after the step before it, up to and including `until`.
 #
 # A chapter is a stop on the landing page's camera track: `line` is its headline and
 # `body` the two sentences under it.
@@ -138,6 +142,76 @@ title = "Get it"
 line = "Try it without leaving your desktop: Spatil runs as a window inside your current compositor."
 body = "Spatil is young. It is used every day on one laptop. Everything in front is real; everything in the fog is coming."
 
+# ── The roadmap's phases ────────────────────────────────────────────────────────────
+
+[[phase]]
+id = "C"
+title = "Sessions"
+line = "Start Spatil from the login screen. Dim, lock and sleep when you walk away."
+
+[[phase]]
+id = "E"
+title = "Monitors"
+line = "Several screens looking into one world, each at its own size and scale."
+
+[[phase]]
+id = "F"
+title = "Capture"
+line = "Screenshots, recordings, and sharing your screen in a call."
+
+[[phase]]
+id = "G"
+title = "X11 apps"
+line = "Older apps that don't speak Wayland, as windows like any other."
+
+[[phase]]
+id = "H"
+title = "Performance"
+line = "Draw only what changed, and nothing you can't see."
+
+[[phase]]
+id = "I"
+title = "Spatil's own"
+line = "What a world with depth makes possible: an overview, a map, sound from where a window stands, and the agent."
+
+# ── The changelog's steps ───────────────────────────────────────────────────────────
+
+[[step]]
+until = 2026-07-11
+title = "Windows in a world"
+line = "A renderer written from scratch on wgpu, with every window placed in one 3D scene."
+
+[[step]]
+until = 2026-07-16
+title = "Somewhere to stand"
+line = "Two worlds, a camera that flies, and Spatil running on the hardware with nothing under it."
+
+[[step]]
+until = 2026-08-27
+title = "The orb"
+line = "A clock in the corner that becomes the whole shell, and room for your own bar instead."
+
+[[step]]
+until = 2026-09-08
+title = "Bring one forward"
+line = "Windows gain four states, and the clipboard works between apps."
+
+[[step]]
+until = 2026-11-29
+title = "Familiar"
+line = "The orb opens into a control centre that runs on the real system: sound, networks, battery, alerts and the lock."
+
+[[step]]
+until = 2026-12-15
+title = "Apps feel at home"
+line = "Real display modes, dialogs held to their window, input methods, and Alt+Tab as a camera move."
+
+[[step]]
+until = 2026-12-17
+title = "Made for a laptop"
+line = "Gestures, touch, layouts, the lid and the media keys. The code splits into small crates."
+
+
 # ── 1 Space ─────────────────────────────────────────────────────────────────────────
 
 [[feature]]
@@ -145,6 +219,7 @@ slug = "scene-graph"
 name = "The 3D scene graph"
 chapter = "space"
 status = "works"
+shipped = 2026-07-11
 phase = ""
 source = "core"
 summary = "Every window is a node with a position, a size and a rotation in one world, drawn as a textured quad."
@@ -156,6 +231,7 @@ slug = "camera"
 name = "The camera"
 chapter = "space"
 status = "works"
+shipped = 2026-07-16
 phase = ""
 source = "core"
 summary = "Pan, fly, orbit and zoom with the mouse, the touchpad, the keyboard or IPC. Together they reach any viewpoint."
@@ -169,6 +245,7 @@ slug = "strata"
 name = "Strata"
 chapter = "space"
 status = "works"
+shipped = 2026-07-13
 phase = ""
 source = "core"
 summary = "Windows recline above a grid floor that fades into fog, lit by one light, casting real shadows."
@@ -181,6 +258,7 @@ slug = "throw"
 name = "Throw and glide"
 chapter = "space"
 status = "works"
+shipped = 2026-07-15
 phase = ""
 source = "world-interaction"
 summary = "A grabbed window lifts on a spring. Let go while moving and it glides, then settles."
@@ -194,6 +272,7 @@ slug = "raycast-input"
 name = "Raycast input"
 chapter = "space"
 status = "works"
+shipped = 2026-07-13
 phase = ""
 source = "core"
 summary = "The pointer and every touch are cast as rays into the scene, so a click lands on the right window at any angle."
@@ -206,6 +285,7 @@ slug = "minimize-into-depth"
 name = "Minimize into depth"
 chapter = "space"
 status = "works"
+shipped = 2026-12-14
 phase = "A3"
 source = "A3"
 summary = "A minimized window sinks back into the world and keeps running. A click, Alt+Tab or IPC brings it forward."
@@ -233,6 +313,7 @@ slug = "window-states"
 name = "Four window states"
 chapter = "focus"
 status = "works"
+shipped = 2026-09-08
 phase = "A3"
 source = "A3"
 summary = "Ambient, Spotlit, Presented and Fullscreen. Presenting brings a window forward at 1:1 and dims the world to 45%."
@@ -246,6 +327,7 @@ slug = "dialogs-and-popups"
 name = "Dialogs and popups"
 chapter = "focus"
 status = "works"
+shipped = 2026-12-15
 phase = "A4"
 source = "A4"
 summary = "Popups are posed with their window. Dialogs float in front of their parent and follow it on a spring; modal ones dim it."
@@ -284,6 +366,7 @@ slug = "window-switching"
 name = "Window switching"
 chapter = "find"
 status = "works"
+shipped = 2026-12-15
 phase = "A6"
 source = "A6"
 summary = "Alt+Tab with no switcher panel: the camera frames each window in turn, most recent first. Minimized windows rise while they're chosen."
@@ -322,6 +405,7 @@ slug = "aether"
 name = "Aether"
 chapter = "shape"
 status = "works"
+shipped = 2026-07-13
 phase = ""
 source = "core"
 summary = "Weightless glass panes in a field of particles, with a camera that leans with your cursor. Switching from Strata crossfades in half a second."
@@ -361,6 +445,7 @@ slug = "orb"
 name = "The orb"
 chapter = "familiar"
 status = "works"
+shipped = 2026-08-26
 phase = ""
 source = "Familiar"
 summary = "A clock in any corner of the screen, analog or digital, remembered between sessions. It's the whole shell."
@@ -374,6 +459,7 @@ slug = "control-centre"
 name = "The control centre"
 chapter = "familiar"
 status = "works"
+shipped = 2026-11-29
 phase = ""
 source = "Familiar backends"
 summary = "Click the orb: one card with Wi-Fi, Bluetooth, sound, power, alerts and the session, all live."
@@ -386,6 +472,7 @@ slug = "calendar"
 name = "Calendar"
 chapter = "familiar"
 status = "works"
+shipped = 2026-11-29
 phase = "I4"
 source = "I4"
 summary = "Your events in the card, from evolution-data-server, whichever provider they come from."
@@ -397,6 +484,7 @@ slug = "tray"
 name = "System tray"
 chapter = "familiar"
 status = "works"
+shipped = 2026-08-27
 phase = ""
 source = "Familiar"
 summary = "Tray icons and their menus live inside the card, beside a third-party bar's if you run one."
@@ -409,6 +497,7 @@ slug = "notifications"
 name = "Notifications"
 chapter = "familiar"
 status = "works"
+shipped = 2026-11-29
 phase = "D1"
 source = "D1"
 summary = "Spatil is the notification server. A banner grows out of the orb, alerts gather in the card, and Focus holds them back."
@@ -433,6 +522,7 @@ slug = "now-playing"
 name = "Now playing"
 chapter = "familiar"
 status = "works"
+shipped = 2026-11-27
 phase = ""
 source = "Familiar"
 summary = "A crown on the orb shows the track that's playing, from any MPRIS player. The media keys drive it."
@@ -445,6 +535,7 @@ slug = "level"
 name = "Level"
 chapter = "familiar"
 status = "works"
+shipped = 2026-12-16
 phase = "B4"
 source = "B4"
 summary = "The orb is the on-screen display. Its hands fold away and its twelve marks fill to the volume or brightness."
@@ -457,6 +548,7 @@ slug = "privacy-light"
 name = "Privacy light"
 chapter = "familiar"
 status = "works"
+shipped = 2026-11-29
 phase = ""
 source = "Familiar backends"
 summary = "An amber light on the orb while any app uses the microphone, and the card names which."
@@ -468,6 +560,7 @@ slug = "night-light"
 name = "Night light"
 chapter = "familiar"
 status = "works"
+shipped = 2026-11-29
 phase = ""
 source = "Familiar"
 summary = "The whole scene warms to the colour temperature you choose, from the card or the config."
@@ -481,6 +574,7 @@ slug = "second-hand"
 name = "The second hand"
 chapter = "familiar"
 status = "works"
+shipped = 2026-08-26
 phase = ""
 source = "Familiar"
 summary = "Leave the mouse alone and the cursor glides onto the orb and sweeps as its second hand. Touch the mouse and it's yours again."
@@ -505,6 +599,7 @@ slug = "settings-app"
 name = "Settings"
 chapter = "familiar"
 status = "works"
+shipped = 2026-11-29
 phase = ""
 source = "spatil-settings"
 summary = "A settings app drawn with Familiar's toolkit. It edits spatil.toml in place and keeps your comments."
@@ -781,6 +876,7 @@ slug = "touchpad-gestures"
 name = "Touchpad gestures"
 chapter = "laptop"
 status = "works"
+shipped = 2026-12-16
 phase = "B2"
 source = "B2"
 summary = "Three fingers pan the world, four switch windows, and a pinch zooms or orbits. Apps get their own gestures too."
@@ -794,6 +890,7 @@ slug = "touchscreen"
 name = "Touchscreen"
 chapter = "laptop"
 status = "works"
+shipped = 2026-12-16
 phase = "B6"
 source = "B6"
 summary = "Touch lands on tilted windows too. On empty world, one finger pans and two pinch and twist."
@@ -805,6 +902,7 @@ slug = "input-settings"
 name = "Input settings"
 chapter = "laptop"
 status = "works"
+shipped = 2026-12-15
 phase = "B1"
 source = "B1"
 summary = "Tap to click, natural scroll and acceleration per device, applied the moment you save."
@@ -817,6 +915,7 @@ slug = "keyboard-layouts"
 name = "Keyboard layouts"
 chapter = "laptop"
 status = "works"
+shipped = 2026-12-16
 phase = "B5"
 source = "B5"
 summary = "Several layouts, variants and options, switched live. The orb shows each switch."
@@ -829,6 +928,7 @@ slug = "hardware-keys"
 name = "Hardware keys and the lid"
 chapter = "laptop"
 status = "works"
+shipped = 2026-12-16
 phase = "B3"
 source = "B3"
 summary = "Volume, brightness, mic and media keys. The power key opens the session panel; the lid can run an action."
@@ -841,6 +941,7 @@ slug = "displays-and-cursors"
 name = "Real modes and cursors"
 chapter = "laptop"
 status = "works"
+shipped = 2026-12-14
 phase = "A1, A2"
 source = "A1, A2"
 summary = "The screen's real name, size and refresh rate, and your cursor theme on the hardware cursor plane."
@@ -853,6 +954,7 @@ slug = "session-lock"
 name = "Session lock"
 chapter = "laptop"
 status = "works"
+shipped = 2026-11-29
 phase = "C3"
 source = "C3"
 summary = "Any ext-session-lock locker works. If the locker crashes, the screen stays locked."
@@ -948,6 +1050,7 @@ slug = "layer-shell"
 name = "Your own bar and shell"
 chapter = "others"
 status = "works"
+shipped = 2026-08-20
 phase = ""
 source = "layer-shell"
 summary = "Waybar, QuickShell, eww, wofi and mako run unmodified. Turn Familiar off, or run both."
@@ -961,6 +1064,7 @@ slug = "protocols"
 name = "The protocols apps expect"
 chapter = "others"
 status = "works"
+shipped = 2026-12-15
 phase = "A4"
 source = "A4"
 summary = "Viewporter, presentation time, pointer constraints, shortcut inhibit so VMs get Super, dialogs, foreign toplevels, and more."
@@ -972,6 +1076,7 @@ slug = "clipboard"
 name = "Clipboard and drag and drop"
 chapter = "others"
 status = "works"
+shipped = 2026-09-08
 phase = ""
 source = "core"
 summary = "Copy, paste, middle-click paste and drag and drop between apps."
@@ -983,6 +1088,7 @@ slug = "input-methods"
 name = "Input methods"
 chapter = "others"
 status = "works"
+shipped = 2026-12-15
 phase = "A5"
 source = "A5"
 summary = "fcitx5 and friends type Chinese, Japanese and Korean, with candidates beside the caret even on a tilted window."
@@ -1041,6 +1147,7 @@ slug = "renderer"
 name = "The wgpu renderer"
 chapter = "glass"
 status = "works"
+shipped = 2026-07-09
 phase = ""
 source = "core"
 summary = "Every frame is drawn on wgpu, pass by pass: shadow, floor, windows, HUD, night light, cursor."
@@ -1053,6 +1160,7 @@ slug = "dmabuf"
 name = "Zero-copy buffers"
 chapter = "glass"
 status = "works"
+shipped = 2026-07-10
 phase = ""
 source = "core"
 summary = "Apps' GPU buffers are imported without a copy, on the GPU that drives the display."
@@ -1064,6 +1172,7 @@ slug = "drm-backend"
 name = "Runs on bare metal"
 chapter = "glass"
 status = "works"
+shipped = 2026-07-15
 phase = ""
 source = "core"
 summary = "Native DRM/KMS from a TTY, with VT switching and a vblank-driven frame loop."
@@ -1112,6 +1221,7 @@ slug = "ipc"
 name = "The IPC socket"
 chapter = "script"
 status = "works"
+shipped = 2026-07-13
 phase = ""
 source = "core"
 summary = "JSON in, JSON out: move the camera, place a window in three dimensions, switch scenes, and listen for events."
@@ -1124,6 +1234,7 @@ slug = "hot-reload"
 name = "Live config"
 chapter = "script"
 status = "works"
+shipped = 2026-07-13
 phase = ""
 source = "core"
 summary = "Save spatil.toml and Spatil changes as you watch."
@@ -1136,6 +1247,7 @@ slug = "keybindings"
 name = "Keybindings and actions"
 chapter = "script"
 status = "works"
+shipped = 2026-07-13
 phase = ""
 source = "core"
 summary = "Bind any key to an action, a program or a hook, and start programs with the session."
@@ -1162,6 +1274,7 @@ slug = "dev-loop"
 name = "The dev loop"
 chapter = "open"
 status = "works"
+shipped = 2026-12-16
 phase = "S1"
 source = "S1"
 summary = "Develop Spatil inside Spatil's own window, with the real touchpad, touchscreen and lid borrowed from the host."
@@ -1173,6 +1286,7 @@ slug = "bug-bundles"
 name = "Bug bundles"
 chapter = "open"
 status = "works"
+shipped = 2026-12-16
 phase = "S1"
 source = "S1"
 summary = "One key press saves a screenshot, the scene and the recent logs, ready to attach."
@@ -1209,6 +1323,7 @@ slug = "design-harness"
 name = "The design harness"
 chapter = "open"
 status = "works"
+shipped = 2026-11-27
 phase = ""
 source = "Familiar"
 summary = "Spatil renders its own shell headless and checks every screen against the design, to the pixel."
@@ -1220,6 +1335,7 @@ slug = "crates"
 name = "A workspace of small crates"
 chapter = "open"
 status = "works"
+shipped = 2026-12-17
 phase = "S2"
 source = "S2"
 summary = "Config, IPC, the HUD toolkit, services, the compositor and settings, with a checked dependency graph."
@@ -1233,6 +1349,7 @@ slug = "nested"
 name = "Runs nested"
 chapter = "get"
 status = "works"
+shipped = 2026-07-08
 phase = ""
 source = "core"
 summary = "Spatil runs as a window inside your current compositor. Try it without logging out."

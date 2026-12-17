@@ -151,11 +151,9 @@ const bad = await say("spatil msg move 'unclosed");
 check('a bad line answers with an error', bad.at(-1).startsWith('err'), bad);
 await say('{"command": "reset_view"}');
 
-// ── 16 Get: See everything opens the whole track ──
+// ── 16 Get: See everything goes to the Atlas ──
 await chapter('get');
-await js(`document.querySelector('[data-see-everything]').click()`);
-check('See everything shows the whole track', await until("document.querySelector('[data-landing]').hasAttribute('data-overview')", 3000));
-await c.key('Escape', 'Escape');
+check('See everything goes to the Atlas', await js("[...document.querySelectorAll('.pane a')].some((a) => a.textContent.trim() === 'See everything' && a.getAttribute('href') === '/atlas/')"));
 
 check('no console errors', errors.length === 0);
 await c.close();
