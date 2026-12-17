@@ -3,9 +3,8 @@
 use std::hash::{DefaultHasher, Hash, Hasher};
 
 use smithay::utils::{Logical, Point};
+use spatil_config::{Corner, parse_hex_color};
 
-use crate::config::parse_hex_color;
-use crate::renderer::orb::Corner;
 use crate::hud::render::panel::PanelInstance;
 use crate::hud::render::text::TextRun;
 use crate::familiar::agent::{AgentEvent, AgentPhase};

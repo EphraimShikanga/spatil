@@ -382,7 +382,7 @@ impl SpatilState {
     }
 
     /// Hot reload: opens and closes devices to match the new list.
-    pub fn reload_borrowed_devices(&mut self, config: &crate::config::SpatilConfig) {
+    pub fn reload_borrowed_devices(&mut self, config: &spatil_config::SpatilConfig) {
         let Some(borrowed) = self.borrowed.as_ref() else { return };
         if config.debug.nested_devices == self.config.debug.nested_devices {
             return;

@@ -360,7 +360,7 @@ impl SpatilState {
             "backend": backend,
             "output": self.output_info.report(),
             "adapter": self.wgpu_state.adapter_name,
-            "config_path": crate::config::SpatilConfig::config_path(),
+            "config_path": spatil_config::SpatilConfig::config_path(),
         })
     }
 }

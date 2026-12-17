@@ -3,9 +3,8 @@
 use std::sync::mpsc::Sender;
 
 use smithay::utils::{Logical, Point};
+use spatil_config::{Corner, parse_hex_color};
 
-use crate::config::parse_hex_color;
-use crate::renderer::orb::Corner;
 use crate::hud::render::text::TextRun;
 use crate::hud::motion::{EASE, Tween};
 use crate::hud::widgets::{inside, with_alpha};
@@ -243,8 +242,8 @@ impl SpatilState {
     }
 
     /// A media key: the request to the crown's player, and the strip drawn out briefly.
-    pub fn media_key(&mut self, command: crate::config::MediaCommand) {
-        use crate::config::MediaCommand::*;
+    pub fn media_key(&mut self, command: spatil_config::MediaCommand) {
+        use spatil_config::MediaCommand::*;
         self.request(match command {
             PlayPause => MprisRequest::PlayPause,
             Play => MprisRequest::Play,

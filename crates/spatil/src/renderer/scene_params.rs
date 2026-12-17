@@ -1,6 +1,6 @@
 use cgmath::Zero;
+use spatil_config::{Aether, Input, Strata, parse_hex_color};
 
-use crate::config::{Aether, Input, Strata, parse_hex_color};
 use crate::scene::mode::CameraFraming;
 
 pub struct InteractionParams {
@@ -116,5 +116,4 @@ fn particle_color(aether: &Aether) -> [f32; 4] {
     let c = parse_hex_color(&aether.particle_color);
     [c[0], c[1], c[2], aether.particle_opacity]
 }
-
 

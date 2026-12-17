@@ -7,8 +7,8 @@ use std::time::Duration;
 use smithay::reexports::calloop::RegistrationToken;
 use smithay::reexports::calloop::channel::{Event, channel};
 use smithay::reexports::calloop::timer::{TimeoutAction, Timer};
+use spatil_config::SpatilConfig;
 
-use crate::config::SpatilConfig;
 use crate::hud::canvas::Run;
 use crate::familiar::card::Panel;
 use crate::familiar::sample::{Alert, EarlierAlert};

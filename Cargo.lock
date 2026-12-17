@@ -2916,9 +2916,9 @@ dependencies = [
  "serde",
  "serde_json",
  "smithay",
+ "spatil-config",
  "spatil-ipc",
  "toml",
- "toml_edit",
  "tracing",
  "tracing-subscriber",
  "wgpu",
@@ -2926,6 +2926,18 @@ dependencies = [
  "winit",
  "xcursor",
  "zbus",
+]
+
+[[package]]
+name = "spatil-config"
+version = "0.1.0"
+dependencies = [
+ "dirs 6.0.0",
+ "serde",
+ "toml",
+ "toml_edit",
+ "tracing",
+ "xkbcommon",
 ]
 
 [[package]]

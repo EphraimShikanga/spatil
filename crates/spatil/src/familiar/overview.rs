@@ -1,6 +1,7 @@
 //! The control centre's Overview panel, laid out from `Main.spec.json`.
 
-use crate::renderer::orb::Corner;
+use spatil_config::Corner;
+
 use crate::hud::canvas::Canvas;
 use crate::familiar::card::{Destination, Panel, Slider, Target, Toggle};
 use crate::familiar::control::ControlData;

@@ -7,9 +7,9 @@ use smithay::reexports::wayland_server::backend::ObjectId;
 use smithay::wayland::shell::xdg::ToplevelSurface;
 
 use smithay::utils::{Logical, Rectangle};
+use spatil_config::Corner;
 
 use crate::input::resize::{WindowPlane, window_geometry};
-use crate::renderer::orb::Corner;
 use crate::scene::WORLD_SCALE;
 use crate::scene::animation::{self, AnimSnapshot, Tween};
 use crate::scene::components::{

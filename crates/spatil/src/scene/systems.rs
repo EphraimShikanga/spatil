@@ -3,8 +3,8 @@ use std::time::Duration;
 
 use cgmath::{Matrix4, Quaternion, Vector3};
 use hecs::{Entity, World};
+use spatil_config::Direction;
 
-use crate::config::Direction;
 use crate::renderer::pipeline::Camera;
 use crate::scene::WORLD_SCALE;
 use crate::scene::animation::Tween;

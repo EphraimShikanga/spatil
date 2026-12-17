@@ -1,9 +1,8 @@
 use std::str::FromStr;
 
-use smithay::input::keyboard::{Keysym, ModifiersState, keysyms, xkb};
+use xkbcommon::xkb::{self, keysyms};
 
-use crate::renderer::orb::Corner;
-use crate::scene::mode::SceneMode;
+use crate::{Corner, SceneMode};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Direction {
@@ -214,15 +213,6 @@ impl Modifier {
             _ => None,
         }
     }
-
-    pub fn held(self, mods: &ModifiersState) -> bool {
-        match self {
-            Self::Ctrl => mods.ctrl,
-            Self::Alt => mods.alt,
-            Self::Shift => mods.shift,
-            Self::Logo => mods.logo,
-        }
-    }
 }
 
 /// A normalized modifier + keysym chord used as the keybinding lookup key.
@@ -270,19 +260,7 @@ impl KeyCombo {
         Some(Self { ctrl, alt, shift, logo, sym: sym.raw() }.normalized())
     }
 
-    /// Builds a combo from live keyboard state (`sym` = `handle.modified_sym()`).
-    pub fn from_state(mods: &ModifiersState, sym: Keysym) -> Self {
-        Self {
-            ctrl: mods.ctrl,
-            alt: mods.alt,
-            shift: mods.shift,
-            logo: mods.logo,
-            sym: sym.raw(),
-        }
-        .normalized()
-    }
-
-    fn normalized(mut self) -> Self {
+    pub fn normalized(mut self) -> Self {
         if (0x41..=0x5a).contains(&self.sym) {
             self.sym += 0x20;
         }
@@ -297,14 +275,6 @@ impl KeyCombo {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use smithay::input::keyboard::keysyms;
-
-    #[test]
-    fn shift_tab_matches_a_shift_tab_binding() {
-        let combo = KeyCombo::parse("Alt+Shift+Tab").unwrap();
-        let mods = ModifiersState { alt: true, shift: true, ..Default::default() };
-        assert_eq!(KeyCombo::from_state(&mods, Keysym::from(keysyms::KEY_ISO_Left_Tab)), combo);
-    }
 
     #[test]
     fn parses_modifiers_and_named_key() {
@@ -437,10 +407,5 @@ mod tests {
         assert_eq!(Modifier::parse("Mod4"), Some(Modifier::Logo));
         assert_eq!(Modifier::parse("control"), Some(Modifier::Ctrl));
         assert_eq!(Modifier::parse("hyper"), None);
-
-        let mut mods = ModifiersState::default();
-        mods.logo = true;
-        assert!(Modifier::Logo.held(&mods));
-        assert!(!Modifier::Alt.held(&mods));
     }
 }

@@ -1,9 +1,9 @@
 //! Familiar's control centre: the panel stack, its surface morph and receded band, and input.
 
 use smithay::utils::{Logical, Point};
+use spatil_config::{Corner, parse_hex_color};
 
-use crate::config::parse_hex_color;
-use crate::renderer::orb::{Band, Corner};
+use crate::renderer::orb::Band;
 use crate::hud::motion::{Eased, spring_step};
 use crate::hud::canvas::Canvas;
 use crate::familiar::control::ControlData;

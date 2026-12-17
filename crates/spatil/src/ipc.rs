@@ -8,8 +8,8 @@ use std::path::PathBuf;
 use smithay::reexports::calloop::generic::Generic;
 use smithay::reexports::calloop::{Interest, LoopHandle, Mode, PostAction};
 use spatil_ipc::{SpatilCommand, SpatilEvent, socket_path};
+use spatil_config::SpatilConfig;
 
-use crate::config::SpatilConfig;
 use crate::state::SpatilState;
 
 /// Reject an unterminated command line longer than this, bounding the buffer.

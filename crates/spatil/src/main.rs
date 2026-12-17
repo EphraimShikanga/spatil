@@ -1,5 +1,5 @@
-use spatil::config::{self, SpatilConfig};
 use spatil::{backend, familiar, hud, log_ring, services};
+use spatil_config::SpatilConfig;
 
 fn main() {
     log_ring::init();
@@ -18,7 +18,7 @@ fn main() {
         libc::signal(libc::SIGCHLD, libc::SIG_IGN);
     }
 
-    config::bootstrap_config_dir();
+    spatil_config::bootstrap_config_dir();
     if std::env::args().any(|a| a == "--network-probe") {
         services::network::probe();
         return;

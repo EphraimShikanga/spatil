@@ -2,9 +2,10 @@ use std::time::Instant;
 
 use cgmath::{EuclideanSpace, InnerSpace, Vector3, Zero};
 use hecs::Entity;
+use smithay::input::keyboard::ModifiersState;
 use smithay::utils::{Logical, Point};
+use spatil_config::{Direction, Modifier};
 
-use crate::config::{Direction, Modifier};
 use crate::input::raycast::{self, raycast_entity};
 use crate::scene::animation::{self, AnimSnapshot, Easing, OnComplete};
 use crate::scene::components::{Spring, Transform, Velocity};
@@ -70,11 +71,20 @@ impl Navigate {
     }
 }
 
+fn held(modifier: Modifier, mods: &ModifiersState) -> bool {
+    match modifier {
+        Modifier::Ctrl => mods.ctrl,
+        Modifier::Alt => mods.alt,
+        Modifier::Shift => mods.shift,
+        Modifier::Logo => mods.logo,
+    }
+}
+
 impl SpatilState {
     fn modifier_held(&self, modifier: Modifier) -> bool {
         self.seat
             .get_keyboard()
-            .is_some_and(|keyboard| modifier.held(&keyboard.modifier_state()))
+            .is_some_and(|keyboard| held(modifier, &keyboard.modifier_state()))
     }
 
     pub fn world_modifier_held(&self) -> bool {
@@ -429,6 +439,13 @@ fn shrink_offset(offset: Vector3<f32>, right: Vector3<f32>, up: Vector3<f32>, ra
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn only_the_held_modifier_counts() {
+        let mods = ModifiersState { logo: true, ..Default::default() };
+        assert!(held(Modifier::Logo, &mods));
+        assert!(!held(Modifier::Alt, &mods));
+    }
 
     #[test]
     fn a_shrinking_window_keeps_the_same_fraction_under_the_pointer() {

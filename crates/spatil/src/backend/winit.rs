@@ -8,9 +8,9 @@ use winit::event::{DeviceEvent, DeviceId, WindowEvent};
 use winit::event_loop::{ActiveEventLoop, EventLoop};
 use winit::platform::wayland::WindowAttributesExtWayland;
 use winit::window::{Window, WindowId};
+use spatil_config::SpatilConfig;
 
 use crate::backend;
-use crate::config::SpatilConfig;
 use crate::frame_stats::FrameSample;
 use crate::output::OutputInfo;
 use crate::renderer::WgpuState;

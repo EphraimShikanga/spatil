@@ -9,7 +9,7 @@ pub mod texture;
 
 use std::collections::HashMap;
 
-use crate::config::{Shell, parse_hex_color};
+use spatil_config::{Shell, parse_hex_color};
 use panel::{PanelInstance, PanelPipeline, PanelUniform};
 use quad::{QuadPass, QuadUniform, TrayQuad, hud_mvp, projected_mvp};
 use text::{AtlasEntry, GlyphInstance, TextPipeline, TextRun, TextUniform};

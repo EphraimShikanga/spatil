@@ -7,10 +7,10 @@ use smithay::input::pointer::{
     GesturePinchUpdateEvent, GestureSwipeBeginEvent, GestureSwipeEndEvent, GestureSwipeUpdateEvent,
 };
 use smithay::utils::{Logical, Point, SERIAL_COUNTER};
+use spatil_config::SceneMode;
 
 use crate::input::raycast::{self, raycast_entity};
 use crate::scene::components::Velocity;
-use crate::scene::mode::SceneMode;
 use crate::state::SpatilState;
 use crate::state::switching::Owner;
 
@@ -211,7 +211,7 @@ impl SpatilState {
     }
 
     /// Reports bad `[input.gestures]` values when they are loaded.
-    pub fn load_gesture_config(&self, gestures: &crate::config::Gestures, initial: bool) {
+    pub fn load_gesture_config(&self, gestures: &spatil_config::Gestures, initial: bool) {
         if !initial && *gestures == self.config.input.gestures {
             return;
         }

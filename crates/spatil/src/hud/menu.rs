@@ -139,8 +139,8 @@ impl MenuRuntime {
 
         panels.push(PanelInstance::new(self.rect, RADIUS, alpha, PanelKind::Surface));
 
-        let mut text = crate::config::parse_hex_color("#F2F4F8");
-        let mut dim = crate::config::parse_hex_color("#8A909B");
+        let mut text = spatil_config::parse_hex_color("#F2F4F8");
+        let mut dim = spatil_config::parse_hex_color("#8A909B");
 
         for (index, rect) in &self.rows {
             let Some(node) = items.get(*index) else {

@@ -8,8 +8,8 @@ use winit::dpi::LogicalSize;
 use winit::event::{ElementState, MouseButton, MouseScrollDelta, WindowEvent};
 use winit::event_loop::{ActiveEventLoop, EventLoop};
 use winit::window::{Window, WindowId};
+use spatil_config::SpatilConfig;
 
-use crate::config::SpatilConfig;
 use crate::settings::{HEIGHT, Settings, Values, WIDTH};
 use crate::hud::canvas::Canvas;
 use crate::hud::hudlog::HudLog;

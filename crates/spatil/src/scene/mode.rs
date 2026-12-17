@@ -1,10 +1,8 @@
-use std::str::FromStr;
-
 use cgmath::{
     Deg, EuclideanSpace, InnerSpace, Matrix3, One, Point3, Quaternion, Rotation3, Vector3,
 };
+use spatil_config::{SceneGraph, SceneMode};
 
-use crate::config::SceneGraph;
 use crate::renderer::pipeline::Camera;
 use crate::scene::components::Transform;
 use crate::scene::systems::{aether_window_placement, strata_window_placement};
@@ -12,41 +10,6 @@ use crate::scene::systems::{aether_window_placement, strata_window_placement};
 // Baseline Aether camera distance for the static framing path; the per-frame
 // path uses the configured distance.
 const AETHER_CAMERA_DISTANCE: f32 = 2.5;
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
-pub enum SceneMode {
-    #[default]
-    Strata,
-    Aether,
-}
-
-impl FromStr for SceneMode {
-    type Err = ();
-
-    fn from_str(s: &str) -> Result<Self, Self::Err> {
-        match s.trim().to_ascii_lowercase().as_str() {
-            "strata" => Ok(Self::Strata),
-            "aether" => Ok(Self::Aether),
-            _ => Err(()),
-        }
-    }
-}
-
-impl SceneMode {
-    pub fn from_config(s: &str) -> Self {
-        s.parse().unwrap_or_else(|()| {
-            tracing::warn!("unknown scene mode {s:?}; defaulting to strata");
-            Self::Strata
-        })
-    }
-
-    pub fn as_str(self) -> &'static str {
-        match self {
-            Self::Strata => "strata",
-            Self::Aether => "aether",
-        }
-    }
-}
 
 pub struct CameraFraming {
     pub distance: f32,

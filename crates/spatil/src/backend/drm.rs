@@ -19,9 +19,9 @@ use smithay::reexports::input::Libinput;
 use smithay::reexports::rustix::fs::OFlags;
 use smithay::output::{Mode as OutputMode, Subpixel};
 use smithay::utils::{DeviceFd, Rectangle, Size, Transform};
+use spatil_config::SpatilConfig;
 
 use crate::backend;
-use crate::config::SpatilConfig;
 use crate::cursor::CursorImage;
 use crate::output::{EdidIdentity, ModeCandidate, OutputInfo, parse_mode_spec, select_mode};
 use crate::frame_stats::FrameSample;
@@ -437,7 +437,7 @@ impl SpatilState {
 
     /// Hot reload: re-resolves `[output] mode` against the connector. A changed connector
     /// needs a restart; nested, the window decides the mode and this does nothing.
-    pub fn request_output_mode(&mut self, cfg: &crate::config::Output) {
+    pub fn request_output_mode(&mut self, cfg: &spatil_config::Output) {
         let Some(drm) = self.drm.as_mut() else { return };
         if cfg.connector != "auto" && !cfg.connector.eq_ignore_ascii_case(&drm.connector_name) {
             tracing::warn!("[output] connector {:?} takes effect after a restart", cfg.connector);
@@ -662,7 +662,7 @@ struct PickedOutput {
     info: OutputInfo,
 }
 
-fn pick_output(drm: &DrmDevice, cfg: &crate::config::Output) -> Result<PickedOutput, String> {
+fn pick_output(drm: &DrmDevice, cfg: &spatil_config::Output) -> Result<PickedOutput, String> {
     let res = drm
         .resource_handles()
         .map_err(|e| format!("resource_handles: {e}"))?;

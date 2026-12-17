@@ -143,12 +143,12 @@ impl SpatilState {
     }
 
     /// Whether the power key is Spatil's: "menu", and a card to open.
-    pub fn power_key_menu(&self, config: &crate::config::SpatilConfig) -> bool {
-        config.shell.familiar_enabled && config.session.power_key_mode().0 == crate::config::PowerKey::Menu
+    pub fn power_key_menu(&self, config: &spatil_config::SpatilConfig) -> bool {
+        config.shell.familiar_enabled && config.session.power_key_mode().0 == spatil_config::PowerKey::Menu
     }
 
     /// Reports a bad mode when it is loaded, and takes or drops the inhibitor when it changes.
-    pub fn load_power_key(&mut self, config: &crate::config::SpatilConfig, initial: bool) {
+    pub fn load_power_key(&mut self, config: &spatil_config::SpatilConfig, initial: bool) {
         if initial || config.session.power_key != self.config.session.power_key {
             if let Some(error) = config.session.power_key_mode().1 {
                 tracing::warn!("{error}");

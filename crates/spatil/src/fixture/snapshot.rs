@@ -6,10 +6,9 @@ use std::time::{Duration, Instant};
 use smithay::backend::input::ButtonState;
 use smithay::reexports::calloop::EventLoop;
 use smithay::reexports::wayland_server::Display;
+use spatil_config::{Corner, SpatilConfig};
 
-use crate::config::SpatilConfig;
 use crate::input::drag::BTN_LEFT;
-use crate::renderer::orb::Corner;
 use crate::hud::render::gpu;
 use crate::hud::render::snapshot::{FORMAT, Snapshotter};
 use crate::renderer::{WgpuState, device_features};
@@ -680,7 +679,7 @@ fn design_state(scale: u32, out_dir: &Path) -> Result<(SpatilState, EventLoop<'s
     let (w, h) = (DESIGN_W * scale, DESIGN_H * scale);
     let mut gpu = headless(&config, w, h)?;
     gpu.hud.scale = scale as f32;
-    gpu.flat_backdrop = Some(crate::config::parse_hex_color("#0A0A0C"));
+    gpu.flat_backdrop = Some(spatil_config::parse_hex_color("#0A0A0C"));
     let shooter = Snapshotter::new(&gpu.device, out_dir, w, h)?;
 
     let event_loop = EventLoop::<'static, SpatilState>::try_new().map_err(|e| e.to_string())?;

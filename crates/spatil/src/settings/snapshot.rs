@@ -1,6 +1,7 @@
 use std::time::Duration;
 
-use crate::config::SpatilConfig;
+use spatil_config::SpatilConfig;
+
 use crate::hud::hudlog::HudLog;
 use crate::hud::render::HudRenderer;
 use crate::hud::render::snapshot::Snapshotter;

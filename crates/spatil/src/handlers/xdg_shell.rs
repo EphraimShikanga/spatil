@@ -13,6 +13,7 @@ use smithay::reexports::wayland_server::protocol::wl_surface::WlSurface;
 use smithay::wayland::shell::xdg::{
     Configure, PopupSurface, PositionerState, ToplevelSurface, XdgShellHandler, XdgShellState,
 };
+use spatil_config::SceneMode;
 
 use crate::input::resize::Edges;
 
@@ -21,7 +22,7 @@ use crate::scene::animation::{self, AnimSnapshot, Easing, OnComplete};
 use crate::scene::components::{
     Billboard, Spotlight, Transform, Transient, WaylandSurface, WindowState,
 };
-use crate::scene::mode::{SceneMode, default_transform};
+use crate::scene::mode::default_transform;
 
 impl XdgShellHandler for SpatilState {
     fn xdg_shell_state(&mut self) -> &mut XdgShellState {

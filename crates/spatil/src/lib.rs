@@ -3,7 +3,7 @@
 
 pub mod backend;
 pub mod capture;
-pub mod config;
+pub mod config_watcher;
 pub mod cursor;
 pub mod familiar;
 #[cfg(feature = "design-fixture")]

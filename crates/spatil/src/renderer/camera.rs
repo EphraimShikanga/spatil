@@ -1,8 +1,9 @@
 use cgmath::{EuclideanSpace, Vector3};
+use spatil_config::SceneMode;
 
 use super::WgpuState;
 use super::pipeline::Camera;
-use crate::scene::mode::{self, AetherView, SceneMode};
+use crate::scene::mode::{self, AetherView};
 
 impl WgpuState {
     pub(super) fn frame_for(&self, camera: &mut Camera, mode: SceneMode) {

@@ -15,6 +15,7 @@ default = ["design-fixture"]
 design-fixture = []
 
 [dependencies]
+spatil-config.workspace = true
 spatil-ipc.workspace = true
 smithay.workspace = true
 wgpu.workspace = true
@@ -40,7 +41,6 @@ png.workspace = true
 resvg.workspace = true
 cosmic-text.workspace = true
 futures-util.workspace = true
-toml_edit.workspace = true
 libdisplay-info.workspace = true
 xcursor.workspace = true
 

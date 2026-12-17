@@ -1,6 +1,8 @@
 //! Edits single keys of spatil.toml in place, keeping comments and layout (`toml_edit`).
 
-use toml_edit::{DocumentMut, Item, Table, Value};
+use toml_edit::{DocumentMut, Item, Table};
+
+pub use toml_edit::Value;
 
 /// Sets `path` (table names, then the key) to `value` in `text`, creating tables as needed.
 pub fn set(text: &str, path: &[&str], value: Value) -> Result<String, toml_edit::TomlError> {

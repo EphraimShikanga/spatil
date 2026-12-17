@@ -3,9 +3,8 @@ use smithay::input::keyboard::{FilterResult, Keycode, Keysym, ModifiersState, ke
 use smithay::utils::SERIAL_COUNTER;
 use winit::event::{ElementState, KeyEvent};
 use winit::platform::scancode::PhysicalKeyExtScancode;
+use spatil_config::{Action, Direction, KeyCombo, SpatilConfig, keybindings::Adjust};
 
-use crate::config::{Action, Direction, KeyCombo, SpatilConfig};
-use crate::config::keybindings::Adjust;
 use crate::scene::systems;
 use crate::familiar::level::LevelKind;
 use crate::state::SpatilState;
@@ -136,7 +135,7 @@ impl SpatilState {
             if let Some(vt) = vt_switch_target(sym) {
                 return FilterResult::Intercept(Handled::Act(Action::ChangeVt(vt)));
             }
-            let combo = KeyCombo::from_state(mods, sym);
+            let combo = key_combo(mods, sym);
             match data.keybindings.get(&combo) {
                 Some(action) => FilterResult::Intercept(Handled::Act(action.clone())),
                 None => FilterResult::Forward,
@@ -244,7 +243,7 @@ impl SpatilState {
     /// The client (inhibiting shortcuts) or the input method (holding the keyboard) takes
     /// every key but the ways out: locking and VT switches.
     fn reserved_key_route(&self, mods: &ModifiersState, sym: Keysym, switching: bool) -> FilterResult<Handled> {
-        let bound = self.keybindings.get(&KeyCombo::from_state(mods, sym));
+        let bound = self.keybindings.get(&key_combo(mods, sym));
         match reserved_action(bound, vt_switch_target(sym), switching) {
             Some(action) => FilterResult::Intercept(Handled::Act(action)),
             None => FilterResult::Forward,
@@ -253,7 +252,7 @@ impl SpatilState {
 
     fn locked_key_route(&self, mods: &ModifiersState, sym: Keysym) -> Option<FilterResult<Handled>> {
         let vt = vt_switch_target(sym);
-        let bound = self.keybindings.get(&KeyCombo::from_state(mods, sym));
+        let bound = self.keybindings.get(&key_combo(mods, sym));
         let power = sym.raw() == keysyms::KEY_XF86PowerOff && self.power_key_menu(&self.config);
         let key = match (vt, bound) {
             (Some(_), _) => LockedKey::VtSwitch,
@@ -374,9 +373,20 @@ impl SpatilState {
     }
 }
 
+fn key_combo(mods: &ModifiersState, sym: Keysym) -> KeyCombo {
+    KeyCombo { ctrl: mods.ctrl, alt: mods.alt, shift: mods.shift, logo: mods.logo, sym: sym.raw() }.normalized()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn shift_tab_matches_a_shift_tab_binding() {
+        let combo = KeyCombo::parse("Alt+Shift+Tab").unwrap();
+        let mods = ModifiersState { alt: true, shift: true, ..Default::default() };
+        assert_eq!(key_combo(&mods, Keysym::from(keysyms::KEY_ISO_Left_Tab)), combo);
+    }
 
     #[test]
     fn only_the_ways_out_survive_a_client_taking_the_keys() {

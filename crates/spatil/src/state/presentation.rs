@@ -356,7 +356,7 @@ impl SpatilState {
             .map(|p| p.state == WindowState::Ambient)
             .unwrap_or(true)
             && !self.world.satisfies::<&Maximized>(entity).unwrap_or(false);
-        if ambient && self.config.scene_graph.scene_mode() == crate::scene::mode::SceneMode::Aether {
+        if ambient && self.config.scene_graph.scene_mode() == spatil_config::SceneMode::Aether {
             let _ = self.world.insert_one(entity, Billboard);
         }
     }

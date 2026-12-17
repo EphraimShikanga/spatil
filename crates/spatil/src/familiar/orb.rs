@@ -2,10 +2,10 @@ use std::time::{Instant, SystemTime, UNIX_EPOCH};
 
 use smithay::desktop::layer_map_for_output;
 use smithay::utils::{Logical, Point, Rectangle};
+use spatil_config::{Corner, SessionState};
 
-use crate::config::SessionState;
 use crate::cursor::FlightCursor;
-use crate::renderer::orb::{Corner, FACE, OrbFrame, SECOND_HAND};
+use crate::renderer::orb::{FACE, OrbFrame, SECOND_HAND};
 use crate::hud::motion::{Eased, spring_step};
 use crate::state::SpatilState;
 

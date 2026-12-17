@@ -1,8 +1,8 @@
 //! The lid and tablet-mode switches.
 
 use spatil_ipc::SpatilEvent;
+use spatil_config::{Action, Session};
 
-use crate::config::{Action, Session};
 use crate::state::SpatilState;
 
 impl SpatilState {
@@ -67,7 +67,7 @@ fn lid_action_allowed(action: &Action, locked: bool) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::config::keybindings::Adjust;
+    use spatil_config::keybindings::Adjust;
 
     #[test]
     fn locked_lid_actions_leave_the_world_alone() {

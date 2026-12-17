@@ -3,7 +3,7 @@ use std::path::Path;
 use std::process::Command;
 use std::sync::Mutex;
 
-use crate::config::Shell;
+use spatil_config::Shell;
 
 use crate::familiar::module::ModuleId;
 

@@ -17,8 +17,8 @@ use std::time::Instant;
 use std::time::Duration;
 
 use cgmath::Vector3;
+use spatil_config::{Action, KeyCombo, SceneMode, SessionState, SpatilConfig};
 
-use crate::config::{Action, KeyCombo, SessionState, SpatilConfig};
 use crate::input::drag::{Drag, Navigate};
 use crate::renderer::WgpuState;
 use crate::familiar::agent::AgentRuntime;
@@ -36,7 +36,7 @@ use crate::familiar::tray::{Tray, init_tray};
 use crate::scene::WORLD_SCALE;
 use crate::scene::animation::{self, AnimSnapshot, Easing, OnComplete, Physics, Tween};
 use crate::scene::components::{Billboard, Placement, Popup, Spotlight, Tethered, Transform, WaylandSurface, WindowState};
-use crate::scene::mode::{SceneMode, default_transform};
+use crate::scene::mode::default_transform;
 use crate::scene::systems::update_map_visibility;
 use smithay::backend::allocator::{Format, Fourcc};
 use smithay::input::{Seat, SeatState};
@@ -938,7 +938,6 @@ impl SpatilState {
         let _ = self.world.insert_one(entity, placement);
     }
 }
-
 
 #[cfg(test)]
 mod centred_tests {

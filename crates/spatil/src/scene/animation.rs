@@ -1,9 +1,9 @@
 use cgmath::{InnerSpace, Quaternion, Vector3};
 use hecs::{Entity, Without, World};
 use smithay::reexports::wayland_server::backend::ObjectId;
+use spatil_config::SceneMode;
 
 use crate::scene::components::{Spring, Transform, Velocity, WaylandSurface};
-use crate::scene::mode::SceneMode;
 
 /// Below these a throw has visually stopped.
 const REST_SPEED: f32 = 1e-3;

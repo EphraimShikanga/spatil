@@ -1,21 +1,24 @@
-pub mod bootstrap;
+//! Spatil's configuration: the schema, loading and editing it, and keybinding parsing.
+
+mod bootstrap;
+mod corner;
+pub mod edit;
 pub mod keybindings;
 mod loader;
-pub mod state;
-pub mod watcher;
+mod scene_mode;
+mod state;
 
-pub use bootstrap::bootstrap_config_dir;
-pub use state::SessionState;
+pub use bootstrap::{EXAMPLE_CONFIG, bootstrap_config_dir};
+pub use corner::Corner;
 pub use keybindings::{Action, Direction, KeyCombo, MediaCommand, Modifier};
-pub use watcher::spawn_config_watcher;
+pub use scene_mode::SceneMode;
+pub use state::SessionState;
 
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 
 use serde::Deserialize;
 use toml::Value;
-
-use crate::scene::mode::SceneMode;
 
 #[derive(Debug, Clone, Deserialize)]
 #[serde(default)]
@@ -516,17 +519,6 @@ impl Default for Keyboard {
 }
 
 impl Keyboard {
-    /// Empty fields fall back to xkbcommon's defaults (the `XKB_DEFAULT_*` variables).
-    pub fn xkb_config(&self) -> smithay::input::keyboard::XkbConfig<'_> {
-        smithay::input::keyboard::XkbConfig {
-            rules: self.xkb_rules.trim(),
-            model: self.xkb_model.trim(),
-            layout: self.xkb_layout.trim(),
-            variant: self.xkb_variant.trim(),
-            options: Some(self.xkb_options.trim()).filter(|o| !o.is_empty()).map(str::to_string),
-        }
-    }
-
     /// Whether going from `self` to `next` needs a new keymap.
     pub fn keymap_changed(&self, next: &Keyboard) -> bool {
         self.xkb_rules != next.xkb_rules
@@ -805,14 +797,12 @@ mod tests {
         let kb = &cfg.keyboard;
         assert_eq!(kb.xkb_layout, "us,fr");
         assert!(kb.numlock);
-        let xkb = kb.xkb_config();
-        assert_eq!((xkb.rules, xkb.model, xkb.layout, xkb.variant), ("evdev", "pc105", "us,fr", ",azerty"));
-        assert_eq!(xkb.options.as_deref(), Some("ctrl:nocaps,grp:alt_shift_toggle"));
+        assert_eq!((kb.xkb_rules.as_str(), kb.xkb_variant.as_str()), ("evdev", ",azerty"));
+        assert_eq!(kb.xkb_options, "ctrl:nocaps,grp:alt_shift_toggle");
 
         let defaults = Keyboard::default();
         assert!(!defaults.numlock);
         assert_eq!((defaults.xkb_rules.as_str(), defaults.xkb_variant.as_str()), ("", ""));
-        assert_eq!(defaults.xkb_config().options, None);
     }
 
     #[test]
@@ -856,8 +846,7 @@ mod tests {
     /// a key that drifts from its default silently lies to every new user.
     #[test]
     fn the_shipped_example_config_matches_the_built_in_defaults() {
-        let example: SpatilConfig =
-            toml::from_str(include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/../../assets/spatil.toml"))).expect("assets/spatil.toml");
+        let example: SpatilConfig = toml::from_str(EXAMPLE_CONFIG).expect("assets/spatil.toml");
         let defaults = SpatilConfig::default();
 
         assert_eq!(example.input.world_modifier, defaults.input.world_modifier);
@@ -881,9 +870,6 @@ mod tests {
         assert_eq!(example.session.on_lid_close, defaults.session.on_lid_close);
         assert_eq!(example.session.on_lid_open, defaults.session.on_lid_open);
         assert_eq!(example.night_light, defaults.night_light);
-        let (example_devices, errors) = crate::input::devices::DeviceSettings::from_config(&example.input);
-        assert!(errors.is_empty(), "{errors:?}");
-        assert_eq!(example_devices, crate::input::devices::DeviceSettings::from_config(&defaults.input).0);
         assert_eq!(example.input.gestures, defaults.input.gestures);
 
         // A subset, not equality: the example may demo extra bindings. What must not
@@ -918,8 +904,7 @@ mod tests {
 
     #[test]
     fn every_documented_action_and_modifier_actually_parses() {
-        let example: SpatilConfig =
-            toml::from_str(include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/../../assets/spatil.toml"))).expect("assets/spatil.toml");
+        let example: SpatilConfig = toml::from_str(EXAMPLE_CONFIG).expect("assets/spatil.toml");
         let compiled = example.compile_keybindings();
         assert_eq!(
             compiled.len(),

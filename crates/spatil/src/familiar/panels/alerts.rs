@@ -1,6 +1,7 @@
 //! The Alerts destination, laid out from `Alerts.spec.json`.
 
-use crate::renderer::orb::Corner;
+use spatil_config::Corner;
+
 use crate::hud::canvas::{Align, Canvas};
 use crate::familiar::card::{Panel, Target};
 use crate::familiar::sample::{Alert, Source};

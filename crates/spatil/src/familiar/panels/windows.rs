@@ -1,6 +1,7 @@
 //! The Windows destination, laid out from `Windows.spec.json`.
 
-use crate::renderer::orb::Corner;
+use spatil_config::Corner;
+
 use crate::hud::render::panel::PanelInstance;
 use crate::hud::canvas::{Align, Canvas, Run};
 use crate::familiar::card::Target;

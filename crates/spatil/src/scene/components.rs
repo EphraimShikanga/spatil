@@ -5,10 +5,10 @@ use hecs::Entity;
 use smithay::reexports::wayland_server::Resource;
 use smithay::reexports::wayland_server::backend::ObjectId;
 use smithay::reexports::wayland_server::protocol::wl_surface::WlSurface;
+use spatil_config::SceneMode;
 
 use crate::scene::animation::AnimSnapshot;
 use crate::scene::camera_controller::CameraPose;
-use crate::scene::mode::SceneMode;
 
 pub struct Transform {
     pub translation: Vector3<f32>,

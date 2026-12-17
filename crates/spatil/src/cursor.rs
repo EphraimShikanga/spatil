@@ -29,7 +29,7 @@ pub struct CursorSettings {
 }
 
 impl CursorSettings {
-    pub fn resolve(config: &crate::config::Cursor, env_theme: Option<&str>, env_size: Option<&str>) -> Self {
+    pub fn resolve(config: &spatil_config::Cursor, env_theme: Option<&str>, env_size: Option<&str>) -> Self {
         let theme = Some(config.theme.trim())
             .filter(|t| !t.is_empty())
             .or(env_theme.map(str::trim).filter(|t| !t.is_empty()))
@@ -43,7 +43,7 @@ impl CursorSettings {
     }
 
     /// From the config and the environment Spatil started in.
-    pub fn from_config(config: &crate::config::Cursor) -> Self {
+    pub fn from_config(config: &spatil_config::Cursor) -> Self {
         let (theme, size) = startup_env();
         Self::resolve(config, theme.as_deref(), size.as_deref())
     }
@@ -347,7 +347,7 @@ impl CursorRuntime {
 }
 
 impl SpatilState {
-    pub fn reload_cursor_theme(&mut self, config: &crate::config::Cursor) {
+    pub fn reload_cursor_theme(&mut self, config: &spatil_config::Cursor) {
         let settings = CursorSettings::from_config(config);
         if settings == self.cursor.theme.settings {
             return;
@@ -546,7 +546,7 @@ impl SpatilState {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::config::Cursor;
+    use spatil_config::Cursor;
 
     fn image(size: u32, delay: u32, tag: u8) -> Image {
         Image {

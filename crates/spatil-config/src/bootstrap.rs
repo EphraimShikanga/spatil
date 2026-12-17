@@ -1,9 +1,9 @@
 use std::os::unix::fs::PermissionsExt;
 use std::path::Path;
 
-use super::SpatilConfig;
+use crate::SpatilConfig;
 
-const EXAMPLE_CONFIG: &str = include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/../../assets/spatil.toml"));
+pub const EXAMPLE_CONFIG: &str = include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/../../assets/spatil.toml"));
 const EXAMPLE_HOOKS: &[(&str, &str)] = &[
     ("auto_place.py", include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/../../assets/hooks/auto_place.py"))),
     ("place_next.py", include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/../../assets/hooks/place_next.py"))),

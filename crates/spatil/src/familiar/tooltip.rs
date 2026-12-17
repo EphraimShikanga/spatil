@@ -242,7 +242,7 @@ impl SpatilState {
         }
         let rect = self.tooltip.rect;
         let panel = PanelInstance::new(rect, RADIUS, self.tooltip.alpha, PanelKind::Surface);
-        let mut color = crate::config::parse_hex_color("#F2F4F8");
+        let mut color = spatil_config::parse_hex_color("#F2F4F8");
         color[3] = self.tooltip.alpha;
         let run = TextRun {
             text: self.tooltip.text.clone(),

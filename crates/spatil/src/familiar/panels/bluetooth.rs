@@ -4,8 +4,8 @@ use std::collections::HashSet;
 use std::time::Duration;
 
 use smithay::reexports::calloop::timer::{TimeoutAction, Timer};
+use spatil_config::Corner;
 
-use crate::renderer::orb::Corner;
 use crate::services::bluez::{BtRequest, Group};
 use crate::hud::canvas::Canvas;
 use crate::familiar::card::{Panel, Target};

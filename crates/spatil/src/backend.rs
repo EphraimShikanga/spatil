@@ -8,8 +8,9 @@ use smithay::reexports::calloop::generic::Generic;
 use smithay::reexports::calloop::{Interest, Mode, PostAction};
 use smithay::reexports::wayland_server::{Display, DisplayHandle};
 use smithay::wayland::socket::ListeningSocketSource;
+use spatil_config::SpatilConfig;
 
-use crate::config::{self, SpatilConfig};
+use crate::config_watcher::spawn_config_watcher;
 use crate::ipc;
 use crate::state::SpatilState;
 use crate::state::client::ClientState;
@@ -88,7 +89,7 @@ pub fn harness(config: &SpatilConfig) -> Harness {
             }
         })
         .expect("failed to insert the config-reload event source");
-    let config_watcher = config::spawn_config_watcher(config_tx);
+    let config_watcher = spawn_config_watcher(config_tx);
 
     if let Err(err) = ipc::init_ipc(&calloop.handle(), config) {
         tracing::warn!("failed to start IPC control socket: {err}; scripting disabled");

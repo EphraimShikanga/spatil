@@ -88,7 +88,7 @@ impl SpatilState {
                     tracing::warn!("touch needs text: down|motion|up|cancel and args [slot, x, y]; got {cmd:?}");
                 }
             }
-            "action" => match crate::config::keybindings::Action::parse(cmd.text.as_deref().unwrap_or("")) {
+            "action" => match spatil_config::keybindings::Action::parse(cmd.text.as_deref().unwrap_or("")) {
                 Some(action) => self.run_action(action),
                 None => tracing::warn!("action needs text naming a keybinding action; got {cmd:?}"),
             },

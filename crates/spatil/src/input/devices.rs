@@ -109,7 +109,7 @@ pub struct DeviceSettings {
 
 impl DeviceSettings {
     /// The parsed settings and one message per rejected entry.
-    pub fn from_config(input: &crate::config::Input) -> (Self, Vec<String>) {
+    pub fn from_config(input: &spatil_config::Input) -> (Self, Vec<String>) {
         let (touchpad, mut errors) = touchpad_settings(&input.touchpad);
         let (mouse, mouse_errors) = mouse_settings(&input.mouse);
         errors.extend(mouse_errors);
@@ -431,7 +431,7 @@ impl SpatilState {
 
     /// Parses the device sections of `config`, reports bad entries, and re-applies them to
     /// every kept device if they changed.
-    pub fn load_device_settings(&mut self, input: &crate::config::Input, initial: bool) {
+    pub fn load_device_settings(&mut self, input: &spatil_config::Input, initial: bool) {
         if !initial && input.touchpad == self.config.input.touchpad && input.mouse == self.config.input.mouse {
             return;
         }
@@ -477,6 +477,14 @@ impl SpatilState {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_shipped_example_config_matches_the_default_devices() {
+        let example: spatil_config::SpatilConfig = toml::from_str(spatil_config::EXAMPLE_CONFIG).unwrap();
+        let (devices, errors) = DeviceSettings::from_config(&example.input);
+        assert!(errors.is_empty(), "{errors:?}");
+        assert_eq!(devices, DeviceSettings::from_config(&Default::default()).0);
+    }
 
     fn table(text: &str) -> Table {
         toml::from_str(text).unwrap()
@@ -598,7 +606,7 @@ mod tests {
 
     #[test]
     fn config_sections_reach_the_settings() {
-        let cfg: crate::config::SpatilConfig = toml::from_str(
+        let cfg: spatil_config::SpatilConfig = toml::from_str(
             "[input]\nworld_modifier = \"Alt\"\n[input.touchpad]\nnatural_scroll = false\n[input.mouse]\nleft_handed = true\n",
         )
         .unwrap();

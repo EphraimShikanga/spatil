@@ -1,7 +1,7 @@
 use smithay::reexports::wayland_server::backend::ObjectId;
+use spatil_config::parse_hex_color;
 
 use super::{FrameDraw, WgpuState};
-use crate::config::parse_hex_color;
 use crate::hud::render::gpu::begin_pass;
 use crate::hud::render::quad::{QuadUniform, hud_mvp};
 

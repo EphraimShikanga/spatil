@@ -1,20 +1,30 @@
 //! The xkb keymap from `[keyboard]`, Num Lock, and the active layout shown through Level.
 
-use smithay::input::keyboard::{xkb, KeyboardHandle, KeyboardTarget, Keycode};
+use smithay::input::keyboard::{xkb, KeyboardHandle, KeyboardTarget, Keycode, XkbConfig};
 use smithay::input::Seat;
 use smithay::utils::SERIAL_COUNTER;
+use spatil_config::{Keyboard, keybindings::LayoutStep};
 
-use crate::config::keybindings::LayoutStep;
-use crate::config::Keyboard;
 use crate::familiar::level::LevelKind;
 use crate::state::SpatilState;
 
 const CAPS_LOCK_KEYCODE: u32 = 66;
 
+/// Empty fields fall back to xkbcommon's defaults (the `XKB_DEFAULT_*` variables).
+fn xkb_config(keyboard: &Keyboard) -> XkbConfig<'_> {
+    XkbConfig {
+        rules: keyboard.xkb_rules.trim(),
+        model: keyboard.xkb_model.trim(),
+        layout: keyboard.xkb_layout.trim(),
+        variant: keyboard.xkb_variant.trim(),
+        options: Some(keyboard.xkb_options.trim()).filter(|o| !o.is_empty()).map(str::to_string),
+    }
+}
+
 /// A keymap xkb cannot build is reported and replaced by xkb's defaults, so a typo in the
 /// config never stops Spatil from starting.
 pub fn add_keyboard(seat: &mut Seat<SpatilState>, config: &Keyboard) -> KeyboardHandle<SpatilState> {
-    match seat.add_keyboard(config.xkb_config(), config.repeat_delay, config.repeat_rate) {
+    match seat.add_keyboard(xkb_config(config), config.repeat_delay, config.repeat_rate) {
         Ok(keyboard) => keyboard,
         Err(err) => {
             tracing::warn!(
@@ -48,7 +58,7 @@ impl SpatilState {
         if !old.keymap_changed(new) {
             return;
         }
-        if let Err(err) = keyboard.set_xkb_config(self, new.xkb_config()) {
+        if let Err(err) = keyboard.set_xkb_config(self, xkb_config(new)) {
             tracing::warn!(
                 "[keyboard] xkb_layout = {:?}, xkb_variant = {:?}, xkb_options = {:?}: xkb could not build this keymap ({err:?}); keeping the old one",
                 new.xkb_layout,
@@ -144,5 +154,25 @@ impl SpatilState {
             "caps_lock": mods.caps_lock,
             "caps_key": caps_key,
         })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn empty_xkb_fields_are_left_to_xkbcommon() {
+        let keyboard = Keyboard {
+            xkb_rules: "evdev".into(),
+            xkb_layout: "us,fr".into(),
+            xkb_variant: ",azerty".into(),
+            xkb_options: "ctrl:nocaps,grp:alt_shift_toggle".into(),
+            ..Default::default()
+        };
+        let xkb = xkb_config(&keyboard);
+        assert_eq!((xkb.rules, xkb.model, xkb.layout, xkb.variant), ("evdev", "pc105", "us,fr", ",azerty"));
+        assert_eq!(xkb.options.as_deref(), Some("ctrl:nocaps,grp:alt_shift_toggle"));
+        assert_eq!(xkb_config(&Keyboard::default()).options, None);
     }
 }

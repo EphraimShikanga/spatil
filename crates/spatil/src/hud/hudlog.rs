@@ -143,7 +143,7 @@ mod record {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::config::parse_hex_color;
+    use spatil_config::parse_hex_color;
 
     #[test]
     fn design_hexes_survive_the_round_trip_through_linear() {

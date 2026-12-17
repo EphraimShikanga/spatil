@@ -1,7 +1,7 @@
 //! Level: the orb's on-screen display for volume, brightness, the microphone and the layout.
 
-use crate::config::parse_hex_color;
-use crate::renderer::orb::Corner;
+use spatil_config::{Corner, parse_hex_color};
+
 use crate::familiar::agent::{AgentPhase, MARKS};
 use crate::hud::canvas::Canvas;
 use crate::hud::motion::{EASE, Tween};

@@ -116,7 +116,7 @@ impl SpatilState {
     }
 
     /// A reload applies `enabled` only when it changed, so the quick toggle survives other edits.
-    pub fn apply_night_light_config(&mut self, old: &crate::config::NightLightConfig, new: &crate::config::NightLightConfig) {
+    pub fn apply_night_light_config(&mut self, old: &spatil_config::NightLightConfig, new: &spatil_config::NightLightConfig) {
         if old.enabled != new.enabled {
             self.set_night_light(new.enabled);
         }

@@ -1,4 +1,4 @@
-use super::SpatilConfig;
+use spatil_config::SpatilConfig;
 
 /// Watches the config directory (recursively, so included `.toml` files are
 /// covered) and pushes a freshly parsed [`SpatilConfig`] through `tx` on any

@@ -1,6 +1,5 @@
 //! What the control centre reads from and asks of the system: live data and actions.
 
-use crate::scene::mode::SceneMode;
 use crate::services::bluez::{BtRequest, Group};
 use crate::familiar::card::{Panel, Slider};
 use crate::familiar::control::{ControlData, TrayEntry};
@@ -11,6 +10,7 @@ use crate::services::pipewire::{Mute, Request as SoundRequest, Target as SoundTa
 use crate::state::SpatilState;
 
 pub use crate::services::backlight::Backlight;
+use spatil_config::SceneMode;
 
 /// False in `--hud-snapshot` runs (and so under `--fixture design`): no service worker starts,
 /// so nothing scans, owns a bus name, or reaches logind.

@@ -1,13 +1,12 @@
 //! Spatil Settings: the sections the design draws (World, Familiar, Familiar agent), on the HUD toolkit.
 
 pub mod app;
-pub mod config_edit;
 #[cfg(feature = "design-fixture")]
 pub mod snapshot;
 
 use smithay::utils::{Logical, Point};
+use spatil_config::{ACCENTS, IDLE_CHOICES, SpatilConfig, edit};
 
-use crate::config::{ACCENTS, IDLE_CHOICES, SpatilConfig};
 use crate::hud::render::panel::PanelInstance;
 use crate::hud::canvas::{Align, Canvas};
 use crate::hud::css3d::{self, M4};
@@ -169,12 +168,12 @@ impl Settings {
         }
     }
 
-    fn write(&self, path: &[&str], value: toml_edit::Value) {
+    fn write(&self, path: &[&str], value: edit::Value) {
         let Some(file) = &self.config_path else {
             tracing::info!("settings: {} (snapshot, not written)", path.join("."));
             return;
         };
-        if let Err(err) = config_edit::set_in_file(file, path, value) {
+        if let Err(err) = edit::set_in_file(file, path, value) {
             tracing::warn!("settings: could not write {}: {err}", path.join("."));
         }
     }
