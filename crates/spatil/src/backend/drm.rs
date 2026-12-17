@@ -20,12 +20,12 @@ use smithay::reexports::rustix::fs::OFlags;
 use smithay::output::{Mode as OutputMode, Subpixel};
 use smithay::utils::{DeviceFd, Rectangle, Size, Transform};
 use spatil_config::SpatilConfig;
+use spatil_hud::render::gpu;
 
 use crate::backend;
 use crate::cursor::CursorImage;
 use crate::output::{EdidIdentity, ModeCandidate, OutputInfo, parse_mode_spec, select_mode};
 use crate::frame_stats::FrameSample;
-use crate::hud::render::gpu;
 use crate::renderer::{self, WgpuState};
 use crate::state::SpatilState;
 

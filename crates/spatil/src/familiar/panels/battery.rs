@@ -2,12 +2,12 @@
 
 use spatil_config::Corner;
 use spatil_services::power_profiles::{self, PowerRequest, Profile, Profiles};
+use spatil_hud::canvas::{Align, Canvas};
+use spatil_hud::widgets::{self, hex};
 
-use crate::hud::canvas::{Align, Canvas};
 use crate::familiar::card::{Panel, Target};
 use crate::familiar::sample::{PowerMode, Source};
 use crate::familiar::panels::{self, HeadEnd};
-use crate::hud::widgets::{self, hex};
 use crate::state::SpatilState;
 
 const GAP: f32 = 14.0;
@@ -56,7 +56,7 @@ impl SpatilState {
     fn mode_line_lines(&self) -> usize {
         let Some(line) = self.mode_line() else { return 0 };
         let font = self.config.shell.font.clone();
-        crate::hud::canvas::layout_flow(&[crate::hud::canvas::Run::text(line, 400, [1.0; 4])], &font, 11.5, 344.0)
+        spatil_hud::canvas::layout_flow(&[spatil_hud::canvas::Run::text(line, 400, [1.0; 4])], &font, 11.5, 344.0)
             .last()
             .map_or(1, |f| f.line + 1)
     }
@@ -64,7 +64,7 @@ impl SpatilState {
     fn calm_lines(&self) -> usize {
         let font = self.config.shell.font.clone();
         let text = "Pause parallax and particles, and render the world at 30 Hz while nothing moves.";
-        crate::hud::canvas::layout_flow(&[crate::hud::canvas::Run::text(text, 400, [1.0; 4])], &font, 11.5, 276.0)
+        spatil_hud::canvas::layout_flow(&[spatil_hud::canvas::Run::text(text, 400, [1.0; 4])], &font, 11.5, 276.0)
             .last()
             .map_or(1, |f| f.line + 1)
     }
@@ -97,7 +97,7 @@ impl SpatilState {
                     widgets::big_ring(c, "ring", ring, percent as f32 / 100.0, "#171B22");
                     let label = format!("{percent}%");
                     let w = c.measure(&label, 18.0, 300, 0.0);
-                    let (bh, _) = crate::hud::text::css_box(&c.font, 18.0, 300);
+                    let (bh, _) = spatil_hud::text::css_box(&c.font, 18.0, 300);
                     c.text("ring.percent", &label, ring[0] + (76.0 - w) * 0.5, ring[1] + (76.0 - bh) * 0.5, 18.0, 300, 0.0, hex("#F2F4F8"));
                     let (left, detail) = self.battery_lines();
                     c.text("time.left", &left, x0 + 112.0, top + 18.5, 15.0, 500, 0.0, hex("#F2F4F8"));

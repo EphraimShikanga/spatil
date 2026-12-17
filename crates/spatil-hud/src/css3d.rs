@@ -111,7 +111,7 @@ pub fn perspective(d: f64, origin: [f64; 2]) -> M4 {
 
 /// Axis-aligned bounds of corners, as `getBoundingClientRect` reports a transformed box.
 pub fn bounds(c: &[[f32; 2]; 4]) -> [f32; 4] {
-    crate::hud::canvas::bounds(c)
+    crate::canvas::bounds(c)
 }
 
 #[cfg(test)]

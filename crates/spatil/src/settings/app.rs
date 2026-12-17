@@ -9,11 +9,11 @@ use winit::event::{ElementState, MouseButton, MouseScrollDelta, WindowEvent};
 use winit::event_loop::{ActiveEventLoop, EventLoop};
 use winit::window::{Window, WindowId};
 use spatil_config::SpatilConfig;
+use spatil_hud::canvas::Canvas;
+use spatil_hud::hudlog::HudLog;
+use spatil_hud::render::{HudRenderer, gpu};
 
 use crate::settings::{HEIGHT, Settings, Values, WIDTH};
-use crate::hud::canvas::Canvas;
-use crate::hud::hudlog::HudLog;
-use crate::hud::render::{HudRenderer, gpu};
 
 /// One frame of the client into `hud`'s lists: the window, then any open menu above it.
 pub fn frame(settings: &mut Settings, hud: &mut HudRenderer, log: &mut HudLog) {
@@ -25,7 +25,7 @@ pub fn frame(settings: &mut Settings, hud: &mut HudRenderer, log: &mut HudLog) {
     hud.segments.clear();
     let mut canvas = Canvas::new(&settings.font, log.enabled());
     settings.draw(&mut canvas);
-    crate::hud::canvas::commit(hud, log, canvas);
+    spatil_hud::canvas::commit(hud, log, canvas);
     let font = settings.font.clone();
     settings.menu.draw(&font, 13.0, &mut hud.overlay_panels, &mut hud.overlay_runs);
 }
@@ -143,8 +143,8 @@ impl App {
 
 pub fn run() {
     let config = SpatilConfig::load();
-    crate::hud::text::warm_fonts(|| {});
-    while !crate::hud::text::fonts_ready() {
+    spatil_hud::text::warm_fonts(|| {});
+    while !spatil_hud::text::fonts_ready() {
         std::thread::sleep(Duration::from_millis(10));
     }
     let settings = Settings::new(Values::from_config(&config), SpatilConfig::config_path(), &config.shell.font);

@@ -2,13 +2,13 @@
 
 use smithay::utils::{Logical, Point};
 use spatil_config::{Corner, parse_hex_color};
+use spatil_hud::canvas::Canvas;
+use spatil_hud::motion::{Eased, spring_step};
+use spatil_hud::widgets::{HitList, InputKey, InputOutcome, TextInput, inside};
 
 use crate::renderer::orb::Band;
-use crate::hud::motion::{Eased, spring_step};
-use crate::hud::canvas::Canvas;
 use crate::familiar::control::ControlData;
 use crate::familiar::module::ModuleId;
-use crate::hud::widgets::{HitList, InputKey, InputOutcome, TextInput, inside};
 use crate::state::SpatilState;
 
 pub const WIDTH: f32 = 380.0;
@@ -194,7 +194,7 @@ pub struct CardRuntime {
     pub bt_drawn: std::collections::HashMap<usize, String>,
     pub night_light: bool,
     pub keep_awake: bool,
-    pub switches: crate::hud::widgets::Switches,
+    pub switches: spatil_hud::widgets::Switches,
     /// The month the Calendar shows, when moved off today's.
     pub calendar: Option<(i32, u32)>,
     pub map_pose: crate::familiar::panels::map::MapPose,
@@ -335,7 +335,7 @@ pub fn date_line() -> String {
 impl SpatilState {
     /// Hands a canvas to this frame's HUD base layer, uploading icons new to this scale.
     pub fn commit_canvas(&mut self, canvas: Canvas) {
-        crate::hud::canvas::commit(&mut self.wgpu_state.hud, &mut self.hud_log, canvas);
+        spatil_hud::canvas::commit(&mut self.wgpu_state.hud, &mut self.hud_log, canvas);
     }
 
     pub fn card_rect(&self) -> Option<[f32; 4]> {
@@ -700,10 +700,10 @@ impl SpatilState {
         let from = [base[0] + from[0], base[1] + from[1], from[2], from[3]];
         let to = band_rect(corner, card);
         let rect = std::array::from_fn(|i| lerp(from[i], to[i], t));
-        let fill = crate::hud::widgets::mix(parse_hex_color("#171B22"), parse_hex_color("#12151A"), t);
-        let highlight = crate::hud::widgets::mix(
+        let fill = spatil_hud::widgets::mix(parse_hex_color("#171B22"), parse_hex_color("#12151A"), t);
+        let highlight = spatil_hud::widgets::mix(
             parse_hex_color("#25292F"),
-            crate::hud::widgets::over("#FFFFFF", 0.04, "#12151A"),
+            spatil_hud::widgets::over("#FFFFFF", 0.04, "#12151A"),
             t,
         );
         Band { rect, alpha: open * t.min(1.0), fill, highlight }
@@ -716,7 +716,7 @@ impl SpatilState {
         };
         let bottom = matches!(corner, Corner::BottomLeft | Corner::BottomRight);
         let gap = if bottom { card[1] + card[3] - 12.0 - 56.0 - 14.0 } else { card[1] + 12.0 + 56.0 };
-        let (h, _) = crate::hud::text::css_box(&c.font, 12.0, 400);
+        let (h, _) = spatil_hud::text::css_box(&c.font, 12.0, 400);
         let saved = c.alpha;
         c.alpha = self.card.note_alpha.value.clamp(0.0, 1.0) * ease((open - 0.88) / 0.12);
         c.text("note", &text, card[0] + 16.0, gap + (14.0 - h) * 0.5, 12.0, 400, 0.0, parse_hex_color("#9AA3AF"));

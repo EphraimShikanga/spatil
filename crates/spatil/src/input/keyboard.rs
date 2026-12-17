@@ -277,7 +277,7 @@ impl SpatilState {
     }
 
     fn hud_input_keysym(&mut self, sym: Keysym) {
-        use crate::hud::widgets::InputKey;
+        use spatil_hud::widgets::InputKey;
         let key = match sym.raw() {
             keysyms::KEY_BackSpace => Some(InputKey::Backspace),
             keysyms::KEY_Delete | keysyms::KEY_KP_Delete => Some(InputKey::Delete),

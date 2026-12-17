@@ -1,6 +1,9 @@
 use std::collections::HashMap;
 
 use cgmath::{InnerSpace, Matrix4, Point3, SquareMatrix, Vector3};
+use spatil_hud::render::gpu::begin_pass;
+use spatil_hud::render::quad::{QuadUniform, hud_mvp, projected_mvp};
+use spatil_hud::render::texture::TexturedQuad;
 
 use super::WgpuState;
 use super::backdrop::BackdropUniform;
@@ -11,9 +14,6 @@ use super::orb::OrbUniform;
 use super::particles::ParticleUniform;
 use super::pipeline::OPENGL_TO_WGPU_MATRIX;
 use super::shadow::LightUniform;
-use crate::hud::render::gpu::begin_pass;
-use crate::hud::render::quad::{QuadUniform, hud_mvp, projected_mvp};
-use crate::hud::render::texture::TexturedQuad;
 use crate::scene::components::{ModalDim, Popup, Presentation, Tethered, Transform, WaylandSurface, WindowState};
 use crate::scene::systems::update_world_matrices;
 

@@ -1,13 +1,13 @@
 //! The Power panel (`Session.dc.html`): Lock, Sleep, and rows that confirm inline.
 
 use spatil_config::Corner;
+use spatil_hud::canvas::{Align, Canvas};
+use spatil_hud::widgets::{self, Style, hex};
 
-use crate::hud::canvas::{Align, Canvas};
 use crate::familiar::card::{Panel, Target};
 use crate::familiar::sample::{SessionAction, Source};
 use crate::familiar::panels::{self, HeadEnd};
 use crate::familiar::session::{SessionCommand, gated};
-use crate::hud::widgets::{self, Style, hex};
 use crate::state::SpatilState;
 
 const GAP: f32 = 12.0;
@@ -63,7 +63,7 @@ impl SpatilState {
     fn session_body_lines(&self) -> usize {
         let Some(body) = self.session_body() else { return 0 };
         let font = self.config.shell.font.clone();
-        crate::hud::canvas::layout_flow(&[crate::hud::canvas::Run::text(&body, 400, [1.0; 4])], &font, 11.5, 282.0)
+        spatil_hud::canvas::layout_flow(&[spatil_hud::canvas::Run::text(&body, 400, [1.0; 4])], &font, 11.5, 282.0)
             .last()
             .map_or(1, |f| f.line + 1)
     }

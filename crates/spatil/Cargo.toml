@@ -12,10 +12,11 @@ default-run = "spatil"
 [features]
 default = ["design-fixture"]
 # `--hud-snapshot`, `--fixture design` and `spatil-settings --snapshot`, for the fidelity tests.
-design-fixture = []
+design-fixture = ["spatil-hud/design-fixture"]
 
 [dependencies]
 spatil-config.workspace = true
+spatil-hud.workspace = true
 spatil-ipc.workspace = true
 spatil-services.workspace = true
 smithay.workspace = true
@@ -36,11 +37,9 @@ serde_json.workspace = true
 toml.workspace = true
 notify.workspace = true
 zbus.workspace = true
-png.workspace = true
-resvg.workspace = true
-cosmic-text.workspace = true
 libdisplay-info.workspace = true
 xcursor.workspace = true
 
 [dev-dependencies]
 naga.workspace = true
+resvg.workspace = true

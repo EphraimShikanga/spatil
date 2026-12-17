@@ -7,12 +7,12 @@ use smithay::reexports::calloop::LoopHandle;
 use smithay::reexports::calloop::channel::{Event, channel};
 use spatil_config::Corner;
 use spatil_services::calendar_model::{self, CalendarLive, Date};
+use spatil_hud::canvas::Canvas;
+use spatil_hud::widgets::{self, Style, hex};
 
-use crate::hud::canvas::Canvas;
 use crate::familiar::card::{Panel, Target};
 use crate::familiar::sample::{CalendarEvent, Source};
 use crate::familiar::panels::{self, HeadEnd};
-use crate::hud::widgets::{self, Style, hex};
 use crate::state::SpatilState;
 
 const GAP: f32 = 10.0;
@@ -207,7 +207,7 @@ impl SpatilState {
                 let ct = cell[1] + (CELL_H - content) * 0.5;
                 let w = c.measure(&label, 12.5, 400, 0.0);
                 let color = hex(if day.in_month { "#F2F4F8" } else { "#5F6672" });
-                let off = crate::hud::text::line_box_offset(&c.font, 12.5, 400, 20.0);
+                let off = spatil_hud::text::line_box_offset(&c.font, 12.5, 400, 20.0);
                 c.text(&id, &label, cx - w * 0.5, ct + off, 12.5, 400, 0.0, color);
                 if dot {
                     c.plate(&format!("{id}.dot"), [cx - 2.0, ct + 21.0, 4.0, 4.0], 2.0, hex("#9AA3AF"));
@@ -222,7 +222,7 @@ impl SpatilState {
             c.plate(&format!("{id}.plate"), [x0 + 16.0, top, 348.0, h], 12.0, hex("#1D2128"));
         }
         let lh = 14.95;
-        let off = crate::hud::text::line_box_offset(&c.font, 11.5, 400, lh);
+        let off = spatil_hud::text::line_box_offset(&c.font, 11.5, 400, lh);
         match (&ev.day_label, &ev.end) {
             (Some(day), _) => {
                 let t = top + (h - lh) * 0.5;
@@ -242,11 +242,11 @@ impl SpatilState {
         let join_w = c.measure("Join", 12.0, 500, 0.0) + 24.0;
         // Text stops 12px short of Join, or at the row's right padding.
         let text_w = if ev.join { 352.0 - join_w - 12.0 - 82.0 } else { 352.0 - 82.0 };
-        let title = crate::hud::text::fit(&ev.title, &c.font, 13.0, weight, text_w).0;
+        let title = spatil_hud::text::fit(&ev.title, &c.font, 13.0, weight, text_w).0;
         match &ev.detail {
             Some(detail) => {
                 let t = top + (h - 33.0) * 0.5;
-                let detail = crate::hud::text::fit(detail, &c.font, 11.5, 400, text_w).0;
+                let detail = spatil_hud::text::fit(detail, &c.font, 11.5, 400, text_w).0;
                 c.text(&format!("{id}.title"), &title, x0 + 82.0, t, 13.0, weight, 0.0, hex("#F2F4F8"));
                 c.text(&format!("{id}.detail"), &detail, x0 + 82.0, t + 18.0, 11.5, 400, 0.0, hex("#9AA3AF"));
             }

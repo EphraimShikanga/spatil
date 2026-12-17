@@ -7,10 +7,10 @@ use smithay::reexports::calloop::channel::{Event, channel as calloop_channel};
 use smithay::utils::{Logical, Point};
 use spatil_services::tray::menu::{DbusMenuNode, DbusToggle};
 use spatil_services::tray::{TrayEvent, TrayItem, TrayRequest, TrayRole, TrayStatus};
+use spatil_hud::menu::{MenuNode, Toggle};
 
 use crate::input::drag::{BTN_MIDDLE, BTN_RIGHT};
 use crate::familiar::module::{self, ModuleAction, ModuleId, ModuleState};
-use crate::hud::menu::{MenuNode, Toggle};
 use crate::state::SpatilState;
 
 #[derive(Default)]

@@ -1,11 +1,11 @@
 //! One frame of HUD drawing in logical pixels: plates, text boxes, icons, and their layout record.
 
-use crate::hud::render::quad::TrayQuad;
-use crate::hud::render::panel::PanelInstance;
-use crate::hud::render::{HudRenderer, HudSegment};
-use crate::hud::render::text::TextRun;
-use crate::hud::hudlog::HudLog;
-use crate::hud::widgets::with_alpha;
+use crate::render::quad::TrayQuad;
+use crate::render::panel::PanelInstance;
+use crate::render::{HudRenderer, HudSegment};
+use crate::render::text::TextRun;
+use crate::hudlog::HudLog;
+use crate::widgets::with_alpha;
 
 /// One design icon placed this frame.
 #[derive(Debug, Clone, PartialEq)]
@@ -96,7 +96,7 @@ pub fn layout_flow(runs: &[Run], font: &str, size: f32, width: f32) -> Vec<Fragm
     let mut pieces: Vec<Piece> = Vec::new();
     for (i, run) in runs.iter().enumerate() {
         if let Some(tag) = run.tag {
-            let w = crate::hud::text::measure(&run.text, font, size, run.weight) + tag.pad * 2.0;
+            let w = crate::text::measure(&run.text, font, size, run.weight) + tag.pad * 2.0;
             pieces.push(Piece { run: i, text: run.text.clone(), full: w, trimmed: w, spaces_only: false });
             continue;
         }
@@ -110,8 +110,8 @@ pub fn layout_flow(runs: &[Run], font: &str, size: f32, width: f32) -> Vec<Fragm
             let trimmed_text = t.trim_end_matches(' ');
             pieces.push(Piece {
                 run: i,
-                full: crate::hud::text::measure(&t, font, size, run.weight),
-                trimmed: crate::hud::text::measure(trimmed_text, font, size, run.weight),
+                full: crate::text::measure(&t, font, size, run.weight),
+                trimmed: crate::text::measure(trimmed_text, font, size, run.weight),
                 spaces_only: trimmed_text.is_empty(),
                 text: t,
             });
@@ -152,11 +152,11 @@ pub fn layout_flow(runs: &[Run], font: &str, size: f32, width: f32) -> Vec<Fragm
         let at_end = i + 1 == n || out[i + 1].line != out[i].line;
         let run = &runs[out[i].run];
         out[i].width = if let Some(tag) = run.tag {
-            crate::hud::text::measure(&run.text, font, size, run.weight) + tag.pad * 2.0
+            crate::text::measure(&run.text, font, size, run.weight) + tag.pad * 2.0
         } else if at_end {
-            crate::hud::text::measure(out[i].text.trim_end_matches(' '), font, size, run.weight)
+            crate::text::measure(out[i].text.trim_end_matches(' '), font, size, run.weight)
         } else {
-            crate::hud::text::measure(&out[i].text, font, size, run.weight)
+            crate::text::measure(&out[i].text, font, size, run.weight)
         };
     }
     out
@@ -248,7 +248,7 @@ impl Canvas {
     pub fn ink(&self, color: [f32; 4]) -> [f32; 4] {
         let c = match self.group {
             Some((opacity, backdrop)) => {
-                let mut m = crate::hud::widgets::mix(backdrop, color, opacity * color[3]);
+                let mut m = crate::widgets::mix(backdrop, color, opacity * color[3]);
                 m[3] = 1.0;
                 m
             }
@@ -294,9 +294,9 @@ impl Canvas {
         if text.is_empty() {
             return 0.0;
         }
-        let (h, base) = crate::hud::text::css_box(&self.font, size, weight);
-        let (ascent, _) = crate::hud::text::metrics(&self.font, size, weight);
-        let w = crate::hud::text::measure_tracked(text, &self.font, size, weight, tracking);
+        let (h, base) = crate::text::css_box(&self.font, size, weight);
+        let (ascent, _) = crate::text::metrics(&self.font, size, weight);
+        let w = crate::text::measure_tracked(text, &self.font, size, weight, tracking);
         self.runs.push(TextRun {
             text: text.to_string(),
             x,
@@ -311,7 +311,7 @@ impl Canvas {
     }
 
     pub fn measure(&self, text: &str, size: f32, weight: u16, tracking: f32) -> f32 {
-        crate::hud::text::measure_tracked(text, &self.font, size, weight, tracking)
+        crate::text::measure_tracked(text, &self.font, size, weight, tracking)
     }
 
     /// A design icon by name, its top-left at (`x`, `y`), at its own size.
@@ -321,7 +321,7 @@ impl Canvas {
 
     /// An icon with colours substituted in its markup (`currentColor`, or a state colour).
     pub fn icon_with(&mut self, id: &str, name: &str, x: f32, y: f32, recolor: &[(&str, &str)]) {
-        let (w, h) = crate::hud::icons::size(name).unwrap_or((0.0, 0.0));
+        let (w, h) = crate::icons::size(name).unwrap_or((0.0, 0.0));
         let rect = [x, y, w, h];
         self.icons.push(IconDraw {
             name: name.to_string(),
@@ -430,8 +430,8 @@ impl Canvas {
                 Align::Right => width - line_width[f.line],
             };
             let line_top = top + f.line as f32 * line_height;
-            let (box_h, base) = crate::hud::text::css_box(&self.font, size, run.weight);
-            let box_top = line_top + crate::hud::text::line_box_offset(&self.font, size, run.weight, line_height);
+            let (box_h, base) = crate::text::css_box(&self.font, size, run.weight);
+            let box_top = line_top + crate::text::line_box_offset(&self.font, size, run.weight, line_height);
             let mut tx = x + f.x + shift;
             if let Some(tag) = run.tag {
                 let plate_top = line_top + ((line_height - tag.height) * 0.5).floor();
@@ -441,7 +441,7 @@ impl Canvas {
                 tx += tag.pad;
             }
             let text_w = if run.tag.is_some() { f.width - run.tag.map_or(0.0, |t| t.pad * 2.0) } else { f.width };
-            let (ascent, _) = crate::hud::text::metrics(&self.font, size, run.weight);
+            let (ascent, _) = crate::text::metrics(&self.font, size, run.weight);
             self.runs.push(TextRun {
                 text: f.text.trim_end_matches(' ').to_string(),
                 x: tx,
@@ -452,7 +452,7 @@ impl Canvas {
                 tracking: 0.0,
             });
             if run.underline {
-                let (offset, thickness) = crate::hud::text::underline(&self.font, size, run.weight);
+                let (offset, thickness) = crate::text::underline(&self.font, size, run.weight);
                 let y = box_top + base + offset;
                 self.panels.push(PanelInstance::fill([tx, y, text_w, thickness], 0.0, with_alpha(run.color, self.alpha)));
             }
@@ -508,14 +508,14 @@ pub fn commit(hud: &mut HudRenderer, log: &mut HudLog, canvas: Canvas) {
         // A textured quad carries one uniform, so each placement of an icon gets its own quad.
         let mut seen: std::collections::HashMap<String, usize> = std::collections::HashMap::new();
         for icon in canvas.icons {
-            let variant = crate::hud::icons::variant_key(&icon.name, scale, &icon.recolor, icon.fit.then_some((icon.rect[2], icon.rect[3])));
+            let variant = crate::icons::variant_key(&icon.name, scale, &icon.recolor, icon.fit.then_some((icon.rect[2], icon.rect[3])));
             let n = seen.entry(variant.clone()).or_insert(0);
             let key = format!("{variant}#{n}");
             *n += 1;
             if !hud.has_tray_icon(&key) {
                 let pixmap = match &icon.markup {
-                    Some(svg) => crate::hud::icons::rasterize_fit(svg, icon.rect[2], icon.rect[3], scale),
-                    None => crate::hud::icons::render(&icon.name, scale, &icon.recolor, icon.fit.then_some((icon.rect[2], icon.rect[3]))),
+                    Some(svg) => crate::icons::rasterize_fit(svg, icon.rect[2], icon.rect[3], scale),
+                    None => crate::icons::render(&icon.name, scale, &icon.recolor, icon.fit.then_some((icon.rect[2], icon.rect[3]))),
                 };
                 let Some(pixmap) = pixmap else {
                     tracing::warn!("no design icon called {:?}", icon.name);
@@ -536,11 +536,11 @@ pub fn commit(hud: &mut HudRenderer, log: &mut HudLog, canvas: Canvas) {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::hud::widgets::hex;
+    use crate::widgets::hex;
 
     fn fonts() -> bool {
-        crate::hud::text::ensure_fonts();
-        crate::hud::text::fonts_available()
+        crate::text::ensure_fonts();
+        crate::text::fonts_available()
     }
 
     #[test]

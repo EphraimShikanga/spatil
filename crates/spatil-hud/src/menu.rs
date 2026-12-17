@@ -1,6 +1,6 @@
-use crate::hud::render::panel::{PanelInstance, PanelKind};
-use crate::hud::render::text::TextRun;
-use crate::hud::motion::spring_step;
+use crate::render::panel::{PanelInstance, PanelKind};
+use crate::render::text::TextRun;
+use crate::motion::spring_step;
 
 const PAD_X: f32 = 12.0;
 const PAD_Y: f32 = 5.0;
@@ -175,7 +175,7 @@ impl MenuRuntime {
                         x: rect[0] + PAD_X,
                         y: baseline_y,
                         size: font_size,
-                        weight: crate::hud::text::REGULAR,
+                        weight: crate::text::REGULAR,
                         color,
                         tracking: 0.0,
                     });
@@ -187,19 +187,19 @@ impl MenuRuntime {
                 x: rect[0] + PAD_X + GUTTER,
                 y: baseline_y,
                 size: font_size,
-                weight: crate::hud::text::REGULAR,
+                weight: crate::text::REGULAR,
                 color,
                 tracking: 0.0,
             });
 
             if node.submenu {
-                let arrow_w = crate::hud::text::measure(ARROW, font, font_size, crate::hud::text::REGULAR);
+                let arrow_w = crate::text::measure(ARROW, font, font_size, crate::text::REGULAR);
                 runs.push(TextRun {
                     text: ARROW.to_string(),
                     x: rect[0] + rect[2] - PAD_X - arrow_w,
                     y: baseline_y,
                     size: font_size,
-                    weight: crate::hud::text::REGULAR,
+                    weight: crate::text::REGULAR,
                     color,
                     tracking: 0.0,
                 });
@@ -236,7 +236,7 @@ impl OpenMenu {
 }
 
 fn row_height(font_size: f32) -> f32 {
-    crate::hud::text::line_height(font_size).ceil() + PAD_Y * 2.0
+    crate::text::line_height(font_size).ceil() + PAD_Y * 2.0
 }
 
 /// Measures the panel and each row's box, in panel-local coordinates.
@@ -251,7 +251,7 @@ fn layout(
         if node.separator {
             continue;
         }
-        let text_w = crate::hud::text::measure(&node.label, font, font_size, crate::hud::text::REGULAR);
+        let text_w = crate::text::measure(&node.label, font, font_size, crate::text::REGULAR);
         width = width.max(text_w + GUTTER + PAD_X * 2.0 + GUTTER);
     }
     width = width.min(MAX_WIDTH);

@@ -1,14 +1,14 @@
 //! The Capture panel, laid out from `Capture.spec.json`, with the targets' CSS 3D art.
 
 use spatil_config::Corner;
+use spatil_hud::canvas::{Align, Canvas};
+use spatil_hud::css3d::{self, M4};
+use spatil_hud::render::panel::PanelInstance;
+use spatil_hud::widgets::{self, hex, over, with_canvas_alpha};
 
-use crate::hud::render::panel::PanelInstance;
-use crate::hud::canvas::{Align, Canvas};
 use crate::familiar::card::Target;
-use crate::hud::css3d::{self, M4};
 use crate::familiar::sample::{CaptureKind, CaptureTarget, DELAYS};
 use crate::familiar::panels::{self, HeadEnd};
-use crate::hud::widgets::{self, hex, over, with_canvas_alpha};
 use crate::state::SpatilState;
 
 const GAP: f32 = 12.0;
@@ -28,7 +28,7 @@ const HINT: &str = "Then click the window you want · Print skips this panel · 
 impl SpatilState {
     fn capture_hint_lines(&self) -> usize {
         let font = self.config.shell.font.clone();
-        crate::hud::canvas::layout_flow(&[crate::hud::canvas::Run::text(HINT, 400, [1.0; 4])], &font, 11.0, 348.0)
+        spatil_hud::canvas::layout_flow(&[spatil_hud::canvas::Run::text(HINT, 400, [1.0; 4])], &font, 11.0, 348.0)
             .last()
             .map_or(1, |f| f.line + 1)
     }
@@ -89,7 +89,7 @@ impl SpatilState {
                     for (i, y) in [top + 44.0, top + 89.0].into_iter().enumerate() {
                         c.plate(&format!("options.divider.{i}"), [x0 + 16.0, y, 348.0, 1.0], 0.0, over("#FFFFFF", 0.05, "#1D2128"));
                     }
-                    let (bh, _) = crate::hud::text::css_box(&c.font, 12.5, 400);
+                    let (bh, _) = spatil_hud::text::css_box(&c.font, 12.5, 400);
                     let label_top = |row: f32| row + (44.0 - bh) * 0.5;
                     c.text("delay.label", "Delay", x0 + 28.0, label_top(top), 12.5, 400, 0.0, hex("#F2F4F8"));
                     let hover = self.hovering(&Target::CaptureDelay);

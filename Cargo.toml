@@ -13,6 +13,8 @@ repository = "https://github.com/EphraimShikanga/spatil"
 
 [workspace.dependencies]
 spatil-config = { path = "crates/spatil-config" }
+# Off by default here so that each binary's own `design-fixture` decides.
+spatil-hud = { path = "crates/spatil-hud", default-features = false }
 spatil-ipc = { path = "crates/spatil-ipc" }
 spatil-services = { path = "crates/spatil-services" }
 

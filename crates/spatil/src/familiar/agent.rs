@@ -1,7 +1,7 @@
 //! Familiar's agent phases, voice levels and complications; driven over IPC until an agent exists.
 
-use crate::hud::motion::{EASE_IN_OUT, Tween, cubic_bezier};
-use crate::hud::motion::Eased;
+use spatil_hud::motion::{EASE_IN_OUT, Tween, cubic_bezier};
+use spatil_hud::motion::Eased;
 
 pub const MARKS: usize = 12;
 const MARK_SAMPLE_MS: f32 = 40.0;

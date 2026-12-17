@@ -2,14 +2,14 @@
 //! (`AgentRun`), and the card-open voice flow (`VoiceCard`), driving stage 1's phases.
 
 use spatil_config::Corner;
+use spatil_hud::canvas::{Align, Canvas, Run, Tag};
+use spatil_hud::render::panel::PanelInstance;
+use spatil_hud::widgets::{self, Step, Style, TextInput, hex, over, with_canvas_alpha};
 
-use crate::hud::render::panel::PanelInstance;
 use crate::familiar::agent::AgentPhase;
-use crate::hud::canvas::{Align, Canvas, Run, Tag};
 use crate::familiar::card::{Panel, Target};
 use crate::familiar::sample::Inline;
 use crate::familiar::panels::{self, HeadEnd};
-use crate::hud::widgets::{self, Step, Style, TextInput, hex, over, with_canvas_alpha};
 use crate::state::SpatilState;
 
 const GAP: f32 = 14.0;
@@ -41,7 +41,7 @@ pub struct AskUi {
 }
 
 fn line_count(font: &str, text: &str, size: f32, weight: u16, width: f32) -> usize {
-    crate::hud::canvas::layout_flow(&[Run::text(text, weight, [1.0; 4])], font, size, width).last().map_or(1, |f| f.line + 1)
+    spatil_hud::canvas::layout_flow(&[Run::text(text, weight, [1.0; 4])], font, size, width).last().map_or(1, |f| f.line + 1)
 }
 
 fn plan_runs(step: &[Inline], i: usize) -> Vec<Run> {
@@ -111,7 +111,7 @@ impl SpatilState {
             .iter()
             .enumerate()
             .map(|(i, s)| {
-                let lines = crate::hud::canvas::layout_flow(&plan_runs(s, i), &font, 12.5, 288.0).last().map_or(1, |f| f.line + 1);
+                let lines = spatil_hud::canvas::layout_flow(&plan_runs(s, i), &font, 12.5, 288.0).last().map_or(1, |f| f.line + 1);
                 21.25 * lines as f32
             })
             .collect()
@@ -225,7 +225,7 @@ impl SpatilState {
         self.card.hits.push(Target::AskField, field);
         let input = self.card.ask.input.clone();
         let text_rect = [x0 + 30.0, top, 286.0, 46.0];
-        let (h, _) = crate::hud::text::css_box(&c.font, 13.0, 400);
+        let (h, _) = spatil_hud::text::css_box(&c.font, 13.0, 400);
         let ty = top + (46.0 - h) * 0.5;
         // A long request scrolls so the caret stays in view.
         let before: String = input.text.chars().take(input.cursor()).collect();
@@ -310,7 +310,7 @@ impl SpatilState {
         let label = if listening { "Listening · let go to send · or start typing" } else { "Thinking" };
         c.text("voice.label", label, col_x, top + 9.5, 11.0, 400, 0.0, hex("#9AA3AF"));
         let caret = if listening { 3.5 } else { 0.0 };
-        let (tail, tw) = crate::hud::text::fit_tail(&self.agent.transcript, &c.font, 15.0, 400, col_w - caret);
+        let (tail, tw) = spatil_hud::text::fit_tail(&self.agent.transcript, &c.font, 15.0, 400, col_w - caret);
         let color = hex(if listening { "#F2F4F8" } else { "#9AA3AF" });
         let tx = col_x + col_w - caret - tw;
         c.text("voice.transcript", &tail, tx, top + 26.5, 15.0, 400, 0.0, color);
@@ -375,8 +375,8 @@ impl SpatilState {
         self.agent.script_phase(AgentPhase::Thinking);
     }
 
-    pub fn agent_input_key(&mut self, key: crate::hud::widgets::InputKey) {
-        use crate::hud::widgets::InputOutcome;
+    pub fn agent_input_key(&mut self, key: spatil_hud::widgets::InputKey) {
+        use spatil_hud::widgets::InputOutcome;
         match self.card.ask.input.key(key) {
             InputOutcome::Submit => self.ask_submit(),
             InputOutcome::Cancel => self.card.ask.focused = false,

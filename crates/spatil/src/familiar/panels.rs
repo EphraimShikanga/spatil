@@ -12,10 +12,10 @@ pub mod sound;
 pub mod windows;
 
 use spatil_config::Corner;
+use spatil_hud::canvas::Canvas;
+use spatil_hud::widgets::{self, Style, hex};
 
-use crate::hud::canvas::Canvas;
 use crate::familiar::card::Target;
-use crate::hud::widgets::{self, Style, hex};
 use crate::state::SpatilState;
 
 /// Every panel's padding above its first section and below its last. The gap between

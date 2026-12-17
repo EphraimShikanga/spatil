@@ -1,14 +1,14 @@
 //! The Sound selector, laid out from `Sound.spec.json`.
 
 use spatil_config::Corner;
+use spatil_hud::canvas::{Align, Canvas, Run};
+use spatil_hud::render::panel::PanelInstance;
+use spatil_hud::widgets::{self, hex, over};
 
-use crate::hud::render::panel::PanelInstance;
-use crate::hud::canvas::{Align, Canvas, Run};
 use crate::familiar::card::{Slider, Target};
 use crate::familiar::card::Panel;
 use crate::familiar::sample::{SoundApp, SoundOutput, Source};
 use crate::familiar::panels::{self, HeadEnd};
-use crate::hud::widgets::{self, hex, over};
 use crate::state::SpatilState;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -107,7 +107,7 @@ impl SpatilState {
                         let output = &listing.outputs[i];
                         let chosen = Some(i) == listing.chosen;
                         self.hit_area(c, &format!("output.{i}"), Target::SoundOutput(i), row);
-                        let own = if crate::hud::icons::markup(output.icon).is_some_and(|m| m.contains("#F2F4F8")) { "#F2F4F8" } else { "#C9CFD8" };
+                        let own = if spatil_hud::icons::markup(output.icon).is_some_and(|m| m.contains("#F2F4F8")) { "#F2F4F8" } else { "#C9CFD8" };
                         let want = if chosen { "#F2F4F8" } else { "#C9CFD8" };
                         c.icon_with(&format!("output.{i}.icon"), output.icon, x0 + 28.0, row[1] + 11.0, &[(own, want)]);
                         c.text(&format!("output.{i}.name"), &output.name, x0 + 58.0, row[1] + 11.0, 13.0, if chosen { 500 } else { 400 }, 0.0, hex("#F2F4F8"));
@@ -170,7 +170,7 @@ impl SpatilState {
         c.alpha *= fade;
         let at = [x0 + 28.0, top + 55.0];
         c.svg("spatial.diagram", diagram_svg(&self.demo.apps), [at[0], at[1], 324.0, 112.0]);
-        let (_, base) = crate::hud::text::css_box(&c.font, 11.0, 400);
+        let (_, base) = spatil_hud::text::css_box(&c.font, 11.0, 400);
         for (i, app) in self.demo.apps.clone().iter().enumerate() {
             // SVG `<text x y>` sits on its baseline, 4px right of the dot's edge.
             let x = at[0] + app.dot[0] + app.radius + 4.0;

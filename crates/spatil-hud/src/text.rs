@@ -448,7 +448,6 @@ fn shape_line_tracked(fs: &mut FontSystem, text: &str, font: &str, size: f32, we
 }
 
 /// Loads the system fonts on this thread, for tests.
-#[cfg(test)]
 pub fn ensure_fonts() {
     let _ = FONT_SYSTEM.set(Mutex::new(FontSystem::new()));
 }

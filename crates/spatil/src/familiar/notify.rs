@@ -10,8 +10,8 @@ use smithay::reexports::calloop::timer::{TimeoutAction, Timer};
 use spatil_config::SpatilConfig;
 use spatil_services::notifications::{self, CloseReason, IconPixmap, Incoming, NotifyEvent, NotifyRequest};
 use spatil_services::notify_model::{self, Arrival, Card, Notification, NotifyModel, Span, Stamp, Urgency};
+use spatil_hud::canvas::Run;
 
-use crate::hud::canvas::Run;
 use crate::familiar::card::Panel;
 use crate::familiar::sample::{Alert, EarlierAlert};
 use crate::state::SpatilState;
@@ -145,13 +145,13 @@ pub fn markup_runs(spans: &[Span], color: [f32; 4]) -> Vec<Run> {
         .iter()
         .map(|s| {
             let weight = if s.bold { 700 } else { 400 };
-            Run::text(s.text.clone(), if s.italic { weight | crate::hud::text::ITALIC } else { weight }, color)
+            Run::text(s.text.clone(), if s.italic { weight | spatil_hud::text::ITALIC } else { weight }, color)
         })
         .collect()
 }
 
 fn lines(spans: &[Span], font: &str) -> usize {
-    crate::hud::canvas::layout_flow(&markup_runs(spans, [1.0; 4]), font, BODY_SIZE, BODY_WIDTH).last().map_or(0, |f| f.line + 1)
+    spatil_hud::canvas::layout_flow(&markup_runs(spans, [1.0; 4]), font, BODY_SIZE, BODY_WIDTH).last().map_or(0, |f| f.line + 1)
 }
 
 /// At most two lines, cut with an ellipsis at the longest prefix that still fits.
@@ -476,8 +476,8 @@ mod tests {
 
     #[test]
     fn a_long_body_fits_two_lines() {
-        crate::hud::text::ensure_fonts();
-        if !crate::hud::text::fonts_available() {
+        spatil_hud::text::ensure_fonts();
+        if !spatil_hud::text::fonts_available() {
             return;
         }
         let font = "Noto Sans";

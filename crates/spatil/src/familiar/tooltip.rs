@@ -1,10 +1,10 @@
 use std::time::{Duration, Instant};
 
 use smithay::utils::{Logical, Rectangle};
+use spatil_hud::motion::spring_step;
+use spatil_hud::render::panel::{PanelInstance, PanelKind};
+use spatil_hud::render::text::TextRun;
 
-use crate::hud::render::panel::{PanelInstance, PanelKind};
-use crate::hud::render::text::TextRun;
-use crate::hud::motion::spring_step;
 use crate::familiar::module::ModuleId;
 use crate::state::SpatilState;
 
@@ -121,17 +121,17 @@ impl SpatilState {
         };
 
         let font = self.config.shell.font.clone();
-        let (fitted, width) = crate::hud::text::fit(
+        let (fitted, width) = spatil_hud::text::fit(
             &self.tooltip.text,
             &font,
             font_size,
-            crate::hud::text::REGULAR,
+            spatil_hud::text::REGULAR,
             MAX_WIDTH - PAD_X * 2.0,
         );
         if fitted != self.tooltip.text {
             self.tooltip.text = fitted;
         }
-        let height = crate::hud::text::line_height(font_size).ceil() + PAD_Y * 2.0;
+        let height = spatil_hud::text::line_height(font_size).ceil() + PAD_Y * 2.0;
         let width = width + PAD_X * 2.0;
         self.tooltip.rect = match self.card_rect() {
             Some(card) => outside(anchor, card, width, height, self.orb_zone()),
@@ -222,15 +222,15 @@ impl SpatilState {
         // Scaled off the orb so the face stays legible at any familiar_size.
         let size = (frame.rect[2] * 0.26).clamp(8.0, 40.0);
         let font = &self.config.shell.font;
-        let width = crate::hud::text::measure(&text, font, size, crate::hud::text::REGULAR);
+        let width = spatil_hud::text::measure(&text, font, size, spatil_hud::text::REGULAR);
         let mut color = self.wgpu_state.orb.accent_color;
         color[3] = 1.0 - frame.ambient * 0.45;
         Some(TextRun {
             x: frame.rect[0] + (frame.rect[2] - width) * 0.5,
-            y: frame.rect[1] + (frame.rect[3] - crate::hud::text::line_height(size)) * 0.5,
+            y: frame.rect[1] + (frame.rect[3] - spatil_hud::text::line_height(size)) * 0.5,
             text,
             size,
-            weight: crate::hud::text::REGULAR,
+            weight: spatil_hud::text::REGULAR,
             color,
             tracking: 0.0,
         })
@@ -249,7 +249,7 @@ impl SpatilState {
             x: rect[0] + PAD_X,
             y: rect[1] + PAD_Y,
             size: self.config.shell.font_size,
-            weight: crate::hud::text::REGULAR,
+            weight: spatil_hud::text::REGULAR,
             color,
             tracking: 0.0,
         };

@@ -6,13 +6,13 @@ use smithay::utils::{Logical, Point};
 use spatil_config::{Corner, parse_hex_color};
 use spatil_services::mpris::{MprisRequest, NowPlaying, Playback};
 use spatil_services::tray::TrayPixmap;
+use spatil_hud::motion::Eased;
+use spatil_hud::motion::{EASE, Tween};
+use spatil_hud::render::text::TextRun;
+use spatil_hud::text::REGULAR;
+use spatil_hud::widgets::{inside, with_alpha};
 
-use crate::hud::render::text::TextRun;
-use crate::hud::motion::{EASE, Tween};
-use crate::hud::widgets::{inside, with_alpha};
-use crate::hud::motion::Eased;
 use crate::state::SpatilState;
-use crate::hud::text::REGULAR;
 
 const STRIP_W: f32 = 304.0;
 const STRIP_H: f32 = 44.0;
@@ -358,8 +358,8 @@ impl SpatilState {
         let font = self.config.shell.font.clone();
         let [x, width] = geometry.text;
         let top = geometry.art[1] + (ART - NORMAL * 12.5 - NORMAL * 11.0) * 0.5;
-        let (title, _) = crate::hud::text::fit(&now.track.title, &font, 12.5, 500, width);
-        let (artist, _) = crate::hud::text::fit(&now.track.artist, &font, 11.0, REGULAR, width);
+        let (title, _) = spatil_hud::text::fit(&now.track.title, &font, 12.5, 500, width);
+        let (artist, _) = spatil_hud::text::fit(&now.track.artist, &font, 11.0, REGULAR, width);
         let runs = &mut self.wgpu_state.hud.text_runs;
         runs.push(TextRun {
             text: title,

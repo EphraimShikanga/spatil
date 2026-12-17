@@ -7,10 +7,10 @@ use smithay::backend::input::ButtonState;
 use smithay::reexports::calloop::EventLoop;
 use smithay::reexports::wayland_server::Display;
 use spatil_config::{Corner, SpatilConfig};
+use spatil_hud::render::gpu;
+use spatil_hud::render::snapshot::{FORMAT, Snapshotter};
 
 use crate::input::drag::BTN_LEFT;
-use crate::hud::render::gpu;
-use crate::hud::render::snapshot::{FORMAT, Snapshotter};
 use crate::renderer::{WgpuState, device_features};
 use crate::state::SpatilState;
 
@@ -142,8 +142,8 @@ fn capture_frame(shooter: &Snapshotter, gpu: &mut WgpuState, world: &mut hecs::W
 pub fn run(out_dir: &Path) {
     let config = SpatilConfig::load();
 
-    crate::hud::text::warm_fonts(|| {});
-    while !crate::hud::text::fonts_ready() {
+    spatil_hud::text::warm_fonts(|| {});
+    while !spatil_hud::text::fonts_ready() {
         std::thread::sleep(Duration::from_millis(10));
     }
 
@@ -575,7 +575,7 @@ fn agent_ask(state: &mut SpatilState, event_loop: &mut EventLoop<'static, Spatil
     state.open_card_for_fixture();
     settle(state, event_loop, 1200.0);
     state.open_typing("Group my terminal and browser into a research cluster");
-    state.hud_input_key(crate::hud::widgets::InputKey::Home);
+    state.hud_input_key(spatil_hud::widgets::InputKey::Home);
     settle(state, event_loop, 1500.0);
     shot(state, "agentask", None);
 }
@@ -672,8 +672,8 @@ fn design_state(scale: u32, out_dir: &Path) -> Result<(SpatilState, EventLoop<'s
     config.shell.familiar_size = 56.0;
     config.shell.familiar_enabled = true;
 
-    crate::hud::text::warm_fonts(|| {});
-    while !crate::hud::text::fonts_ready() {
+    spatil_hud::text::warm_fonts(|| {});
+    while !spatil_hud::text::fonts_ready() {
         std::thread::sleep(Duration::from_millis(10));
     }
     let (w, h) = (DESIGN_W * scale, DESIGN_H * scale);
@@ -756,7 +756,7 @@ impl SpatilState {
         self.agent.focus = false;
         let scale = self.wgpu_state.hud.scale;
         for (key, name) in [("dest:fixture:cloud", "tray-cloud"), ("dest:fixture:chat", "tray-chat"), ("dest:fixture:shield", "tray-shield")] {
-            let icon = crate::hud::icons::markup(name).and_then(|svg| crate::hud::icons::rasterize(svg, scale));
+            let icon = spatil_hud::icons::markup(name).and_then(|svg| spatil_hud::icons::rasterize(svg, scale));
             if let Some(icon) = icon {
                 self.wgpu_state.hud.upload_tray_icon(key.to_string(), icon.width, icon.height, &icon.bgra);
             }

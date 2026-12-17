@@ -4,7 +4,7 @@ use bytemuck::{Pod, Zeroable};
 use cosmic_text::CacheKey;
 use wgpu::util::DeviceExt;
 
-use crate::hud::text::GlyphImage;
+use crate::text::GlyphImage;
 
 pub const ATLAS_SIZE: u32 = 1024;
 const GLYPH_PAD: u32 = 1;
@@ -141,7 +141,7 @@ pub struct TextPipeline {
 
 impl TextPipeline {
     pub fn new(device: &wgpu::Device, surface_format: wgpu::TextureFormat) -> Self {
-        let shader = device.create_shader_module(wgpu::include_wgsl!("../../shaders/text.wgsl"));
+        let shader = device.create_shader_module(wgpu::include_wgsl!("../shaders/text.wgsl"));
 
         let bind_group_layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
             label: Some("text bind group layout"),

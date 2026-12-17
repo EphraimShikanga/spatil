@@ -1,12 +1,12 @@
 //! The Alerts destination, laid out from `Alerts.spec.json`.
 
 use spatil_config::Corner;
+use spatil_hud::canvas::{Align, Canvas};
+use spatil_hud::widgets::{self, Style, hex};
 
-use crate::hud::canvas::{Align, Canvas};
 use crate::familiar::card::{Panel, Target};
 use crate::familiar::sample::{Alert, Source};
 use crate::familiar::panels::{self, HeadEnd};
-use crate::hud::widgets::{self, Style, hex};
 use crate::state::SpatilState;
 
 const GAP: f32 = 12.0;
@@ -32,11 +32,11 @@ impl SpatilState {
         }
         let font = self.config.shell.font.clone();
         let runs = if alert.markup.is_empty() {
-            vec![crate::hud::canvas::Run::text(alert.body.clone(), 400, [1.0; 4])]
+            vec![spatil_hud::canvas::Run::text(alert.body.clone(), 400, [1.0; 4])]
         } else {
             crate::familiar::notify::markup_runs(&alert.markup, [1.0; 4])
         };
-        crate::hud::canvas::layout_flow(&runs, &font, 12.0, 282.0)
+        spatil_hud::canvas::layout_flow(&runs, &font, 12.0, 282.0)
             .last()
             .map_or(0, |f| f.line + 1)
     }
@@ -130,7 +130,7 @@ impl SpatilState {
                             None => c.icon(&format!("earlier.{i}.icon"), e.icon, x0 + 28.0, y + 10.0),
                         }
                         let when_w = c.measure(&e.when, 11.0, 400, 0.0);
-                        let (text, _) = crate::hud::text::fit(&e.text, &c.font, 12.0, 400, 324.0 - 28.0 - 12.0 - when_w);
+                        let (text, _) = spatil_hud::text::fit(&e.text, &c.font, 12.0, 400, 324.0 - 28.0 - 12.0 - when_w);
                         c.text(&format!("earlier.{i}.text"), &text, x0 + 56.0, y + 9.5, 12.0, 400, 0.0, hex("#9AA3AF"));
                         c.text(&format!("earlier.{i}.when"), &e.when, x0 + 352.0 - when_w, y + 10.5, 11.0, 400, 0.0, hex("#9AA3AF"));
                     }

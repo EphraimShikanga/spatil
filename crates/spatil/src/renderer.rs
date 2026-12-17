@@ -39,14 +39,11 @@ mod shader_tests {
 
     #[test]
     fn shaders_are_valid() {
-        validate("quad.wgsl", include_str!("shaders/quad.wgsl"));
         validate("backdrop.wgsl", include_str!("shaders/backdrop.wgsl"));
         validate("grid.wgsl", include_str!("shaders/grid.wgsl"));
         validate("particles.wgsl", include_str!("shaders/particles.wgsl"));
         validate("shadow.wgsl", include_str!("shaders/shadow.wgsl"));
         validate("orb.wgsl", include_str!("shaders/orb.wgsl"));
-        validate("text.wgsl", include_str!("shaders/text.wgsl"));
-        validate("panel.wgsl", include_str!("shaders/panel.wgsl"));
         validate("night_light.wgsl", include_str!("shaders/night_light.wgsl"));
     }
 }

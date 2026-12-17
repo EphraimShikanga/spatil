@@ -1,11 +1,11 @@
 //! Level: the orb's on-screen display for volume, brightness, the microphone and the layout.
 
 use spatil_config::{Corner, parse_hex_color};
+use spatil_hud::canvas::Canvas;
+use spatil_hud::motion::Eased;
+use spatil_hud::motion::{EASE, Tween};
 
 use crate::familiar::agent::{AgentPhase, MARKS};
-use crate::hud::canvas::Canvas;
-use crate::hud::motion::{EASE, Tween};
-use crate::hud::motion::Eased;
 use crate::state::SpatilState;
 
 const STRIP_W: f32 = 228.0;
@@ -329,7 +329,7 @@ impl SpatilState {
     /// The drawn-out strip is under `point`.
     pub fn level_contains(&self, point: smithay::utils::Point<f64, smithay::utils::Logical>) -> bool {
         let t = self.level.strip.value();
-        t > 0.05 && self.level.geometry.is_some_and(|g| crate::hud::widgets::inside(g.strip_at(t), point))
+        t > 0.05 && self.level.geometry.is_some_and(|g| spatil_hud::widgets::inside(g.strip_at(t), point))
     }
 
     /// How much of the card's foot the drawn-out strip covers, 0..1.
@@ -485,7 +485,7 @@ impl SpatilState {
             self.hud_log.shape("level.strip", "plate", strip, Some(parse_hex_color(fill)), STRIP_H * 0.5);
         }
 
-        let hex = crate::hud::widgets::hex;
+        let hex = spatil_hud::widgets::hex;
         let mut c = Canvas::new(&self.config.shell.font, self.hud_log.enabled());
         let shown = |x0: f32, x1: f32| alpha * ((t - geometry.reach(x0, x1)) / 0.06).clamp(0.0, 1.0);
         let [left, right] = geometry.content;
@@ -497,14 +497,14 @@ impl SpatilState {
         let value = content.value.text();
         let text_right = match &content.value {
             LevelValue::Percent(_) | LevelValue::Code(_) => {
-                let (h, _) = crate::hud::text::css_box(&c.font, 13.0, 500);
+                let (h, _) = spatil_hud::text::css_box(&c.font, 13.0, 500);
                 let w = c.measure(&value, 13.0, 500, 0.0);
                 c.alpha = shown(right - VALUE_BOX, right);
                 c.text("level.value", &value, right - w, cy - h * 0.5, 13.0, 500, 0.0, hex("#F2F4F8"));
                 right - VALUE_BOX - GAP
             }
             LevelValue::Muted => {
-                let (h, _) = crate::hud::text::css_box(&c.font, 12.0, 400);
+                let (h, _) = spatil_hud::text::css_box(&c.font, 12.0, 400);
                 let w = c.measure(&value, 12.0, 400, 0.0);
                 c.alpha = shown(right - w, right);
                 c.text("level.value", &value, right - w, cy - h * 0.5, 12.0, 400, 0.0, hex("#9AA3AF"));
@@ -515,11 +515,11 @@ impl SpatilState {
 
         let text_x = left + ICON + GAP;
         let width = (text_right - text_x).max(0.0);
-        let (title_h, _) = crate::hud::text::css_box(&c.font, 12.5, 500);
-        let (device_h, _) = crate::hud::text::css_box(&c.font, 11.0, 400);
+        let (title_h, _) = spatil_hud::text::css_box(&c.font, 12.5, 500);
+        let (device_h, _) = spatil_hud::text::css_box(&c.font, 11.0, 400);
         let top = cy - (title_h + device_h) * 0.5;
-        let (title, _) = crate::hud::text::fit(&content.title, &c.font, 12.5, 500, width);
-        let (device, _) = crate::hud::text::fit(&content.device, &c.font, 11.0, 400, width);
+        let (title, _) = spatil_hud::text::fit(&content.title, &c.font, 12.5, 500, width);
+        let (device, _) = spatil_hud::text::fit(&content.device, &c.font, 11.0, 400, width);
         c.alpha = shown(text_x, text_right);
         c.text("level.title", &title, text_x, top, 12.5, 500, 0.0, hex("#F2F4F8"));
         c.text("level.device", &device, text_x, top + title_h, 11.0, 400, 0.0, hex("#9AA3AF"));

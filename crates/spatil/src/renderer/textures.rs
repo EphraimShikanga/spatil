@@ -1,8 +1,8 @@
 use smithay::reexports::wayland_server::backend::ObjectId;
 use spatil_services::tray::TrayPixmap;
+use spatil_hud::render::texture::TexturedQuad;
 
 use super::WgpuState;
-use crate::hud::render::texture::TexturedQuad;
 
 /// A committed surface's textured quad, with the bind group that casts its shadow.
 pub struct SurfaceQuad {

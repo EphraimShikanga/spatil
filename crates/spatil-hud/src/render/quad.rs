@@ -136,7 +136,7 @@ pub fn hud_mvp(rect: [f32; 4], screen_w: f32, screen_h: f32) -> Matrix4<f32> {
 }
 
 pub fn shader(device: &wgpu::Device) -> wgpu::ShaderModule {
-    device.create_shader_module(wgpu::include_wgsl!("../../shaders/quad.wgsl"))
+    device.create_shader_module(wgpu::include_wgsl!("../shaders/quad.wgsl"))
 }
 
 /// The unit quad every texture is drawn on, and the pipeline that puts it flat on the screen.

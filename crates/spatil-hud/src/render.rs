@@ -133,7 +133,7 @@ impl HudRenderer {
         self.text_glyphs.clear();
         self.text_spans.clear();
         self.drawn_segments = self.fill_segments();
-        if (self.text_runs.is_empty() && self.overlay_runs.is_empty()) || !crate::hud::text::fonts_ready() {
+        if (self.text_runs.is_empty() && self.overlay_runs.is_empty()) || !crate::text::fonts_ready() {
             return;
         }
         let base = std::mem::take(&mut self.text_runs);
@@ -172,7 +172,7 @@ impl HudRenderer {
                 continue;
             }
             let k = self.scale;
-            let shaped = crate::hud::text::shape_tracked(&run.text, &font, run.size * k, run.weight, run.tracking * k);
+            let shaped = crate::text::shape_tracked(&run.text, &font, run.size * k, run.weight, run.tracking * k);
             let origin_x = (run.x * k).round();
             let baseline = (run.y * k + shaped.ascent).round();
             for glyph in &shaped.glyphs {
@@ -208,7 +208,7 @@ impl HudRenderer {
         if let Some(entry) = self.text_pipeline.atlas.get(&key) {
             return Some(*entry);
         }
-        let image = crate::hud::text::rasterize(key)?;
+        let image = crate::text::rasterize(key)?;
         self.text_pipeline.insert(&self.queue, key, &image);
         self.text_pipeline.atlas.get(&key).copied()
     }
@@ -218,7 +218,7 @@ impl HudRenderer {
             self.text_glyphs.len(),
             self.text_pipeline.atlas.len(),
             self.text_pipeline.atlas.resets(),
-            crate::hud::text::fonts_ready(),
+            crate::text::fonts_ready(),
         )
     }
 

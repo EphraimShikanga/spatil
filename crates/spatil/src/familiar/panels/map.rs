@@ -1,13 +1,13 @@
 //! The Map destination: a small projected model of the world, laid out from `Map.spec.json`.
 
 use spatil_config::Corner;
+use spatil_hud::canvas::{Align, Canvas, Run};
+use spatil_hud::css3d::{self, M4};
+use spatil_hud::render::panel::PanelInstance;
+use spatil_hud::widgets::{self, hex, mix, over};
 
-use crate::hud::render::panel::PanelInstance;
-use crate::hud::canvas::{Align, Canvas, Run};
 use crate::familiar::card::Target;
-use crate::hud::css3d::{self, M4};
 use crate::familiar::panels::{self, HeadEnd};
-use crate::hud::widgets::{self, hex, mix, over};
 use crate::state::SpatilState;
 
 const GAP: f32 = 12.0;

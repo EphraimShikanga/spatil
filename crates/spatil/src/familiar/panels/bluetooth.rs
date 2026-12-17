@@ -6,12 +6,12 @@ use std::time::Duration;
 use smithay::reexports::calloop::timer::{TimeoutAction, Timer};
 use spatil_config::Corner;
 use spatil_services::bluez::{BtRequest, Group};
+use spatil_hud::canvas::Canvas;
+use spatil_hud::widgets::{self, Style, hex, over};
 
-use crate::hud::canvas::Canvas;
 use crate::familiar::card::{Panel, Target};
 use crate::familiar::sample::{BtState, Source};
 use crate::familiar::panels::{self, HeadEnd};
-use crate::hud::widgets::{self, Style, hex, over};
 use crate::state::SpatilState;
 
 const CONNECTED_ROW: f32 = 54.0;
@@ -215,7 +215,7 @@ impl SpatilState {
         let chip_y = top + (h - 32.0) * 0.5;
         c.plate(&format!("dev.{n}.chip"), [x0 + 28.0, chip_y, 32.0, 32.0], 16.0, hex(if connected { "#4A90E2" } else { "#2B3037" }));
         // The design draws a connected device's glyph in #F2F4F8 and the rest in #C9CFD8.
-        let own = if crate::hud::icons::markup(device.icon).is_some_and(|m| m.contains("#F2F4F8")) { "#F2F4F8" } else { "#C9CFD8" };
+        let own = if spatil_hud::icons::markup(device.icon).is_some_and(|m| m.contains("#F2F4F8")) { "#F2F4F8" } else { "#C9CFD8" };
         let want = if connected { "#F2F4F8" } else { "#C9CFD8" };
         c.icon_with(&format!("dev.{n}.icon"), device.icon, x0 + 35.5, chip_y + 7.5, &[(own, want)]);
         let pad = if connected { 10.0 } else { 12.0 };
@@ -224,9 +224,9 @@ impl SpatilState {
         let room = rect[0] - 8.0 - (x0 + LIST_TEXT);
         let text_top = top + (h - 33.0) * 0.5;
         let weight = if connected { 500 } else { 400 };
-        let (name, _) = crate::hud::text::fit(&device.name, &c.font, 13.0, weight, room);
+        let (name, _) = spatil_hud::text::fit(&device.name, &c.font, 13.0, weight, room);
         c.text(&format!("dev.{n}.name"), &name, x0 + LIST_TEXT, text_top, 13.0, weight, 0.0, hex("#F2F4F8"));
-        let (detail, _) = crate::hud::text::fit(&device.detail, &c.font, 11.5, 400, room);
+        let (detail, _) = spatil_hud::text::fit(&device.detail, &c.font, 11.5, 400, room);
         c.text(&format!("dev.{n}.detail"), &detail, x0 + LIST_TEXT, text_top + 18.0, 11.5, 400, 0.0, hex("#9AA3AF"));
         let target = Target::Bluetooth(device.index);
         if let Some(path) = &device.path {

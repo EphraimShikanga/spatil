@@ -1,6 +1,6 @@
 use cgmath::{Deg, Matrix4, Point3, Vector3};
 
-use crate::hud::render::quad::{self, QuadPass, Vertex};
+use spatil_hud::render::quad::{self, QuadPass, Vertex};
 
 /// cgmath/OpenGL produce clip-space depth in [-1, 1]; wgpu expects [0, 1].
 #[rustfmt::skip]

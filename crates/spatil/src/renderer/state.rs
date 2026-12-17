@@ -7,6 +7,8 @@ use winit::window::Window;
 use smithay::backend::allocator::Modifier;
 use smithay::reexports::wayland_server::backend::ObjectId;
 use spatil_config::{Input, SceneGraph, SceneMode, Shell, SpatilConfig};
+use spatil_hud::render::texture::TexturedQuad;
+use spatil_hud::render::{HudRenderer, gpu};
 
 use super::backdrop::BackdropPipeline;
 use super::cursor::CursorDraw;
@@ -21,8 +23,6 @@ use super::pipeline::{Camera, QuadPipeline};
 use super::scene_params::{AetherParams, InteractionParams, StrataParams};
 use super::shadow::{ShadowMap, ShadowPipeline};
 use super::textures::SurfaceQuad;
-use crate::hud::render::texture::TexturedQuad;
-use crate::hud::render::{HudRenderer, gpu};
 use crate::scene::animation::SceneTransition;
 use crate::scene::camera_controller::CameraController;
 use crate::scene::mode;

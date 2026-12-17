@@ -5,9 +5,9 @@ use std::collections::HashMap;
 
 use spatil_config::parse_hex_color;
 
-use crate::hud::render::panel::PanelInstance;
-use crate::hud::canvas::Canvas;
-use crate::hud::motion::Eased;
+use crate::render::panel::PanelInstance;
+use crate::canvas::Canvas;
+use crate::motion::Eased;
 
 pub type Rect = [f32; 4];
 
@@ -104,7 +104,7 @@ impl<T: Clone> HitList<T> {
 #[allow(clippy::too_many_arguments)]
 pub fn centred_text(c: &mut Canvas, id: &str, text: &str, rect: Rect, size: f32, weight: u16, color: [f32; 4]) {
     let w = c.measure(text, size, weight, 0.0);
-    let (h, _) = crate::hud::text::css_box(&c.font, size, weight);
+    let (h, _) = crate::text::css_box(&c.font, size, weight);
     c.text(id, text, rect[0] + (rect[2] - w) * 0.5, rect[1] + (rect[3] - h) * 0.5, size, weight, 0.0, color);
 }
 
@@ -148,7 +148,7 @@ pub const EMPTY_ROW: f32 = 42.0;
 
 /// "No networks found" and the like, in place of a list whose text starts at `x`.
 pub fn empty_line(c: &mut Canvas, id: &str, x: f32, top: f32, text: &str) {
-    let (h, _) = crate::hud::text::css_box(&c.font, 12.5, 400);
+    let (h, _) = crate::text::css_box(&c.font, 12.5, 400);
     c.text(id, text, x, top + (EMPTY_ROW - h) * 0.5, 12.5, 400, 0.0, hex("#9AA3AF"));
 }
 
@@ -280,7 +280,7 @@ pub fn text_input(c: &mut Canvas, id: &str, rect: Rect, input: &TextInput, focus
         c.panel(&format!("{id}.ring"), "outline", PanelInstance::outline(rect, 10.0, 1.0, color), Some(ring));
     }
     let (shown, tracking) = input.shown();
-    let (h, _) = crate::hud::text::css_box(&c.font, 13.0, 400);
+    let (h, _) = crate::text::css_box(&c.font, 13.0, 400);
     let (x, top) = (rect[0] + 12.0, rect[1] + (rect[3] - h) * 0.5);
     c.text(&format!("{id}.text"), &shown, x, top, 13.0, 400, tracking, hex("#F2F4F8"));
     if focused {
@@ -615,7 +615,7 @@ pub fn dropdown(c: &mut Canvas, id: &str, right: f32, top: f32, height: f32, rad
     let w = pad.0 + tw + pad.1 + chevron.1 + pad.2;
     let rect = [right - w, top, w, height];
     c.plate(id, rect, radius, fill(color, hover));
-    let (h, _) = crate::hud::text::css_box(&c.font, size, 400);
+    let (h, _) = crate::text::css_box(&c.font, size, 400);
     c.text(id, value, rect[0] + pad.0, top + (height - h) * 0.5, size, 400, 0.0, hex("#F2F4F8"));
     c.icon(&format!("{id}.chevron"), chevron.0, rect[0] + pad.0 + tw + pad.1, top + (height - chevron.1) * 0.5);
     rect
@@ -665,7 +665,7 @@ impl Switches {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::hud::hudlog::hex as hex_out;
+    use crate::hudlog::hex as hex_out;
 
     #[test]
     fn rgba_composites_match_the_prompt() {

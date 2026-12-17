@@ -7,12 +7,12 @@ pub mod snapshot;
 use smithay::utils::{Logical, Point};
 use spatil_config::{ACCENTS, IDLE_CHOICES, SpatilConfig, edit};
 
-use crate::hud::render::panel::PanelInstance;
-use crate::hud::canvas::{Align, Canvas};
-use crate::hud::css3d::{self, M4};
-use crate::hud::menu::{MenuNode, MenuRuntime, Toggle};
-use crate::hud::widgets::Switches;
-use crate::hud::widgets::{self, HitList, hex, mix, over, with_canvas_alpha};
+use spatil_hud::render::panel::PanelInstance;
+use spatil_hud::canvas::{Align, Canvas};
+use spatil_hud::css3d::{self, M4};
+use spatil_hud::menu::{MenuNode, MenuRuntime, Toggle};
+use spatil_hud::widgets::Switches;
+use spatil_hud::widgets::{self, HitList, hex, mix, over, with_canvas_alpha};
 
 pub const WIDTH: f32 = 960.0;
 pub const HEIGHT: f32 = 620.0;

@@ -1,12 +1,12 @@
 //! The control centre's Overview panel, laid out from `Main.spec.json`.
 
 use spatil_config::Corner;
+use spatil_hud::canvas::Canvas;
+use spatil_hud::widgets::{self, Style, hex};
 
-use crate::hud::canvas::Canvas;
 use crate::familiar::card::{Destination, Panel, Slider, Target, Toggle};
 use crate::familiar::control::ControlData;
 use crate::familiar::sample::Source;
-use crate::hud::widgets::{self, Style, hex};
 use crate::state::SpatilState;
 
 const GAP: f32 = 14.0;
@@ -106,8 +106,8 @@ impl SpatilState {
     }
 
     fn draw_privacy(&mut self, c: &mut Canvas, x0: f32, top: f32) {
-        use crate::hud::canvas::{Align, Run};
-        use crate::hud::render::panel::PanelInstance;
+        use spatil_hud::canvas::{Align, Run};
+        use spatil_hud::render::panel::PanelInstance;
         for (i, (row, user)) in self.privacy_shown().into_iter().enumerate() {
             let y = top + 52.0 * i as f32;
             let rect = [x0 + 16.0, y, 348.0, 46.0];
@@ -178,7 +178,7 @@ impl SpatilState {
     #[allow(clippy::too_many_arguments)]
     fn tile_text(&self, c: &mut Canvas, id: &str, x: f32, y: f32, title: &str, detail: &str, width: f32) {
         c.text(&format!("tile.{id}.title"), title, x + 58.0, y + 12.5, 13.0, 500, 0.0, hex("#F2F4F8"));
-        let (detail, _) = crate::hud::text::fit(detail, &c.font, 11.5, 400, width);
+        let (detail, _) = spatil_hud::text::fit(detail, &c.font, 11.5, 400, width);
         c.text(&format!("tile.{id}.detail"), &detail, x + 58.0, y + 30.5, 11.5, 400, 0.0, hex("#9AA3AF"));
     }
 
@@ -329,7 +329,7 @@ impl SpatilState {
         let link = [x0 + 286.0, row + 9.5, 74.0, 15.0];
         let chevron_x = link[0] + link[2] - 13.0;
         // A live sink's name can be longer than the 74px link; it must not run over the track.
-        let (label, _) = crate::hud::text::fit(label, &c.font, 11.5, 400, chevron_x - 2.0 - link[0]);
+        let (label, _) = spatil_hud::text::fit(label, &c.font, 11.5, 400, chevron_x - 2.0 - link[0]);
         let text_x = chevron_x - 2.0 - c.measure(&label, 11.5, 400, 0.0);
         let color = widgets::fill("#9AA3AF", self.hovering(&target));
         c.text(ids.0, &label, text_x, link[1], 11.5, 400, 0.0, color);

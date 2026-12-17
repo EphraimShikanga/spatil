@@ -10,7 +10,6 @@ pub mod familiar;
 pub mod fixture;
 pub mod frame_stats;
 pub mod handlers;
-pub mod hud;
 pub mod input;
 pub mod ipc;
 pub mod log_ring;

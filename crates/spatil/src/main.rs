@@ -1,4 +1,4 @@
-use spatil::{backend, familiar, hud, log_ring};
+use spatil::{backend, familiar, log_ring};
 use spatil_config::SpatilConfig;
 
 fn main() {
@@ -33,7 +33,7 @@ fn main() {
     }
     if std::env::args().any(|a| a == "--font-probe") {
         let config = SpatilConfig::load();
-        hud::text::probe(&config.shell.font, config.shell.font_size);
+        spatil_hud::text::probe(&config.shell.font, config.shell.font_size);
         return;
     }
 
@@ -49,7 +49,7 @@ fn main() {
     }
 
     let warm_started = std::time::Instant::now();
-    hud::text::warm_fonts(move || {
+    spatil_hud::text::warm_fonts(move || {
         tracing::info!("fonts ready in {:?}", warm_started.elapsed());
     });
 

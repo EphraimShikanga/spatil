@@ -2901,19 +2901,18 @@ dependencies = [
  "bytemuck",
  "calloop 0.14.4",
  "cgmath",
- "cosmic-text",
  "hecs",
  "libc",
  "libdisplay-info",
  "naga",
  "notify",
- "png 0.18.1",
  "pollster",
  "resvg",
  "serde",
  "serde_json",
  "smithay",
  "spatil-config",
+ "spatil-hud",
  "spatil-ipc",
  "spatil-services",
  "toml",
@@ -2936,6 +2935,24 @@ dependencies = [
  "toml_edit",
  "tracing",
  "xkbcommon",
+]
+
+[[package]]
+name = "spatil-hud"
+version = "0.1.0"
+dependencies = [
+ "bytemuck",
+ "cgmath",
+ "cosmic-text",
+ "naga",
+ "png 0.18.1",
+ "pollster",
+ "resvg",
+ "serde",
+ "serde_json",
+ "spatil-config",
+ "tracing",
+ "wgpu",
 ]
 
 [[package]]

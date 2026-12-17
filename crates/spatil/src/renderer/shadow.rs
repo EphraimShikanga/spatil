@@ -2,7 +2,7 @@ use bytemuck::{Pod, Zeroable};
 use cgmath::{Matrix4, SquareMatrix};
 use wgpu::util::DeviceExt;
 
-use crate::hud::render::quad::Vertex;
+use spatil_hud::render::quad::Vertex;
 
 #[repr(C)]
 #[derive(Copy, Clone, Pod, Zeroable)]

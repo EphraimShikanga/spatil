@@ -18,6 +18,7 @@ use std::time::Duration;
 
 use cgmath::Vector3;
 use spatil_config::{Action, KeyCombo, SceneMode, SessionState, SpatilConfig};
+use spatil_hud::menu::MenuRuntime;
 
 use crate::input::drag::{Drag, Navigate};
 use crate::renderer::WgpuState;
@@ -26,7 +27,6 @@ use crate::familiar::banner::BannerRuntime;
 use crate::familiar::card::CardRuntime;
 use crate::familiar::crown::CrownRuntime;
 use crate::familiar::orb::OrbRuntime;
-use crate::hud::menu::MenuRuntime;
 use crate::familiar::tooltip::TooltipRuntime;
 use crate::familiar::module::{ModuleId, ModuleState};
 use crate::familiar::bluetooth::init_bluetooth;
@@ -188,7 +188,7 @@ pub struct SpatilState {
     pub banner: BannerRuntime,
     pub crown: CrownRuntime,
     pub level: crate::familiar::level::LevelRuntime,
-    pub hud_log: crate::hud::hudlog::HudLog,
+    pub hud_log: spatil_hud::hudlog::HudLog,
     /// The design's sample data in place of live services (`--fixture design`).
     pub fixture: crate::familiar::fixture_slot::Fixture,
     /// Every panel's demo data (`familiar/sample.rs`); mutated by the controls that have no backend.

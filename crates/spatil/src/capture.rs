@@ -5,8 +5,8 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 use smithay::reexports::calloop::channel::{Event, Sender, channel};
+use spatil_hud::render::snapshot::{Readback, rgba_rows, write_png};
 
-use crate::hud::render::snapshot::{Readback, rgba_rows, write_png};
 use crate::state::SpatilState;
 
 /// A readback not mapped by then has failed.

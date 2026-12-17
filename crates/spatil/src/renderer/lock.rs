@@ -1,9 +1,9 @@
 use smithay::reexports::wayland_server::backend::ObjectId;
 use spatil_config::parse_hex_color;
+use spatil_hud::render::gpu::begin_pass;
+use spatil_hud::render::quad::{QuadUniform, hud_mvp};
 
 use super::{FrameDraw, WgpuState};
-use crate::hud::render::gpu::begin_pass;
-use crate::hud::render::quad::{QuadUniform, hud_mvp};
 
 const LOCK_CLEAR: &str = "#0A0A0C";
 

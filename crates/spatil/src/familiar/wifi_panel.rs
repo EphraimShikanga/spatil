@@ -2,13 +2,13 @@
 
 use spatil_config::Corner;
 use spatil_services::nm::NetRequest;
+use spatil_hud::canvas::Canvas;
+use spatil_hud::widgets::{self, Style, hex};
 
-use crate::hud::canvas::Canvas;
 use crate::familiar::card::{Panel, Target};
 use crate::familiar::control::{ControlData, WifiNetwork};
 use crate::familiar::sample::Source;
 use crate::familiar::panels::HeadEnd;
-use crate::hud::widgets::{self, Style, hex};
 use smithay::reexports::calloop::timer::{TimeoutAction, Timer};
 use crate::state::SpatilState;
 
@@ -187,7 +187,7 @@ impl SpatilState {
         c.plate("current.plate", [x0 + 16.0, top, 348.0, 57.0], 14.0, hex("#1D2128"));
         c.plate("current.chip", [x0 + 28.0, top + 12.5, 32.0, 32.0], 16.0, hex("#4A90E2"));
         c.icon("current.icon", "wifi-current", x0 + 35.5, top + 20.0);
-        let (ssid, _) = crate::hud::text::fit(&net.ssid, &c.font, 13.0, 500, 184.5);
+        let (ssid, _) = spatil_hud::text::fit(&net.ssid, &c.font, 13.0, 500, 184.5);
         c.text("current.ssid", &ssid, x0 + 72.0, top + 12.0, 13.0, 500, 0.0, hex("#F2F4F8"));
         let security = if net.secured { "Secured" } else { "Open" };
         let (detail, button) = if data.wifi_connecting {
@@ -195,7 +195,7 @@ impl SpatilState {
         } else {
             (format!("Connected · {} · {security}", band_name(net.frequency_mhz)), "Disconnect")
         };
-        let (detail, _) = crate::hud::text::fit(&detail, &c.font, 11.5, 400, 184.5);
+        let (detail, _) = spatil_hud::text::fit(&detail, &c.font, 11.5, 400, 184.5);
         c.text("current.detail", &detail, x0 + 72.0, top + 30.0, 11.5, 400, 0.0, hex("#9AA3AF"));
         let w = c.measure(button, 12.0, 500, 0.0) + 20.0;
         let rect = [x0 + 352.0 - w, top + 13.5, w, 30.0];
@@ -224,7 +224,7 @@ impl SpatilState {
             c.icon(&format!("row.{i}.signal"), signal_icon(net.strength), x + 12.0, y + 12.0);
             let width = if net.secured { 268.0 } else { 294.0 };
             let weight = if open { 500 } else { 400 };
-            let (ssid, _) = crate::hud::text::fit(&net.ssid, &c.font, 13.0, weight, width);
+            let (ssid, _) = spatil_hud::text::fit(&net.ssid, &c.font, 13.0, weight, width);
             c.text(&format!("row.{i}.ssid"), &ssid, x + 42.0, y + 12.0, 13.0, weight, 0.0, hex("#F2F4F8"));
             if net.secured {
                 c.icon(&format!("row.{i}.lock"), "lock", x + 322.0, y + 14.0);
@@ -346,7 +346,7 @@ impl SpatilState {
                     self.network_request(NetRequest::Connect { ssid, psk: None });
                 } else {
                     self.card.wifi.expanded = Some(ssid);
-                    self.card.wifi.input = crate::hud::widgets::TextInput::password();
+                    self.card.wifi.input = spatil_hud::widgets::TextInput::password();
                     self.card.wifi.input_focused = true;
                 }
             }
