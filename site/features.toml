@@ -12,6 +12,9 @@
 # demo:   real | capture | preview | none (how the site shows it)
 # docs:   docs page under /docs/, required for works
 # needs:  what must exist first, required for everything but works
+#
+# A chapter is a stop on the landing page's camera track: `line` is its headline and
+# `body` the two sentences under it.
 
 schema = 1
 as_of = "2026-12-17"
@@ -21,102 +24,119 @@ n = 0
 slug = "flat"
 title = "Flat"
 line = "Spatil is a Wayland compositor where windows live in space."
+body = "A compositor for Linux, written in Rust and drawn with wgpu."
 
 [[chapter]]
 n = 1
 slug = "space"
 title = "Space"
 line = "Every window is an object: a position, a size, a rotation. The screen is just where the camera points."
+body = "Spatil keeps every window in one 3D scene and points a camera at it. Throw a window and it glides, then settles where it lands."
 
 [[chapter]]
 n = 2
 slug = "focus"
 title = "Focus"
 line = "Bring one forward. The rest of the world waits, dimmed, exactly where you left it."
+body = "Click a window and it comes forward at its real size, one pixel to one pixel. Everything else dims and stays where it was. Esc puts it back."
 
 [[chapter]]
 n = 3
 slug = "find"
 title = "Find anything"
 line = "However many windows you have, they're in one place, and you can always see the whole of it."
+body = "Alt+Tab doesn't open a list. The camera flies to each window in turn, most recent first. Zoom out and you see the whole world at once."
 
 [[chapter]]
 n = 4
 slug = "shape"
 title = "Shape it"
 line = "The same windows, arranged three ways."
+body = "Strata stands windows on a floor, with shadows and fog. Aether lets them float in a field of particles. Switching takes half a second, and nothing loses its place."
 
 [[chapter]]
 n = 5
 slug = "familiar"
 title = "Familiar"
 line = "No bar. One orb that knows the time, your alerts and your music."
+body = "Familiar is Spatil's shell: a clock that opens into one card. Wi-Fi, Bluetooth, sound, power, calendar and alerts are inside it, and all of them are live."
 
 [[chapter]]
 n = 6
 slug = "ask"
 title = "Ask"
 line = "Hold the orb and talk. It acts on the world through the same commands a script would use."
+body = "The agent's whole interface is built: the orb listens, thinks, shows its plan and works through it. It waits for its model, which will move your windows with the commands you can script."
 
 [[chapter]]
 n = 7
 slug = "hear"
 title = "Hear it"
 line = "Sound comes from where its window is. Move the window and the sound moves."
+body = "In Spatil a window is somewhere, so its sound can be too. A window further away is quieter, and one on the left plays on the left."
 
 [[chapter]]
 n = 8
 slug = "worlds"
 title = "Worlds"
 line = "Wallpapers were for flat screens. Spatil has a horizon."
+body = "A world replaces the wallpaper: a sky that keeps time, water that reflects your windows, a room to turn around in. They're ideas today, and one already runs on this page."
 
 [[chapter]]
 n = 9
 slug = "time"
 title = "Time"
 line = "Every move is a change to the scene graph. So the world can undo, and it can remember."
+body = "Every move is recorded in the scene graph, so the world can be undone, replayed and saved. On this page it already is."
 
 [[chapter]]
 n = 10
 slug = "screens"
 title = "Every screen"
 line = "Each monitor is a camera into the same world."
+body = "A second monitor won't be a second desktop. It's a second camera into the same world, so a window can cross from one to the other."
 
 [[chapter]]
 n = 11
 slug = "laptop"
 title = "Made for a laptop"
 line = "Built on one laptop, for laptops."
+body = "Gestures, the touchscreen, the lid, the hardware keys and the lock work today. What comes next makes a battery last: dimming, sleeping, and drawing nothing when nothing changes."
 
 [[chapter]]
 n = 12
 slug = "others"
 title = "Plays well with others"
 line = "No lock-in. Spatil speaks the protocols everyone else speaks."
+body = "Bars, launchers, input methods and lockers written for other compositors run on Spatil unchanged. Turn Familiar off and use your own shell, or run both."
 
 [[chapter]]
 n = 13
 slug = "glass"
 title = "Under the glass"
 line = "One frame, every 16.6 ms, on wgpu. No GL compositor underneath."
+body = "Each frame is drawn pass by pass: shadows, the floor, the windows, the shell, the night light, the cursor. Pull a frame apart and you can see every one."
 
 [[chapter]]
 n = 14
 slug = "script"
 title = "Script it"
 line = "Anything a protocol can't express is one JSON line away."
+body = "Everything Spatil does is a JSON line on a Unix socket: move the camera, place a window in three dimensions, listen for events. The console on this page speaks the same protocol."
 
 [[chapter]]
 n = 15
 slug = "open"
 title = "Built in the open"
 line = "For the people who'll build it with us."
+body = "Spatil is built in the open, on one laptop, with tools that make a bug easy to show: bug bundles, a nested dev loop, and a harness that checks the shell to the pixel."
 
 [[chapter]]
 n = 16
 slug = "get"
 title = "Get it"
 line = "Try it without leaving your desktop: Spatil runs as a window inside your current compositor."
+body = "Spatil is young. It is used every day on one laptop. Everything in front is real; everything in the fog is coming."
 
 # ── 1 Space ─────────────────────────────────────────────────────────────────────────
 
