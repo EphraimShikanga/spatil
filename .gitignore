@@ -1,4 +1,4 @@
 /target
-/site/spike/pkg
+/site/public/wasm
 /site/node_modules
 /site/build

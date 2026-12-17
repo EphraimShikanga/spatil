@@ -1,0 +1,61 @@
+---
+// The flat page's headline, its line under it, and where to go next.
+import { chapters } from '../../data/features';
+
+interface Props {
+  /** The world's copy: not a heading, and hidden from screen readers, which read the page's own. */
+  copy?: boolean;
+}
+const { copy = false } = Astro.props;
+const flat = chapters[0];
+const Tag = copy ? 'p' : 'h1';
+const tab = copy ? { tabindex: -1 } : {};
+---
+
+<div class="lead-inner">
+  <Tag class="line">{flat.line}</Tag>
+  <p class="body">{flat.body}</p>
+  <p class="next">
+    <a href="/docs/start/try-nested/" {...tab}>Try it nested</a>
+    <span aria-hidden="true">·</span>
+    <a href="/docs/" {...tab}>Read the docs</a>
+  </p>
+</div>
+
+<style>
+  .lead-inner {
+    max-width: 980px;
+  }
+  .line {
+    margin: 0;
+    font-size: clamp(34px, 5vw, 64px);
+    line-height: 1.04;
+    font-weight: 500;
+    letter-spacing: -0.03em;
+    text-wrap: balance;
+  }
+  .body {
+    margin: 22px 0 0;
+    font-size: 19px;
+    line-height: 1.5;
+    color: var(--t2);
+  }
+  .next {
+    display: flex;
+    gap: 12px;
+    margin: 22px 0 0;
+    font-size: 15px;
+    color: var(--t2);
+  }
+  .next a {
+    color: var(--text);
+    text-decoration: underline;
+    text-decoration-color: var(--accent);
+    text-underline-offset: 3px;
+  }
+  @media (max-width: 860px) {
+    .body {
+      font-size: 16px;
+    }
+  }
+</style>

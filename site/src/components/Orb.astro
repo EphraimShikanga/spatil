@@ -101,6 +101,9 @@ const switches = [
     html.dataset.motion = stored('motion') ?? (matchMedia('(prefers-reduced-motion: reduce)').matches ? 'reduce' : 'full');
     html.dataset.sound = stored('sound') ?? 'off';
     html.dataset.scene = stored('scene') ?? 'strata';
+    const corner = stored('orb');
+    if (corner) html.dataset.orb = corner;
+    else delete html.dataset.orb;
     const light = stored('theme') ?? (matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark');
     html.dataset.theme = html.dataset.surface === 'docs' ? light : 'dark';
     html.dataset.themePref = light;
@@ -151,6 +154,48 @@ const switches = [
     if (returnFocus) orb.focus();
   }
   const isOpen = () => orb.getAttribute('aria-expanded') === 'true';
+
+  // ── dragged to a corner, it snaps there and stays, as in Spatil ──
+  const CORNERS = ['top_left', 'top_right', 'bottom_left', 'bottom_right', 'bottom'] as const;
+  let drag: { id: number; x: number; y: number; moved: boolean } | null = null;
+  orb.addEventListener('pointerdown', (e) => {
+    if (e.button !== 0) return;
+    drag = { id: e.pointerId, x: e.clientX, y: e.clientY, moved: false };
+    orb.setPointerCapture(e.pointerId);
+  });
+  orb.addEventListener('pointermove', (e) => {
+    if (!drag || e.pointerId !== drag.id) return;
+    const dx = e.clientX - drag.x;
+    const dy = e.clientY - drag.y;
+    if (!drag.moved && Math.hypot(dx, dy) < 6) return;
+    if (!drag.moved) close(false);
+    drag.moved = true;
+    orb.classList.add('dragging');
+    orb.style.translate = `${dx}px ${dy}px`;
+  });
+  orb.addEventListener('pointerup', (e) => {
+    if (!drag || e.pointerId !== drag.id) return;
+    const moved = drag.moved;
+    drag = null;
+    if (!moved) return;
+    const b = orb.getBoundingClientRect();
+    const [cx, cy] = [b.left + b.width / 2, b.top + b.height / 2];
+    const [w, h] = [innerWidth, innerHeight];
+    const spots: Record<(typeof CORNERS)[number], [number, number]> = {
+      top_left: [0, 0],
+      top_right: [w, 0],
+      bottom_left: [0, h],
+      bottom_right: [w, h],
+      bottom: [w / 2, h],
+    };
+    const best = CORNERS.reduce((a, c) => (Math.hypot(spots[c][0] - cx, spots[c][1] - cy) < Math.hypot(spots[a][0] - cx, spots[a][1] - cy) ? c : a));
+    if (best === 'bottom') localStorage.removeItem('spatil.orb');
+    else store('orb', best);
+    orb.classList.remove('dragging');
+    orb.style.translate = '';
+    apply();
+    orb.addEventListener('click', (c) => c.stopImmediatePropagation(), { capture: true, once: true });
+  });
 
   orb.addEventListener('click', () => (isOpen() ? close() : open()));
   scrim.addEventListener('click', () => close(false));
@@ -221,6 +266,56 @@ const switches = [
   }
   .orb:hover {
     transform: translateY(-2px) scale(1.04);
+  }
+  .orb {
+    touch-action: none;
+  }
+  .orb.dragging {
+    transition: none;
+    cursor: grabbing;
+  }
+  :global([data-orb^='top']) .orb {
+    top: 76px;
+    bottom: auto;
+  }
+  :global([data-orb$='_left']) .orb {
+    left: 24px;
+    margin-left: 0;
+  }
+  :global([data-orb$='_right']) .orb {
+    left: auto;
+    right: 24px;
+    margin-left: 0;
+  }
+  :global([data-orb^='top']) .card {
+    top: 148px;
+    bottom: auto;
+    transform-origin: 50% 0;
+  }
+  :global([data-orb$='_left']) .card {
+    left: 24px;
+    transform: translateY(10px) scale(0.94);
+    transform-origin: 0 100%;
+  }
+  :global([data-orb$='_right']) .card {
+    left: auto;
+    right: 24px;
+    transform: translateY(10px) scale(0.94);
+    transform-origin: 100% 100%;
+  }
+  :global([data-orb='top_left']) .card {
+    transform-origin: 0 0;
+  }
+  :global([data-orb='top_right']) .card {
+    transform-origin: 100% 0;
+  }
+  :global([data-orb$='_left']) .open .card,
+  :global([data-orb$='_right']) .open .card {
+    transform: none;
+  }
+  :global([data-familiar='off']) .orb,
+  :global([data-hud='off']) .orb-root {
+    display: none;
   }
   .orb:focus-visible {
     outline-offset: 4px;

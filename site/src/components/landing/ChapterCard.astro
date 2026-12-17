@@ -1,0 +1,301 @@
+---
+// A chapter's copy: its line and body, what to try, and every feature with its status in words.
+import { features, STATUS_ORDER, STATUS_WORD, statusLabel, type Chapter } from '../../data/features';
+import { FOCUS, PASSES } from '../../landing/layout';
+
+interface Props {
+  ch: Chapter;
+  last: number;
+}
+const { ch, last } = Astro.props;
+const feats = features.filter((f) => f.chapter === ch.slug);
+const groups = STATUS_ORDER.map((s) => [s, feats.filter((f) => f.status === s)] as const).filter(([, l]) => l.length);
+const focus = feats.find((f) => f.slug === FOCUS[ch.slug]);
+const TOUCH: Record<string, string> = {
+  space: 'Drag a pane and throw it. Flick one down and it sinks back; click it to bring it forward.',
+  focus: "Click a pane: it comes forward and the world dims. Esc puts it back. Open a pane's menu, then drag the pane.",
+  find: 'The camera frames each pane in turn.',
+  shape: 'Switch the scene: it crossfades in half a second, then the switch stays in the corner.',
+  familiar: 'The orb was here all along. Drag it to a corner, and warm the page with night light.',
+  others: 'Switch the orb off, and a bar of your own takes the top of the screen.',
+  glass: 'Turn each pass off and watch the scene lose it.',
+  script: 'Type a command, or edit the config. The scene on this page obeys both.',
+  get: 'Copy the two commands. Spatil opens in a window on your own desktop.',
+};
+const touch = TOUCH[ch.slug] ?? focus?.touch ?? feats.find((f) => f.touch)?.touch;
+const pad = (n: number) => String(n).padStart(2, '0');
+---
+
+<div class="card-frame" data-chapter-card={ch.n}>
+  <article class="card" aria-labelledby={`${ch.slug}-line`}>
+    <p class="kicker"><span>{pad(ch.n)} / {pad(last)}</span><span>{ch.title}</span></p>
+    <h2 id={`${ch.slug}-line`}>{ch.line}</h2>
+    <p class="body">{ch.body}</p>
+    {
+      ch.slug === 'shape' && (
+        <div class="seg" role="group" aria-label="Scene">
+          <button type="button" data-scene-set="strata" aria-pressed="true">
+            Strata
+          </button>
+          <button type="button" data-scene-set="aether" aria-pressed="false">
+            Aether
+          </button>
+        </div>
+      )
+    }
+    {
+      ch.slug === 'familiar' && (
+        <label class="slider">
+          <span>Night light</span>
+          <input type="range" min="1900" max="6500" step="100" value="6500" data-night aria-valuetext="Off" />
+          <output data-night-out>Off</output>
+        </label>
+      )
+    }
+    {
+      ch.slug === 'others' && (
+        <div class="switch-row">
+          <span id="familiar-switch">Familiar</span>
+          <button type="button" role="switch" aria-checked="true" aria-labelledby="familiar-switch" data-familiar>
+            <span />
+          </button>
+        </div>
+      )
+    }
+    {
+      touch && (
+        <div class="touch">
+          {ch.slug === 'find' ? (
+            <p>
+              <kbd>←</kbd> <kbd>→</kbd> <span>{touch}</span> <span class="soft">Esc shows the whole track.</span>
+            </p>
+          ) : (
+            <p>
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true">
+                <path d="M5 3l14 8-6 1.6L10 19z" />
+              </svg>
+              <span>{touch}</span>
+            </p>
+          )}
+          {ch.slug === 'glass' && (
+            <div class="passes" role="group" aria-label="Render passes">
+              {PASSES.filter((p) => p.toggle).map((p) => (
+                <button type="button" aria-pressed={p.key === 'night' ? 'false' : 'true'} data-pass={p.key}>
+                  {p.name.replace(' and backdrop', '')}
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+      )
+    }
+    {
+      groups.length > 0 && (
+        <dl class="features">
+          {groups.map(([s, list]) => (
+            <div>
+              <dt>{STATUS_WORD[s]}</dt>
+              <dd>
+                {list.map((f, k) => (
+                  <>
+                    {k > 0 && <span aria-hidden="true"> · </span>}
+                    <span title={f.summary}>{f.name}</span>
+                    <span class="visually-hidden">: {f.summary} ({statusLabel(f)})</span>
+                  </>
+                ))}
+              </dd>
+            </div>
+          ))}
+        </dl>
+      )
+    }
+  </article>
+</div>
+
+<style>
+  .card {
+    box-sizing: border-box;
+    padding: 34px 38px 32px;
+    border-radius: var(--radius-card);
+    background: var(--card);
+    box-shadow:
+      inset 0 0 0 1px rgba(255, 255, 255, 0.06),
+      inset 0 1px 0 rgba(255, 255, 255, 0.05),
+      0 40px 80px rgba(0, 0, 0, 0.45);
+    display: flex;
+    flex-direction: column;
+    gap: 18px;
+    pointer-events: auto;
+  }
+  .kicker {
+    display: flex;
+    gap: 12px;
+    margin: 0;
+    font-family: var(--mono);
+    font-size: 12px;
+    color: var(--t2);
+  }
+  h2 {
+    margin: 0;
+    font-size: clamp(28px, 2.8vw, 40px);
+    line-height: 1.1;
+    font-weight: 500;
+    letter-spacing: -0.02em;
+    text-wrap: balance;
+  }
+  .body {
+    margin: 0;
+    font-size: 16.5px;
+    line-height: 1.55;
+    color: var(--t2);
+    text-wrap: pretty;
+  }
+  .touch {
+    padding-top: 18px;
+    border-top: 1px solid var(--hair);
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  .touch p {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin: 0;
+    font-size: 14.5px;
+    color: var(--text);
+  }
+  .touch svg {
+    flex: none;
+    color: var(--icon);
+  }
+  .touch .soft {
+    color: var(--t2);
+  }
+  .features {
+    margin: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    font-size: 12.5px;
+    line-height: 1.5;
+  }
+  .features div {
+    display: grid;
+    grid-template-columns: 76px minmax(0, 1fr);
+    gap: 14px;
+  }
+  .features dt {
+    color: var(--t2);
+  }
+  .features dd {
+    margin: 0;
+    color: var(--body);
+  }
+  .seg {
+    display: inline-flex;
+    align-self: flex-start;
+    padding: 3px;
+    gap: 2px;
+    border-radius: 11px;
+    background: var(--deep);
+  }
+  .seg button {
+    height: 32px;
+    padding: 0 16px;
+    border-radius: 9px;
+    font-size: 13.5px;
+    color: var(--t2);
+  }
+  .seg button[aria-pressed='true'] {
+    background: #2e333b;
+    color: var(--text);
+    font-weight: 500;
+  }
+  .slider {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) 56px;
+    align-items: center;
+    gap: 14px;
+    font-size: 14px;
+  }
+  .slider input {
+    accent-color: var(--amber);
+  }
+  .slider output {
+    font-family: var(--mono);
+    font-size: 12px;
+    color: var(--t2);
+    text-align: right;
+  }
+  .switch-row {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    font-size: 14px;
+  }
+  .switch-row span:first-child {
+    flex: 1;
+  }
+  [role='switch'] {
+    position: relative;
+    width: 36px;
+    height: 20px;
+    border-radius: 10px;
+    background: var(--s3);
+  }
+  [role='switch'] span {
+    position: absolute;
+    left: 2px;
+    top: 2px;
+    width: 16px;
+    height: 16px;
+    border-radius: 50%;
+    background: var(--t2);
+    transition: transform var(--open-ms) var(--ease-out);
+  }
+  [role='switch'][aria-checked='true'] {
+    background: var(--accent);
+  }
+  [role='switch'][aria-checked='true'] span {
+    transform: translateX(16px);
+    background: #fff;
+  }
+  .passes {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .passes button {
+    height: 28px;
+    padding: 0 11px;
+    border-radius: 9px;
+    font-size: 12.5px;
+    color: var(--t2);
+    box-shadow: inset 0 0 0 1px var(--t3);
+  }
+  .passes button[aria-pressed='true'] {
+    background: var(--s3);
+    color: var(--text);
+    box-shadow: none;
+  }
+  @media (max-width: 860px) {
+    .card {
+      padding: 20px 22px;
+      gap: 12px;
+    }
+    h2 {
+      font-size: 24px;
+    }
+    .body {
+      font-size: 14.5px;
+    }
+    .touch {
+      padding-top: 12px;
+    }
+    .touch p {
+      font-size: 13.5px;
+    }
+  }
+</style>

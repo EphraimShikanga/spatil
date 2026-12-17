@@ -1,0 +1,591 @@
+---
+// One pane of the landing's world; the wasm places it with a CSS matrix.
+import type { WorldPane } from '../../landing/layout';
+import { statusLabel } from '../../data/features';
+import { SOURCE } from '../../data/site';
+import Shot from './Shot.astro';
+import Lead from './Lead.astro';
+
+interface Props {
+  pane: WorldPane;
+  i: number;
+}
+const { pane: p, i } = Astro.props;
+const f = p.feature;
+const lit = ['feature', 'app'].includes(p.kind) && (p.status === 'works' || p.status === 'designed');
+const size = `width:${Math.round(p.w * 1000)}px;height:${Math.round(p.h * 1000)}px`;
+const interactive = ['console', 'config', 'terminal', 'dialog', 'pass'].includes(p.kind);
+const pad = (n: number) => String(n).padStart(2, '0');
+const toml = `[scene_graph]
+mode = "strata"           # or "aether"
+
+[scene_graph.strata]
+grid_color = "#2A2A30"
+grid_spacing = 0.2
+fog_density = 0.15
+enable_shadows = true
+window_pitch = 45.0
+
+[animation]
+spring_stiffness = 220.0
+damping = 0.02            # how long a throw glides
+`;
+---
+
+<div
+  class:list={['pane', `k-${p.kind}`, `s-${p.status}`, { lit, focus: p.focus, small: p.small, front: p.front }]}
+  data-i={i}
+  data-kind={p.kind}
+  data-chapter={p.chapter}
+  data-slug={f?.slug}
+  data-key={p.key}
+  style={size}
+  aria-hidden={interactive ? undefined : 'true'}
+  hidden={p.hidden}
+>
+  {
+    p.kind === 'feature' && f && (
+      <>
+        <div class="head">
+          <span>{f.name}</span>
+          {f.slug === 'window-states' && (
+            <button type="button" class="menu" data-menu aria-label="Window menu" tabindex="-1">
+              ⋯
+            </button>
+          )}
+        </div>
+        {lit && p.front ? (
+          <p class="summary">{f.summary}</p>
+        ) : lit ? (
+          <div class="bars">
+            <i style="width:78%" />
+            <i style="width:60%" />
+            <i style="width:70%" />
+          </div>
+        ) : (
+          <div class="hairs">
+            <i style="width:84%" />
+            <i style="width:66%" />
+            <i style="width:74%" />
+            <i style="width:40%" />
+          </div>
+        )}
+        {f.slug === 'raycast-input' && (
+          <button type="button" class="ray" data-ray tabindex="-1">
+            Click me at any angle
+          </button>
+        )}
+        <div class="foot">{statusLabel(f)}</div>
+      </>
+    )
+  }
+  {
+    p.kind === 'app' && (
+      <>
+        <div class="head">{p.title}</div>
+        <div class="bars">
+          <i style="width:70%" />
+          <i style="width:52%" />
+          <i style="width:64%" />
+        </div>
+      </>
+    )
+  }
+  {p.kind === 'shot' && <Shot />}
+  {p.kind === 'lead' && <Lead copy />}
+  {
+    p.kind === 'dialog' && (
+      <div class="dialog" role="dialog" aria-label="Window states">
+        <p>Snap to the left half</p>
+        <p class="soft">It follows the window on a spring.</p>
+        <button type="button" data-dialog-close>
+          Close
+        </button>
+      </div>
+    )
+  }
+  {
+    p.kind === 'pass' && (
+      <div class="pass">
+        <span class="num">{pad(Number(p.key ? ['buffers', 'import', 'scene', 'shadows', 'grid', 'windows', 'hud', 'night', 'cursor'].indexOf(p.key) + 1 : 0))}</span>
+        <span>{p.title}</span>
+      </div>
+    )
+  }
+  {
+    p.kind === 'console' && (
+      <section class="console" aria-label="Console">
+        <div class="head">Console</div>
+        <div class="log" data-log aria-live="polite">
+          <p class="in">
+            <span>›</span>
+            <code>{'{"command": "scene_state"}'}</code>
+          </p>
+        </div>
+        <form class="prompt" data-console>
+          <span aria-hidden="true">›</span>
+          <input name="line" aria-label="Command, one JSON line" autocomplete="off" spellcheck="false" value={'{"command": "move", "window_id": 1, "args": [0.4, 0.2, -0.6]}'} />
+        </form>
+        <div class="chips">
+          <button type="button" data-line='{"command": "scene_state"}'>scene_state</button>
+          <button type="button" data-line='{"command": "look_at", "args": [0.4, 0.1, -0.6]}'>look_at</button>
+          <button type="button" data-line='{"command": "action", "text": "toggle_scene"}'>toggle_scene</button>
+          <button type="button" data-line='{"command": "reset_view"}'>reset_view</button>
+        </div>
+      </section>
+    )
+  }
+  {
+    p.kind === 'config' && (
+      <section class="config" aria-label="spatil.toml">
+        <div class="head">
+          <span>spatil.toml</span>
+          <span class="state" data-config-state aria-live="polite">Applied</span>
+        </div>
+        <textarea data-config aria-label="spatil.toml, applied as you type" spellcheck="false">{toml}</textarea>
+      </section>
+    )
+  }
+  {
+    p.kind === 'terminal' && (
+      <section class="terminal" aria-label="Try it nested">
+        <div class="head">Try it nested</div>
+        <div class="tty">
+          <p>
+            <span>$</span>
+            <code data-cmd>git clone {SOURCE}</code>
+          </p>
+          <p>
+            <span>$</span>
+            <code data-cmd>cd spatil && cargo run --release</code>
+          </p>
+          <p class="soft">Spatil opens as a window. Close it to stop.</p>
+          <button type="button" data-copy>
+            Copy
+          </button>
+        </div>
+        <nav class="go" aria-label="Next">
+          <a class="primary" href="/docs/">
+            Read the docs
+          </a>
+          <a href="/docs/start/try-nested/">Try it nested</a>
+          <a href={SOURCE}>Source</a>
+        </nav>
+      </section>
+    )
+  }
+  {
+    p.kind === 'label' && (
+      <a class="label" href={`#${p.key}`} tabindex="-1">
+        <span class="n">{pad(p.chapter)}</span>
+        {p.title}
+      </a>
+    )
+  }
+</div>
+
+<style>
+  .pane {
+    position: absolute;
+    left: 0;
+    top: 0;
+    box-sizing: border-box;
+    overflow: hidden;
+    border-radius: 10px;
+    transform-origin: 0 0;
+    backface-visibility: hidden;
+    visibility: hidden;
+    user-select: none;
+    pointer-events: auto;
+    touch-action: none;
+  }
+  .pane.lit {
+    background: var(--s2);
+    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.05);
+  }
+  .k-feature:not(.lit) {
+    background: rgba(10, 10, 12, 0.74);
+    box-shadow: inset 0 0 0 1px var(--t3);
+  }
+  .pane.focus {
+    box-shadow:
+      inset 0 0 0 1px rgba(255, 255, 255, 0.05),
+      0 0 0 2px var(--accent);
+  }
+  .pane.s-idea {
+    filter: blur(0.5px);
+  }
+  .k-feature,
+  .k-app {
+    cursor: grab;
+  }
+  .k-feature:active,
+  .k-app:active {
+    cursor: grabbing;
+  }
+  .head {
+    height: 32px;
+    box-sizing: border-box;
+    padding: 0 13px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+    font-size: 13px;
+    font-weight: 500;
+    color: var(--text);
+    white-space: nowrap;
+    overflow: hidden;
+  }
+  .head > span:first-child {
+    flex: 1;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .k-feature:not(.lit) .head {
+    color: var(--t2);
+    border-bottom-color: var(--t3);
+  }
+  .small .head {
+    height: 24px;
+    padding: 0 9px;
+    font-size: 11px;
+  }
+  .summary {
+    margin: 0;
+    padding: 10px 13px 0;
+    font-size: 12.5px;
+    line-height: 1.45;
+    color: var(--icon, #c9cfd8);
+    text-wrap: pretty;
+  }
+  .bars,
+  .hairs {
+    padding: 14px 13px 0;
+    display: flex;
+    flex-direction: column;
+    gap: 9px;
+  }
+  .bars i {
+    display: block;
+    height: 6px;
+    border-radius: 3px;
+    background: var(--s3);
+  }
+  .hairs i {
+    display: block;
+    height: 1px;
+    background: var(--t3);
+  }
+  .small .bars,
+  .small .hairs {
+    padding: 8px 9px 0;
+    gap: 6px;
+  }
+  .foot {
+    position: absolute;
+    left: 13px;
+    right: 13px;
+    bottom: 10px;
+    font-size: 11.5px;
+    color: var(--t2);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .small .foot {
+    left: 9px;
+    bottom: 7px;
+    font-size: 10px;
+  }
+  .menu {
+    width: 24px;
+    height: 20px;
+    border-radius: 6px;
+    color: var(--t2);
+    font-size: 15px;
+    line-height: 1;
+  }
+  .menu:hover {
+    background: var(--s3);
+    color: var(--text);
+  }
+  .ray {
+    position: absolute;
+    right: 13px;
+    bottom: 30px;
+    height: 26px;
+    padding: 0 10px;
+    border-radius: 8px;
+    background: var(--s3);
+    font-size: 11.5px;
+    color: var(--text);
+  }
+  .ray[data-hit] {
+    box-shadow: 0 0 0 1.5px var(--accent);
+  }
+  .k-shot,
+  .k-lead {
+    overflow: visible;
+    border-radius: 10px;
+    background: transparent;
+    box-shadow: none;
+  }
+  .k-lead {
+    border-radius: 22px;
+    background: rgba(23, 27, 34, calc(var(--reveal, 0) * 1));
+    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, calc(var(--reveal, 0) * 0.06));
+    cursor: default;
+  }
+  .k-dialog {
+    border-radius: 10px;
+    background: var(--s3);
+    box-shadow:
+      0 0 0 1px rgba(255, 255, 255, 0.1),
+      0 18px 40px rgba(0, 0, 0, 0.5);
+  }
+  .dialog {
+    padding: 12px 14px;
+    font-size: 12.5px;
+  }
+  .dialog p {
+    margin: 0 0 4px;
+  }
+  .dialog .soft {
+    color: var(--t2);
+    font-size: 11.5px;
+  }
+  .dialog button {
+    position: absolute;
+    right: 12px;
+    bottom: 10px;
+    height: 24px;
+    padding: 0 10px;
+    border-radius: 7px;
+    background: var(--s2);
+    font-size: 11.5px;
+  }
+  .k-pass {
+    border-radius: 10px;
+    background: rgba(29, 33, 40, 0.55);
+    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.16);
+    cursor: default;
+  }
+  .k-pass[data-off] {
+    background: rgba(10, 10, 12, 0.4);
+    box-shadow: inset 0 0 0 1px var(--t3);
+    color: var(--t2);
+  }
+  .pass {
+    padding: 12px 14px;
+    font-size: 13px;
+  }
+  .pass .num {
+    margin-right: 10px;
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--t2);
+  }
+  .k-console,
+  .k-config,
+  .k-terminal {
+    background: var(--deep);
+    box-shadow:
+      0 0 0 1px rgba(255, 255, 255, 0.08),
+      0 30px 70px rgba(0, 0, 0, 0.5);
+    cursor: default;
+    user-select: text;
+    touch-action: auto;
+  }
+  .console,
+  .config,
+  .terminal {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+  }
+  .log {
+    flex: 1;
+    overflow: auto;
+    padding: 12px 14px 4px;
+    font-family: var(--mono);
+    font-size: 12px;
+    line-height: 1.5;
+  }
+  .log p {
+    display: flex;
+    gap: 10px;
+    margin: 0 0 6px;
+    color: var(--t2);
+    word-break: break-all;
+  }
+  .log p.in {
+    color: var(--text);
+  }
+  .log p.err {
+    color: var(--amber);
+  }
+  .log p > span {
+    flex: none;
+    color: var(--t3);
+  }
+  .log code {
+    font-family: inherit;
+    font-size: inherit;
+    background: none;
+    padding: 0;
+  }
+  .prompt {
+    display: flex;
+    gap: 10px;
+    align-items: center;
+    margin: 0 14px;
+    padding: 9px 0;
+    border-top: 1px solid rgba(255, 255, 255, 0.06);
+    font-family: var(--mono);
+    font-size: 12px;
+  }
+  .prompt span {
+    color: var(--accent);
+  }
+  .prompt input {
+    flex: 1;
+    min-width: 0;
+    border: 0;
+    background: transparent;
+    color: var(--text);
+    font: inherit;
+    outline: none;
+  }
+  .chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    padding: 0 14px 12px;
+  }
+  .chips button {
+    height: 24px;
+    padding: 0 9px;
+    border-radius: 7px;
+    background: var(--s2);
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--t2);
+  }
+  .chips button:hover {
+    color: var(--text);
+  }
+  .config .state {
+    flex: none;
+    font-weight: 400;
+    font-size: 11.5px;
+    color: var(--t2);
+  }
+  .config .state[data-error] {
+    color: var(--amber);
+  }
+  textarea {
+    flex: 1;
+    resize: none;
+    border: 0;
+    margin: 0;
+    padding: 12px 14px;
+    background: transparent;
+    color: var(--body);
+    font-family: var(--mono);
+    font-size: 11.5px;
+    line-height: 1.55;
+    outline: none;
+    white-space: pre;
+  }
+  .tty {
+    padding: 16px 18px 8px;
+    font-family: var(--mono);
+    font-size: 13px;
+    line-height: 1.6;
+  }
+  .tty p {
+    display: flex;
+    gap: 12px;
+    margin: 0 0 8px;
+  }
+  .tty p > span {
+    color: var(--t3);
+  }
+  .tty code {
+    font-family: inherit;
+    font-size: inherit;
+    background: none;
+    padding: 0;
+    word-break: break-all;
+  }
+  .tty .soft {
+    color: var(--t2);
+    padding-left: 22px;
+  }
+  .tty button {
+    height: 30px;
+    padding: 0 12px;
+    border-radius: 9px;
+    background: var(--s3);
+    font-size: 12.5px;
+  }
+  .go {
+    display: flex;
+    gap: 10px;
+    margin-top: auto;
+    padding: 0 18px 18px;
+  }
+  .go a {
+    height: 38px;
+    padding: 0 16px;
+    border-radius: 12px;
+    display: flex;
+    align-items: center;
+    background: var(--s3);
+    font-size: 13.5px;
+    color: var(--text);
+  }
+  .go a.primary {
+    background: var(--text);
+    color: var(--deep);
+    font-weight: 600;
+  }
+  .k-label {
+    width: auto !important;
+    height: auto !important;
+    overflow: visible;
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
+  }
+  .label {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 6px 11px 6px 8px;
+    border-radius: 10px;
+    background: rgba(15, 18, 22, 0.86);
+    box-shadow: inset 0 0 0 1px var(--hair);
+    font-size: 14px;
+    font-weight: 500;
+    color: var(--text);
+    white-space: nowrap;
+  }
+  .label::before {
+    content: '';
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: var(--accent);
+  }
+  .label:hover {
+    background: var(--s3);
+  }
+  .label .n {
+    font-family: var(--mono);
+    font-size: 12px;
+    font-weight: 400;
+    color: var(--t2);
+  }
+</style>

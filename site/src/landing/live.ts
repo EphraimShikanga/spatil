@@ -1,0 +1,297 @@
+// The live landing: loads Spatil's wasm, hands the poster over to the world, and keeps the
+// canvas and the DOM panes in step with one camera.
+import type { ChapterPlace } from './layout';
+import { Track, type Pose } from './track';
+import { wireTouches } from './touch';
+
+export interface Spatil {
+  frame(now: number): boolean;
+  panes(): Float32Array;
+  resize(w: number, h: number, cssW: number, cssH: number): void;
+  camera_goal(p: Float32Array): void;
+  camera_cut(p: Float32Array): void;
+  camera(): Float32Array;
+  set_origin(chapter: number, x: number, y: number, z: number): void;
+  set_reveal(goal: number): void;
+  reveal(): number;
+  set_cut(cut: boolean): void;
+  place_on_screen(i: number, x: number, y: number, w: number, h: number, z: number): void;
+  set_hidden(i: number, hidden: boolean): void;
+  grab(i: number, x: number, y: number, now: number): void;
+  drag(x: number, y: number, now: number): void;
+  release(now: number): boolean;
+  minimized(i: number): boolean;
+  restore(i: number): void;
+  present(i: number): void;
+  dismiss(): void;
+  presented(): number;
+  dim(): number;
+  tether(child: number, parent: number): void;
+  frame_pane(i: number): void;
+  unframe(): void;
+  set_aether(on: boolean): void;
+  set_overview(on: boolean): void;
+  is_aether(): boolean;
+  aether(): number;
+  set_pass(name: string, on: boolean): void;
+  apply_config(toml: string): string;
+  console(line: string): string;
+  backend(): string;
+  adapter(): string;
+  free(): void;
+}
+
+interface Module {
+  default: (opts: { module_or_path: string }) => Promise<unknown>;
+  Spatil: { start(canvas: HTMLCanvasElement, backend: string, layout: string, w: number, h: number): Promise<Spatil> };
+  night_light(kelvin: number): Float32Array;
+}
+
+interface WorldData {
+  panes: { chapter: number; hidden: boolean }[];
+  chapters: ChapterPlace[];
+}
+
+const STRIDE = 20;
+const html = document.documentElement;
+const DPR_CAP = 2;
+
+async function pickBuild(): Promise<'webgpu' | 'webgl'> {
+  const gpu = (navigator as Navigator & { gpu?: { requestAdapter(): Promise<unknown> } }).gpu;
+  if (gpu && !new URLSearchParams(location.search).has('webgl')) {
+    try {
+      if (await gpu.requestAdapter()) return 'webgpu';
+    } catch {
+      /* no adapter: WebGL2 */
+    }
+  }
+  return 'webgl';
+}
+
+export class Landing {
+  readonly ac = new AbortController();
+  readonly data: WorldData;
+  readonly track: Track;
+  readonly els: HTMLElement[];
+  readonly canvas: HTMLCanvasElement;
+  readonly dimmer: HTMLElement;
+  spatil: Spatil | null = null;
+  mod: Module | null = null;
+  /** Called with the chapter's number whenever another chapter comes into view. */
+  readonly onChapter: ((n: number) => void)[] = [];
+  private raf = 0;
+  private presented = -1;
+  private chapterShown = -1;
+
+  constructor(readonly root: HTMLElement) {
+    this.data = JSON.parse(document.getElementById('world-data')!.textContent!);
+    this.track = new Track(this.data.chapters);
+    this.els = [...root.querySelectorAll<HTMLElement>('[data-world] > .pane')];
+    this.canvas = root.querySelector('[data-canvas]')!;
+    this.dimmer = root.querySelector('[data-dimmer]')!;
+    const opts = { signal: this.ac.signal, passive: true } as const;
+    addEventListener('scroll', () => this.onScroll(), opts);
+    addEventListener('resize', () => this.onResize(), opts);
+    document.addEventListener('visibilitychange', () => this.schedule(), opts);
+    root.querySelector('[data-live-on]')?.addEventListener('click', () => {
+      localStorage.setItem('spatil.live', 'on');
+      html.dataset.live = 'pending';
+      this.start();
+    }, { signal: this.ac.signal });
+    this.onScroll();
+    if (html.dataset.live === 'pending') this.start();
+  }
+
+  destroy(): void {
+    this.ac.abort();
+    cancelAnimationFrame(this.raf);
+    this.raf = 0;
+    html.style.filter = '';
+    this.spatil?.free();
+    this.spatil = null;
+  }
+
+  async start(): Promise<void> {
+    try {
+      const build = await pickBuild();
+      const base = `/wasm/${build}/spatil_web`;
+      const mod = (await import(/* @vite-ignore */ `${base}.js`)) as Module;
+      await mod.default({ module_or_path: `${base}_bg.wasm` });
+      if (this.ac.signal.aborted) return;
+      this.sizeCanvas();
+      const [x, y, z, pitch, yaw, shift, fovy] = this.track.poster;
+      const layout = JSON.stringify({ pose: { eye: [x, y, z], pitch, yaw, shift, fovy }, panes: this.data.panes });
+      const spatil = await mod.Spatil.start(this.canvas, build, layout, innerWidth, innerHeight);
+      if (this.ac.signal.aborted) {
+        spatil.free();
+        return;
+      }
+      this.mod = mod;
+      this.spatil = spatil;
+    } catch (err) {
+      console.info('Spatil: no live scene, showing the posters instead.', err);
+      html.dataset.live = 'off';
+      return;
+    }
+    const s = this.spatil;
+    s.set_cut(html.dataset.motion === 'reduce');
+    s.set_aether(html.dataset.scene === 'aether');
+    this.handover();
+    html.dataset.live = 'on';
+    html.dataset.backend = s.backend().toLowerCase();
+    wireTouches(this);
+    this.update(true);
+  }
+
+  /** Places the flat page's headline and screenshot in the world exactly where CSS drew them. */
+  handover(): void {
+    const s = this.spatil!;
+    const lead = this.root.querySelector<HTMLElement>('[data-lead]')!;
+    const shot = this.root.querySelector<HTMLElement>('[data-shot]')!;
+    const rect = (el: HTMLElement) => {
+      const b = el.getBoundingClientRect();
+      return [b.left, b.top + scrollY, b.width, b.height] as const;
+    };
+    const [lr, sr] = [rect(lead), rect(shot)];
+    this.track.fitPoster(sr[1] + sr[3]);
+    s.camera_cut(new Float32Array(this.track.poster));
+    for (const [kind, r] of [['lead', lr], ['shot', sr]] as const) {
+      const i = this.els.findIndex((el) => el.dataset.kind === kind);
+      s.place_on_screen(i, r[0], r[1], r[2], r[3], 0);
+      this.els[i].style.width = `${r[2]}px`;
+      this.els[i].style.height = `${r[3]}px`;
+    }
+    this.track.read();
+    s.camera_cut(new Float32Array(this.track.pose()));
+    s.set_reveal(this.track.reveal());
+  }
+
+  private sizeCanvas(): void {
+    const dpr = Math.min(DPR_CAP, devicePixelRatio || 1);
+    this.canvas.width = Math.round(innerWidth * dpr);
+    this.canvas.height = Math.round(innerHeight * dpr);
+  }
+
+  private onResize(): void {
+    this.track.build();
+    if (this.spatil) {
+      this.sizeCanvas();
+      this.spatil.resize(this.canvas.width, this.canvas.height, innerWidth, innerHeight);
+      if (this.track.reveal() < 0.02) this.handover();
+    }
+    this.update(true);
+  }
+
+  private onScroll(): void {
+    if (this.track.overview) this.setOverview(false);
+    this.update(false);
+  }
+
+  /** Points the camera where the scroll says, and shows the chapter in view. */
+  update(cut: boolean): void {
+    const t = this.track;
+    t.read();
+    const n = t.current();
+    if (n !== this.chapterShown) this.showChapter(n);
+    const s = this.spatil;
+    if (s) {
+      const pose = new Float32Array(t.pose());
+      if (cut) s.camera_cut(pose);
+      else s.camera_goal(pose);
+      s.set_reveal(t.reveal());
+      this.schedule();
+    }
+  }
+
+  private showChapter(n: number): void {
+    const prev = this.chapterShown;
+    this.chapterShown = n;
+    const c = this.data.chapters[n];
+    for (const card of this.root.querySelectorAll<HTMLElement>('[data-chapter-card]')) card.classList.toggle('active', Number(card.dataset.chapterCard) === n);
+    const count = this.root.querySelector('[data-count]')!;
+    count.textContent = `${String(n).padStart(2, '0')} / ${String(this.data.chapters.length - 1).padStart(2, '0')}`;
+    this.root.querySelector('[data-count-title]')!.textContent = c.title;
+    this.root.dataset.chapter = c.slug;
+    this.root.toggleAttribute('data-past-shape', n >= 4);
+    const url = n === 0 ? location.pathname + location.search : `#${c.slug}`;
+    if (prev !== -1 && url !== location.hash && !(n === 0 && !location.hash)) history.replaceState(history.state, '', url);
+    this.spatil?.set_origin(n, c.x, 0, 0);
+    if (prev === 3) this.spatil?.unframe();
+    for (const f of this.onChapter) f(n);
+  }
+
+  setOverview(on: boolean): void {
+    const t = this.track;
+    if (t.overview === on) return;
+    t.overview = on;
+    this.root.toggleAttribute('data-overview', on);
+    this.spatil?.set_overview(on);
+    this.els.forEach((el, i) => {
+      if (el.dataset.kind !== 'label') return;
+      el.hidden = !on;
+      this.spatil?.set_hidden(i, !on);
+    });
+    this.root.querySelector('[data-count-title]')!.textContent = on ? 'Overview' : this.data.chapters[t.current()].title;
+    this.update(false);
+  }
+
+  schedule(): void {
+    if (!this.raf && this.spatil && !document.hidden) this.raf = requestAnimationFrame((now) => this.frame(now));
+  }
+
+  private frame(now: number): void {
+    this.raf = 0;
+    const s = this.spatil;
+    if (!s) return;
+    const moving = s.frame(now);
+    this.apply();
+    if (moving) this.schedule();
+  }
+
+  /** Assigns every pane the matrix the wasm computed from the canvas's own camera. */
+  private apply(): void {
+    const s = this.spatil!;
+    const a = s.panes();
+    const top = s.presented();
+    if (top !== this.presented) {
+      this.presented = top;
+      this.root.toggleAttribute('data-presenting', top >= 0);
+    }
+    for (let i = 0; i < this.els.length; i++) {
+      const el = this.els[i];
+      const o = i * STRIDE;
+      const opacity = a[o + 16];
+      const show = a[o + 18] > 0 && opacity > 0.004;
+      el.style.visibility = show ? 'visible' : 'hidden';
+      if (!show) continue;
+      if (el.dataset.kind === 'label') {
+        // Names on the overview stay readable: pinned to their spot on the floor, never scaled.
+        const [x, y, w] = [a[o + 12], a[o + 13], a[o + 15]];
+        el.style.transform = `translate(${x / w - 12}px, ${y / w - 15}px)`;
+        continue;
+      }
+      el.style.transform = `matrix3d(${a.subarray(o, o + 16).join(',')})`;
+      el.style.opacity = opacity >= 0.999 ? '' : opacity.toFixed(3);
+      el.style.zIndex = String(i === top ? 99999 : Math.max(1, Math.round(60000 - a[o + 17] * 600)));
+    }
+    const dim = s.dim();
+    this.dimmer.hidden = dim <= 0.001;
+    this.dimmer.style.opacity = dim.toFixed(3);
+    this.root.style.setProperty('--reveal', s.reveal().toFixed(3));
+    this.root.toggleAttribute('data-aether', s.aether() > 0.5);
+    this.root.toggleAttribute('data-revealed', s.reveal() > 0.98 && this.track.t < 1.3);
+  }
+
+  /** Night light over the whole page: Spatil's own multiplier, applied in linear light. */
+  nightLight(kelvin: number): void {
+    const m = this.mod?.night_light(kelvin);
+    if (!m) return;
+    const values = `${m[0]} 0 0 0 0 0 ${m[1]} 0 0 0 0 0 ${m[2]} 0 0 0 0 0 1 0`;
+    document.querySelector('#night-light feColorMatrix')?.setAttribute('values', values);
+    html.style.filter = kelvin < 6500 ? 'url(#night-light)' : '';
+  }
+
+  pose(): Pose {
+    return this.track.pose();
+  }
+}

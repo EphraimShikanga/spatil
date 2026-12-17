@@ -1,185 +1,393 @@
 ---
 import Base from '../layouts/Base.astro';
-import { chapters } from '../data/features';
+import { chapters, features, STATUS_WORD } from '../data/features';
+import { buildWorld, wasmSpecs } from '../landing/layout';
+import ChapterCard from '../components/landing/ChapterCard.astro';
+import WorldPane from '../components/landing/WorldPane.astro';
+import Shot from '../components/landing/Shot.astro';
+import Lead from '../components/landing/Lead.astro';
 
+const world = buildWorld();
 const flat = chapters[0];
+const last = chapters.length - 1;
+const data = JSON.stringify({ panes: wasmSpecs(world), chapters: world.chapters });
+const posterAlt = (slug: string) => {
+  const own = features.filter((f) => f.chapter === slug);
+  const words = own.slice(0, 4).map((f) => `${f.name} (${STATUS_WORD[f.status].toLowerCase()})`);
+  return `The ${chapters.find((c) => c.slug === slug)?.title} chapter in Spatil's scene: ${words.join(', ')}${own.length > 4 ? ', and more' : ''}.`;
+};
 ---
 
 <Base title="Spatil: windows live in space" description={`${flat.line} ${flat.body}`} surface="landing">
-  <main class="flat">
-    <a class="wordmark" href="/">Spatil</a>
-    <h1>{flat.line}</h1>
-    <p class="body">{flat.body}</p>
-    <div class="shot" role="img" aria-label="A Spatil desktop, seen straight on: a notes window, a terminal and a music player">
-      <div class="win notes">
-        <div class="bar">Notes</div>
-        <div class="lines">{[70, 88, 54, 80, 62].map((w) => <i style={`width:${w}%`} />)}</div>
-      </div>
-      <div class="win term focus">
-        <div class="bar">kitty — ~/spatil</div>
-        <div class="tty">
-          <div><span class="dim">$</span> cargo run --release</div>
-          <div class="soft">&nbsp;&nbsp;&nbsp;Compiling spatil v0.1.0</div>
-          <div class="soft">&nbsp;&nbsp;&nbsp;&nbsp;Finished release in 41.2s</div>
-          <div><span class="dim">$</span> <span class="caret"></span></div>
-        </div>
-      </div>
-      <div class="win music">
-        <div class="bar">Music</div>
-        <div class="lines">{[46, 30].map((w) => <i style={`width:${w}%`} />)}</div>
-      </div>
+  <script is:inline>
+    // Before first paint: the live scene, unless motion is reduced or the browser can draw neither WebGPU nor WebGL2.
+    (function () {
+      var h = document.documentElement;
+      var chose = null;
+      try { chose = localStorage.getItem('spatil.live'); } catch (e) {}
+      var gpu = 'gpu' in navigator;
+      if (!gpu) {
+        try { gpu = !!document.createElement('canvas').getContext('webgl2'); } catch (e) {}
+      }
+      h.dataset.live = gpu && (h.dataset.motion !== 'reduce' || chose === 'on') ? 'pending' : 'off';
+    })();
+  </script>
+  <svg class="defs" width="0" height="0" aria-hidden="true">
+    <filter id="night-light" color-interpolation-filters="linearRGB">
+      <feColorMatrix type="matrix" values="1 0 0 0 0 0 1 0 0 0 0 0 1 0 0 0 0 0 1 0"></feColorMatrix>
+    </filter>
+  </svg>
+  <div class="landing" data-landing>
+    <canvas class="world-canvas" data-canvas aria-hidden="true"></canvas>
+    <div class="world" data-world>
+      {world.panes.map((p, i) => <WorldPane pane={p} i={i} />)}
+      <div class="dimmer" data-dimmer hidden></div>
     </div>
-    <p class="next">
-      <a href="/docs/start/try-nested/">Try it nested</a>
-      <span aria-hidden="true">·</span>
-      <a href="/docs/">Read the docs</a>
-    </p>
-  </main>
+
+    <a class="wordmark" href="/">Spatil</a>
+    <p class="counter" aria-hidden="true"><span data-count>00 / {String(last).padStart(2, '0')}</span><span data-count-title>{flat.title}</span></p>
+    <div class="corner-scene" role="group" aria-label="Scene">
+      <button type="button" data-scene-set="strata" aria-pressed="true">Strata</button>
+      <button type="button" data-scene-set="aether" aria-pressed="false">Aether</button>
+    </div>
+    <div class="topbar" data-topbar hidden>
+      <span class="ws"><b>1</b> 2 3</span>
+      <span class="fill"></span>
+      <span>cpu 7%</span>
+      <span>wlan 82%</span>
+      <button type="button" data-topbar-familiar>Familiar back</button>
+    </div>
+    <p class="aside" aria-hidden="true">That was a window. So is this.</p>
+
+    <main class="track">
+      <section id="flat" class="stop flat" data-chapter="0">
+        <div class="poster">
+          <div class="lead" data-lead><Lead /></div>
+          <div class="shot-box" data-shot role="img" aria-label="A Spatil desktop, seen straight on: a notes window, a terminal and a music player">
+            <Shot />
+          </div>
+        </div>
+        <p class="live-on">
+          <button type="button" data-live-on>Show the live scene</button>
+          <span>It moves as you scroll; with reduced motion on, the camera cuts instead of travelling.</span>
+        </p>
+      </section>
+      {
+        chapters.slice(1).map((ch) => (
+          <section id={ch.slug} class="stop" data-chapter={ch.n}>
+            <ChapterCard ch={ch} last={last} />
+            <img class="poster-img" src={`/posters/${ch.slug}.webp`} alt={posterAlt(ch.slug)} width="1440" height="900" loading="lazy" decoding="async" />
+          </section>
+        ))
+      }
+    </main>
+  </div>
+  <script type="application/json" id="world-data" set:html={data} />
 </Base>
 
+<script>
+  import '../landing/main';
+</script>
+
 <style>
-  .flat {
-    max-width: 1440px;
-    margin: 0 auto;
-    padding: 30px 120px 140px;
+  .defs {
+    position: absolute;
   }
+  .world-canvas,
+  .world {
+    position: fixed;
+    inset: 0;
+    width: 100vw;
+    height: 100vh;
+  }
+  .world-canvas {
+    z-index: 0;
+    display: block;
+  }
+  .world {
+    z-index: 1;
+    overflow: hidden;
+    pointer-events: none;
+  }
+  .dimmer {
+    position: absolute;
+    inset: 0;
+    z-index: 99990;
+    background: #000;
+    pointer-events: auto;
+  }
+  :global(html:not([data-live='on'])) .world-canvas,
+  :global(html:not([data-live='on'])) .world {
+    display: none;
+  }
+
   .wordmark {
-    display: inline-block;
-    margin-left: -80px;
+    position: fixed;
+    left: 40px;
+    top: 30px;
+    z-index: 4;
     font-size: 16px;
     font-weight: 600;
     letter-spacing: 0.01em;
   }
-  h1 {
-    max-width: 980px;
-    margin: 76px 0 0;
-    font-size: clamp(36px, 5vw, 64px);
-    line-height: 1.04;
-    font-weight: 500;
-    letter-spacing: -0.03em;
-    text-wrap: balance;
-  }
-  .body {
-    margin: 22px 0 0;
-    font-size: 19px;
-    line-height: 1.5;
-    color: var(--t2);
-  }
-  .shot {
-    position: relative;
-    max-width: 1200px;
-    aspect-ratio: 1200 / 440;
-    margin-top: 44px;
-    border-radius: 10px;
-    overflow: hidden;
-    background: #0d0e11;
-    box-shadow: inset 0 0 0 1px var(--hair);
-  }
-  .win {
-    position: absolute;
-    border-radius: 8px;
-    background: var(--s2);
-    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.05);
-    overflow: hidden;
-  }
-  .notes {
-    left: 5%;
-    top: 15.9%;
-    width: 25%;
-    height: 56.8%;
-  }
-  .term {
-    left: 33.3%;
-    top: 10.5%;
-    width: 35%;
-    height: 68.2%;
-  }
-  .music {
-    left: 71.7%;
-    top: 18.6%;
-    width: 23.3%;
-    height: 50%;
-  }
-  .focus {
-    box-shadow:
-      inset 0 0 0 1px rgba(255, 255, 255, 0.05),
-      0 0 0 2px var(--accent);
-  }
-  .bar {
-    height: 26px;
-    padding: 0 12px;
-    display: flex;
-    align-items: center;
-    border-bottom: 1px solid var(--hair-soft);
-    font-size: 11.5px;
-    color: var(--t2);
-  }
-  .lines {
-    padding: 16px;
-    display: flex;
-    flex-direction: column;
-    gap: 10px;
-  }
-  .lines i {
-    display: block;
-    height: 6px;
-    border-radius: 3px;
-    background: var(--s3);
-  }
-  .tty {
-    padding: 14px 16px;
-    font-family: var(--mono);
-    font-size: 12px;
-    line-height: 1.7;
-    color: var(--body);
-    white-space: nowrap;
-  }
-  .dim {
-    color: var(--t3);
-  }
-  .soft {
-    color: var(--t2);
-  }
-  .caret {
-    display: inline-block;
-    width: 7px;
-    height: 13px;
-    vertical-align: -2px;
-    background: var(--body);
-  }
-  .next {
+  .counter {
+    position: fixed;
+    right: 40px;
+    top: 32px;
+    z-index: 4;
     display: flex;
     gap: 12px;
-    margin: 28px 0 0;
-    font-size: 15px;
+    margin: 0;
+    font-family: var(--mono);
+    font-size: 12px;
     color: var(--t2);
   }
-  .next a {
+  .counter span:last-child {
     color: var(--text);
+  }
+  .corner-scene {
+    position: fixed;
+    right: 32px;
+    top: 62px;
+    z-index: 4;
+    display: inline-flex;
+    padding: 3px;
+    gap: 2px;
+    border-radius: 11px;
+    background: var(--deep);
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity var(--open-ms) ease;
+  }
+  .corner-scene button {
+    height: 28px;
+    padding: 0 12px;
+    border-radius: 9px;
+    font-size: 12.5px;
+    color: var(--t2);
+  }
+  .corner-scene button[aria-pressed='true'] {
+    background: #2e333b;
+    color: var(--text);
+  }
+  :global(html[data-live='on']) [data-past-shape]:not([data-overview]) .corner-scene {
+    opacity: 1;
+    pointer-events: auto;
+  }
+  .topbar {
+    position: fixed;
+    inset: 0 0 auto;
+    z-index: 5;
+    height: 30px;
+    display: flex;
+    align-items: center;
+    gap: 18px;
+    padding: 0 16px;
+    background: var(--deep);
+    box-shadow: inset 0 -1px 0 var(--hair);
+    font-family: var(--mono);
+    font-size: 12px;
+    color: var(--t2);
+  }
+  .topbar[hidden] {
+    display: none;
+  }
+  .topbar b {
+    color: var(--text);
+    font-weight: 400;
+  }
+  .topbar .fill {
+    flex: 1;
+  }
+  .topbar button {
+    color: var(--text);
+    font-size: 12px;
     text-decoration: underline;
     text-decoration-color: var(--accent);
     text-underline-offset: 3px;
   }
+  .aside {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 112px;
+    z-index: 3;
+    margin: 0;
+    text-align: center;
+    font-size: 22px;
+    letter-spacing: -0.01em;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 600ms ease;
+  }
+  :global(html[data-live='on']) [data-revealed] .aside {
+    opacity: 1;
+  }
+
+  /* The flat page: the poster, and the whole landing when there is no live scene. */
+  .poster {
+    max-width: 1440px;
+    margin: 0 auto;
+    padding: 106px 120px 0;
+  }
+  .shot-box {
+    max-width: 1200px;
+    aspect-ratio: 1200 / 440;
+    margin-top: 40px;
+  }
+  .live-on {
+    display: none;
+  }
+  .poster-img {
+    display: none;
+  }
+
+  /* Live: the page is a scroll track; each chapter is one screen of it. */
+  :global(html:not([data-live='off'])) .stop {
+    height: 100vh;
+    pointer-events: none;
+  }
+  :global(html:not([data-live='off'])) .flat {
+    height: 200vh;
+  }
+  :global(html:not([data-live='off'])) .poster {
+    pointer-events: auto;
+  }
+  :global(html[data-live='on']) .poster {
+    opacity: 0;
+    pointer-events: none;
+  }
+  .track :global(.card-frame) {
+    position: fixed;
+    inset: 0;
+    z-index: 3;
+    perspective: 1500px;
+    perspective-origin: 50% 27%;
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity 320ms ease;
+  }
+  .track :global(.card-frame.active) {
+    opacity: 1;
+  }
+  .track :global(.card-frame:not(.active) .card),
+  [data-overview] .track :global(.card) {
+    pointer-events: none;
+  }
+  [data-overview] .track :global(.card-frame) {
+    opacity: 0;
+  }
+  .track :global(.card) {
+    position: absolute;
+    left: 64px;
+    top: 96px;
+    width: min(540px, 40vw);
+    max-height: calc(100vh - 200px);
+    overflow: auto;
+    transform-origin: 100% 50%;
+    transform: rotateY(5deg);
+  }
+  :global(html[data-familiar='off']) .track :global(.card) {
+    top: 56px;
+  }
+
+  /* Without the live scene: a document, each chapter its card and a picture. */
+  :global(html[data-live='off']) .stop:not(.flat) {
+    max-width: 1440px;
+    margin: 0 auto;
+    padding: 72px 64px;
+    display: grid;
+    grid-template-columns: minmax(0, 540px) minmax(0, 1fr);
+    align-items: start;
+    gap: 48px;
+  }
+  :global(html[data-live='off']) .poster-img {
+    display: block;
+    width: 100%;
+    height: auto;
+    border-radius: 14px;
+    box-shadow: inset 0 0 0 1px var(--hair);
+    background: var(--deep);
+  }
+  :global(html[data-live='off']) .counter,
+  :global(html[data-live='off']) .corner-scene {
+    display: none;
+  }
+  :global(html[data-live='off']) .wordmark {
+    position: absolute;
+  }
+  :global(html[data-live='off']) .live-on {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 14px;
+    max-width: 1440px;
+    margin: 40px auto 0;
+    padding: 0 120px;
+    font-size: 14px;
+    color: var(--t2);
+  }
+  .live-on button {
+    height: 36px;
+    padding: 0 16px;
+    border-radius: 11px;
+    background: var(--s3);
+    color: var(--text);
+    font-size: 14px;
+  }
+  :global(html[data-live='off'][data-motion='full']) .live-on {
+    display: none;
+  }
+  :global(html[data-cursor='off']) :global(*) {
+    cursor: none !important;
+  }
+
   @media (max-width: 860px) {
-    .flat {
-      padding: 22px 20px 140px;
-    }
     .wordmark {
-      margin-left: 0;
+      left: 20px;
+      top: 22px;
       font-size: 15px;
     }
-    h1 {
-      margin-top: 64px;
+    .counter {
+      right: 20px;
+      top: 24px;
     }
-    .body {
-      font-size: 16px;
+    .corner-scene {
+      top: auto;
+      bottom: 104px;
+      right: 16px;
     }
-    .shot {
+    .poster {
+      padding: 86px 20px 0;
+    }
+    .shot-box {
       aspect-ratio: auto;
       height: 330px;
     }
-    .tty {
-      font-size: 10px;
+    .track :global(.card) {
+      left: 12px;
+      right: 12px;
+      top: 60px;
+      width: auto;
+      max-height: 46vh;
+      transform: none;
+    }
+    .track :global(.card .features) {
+      display: none;
+    }
+    .aside {
+      bottom: 104px;
+      font-size: 17px;
+    }
+    :global(html[data-live='off']) .stop:not(.flat) {
+      display: block;
+      padding: 40px 16px;
+    }
+    :global(html[data-live='off']) .poster-img {
+      margin-top: 16px;
+    }
+    :global(html[data-live='off']) .live-on {
+      padding: 0 20px;
     }
   }
 </style>

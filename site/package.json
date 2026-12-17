@@ -5,8 +5,10 @@
   "scripts": {
     "dev": "astro dev",
     "check": "astro check",
-    "build": "astro check && astro build && pagefind --site dist",
+    "wasm": "tools/wasm.sh",
+    "build": "npm run wasm && astro check && astro build && pagefind --site dist",
     "preview": "astro preview",
+    "posters": "node tools/posters.mjs",
     "ref": "cd .. && cargo xtask site-ref"
   },
   "dependencies": {
