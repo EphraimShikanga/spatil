@@ -8,6 +8,7 @@ const typing = (el: Element | null) => el instanceof HTMLInputElement || el inst
 
 export function wirePreviews(l: Landing): void {
   const s = l.spatil!;
+  const m = l.mod!;
   const signal = l.ac.signal;
   const els = l.els;
   const kick = () => l.schedule();
@@ -41,6 +42,7 @@ export function wirePreviews(l: Landing): void {
     let on = false;
     let hovered = -1;
     let focus = NaN;
+    let last = 0;
     for (const { el, i } of panes) el.addEventListener('pointerenter', () => ((hovered = i), kick()), { signal });
     const set = (v: boolean) => {
       on = v;
@@ -51,14 +53,15 @@ export function wirePreviews(l: Landing): void {
     };
     b.addEventListener('click', () => set(!on), { signal });
     ends.push(() => on && set(false));
-    l.onFrame.push((a) => {
+    l.onFrame.push((a, now) => {
       if (!on) return;
       const near = Math.min(...panes.map(({ i }) => a[i * STRIDE + DISTANCE]));
       const target = hovered >= 0 && panes.some(({ i }) => i === hovered) ? a[hovered * STRIDE + DISTANCE] : near;
-      focus = Number.isNaN(focus) ? target : focus + (target - focus) * 0.14;
+      focus = Number.isNaN(focus) ? target : m.pull_focus(focus, target, (now - last) / 1000);
+      last = now;
       if (Math.abs(target - focus) > 0.002) kick();
       for (const { el, i } of panes) {
-        const px = Math.min(5, Math.abs(a[i * STRIDE + DISTANCE] - focus) * 8);
+        const px = m.blur(a[i * STRIDE + DISTANCE] - focus);
         el.style.filter = px > 0.15 ? `blur(${px.toFixed(2)}px)` : 'none';
       }
     });
@@ -98,7 +101,7 @@ export function wirePreviews(l: Landing): void {
       if (!on) return;
       const shown = panes.filter(({ i }) => a[i * STRIDE + VISIBLE] > 0);
       const far = Math.max(...shown.map(({ i }) => a[i * STRIDE + DISTANCE]));
-      for (const { el, i } of shown) el.classList.toggle('xray', i !== xray && a[i * STRIDE + DISTANCE] < far - 0.08);
+      for (const { el, i } of shown) el.classList.toggle('xray', i !== xray && m.see_through(a[i * STRIDE + DISTANCE], far));
     });
   }
 
@@ -111,7 +114,8 @@ export function wirePreviews(l: Landing): void {
     let state: 'off' | 'waiting' | 'drifted' = 'off';
     let drifted: number[] = [];
     let timer = 0;
-    const DEPTH = 0.5;
+    // Spatil waits 20 s; nobody waits that long on a web page.
+    const WAIT_MS = 6000;
     world.addEventListener(
       'pointerdown',
       (e) => {
@@ -123,7 +127,7 @@ export function wirePreviews(l: Landing): void {
     const drift = () => {
       for (const { i } of windowsOf(n)) {
         if (touched.has(i) || s.presented() === i || s.minimized(i)) continue;
-        s.drift(i, DEPTH, true);
+        s.tidy(i, true);
         drifted.push(i);
       }
       state = 'drifted';
@@ -132,7 +136,7 @@ export function wirePreviews(l: Landing): void {
     };
     const end = () => {
       clearTimeout(timer);
-      for (const i of drifted) s.drift(i, -DEPTH, false);
+      for (const i of drifted) s.tidy(i, false);
       drifted = [];
       state = 'off';
       label(b, 'Try it', false);
@@ -145,7 +149,7 @@ export function wirePreviews(l: Landing): void {
         touched.clear();
         state = 'waiting';
         label(b, 'Now leave them alone…', true);
-        timer = window.setTimeout(drift, 6000);
+        timer = window.setTimeout(drift, WAIT_MS);
       },
       { signal },
     );
@@ -183,22 +187,11 @@ export function wirePreviews(l: Landing): void {
   const bend = els[curved]?.querySelector<HTMLInputElement>('[data-bend]');
   if (bend) {
     const panes = windowsOf(Number(els[curved].dataset.chapter)).filter(({ i }) => i !== curved);
-    let base: Map<number, Float32Array> | null = null;
-    let centre = [0, 0];
+    const ids = Uint32Array.from(panes.map(({ i }) => i));
+    let bent = false;
     const apply = (v: number) => {
-      if (!base) {
-        base = new Map(panes.map(({ i }) => [i, s.home(i)]));
-        const eye = s.camera();
-        centre = [eye[0], eye[2]];
-      }
-      const [cx, cz] = centre;
-      for (const [i, [x, y, z, yaw]] of base) {
-        const d = Math.max(0.3, cz - z);
-        const th = (x - cx) / d;
-        const [bx, bz] = [cx + d * Math.sin(th), cz - d * Math.cos(th)];
-        s.pose_pane(i, x + (bx - x) * v, y, z + (bz - z) * v, yaw + (-(th * 180) / Math.PI - yaw) * v);
-      }
-      if (v === 0) base = null;
+      s.bend(ids, v);
+      bent = v > 0;
       kick();
     };
     const toggle = chip('curved-walls');
@@ -211,7 +204,7 @@ export function wirePreviews(l: Landing): void {
       bend.dispatchEvent(new Event('input'));
     }, { signal });
     ends.push(() => {
-      if (!base) return;
+      if (!bent) return;
       bend.value = '0';
       bend.dispatchEvent(new Event('input'));
     });
@@ -278,11 +271,12 @@ export function wirePreviews(l: Landing): void {
       () => {
         drawing = false;
         const n = l.track.current();
+        const outline = Float32Array.from(points.flat());
         const picked = windowsOf(n)
           .filter(({ el }) => el.style.visibility !== 'hidden' && !el.hidden)
           .filter(({ el }) => {
             const r = el.getBoundingClientRect();
-            return inside([r.left + r.width / 2, r.top + r.height / 2], points);
+            return m.in_lasso(outline, r.left + r.width / 2, r.top + r.height / 2);
           })
           .map(({ i }) => i);
         line.setAttribute('points', '');
@@ -319,17 +313,6 @@ export function wirePreviews(l: Landing): void {
     );
     ends.push(() => state !== 'off' && end());
   }
-}
-
-/** Whether point `p` is inside the polygon `poly` (even-odd). */
-function inside([x, y]: [number, number], poly: [number, number][]): boolean {
-  let hit = false;
-  for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
-    const [xi, yi] = poly[i];
-    const [xj, yj] = poly[j];
-    if (yi > y !== yj > y && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) hit = !hit;
-  }
-  return hit;
 }
 
 function drawMinimap(canvas: HTMLCanvasElement, l: Landing, frames: number[]): void {

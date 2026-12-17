@@ -4,6 +4,7 @@ use cgmath::{Deg, InnerSpace, Matrix4, Point3, SquareMatrix, Vector3, Vector4, Z
 use serde::Deserialize;
 use spatil_config::{SceneMode, SpatilConfig};
 use spatil_hud::motion::{EASE_IN_OUT, Tween, spring_step};
+use spatil_hud::world::arrange;
 use spatil_hud::world::pipeline::OPENGL_TO_WGPU_MATRIX;
 
 /// Site units per compositor unit: the site's panes are about a third of a window's size, so a
@@ -20,8 +21,6 @@ const MINIMIZED_FADE: f32 = 0.45;
 const GLIDE_STOP: f32 = 0.03;
 /// A release moving down faster than this, and mostly down, is a flick that minimizes.
 const RELEASE_STILL_MS: f64 = 150.0;
-/// The tidy desk's drift: slow enough to watch, critically damped.
-const SOFT_STIFFNESS: f32 = 6.0;
 const FLICK_SPEED: f32 = 1.1;
 const SETTLE: f32 = 1e-4;
 /** Panes this far from the eye have faded out. */
@@ -329,6 +328,13 @@ struct Placed {
     opacity: f32,
 }
 
+/// Each bent pane's flat home and yaw, and the eye (x, z) they bend around.
+#[derive(Debug, Clone)]
+struct BendBase {
+    flat: Vec<(usize, Vector3<f32>, f32)>,
+    eye: [f32; 2],
+}
+
 pub struct Scene {
     pub panes: Vec<Pane>,
     pub look: Look,
@@ -353,6 +359,8 @@ pub struct Scene {
     pub particles: bool,
     /// The whole track from above: nothing fades with distance.
     pub overview: bool,
+    /// While walls are bent: what they bend from.
+    bend_base: Option<BendBase>,
 }
 
 impl Scene {
@@ -377,6 +385,7 @@ impl Scene {
             grid: true,
             particles: true,
             overview: false,
+            bend_base: None,
             look,
         }
     }
@@ -642,6 +651,29 @@ impl Scene {
         p.pos.set_goal(p.home);
     }
 
+    /// Curved walls: bends `panes` by `amount` around the eye as it stands when the bend begins.
+    pub fn bend(&mut self, panes: &[usize], amount: f32) {
+        if self.bend_base.is_none() {
+            let flat = panes.iter().filter_map(|&i| self.home_of(i).map(|(h, yaw)| (i, h, yaw))).collect();
+            let eye = self.pose().eye;
+            self.bend_base = Some(BendBase { flat, eye: [eye[0], eye[2]] });
+        }
+        let Some(base) = self.bend_base.clone() else { return };
+        for (i, home, yaw) in base.flat {
+            let (to, turn) = arrange::bend(home, yaw, base.eye, amount);
+            self.pose_pane(i, to, turn);
+        }
+        if amount <= 0.0 {
+            self.bend_base = None;
+        }
+    }
+
+    /// The tidy desk: sends pane `i` back slowly, or brings it home.
+    pub fn tidy(&mut self, i: usize, back: bool) {
+        let depth = arrange::TIDY_DEPTH * SITE_SCALE;
+        self.drift(i, if back { depth } else { -depth }, back);
+    }
+
     /// Where pane `i` rests, and its yaw in degrees.
     pub fn home_of(&self, i: usize) -> Option<(Vector3<f32>, f32)> {
         self.panes.get(i).map(|p| (p.home, p.yaw + p.turn.goal))
@@ -719,7 +751,7 @@ impl Scene {
                 if self.cut {
                     p.pos.snap();
                 } else if p.soft {
-                    let still = !p.pos.tick(SOFT_STIFFNESS, 2.0 * SOFT_STIFFNESS.sqrt(), dt);
+                    let still = !p.pos.tick(arrange::TIDY_STIFFNESS, 2.0 * arrange::TIDY_STIFFNESS.sqrt(), dt);
                     p.soft = !still;
                     moving |= !still;
                 } else {

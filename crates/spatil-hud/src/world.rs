@@ -1,5 +1,7 @@
-//! The world's floor, shadow and particle passes, shared by the compositor and the website.
+//! The world's floor, shadow and particle passes and its windows' behaviour, shared by the compositor and the website.
 
+pub mod arrange;
+pub mod focus;
 pub mod grid;
 pub mod particles;
 pub mod pipeline;

@@ -259,3 +259,32 @@ fn a_group_follows_the_pane_it_is_tethered_to_and_stays_put_when_let_go() {
     assert!((s.panes[1].pos.value() - Vector3::new(0.6, 0.0, -0.3)).magnitude() < 1e-3, "let go, it stays");
     assert!((s.home_of(1).unwrap().0 - Vector3::new(0.6, 0.0, -0.3)).magnitude() < 1e-3);
 }
+
+#[test]
+fn walls_bend_around_the_eye_and_flatten_back_to_where_they_stood() {
+    let mut s = scene(vec![spec(-0.5, 0.0, Status::Works), spec(0.5, 0.0, Status::Works)]);
+    s.bend(&[0, 1], 1.0);
+    settle(&mut s);
+    let eye = s.pose().eye;
+    for i in 0..2 {
+        let p = s.panes[i].pos.value();
+        let r = ((p.x - eye[0]).powi(2) + (p.z - eye[2]).powi(2)).sqrt();
+        assert!((r - 1.5).abs() < 1e-3, "on the circle through its old distance ahead: {r}");
+    }
+    assert!(s.home_of(0).unwrap().1 > 0.0 && s.home_of(1).unwrap().1 < 0.0, "each turns toward the eye");
+    s.bend(&[0, 1], 0.0);
+    settle(&mut s);
+    assert!((s.panes[0].pos.value() - Vector3::new(-0.5, 0.0, 0.0)).magnitude() < 1e-3);
+    assert!(s.home_of(1).unwrap().1.abs() < 1e-4);
+}
+
+#[test]
+fn the_tidy_desk_sends_a_pane_back_by_its_shared_depth_and_brings_it_home() {
+    let mut s = scene(vec![spec(0.0, 0.0, Status::Works)]);
+    s.tidy(0, true);
+    settle(&mut s);
+    assert!((s.panes[0].pos.value().z + spatil_hud::world::arrange::TIDY_DEPTH * SITE_SCALE).abs() < 1e-3);
+    s.tidy(0, false);
+    settle(&mut s);
+    assert!(s.panes[0].pos.value().z.abs() < 1e-3);
+}

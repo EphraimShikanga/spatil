@@ -29,9 +29,8 @@ export interface Spatil {
   dim(): number;
   tether(child: number, parent: number): void;
   untether(i: number): void;
-  pose_pane(i: number, x: number, y: number, z: number, yaw: number): void;
-  drift(i: number, dz: number, soft: boolean): void;
-  home(i: number): Float32Array;
+  bend(panes: Uint32Array, amount: number): void;
+  tidy(i: number, back: boolean): void;
   frame_pane(i: number): void;
   unframe(): void;
   set_aether(on: boolean): void;
@@ -46,10 +45,14 @@ export interface Spatil {
   free(): void;
 }
 
-interface Module {
+export interface Module {
   default: (opts: { module_or_path: string }) => Promise<unknown>;
   Spatil: { start(canvas: HTMLCanvasElement, backend: string, layout: string, w: number, h: number): Promise<Spatil> };
   night_light(kelvin: number): Float32Array;
+  blur(gap: number): number;
+  pull_focus(current: number, target: number, dt: number): number;
+  see_through(distance: number, farthest: number): boolean;
+  in_lasso(outline: Float32Array, x: number, y: number): boolean;
 }
 
 interface WorldData {

@@ -8,7 +8,8 @@ use web_sys::HtmlCanvasElement;
 
 use crate::console::{self, Reply};
 use crate::render::Renderer;
-use crate::scene::{PaneSpec, Pose, Scene};
+use crate::scene::{PaneSpec, Pose, SITE_SCALE, Scene};
+use spatil_hud::world::{arrange, focus};
 
 #[derive(Deserialize)]
 struct Layout {
@@ -260,19 +261,15 @@ impl Spatil {
         self.dirty = true;
     }
 
-    pub fn pose_pane(&mut self, i: usize, x: f32, y: f32, z: f32, yaw: f32) {
-        self.scene.pose_pane(i, Vector3::new(x, y, z), yaw);
+    pub fn bend(&mut self, panes: &[u32], amount: f32) {
+        let panes: Vec<usize> = panes.iter().map(|&i| i as usize).collect();
+        self.scene.bend(&panes, amount);
         self.dirty = true;
     }
 
-    pub fn drift(&mut self, i: usize, dz: f32, soft: bool) {
-        self.scene.drift(i, dz, soft);
+    pub fn tidy(&mut self, i: usize, back: bool) {
+        self.scene.tidy(i, back);
         self.dirty = true;
-    }
-
-    /// `[x, y, z, yaw]` where pane `i` rests; empty for no such pane.
-    pub fn home(&self, i: usize) -> Vec<f32> {
-        self.scene.home_of(i).map(|(h, yaw)| vec![h.x, h.y, h.z, yaw]).unwrap_or_default()
     }
 
     pub fn frame_pane(&mut self, i: usize) {
@@ -346,6 +343,30 @@ impl Spatil {
 }
 
 /// Night light's linear-light multiplier for `kelvin`, as the compositor applies it.
+/// Depth of field's blur, px, for a pane `gap` page units from the focus.
+#[wasm_bindgen]
+pub fn blur(gap: f32) -> f32 {
+    focus::blur(gap / SITE_SCALE)
+}
+
+#[wasm_bindgen]
+pub fn pull_focus(current: f32, target: f32, dt: f32) -> f32 {
+    focus::pull_focus(current, target, dt)
+}
+
+/// Whether the X-ray peek clears a pane `distance` page units away, given the farthest in view.
+#[wasm_bindgen]
+pub fn see_through(distance: f32, farthest: f32) -> bool {
+    focus::see_through(distance / SITE_SCALE, farthest / SITE_SCALE)
+}
+
+/// Whether screen point (`x`, `y`) is inside the lasso `outline`, given as x, y pairs.
+#[wasm_bindgen]
+pub fn in_lasso(outline: &[f32], x: f32, y: f32) -> bool {
+    let outline: Vec<[f32; 2]> = outline.as_chunks::<2>().0.to_vec();
+    arrange::in_lasso([x, y], &outline)
+}
+
 #[wasm_bindgen]
 pub fn night_light(kelvin: f32) -> Vec<f32> {
     spatil_hud::night_light::multiplier(kelvin).to_vec()
