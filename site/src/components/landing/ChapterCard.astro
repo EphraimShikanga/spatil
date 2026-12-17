@@ -5,9 +5,8 @@ import { FOCUS, PASSES } from '../../landing/layout';
 
 interface Props {
   ch: Chapter;
-  last: number;
 }
-const { ch, last } = Astro.props;
+const { ch } = Astro.props;
 const feats = features.filter((f) => f.chapter === ch.slug);
 const groups = STATUS_ORDER.map((s) => [s, feats.filter((f) => f.status === s)] as const).filter(([, l]) => l.length);
 const focus = feats.find((f) => f.slug === FOCUS[ch.slug]);
@@ -23,12 +22,11 @@ const TOUCH: Record<string, string> = {
   get: 'Copy the two commands. Spatil opens in a window on your own desktop.',
 };
 const touch = TOUCH[ch.slug] ?? focus?.touch ?? feats.find((f) => f.touch)?.touch;
-const pad = (n: number) => String(n).padStart(2, '0');
 ---
 
 <div class="card-frame" data-chapter-card={ch.n}>
   <article class="card" aria-labelledby={`${ch.slug}-line`}>
-    <p class="kicker"><span>{pad(ch.n)} / {pad(last)}</span><span>{ch.title}</span></p>
+    <p class="kicker">{ch.title}</p>
     <h2 id={`${ch.slug}-line`}>{ch.line}</h2>
     <p class="body">{ch.body}</p>
     {

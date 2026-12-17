@@ -75,7 +75,7 @@ const posterAlt = (slug: string) => {
       {
         chapters.slice(1).map((ch) => (
           <section id={ch.slug} class="stop" data-chapter={ch.n}>
-            <ChapterCard ch={ch} last={last} />
+            <ChapterCard ch={ch} />
             <img class="poster-img" src={`/posters/${ch.slug}.webp`} alt={posterAlt(ch.slug)} width="1440" height="900" loading="lazy" decoding="async" />
           </section>
         ))
