@@ -1,4 +1,5 @@
 use super::*;
+use xkbcommon::xkb::keysyms;
 
 #[test]
 fn parses_modifiers_and_named_key() {

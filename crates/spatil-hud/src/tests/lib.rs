@@ -16,4 +16,7 @@ fn shaders_are_valid() {
     validate("quad.wgsl", include_str!("../shaders/quad.wgsl"));
     validate("text.wgsl", include_str!("../shaders/text.wgsl"));
     validate("panel.wgsl", include_str!("../shaders/panel.wgsl"));
+    validate("orb.wgsl", include_str!("../shaders/orb.wgsl"));
+    validate("grid.wgsl", include_str!("../shaders/grid.wgsl"));
+    validate("shadow.wgsl", include_str!("../shaders/shadow.wgsl"));
 }

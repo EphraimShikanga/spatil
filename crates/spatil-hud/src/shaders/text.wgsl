@@ -60,6 +60,12 @@ fn vs_main(
 // Mask glyphs are stored as (1,1,1,coverage) and colour glyphs as straight RGBA,
 // so a single multiply serves both: a white instance colour leaves an emoji
 // untouched, while a mask takes the instance colour and keeps only its coverage.
+fn srgb_to_linear(c: vec3<f32>) -> vec3<f32> {
+    let low = c / 12.92;
+    let high = pow((c + 0.055) / 1.055, vec3<f32>(2.4));
+    return select(high, low, c <= vec3<f32>(0.04045));
+}
+
 @fragment
 fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
     let texel = textureSample(t_atlas, s_atlas, in.uv);
@@ -67,5 +73,9 @@ fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
     if (alpha < ALPHA_CUTOFF) {
         discard;
     }
-    return vec4<f32>(in.color.rgb * texel.rgb, alpha);
+    var rgb = texel.rgb;
+    if (text.screen.z > 0.5) {
+        rgb = srgb_to_linear(rgb);
+    }
+    return vec4<f32>(in.color.rgb * rgb, alpha);
 }

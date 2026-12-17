@@ -41,18 +41,15 @@ fn vs_main(@builtin(vertex_index) in_vertex_index: u32) -> VertexOutput {
 }
 
 // Light reaching a floor point: 0 = shadowed, 1 = lit. Outside the frustum = lit.
+// The Level variant takes no derivatives, so it may run where pixels disagree.
 fn floor_shadow(world_pos: vec3<f32>) -> f32 {
-    if grid.enable_shadows < 0.5 {
-        return 1.0;
-    }
     let light_clip = grid.light_view_proj * vec4<f32>(world_pos, 1.0);
     let proj = light_clip.xyz / light_clip.w;
     let uv = vec2<f32>(proj.x * 0.5 + 0.5, proj.y * -0.5 + 0.5);
-    if uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0 || proj.z > 1.0 {
-        return 1.0;
-    }
     // 0.002 bias against self-shadow acne.
-    return textureSampleCompare(shadow_map, shadow_sampler, uv, proj.z - 0.002);
+    let lit = textureSampleCompareLevel(shadow_map, shadow_sampler, uv, proj.z - 0.002);
+    let outside = uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0 || proj.z > 1.0;
+    return select(lit, 1.0, outside || grid.enable_shadows < 0.5);
 }
 
 @fragment
@@ -65,20 +62,11 @@ fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
     let origin = grid.camera_eye.xyz;
     let dir = normalize(far - near);
 
-    // Intersect the horizontal floor plane at Y = grid_level.
-    if abs(dir.y) < 1e-6 {
-        return vec4<f32>(grid.void_color.rgb, grid.opacity);
-    }
-    let t = (grid.grid_level - origin.y) / dir.y;
-    if t <= 0.0 {
-        return vec4<f32>(grid.void_color.rgb, grid.opacity);
-    }
+    // Intersect the horizontal floor plane at Y = grid_level. Every pixel computes a hit and
+    // the misses are chosen at the end: WebGPU allows `fwidth` only in uniform control flow.
+    let parallel = abs(dir.y) < 1e-6;
+    let t = (grid.grid_level - origin.y) / select(dir.y, 1e-6, parallel);
     let hit = origin + t * dir;
-
-    // Finite square grid, centered at the origin (matches the reference's GridHelper).
-    if abs(hit.x) > grid.grid_extent || abs(hit.z) > grid.grid_extent {
-        return vec4<f32>(grid.void_color.rgb, grid.opacity);
-    }
 
     // fwidth keeps the lines ~1px wide at any depth.
     let coord = hit.xz / grid.grid_spacing;
@@ -93,5 +81,8 @@ fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
     let cam_dist = length(hit - origin);
     let fog = exp(-grid.fog_density * cam_dist);
     color = mix(grid.void_color.rgb, color, fog);
-    return vec4<f32>(color, grid.opacity);
+
+    // Behind the camera, or past the finite square grid (matches the reference's GridHelper).
+    let miss = parallel || t <= 0.0 || abs(hit.x) > grid.grid_extent || abs(hit.z) > grid.grid_extent;
+    return vec4<f32>(select(color, grid.void_color.rgb, miss), grid.opacity);
 }

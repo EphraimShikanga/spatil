@@ -13,4 +13,7 @@ toml.workspace = true
 toml_edit.workspace = true
 dirs.workspace = true
 tracing.workspace = true
+
+# A C library; nothing parses keybindings in the browser build.
+[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
 xkbcommon.workspace = true

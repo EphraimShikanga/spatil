@@ -1,6 +1,6 @@
 use std::collections::HashMap;
 
-use cgmath::{InnerSpace, Matrix4, Point3, SquareMatrix, Vector3};
+use cgmath::{InnerSpace, Matrix4, SquareMatrix};
 use spatil_hud::render::gpu::begin_pass;
 use spatil_hud::render::quad::{QuadUniform, hud_mvp, projected_mvp};
 use spatil_hud::render::texture::TexturedQuad;
@@ -10,9 +10,9 @@ use super::backdrop::BackdropUniform;
 use super::cursor::CursorSource;
 use super::grid::GridUniform;
 use super::night_light::NightLightUniform;
-use super::orb::OrbUniform;
+use super::orb;
 use super::particles::ParticleUniform;
-use super::pipeline::OPENGL_TO_WGPU_MATRIX;
+use super::pipeline;
 use super::shadow::LightUniform;
 use crate::scene::components::{ModalDim, Popup, Presentation, Tethered, Transform, WaylandSurface, WindowState};
 use crate::scene::systems::update_world_matrices;
@@ -63,12 +63,8 @@ fn lerp4(a: [f32; 4], b: [f32; 4], t: f32) -> [f32; 4] {
 
 /// The frustum covers a screen's worth of floor at `WORLD_SCALE`, plus a margin.
 fn light_view_projection(light_position: [f32; 3], screen: (u32, u32)) -> Matrix4<f32> {
-    let eye = Point3::new(light_position[0], light_position[1], light_position[2]);
-    let target = Point3::new(0.0, 0.0, 0.0);
-    let view = Matrix4::look_at_rh(eye, target, Vector3::unit_y());
     let radius = screen.0.max(screen.1) as f32 / crate::scene::WORLD_SCALE / 2.0 + 3.0;
-    let proj = cgmath::ortho(-radius, radius, -radius, radius, 0.1, 30.0);
-    OPENGL_TO_WGPU_MATRIX * proj * view
+    pipeline::light_view_projection(light_position, radius)
 }
 
 /// The matrices a frame's passes share.
@@ -337,7 +333,7 @@ impl WgpuState {
         self.queue.write_buffer(
             &self.orb_pipeline.uniform_buffer,
             0,
-            bytemuck::cast_slice(&[OrbUniform::new(frame, &self.orb, screen, self.hud.scale)]),
+            bytemuck::cast_slice(&[orb::uniform(frame, &self.orb, screen, self.hud.scale)]),
         );
     }
 

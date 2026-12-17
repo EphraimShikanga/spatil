@@ -55,6 +55,10 @@ pub struct HudRenderer {
     drawn_segments: Vec<HudSegment>,
     /// Only `render` needs one; inside another renderer's pass the HUD ignores depth.
     depth: Option<wgpu::TextureView>,
+    /// A copy of every icon uploaded, by key, once `keep_icon_pixels` asks for it.
+    pub icon_pixels: Option<HashMap<String, (u32, u32, Vec<u8>)>>,
+    /// Icons are stored as RGBA, for WebGL2, which samples BGRA textures as black.
+    pub rgba_icons: bool,
 }
 
 impl HudRenderer {
@@ -89,6 +93,8 @@ impl HudRenderer {
             segments: Vec::new(),
             drawn_segments: Vec::new(),
             depth: None,
+            icon_pixels: None,
+            rgba_icons: false,
         }
     }
 
@@ -222,8 +228,20 @@ impl HudRenderer {
         )
     }
 
+    pub fn keep_icon_pixels(&mut self) {
+        self.icon_pixels.get_or_insert_with(HashMap::new);
+    }
+
     pub fn upload_tray_icon(&mut self, key: String, width: u32, height: u32, bgra: &[u8]) {
-        let quad = self.quads.texture(&self.device, &self.queue, width, height, width * 4, bgra, true);
+        if let Some(pixels) = &mut self.icon_pixels {
+            pixels.insert(key.clone(), (width, height, bgra.to_vec()));
+        }
+        let quad = if self.rgba_icons {
+            let rgba: Vec<u8> = bgra.chunks_exact(4).flat_map(|p| [p[2], p[1], p[0], p[3]]).collect();
+            TexturedQuad::from_rgba(&self.device, &self.queue, &self.quads.bind_group_layout, width, height, &rgba, true)
+        } else {
+            self.quads.texture(&self.device, &self.queue, width, height, width * 4, bgra, true)
+        };
         self.tray_icons.insert(key, quad);
     }
 
@@ -288,13 +306,9 @@ impl HudRenderer {
         }
 
         if !self.text_glyphs.is_empty() {
-            self.queue.write_buffer(
-                &self.text_pipeline.uniform_buffer,
-                0,
-                bytemuck::cast_slice(&[TextUniform {
-                    screen: [screen_w, screen_h, 0.0, 0.0],
-                }]),
-            );
+            for (buffer, colour) in [(&self.text_pipeline.uniform_buffer, 0.0), (&self.text_pipeline.color_uniform_buffer, 1.0)] {
+                self.queue.write_buffer(buffer, 0, bytemuck::cast_slice(&[TextUniform { screen: [screen_w, screen_h, colour, 0.0] }]));
+            }
             self.text_pipeline.upload(&self.device, &self.queue, &self.text_glyphs);
         }
     }

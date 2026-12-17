@@ -10,7 +10,9 @@ repository.workspace = true
 [features]
 default = ["design-fixture"]
 # `HudLog`, the layout record the fidelity tests read.
-design-fixture = ["dep:serde", "dep:serde_json"]
+design-fixture = ["frame", "dep:serde_json"]
+# `HudFrame`: one frame of HUD as data, to draw again elsewhere (the website).
+frame = ["dep:serde"]
 
 [dependencies]
 spatil-config.workspace = true

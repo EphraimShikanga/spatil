@@ -17,10 +17,39 @@ pub struct TexturedQuad {
 }
 
 impl TexturedQuad {
+    /// BGRA bytes, as Wayland's little-endian Argb8888/Xrgb8888 SHM formats lay them out.
     pub fn from_bytes(
         device: &wgpu::Device,
         queue: &wgpu::Queue,
         bind_group_layout: &wgpu::BindGroupLayout,
+        width: u32,
+        height: u32,
+        stride: u32,
+        bytes: &[u8],
+        has_alpha: bool,
+    ) -> Self {
+        Self::upload(device, queue, bind_group_layout, wgpu::TextureFormat::Bgra8UnormSrgb, width, height, stride, bytes, has_alpha)
+    }
+
+    /// RGBA bytes: for WebGL2, which samples a BGRA texture as black.
+    pub fn from_rgba(
+        device: &wgpu::Device,
+        queue: &wgpu::Queue,
+        bind_group_layout: &wgpu::BindGroupLayout,
+        width: u32,
+        height: u32,
+        bytes: &[u8],
+        has_alpha: bool,
+    ) -> Self {
+        Self::upload(device, queue, bind_group_layout, wgpu::TextureFormat::Rgba8UnormSrgb, width, height, width * 4, bytes, has_alpha)
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn upload(
+        device: &wgpu::Device,
+        queue: &wgpu::Queue,
+        bind_group_layout: &wgpu::BindGroupLayout,
+        format: wgpu::TextureFormat,
         width: u32,
         height: u32,
         stride: u32,
@@ -38,9 +67,7 @@ impl TexturedQuad {
             mip_level_count: 1,
             sample_count: 1,
             dimension: wgpu::TextureDimension::D2,
-            // Wayland's little-endian Argb8888/Xrgb8888 SHM formats are
-            // byte-order BGRA in memory -- a direct match, no swizzle needed.
-            format: wgpu::TextureFormat::Bgra8UnormSrgb,
+            format,
             usage: wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_DST,
             view_formats: &[],
         });

@@ -1,6 +1,5 @@
 use std::str::FromStr;
 
-use xkbcommon::xkb::{self, keysyms};
 
 use crate::{Corner, SceneMode};
 
@@ -252,12 +251,12 @@ impl KeyCombo {
             }
         }
 
-        let sym = xkb::keysym_from_name(key, xkb::KEYSYM_CASE_INSENSITIVE);
-        if sym.raw() == 0 {
+        let sym = keysym_from_name(key);
+        if sym == 0 {
             return None;
         }
 
-        Some(Self { ctrl, alt, shift, logo, sym: sym.raw() }.normalized())
+        Some(Self { ctrl, alt, shift, logo, sym }.normalized())
     }
 
     pub fn normalized(mut self) -> Self {
@@ -265,11 +264,25 @@ impl KeyCombo {
             self.sym += 0x20;
         }
         // Shift+Tab produces ISO_Left_Tab; a binding names it "Shift+Tab".
-        if self.sym == keysyms::KEY_ISO_Left_Tab {
-            self.sym = keysyms::KEY_Tab;
+        if self.sym == KEY_ISO_LEFT_TAB {
+            self.sym = KEY_TAB;
         }
         self
     }
+}
+
+const KEY_TAB: u32 = 0xff09;
+const KEY_ISO_LEFT_TAB: u32 = 0xfe20;
+
+#[cfg(not(target_arch = "wasm32"))]
+fn keysym_from_name(name: &str) -> u32 {
+    use xkbcommon::xkb;
+    xkb::keysym_from_name(name, xkb::KEYSYM_CASE_INSENSITIVE).raw()
+}
+
+#[cfg(target_arch = "wasm32")]
+fn keysym_from_name(_name: &str) -> u32 {
+    0
 }
 
 #[cfg(test)]

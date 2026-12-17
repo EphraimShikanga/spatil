@@ -1,6 +1,6 @@
 use cgmath::{Deg, Matrix4, Point3, Vector3};
 
-use spatil_hud::render::quad::{self, QuadPass, Vertex};
+use crate::render::quad::{self, QuadPass, Vertex};
 
 /// cgmath/OpenGL produce clip-space depth in [-1, 1]; wgpu expects [0, 1].
 #[rustfmt::skip]
@@ -119,4 +119,12 @@ impl QuadPipeline {
 
         Self { pipeline, over }
     }
+}
+
+/// The sun's orthographic view over a floor `radius` world units around the origin.
+pub fn light_view_projection(light_position: [f32; 3], radius: f32) -> Matrix4<f32> {
+    let eye = Point3::new(light_position[0], light_position[1], light_position[2]);
+    let view = Matrix4::look_at_rh(eye, Point3::new(0.0, 0.0, 0.0), Vector3::unit_y());
+    let proj = cgmath::ortho(-radius, radius, -radius, radius, 0.1, 30.0);
+    OPENGL_TO_WGPU_MATRIX * proj * view
 }

@@ -1,16 +1,14 @@
 pub mod backdrop;
+pub use spatil_hud::world::{grid, pipeline, shadow};
 mod camera;
 pub mod cursor;
 pub mod dmabuf;
 mod frame;
-pub mod grid;
 mod lock;
 pub mod night_light;
 pub mod orb;
 pub mod particles;
-pub mod pipeline;
 pub mod scene_params;
-pub mod shadow;
 mod state;
 mod textures;
 

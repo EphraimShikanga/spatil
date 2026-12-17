@@ -58,6 +58,20 @@ pub fn warm_fonts(on_loaded: impl FnOnce() + Send + 'static) {
     }
 }
 
+/// The font database from these files alone, for a host with no system fonts to scan (the
+/// browser). `sans` becomes the `sans-serif` family. Idempotent.
+pub fn load_fonts(files: Vec<Vec<u8>>, sans: &str) {
+    if FONT_SYSTEM.get().is_some() {
+        return;
+    }
+    let mut db = cosmic_text::fontdb::Database::new();
+    for data in files {
+        db.load_font_data(data);
+    }
+    db.set_sans_serif_family(sans);
+    let _ = FONT_SYSTEM.set(Mutex::new(FontSystem::new_with_locale_and_db("en-US".into(), db)));
+}
+
 pub fn fonts_ready() -> bool {
     FONT_SYSTEM.get().is_some()
 }

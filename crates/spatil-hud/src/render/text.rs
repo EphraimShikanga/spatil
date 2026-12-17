@@ -12,6 +12,7 @@ const GLYPH_PAD: u32 = 1;
 #[repr(C)]
 #[derive(Copy, Clone, Pod, Zeroable)]
 pub struct TextUniform {
+    /// Width and height in pixels; `z` is 1 when the glyphs drawn are colour (sRGB) ones.
     pub screen: [f32; 4],
 }
 
@@ -131,6 +132,7 @@ impl GlyphAtlas {
 pub struct TextPipeline {
     pub pipeline: wgpu::RenderPipeline,
     pub uniform_buffer: wgpu::Buffer,
+    pub color_uniform_buffer: wgpu::Buffer,
     pub mask_bind_group: wgpu::BindGroup,
     pub color_bind_group: wgpu::BindGroup,
     pub instances: wgpu::Buffer,
@@ -227,21 +229,11 @@ impl TextPipeline {
             dimension: wgpu::TextureDimension::D2,
             format: wgpu::TextureFormat::Rgba8Unorm,
             usage: wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_DST,
-            view_formats: &[
-                wgpu::TextureFormat::Rgba8Unorm,
-                wgpu::TextureFormat::Rgba8UnormSrgb,
-            ],
+            // One view for both kinds: WebGL2 cannot view a texture in another format, so
+            // the shader decodes colour glyphs' sRGB itself.
+            view_formats: &[],
         });
-        let mask_view = texture.create_view(&wgpu::TextureViewDescriptor {
-            label: Some("glyph atlas mask view"),
-            format: Some(wgpu::TextureFormat::Rgba8Unorm),
-            ..Default::default()
-        });
-        let color_view = texture.create_view(&wgpu::TextureViewDescriptor {
-            label: Some("glyph atlas colour view"),
-            format: Some(wgpu::TextureFormat::Rgba8UnormSrgb),
-            ..Default::default()
-        });
+        let view = texture.create_view(&wgpu::TextureViewDescriptor::default());
         let sampler = device.create_sampler(&wgpu::SamplerDescriptor {
             label: Some("glyph atlas sampler"),
             mag_filter: wgpu::FilterMode::Linear,
@@ -249,25 +241,29 @@ impl TextPipeline {
             ..Default::default()
         });
 
-        let uniform_buffer = device.create_buffer(&wgpu::BufferDescriptor {
-            label: Some("text uniform buffer"),
-            size: std::mem::size_of::<TextUniform>() as u64,
-            usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
-            mapped_at_creation: false,
-        });
+        let uniform = |label| {
+            device.create_buffer(&wgpu::BufferDescriptor {
+                label: Some(label),
+                size: std::mem::size_of::<TextUniform>() as u64,
+                usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
+                mapped_at_creation: false,
+            })
+        };
+        let uniform_buffer = uniform("text uniform buffer");
+        let color_uniform_buffer = uniform("text colour uniform buffer");
 
-        let bind_group = |label, view| {
+        let bind_group = |label, buffer: &wgpu::Buffer| {
             device.create_bind_group(&wgpu::BindGroupDescriptor {
                 label: Some(label),
                 layout: &bind_group_layout,
                 entries: &[
                     wgpu::BindGroupEntry {
                         binding: 0,
-                        resource: uniform_buffer.as_entire_binding(),
+                        resource: buffer.as_entire_binding(),
                     },
                     wgpu::BindGroupEntry {
                         binding: 1,
-                        resource: wgpu::BindingResource::TextureView(view),
+                        resource: wgpu::BindingResource::TextureView(&view),
                     },
                     wgpu::BindGroupEntry {
                         binding: 2,
@@ -276,8 +272,8 @@ impl TextPipeline {
                 ],
             })
         };
-        let mask_bind_group = bind_group("text mask bind group", &mask_view);
-        let color_bind_group = bind_group("text colour bind group", &color_view);
+        let mask_bind_group = bind_group("text mask bind group", &uniform_buffer);
+        let color_bind_group = bind_group("text colour bind group", &color_uniform_buffer);
 
         let capacity = 64;
         let instances = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
@@ -289,6 +285,7 @@ impl TextPipeline {
         Self {
             pipeline,
             uniform_buffer,
+            color_uniform_buffer,
             mask_bind_group,
             color_bind_group,
             instances,

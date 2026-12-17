@@ -655,9 +655,10 @@ pub const DESIGN_SCREENS: &[DesignScreen] = &[
 
 /// `--fixture design`: every design screen at the design's viewport and sample data, at 1x and
 /// 2x, with a layout record of every rect drawn, for `tests/familiar_control_centre_fidelity.py`.
-pub fn run_design_fixture(out_dir: &Path, only: Option<&str>) {
+/// `frames` also writes each capture's HUD as data (`<name>.hudframe.json`) for the website.
+pub fn run_design_fixture(out_dir: &Path, only: Option<&str>, frames: bool) {
     for scale in [1u32, 2] {
-        if let Err(err) = design_fixture_at(out_dir, scale, only) {
+        if let Err(err) = design_fixture_at(out_dir, scale, only, frames) {
             eprintln!("hud-snapshot fixture @{scale}x: {err}");
         }
     }
@@ -679,6 +680,7 @@ fn design_state(scale: u32, out_dir: &Path) -> Result<(SpatilState, EventLoop<'s
     let (w, h) = (DESIGN_W * scale, DESIGN_H * scale);
     let mut gpu = headless(&config, w, h)?;
     gpu.hud.scale = scale as f32;
+    gpu.hud.keep_icon_pixels();
     gpu.flat_backdrop = Some(spatil_config::parse_hex_color("#0A0A0C"));
     let shooter = Snapshotter::new(&gpu.device, out_dir, w, h)?;
 
@@ -696,7 +698,7 @@ fn design_state(scale: u32, out_dir: &Path) -> Result<(SpatilState, EventLoop<'s
     Ok((state, event_loop, shooter))
 }
 
-fn design_fixture_at(out_dir: &Path, scale: u32, only: Option<&str>) -> Result<(), String> {
+fn design_fixture_at(out_dir: &Path, scale: u32, only: Option<&str>, frames: bool) -> Result<(), String> {
     let (mut state, mut event_loop, shooter) = design_state(scale, out_dir)?;
     let suffix = if scale == 1 { String::new() } else { format!("@{scale}x") };
     let shot = |state: &mut SpatilState, name: &str, crop: Option<Crop>| {
@@ -707,6 +709,12 @@ fn design_fixture_at(out_dir: &Path, scale: u32, only: Option<&str>) -> Result<(
         match capture_frame(&shooter, &mut state.wgpu_state, &mut state.world, &format!("{name}{suffix}")) {
             Ok(path) => println!("{}", path.display()),
             Err(err) => eprintln!("hud-snapshot {name}: {err}"),
+        }
+        if frames {
+            let path = out_dir.join(format!("{name}{suffix}.hudframe.json"));
+            if let Err(err) = std::fs::write(&path, hud_frame(&state.wgpu_state)) {
+                eprintln!("hud-snapshot {}: {err}", path.display());
+            }
         }
         if scale == 1 {
             let path = out_dir.join(format!("{name}.layout.json"));
@@ -747,6 +755,15 @@ fn design_fixture_at(out_dir: &Path, scale: u32, only: Option<&str>) -> Result<(
         state.preview_orb_corner(Corner::BottomRight);
     }
     Ok(())
+}
+
+fn hud_frame(gpu: &WgpuState) -> String {
+    let orb = gpu.orb_frame.as_ref().map(|frame| {
+        let screen = [gpu.width.max(1) as f32, gpu.height.max(1) as f32];
+        bytemuck::cast_slice(&[crate::renderer::orb::uniform(frame, &gpu.orb, screen, gpu.hud.scale)]).to_vec()
+    });
+    let clear = gpu.flat_backdrop.unwrap_or([0.0, 0.0, 0.0, 1.0]);
+    serde_json::to_string(&spatil_hud::frame::HudFrame::capture(&gpu.hud, clear, orb)).unwrap_or_default()
 }
 
 impl SpatilState {
