@@ -3,6 +3,7 @@
 pub mod arrange;
 pub mod focus;
 pub mod grid;
+pub mod memory;
 pub mod particles;
 pub mod pipeline;
 pub mod shadow;
