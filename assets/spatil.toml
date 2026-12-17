@@ -224,9 +224,9 @@ pinch_speed = 1.0
 # becomes the sweeping second hand until you touch the mouse again. It stays quiet
 # unless something needs you: an amber arc means a module is in trouble (battery
 # critical, offline). Click it and it opens into the control centre -- time and date,
-# Wi-Fi / Bluetooth / Sound / Battery, Alerts / Calendar / Windows / Map (not built
-# yet; they tell you so), and your background (tray) apps. Escape or a click outside
-# closes it.
+# Wi-Fi / Bluetooth / Sound / Battery, Alerts / Calendar, Windows / Map (these two
+# show sample data until they are built), and your background (tray) apps. Escape or
+# a click outside closes it.
 #
 # Familiar is the default, not a requirement. Spatil speaks zwlr_layer_shell_v1, so
 # QuickShell, waybar, ags, eww, wofi and mako all run here unmodified -- launch them
@@ -384,7 +384,9 @@ temperature = 4000
 #   "familiar"       — talk to Familiar: hold to talk, let go to send; a tap is
 #                      for typing (not built yet). The design gives it Super+space,
 #                      which is "present" here: rebind one of them to use it.
-#   "volume <up|down>" / "volume mute" — 5% (capped at 100%) or mute toggle on the
+#   "orb <top_left|top_right|bottom_left|bottom_right>" — move Familiar's orb to
+#                      that corner, as dragging it does; Spatil remembers it.
+#   "volume <up|down>" / "volume mute" / "mic mute" — 5% (capped at 100%) or mute toggle on the
 #                      default output; "mic mute" toggles the default input.
 #   "brightness <up|down>" — 5% on the backlight (down stops at 1%, never black).
 #   "media <play_pause|pause|play|next|previous|stop>" — the player Familiar's crown

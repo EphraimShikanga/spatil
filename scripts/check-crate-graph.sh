@@ -32,6 +32,7 @@ forbid spatil-services smithay wgpu winit spatil spatil-config spatil-hud spatil
 forbid spatil-settings smithay zbus spatil spatil-services
 forbid spatil          spatil-settings
 forbid spatil-web      smithay winit calloop zbus spatil spatil-services spatil-settings
+forbid xtask           smithay wgpu winit calloop zbus spatil spatil-hud spatil-services spatil-settings
 
 xkb=$(cargo tree -p spatil -e normal --prefix none --format '{p}' | grep -E '^xkbcommon v' | awk '{print $1, $2}' | sort -u)
 if [[ $(wc -l <<<"$xkb") != 1 ]]; then

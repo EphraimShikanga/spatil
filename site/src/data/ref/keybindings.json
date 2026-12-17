@@ -1,0 +1,619 @@
+{
+  "actions": [
+    {
+      "description": "run <command> via `sh -c`.",
+      "names": [
+        "exec <command>"
+      ]
+    },
+    {
+      "description": "run hooks/<name> (a script under this config's hooks/ dir). Meant for one-shot hooks that do a thing and exit; a long-running hook belongs in [autostart] instead.",
+      "names": [
+        "hook <name>"
+      ]
+    },
+    {
+      "description": "close the focused window.",
+      "names": [
+        "close_window"
+      ]
+    },
+    {
+      "description": "exit the compositor.",
+      "names": [
+        "quit"
+      ]
+    },
+    {
+      "description": "switch between the Strata and Aether scene graphs.",
+      "names": [
+        "toggle_scene"
+      ]
+    },
+    {
+      "description": "switch to that scene explicitly.",
+      "names": [
+        "set_scene <strata|aether>"
+      ]
+    },
+    {
+      "description": "focus the nearest window that way, as seen.",
+      "names": [
+        "focus <left|right|up|down>"
+      ]
+    },
+    {
+      "description": "shove the focused window a step that way.",
+      "names": [
+        "move_window <left|right|up|down>"
+      ]
+    },
+    {
+      "description": "slide the camera across the view plane.",
+      "names": [
+        "pan <left|right|up|down>"
+      ]
+    },
+    {
+      "description": "bring the focused window forward at a comfortable working size and dim the world behind it; press again to dismiss. The window is re-configured at the larger size (not just magnified), so text stays sharp. Click the dimmed world to dismiss too.",
+      "names": [
+        "present"
+      ]
+    },
+    {
+      "description": "leave the presented state. Bind this to a bare key at your own risk: a bound key is ALWAYS taken from the app, which is why Escape is not bound to it by default.",
+      "names": [
+        "dismiss"
+      ]
+    },
+    {
+      "description": "toggle real xdg fullscreen (apps can also request it).",
+      "names": [
+        "fullscreen"
+      ]
+    },
+    {
+      "description": "sink the focused window far back into the world, still alive. A click on it, an app activating it or `restore_window <id>` over IPC brings it back. Unbound by default.",
+      "names": [
+        "minimize"
+      ]
+    },
+    {
+      "description": "switch windows, most recent first. Hold the binding's modifier (Alt) and press again (Tab) to step; the camera frames each window in turn and lifts it. Letting go focuses it (restoring it if minimized); Escape cancels. Taken by an app holding a shortcuts inhibitor.",
+      "names": [
+        "focus_next",
+        "focus_prev"
+      ]
+    },
+    {
+      "description": "move the camera / ease it back to default.",
+      "names": [
+        "zoom <in|out>",
+        "reset_view"
+      ]
+    },
+    {
+      "description": "nudge the camera around the world.",
+      "names": [
+        "orbit <left|right|up|down>"
+      ]
+    },
+    {
+      "description": "recline the windows more or less (strata only; live).",
+      "names": [
+        "tilt <up|down>"
+      ]
+    },
+    {
+      "description": "talk to Familiar: hold to talk, let go to send; a tap is for typing (not built yet). The design gives it Super+space, which is \"present\" here: rebind one of them to use it.",
+      "names": [
+        "familiar"
+      ]
+    },
+    {
+      "description": "move Familiar's orb to that corner, as dragging it does; Spatil remembers it.",
+      "names": [
+        "orb <top_left|top_right|bottom_left|bottom_right>"
+      ]
+    },
+    {
+      "description": "5% (capped at 100%) or mute toggle on the default output; \"mic mute\" toggles the default input.",
+      "names": [
+        "volume <up|down>",
+        "volume mute",
+        "mic mute"
+      ]
+    },
+    {
+      "description": "5% on the backlight (down stops at 1%, never black).",
+      "names": [
+        "brightness <up|down>"
+      ]
+    },
+    {
+      "description": "the player Familiar's crown shows (nothing happens with nothing playing); the crown's strip slides out for a moment. Works while locked.",
+      "names": [
+        "media <play_pause|pause|play|next|previous|stop>"
+      ]
+    },
+    {
+      "description": "switch to the next or previous layout in [keyboard] xkb_layout; the orb shows the new one. Unbound by default, e.g. \"Super+space\" = \"layout next\" (or use an xkb option such as grp:alt_shift_toggle instead).",
+      "names": [
+        "layout <next|prev>"
+      ]
+    },
+    {
+      "description": "lock the session (Super+L). Left unbound while Familiar is off (familiar_enabled = false), so your own shell owns it.",
+      "names": [
+        "lock"
+      ]
+    },
+    {
+      "description": "save the next frame, cursor included, as $XDG_PICTURES_DIR/Spatil/spatil-<date_time>.png (else ~/Pictures/Spatil/). A notification gives the path.",
+      "names": [
+        "screenshot"
+      ]
+    },
+    {
+      "description": "save a bug report folder under $XDG_STATE_HOME/spatil/bugs/ (else ~/.local/state/spatil/bugs/): frame.png, scene.json (windows, camera, focus, devices, gestures, touch, build) and log.txt (the last 2000 log lines). bugs/latest points at the newest one. Both do nothing while the session is locked.",
+      "names": [
+        "bug_bundle"
+      ]
+    }
+  ],
+  "bindings": [
+    {
+      "action": "exec kitty",
+      "builtin": true,
+      "combo": "Super+Return",
+      "commented": false,
+      "lead": [],
+      "note": ""
+    },
+    {
+      "action": "exec dolphin",
+      "builtin": false,
+      "combo": "Super+e",
+      "commented": false,
+      "lead": [],
+      "note": ""
+    },
+    {
+      "action": "exec zen-browser",
+      "builtin": false,
+      "combo": "Super+w",
+      "commented": false,
+      "lead": [],
+      "note": ""
+    },
+    {
+      "action": "exec zeditor",
+      "builtin": false,
+      "combo": "Super+z",
+      "commented": false,
+      "lead": [],
+      "note": ""
+    },
+    {
+      "action": "exec antigravity-ide",
+      "builtin": false,
+      "combo": "Super+t",
+      "commented": false,
+      "lead": [],
+      "note": ""
+    },
+    {
+      "action": "close_window",
+      "builtin": true,
+      "combo": "Super+q",
+      "commented": false,
+      "lead": [],
+      "note": ""
+    },
+    {
+      "action": "quit",
+      "builtin": true,
+      "combo": "Super+Shift+q",
+      "commented": false,
+      "lead": [],
+      "note": ""
+    },
+    {
+      "action": "toggle_scene",
+      "builtin": true,
+      "combo": "Super+Tab",
+      "commented": false,
+      "lead": [],
+      "note": ""
+    },
+    {
+      "action": "focus left",
+      "builtin": true,
+      "combo": "Super+Left",
+      "commented": false,
+      "lead": [],
+      "note": ""
+    },
+    {
+      "action": "focus right",
+      "builtin": true,
+      "combo": "Super+Right",
+      "commented": false,
+      "lead": [],
+      "note": ""
+    },
+    {
+      "action": "focus up",
+      "builtin": true,
+      "combo": "Super+Up",
+      "commented": false,
+      "lead": [],
+      "note": ""
+    },
+    {
+      "action": "focus down",
+      "builtin": true,
+      "combo": "Super+Down",
+      "commented": false,
+      "lead": [],
+      "note": ""
+    },
+    {
+      "action": "move_window left",
+      "builtin": true,
+      "combo": "Super+Shift+Left",
+      "commented": false,
+      "lead": [],
+      "note": ""
+    },
+    {
+      "action": "move_window right",
+      "builtin": true,
+      "combo": "Super+Shift+Right",
+      "commented": false,
+      "lead": [],
+      "note": ""
+    },
+    {
+      "action": "move_window up",
+      "builtin": true,
+      "combo": "Super+Shift+Up",
+      "commented": false,
+      "lead": [],
+      "note": ""
+    },
+    {
+      "action": "move_window down",
+      "builtin": true,
+      "combo": "Super+Shift+Down",
+      "commented": false,
+      "lead": [],
+      "note": ""
+    },
+    {
+      "action": "present",
+      "builtin": true,
+      "combo": "Super+space",
+      "commented": false,
+      "lead": [],
+      "note": ""
+    },
+    {
+      "action": "fullscreen",
+      "builtin": true,
+      "combo": "Super+f",
+      "commented": false,
+      "lead": [],
+      "note": ""
+    },
+    {
+      "action": "pan left",
+      "builtin": true,
+      "combo": "Super+Shift+h",
+      "commented": false,
+      "lead": [],
+      "note": ""
+    },
+    {
+      "action": "pan right",
+      "builtin": true,
+      "combo": "Super+Shift+l",
+      "commented": false,
+      "lead": [],
+      "note": ""
+    },
+    {
+      "action": "pan up",
+      "builtin": true,
+      "combo": "Super+Shift+k",
+      "commented": false,
+      "lead": [],
+      "note": ""
+    },
+    {
+      "action": "pan down",
+      "builtin": true,
+      "combo": "Super+Shift+j",
+      "commented": false,
+      "lead": [],
+      "note": ""
+    },
+    {
+      "action": "zoom in",
+      "builtin": true,
+      "combo": "Super+equal",
+      "commented": false,
+      "lead": [],
+      "note": ""
+    },
+    {
+      "action": "zoom out",
+      "builtin": true,
+      "combo": "Super+minus",
+      "commented": false,
+      "lead": [],
+      "note": ""
+    },
+    {
+      "action": "reset_view",
+      "builtin": true,
+      "combo": "Super+0",
+      "commented": false,
+      "lead": [],
+      "note": ""
+    },
+    {
+      "action": "minimize",
+      "builtin": false,
+      "combo": "Super+h",
+      "commented": true,
+      "lead": [],
+      "note": ""
+    },
+    {
+      "action": "focus_next",
+      "builtin": true,
+      "combo": "Alt+Tab",
+      "commented": false,
+      "lead": [],
+      "note": ""
+    },
+    {
+      "action": "focus_prev",
+      "builtin": true,
+      "combo": "Alt+Shift+Tab",
+      "commented": false,
+      "lead": [],
+      "note": ""
+    },
+    {
+      "action": "orb top_left",
+      "builtin": false,
+      "combo": "Super+Shift+1",
+      "commented": true,
+      "lead": [
+        {
+          "kind": "p",
+          "text": "Move Familiar between corners without the mouse:"
+        }
+      ],
+      "note": ""
+    },
+    {
+      "action": "orb top_right",
+      "builtin": false,
+      "combo": "Super+Shift+2",
+      "commented": true,
+      "lead": [],
+      "note": ""
+    },
+    {
+      "action": "orb bottom_left",
+      "builtin": false,
+      "combo": "Super+Shift+3",
+      "commented": true,
+      "lead": [],
+      "note": ""
+    },
+    {
+      "action": "orb bottom_right",
+      "builtin": false,
+      "combo": "Super+Shift+4",
+      "commented": true,
+      "lead": [],
+      "note": ""
+    },
+    {
+      "action": "orbit left",
+      "builtin": true,
+      "combo": "Super+bracketleft",
+      "commented": false,
+      "lead": [],
+      "note": ""
+    },
+    {
+      "action": "orbit right",
+      "builtin": true,
+      "combo": "Super+bracketright",
+      "commented": false,
+      "lead": [],
+      "note": ""
+    },
+    {
+      "action": "tilt up",
+      "builtin": true,
+      "combo": "Super+Prior",
+      "commented": false,
+      "lead": [],
+      "note": "Page Up"
+    },
+    {
+      "action": "tilt down",
+      "builtin": true,
+      "combo": "Super+Next",
+      "commented": false,
+      "lead": [],
+      "note": "Page Down"
+    },
+    {
+      "action": "hook place_next.py",
+      "builtin": false,
+      "combo": "Super+g",
+      "commented": true,
+      "lead": [
+        {
+          "kind": "p",
+          "text": "Escape is deliberately NOT bound to \"dismiss\": presenting vim and pressing Escape should change vim's mode, not throw the window back. Dismiss with Super+space again, or by clicking the dimmed world behind it."
+        }
+      ],
+      "note": "snap the next window you open to center"
+    },
+    {
+      "action": "volume up",
+      "builtin": true,
+      "combo": "XF86AudioRaiseVolume",
+      "commented": false,
+      "lead": [
+        {
+          "kind": "p",
+          "text": "Media keys and lock. No on-screen display: the control centre, if open, updates."
+        }
+      ],
+      "note": ""
+    },
+    {
+      "action": "volume down",
+      "builtin": true,
+      "combo": "XF86AudioLowerVolume",
+      "commented": false,
+      "lead": [],
+      "note": ""
+    },
+    {
+      "action": "volume mute",
+      "builtin": true,
+      "combo": "XF86AudioMute",
+      "commented": false,
+      "lead": [],
+      "note": ""
+    },
+    {
+      "action": "mic mute",
+      "builtin": true,
+      "combo": "XF86AudioMicMute",
+      "commented": false,
+      "lead": [],
+      "note": ""
+    },
+    {
+      "action": "brightness up",
+      "builtin": true,
+      "combo": "XF86MonBrightnessUp",
+      "commented": false,
+      "lead": [],
+      "note": ""
+    },
+    {
+      "action": "brightness down",
+      "builtin": true,
+      "combo": "XF86MonBrightnessDown",
+      "commented": false,
+      "lead": [],
+      "note": ""
+    },
+    {
+      "action": "media play_pause",
+      "builtin": true,
+      "combo": "XF86AudioPlay",
+      "commented": false,
+      "lead": [],
+      "note": ""
+    },
+    {
+      "action": "media pause",
+      "builtin": true,
+      "combo": "XF86AudioPause",
+      "commented": false,
+      "lead": [],
+      "note": ""
+    },
+    {
+      "action": "media next",
+      "builtin": true,
+      "combo": "XF86AudioNext",
+      "commented": false,
+      "lead": [],
+      "note": ""
+    },
+    {
+      "action": "media previous",
+      "builtin": true,
+      "combo": "XF86AudioPrev",
+      "commented": false,
+      "lead": [],
+      "note": ""
+    },
+    {
+      "action": "media stop",
+      "builtin": true,
+      "combo": "XF86AudioStop",
+      "commented": false,
+      "lead": [],
+      "note": ""
+    },
+    {
+      "action": "lock",
+      "builtin": true,
+      "combo": "Super+L",
+      "commented": false,
+      "lead": [],
+      "note": ""
+    },
+    {
+      "action": "screenshot",
+      "builtin": true,
+      "combo": "Print",
+      "commented": false,
+      "lead": [],
+      "note": ""
+    },
+    {
+      "action": "bug_bundle",
+      "builtin": true,
+      "combo": "Super+Print",
+      "commented": false,
+      "lead": [],
+      "note": ""
+    }
+  ],
+  "builtin_only": [],
+  "notes": [
+    {
+      "kind": "p",
+      "text": "Media keys take their XF86 keysym names; no modifiers are needed."
+    },
+    {
+      "kind": "p",
+      "text": "Super+Escape is fixed and cannot be rebound: when a game or 3D app has locked or confined the pointer, or an app (a VM, a remote desktop) takes every key for itself, the window lets go of both until you focus it again. While an app takes every key, only the \"lock\" binding and VT switches still reach Spatil."
+    },
+    {
+      "kind": "p",
+      "text": "NOTE: defining this table replaces the built-in defaults entirely."
+    }
+  ],
+  "source": "assets/spatil.toml",
+  "syntax": [
+    {
+      "kind": "p",
+      "text": "Keybindings: \"Combo\" = \"action\"."
+    },
+    {
+      "kind": "p",
+      "text": "Combo syntax: modifiers joined with '+', then the key, e.g. \"Super+Shift+Return\"."
+    },
+    {
+      "kind": "pre",
+      "text": "Modifiers: Super (aliases: Logo/Win/Mod/Mod4), Ctrl (Control), Alt (Mod1/Meta), Shift.\nKeys: any xkb keysym name, case-insensitive (Return, space, q, F1, Left, ...).\nLetter keys are matched case-folded: \"Super+Q\" means Super+q; require Shift\nexplicitly with \"Super+Shift+q\"."
+    }
+  ]
+}

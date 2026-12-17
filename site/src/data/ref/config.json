@@ -1,0 +1,1306 @@
+{
+  "intro": [
+    {
+      "kind": "p",
+      "text": "Spatil example configuration."
+    },
+    {
+      "kind": "p",
+      "text": "Copy this to ~/.config/spatil/spatil.toml (respects $XDG_CONFIG_HOME) and edit. Every section and field is optional: anything you omit falls back to the built-in default shown here, so a partial file is always valid. Saving the file live-reloads it — no restart needed for keybindings, keyboard repeat / layout, or the advertised output mode. (Socket name and default window size only take effect on restart.) A parse error on save is ignored — Spatil keeps the last-good config rather than reverting to defaults."
+    }
+  ],
+  "sections": [
+    {
+      "commented": false,
+      "description": [],
+      "keys": [
+        {
+          "description": [
+            {
+              "kind": "p",
+              "text": "Split your config across files with `include`. Paths are relative to THIS file's directory. Included files OVERRIDE this file, and later entries override earlier ones — tables merge per-key, scalars/arrays are replaced. Handy for keeping personal overrides in a file that a shipped/updated base won't touch. (Duplicate keys within a SINGLE file are a TOML error; cross-file, later wins.)"
+            }
+          ],
+          "name": "include",
+          "optional": true,
+          "summary": "",
+          "type": "array",
+          "value": "[\"local.toml\"]"
+        }
+      ],
+      "name": ""
+    },
+    {
+      "commented": false,
+      "description": [],
+      "keys": [
+        {
+          "description": [
+            {
+              "kind": "p",
+              "text": "Base name of the IPC control socket. Resolved to $XDG_RUNTIME_DIR/<socket_name>.sock (falls back to /tmp if unset). Automation scripts connect here"
+            }
+          ],
+          "name": "socket_name",
+          "optional": false,
+          "summary": "",
+          "type": "string",
+          "value": "\"spatil-0\""
+        }
+      ],
+      "name": "general"
+    },
+    {
+      "commented": false,
+      "description": [
+        {
+          "kind": "p",
+          "text": "The screen. Clients are told its real name, make, model, size and refresh, read from the hardware. There is no [display] section any more; an old one is ignored."
+        }
+      ],
+      "keys": [
+        {
+          "description": [
+            {
+              "kind": "p",
+              "text": "DRM (bare TTY) only. The nested backend uses its window's size and ignores both."
+            }
+          ],
+          "name": "connector",
+          "optional": false,
+          "summary": "\"auto\" (first connected) or a name, e.g. \"eDP-1\", \"HDMI-A-1\"",
+          "type": "string",
+          "value": "\"auto\""
+        },
+        {
+          "description": [
+            {
+              "kind": "p",
+              "text": "A request: \"auto\" (the panel's preferred mode), \"1920x1080\" (preferred or fastest at that size) or \"1920x1080@60\" (nearest whole Hz). Reloading re-applies it live; a changed connector needs a restart."
+            }
+          ],
+          "name": "mode",
+          "optional": false,
+          "summary": "",
+          "type": "string",
+          "value": "\"auto\""
+        },
+        {
+          "description": [],
+          "name": "scale",
+          "optional": false,
+          "summary": "HUD (Familiar) scale; clients still see scale 1",
+          "type": "integer",
+          "value": "1"
+        }
+      ],
+      "name": "output"
+    },
+    {
+      "commented": false,
+      "description": [
+        {
+          "kind": "p",
+          "text": "The pointer's xcursor theme and size, for Spatil and every app it starts (as XCURSOR_THEME / XCURSOR_SIZE). Empty / 0 use those variables from the environment Spatil started in, else \"default\" at 24. Reloading swaps the theme live."
+        }
+      ],
+      "keys": [
+        {
+          "description": [],
+          "name": "theme",
+          "optional": false,
+          "summary": "e.g. \"Adwaita\", \"Bibata-Modern-Classic\", \"breeze_cursors\"",
+          "type": "string",
+          "value": "\"\""
+        },
+        {
+          "description": [],
+          "name": "size",
+          "optional": false,
+          "summary": "pixels, e.g. 24, 32, 48",
+          "type": "integer",
+          "value": "0"
+        }
+      ],
+      "name": "cursor"
+    },
+    {
+      "commented": false,
+      "description": [],
+      "keys": [
+        {
+          "description": [],
+          "name": "repeat_rate",
+          "optional": false,
+          "summary": "repeats per second",
+          "type": "integer",
+          "value": "25"
+        },
+        {
+          "description": [],
+          "name": "repeat_delay",
+          "optional": false,
+          "summary": "ms before repeat starts",
+          "type": "integer",
+          "value": "200"
+        },
+        {
+          "description": [],
+          "name": "xkb_model",
+          "optional": false,
+          "summary": "",
+          "type": "string",
+          "value": "\"pc105\""
+        },
+        {
+          "description": [
+            {
+              "kind": "p",
+              "text": "One layout, or several to switch between (\"us,fr\"). Each switch shows on the orb."
+            }
+          ],
+          "name": "xkb_layout",
+          "optional": false,
+          "summary": "",
+          "type": "string",
+          "value": "\"us\""
+        },
+        {
+          "description": [
+            {
+              "kind": "p",
+              "text": "One variant per layout, in the same order (\",azerty\" leaves the first plain)."
+            }
+          ],
+          "name": "xkb_variant",
+          "optional": false,
+          "summary": "",
+          "type": "string",
+          "value": "\"\""
+        },
+        {
+          "description": [
+            {
+              "kind": "p",
+              "text": "xkb options, comma-separated: \"ctrl:nocaps\" makes Caps Lock a Control key, \"grp:alt_shift_toggle\" switches layouts with Alt+Shift."
+            }
+          ],
+          "name": "xkb_options",
+          "optional": false,
+          "summary": "",
+          "type": "string",
+          "value": "\"\""
+        },
+        {
+          "description": [],
+          "name": "xkb_rules",
+          "optional": false,
+          "summary": "",
+          "type": "string",
+          "value": "\"\""
+        },
+        {
+          "description": [
+            {
+              "kind": "p",
+              "text": "Turn Num Lock on at startup and whenever the keymap is reloaded."
+            }
+          ],
+          "name": "numlock",
+          "optional": false,
+          "summary": "",
+          "type": "bool",
+          "value": "false"
+        }
+      ],
+      "name": "keyboard"
+    },
+    {
+      "commented": false,
+      "description": [],
+      "keys": [
+        {
+          "description": [],
+          "name": "default_width",
+          "optional": false,
+          "summary": "",
+          "type": "integer",
+          "value": "800"
+        },
+        {
+          "description": [],
+          "name": "default_height",
+          "optional": false,
+          "summary": "",
+          "type": "integer",
+          "value": "600"
+        },
+        {
+          "description": [
+            {
+              "kind": "p",
+              "text": "Map-postponement budget (ms). A freshly committed window stays hidden this long while IPC scripts get a chance to position it, so it appears already at its final spot instead of flickering from the default location. With no script connected the window is revealed immediately, ignoring this value."
+            }
+          ],
+          "name": "map_timeout_ms",
+          "optional": false,
+          "summary": "",
+          "type": "integer",
+          "value": "80"
+        }
+      ],
+      "name": "windows"
+    },
+    {
+      "commented": false,
+      "description": [
+        {
+          "kind": "p",
+          "text": "The 3D environment. `mode` selects the scene: \"strata\" (windows floating above a bounded grid floor) or \"aether\" (weightless billboard panes in a dark void). Each mode has its own sub-table below; only the active one is used, but both hot-reload on save so you can switch live. Colors are #RRGGBB or #RRGGBBAA (sRGB, as a color picker reports them)."
+        }
+      ],
+      "keys": [
+        {
+          "description": [],
+          "name": "mode",
+          "optional": false,
+          "summary": "\"strata\" | \"aether\"",
+          "type": "string",
+          "value": "\"strata\""
+        },
+        {
+          "description": [],
+          "name": "minimize_depth",
+          "optional": false,
+          "summary": "how far (world units, along the view) a minimized window sinks",
+          "type": "float",
+          "value": "6.0"
+        }
+      ],
+      "name": "scene_graph"
+    },
+    {
+      "commented": false,
+      "description": [
+        {
+          "kind": "p",
+          "text": "Strata: windows recline above a bounded grid floor, lit by one directional light, viewed by a fixed camera looking at the origin (the reference model). Colors, camera/window angles, grid, fog and the light position hot-reload."
+        }
+      ],
+      "keys": [
+        {
+          "description": [],
+          "name": "enable_shadows",
+          "optional": false,
+          "summary": "windows cast shadows onto the grid floor",
+          "type": "bool",
+          "value": "true"
+        },
+        {
+          "description": [],
+          "name": "camera_distance",
+          "optional": false,
+          "summary": "camera distance from the origin",
+          "type": "float",
+          "value": "3.0"
+        },
+        {
+          "description": [],
+          "name": "camera_elevation",
+          "optional": false,
+          "summary": "degrees the camera is lifted above horizontal (0 = straight-on)",
+          "type": "float",
+          "value": "0.0"
+        },
+        {
+          "description": [],
+          "name": "camera_orbit",
+          "optional": false,
+          "summary": "degrees the camera orbits around Y (0 = front)",
+          "type": "float",
+          "value": "0.0"
+        },
+        {
+          "description": [],
+          "name": "window_pitch",
+          "optional": false,
+          "summary": "degrees each window reclines back toward the camera",
+          "type": "float",
+          "value": "45.0"
+        },
+        {
+          "description": [],
+          "name": "window_base_y",
+          "optional": false,
+          "summary": "Y the window cluster is centered at (above the grid)",
+          "type": "float",
+          "value": "-0.2"
+        },
+        {
+          "description": [],
+          "name": "window_base_z",
+          "optional": false,
+          "summary": "Z the window cluster is pushed back to",
+          "type": "float",
+          "value": "-0.5"
+        },
+        {
+          "description": [],
+          "name": "light_position",
+          "optional": false,
+          "summary": "world-space (X, Y, Z) of the light",
+          "type": "array",
+          "value": "[1.0, 2.0, 1.0]"
+        },
+        {
+          "description": [],
+          "name": "grid_color",
+          "optional": false,
+          "summary": "grid-line color",
+          "type": "string",
+          "value": "\"#2A2A30\""
+        },
+        {
+          "description": [],
+          "name": "void_color",
+          "optional": false,
+          "summary": "empty-space / background color",
+          "type": "string",
+          "value": "\"#0A0A0C\""
+        },
+        {
+          "description": [],
+          "name": "axis_color",
+          "optional": false,
+          "summary": "unused center-axis color (kept = grid_color)",
+          "type": "string",
+          "value": "\"#2A2A30\""
+        },
+        {
+          "description": [],
+          "name": "grid_level",
+          "optional": false,
+          "summary": "Y height of the grid floor plane",
+          "type": "float",
+          "value": "-0.6"
+        },
+        {
+          "description": [],
+          "name": "grid_extent",
+          "optional": false,
+          "summary": "grid half-size (square, centered at the origin)",
+          "type": "float",
+          "value": "5.0"
+        },
+        {
+          "description": [],
+          "name": "grid_spacing",
+          "optional": false,
+          "summary": "world-space distance between grid lines",
+          "type": "float",
+          "value": "0.2"
+        },
+        {
+          "description": [],
+          "name": "fog_density",
+          "optional": false,
+          "summary": "exponential fog: higher = grid fades nearer",
+          "type": "float",
+          "value": "0.15"
+        },
+        {
+          "description": [],
+          "name": "shadow_map_size",
+          "optional": false,
+          "summary": "shadow map resolution in px (square); restart to change",
+          "type": "integer",
+          "value": "2048"
+        }
+      ],
+      "name": "scene_graph.strata"
+    },
+    {
+      "commented": false,
+      "description": [
+        {
+          "kind": "p",
+          "text": "Aether: flat billboard windows floating in a dark void among a real 3D field of scattered particles (points with size-attenuation), viewed by a camera that orbits with the cursor so near particles parallax faster than far ones."
+        }
+      ],
+      "keys": [
+        {
+          "description": [],
+          "name": "void_color",
+          "optional": false,
+          "summary": "deep-space backdrop / clear color",
+          "type": "string",
+          "value": "\"#0F0F11\""
+        },
+        {
+          "description": [],
+          "name": "particle_color",
+          "optional": false,
+          "summary": "particle (star) color",
+          "type": "string",
+          "value": "\"#D1D1D6\""
+        },
+        {
+          "description": [],
+          "name": "particle_count",
+          "optional": false,
+          "summary": "number of particles in the field",
+          "type": "integer",
+          "value": "2000"
+        },
+        {
+          "description": [],
+          "name": "particle_size",
+          "optional": false,
+          "summary": "particle world-space size (grows nearer via perspective)",
+          "type": "float",
+          "value": "0.005"
+        },
+        {
+          "description": [],
+          "name": "particle_opacity",
+          "optional": false,
+          "summary": "particle alpha",
+          "type": "float",
+          "value": "0.8"
+        },
+        {
+          "description": [],
+          "name": "field_width",
+          "optional": false,
+          "summary": "half-extent of the particle volume in X",
+          "type": "float",
+          "value": "5.0"
+        },
+        {
+          "description": [],
+          "name": "field_height",
+          "optional": false,
+          "summary": "half-extent of the particle volume in Y",
+          "type": "float",
+          "value": "3.0"
+        },
+        {
+          "description": [],
+          "name": "field_depth",
+          "optional": false,
+          "summary": "depth of the particle volume behind the origin (−Z)",
+          "type": "float",
+          "value": "8.0"
+        },
+        {
+          "description": [],
+          "name": "fog_density",
+          "optional": false,
+          "summary": "exponential fog: higher = particles fade nearer",
+          "type": "float",
+          "value": "0.15"
+        },
+        {
+          "description": [],
+          "name": "camera_distance",
+          "optional": false,
+          "summary": "camera distance from the origin on +Z",
+          "type": "float",
+          "value": "2.5"
+        },
+        {
+          "description": [],
+          "name": "parallax_enabled",
+          "optional": false,
+          "summary": "orbit the camera with the cursor",
+          "type": "bool",
+          "value": "true"
+        },
+        {
+          "description": [],
+          "name": "parallax_strength",
+          "optional": false,
+          "summary": "max camera shift (world units) from the cursor",
+          "type": "float",
+          "value": "0.25"
+        },
+        {
+          "description": [],
+          "name": "glass_alpha",
+          "optional": false,
+          "summary": "window opacity (lower = more see-through)",
+          "type": "float",
+          "value": "0.95"
+        },
+        {
+          "description": [],
+          "name": "glass_tint",
+          "optional": false,
+          "summary": "tint blended under the surface",
+          "type": "string",
+          "value": "\"#12141A\""
+        },
+        {
+          "description": [],
+          "name": "glass_tint_strength",
+          "optional": false,
+          "summary": "0 = pure surface, 1 = full tint",
+          "type": "float",
+          "value": "0.1"
+        },
+        {
+          "description": [],
+          "name": "z_layer_gap",
+          "optional": false,
+          "summary": "Z distance between successive window layers",
+          "type": "float",
+          "value": "0.35"
+        }
+      ],
+      "name": "scene_graph.aether"
+    },
+    {
+      "commented": false,
+      "description": [
+        {
+          "kind": "p",
+          "text": "Animations. The Strata⇄Aether switch is a fluid camera + geometry + environment crossfade (never a snap); windows emerge/unfold on open and dissipate/collapse on close. Durations hot-reload. Set enabled = false for instant snaps."
+        }
+      ],
+      "keys": [
+        {
+          "description": [],
+          "name": "enabled",
+          "optional": false,
+          "summary": "",
+          "type": "bool",
+          "value": "true"
+        },
+        {
+          "description": [],
+          "name": "switch_ms",
+          "optional": false,
+          "summary": "scene-switch choreography (ms)",
+          "type": "integer",
+          "value": "500"
+        },
+        {
+          "description": [],
+          "name": "open_ms",
+          "optional": false,
+          "summary": "window open animation (ms)",
+          "type": "integer",
+          "value": "250"
+        },
+        {
+          "description": [],
+          "name": "close_ms",
+          "optional": false,
+          "summary": "window close animation (ms)",
+          "type": "integer",
+          "value": "220"
+        },
+        {
+          "description": [],
+          "name": "present_ms",
+          "optional": false,
+          "summary": "present/dismiss/fullscreen animation, and the backdrop dim (ms)",
+          "type": "integer",
+          "value": "280"
+        },
+        {
+          "description": [
+            {
+              "kind": "p",
+              "text": "Physics for thrown windows and the smoothed camera. `damping` is the fraction of a throw's speed left after one second: lower stops it sooner (0.02 = brisk). The spring settles the grab-lift on release and smooths camera moves; stiffness is how hard it pulls, damping how much it resists overshoot. Roughly, damping near 2*sqrt(stiffness) settles without a bounce, below it bounces."
+            }
+          ],
+          "name": "damping",
+          "optional": false,
+          "summary": "",
+          "type": "float",
+          "value": "0.02"
+        },
+        {
+          "description": [],
+          "name": "spring_stiffness",
+          "optional": false,
+          "summary": "",
+          "type": "float",
+          "value": "220.0"
+        },
+        {
+          "description": [],
+          "name": "spring_damping",
+          "optional": false,
+          "summary": "",
+          "type": "float",
+          "value": "22.0"
+        },
+        {
+          "description": [
+            {
+              "kind": "p",
+              "text": "Dialogs float in front of their window and follow it on a spring (always settling without a bounce): higher trails less. 0 pins them rigidly to the window."
+            }
+          ],
+          "name": "tether_stiffness",
+          "optional": false,
+          "summary": "",
+          "type": "float",
+          "value": "160.0"
+        }
+      ],
+      "name": "animation"
+    },
+    {
+      "commented": false,
+      "description": [
+        {
+          "kind": "p",
+          "text": "World interaction: how you drag windows around the 3D world and move the camera."
+        },
+        {
+          "kind": "p",
+          "text": "Nothing here happens unless `world_modifier` is held -- without it every pointer event goes to the application untouched, so apps keep working normally."
+        },
+        {
+          "kind": "p",
+          "text": "The Left button is a universal grab, and what is under it decides what you grab:"
+        },
+        {
+          "kind": "pre",
+          "text": "<mod> + Left-drag ON A WINDOW    move it on the plane parallel to your screen\n                                 (left/right, up/down, every diagonal)\n<mod> + Right-drag ON A WINDOW   push it away / pull it closer\n<mod> + Left-drag ON THE WORLD   orbit the world around what you are looking at\n<mod> + Shift + Left-drag        pan: slide what you are looking at\n<mod> + Left-CLICK THE WORLD     fly there: the camera travels to that point\n<mod> + scroll                   push/pull the window during a drag; otherwise\n                                 zoom toward the cursor, and once zoomed in all\n                                 the way KEEP SCROLLING to walk into the world --\n                                 point at a far/deep window and scroll to fly to\n                                 it, however deep it is (there is no zoom wall)"
+        },
+        {
+          "kind": "p",
+          "text": "Middle-drag orbits (Shift+Middle pans) too, if you have a middle button."
+        },
+        {
+          "kind": "p",
+          "text": "Orbit, pan, fly and zoom all work in BOTH scenes. Together they reach any viewpoint: pan/fly put you over the thing you care about, orbit swings around it (so you can see its back), zoom closes the distance. `look_at` over the IPC socket jumps the camera to an explicit coordinate. New windows open under the cursor at the depth you are focused on, so they appear where you are looking."
+        },
+        {
+          "kind": "p",
+          "text": "Windows stay exactly where you put them -- there is no snapping and no layout grid. Placement is remembered per scene, so flipping strata⇄aether and back restores each mode's arrangement instead of resetting it. Release with a flick to throw a window; it glides on and damps to rest where it lands."
+        }
+      ],
+      "keys": [
+        {
+          "description": [],
+          "name": "world_modifier",
+          "optional": false,
+          "summary": "Super | Ctrl | Alt | Shift (aliases as in [keybindings])",
+          "type": "string",
+          "value": "\"Super\""
+        },
+        {
+          "description": [],
+          "name": "orbit_speed",
+          "optional": false,
+          "summary": "radians of orbit per pixel dragged",
+          "type": "float",
+          "value": "0.005"
+        },
+        {
+          "description": [],
+          "name": "pan_speed",
+          "optional": false,
+          "summary": "world units panned per pixel dragged",
+          "type": "float",
+          "value": "0.002"
+        },
+        {
+          "description": [],
+          "name": "zoom_speed",
+          "optional": false,
+          "summary": "fraction of the camera distance per scroll notch",
+          "type": "float",
+          "value": "0.1"
+        },
+        {
+          "description": [],
+          "name": "drag_depth_speed",
+          "optional": false,
+          "summary": "world units of push/pull per scroll notch or pixel",
+          "type": "float",
+          "value": "0.05"
+        },
+        {
+          "description": [],
+          "name": "move_step",
+          "optional": false,
+          "summary": "world units the \"move_window <dir>\" action shoves",
+          "type": "float",
+          "value": "0.25"
+        },
+        {
+          "description": [],
+          "name": "invert_scroll_zoom",
+          "optional": false,
+          "summary": "flip the scroll direction for zoom and depth",
+          "type": "bool",
+          "value": "false"
+        },
+        {
+          "description": [],
+          "name": "focus_border_enabled",
+          "optional": false,
+          "summary": "outline the keyboard-focused window",
+          "type": "bool",
+          "value": "true"
+        },
+        {
+          "description": [],
+          "name": "focus_border_color",
+          "optional": false,
+          "summary": "",
+          "type": "string",
+          "value": "\"#4A90E2\""
+        },
+        {
+          "description": [],
+          "name": "focus_border_width",
+          "optional": false,
+          "summary": "world units (not pixels), so it stays even on both axes",
+          "type": "float",
+          "value": "0.004"
+        },
+        {
+          "description": [],
+          "name": "backdrop_dim",
+          "optional": false,
+          "summary": "how far the world darkens behind a presented window",
+          "type": "float",
+          "value": "0.55"
+        },
+        {
+          "description": [],
+          "name": "backdrop_dim_color",
+          "optional": false,
+          "summary": "",
+          "type": "string",
+          "value": "\"#000000\""
+        },
+        {
+          "description": [],
+          "name": "present_fill",
+          "optional": false,
+          "summary": "fraction of the screen a presented window covers",
+          "type": "float",
+          "value": "0.8"
+        }
+      ],
+      "name": "input"
+    },
+    {
+      "commented": false,
+      "description": [
+        {
+          "kind": "p",
+          "text": "libinput settings for the touchpad and for mice (trackpoints included), applied when a device appears and again whenever this file is saved. Native session only; a nested Spatil has no libinput devices. Every key is optional: an unset key keeps the device's own default, except tap, which is on here (libinput leaves it off). A bad value is reported in the log and skipped; the rest of the file still applies."
+        }
+      ],
+      "keys": [
+        {
+          "description": [],
+          "name": "tap",
+          "optional": false,
+          "summary": "",
+          "type": "bool",
+          "value": "true"
+        },
+        {
+          "description": [],
+          "name": "tap_button_map",
+          "optional": true,
+          "summary": "lrm | lmr: what a 1/2/3-finger tap clicks",
+          "type": "string",
+          "value": "\"lrm\""
+        },
+        {
+          "description": [],
+          "name": "tap_drag",
+          "optional": true,
+          "summary": "",
+          "type": "bool",
+          "value": "true"
+        },
+        {
+          "description": [],
+          "name": "tap_drag_lock",
+          "optional": true,
+          "summary": "",
+          "type": "bool",
+          "value": "false"
+        },
+        {
+          "description": [],
+          "name": "natural_scroll",
+          "optional": true,
+          "summary": "",
+          "type": "bool",
+          "value": "true"
+        },
+        {
+          "description": [],
+          "name": "scroll_method",
+          "optional": true,
+          "summary": "two_finger | edge | on_button_down | none",
+          "type": "string",
+          "value": "\"two_finger\""
+        },
+        {
+          "description": [],
+          "name": "click_method",
+          "optional": true,
+          "summary": "clickfinger | button_areas",
+          "type": "string",
+          "value": "\"clickfinger\""
+        },
+        {
+          "description": [],
+          "name": "accel_profile",
+          "optional": true,
+          "summary": "adaptive | flat",
+          "type": "string",
+          "value": "\"adaptive\""
+        },
+        {
+          "description": [],
+          "name": "accel_speed",
+          "optional": true,
+          "summary": "-1.0 to 1.0",
+          "type": "float",
+          "value": "0.0"
+        },
+        {
+          "description": [],
+          "name": "disable_while_typing",
+          "optional": true,
+          "summary": "",
+          "type": "bool",
+          "value": "true"
+        },
+        {
+          "description": [],
+          "name": "middle_emulation",
+          "optional": true,
+          "summary": "",
+          "type": "bool",
+          "value": "false"
+        },
+        {
+          "description": [],
+          "name": "left_handed",
+          "optional": true,
+          "summary": "",
+          "type": "bool",
+          "value": "false"
+        },
+        {
+          "description": [],
+          "name": "disable_on_external_mouse",
+          "optional": true,
+          "summary": "",
+          "type": "bool",
+          "value": "false"
+        }
+      ],
+      "name": "input.touchpad"
+    },
+    {
+      "commented": false,
+      "description": [],
+      "keys": [
+        {
+          "description": [],
+          "name": "natural_scroll",
+          "optional": true,
+          "summary": "",
+          "type": "bool",
+          "value": "false"
+        },
+        {
+          "description": [],
+          "name": "accel_profile",
+          "optional": true,
+          "summary": "",
+          "type": "string",
+          "value": "\"adaptive\""
+        },
+        {
+          "description": [],
+          "name": "accel_speed",
+          "optional": true,
+          "summary": "",
+          "type": "float",
+          "value": "0.0"
+        },
+        {
+          "description": [],
+          "name": "middle_emulation",
+          "optional": true,
+          "summary": "",
+          "type": "bool",
+          "value": "false"
+        },
+        {
+          "description": [],
+          "name": "left_handed",
+          "optional": true,
+          "summary": "",
+          "type": "bool",
+          "value": "false"
+        }
+      ],
+      "name": "input.mouse"
+    },
+    {
+      "commented": false,
+      "description": [
+        {
+          "kind": "p",
+          "text": "Touchpad gestures (native session only). Three fingers drag the world like a map and it glides to a stop when you lift; resting fingers on the pad stops the glide. Four fingers left and right walk through your windows (Alt+Tab); lifting picks the one in view. Two fingers pinch to zoom and twist to orbit over empty space; over a window the pinch is the app's (hold the world modifier to zoom the world anyway). While a window is presented or fullscreen, or a game holds the pointer, gestures go to the app."
+        }
+      ],
+      "keys": [
+        {
+          "description": [],
+          "name": "enabled",
+          "optional": false,
+          "summary": "false: every gesture goes to the app under the pointer",
+          "type": "bool",
+          "value": "true"
+        },
+        {
+          "description": [],
+          "name": "pan_speed",
+          "optional": false,
+          "summary": "1.0 keeps the world exactly under your fingers",
+          "type": "float",
+          "value": "1.0"
+        },
+        {
+          "description": [],
+          "name": "pinch_speed",
+          "optional": false,
+          "summary": "",
+          "type": "float",
+          "value": "1.0"
+        }
+      ],
+      "name": "input.gestures"
+    },
+    {
+      "commented": false,
+      "description": [
+        {
+          "kind": "p",
+          "text": "Familiar: the native orb that replaces a taskbar/status bar. It is the system clock, and after `idle_ms` of stillness your mouse cursor glides onto the orb and becomes the sweeping second hand until you touch the mouse again. It stays quiet unless something needs you: an amber arc means a module is in trouble (battery critical, offline). Click it and it opens into the control centre -- time and date, Wi-Fi / Bluetooth / Sound / Battery, Alerts / Calendar, Windows / Map (these two show sample data until they are built), and your background (tray) apps. Escape or a click outside closes it."
+        },
+        {
+          "kind": "p",
+          "text": "Familiar is the default, not a requirement. Spatil speaks zwlr_layer_shell_v1, so QuickShell, waybar, ags, eww, wofi and mako all run here unmodified -- launch them from [autostart] below and they inherit WAYLAND_DISPLAY automatically. Set familiar_enabled = false to hand the screen to your own shell, or leave it true and run both: the orb places itself outside any exclusive zone a panel reserves, so a top bar and a bottom-right orb coexist with no extra configuration."
+        },
+        {
+          "kind": "p",
+          "text": "While Familiar is on, Spatil is the notification server (org.freedesktop.Notifications) unless another daemon such as mako or dunst holds the name and does not allow it to be replaced; Alerts then says which one. With familiar_enabled = false it lets the name go, and Super+L is left to your shell. A nested Spatil only takes the name when started with --own-notifications."
+        },
+        {
+          "kind": "p",
+          "text": "You can also drag the orb to any corner with the mouse; Spatil remembers where you left it (see familiar_corner below)."
+        }
+      ],
+      "keys": [
+        {
+          "description": [],
+          "name": "familiar_enabled",
+          "optional": false,
+          "summary": "",
+          "type": "bool",
+          "value": "true"
+        },
+        {
+          "description": [],
+          "name": "familiar_corner",
+          "optional": false,
+          "summary": "top_left | top_right | bottom_left | bottom_right Drag the orb to another corner and Spatil remembers it in ~/.local/state/spatil/state.toml, which overrides this value. Delete that file to come back to whatever is here, or just edit this line -- an explicit change wins.",
+          "type": "string",
+          "value": "\"bottom_right\""
+        },
+        {
+          "description": [],
+          "name": "familiar_size",
+          "optional": false,
+          "summary": "diameter in pixels",
+          "type": "integer",
+          "value": "56"
+        },
+        {
+          "description": [],
+          "name": "familiar_margin",
+          "optional": false,
+          "summary": "inset from the screen corner in pixels",
+          "type": "integer",
+          "value": "20"
+        },
+        {
+          "description": [],
+          "name": "familiar_color",
+          "optional": false,
+          "summary": "orb body",
+          "type": "string",
+          "value": "\"#12161C\""
+        },
+        {
+          "description": [],
+          "name": "familiar_accent",
+          "optional": false,
+          "summary": "second hand, hub, active tiles; also tints the idle glow",
+          "type": "string",
+          "value": "\"#4A90E2\""
+        },
+        {
+          "description": [],
+          "name": "idle_ms",
+          "optional": false,
+          "summary": "stillness before the orb goes ambient",
+          "type": "integer",
+          "value": "5000"
+        },
+        {
+          "description": [],
+          "name": "spotlight_fill",
+          "optional": false,
+          "summary": "how much of the view a shell-launched window covers. Unlike \"present\" this never resizes the application -- it keeps its own size and is simply placed where that size reads well, with the world dimmed behind it.",
+          "type": "float",
+          "value": "0.55"
+        },
+        {
+          "description": [],
+          "name": "icon_theme",
+          "optional": false,
+          "summary": "tray icon theme; empty = follow your GTK setting, then fall back to Adwaita / breeze / Papirus / hicolor",
+          "type": "string",
+          "value": "\"\""
+        },
+        {
+          "description": [
+            {
+              "kind": "p",
+              "text": "Text, for the control centre, tooltips and menus. Hover a background app's icon for ~450ms and its name appears. `font` takes a generic family (sans-serif, monospace, serif) or a concrete face name; anything your system has, including non-Latin scripts and colour emoji, since shaping falls back across the whole font database."
+            }
+          ],
+          "name": "font",
+          "optional": false,
+          "summary": "",
+          "type": "string",
+          "value": "\"sans-serif\""
+        },
+        {
+          "description": [],
+          "name": "font_size",
+          "optional": false,
+          "summary": "",
+          "type": "integer",
+          "value": "12"
+        },
+        {
+          "description": [
+            {
+              "kind": "p",
+              "text": "The orb face. \"analog\" draws hour and minute hands (the second hand is your mouse cursor, which flies onto the rim when you go idle). \"digital\" hides the two hands and shows HH:MM instead; the cursor still flies to the second-hand position, so the orb keeps telling you it is idle."
+            }
+          ],
+          "name": "familiar_clock",
+          "optional": false,
+          "summary": "\"analog\" | \"digital\"",
+          "type": "string",
+          "value": "\"analog\""
+        }
+      ],
+      "name": "shell"
+    },
+    {
+      "commented": false,
+      "description": [
+        {
+          "kind": "p",
+          "text": "Clicking a status tile (wifi, bluetooth, volume, battery) opens the control application you already have installed -- Spatil does not reimplement them. It opens like a popover: click anywhere outside it and it closes. Leave a value empty to let Spatil pick the first of its defaults that is on your PATH; set one to force a particular tool. If nothing is found the log names what you could install."
+        }
+      ],
+      "keys": [
+        {
+          "description": [],
+          "name": "network",
+          "optional": false,
+          "summary": "default: nm-connection-editor",
+          "type": "string",
+          "value": "\"\""
+        },
+        {
+          "description": [],
+          "name": "bluetooth",
+          "optional": false,
+          "summary": "default: blueman-manager, overskride, blueberry",
+          "type": "string",
+          "value": "\"\""
+        },
+        {
+          "description": [],
+          "name": "audio",
+          "optional": false,
+          "summary": "default: pwvucontrol, pavucontrol",
+          "type": "string",
+          "value": "\"\""
+        },
+        {
+          "description": [],
+          "name": "battery",
+          "optional": false,
+          "summary": "default: gnome-power-statistics",
+          "type": "string",
+          "value": "\"\""
+        }
+      ],
+      "name": "shell.commands"
+    },
+    {
+      "commented": false,
+      "description": [
+        {
+          "kind": "p",
+          "text": "Autostart: commands run once when Spatil starts, via `sh -c`. The working directory is this config dir, so a relative path like \"hooks/auto_place.py\" resolves to ~/.config/spatil/hooks/auto_place.py (scripts must be executable). Use this for bars, wallpaper, and event-driven hooks. Children inherit WAYLAND_DISPLAY and SPATIL_SOCKET. Uncomment to enable the bundled example hook."
+        }
+      ],
+      "keys": [
+        {
+          "description": [],
+          "name": "exec",
+          "optional": false,
+          "summary": "",
+          "type": "array",
+          "value": "[\n  # \"hooks/auto_place.py\",\n  # \"waybar\",\n]"
+        }
+      ],
+      "name": "autostart"
+    },
+    {
+      "commented": false,
+      "description": [
+        {
+          "kind": "p",
+          "text": "The lock screen. Spatil speaks ext-session-lock-v1: `lock_command` is the locker it runs for the \"lock\" action (Super+L), the Power panel's Lock and `loginctl lock-session`. While locked only the locker is drawn and it gets every key except the volume, mic-mute and brightness keys and Ctrl+Alt+F1..F12. If the locker crashes the screen stays locked (near-black) and Spatil runs it once more; after that press Super+L, or unlock from another terminal with `loginctl unlock-session`."
+        }
+      ],
+      "keys": [
+        {
+          "description": [],
+          "name": "lock_command",
+          "optional": false,
+          "summary": "any ext-session-lock client: hyprlock, swaylock, gtklock",
+          "type": "string",
+          "value": "\"hyprlock\""
+        },
+        {
+          "description": [],
+          "name": "lock_before_sleep",
+          "optional": false,
+          "summary": "lock first when the system goes to sleep",
+          "type": "bool",
+          "value": "true"
+        },
+        {
+          "description": [],
+          "name": "power_key",
+          "optional": false,
+          "summary": "menu: the power key opens Familiar's Session panel (press again or Escape to close; while locked it suspends), and Spatil holds logind's power-key inhibitor while it runs. logind: logind's HandlePowerKey applies (often power off). With familiar_enabled = false the key is always logind's.",
+          "type": "string",
+          "value": "\"menu\""
+        },
+        {
+          "description": [],
+          "name": "on_lid_close",
+          "optional": false,
+          "summary": "an action run when the lid closes, as in [keybindings]: \"lock\", \"exec <cmd>\", \"hook <script>\". Empty does nothing. logind still handles the lid itself (HandleLidSwitch), and the IPC socket emits a \"lid\" event either way.",
+          "type": "string",
+          "value": "\"\""
+        },
+        {
+          "description": [],
+          "name": "on_lid_open",
+          "optional": false,
+          "summary": "an action run when the lid closes, as in [keybindings]: \"lock\", \"exec <cmd>\", \"hook <script>\". Empty does nothing. logind still handles the lid itself (HandleLidSwitch), and the IPC socket emits a \"lid\" event either way.",
+          "type": "string",
+          "value": "\"\""
+        }
+      ],
+      "name": "session"
+    },
+    {
+      "commented": false,
+      "description": [
+        {
+          "kind": "p",
+          "text": "Night light warms every output: windows, HUD, cursor and the lock screen. The colour is a blackbody at `temperature` Kelvin (6500 = neutral, 4000 = warm, 2700 = candle-like), applied in linear light. The control centre's quick toggle turns it on and off for this session, easing over a second; `enabled` is how it starts and what a save of this file switches it to. No schedule yet."
+        }
+      ],
+      "keys": [
+        {
+          "description": [],
+          "name": "enabled",
+          "optional": false,
+          "summary": "",
+          "type": "bool",
+          "value": "false"
+        },
+        {
+          "description": [],
+          "name": "temperature",
+          "optional": false,
+          "summary": "",
+          "type": "integer",
+          "value": "4000"
+        }
+      ],
+      "name": "night_light"
+    },
+    {
+      "commented": true,
+      "description": [
+        {
+          "kind": "p",
+          "text": "Development aids. Ignored on the real screen (DRM)."
+        },
+        {
+          "kind": "p",
+          "text": "nested_devices: real devices a nested Spatil (in a window under another compositor) opens itself, so touchpad gestures, libinput settings, the lid and touch can be tested in a window. Any of \"touchpad\", \"touchscreen\", \"switches\" (the lid), \"power_button\". Needs read/write access to /dev/input (be in the `input` group). Keyboards and mice are never opened. While Spatil's window has focus the touchpad and touchscreen are taken from the host (it stops seeing them); focus elsewhere, quitting, a crash, or Super+Alt+F6 gives them back. Switches and the power button are shared, never taken: logind still suspends on the lid. With \"power_button\" and power_key = \"menu\", Spatil holds logind's power-key inhibitor while it runs. SPATIL_NESTED_DEVICES=touchpad,switches overrides this for one run."
+        }
+      ],
+      "keys": [
+        {
+          "description": [],
+          "name": "nested_devices",
+          "optional": true,
+          "summary": "",
+          "type": "array",
+          "value": "[]"
+        }
+      ],
+      "name": "debug"
+    },
+    {
+      "commented": false,
+      "description": [
+        {
+          "kind": "p",
+          "text": "Keybindings: \"Combo\" = \"action\"."
+        }
+      ],
+      "keys": [],
+      "name": "keybindings"
+    }
+  ],
+  "source": "assets/spatil.toml"
+}
