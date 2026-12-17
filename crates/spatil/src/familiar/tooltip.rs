@@ -180,7 +180,7 @@ impl SpatilState {
                 } else {
                     module.tooltip
                 };
-                crate::services::sanitize::sanitize(&text)
+                spatil_services::sanitize::sanitize(&text)
             })
             .unwrap_or_default()
     }

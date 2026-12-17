@@ -1,11 +1,11 @@
 //! The Wi-Fi selector, laid out from `Wifi.spec.json`.
 
 use spatil_config::Corner;
+use spatil_services::nm::NetRequest;
 
 use crate::hud::canvas::Canvas;
 use crate::familiar::card::{Panel, Target};
 use crate::familiar::control::{ControlData, WifiNetwork};
-use crate::services::nm::NetRequest;
 use crate::familiar::sample::Source;
 use crate::familiar::panels::HeadEnd;
 use crate::hud::widgets::{self, Style, hex};

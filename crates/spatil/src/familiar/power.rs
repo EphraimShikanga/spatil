@@ -2,12 +2,12 @@ use std::sync::Arc;
 
 use smithay::reexports::calloop::LoopHandle;
 use smithay::reexports::calloop::channel::{Event, channel};
+use spatil_services::power::{self, BatteryStatus, BatteryUpdate};
+use spatil_services::power_profiles::{self, Charge, PowerEvent, PowerRequest, Profiles};
+use spatil_services::tray::TrayPixmap;
 
 use crate::familiar::control::Battery;
 use crate::familiar::module::{ModuleId, ModuleState};
-use crate::services::power::{self, BatteryStatus, BatteryUpdate};
-use crate::services::power_profiles::{self, Charge, PowerEvent, PowerRequest, Profiles};
-use crate::services::tray::TrayPixmap;
 use crate::state::SpatilState;
 
 /// What the Power panel reads beyond the overview's `control::Battery`.

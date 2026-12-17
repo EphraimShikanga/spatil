@@ -8,12 +8,12 @@ use smithay::reexports::calloop::RegistrationToken;
 use smithay::reexports::calloop::channel::{Event, channel};
 use smithay::reexports::calloop::timer::{TimeoutAction, Timer};
 use spatil_config::SpatilConfig;
+use spatil_services::notifications::{self, CloseReason, IconPixmap, Incoming, NotifyEvent, NotifyRequest};
+use spatil_services::notify_model::{self, Arrival, Card, Notification, NotifyModel, Span, Stamp, Urgency};
 
 use crate::hud::canvas::Run;
 use crate::familiar::card::Panel;
 use crate::familiar::sample::{Alert, EarlierAlert};
-use crate::services::notifications::{self, CloseReason, IconPixmap, Incoming, NotifyEvent, NotifyRequest};
-use crate::services::notify_model::{self, Arrival, Card, Notification, NotifyModel, Span, Stamp, Urgency};
 use crate::state::SpatilState;
 
 const BODY_SIZE: f32 = 12.0;
@@ -102,7 +102,7 @@ fn claim_now(config: &SpatilConfig) -> bool {
 const MAX_ICON_BYTES: u64 = 1 << 20;
 
 fn load_icon(name: &str) -> Option<IconPixmap> {
-    use crate::services::tray::icon;
+    use spatil_services::tray::icon;
     let path = icon::resolve(name, None)?;
     // Decoding runs inside the D-Bus handler, and app_icon can name any file the sender likes.
     if std::fs::metadata(&path).ok()?.len() > MAX_ICON_BYTES {
@@ -111,7 +111,7 @@ fn load_icon(name: &str) -> Option<IconPixmap> {
     }
     let mut pixmap = icon::decode(&path)?;
     if icon::is_symbolic(&path) {
-        icon::tint(&mut pixmap, crate::services::tray::icon::SYMBOLIC_TINT);
+        icon::tint(&mut pixmap, spatil_services::tray::icon::SYMBOLIC_TINT);
     }
     Some(IconPixmap { width: pixmap.width, height: pixmap.height, bgra: pixmap.bgra })
 }

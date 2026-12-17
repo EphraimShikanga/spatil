@@ -2902,9 +2902,6 @@ dependencies = [
  "calloop 0.14.4",
  "cgmath",
  "cosmic-text",
- "dirs 6.0.0",
- "freedesktop-icons",
- "futures-util",
  "hecs",
  "libc",
  "libdisplay-info",
@@ -2918,6 +2915,7 @@ dependencies = [
  "smithay",
  "spatil-config",
  "spatil-ipc",
+ "spatil-services",
  "toml",
  "tracing",
  "tracing-subscriber",
@@ -2946,6 +2944,24 @@ version = "0.1.0"
 dependencies = [
  "serde",
  "serde_json",
+]
+
+[[package]]
+name = "spatil-services"
+version = "0.1.0"
+dependencies = [
+ "calloop 0.14.4",
+ "dirs 6.0.0",
+ "freedesktop-icons",
+ "futures-util",
+ "libc",
+ "png 0.18.1",
+ "pollster",
+ "resvg",
+ "serde",
+ "serde_json",
+ "tracing",
+ "zbus",
 ]
 
 [[package]]

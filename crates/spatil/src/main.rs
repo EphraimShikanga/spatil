@@ -1,4 +1,4 @@
-use spatil::{backend, familiar, hud, log_ring, services};
+use spatil::{backend, familiar, hud, log_ring};
 use spatil_config::SpatilConfig;
 
 fn main() {
@@ -20,7 +20,7 @@ fn main() {
 
     spatil_config::bootstrap_config_dir();
     if std::env::args().any(|a| a == "--network-probe") {
-        services::network::probe();
+        spatil_services::network::probe();
         return;
     }
     if std::env::args().any(|a| a == "--tray-probe") {

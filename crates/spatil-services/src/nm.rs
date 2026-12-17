@@ -132,7 +132,7 @@ impl Ap {
         match name {
             "Ssid" => {
                 if let Some(bytes) = as_bytes(value) {
-                    self.ssid = crate::services::sanitize::sanitize(&String::from_utf8_lossy(&bytes));
+                    self.ssid = crate::sanitize::sanitize(&String::from_utf8_lossy(&bytes));
                 }
             }
             "Strength" => self.strength = as_u32(value).map_or(self.strength, |s| s.min(100) as u8),
@@ -424,7 +424,7 @@ async fn saved_connections(connection: &Connection) -> HashMap<String, String> {
         let Ok(all) = reply.body().deserialize::<HashMap<String, HashMap<String, OwnedValue>>>() else { continue };
         let ssid = all.get("802-11-wireless").and_then(|w| w.get("ssid")).and_then(|v| as_bytes(v));
         if let Some(bytes) = ssid {
-            out.insert(crate::services::sanitize::sanitize(&String::from_utf8_lossy(&bytes)), path.to_string());
+            out.insert(crate::sanitize::sanitize(&String::from_utf8_lossy(&bytes)), path.to_string());
         }
     }
     out

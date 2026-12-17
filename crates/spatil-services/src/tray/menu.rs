@@ -139,7 +139,7 @@ fn node_from_parts(
 
     DbusMenuNode {
         id,
-        label: super::super::sanitize::sanitize(&strip_mnemonics(
+        label: crate::sanitize::sanitize(&strip_mnemonics(
             &get("label").and_then(|v| as_str(&v)).unwrap_or_default(),
         )),
         enabled: get("enabled").and_then(|v| as_bool(&v)).unwrap_or(true),

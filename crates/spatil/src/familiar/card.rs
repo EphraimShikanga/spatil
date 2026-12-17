@@ -397,7 +397,7 @@ impl SpatilState {
         }
         if panel == Panel::Session {
             self.demo.confirm = None;
-            self.logind_send(crate::services::logind::LogindRequest::RefreshGates);
+            self.logind_send(spatil_services::logind::LogindRequest::RefreshGates);
         }
         if panel == Panel::Map {
             self.card.map_pose = Default::default();

@@ -2,10 +2,10 @@ use std::sync::Arc;
 
 use smithay::reexports::calloop::LoopHandle;
 use smithay::reexports::calloop::channel::{Event, channel};
+use spatil_services::network::{self, NetworkStatus, NetworkUpdate};
+use spatil_services::tray::TrayPixmap;
 
 use crate::familiar::module::{ModuleId, ModuleState};
-use crate::services::network::{self, NetworkStatus, NetworkUpdate};
-use crate::services::tray::TrayPixmap;
 use crate::state::SpatilState;
 
 pub fn init_network(loop_handle: &LoopHandle<'static, SpatilState>) {

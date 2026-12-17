@@ -4,9 +4,9 @@ use hecs::Entity;
 use smithay::reexports::wayland_server::Resource;
 use smithay::wayland::compositor::with_states;
 use smithay::wayland::shell::xdg::XdgToplevelSurfaceData;
+use spatil_services::pipewire::{self, Mute, PrivacyKind, PrivacyUser, Request, Target};
 
 use crate::familiar::sample::PrivacyRow;
-use crate::services::pipewire::{self, Mute, PrivacyKind, PrivacyUser, Request, Target};
 use crate::state::SpatilState;
 
 const STOP_HIDES: std::time::Duration = std::time::Duration::from_secs(2);
@@ -73,7 +73,7 @@ impl SpatilState {
         }
         self.live_privacy()
             .into_iter()
-            .map(|u| (PrivacyRow { what: u.kind.what().to_string(), app: crate::services::sanitize::sanitize(&u.app), icon: u.kind.icon() }, Some(u)))
+            .map(|u| (PrivacyRow { what: u.kind.what().to_string(), app: spatil_services::sanitize::sanitize(&u.app), icon: u.kind.icon() }, Some(u)))
             .collect()
     }
 

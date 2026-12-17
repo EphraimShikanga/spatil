@@ -4,13 +4,13 @@ use std::sync::mpsc::Sender;
 
 use smithay::utils::{Logical, Point};
 use spatil_config::{Corner, parse_hex_color};
+use spatil_services::mpris::{MprisRequest, NowPlaying, Playback};
+use spatil_services::tray::TrayPixmap;
 
 use crate::hud::render::text::TextRun;
 use crate::hud::motion::{EASE, Tween};
 use crate::hud::widgets::{inside, with_alpha};
-use crate::services::mpris::{MprisRequest, NowPlaying, Playback};
 use crate::hud::motion::Eased;
-use crate::services::tray::TrayPixmap;
 use crate::state::SpatilState;
 use crate::hud::text::REGULAR;
 
@@ -168,7 +168,7 @@ impl SpatilState {
         let now = now.filter(|_| self.fixture.is_none());
         let url = now.as_ref().map(|n| n.track.art_url.clone()).filter(|u| !u.is_empty());
         if url != self.crown.art_url {
-            let art = url.as_deref().and_then(crate::services::mpris::load_art);
+            let art = url.as_deref().and_then(spatil_services::mpris::load_art);
             self.set_crown_art(art.as_ref());
             self.crown.art_url = url;
         }

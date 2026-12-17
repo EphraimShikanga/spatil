@@ -1,9 +1,9 @@
 //! logind for the Power panel: dry-run, Can* gating, session actions, Keep awake and lock signals.
 
 use smithay::reexports::calloop::channel::{Event, channel};
+use spatil_services::logind::{self, Action, DryRunLog, Gates, LogindEvent, LogindRequest};
 
 use crate::familiar::sample::SessionAction;
-use crate::services::logind::{self, Action, DryRunLog, Gates, LogindEvent, LogindRequest};
 use crate::state::SpatilState;
 
 #[derive(Debug, Default)]
@@ -189,13 +189,13 @@ impl SpatilState {
             pids.push(pid);
             names.push((pid, app_id));
         }
-        let running = crate::services::running::running(std::path::Path::new("/proc"), &pids);
+        let running = spatil_services::running::running(std::path::Path::new("/proc"), &pids);
         let apps: Vec<String> = running
             .iter()
             .filter_map(|pid| names.iter().find(|(p, _)| p == pid))
-            .map(|(_, app_id)| crate::services::running::app_label(app_id.as_deref()))
+            .map(|(_, app_id)| spatil_services::running::app_label(app_id.as_deref()))
             .collect();
-        self.logind.running = crate::services::running::sentence(&apps);
+        self.logind.running = spatil_services::running::sentence(&apps);
     }
 
     pub fn session_report(&self) -> serde_json::Value {

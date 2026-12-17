@@ -1,16 +1,16 @@
 //! What the control centre reads from and asks of the system: live data and actions.
 
-use crate::services::bluez::{BtRequest, Group};
 use crate::familiar::card::{Panel, Slider};
 use crate::familiar::control::{ControlData, TrayEntry};
 use crate::familiar::sample::Source;
 use crate::familiar::module::ModuleId;
-use crate::services::nm::NetRequest;
-use crate::services::pipewire::{Mute, Request as SoundRequest, Target as SoundTarget};
 use crate::state::SpatilState;
 
-pub use crate::services::backlight::Backlight;
+pub use spatil_services::backlight::Backlight;
 use spatil_config::SceneMode;
+use spatil_services::bluez::{BtRequest, Group};
+use spatil_services::nm::NetRequest;
+use spatil_services::pipewire::{Mute, Request as SoundRequest, Target as SoundTarget};
 
 /// False in `--hud-snapshot` runs (and so under `--fixture design`): no service worker starts,
 /// so nothing scans, owns a bus name, or reaches logind.
@@ -73,7 +73,7 @@ impl SpatilState {
                 .sound
                 .as_ref()
                 .and_then(|s| s.master())
-                .map(|m| crate::services::sanitize::sanitize(&m.name))
+                .map(|m| spatil_services::sanitize::sanitize(&m.name))
                 .filter(|n| !n.is_empty())
                 .unwrap_or_else(|| "Output".to_string()),
             brightness: self.backlight.as_ref().map(|b| b.level()),
@@ -200,7 +200,7 @@ impl SpatilState {
     }
 
     /// Applies `change` to the default sink at once, ahead of PipeWire's echo.
-    fn with_master(&mut self, change: impl FnOnce(&mut crate::services::pipewire::Sink)) {
+    fn with_master(&mut self, change: impl FnOnce(&mut spatil_services::pipewire::Sink)) {
         if let Some(master) = self.sound.as_mut().and_then(|s| s.default_sink.and_then(|i| s.sinks.get_mut(i))) {
             change(master);
             self.sound_local.insert(master.id, (master.volume, std::time::Instant::now()));
@@ -212,7 +212,7 @@ impl SpatilState {
     pub fn brightness_step(&mut self, up: bool) {
         if let Some(fixture) = self.fixture.as_mut() {
             if let Some(level) = fixture.brightness.as_mut() {
-                let step = crate::services::backlight::KEY_STEP * if up { 1.0 } else { -1.0 };
+                let step = spatil_services::backlight::KEY_STEP * if up { 1.0 } else { -1.0 };
                 *level = (*level + step).clamp(0.01, 1.0);
             }
             return;

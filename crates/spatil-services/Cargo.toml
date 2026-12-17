@@ -1,0 +1,22 @@
+[package]
+name = "spatil-services"
+description = "Spatil's workers for the system's D-Bus services, PipeWire, calendars and the tray"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+
+[dependencies]
+calloop.workspace = true
+dirs.workspace = true
+freedesktop-icons.workspace = true
+futures-util.workspace = true
+libc.workspace = true
+png.workspace = true
+pollster.workspace = true
+resvg.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+tracing.workspace = true
+zbus.workspace = true

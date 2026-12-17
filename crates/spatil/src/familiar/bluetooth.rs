@@ -5,9 +5,9 @@ use std::sync::mpsc::Sender;
 
 use smithay::reexports::calloop::LoopHandle;
 use smithay::reexports::calloop::channel::{Event, channel};
+use spatil_services::bluez::{BluezState, BtEvent, BtRequest, Group};
+use spatil_services::tray::icon::icon_source;
 
-use crate::services::bluez::{BluezState, BtEvent, BtRequest, Group};
-use crate::services::tray::icon::icon_source;
 use crate::familiar::module::{ModuleId, ModuleState};
 use crate::state::SpatilState;
 
@@ -99,7 +99,7 @@ pub fn init_bluetooth(loop_handle: &LoopHandle<'static, SpatilState>) -> Option<
         tracing::warn!("could not insert the Bluetooth event source: {err}");
         return None;
     }
-    crate::services::bluez::spawn(tx)
+    spatil_services::bluez::spawn(tx)
 }
 
 impl SpatilState {
@@ -108,7 +108,7 @@ impl SpatilState {
             BtEvent::Absent => self.bt = None,
             BtEvent::State(state) => self.bt = Some(state),
             BtEvent::CodeNeeded(_) | BtEvent::Failed(_) if !self.orb_expanded() => return,
-            BtEvent::CodeNeeded(_) => return self.card_message(crate::services::bluez::CODE_NOTE),
+            BtEvent::CodeNeeded(_) => return self.card_message(spatil_services::bluez::CODE_NOTE),
             BtEvent::Failed(note) => return self.card_message(note),
         }
         let status = BluetoothStatus::from_state(self.bt.as_ref());
@@ -169,7 +169,7 @@ mod tests {
             BluetoothStatus { powered: false, ..powered(&[]) },
         ] {
             let name = status.icon_name();
-            if crate::services::tray::icon::icon_source(name).is_none() {
+            if spatil_services::tray::icon::icon_source(name).is_none() {
                 eprintln!("no icon theme provides {name}; skipping");
                 return;
             }

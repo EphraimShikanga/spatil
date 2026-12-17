@@ -126,7 +126,7 @@ impl SpatilState {
             c.flow(&format!("privacy.{i}.what"), &runs, x0 + 72.0, y + 14.5, 226.0, 12.5, 17.0, Align::Left);
             self.card.hits.push(Target::PrivacyApp(i), [x0 + 72.0 + what_w, y + 14.5, app_w, 17.0]);
             // The camera has no safe stop, so its row has no button.
-            if user.is_some_and(|u| u.kind == crate::services::pipewire::PrivacyKind::Camera) {
+            if user.is_some_and(|u| u.kind == spatil_services::pipewire::PrivacyKind::Camera) {
                 continue;
             }
             let w = c.measure("Stop", 12.0, 500, 0.0) + 24.0;

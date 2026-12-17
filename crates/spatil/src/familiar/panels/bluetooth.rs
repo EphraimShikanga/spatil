@@ -5,8 +5,8 @@ use std::time::Duration;
 
 use smithay::reexports::calloop::timer::{TimeoutAction, Timer};
 use spatil_config::Corner;
+use spatil_services::bluez::{BtRequest, Group};
 
-use crate::services::bluez::{BtRequest, Group};
 use crate::hud::canvas::Canvas;
 use crate::familiar::card::{Panel, Target};
 use crate::familiar::sample::{BtState, Source};

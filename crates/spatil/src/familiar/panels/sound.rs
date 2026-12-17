@@ -52,11 +52,11 @@ impl SpatilState {
                 outputs: sound
                     .sinks
                     .iter()
-                    .map(|s| SoundOutput { name: crate::services::sanitize::sanitize(&s.name), icon: s.icon.design_icon() })
+                    .map(|s| SoundOutput { name: spatil_services::sanitize::sanitize(&s.name), icon: s.icon.design_icon() })
                     .collect(),
                 chosen: sound.default_sink,
-                apps: sound.apps.iter().map(|a| (crate::services::sanitize::sanitize(&a.name), a.volume)).collect(),
-                input: sound.input().map(|i| crate::services::sanitize::sanitize(&i.name)),
+                apps: sound.apps.iter().map(|a| (spatil_services::sanitize::sanitize(&a.name), a.volume)).collect(),
+                input: sound.input().map(|i| spatil_services::sanitize::sanitize(&i.name)),
             },
             _ => Listing {
                 outputs: self.demo.outputs.clone(),
@@ -192,7 +192,7 @@ impl SpatilState {
                 };
                 sound.default_sink = Some(i);
                 self.refresh_sound();
-                self.sound_request(crate::services::pipewire::Request::SetDefault(id));
+                self.sound_request(spatil_services::pipewire::Request::SetDefault(id));
             }
             Target::SoundOutput(i) => {
                 crate::familiar::sample::log(&format!("sound output {}", self.demo.outputs.get(i).map_or("", |o| o.name.as_str())));

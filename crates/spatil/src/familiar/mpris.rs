@@ -1,7 +1,7 @@
 use smithay::reexports::calloop::LoopHandle;
 use smithay::reexports::calloop::channel::{Event, channel};
+use spatil_services::mpris::{self, MprisRequest, NowPlaying};
 
-use crate::services::mpris::{self, MprisRequest, NowPlaying};
 use crate::state::SpatilState;
 
 pub fn init_mpris(loop_handle: &LoopHandle<'static, SpatilState>) -> Option<std::sync::mpsc::Sender<MprisRequest>> {

@@ -1,6 +1,6 @@
 //! What the control centre shows: live from the services, or the design's sample data.
 
-pub use crate::services::nm::WifiNetwork;
+pub use spatil_services::nm::WifiNetwork;
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct Battery {

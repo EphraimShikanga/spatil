@@ -119,8 +119,8 @@ pub fn parse_track(meta: &HashMap<String, OwnedValue>) -> Track {
         })
         .unwrap_or(0);
     Track {
-        title: crate::services::sanitize::sanitize(&text(meta, "xesam:title").unwrap_or_default()),
-        artist: crate::services::sanitize::sanitize(&artist),
+        title: crate::sanitize::sanitize(&text(meta, "xesam:title").unwrap_or_default()),
+        artist: crate::sanitize::sanitize(&artist),
         art_url: text(meta, "mpris:artUrl").unwrap_or_default(),
         length_us,
     }

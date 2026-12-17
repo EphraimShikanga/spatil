@@ -354,7 +354,7 @@ impl SpatilState {
                 let (level, muted) = self.level.pinned.unwrap_or(live);
                 let device = match (fixture, master) {
                     (Some(_), _) => demo.speakers.clone(),
-                    (None, Some(m)) => crate::services::sanitize::sanitize(&m.name),
+                    (None, Some(m)) => spatil_services::sanitize::sanitize(&m.name),
                     (None, None) => "Output".to_string(),
                 };
                 volume_content(level, muted, &device)
@@ -378,7 +378,7 @@ impl SpatilState {
                 let muted = self.level.pinned.map_or(live, |p| p.1);
                 let device = match (fixture, input) {
                     (Some(_), _) => self.demo.input.clone(),
-                    (None, Some(s)) => crate::services::sanitize::sanitize(&s.name),
+                    (None, Some(s)) => spatil_services::sanitize::sanitize(&s.name),
                     (None, None) => "Microphone".to_string(),
                 };
                 mic_content(muted, &device)

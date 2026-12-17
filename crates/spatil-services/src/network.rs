@@ -323,7 +323,7 @@ mod tests {
         ];
         for status in states {
             let name = status.icon_name();
-            if crate::services::tray::icon::icon_source(name).is_none() {
+            if crate::tray::icon::icon_source(name).is_none() {
                 eprintln!("no icon theme provides {name}; skipping (none installed?)");
                 return;
             }

@@ -1,7 +1,7 @@
 use smithay::reexports::calloop::LoopHandle;
 use smithay::reexports::calloop::channel::{Event, channel};
+use spatil_services::nm::{self, NetEvent, NetRequest};
 
-use crate::services::nm::{self, NetEvent, NetRequest};
 use crate::state::SpatilState;
 
 pub fn init_nm(loop_handle: &LoopHandle<'static, SpatilState>) -> Option<std::sync::mpsc::Sender<NetRequest>> {

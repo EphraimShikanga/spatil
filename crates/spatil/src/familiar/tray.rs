@@ -5,12 +5,12 @@ use smithay::reexports::calloop::LoopHandle;
 use smithay::reexports::calloop::channel::{Event, channel as calloop_channel};
 
 use smithay::utils::{Logical, Point};
+use spatil_services::tray::menu::{DbusMenuNode, DbusToggle};
+use spatil_services::tray::{TrayEvent, TrayItem, TrayRequest, TrayRole, TrayStatus};
 
 use crate::input::drag::{BTN_MIDDLE, BTN_RIGHT};
 use crate::familiar::module::{self, ModuleAction, ModuleId, ModuleState};
 use crate::hud::menu::{MenuNode, Toggle};
-use crate::services::tray::menu::{DbusMenuNode, DbusToggle};
-use crate::services::tray::{TrayEvent, TrayItem, TrayRequest, TrayRole, TrayStatus};
 use crate::state::SpatilState;
 
 #[derive(Default)]
@@ -120,7 +120,7 @@ pub fn init_tray(loop_handle: &LoopHandle<'static, SpatilState>) -> Option<StdSe
         return None;
     }
 
-    crate::services::tray::spawn(event_tx)
+    spatil_services::tray::spawn(event_tx)
 }
 
 fn menu_node(node: DbusMenuNode) -> MenuNode {
@@ -375,7 +375,7 @@ pub fn probe() {
     let (_request_tx, request_rx) = channel::<TrayRequest>();
     let (report_tx, report_rx) = channel::<TrayEvent>();
 
-    std::thread::spawn(move || crate::services::tray::bus::run(event_tx, request_rx));
+    std::thread::spawn(move || spatil_services::tray::bus::run(event_tx, request_rx));
     std::thread::spawn(move || {
         let mut event_loop = smithay::reexports::calloop::EventLoop::<Vec<TrayEvent>>::try_new()
             .expect("probe event loop");
@@ -434,7 +434,7 @@ pub fn probe() {
                 if let Some(menu_path) = item.menu.clone().filter(|p| p != "/") {
                     let connection = pollster::block_on(zbus::Connection::session());
                     if let Ok(connection) = connection {
-                        match pollster::block_on(crate::services::tray::bus::probe_menu(&connection, &item.bus, &menu_path))
+                        match pollster::block_on(spatil_services::tray::bus::probe_menu(&connection, &item.bus, &menu_path))
                         {
                             Ok(root) => {
                                 println!("PROBE: menu {}{menu_path}", item.bus);
@@ -451,7 +451,7 @@ pub fn probe() {
             let (bus, path) = (bus.to_string(), path.to_string());
             let connection = pollster::block_on(zbus::Connection::session());
             if let Ok(connection) = connection
-                && let Ok(item) = pollster::block_on(crate::services::tray::bus::read_item(&connection, &bus, &path))
+                && let Ok(item) = pollster::block_on(spatil_services::tray::bus::read_item(&connection, &bus, &path))
             {
                 println!(
                     "PROBE: item id={} title={:?} status={} tooltip={:?} pixmap={:?} menu={:?}",
@@ -463,7 +463,7 @@ pub fn probe() {
                     item.menu,
                 );
                 if let Some(menu_path) = item.menu.clone().filter(|p| p != "/") {
-                    match pollster::block_on(crate::services::tray::bus::probe_menu(&connection, &item.bus, &menu_path)) {
+                    match pollster::block_on(spatil_services::tray::bus::probe_menu(&connection, &item.bus, &menu_path)) {
                         Ok(root) => {
                             println!("PROBE: menu {}{menu_path}", item.bus);
                             print_menu(&root, 1);
@@ -508,7 +508,7 @@ impl SpatilState {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::services::tray::TrayPixmap;
+    use spatil_services::tray::TrayPixmap;
 
     fn item(key: &str, status: TrayStatus) -> TrayItem {
         TrayItem {

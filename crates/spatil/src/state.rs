@@ -205,30 +205,30 @@ pub struct SpatilState {
     pub audio: Option<ModuleState>,
     pub bluetooth_status: Option<crate::familiar::bluetooth::BluetoothStatus>,
     /// BlueZ's adapter and devices; None while absent (or not yet heard).
-    pub bt: Option<crate::services::bluez::BluezState>,
-    pub bt_requests: Option<std::sync::mpsc::Sender<crate::services::bluez::BtRequest>>,
+    pub bt: Option<spatil_services::bluez::BluezState>,
+    pub bt_requests: Option<std::sync::mpsc::Sender<spatil_services::bluez::BtRequest>>,
     /// Polls the card while discovery runs, to stop it once the panel closes.
     pub bt_discovery: Option<smithay::reexports::calloop::RegistrationToken>,
     pub battery_status: Option<crate::familiar::control::Battery>,
     /// UPower's charge and health, and power-profiles-daemon's modes, for the Power panel.
     pub power: crate::familiar::power::PowerLive,
-    pub power_requests: Option<std::sync::mpsc::Sender<crate::services::power_profiles::PowerRequest>>,
-    pub calendar: crate::services::calendar_model::CalendarLive,
+    pub power_requests: Option<std::sync::mpsc::Sender<spatil_services::power_profiles::PowerRequest>>,
+    pub calendar: spatil_services::calendar_model::CalendarLive,
     /// logind's worker, dry-run record and Can* gates (familiar/session.rs).
     pub logind: crate::familiar::session::Logind,
     pub audio_status: Option<crate::familiar::audio::AudioStatus>,
     /// The PipeWire graph's model; None until the worker reports, or while PipeWire is absent.
-    pub sound: Option<crate::services::pipewire::SoundState>,
-    pub sound_requests: Option<std::sync::mpsc::Sender<crate::services::pipewire::Request>>,
+    pub sound: Option<spatil_services::pipewire::SoundState>,
+    pub sound_requests: Option<std::sync::mpsc::Sender<spatil_services::pipewire::Request>>,
     /// Processes holding `/dev/video*` outside PipeWire, scanned while privacy is on.
-    pub direct_camera: Vec<crate::services::pipewire::V4l2User>,
+    pub direct_camera: Vec<spatil_services::pipewire::V4l2User>,
     /// Volumes set here that PipeWire has not echoed yet (`audio::hold_local`).
     pub sound_local: crate::familiar::audio::LocalVolumes,
     /// Capture nodes Stop muted, hidden until PipeWire's graph catches up.
     pub privacy_stopped: Vec<(u32, std::time::Instant)>,
     pub backlight: Option<crate::familiar::services::Backlight>,
-    pub net: crate::services::nm::NetState,
-    pub net_requests: Option<std::sync::mpsc::Sender<crate::services::nm::NetRequest>>,
+    pub net: spatil_services::nm::NetState,
+    pub net_requests: Option<std::sync::mpsc::Sender<spatil_services::nm::NetRequest>>,
     /// The notification server's state and the Alerts model (familiar/notify.rs).
     pub notify: crate::familiar::notify::NotifyLive,
     pub cursor_hidden: bool,
@@ -460,7 +460,7 @@ impl SpatilState {
             power_requests: None,
             calendar: Default::default(),
             logind: crate::familiar::session::Logind {
-                dry_run: crate::services::logind::DryRunLog::new(crate::familiar::session::dry_run_now()),
+                dry_run: spatil_services::logind::DryRunLog::new(crate::familiar::session::dry_run_now()),
                 ..Default::default()
             },
             audio_status: None,

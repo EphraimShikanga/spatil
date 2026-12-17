@@ -3,8 +3,8 @@ use std::time::Duration;
 use smithay::reexports::calloop::LoopHandle;
 use smithay::reexports::calloop::channel::{Event, channel};
 use smithay::reexports::calloop::timer::{TimeoutAction, Timer};
+use spatil_services::backlight::{Backlight, Level};
 
-use crate::services::backlight::{Backlight, Level};
 use crate::state::SpatilState;
 
 const READ_EVERY: Duration = Duration::from_secs(1);

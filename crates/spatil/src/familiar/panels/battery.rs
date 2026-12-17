@@ -1,12 +1,12 @@
 //! The Battery selector (`Power.dc.html`), laid out from `Power.spec.json`.
 
 use spatil_config::Corner;
+use spatil_services::power_profiles::{self, PowerRequest, Profile, Profiles};
 
 use crate::hud::canvas::{Align, Canvas};
 use crate::familiar::card::{Panel, Target};
 use crate::familiar::sample::{PowerMode, Source};
 use crate::familiar::panels::{self, HeadEnd};
-use crate::services::power_profiles::{self, PowerRequest, Profile, Profiles};
 use crate::hud::widgets::{self, hex};
 use crate::state::SpatilState;
 

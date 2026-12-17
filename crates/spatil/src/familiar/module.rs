@@ -1,6 +1,6 @@
 use std::sync::Arc;
 
-use crate::services::tray::TrayPixmap;
+use spatil_services::tray::TrayPixmap;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum ModuleId {

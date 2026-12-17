@@ -6,8 +6,8 @@ use std::process::{Command, Stdio};
 use smithay::reexports::calloop::LoopHandle;
 use smithay::reexports::calloop::channel::{Event, channel};
 use spatil_config::Corner;
+use spatil_services::calendar_model::{self, CalendarLive, Date};
 
-use crate::services::calendar_model::{self, CalendarLive, Date};
 use crate::hud::canvas::Canvas;
 use crate::familiar::card::{Panel, Target};
 use crate::familiar::sample::{CalendarEvent, Source};

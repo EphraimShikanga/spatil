@@ -317,7 +317,7 @@ fn crown(
     shot: &dyn Fn(&mut SpatilState, &str),
 ) {
     use crate::familiar::agent::AgentPhase;
-    use crate::services::mpris::{NowPlaying, Playback, Track};
+    use spatil_services::mpris::{NowPlaying, Playback, Track};
     state.agent.script_phase(AgentPhase::Idle);
     state.dispatch_pointer_motion_absolute(450.0, 120.0);
     println!("now playing on the session bus: {}", state.crown_report()["now_playing"]);
@@ -335,7 +335,7 @@ fn crown(
         rate: 0.0,
         at: Instant::now(),
     };
-    let art = crate::services::tray::TrayPixmap {
+    let art = spatil_services::tray::TrayPixmap {
         width: 64,
         height: 64,
         bgra: [0x3D, 0x70, 0xC2, 0xFF].repeat(64 * 64),

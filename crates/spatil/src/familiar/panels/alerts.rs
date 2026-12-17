@@ -94,7 +94,7 @@ impl SpatilState {
         let source = self.panel_source(Panel::Alerts);
         let (alerts, earlier) = (self.alert_cards(), self.earlier_rows());
         if source == crate::familiar::sample::Source::Live {
-            self.notify.drawn = self.notify.model.view(&crate::services::notify_model::Stamp::now());
+            self.notify.drawn = self.notify.model.view(&spatil_services::notify_model::Stamp::now());
         }
         for (section, top, _) in panels::place(corner, card, &self.alerts_sections(), Section::Foot, GAP) {
             match section {

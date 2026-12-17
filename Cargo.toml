@@ -14,6 +14,7 @@ repository = "https://github.com/EphraimShikanga/spatil"
 [workspace.dependencies]
 spatil-config = { path = "crates/spatil-config" }
 spatil-ipc = { path = "crates/spatil-ipc" }
+spatil-services = { path = "crates/spatil-services" }
 
 # Backend features (backend_drm/gbm/libinput/session_libseat/udev) drive the native
 # DRM/KMS path; renderer_gl / backend_egl are deliberately absent -- we render with

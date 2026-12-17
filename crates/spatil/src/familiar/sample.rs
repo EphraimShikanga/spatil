@@ -214,7 +214,7 @@ pub struct Alert {
     /// What the arrival banner shows of the body, when the design writes it out.
     pub preview: Option<String>,
     /// The body as weight and italic runs, already fitted to two lines; empty draws `body`.
-    pub markup: Vec<crate::services::notify_model::Span>,
+    pub markup: Vec<spatil_services::notify_model::Span>,
 }
 
 #[derive(Debug, Clone, PartialEq)]
