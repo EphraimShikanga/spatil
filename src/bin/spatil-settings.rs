@@ -2,11 +2,8 @@
 
 fn main() {
     tracing_subscriber::fmt::init();
-    let args: Vec<String> = std::env::args().collect();
-    if let Some(i) = args.iter().position(|a| a == "--snapshot") {
-        let dir = args.get(i + 1).map_or(".", |s| s.as_str());
-        let _ = std::fs::create_dir_all(dir);
-        spatil::settings::app::snapshot(std::path::Path::new(dir));
+    #[cfg(feature = "design-fixture")]
+    if spatil::settings::snapshot::run_from_args() {
         return;
     }
     spatil::settings::app::run();

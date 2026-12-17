@@ -2,6 +2,8 @@
 
 pub mod app;
 pub mod config_edit;
+#[cfg(feature = "design-fixture")]
+pub mod snapshot;
 
 use smithay::utils::{Logical, Point};
 

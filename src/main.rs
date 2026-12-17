@@ -1,5 +1,5 @@
 use spatil::config::{self, SpatilConfig};
-use spatil::{backend, familiar, fixture, hud, log_ring, services};
+use spatil::{backend, familiar, hud, log_ring, services};
 
 fn main() {
     log_ring::init();
@@ -27,16 +27,8 @@ fn main() {
         familiar::tray::probe();
         return;
     }
-    if let Some(dir) = std::env::args().skip_while(|a| a != "--hud-snapshot").nth(1) {
-        let fixture = std::env::args().skip_while(|a| a != "--fixture").nth(1);
-        match fixture.as_deref() {
-            Some("design") => {
-                let only = std::env::args().skip_while(|a| a != "--screen").nth(1);
-                fixture::snapshot::run_design_fixture(std::path::Path::new(&dir), only.as_deref())
-            }
-            Some(other) => eprintln!("hud-snapshot: unknown fixture {other:?}; try `design`"),
-            None => fixture::snapshot::run(std::path::Path::new(&dir)),
-        }
+    #[cfg(feature = "design-fixture")]
+    if spatil::fixture::run_from_args() {
         return;
     }
     if std::env::args().any(|a| a == "--font-probe") {

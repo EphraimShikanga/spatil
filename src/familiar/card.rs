@@ -356,7 +356,7 @@ impl SpatilState {
 
     /// The design's sample data in the fixture, the live services otherwise.
     pub fn control_data(&self) -> ControlData {
-        match &self.fixture {
+        match self.fixture.as_ref() {
             Some(fixture) => fixture.clone(),
             None => self.live_control_data(),
         }
@@ -612,7 +612,7 @@ impl SpatilState {
         if open <= 0.002 {
             self.card.rect = None;
             self.card.hovered = None;
-            if self.hud_log.enabled {
+            if self.hud_log.enabled() {
                 self.hud_log.shape("orb", "orb", orb, None, orb[2] * 0.5);
             }
             return;
@@ -636,7 +636,7 @@ impl SpatilState {
 
         let alpha = ease((t - 0.88) / 0.12) * self.card.content.value.clamp(0.0, 1.0);
         let data = self.control_data();
-        let mut canvas = Canvas::new(&self.config.shell.font, self.hud_log.enabled);
+        let mut canvas = Canvas::new(&self.config.shell.font, self.hud_log.enabled());
         canvas.alpha = alpha;
         if alpha > 0.01 {
             match self.card.shown {
@@ -669,7 +669,7 @@ impl SpatilState {
         }
         self.draw_note(&mut canvas, full, corner, t);
         self.commit_canvas(canvas);
-        if self.hud_log.enabled {
+        if self.hud_log.enabled() {
             self.log_card_surface(full);
         }
     }

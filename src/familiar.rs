@@ -6,6 +6,7 @@ pub mod bluetooth;
 pub mod card;
 pub mod control;
 pub mod crown;
+pub mod fixture_slot;
 pub mod launch;
 pub mod level;
 pub mod menu;

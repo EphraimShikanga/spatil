@@ -15,7 +15,7 @@ pub use crate::services::backlight::Backlight;
 /// False in `--hud-snapshot` runs (and so under `--fixture design`): no service worker starts,
 /// so nothing scans, owns a bus name, or reaches logind.
 pub fn live_services() -> bool {
-    !std::env::args().any(|a| a == "--hud-snapshot")
+    cfg!(not(feature = "design-fixture")) || !std::env::args().any(|a| a == "--hud-snapshot")
 }
 
 impl SpatilState {

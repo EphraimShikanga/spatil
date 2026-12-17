@@ -1,4 +1,4 @@
-//! The `spatil-settings` window (winit + wgpu) and its offscreen `--snapshot`.
+//! The `spatil-settings` window (winit + wgpu).
 
 use std::sync::Arc;
 use std::time::{Duration, Instant};
@@ -10,10 +10,9 @@ use winit::event_loop::{ActiveEventLoop, EventLoop};
 use winit::window::{Window, WindowId};
 
 use crate::config::SpatilConfig;
-use crate::settings::{HEIGHT, Section, Settings, Values, WIDTH};
+use crate::settings::{HEIGHT, Settings, Values, WIDTH};
 use crate::hud::canvas::Canvas;
 use crate::hud::hudlog::HudLog;
-use crate::hud::render::snapshot::Snapshotter;
 use crate::hud::render::{HudRenderer, gpu};
 
 /// One frame of the client into `hud`'s lists: the window, then any open menu above it.
@@ -24,7 +23,7 @@ pub fn frame(settings: &mut Settings, hud: &mut HudRenderer, log: &mut HudLog) {
     hud.overlay_panels.clear();
     hud.overlay_runs.clear();
     hud.segments.clear();
-    let mut canvas = Canvas::new(&settings.font, log.enabled);
+    let mut canvas = Canvas::new(&settings.font, log.enabled());
     settings.draw(&mut canvas);
     crate::hud::canvas::commit(hud, log, canvas);
     let font = settings.font.clone();
@@ -163,53 +162,5 @@ pub fn run() {
     };
     if let Err(err) = event_loop.run_app(&mut app) {
         eprintln!("spatil-settings: {err}");
-    }
-}
-
-/// `--snapshot <dir>`: each designed section offscreen at 1x and 2x on the design's values,
-/// with a layout record and the crop of the reference it is (the window at 40,30 in it).
-pub fn snapshot(dir: &std::path::Path) {
-    let config = SpatilConfig::load();
-    crate::hud::text::warm_fonts(|| {});
-    while !crate::hud::text::fonts_ready() {
-        std::thread::sleep(Duration::from_millis(10));
-    }
-    for scale in [1u32, 2] {
-        let (w, h) = (WIDTH as u32 * scale, HEIGHT as u32 * scale);
-        let mut hud = match HudRenderer::headless((w, h), scale as f32, &config.shell) {
-            Ok(h) => h,
-            Err(err) => {
-                eprintln!("spatil-settings snapshot: {err}");
-                return;
-            }
-        };
-        let shooter = match Snapshotter::new(&hud.device, dir, w, h) {
-            Ok(s) => s,
-            Err(err) => {
-                eprintln!("spatil-settings snapshot: {err}");
-                return;
-            }
-        };
-        for (section, name, reference) in [
-            (Section::World, "settings-world", "SettingsScene"),
-            (Section::Familiar, "settings-familiar", "SettingsFamiliar"),
-            (Section::Agent, "settings-agent", "SettingsAgent"),
-        ] {
-            let mut settings = Settings::new(Values::design(), None, &config.shell.font);
-            settings.section = section;
-            let mut log = HudLog { enabled: scale == 1, entries: Vec::new() };
-            frame(&mut settings, &mut hud, &mut log);
-            let suffix = if scale == 1 { String::new() } else { format!("@{scale}x") };
-            let (device, queue) = (hud.device.clone(), hud.queue.clone());
-            match shooter.capture(&device, &queue, &format!("{name}{suffix}"), |view| hud.render(view, [0.0, 0.0, 0.0, 1.0])) {
-                Ok(path) => println!("{}", path.display()),
-                Err(err) => eprintln!("spatil-settings snapshot {name}: {err}"),
-            }
-            if scale == 1 {
-                let _ = std::fs::write(dir.join(format!("{name}.layout.json")), log.json());
-                let crop = serde_json::json!({ "reference": reference, "ours": [0.0, 0.0, WIDTH, HEIGHT], "at": [40.0, 30.0] });
-                let _ = std::fs::write(dir.join(format!("{name}.crop.json")), crop.to_string());
-            }
-        }
     }
 }

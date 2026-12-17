@@ -483,7 +483,7 @@ impl SpatilState {
         let x = rect[0] + if right { pad_far } else { pad_orb };
         let width = rect[2] - pad_far - pad_orb;
         let top = rect[1] + rise;
-        let mut c = crate::hud::canvas::Canvas::new(&self.config.shell.font, self.hud_log.enabled);
+        let mut c = crate::hud::canvas::Canvas::new(&self.config.shell.font, self.hud_log.enabled());
         c.alpha = alpha;
         c.plate("alert.chip", [x, top + 25.0, 30.0, 30.0], 9.0, hex("#2B3037"));
         match &alert.pixmap {
@@ -496,7 +496,7 @@ impl SpatilState {
         let body = alert.preview.clone().unwrap_or_else(|| crate::hud::text::fit(&alert.body, &c.font, 12.0, 400, text_w).0);
         c.text("alert.body", &body, text_x, top + 40.5, 12.0, 400, 0.0, hex("#9AA3AF"));
         self.commit_canvas(c);
-        if self.hud_log.enabled {
+        if self.hud_log.enabled() {
             self.hud_log.shape("banner", "plate", rect, Some(hex("#171B22")), ALERT[2]);
         }
     }

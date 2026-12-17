@@ -690,7 +690,7 @@ fn design_state(scale: u32, out_dir: &Path) -> Result<(SpatilState, EventLoop<'s
     std::mem::forget(display);
     state.preview_orb_corner(Corner::BottomRight);
     state.freeze_orb_clock(MOCKUP_TIME);
-    state.fixture = Some(crate::fixture::control::sample());
+    state.fixture.0 = Some(crate::fixture::control::sample());
     state.prepare_fixture();
     state.rearrange_layers();
     state.dispatch_pointer_motion_absolute(20.0, 20.0);
@@ -701,7 +701,7 @@ fn design_fixture_at(out_dir: &Path, scale: u32, only: Option<&str>) -> Result<(
     let (mut state, mut event_loop, shooter) = design_state(scale, out_dir)?;
     let suffix = if scale == 1 { String::new() } else { format!("@{scale}x") };
     let shot = |state: &mut SpatilState, name: &str, crop: Option<Crop>| {
-        state.hud_log.enabled = scale == 1;
+        state.hud_log.enable(scale == 1);
         state.hud_log.clear();
         // One more frame so the log holds exactly what this capture shows.
         state.tick_animations(FRAME_MS);
@@ -719,7 +719,7 @@ fn design_fixture_at(out_dir: &Path, scale: u32, only: Option<&str>) -> Result<(
                 let _ = std::fs::write(&path, serde_json::to_string_pretty(&crop).unwrap_or_default());
             }
         }
-        state.hud_log.enabled = false;
+        state.hud_log.enable(false);
     };
 
     for screen in DESIGN_SCREENS {
@@ -773,7 +773,7 @@ impl SpatilState {
         self.close_orb();
         self.card.reset();
         self.demo = crate::familiar::sample::Demo::design();
-        self.fixture = Some(crate::fixture::control::sample());
+        self.fixture.0 = Some(crate::fixture::control::sample());
         self.agent.script_phase(crate::familiar::agent::AgentPhase::Idle);
         self.agent.focus = false;
         self.agent.privacy = false;

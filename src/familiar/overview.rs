@@ -427,7 +427,7 @@ impl SpatilState {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, feature = "design-fixture"))]
 mod tests {
     use super::*;
     use crate::fixture::control::sample as design_fixture;

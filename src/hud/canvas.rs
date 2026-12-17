@@ -200,7 +200,7 @@ impl Canvas {
             runs: Vec::new(),
             icons: Vec::new(),
             pixmaps: Vec::new(),
-            log: HudLog { enabled: logging, entries: Vec::new() },
+            log: HudLog::new(logging),
             segments: Vec::new(),
         }
     }
@@ -279,7 +279,7 @@ impl Canvas {
 
     /// Logs `rect` under `id` without drawing: for a shape drawn larger than it shows.
     pub fn log_as(&mut self, id: &str, rect: [f32; 4]) {
-        self.log.entries.retain(|e| e.id != id);
+        self.log.forget(id);
         self.log.shape(id, "plate", rect, None, 0.0);
     }
 
@@ -528,9 +528,7 @@ pub fn commit(hud: &mut HudRenderer, log: &mut HudLog, canvas: Canvas) {
         hud.tray_layout.extend(canvas.pixmaps);
         hud.panels.extend(canvas.panels);
         hud.text_runs.extend(canvas.runs);
-        if log.enabled {
-            log.entries.extend(canvas.log.entries);
-        }
+        log.append(canvas.log);
     }
 }
 

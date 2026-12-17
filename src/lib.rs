@@ -6,6 +6,7 @@ pub mod capture;
 pub mod config;
 pub mod cursor;
 pub mod familiar;
+#[cfg(feature = "design-fixture")]
 pub mod fixture;
 pub mod frame_stats;
 pub mod handlers;

@@ -9,10 +9,15 @@ description = "3D spatial Wayland compositor"
 default-run = "spatil"
 repository = "https://github.com/EphraimShikanga/spatil"
 
+[features]
+default = ["design-fixture"]
+# `--hud-snapshot`, `--fixture design` and `spatil-settings --snapshot`, for the fidelity tests.
+design-fixture = []
+
 [dependencies]
 # Backend features (backend_drm/gbm/libinput/session_libseat/udev) drive the native
 # DRM/KMS path; renderer_gl / backend_egl are deliberately absent -- we render with
-# wgpu, not Smithay's GlesRenderer. See dev/drm-backend.md.
+# wgpu, not Smithay's GlesRenderer.
 smithay = { version = "0.7.0", default-features = false, features = [
     "wayland_frontend",
     "desktop",

@@ -1,31 +1,6 @@
 //! A record of every rect the HUD drew, by id, for the fidelity harness (`--fixture design`).
 
-use serde::Serialize;
-
-#[derive(Debug, Clone, Serialize)]
-pub struct LayoutEntry {
-    pub id: String,
-    pub kind: &'static str,
-    pub rect: [f32; 4],
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub color: Option<String>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub radius: Option<f32>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub text: Option<String>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub font_size: Option<f32>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub font_weight: Option<u16>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub tracking: Option<f32>,
-}
-
-#[derive(Default)]
-pub struct HudLog {
-    pub enabled: bool,
-    pub entries: Vec<LayoutEntry>,
-}
+pub use record::HudLog;
 
 /// Linear RGBA back to the design's `#RRGGBB`.
 pub fn hex(linear: [f32; 4]) -> String {
@@ -36,54 +11,132 @@ pub fn hex(linear: [f32; 4]) -> String {
     format!("#{:02X}{:02X}{:02X}", c(linear[0]), c(linear[1]), c(linear[2]))
 }
 
-impl HudLog {
-    pub fn clear(&mut self) {
-        self.entries.clear();
+#[cfg(feature = "design-fixture")]
+mod record {
+    use serde::Serialize;
+
+    #[derive(Debug, Clone, Serialize)]
+    struct LayoutEntry {
+        id: String,
+        kind: &'static str,
+        rect: [f32; 4],
+        #[serde(skip_serializing_if = "Option::is_none")]
+        color: Option<String>,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        radius: Option<f32>,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        text: Option<String>,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        font_size: Option<f32>,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        font_weight: Option<u16>,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        tracking: Option<f32>,
     }
 
-    fn push(&mut self, entry: LayoutEntry) {
-        if self.enabled {
-            self.entries.push(entry);
+    #[derive(Default)]
+    pub struct HudLog {
+        enabled: bool,
+        entries: Vec<LayoutEntry>,
+    }
+
+    impl HudLog {
+        pub fn new(enabled: bool) -> Self {
+            Self { enabled, entries: Vec::new() }
+        }
+
+        pub fn enabled(&self) -> bool {
+            self.enabled
+        }
+
+        pub fn enable(&mut self, enabled: bool) {
+            self.enabled = enabled;
+        }
+
+        pub fn forget(&mut self, id: &str) {
+            self.entries.retain(|e| e.id != id);
+        }
+
+        pub fn append(&mut self, other: HudLog) {
+            if self.enabled {
+                self.entries.extend(other.entries);
+            }
+        }
+
+        pub fn clear(&mut self) {
+            self.entries.clear();
+        }
+
+        fn push(&mut self, entry: LayoutEntry) {
+            if self.enabled {
+                self.entries.push(entry);
+            }
+        }
+
+        pub fn shape(&mut self, id: impl Into<String>, kind: &'static str, rect: [f32; 4], color: Option<[f32; 4]>, radius: f32) {
+            if !self.enabled {
+                return;
+            }
+            self.push(LayoutEntry {
+                id: id.into(),
+                kind,
+                rect,
+                color: color.map(super::hex),
+                radius: Some(radius),
+                text: None,
+                font_size: None,
+                font_weight: None,
+                tracking: None,
+            });
+        }
+
+        #[allow(clippy::too_many_arguments)]
+        pub fn text(&mut self, id: impl Into<String>, text: &str, rect: [f32; 4], color: [f32; 4], size: f32, weight: u16, tracking: f32) {
+            if !self.enabled {
+                return;
+            }
+            self.push(LayoutEntry {
+                id: id.into(),
+                kind: "text",
+                rect,
+                color: Some(super::hex(color)),
+                radius: None,
+                text: Some(text.to_string()),
+                font_size: Some(size),
+                font_weight: Some(weight),
+                tracking: Some(tracking),
+            });
+        }
+
+        pub fn json(&self) -> String {
+            serde_json::to_string_pretty(&self.entries).unwrap_or_default()
         }
     }
+}
 
-    pub fn shape(&mut self, id: impl Into<String>, kind: &'static str, rect: [f32; 4], color: Option<[f32; 4]>, radius: f32) {
-        if !self.enabled {
-            return;
+#[cfg(not(feature = "design-fixture"))]
+mod record {
+    /// Records nothing.
+    #[derive(Default)]
+    pub struct HudLog(());
+
+    impl HudLog {
+        pub fn new(_enabled: bool) -> Self {
+            Self(())
         }
-        self.push(LayoutEntry {
-            id: id.into(),
-            kind,
-            rect,
-            color: color.map(hex),
-            radius: Some(radius),
-            text: None,
-            font_size: None,
-            font_weight: None,
-            tracking: None,
-        });
-    }
 
-    #[allow(clippy::too_many_arguments)]
-    pub fn text(&mut self, id: impl Into<String>, text: &str, rect: [f32; 4], color: [f32; 4], size: f32, weight: u16, tracking: f32) {
-        if !self.enabled {
-            return;
+        pub fn enabled(&self) -> bool {
+            false
         }
-        self.push(LayoutEntry {
-            id: id.into(),
-            kind: "text",
-            rect,
-            color: Some(hex(color)),
-            radius: None,
-            text: Some(text.to_string()),
-            font_size: Some(size),
-            font_weight: Some(weight),
-            tracking: Some(tracking),
-        });
-    }
 
-    pub fn json(&self) -> String {
-        serde_json::to_string_pretty(&self.entries).unwrap_or_default()
+        pub fn forget(&mut self, _id: &str) {}
+
+        pub fn append(&mut self, _other: HudLog) {}
+
+        pub fn shape(&mut self, _id: impl Into<String>, _kind: &'static str, _rect: [f32; 4], _color: Option<[f32; 4]>, _radius: f32) {}
+
+        #[allow(clippy::too_many_arguments)]
+        pub fn text(&mut self, _id: impl Into<String>, _text: &str, _rect: [f32; 4], _color: [f32; 4], _size: f32, _weight: u16, _tracking: f32) {}
     }
 }
 

@@ -481,12 +481,12 @@ impl SpatilState {
             frame.crown.strip_color = parse_hex_color(fill);
             frame.level.plain_strip = 1.0;
         }
-        if self.hud_log.enabled {
+        if self.hud_log.enabled() {
             self.hud_log.shape("level.strip", "plate", strip, Some(parse_hex_color(fill)), STRIP_H * 0.5);
         }
 
         let hex = crate::hud::widgets::hex;
-        let mut c = Canvas::new(&self.config.shell.font, self.hud_log.enabled);
+        let mut c = Canvas::new(&self.config.shell.font, self.hud_log.enabled());
         let shown = |x0: f32, x1: f32| alpha * ((t - geometry.reach(x0, x1)) / 0.06).clamp(0.0, 1.0);
         let [left, right] = geometry.content;
         let cy = geometry.cy;
