@@ -19,7 +19,7 @@ forbid() {
     done
 }
 
-expected="spatil spatil-config spatil-hud spatil-ipc spatil-services spatil-settings"
+expected="spatil spatil-config spatil-hud spatil-ipc spatil-services spatil-settings spatil-web"
 if [[ $(xargs <<<"$members") != "$expected" ]]; then
     echo "FAIL: the workspace members are: $(xargs <<<"$members"); give a new one its rules here" >&2
     failed=1
@@ -31,6 +31,7 @@ forbid spatil-hud      smithay winit calloop zbus spatil spatil-ipc spatil-servi
 forbid spatil-services smithay wgpu winit spatil spatil-config spatil-hud spatil-ipc spatil-settings
 forbid spatil-settings smithay zbus spatil spatil-services
 forbid spatil          spatil-settings
+forbid spatil-web      smithay winit calloop zbus spatil spatil-services spatil-settings
 
 xkb=$(cargo tree -p spatil -e normal --prefix none --format '{p}' | grep -E '^xkbcommon v' | awk '{print $1, $2}' | sort -u)
 if [[ $(wc -l <<<"$xkb") != 1 ]]; then

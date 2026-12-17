@@ -1,0 +1,32 @@
+[package]
+name = "spatil-web"
+description = "Spatil's renderer in the browser: the Strata scene, the orb and card, and the console"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+spatil-config.workspace = true
+spatil-hud = { workspace = true, features = ["frame"] }
+spatil-ipc.workspace = true
+bytemuck.workspace = true
+cgmath.workspace = true
+serde_json.workspace = true
+wgpu.workspace = true
+
+[features]
+default = ["webgl"]
+# The WebGL2 fallback: wgpu-core and naga's GLSL writer, most of the binary's size.
+webgl = ["wgpu/webgl"]
+
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+wasm-bindgen = "0.2"
+wasm-bindgen-futures = "0.4"
+js-sys = "0.3"
+web-sys = { version = "0.3", features = ["Window", "Document", "Element", "HtmlCanvasElement", "Performance", "Location"] }
+console_error_panic_hook = "0.1"

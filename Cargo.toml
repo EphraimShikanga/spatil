@@ -63,3 +63,12 @@ xcursor = "0.3"
 # The version smithay 0.7 uses, so the tree has one copy.
 xkbcommon = { version = "0.8", default-features = false }
 naga = { version = "30", features = ["wgsl-in"] }
+
+# The browser build (`site/spike/build.sh`): size first, since it is downloaded.
+[profile.web]
+inherits = "release"
+opt-level = "s"
+lto = true
+codegen-units = 1
+strip = true
+panic = "abort"
