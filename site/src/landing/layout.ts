@@ -3,7 +3,7 @@
 import { CAST } from './cast';
 import { chapters, features, STATUS_ORDER, type Chapter, type Feature, type Status } from '../data/features';
 
-export type PaneKind = 'feature' | 'app' | 'shot' | 'lead' | 'dialog' | 'console' | 'terminal' | 'links' | 'pass' | 'label' | 'far';
+export type PaneKind = 'feature' | 'app' | 'shot' | 'lead' | 'dialog' | 'console' | 'terminal' | 'links' | 'pass' | 'chapter' | 'far';
 
 export interface Reveal {
   offset?: [number, number, number];
@@ -32,7 +32,7 @@ export interface WorldPane {
   front?: boolean;
   focus?: boolean;
   small?: boolean;
-  /** A pass pane's toggle, or a label's chapter slug. */
+  /** A pass pane's toggle, or a chapter's slug on the overview. */
   key?: string;
 }
 
@@ -273,19 +273,21 @@ function chapterPanes(ch: Chapter, [ox, oz]: [number, number]): WorldPane[] {
     ...extra,
   });
   if (ch.slug === 'focus') {
-    const host = out.find((p) => p.feature?.slug === 'window-states');
-    if (host) {
+    const states = out.find((p) => p.feature?.slug === 'window-states');
+    const host = out.find((p) => p.feature?.slug === 'dialogs-and-popups');
+    if (states && host) {
       // Presented, it is a 600 × 296 pane; at rest it stands in the row at half that.
-      host.w = 0.3;
-      host.h = 0.148;
+      states.w = 0.3;
+      states.h = 0.148;
+      host.pos[0] = states.pos[0] - (states.w + host.w) / 2 - 0.034;
       out.push({
         kind: 'dialog',
         chapter: ch.n,
-        title: 'Window states',
+        title: 'Dialog',
         status: 'works',
-        w: 0.17,
-        h: 0.1,
-        pos: [host.pos[0] + host.w * 0.42, host.pos[1] + host.h * 0.55, host.pos[2] + 0.02],
+        w: 0.2,
+        h: 0.118,
+        pos: [host.pos[0] + 0.012, host.pos[1] + host.h * 0.6, host.pos[2] + 0.06],
         hidden: true,
         shadow: false,
       });
@@ -295,19 +297,13 @@ function chapterPanes(ch: Chapter, [ox, oz]: [number, number]): WorldPane[] {
     const from = out.find((p) => p.feature?.slug === 'calendar');
     if (from) {
       const [x, , z] = from.pos;
-      out.push({ ...panel('dialog', 'Calendar', place(0, 0, 190, 84), { key: 'notice', hidden: true, shadow: false }), pos: [x - 0.02, from.h + 0.014, z + 0.03] });
+      out.push({ ...panel('dialog', 'Calendar', place(0, 0, 206, 92), { key: 'notice', hidden: true, shadow: false }), pos: [x + 0.03, from.h + 0.012, z + 0.08] });
     }
     out.push(panel('app', 'Settings', place(826, 40, 350, 306), { key: 'settings-window', hidden: true }));
   }
   if (ch.slug === 'screens') {
-    // The chapter's world is the two monitors; what they need stands small below them.
+    // The chapter's world is the two monitors, which aren't panes of this one.
     out.length = 0;
-    const below = feats.filter((f) => f.slug !== 'multiple-monitors');
-    // One row of 140 px steps: three from x 935, and any more to their left.
-    below.forEach((f, k) => {
-      const sx = 1215 - 140 * ((below.length + 2 - k) % below.length);
-      out.push({ kind: 'far', chapter: ch.n, title: f.name, status: f.status, ...shift(onScreen(sx, 738.75, -900, 190, 110)), shadow: false, small: true });
-    });
   }
   if (ch.slug === 'others') out.push(panel('app', 'Share', place(1040, 60, 400, 290, 545), { key: 'portal', hidden: true }));
   if (ch.slug === 'ask') {
@@ -349,8 +345,13 @@ function chapterPanes(ch: Chapter, [ox, oz]: [number, number]): WorldPane[] {
     const far = layoutFeatures(coming, { rx0: 640, rx1: 1430, w: 160, h: 100, start: -1600, rowStep: 220, bandGap: 300 });
     for (const f of coming) {
       const s = far.get(f.slug)!;
-      out.push({ kind: 'far', chapter: ch.n, title: f.name, status: f.status, ...shift(place(s.x, s.z, s.w, s.h)), shadow: false, small: true });
+      out.push({ kind: 'far', chapter: ch.n, title: f.name, status: f.status, feature: f, ...shift(place(s.x, s.z, s.w, s.h)), shadow: false, small: true });
     }
+  }
+  // A feature with no pane of its own waits out of sight, and comes forward when its name is picked.
+  for (const f of feats) {
+    if (out.some((p) => p.kind === 'feature' && p.feature?.slug === f.slug)) continue;
+    out.push({ kind: 'feature', chapter: ch.n, title: f.name, status: f.status, feature: f, ...shift(place(1000, -1600, 290, 190)), shadow: false, hidden: true, key: 'shelf' });
   }
   return out;
 }
@@ -370,8 +371,9 @@ function flatPanes(): WorldPane[] {
   ];
 }
 
-function labelPanes(places: ChapterPlace[]): WorldPane[] {
-  return places.map((c) => ({ kind: 'label', chapter: c.n, title: c.title, status: 'works', w: 0.2, h: 0.05, pos: [c.x + 0.4, 0, c.z + 0.5], pivot: [0, 0], hidden: true, shadow: false, key: c.slug }));
+/** The overview's windows, one for each chapter; the page seats them when it opens. */
+function chapterWindows(places: ChapterPlace[]): WorldPane[] {
+  return places.map((c) => ({ kind: 'chapter', chapter: c.n, title: c.title, status: 'works', w: 0.2, h: 0.125, pos: [c.x, 0, c.z], pivot: [0, 0], hidden: true, shadow: true, key: c.slug }));
 }
 
 export interface World {
@@ -392,7 +394,7 @@ export function buildWorld(): World {
     const xs = front.length ? front.flatMap((p) => [p.pos[0] - p.w / 2, p.pos[0] + p.w / 2]) : [ox - 0.6, ox + 0.6];
     places.push({ n: ch.n, slug: ch.slug, title: ch.title, x: ox, z: oz, front: [Math.min(...xs), Math.max(...xs)] });
   }
-  panes.push(...labelPanes(places));
+  panes.push(...chapterWindows(places));
   return { panes, chapters: places };
 }
 

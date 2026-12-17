@@ -40,22 +40,32 @@ await shot('screens');
 const shares = () =>
   js(`[...document.querySelectorAll('[data-monitor]')].map((m) => { const a = m.getBoundingClientRect(), b = m.querySelector('.crossing').getBoundingClientRect(); return Math.max(0, Math.min(a.right, b.right) - Math.max(a.left, b.left)) / b.width; })`);
 const boxes = await js("[...document.querySelectorAll('[data-monitor]')].map((m) => { const b = m.getBoundingClientRect(); return [b.left, b.top, b.width, b.height].map(Math.round); })");
-check('the monitors stand where they are drawn', JSON.stringify(boxes) === '[[690,150,330,470],[1040,150,330,470]]', boxes);
+check('the monitors stand where the world is measured from', JSON.stringify(boxes) === '[[640,130,368,230],[1032,130,368,230]]', boxes);
 const half = await shares();
-check('the window stands half in each', half.every((v) => v > 0.38 && v < 0.56), half);
+check('the terminal stands half on each', half.every((v) => v > 0.38 && v < 0.56), half);
+const bar = () => js(`document.querySelector('[data-above="3"] rect').getBoundingClientRect().left`);
 const drag = async (from, to) => {
-  await mouse('mouseMoved', from, 500, { buttons: 0 });
-  await mouse('mousePressed', from, 500);
-  for (let k = 1; k <= 8; k++) await mouse('mouseMoved', from + ((to - from) * k) / 8, 490);
-  await mouse('mouseReleased', to, 490);
+  await mouse('mouseMoved', from, 300, { buttons: 0 });
+  await mouse('mousePressed', from, 300);
+  for (let k = 1; k <= 8; k++) await mouse('mouseMoved', from + ((to - from) * k) / 8, 292);
+  await mouse('mouseReleased', to, 292);
   await sleep(1400);
 };
-await drag(990, 800);
+const barAt = await bar();
+await drag(990, 820);
 const left = await shares();
+check('the view from above follows', (await bar()) < barAt - 120);
 await drag(840, 1200);
 const right = await shares();
-await shot('screens-right');
 check('dragged across the gap, it moves from one to the other', left[0] > 0.95 && left[1] < 0.05 && right[1] > 0.95 && right[0] < 0.05, { left, right });
+await js(`document.querySelector('[data-plug="1"]').click()`);
+await sleep(1400);
+await shot('screens-unplugged');
+const alone = await js(`[...document.querySelectorAll('[data-monitor]')][0].querySelectorAll('[data-window]').length && [...[...document.querySelectorAll('[data-monitor]')][0].querySelectorAll('[data-window]')].every((w) => { const m = w.parentElement.getBoundingClientRect(), b = w.getBoundingClientRect(); return b.left > m.left - 2 && b.right < m.right + 2; })`);
+check('unplugged, its windows walk over, and the last monitor has no plug to pull', alone && (await js(`document.querySelector('[data-plug="0"]').disabled`)));
+await js(`document.querySelector('[data-plug="1"]').click()`);
+await sleep(1200);
+check('plugged in again, they go back', (await shares())[1] > 0.95);
 
 // ── 12: the share picker ──
 await chapter('others');

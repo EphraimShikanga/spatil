@@ -14,7 +14,25 @@ pub struct Sky {
     pub disc: f32,
     pub glow: f32,
     pub night: f32,
+    /// How far through its arc the sun or the moon is, 0..1, and which of them is up.
+    pub along: f32,
+    pub moon: bool,
 }
+
+impl Sky {
+    /// The same sky with its light on an arc a fixed camera can see: azimuths and the height of
+    /// its top in radians, looking down -z, rising at `from` and setting at `to`.
+    pub fn on_arc(mut self, from: f32, to: f32, top: f32) -> Self {
+        let azimuth = from + (to - from) * self.along;
+        // Its ends are under the horizon, so it rises out of the water and sinks into it.
+        let height = (self.along * std::f32::consts::PI).sin() * (top + SUNK) - SUNK;
+        self.sun = [azimuth.sin() * height.cos(), height.sin(), -azimuth.cos() * height.cos()];
+        self
+    }
+}
+
+/// How far under the horizon an arc begins and ends, radians.
+const SUNK: f32 = 0.03;
 
 /// Tidewater's palette: from each hour, the zenith, horizon and light it eases towards the next.
 const KEYS: [(f32, u32, u32, u32); 10] = [
@@ -48,6 +66,7 @@ pub fn sky_at(hour: f32) -> Sky {
     let angle = (hour - 6.0) / 12.0 * std::f32::consts::PI;
     let up = angle.sin() > -0.08;
     let s = if up { 1.0 } else { -1.0 };
+    let along = ((if up { hour - 6.0 } else { (hour - 18.0).rem_euclid(24.0) }) / 12.0).clamp(0.0, 1.0);
     let sun = Vector3::new(-angle.cos() * s, angle.sin() * 0.8 * s, -0.9).normalize();
     Sky {
         zenith: lerp(rgb(a.1), rgb(b.1), t),
@@ -57,6 +76,8 @@ pub fn sky_at(hour: f32) -> Sky {
         disc: if up { 600.0 } else { 1400.0 },
         glow: if up { 0.25 } else { 0.08 },
         night: (-angle.sin() * 3.0).clamp(0.0, 1.0),
+        along,
+        moon: !up,
     }
 }
 

@@ -70,10 +70,11 @@ await sleep(600);
 // Night light's tile warms the page itself.
 await click([1084, 663]);
 await sleep(500);
-const warm = (await js('document.documentElement.style.filter')).includes('night-light');
+const lit = () => js("document.querySelector('[data-night-veil]').hasAttribute('data-on')");
+const warm = await lit();
 await click([1084, 663]);
 await sleep(400);
-check('the Night light tile warms the page, and lets go', warm && !(await js('document.documentElement.style.filter')));
+check('the Night light tile warms the page, and lets go', warm && !(await lit()));
 await click([1262, 663]);
 const aether = await until("document.documentElement.dataset.scene === 'aether'", 3000);
 await sleep(900);
@@ -115,9 +116,22 @@ await until("document.querySelector('nav#site-menu').hidden");
 
 // ── a notification beside its pane, and the settings pane ──
 await js(`document.querySelector('[data-slug="notifications-in-place"] [data-try]').click()`);
-await sleep(700);
+await until("!document.querySelector('[data-key=\"notice\"]').hidden", 4000);
+await sleep(1500);
 await shot('notice');
-check('a notification shows beside its window', !(await paneRect('notice')).hidden);
+await mouse('mouseMoved', 720, 200, { buttons: 0 });
+await sleep(150);
+const over = await js("[...document.querySelectorAll('.notice button')].map((b) => { const r = b.getBoundingClientRect(); const t = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return { w: r.width, own: t === b, top: `${t?.tagName}.${t?.className}` }; })");
+const clear = over.length > 0 && over.every((o) => o.w > 30 && o.own);
+check('a notification shows beside its window, with its buttons in reach', !(await paneRect('notice')).hidden && clear, over);
+const [ox, oy] = await orbAt();
+for (let n = 0; n < 2; n++) {
+  await send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: ox, y: oy }] });
+  await sleep(60);
+  await send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  await sleep(900);
+}
+check('a finger leaving the orb gives the page back', (await js("getComputedStyle(document.querySelector('[data-familiar-canvas]')).pointerEvents")) === 'none');
 await js(`document.querySelector('[data-notice-close]').click()`);
 await js(`document.querySelector('[data-settings-open]').click()`);
 await sleep(700);

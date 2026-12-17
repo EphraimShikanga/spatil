@@ -36,7 +36,7 @@ impl TidewaterUniform {
         Self {
             inv_view_proj,
             eye: with(eye, frame.time),
-            zenith: with(s.zenith, 0.0),
+            zenith: with(s.zenith, if s.moon { 1.0 } else { 0.0 }),
             horizon: with(s.horizon, 0.0),
             light: with(s.light, s.disc),
             sun: with(s.sun, s.glow),

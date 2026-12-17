@@ -108,11 +108,31 @@ check('the menu has a Sound switch', await js(`!!document.querySelector('[data-p
 await chapter('worlds');
 const faded = await until(`Number(getComputedStyle(document.querySelector('[data-landing]')).getPropertyValue('--world-mix') || 0) > 0.95`, 15000);
 await sleep(800);
+// The sky's own pixels, by the hour: a spot of it away from the sun, through a screenshot.
+const setHour = async (h) => {
+  await js(`(() => { const i = document.querySelector('[data-hour]'); i.value = ${h}; i.dispatchEvent(new Event('input', { bubbles: true })); })()`);
+  await sleep(1800);
+};
+const sky = async () => {
+  const { data } = await send('Page.captureScreenshot', { format: 'png' });
+  return js(`(async () => { const i = new Image(); i.src = 'data:image/png;base64,${data}'; await i.decode(); const c = document.createElement('canvas'); c.width = c.height = 1; const g = c.getContext('2d'); g.drawImage(i, 640, 150, 1, 1, 0, 0, 1, 1); return [...g.getImageData(0, 0, 1, 1).data].slice(0, 3).reduce((a, b) => a + b); })()`);
+};
+await setHour(12);
+const noon = await sky();
+await shot('worlds-noon');
+await setHour(23);
+const night = await sky();
+await shot('worlds-night');
+const told = await js("[document.querySelector('[data-hour-out]').textContent, document.querySelector('[data-hour-follow]').getAttribute('aria-pressed')]");
+check('the slider turns the sky from noon to night', noon > night + 150 && told[0] === '23:00' && told[1] === 'false', { noon, night, told });
+await js("document.querySelector('[data-hour-follow]').click()");
+const clock = await js("[document.querySelector('[data-hour-out]').textContent.slice(0, 2), String(new Date().getHours()).padStart(2, '0')]");
+check('Follow the clock takes it back to now', clock[0] === clock[1], clock);
 const reflections = await js(`[...document.querySelectorAll('.reflections > *')].filter((e) => e.style.visibility === 'visible' && Number(e.style.opacity) > 0.2).length`);
 const windows = await js(`['tw-code', 'tw-kitty', 'tw-tide', 'tw-music'].filter((k) => document.querySelector('[data-world] > [data-key="' + k + '"]')?.style.visibility === 'visible').length`);
 check('Tidewater fades in over the grid in chapter 8', faded && (await js(`document.querySelector('[data-landing]').hasAttribute('data-tidewater')`)), { mix: await mix() });
 check("its windows stand where the frame shows them, each reflected in the water", windows >= 3 && reflections >= 3, { windows, reflections });
-check('there is one world: no picker, no weather', await js(`!document.querySelector('[data-world-kind], [data-calm], [data-world-try]')`));
+check('there is one world: no picker, no weather', await js(`!document.querySelector('[data-world-kind], [data-world-try]')`));
 await shot('worlds');
 await chapter('time', 500);
 const gone = await until(`Number(getComputedStyle(document.querySelector('[data-landing]')).getPropertyValue('--world-mix') || 0) < 0.02`, 15000);

@@ -83,6 +83,7 @@ const switches = [
 
 <script>
   import { wireSearch } from '../scripts/search';
+  import { standOrb } from '../orb-corner';
 
   const root = document.querySelector<HTMLElement>('.orb-root')!;
   const orb = root.querySelector<HTMLButtonElement>('[data-orb]')!;
@@ -101,10 +102,7 @@ const switches = [
     html.dataset.motion = stored('motion') ?? (matchMedia('(prefers-reduced-motion: reduce)').matches ? 'reduce' : 'full');
     html.dataset.sound = stored('sound') ?? 'on';
     html.dataset.scene = stored('scene') ?? 'strata';
-    // In its own chapters the live control centre holds the orb's corner.
-    const corner = html.dataset.familiarLive ?? stored('orb');
-    if (corner) html.dataset.orb = corner;
-    else delete html.dataset.orb;
+    standOrb();
     const light = stored('theme') ?? (matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark');
     html.dataset.theme = html.dataset.surface === 'docs' ? light : 'dark';
     html.dataset.themePref = light;
@@ -287,6 +285,17 @@ const switches = [
     left: auto;
     right: 24px;
     margin-left: 0;
+  }
+  /* Held by the page under its own name. */
+  :global([data-orb-at]) .orb,
+  :global([data-orb-at][data-orb$='_left']) .card {
+    left: 40px;
+  }
+  @media (max-width: 860px) {
+    :global([data-orb-at]) .orb {
+      left: 20px;
+      top: 64px;
+    }
   }
   :global([data-orb^='top']) .card {
     top: 148px;

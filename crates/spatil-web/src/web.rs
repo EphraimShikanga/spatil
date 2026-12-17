@@ -330,8 +330,10 @@ impl Spatil {
         self.dirty = true;
     }
 
-    pub fn set_overview(&mut self, on: bool) {
-        self.scene.overview = on;
+    /// Seats pane `i` at a place of the page's choosing: where, its yaw in degrees, its size in units.
+    #[allow(clippy::too_many_arguments)]
+    pub fn seat(&mut self, i: usize, x: f32, y: f32, z: f32, yaw: f32, w: f32, h: f32) {
+        self.scene.seat(i, Vector3::new(x, y, z), yaw, [w, h]);
         self.dirty = true;
     }
 
@@ -386,6 +388,27 @@ impl Spatil {
     pub fn set_tidewater(&mut self, on: bool) {
         self.scene.set_tidewater(on);
         self.dirty = true;
+    }
+
+    /// The sky's hour, 0..24; anything else follows the visitor's clock.
+    pub fn set_hour(&mut self, hour: f32) {
+        self.scene.hour = (0.0..=24.0).contains(&hour).then_some(hour);
+        self.dirty = true;
+    }
+
+    pub fn set_calm(&mut self, calm: bool) {
+        self.scene.calm = calm;
+        self.dirty = true;
+    }
+
+    /// Where thrown panes may come to rest: the left, right and top edges, CSS px.
+    pub fn set_reach(&mut self, left: f32, right: f32, top: f32) {
+        self.scene.reach = Some([left, right, top]);
+    }
+
+    /// Brings the chapter's thrown panes back within reach; true if any moved.
+    pub fn gather(&mut self) -> bool {
+        self.scene.gather()
     }
 
     pub fn world_mix(&self) -> f32 {

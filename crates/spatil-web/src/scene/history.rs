@@ -163,6 +163,7 @@ impl Scene {
                 && !same(&now, &target)
             {
                 self.set_place(i, target);
+                self.panes[i].thrown = arrangement.iter().any(|(id, _)| *id as usize == i);
             }
         }
     }
@@ -294,9 +295,10 @@ impl Scene {
                 if !moved {
                     p.pos.set_goal(p.home);
                 } else if v.magnitude() < GLIDE_STOP {
-                    let at = p.pos.value();
-                    p.home = Vector3::new(at.x, p.home.y, at.z);
-                    p.pos.set_goal(p.home);
+                    let home = self.rest_at(pane, self.panes[pane].pos.value());
+                    let p = &mut self.panes[pane];
+                    p.home = home;
+                    p.pos.set_goal(home);
                 } else {
                     p.glide = Some(v);
                 }

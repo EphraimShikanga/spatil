@@ -43,7 +43,7 @@ fn near(a: [f32; 2], b: [f32; 2], eps: f32) -> bool {
 }
 
 #[test]
-fn the_camera_matches_the_w1_frames() {
+fn the_camera_matches_the_designs_frame() {
     let s = scene(vec![spec(0.0, 0.0, Status::Works)]);
     // A pane 230 px wide standing at z 0 in the frames spans 605..835 px, its foot on the floor at 724 px.
     assert!(near(css_point(&s, 0, 0.0, 160.0), [605.0, 724.0], 0.5), "{:?}", css_point(&s, 0, 0.0, 160.0));
@@ -77,20 +77,44 @@ fn a_pane_placed_on_screen_covers_that_rectangle() {
 }
 
 #[test]
-fn a_throw_glides_and_settles_back_on_the_floor() {
+fn a_throw_glides_and_settles_where_it_lands() {
     let mut s = scene(vec![spec(0.0, 0.0, Status::Works)]);
     let (x0, y0) = (css_point(&s, 0, 115.0, 80.0)[0], css_point(&s, 0, 115.0, 80.0)[1]);
     s.grab(0, x0, y0, 0.0);
     for k in 1..=6 {
-        s.drag(x0 + 30.0 * k as f32, y0 - 4.0 * k as f32, 16.0 * k as f64);
+        s.drag(x0 + 30.0 * k as f32, y0 - 20.0 * k as f32, 16.0 * k as f64);
         s.tick(16.0);
     }
     assert!(!s.release(96.0), "a sideways throw is not a flick");
-    let released = s.goal_of(0).x;
+    let released = s.panes[0].pos.value();
     settle(&mut s);
     let p = &s.panes[0];
-    assert!(p.pos.value().x > released + 0.02, "it glided on after the release");
-    assert!(p.pos.value().y.abs() < 1e-3 && p.lift.value.abs() < 1e-3, "it settled on the floor");
+    assert!(p.pos.value().x > released.x + 0.02, "it glided on after the release");
+    assert!(p.pos.value().y > released.y && released.y > 0.08, "and stays as high as it went");
+    assert!(p.lift.value.abs() < 1e-3);
+}
+
+#[test]
+fn a_pane_stays_at_the_height_it_is_dropped_at_below_the_top_of_the_screen() {
+    let mut s = scene(vec![spec(0.0, 0.0, Status::Works), spec(0.3, -0.7, Status::Works)]);
+    s.reach = Some([12.0, 1428.0, 16.0]);
+    let mut drop = |i: usize, dy: f32| {
+        let [x0, y0] = css_point(&s, i, 115.0, 80.0);
+        s.grab(i, x0, y0, 0.0);
+        s.drag(x0, y0 + dy / 2.0, 16.0);
+        s.drag(x0, y0 + dy, 32.0);
+        s.release(400.0);
+        settle(&mut s);
+        (css_point(&s, i, 115.0, 80.0)[1] - y0, css_point(&s, i, 115.0, 0.0)[1], s.panes[i].home.y)
+    };
+    for i in [0, 1] {
+        let (moved, ..) = drop(i, -150.0);
+        assert!((moved + 150.0).abs() < 1.0, "pane {i} moved {moved}");
+        let (_, top, _) = drop(i, -900.0);
+        assert!((top - 16.0).abs() < 1.0, "pane {i} rests at {top}");
+        assert_eq!(drop(i, 900.0).2, 0.0, "and the floor still stops it");
+    }
+    assert_eq!(drop(0, -12.0).2, 0.0, "just off the floor, it stands on it");
 }
 
 #[test]
@@ -441,10 +465,81 @@ fn the_water_keeps_moving_and_the_sky_keeps_the_hour() {
     let t = s.tidewater_frame().unwrap().time;
     assert!(s.tick(16.0), "the water keeps the page drawing");
     assert!(s.tidewater_frame().unwrap().time > t);
+    s.calm = true;
     s.clock_hour = 0.0;
+    settle(&mut s);
     let night = s.tidewater_frame().unwrap().sky;
     s.clock_hour = 12.0;
+    s.tick(16.0);
+    assert!(s.tidewater_frame().unwrap().sky.zenith[2] < night.zenith[2] * 2.0, "the sky turns, it doesn't jump");
+    settle(&mut s);
     assert!(s.tidewater_frame().unwrap().sky.zenith[2] > night.zenith[2] * 3.0, "noon is brighter than midnight");
+    s.hour = Some(23.0);
+    settle(&mut s);
+    assert!(s.tidewater_frame().unwrap().sky.moon, "a chosen hour wins over the clock");
+}
+
+#[test]
+fn calm_water_lets_the_page_rest() {
+    let mut s = scene(vec![spec(0.0, 0.0, Status::Works)]);
+    s.set_tidewater(true);
+    s.calm = true;
+    settle(&mut s);
+    assert!(!s.tick(16.0));
+}
+
+#[test]
+fn a_thrown_pane_comes_to_rest_where_it_can_be_grabbed_again() {
+    let mut s = scene(vec![spec(0.0, 0.0, Status::Works), spec(0.3, -0.7, Status::Works)]);
+    s.reach = Some([620.0, 1416.0, 16.0]);
+    for (i, dx) in [(0, -60.0), (0, 90.0), (1, 120.0)] {
+        let [x0, y0] = css_point(&s, i, 115.0, 80.0);
+        s.grab(i, x0, y0, 0.0);
+        for k in 1..=10 {
+            s.drag(x0 + dx * k as f32, y0, 16.0 * k as f64);
+        }
+        s.release(160.0);
+        settle(&mut s);
+        let w = s.panes[i].size[0] * 1000.0;
+        let (left, right) = (css_point(&s, i, 0.0, 80.0)[0], css_point(&s, i, w, 80.0)[0]);
+        assert!(left > 619.0 && right < 1417.0, "pane {i}: {left}..{right}");
+    }
+    // The page narrows: what stood at its edge comes along.
+    s.reach = Some([620.0, 1200.0, 16.0]);
+    assert!(s.gather());
+    settle(&mut s);
+    assert!(css_point(&s, 0, 230.0, 80.0)[0] < 1201.0);
+    assert!(!s.gather(), "what is within reach stays");
+}
+
+#[test]
+fn a_framed_pane_is_not_hidden_by_the_row_in_front() {
+    let mut s = scene(vec![spec(0.0, 0.0, Status::Works), spec(0.0, -0.7, Status::Works), spec(0.0, -1.4, Status::Works)]);
+    s.present_at = [1000.0 / 1440.0, 0.41];
+    let opacity = |s: &Scene, i: usize| s.export()[i * STRIDE + 16];
+    s.frame(1);
+    settle(&mut s);
+    assert!(opacity(&s, 0) < 0.01 && opacity(&s, 1) > 0.9 && opacity(&s, 2) > 0.3);
+    let left = css_point(&s, 1, 0.0, 80.0)[0];
+    assert!(left > 620.0, "it stands beside the card, at {left}");
+    s.unframe();
+    settle(&mut s);
+    assert!(opacity(&s, 0) > 0.9);
+}
+
+#[test]
+fn presenting_another_pane_sends_the_first_one_back_smoothly() {
+    let mut s = scene(vec![spec(0.0, 0.0, Status::Works), spec(0.4, -0.7, Status::Works)]);
+    let home = css_point(&s, 0, 115.0, 80.0);
+    s.present(0);
+    settle(&mut s);
+    let front = css_point(&s, 0, 115.0, 80.0);
+    s.present(1);
+    s.tick(16.0);
+    assert!(near(css_point(&s, 0, 115.0, 80.0), front, 40.0), "it starts back from where it was");
+    settle(&mut s);
+    assert!(near(css_point(&s, 0, 115.0, 80.0), home, 0.5));
+    assert_eq!(s.presented(), Some(1));
 }
 
 #[test]
@@ -463,4 +558,14 @@ fn a_reflection_hangs_below_the_water_line_upside_down() {
     assert!(top[1] > pane[1] && top[1] > bottom[1], "the pane's top is the reflection's lowest point");
     assert!((top[0] - pane[0]).abs() < 1.0, "straight below it");
     assert_eq!(m[16], 1.0);
+}
+
+#[test]
+fn a_seated_pane_stands_there_at_once_and_is_no_move_to_undo() {
+    let mut s = scene(vec![spec(0.0, 0.0, Status::Works)]);
+    s.seat(0, Vector3::new(0.2, 0.3, 0.0), 0.0, [0.4, 0.25]);
+    assert_eq!(s.panes[0].pos.value(), Vector3::new(0.2, 0.3, 0.0));
+    let (a, b) = (css_point(&s, 0, 0.0, 0.0), css_point(&s, 0, 400.0, 250.0));
+    assert!(near([b[0] - a[0], b[1] - a[1]], [400.0, 250.0], 0.5), "{a:?} {b:?}");
+    assert!(!s.can_undo() && s.arrangement().is_empty());
 }

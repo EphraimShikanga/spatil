@@ -160,7 +160,7 @@ impl Renderer {
                 grid_extent: GRID_EXTENT,
                 grid_level: 0.0,
                 grid_spacing: s.grid_spacing.max(0.005),
-                fog_density: if scene.overview { s.fog_density * 0.08 } else { s.fog_density },
+                fog_density: s.fog_density,
                 enable_shadows: if shadows { 1.0 } else { 0.0 },
                 // The flat page has no floor: it fades in as the reveal plays.
                 opacity: if scene.grid { (1.0 - aether) * (scene.reveal() * 1.8).min(1.0) * (1.0 - world_mix) } else { 0.0 },

@@ -2,6 +2,7 @@
 // canvas and the DOM panes in step with one camera.
 import type { ChapterPlace } from './layout';
 import { Track, type Pose } from './track';
+import { Wall } from './overview';
 import { wireTouches } from './touch';
 import { wirePreviews } from './previews';
 import { wireMemory } from './memory';
@@ -12,7 +13,7 @@ import { wireFamiliar, type FamiliarHost, type FamiliarView } from './familiar';
 import { wireAsk } from './ask';
 import { wireSettings } from './settings';
 import { wireLaptop } from './laptop';
-import { wireScreens, type ScreensView } from './screens';
+import { wireScreens, type ScreensModule } from './screens';
 import { wirePasses } from './passes';
 
 export interface Spatil {
@@ -46,7 +47,7 @@ export interface Spatil {
   frame_pane(i: number): void;
   unframe(): void;
   set_aether(on: boolean): void;
-  set_overview(on: boolean): void;
+  seat(i: number, x: number, y: number, z: number, yaw: number, w: number, h: number): void;
   is_aether(): boolean;
   aether(): number;
   set_pass(name: string, on: boolean): void;
@@ -72,6 +73,10 @@ export interface Spatil {
   world_mix(): number;
   set_present_at(x: number, y: number): void;
   mirrors(panes: Uint32Array): Float32Array;
+  set_hour(hour: number): void;
+  set_calm(calm: boolean): void;
+  set_reach(left: number, right: number, top: number): void;
+  gather(): boolean;
   free(): void;
 }
 
@@ -79,7 +84,7 @@ export interface Module {
   default: (opts: { module_or_path: string }) => Promise<unknown>;
   Spatil: { start(canvas: HTMLCanvasElement, backend: string, layout: string, w: number, h: number): Promise<Spatil> };
   FamiliarView: { start(canvas: HTMLCanvasElement, backend: string): Promise<FamiliarView> };
-  ScreensView: new () => ScreensView;
+  ScreensView: ScreensModule;
   load_fonts(files: Uint8Array[]): void;
   accents(): string;
   night_light(kelvin: number): Float32Array;
@@ -101,6 +106,9 @@ export const STRIDE = 20;
 export const DISTANCE = 17;
 const html = document.documentElement;
 const DPR_CAP = 2;
+const LEAD_PAD = 44;
+/** How long a pane takes to leave the front for another, ms. */
+const LEAVE_MS = 600;
 
 async function pickBuild(): Promise<'webgpu' | 'webgl'> {
   const gpu = (navigator as Navigator & { gpu?: { requestAdapter(): Promise<unknown> } }).gpu;
@@ -129,10 +137,13 @@ export class Landing {
   readonly onFrame: ((panes: Float32Array, now: number) => void)[] = [];
   /** Called when the world comes to rest and the page stops drawing. */
   readonly onRest: (() => void)[] = [];
+  /** Called when night light goes on or off. */
+  readonly onNight: ((on: boolean) => void)[] = [];
   /** What keeps the page from dimming when nobody is looking. */
   readonly awake = new Set<string>();
   familiar: FamiliarHost | null = null;
   build: 'webgpu' | 'webgl' = 'webgl';
+  private wall: Wall | null = null;
   private raf = 0;
   private presented = -1;
   private chapterShown = -1;
@@ -160,7 +171,6 @@ export class Landing {
     this.ac.abort();
     cancelAnimationFrame(this.raf);
     this.raf = 0;
-    html.style.filter = '';
     this.spatil?.free();
     this.spatil = null;
   }
@@ -194,6 +204,7 @@ export class Landing {
     this.handover();
     html.dataset.live = 'on';
     html.dataset.backend = s.backend().toLowerCase();
+    this.wall = new Wall(this);
     wireTouches(this);
     wirePreviews(this);
     wireMemory(this);
@@ -212,13 +223,17 @@ export class Landing {
   /** Places the flat page's headline and screenshot in the world exactly where CSS drew them. */
   handover(): void {
     const s = this.spatil!;
-    const lead = this.root.querySelector<HTMLElement>('[data-lead]')!;
+    const lead = this.root.querySelector<HTMLElement>('[data-lead] > *')!;
     const shot = this.root.querySelector<HTMLElement>('[data-shot]')!;
     const rect = (el: HTMLElement) => {
       const b = el.getBoundingClientRect();
       return [b.left, b.top + scrollY, b.width, b.height] as const;
     };
-    const [lr, sr] = [rect(lead), rect(shot)];
+    // The headline's pane has room around its text, which stays where CSS drew it.
+    const t = rect(lead);
+    const pad = Math.min(LEAD_PAD, t[0]);
+    this.root.style.setProperty('--lead-pad', `${pad}px`);
+    const [lr, sr] = [[t[0] - pad, t[1] - pad, t[2] + 2 * pad, t[3] + 2 * pad] as const, rect(shot)];
     this.track.fitPoster(sr[1] + sr[3]);
     s.camera_cut(new Float32Array(this.track.poster));
     for (const [kind, r] of [['lead', lr], ['shot', sr]] as const) {
@@ -243,7 +258,8 @@ export class Landing {
     if (this.spatil) {
       this.sizeCanvas();
       this.spatil.resize(this.canvas.width, this.canvas.height, innerWidth, innerHeight);
-      if (this.track.reveal() < 0.02) this.handover();
+      if (this.track.overview) this.hangWall();
+      else if (this.track.reveal() < 0.02) this.handover();
     }
     this.update(true);
   }
@@ -279,9 +295,7 @@ export class Landing {
     this.chapterShown = n;
     const c = this.data.chapters[n];
     for (const card of this.root.querySelectorAll<HTMLElement>('[data-chapter-card]')) card.classList.toggle('active', Number(card.dataset.chapterCard) === n);
-    const count = this.root.querySelector('[data-count]')!;
-    count.textContent = `${String(n).padStart(2, '0')} / ${String(this.data.chapters.length - 1).padStart(2, '0')}`;
-    this.root.querySelector('[data-count-title]')!.textContent = c.title;
+    this.count();
     this.root.dataset.chapter = c.slug;
     this.root.toggleAttribute('data-past-shape', n >= 4);
     const url = n === 0 ? location.pathname + location.search : `#${c.slug}`;
@@ -293,17 +307,30 @@ export class Landing {
 
   setOverview(on: boolean): void {
     const t = this.track;
-    if (t.overview === on) return;
+    if (t.overview === on || !this.wall || !this.spatil) return;
+    if (on && this.spatil.presented() >= 0) this.spatil.dismiss();
     t.overview = on;
     this.root.toggleAttribute('data-overview', on);
-    this.spatil?.set_overview(on);
-    this.els.forEach((el, i) => {
-      if (el.dataset.kind !== 'label') return;
-      el.hidden = !on;
-      this.spatil?.set_hidden(i, !on);
-    });
-    this.root.querySelector('[data-count-title]')!.textContent = on ? 'Overview' : this.data.chapters[t.current()].title;
+    if (on) this.hangWall(true);
+    else this.wall.close();
+    this.count();
     this.update(false);
+  }
+
+  private hangWall(open = false): void {
+    if (open) this.wall!.open();
+    else this.wall!.layOut();
+    this.track.wall = this.wall!.pose;
+  }
+
+  /** The corner's chapter number, which opens the overview and closes it. */
+  private count(): void {
+    const n = this.track.current();
+    const on = this.track.overview;
+    const pad = (v: number) => String(v).padStart(2, '0');
+    this.root.querySelector('[data-count]')!.textContent = on ? 'Esc' : `${pad(n)} / ${pad(this.data.chapters.length - 1)}`;
+    this.root.querySelector('[data-count-title]')!.textContent = on ? 'Close' : this.data.chapters[n].title;
+    this.root.querySelector('[data-overview-toggle]')!.setAttribute('aria-expanded', String(on));
   }
 
   schedule(): void {
@@ -324,13 +351,36 @@ export class Landing {
     else for (const f of this.onRest) f();
   }
 
+  /** Brings pane `i` to the front, at a size its text can be read. */
+  present(i: number): void {
+    const s = this.spatil;
+    if (!s || i < 0) return;
+    if (s.minimized(i)) s.restore(i);
+    this.els[i].hidden = false;
+    s.set_hidden(i, false);
+    s.present(i);
+    this.schedule();
+  }
+
+  /** A pane that only shows while it is presented goes out of sight again once it has left. */
+  private shelve(i: number, after: number): void {
+    setTimeout(() => {
+      if (!this.spatil || this.spatil.presented() === i) return;
+      this.els[i].hidden = true;
+      this.spatil.set_hidden(i, true);
+      this.schedule();
+    }, after);
+  }
+
   /** Assigns every pane the matrix the wasm computed from the canvas's own camera. */
   private apply(): void {
     const s = this.spatil!;
     const a = s.panes();
     const top = s.presented();
     if (top !== this.presented) {
-      this.els[this.presented]?.classList.remove('presented');
+      const before = this.els[this.presented];
+      before?.classList.remove('presented');
+      if (before?.dataset.key === 'shelf') this.shelve(this.presented, top < 0 ? 0 : LEAVE_MS);
       this.els[top]?.classList.add('presented');
       this.presented = top;
       this.root.toggleAttribute('data-presenting', top >= 0);
@@ -342,12 +392,6 @@ export class Landing {
       const show = a[o + 18] > 0 && opacity > 0.004;
       el.style.visibility = show ? 'visible' : 'hidden';
       if (!show) continue;
-      if (el.dataset.kind === 'label') {
-        // Names on the overview stay readable: pinned to their spot on the floor, never scaled.
-        const [x, y, w] = [a[o + 12], a[o + 13], a[o + 15]];
-        el.style.transform = `translate(${x / w - 12}px, ${y / w - 15}px)`;
-        continue;
-      }
       el.style.transform = `matrix3d(${a.subarray(o, o + 16).join(',')})`;
       el.style.opacity = opacity >= 0.999 ? '' : opacity.toFixed(3);
       el.style.zIndex = String(i === top ? 99999 : Math.max(1, Math.round(60000 - a[o + 17] * 600)));
@@ -360,13 +404,16 @@ export class Landing {
     this.root.toggleAttribute('data-revealed', s.reveal() > 0.98 && this.track.t < 1.3);
   }
 
-  /** Night light over the whole page: Spatil's own multiplier, applied in linear light. */
+  /** Night light over the whole page: Spatil's own multiplier, as a colour the page is multiplied by. */
   nightLight(kelvin: number): void {
     const m = this.mod?.night_light(kelvin);
     if (!m) return;
-    const values = `${m[0]} 0 0 0 0 0 ${m[1]} 0 0 0 0 0 ${m[2]} 0 0 0 0 0 1 0`;
-    document.querySelector('#night-light feColorMatrix')?.setAttribute('values', values);
-    html.style.filter = kelvin < 6500 ? 'url(#night-light)' : '';
+    // The multiplier is for linear light, and the browser blends in sRGB.
+    const srgb = [...m].map((v) => Math.round(255 * Math.min(1, v) ** (1 / 2.2)));
+    const veil = this.root.querySelector<HTMLElement>('[data-night-veil]')!;
+    veil.style.backgroundColor = `rgb(${srgb.join(' ')})`;
+    veil.toggleAttribute('data-on', kelvin < 6500);
+    for (const f of this.onNight) f(kelvin < 6500);
   }
 
   pose(): Pose {

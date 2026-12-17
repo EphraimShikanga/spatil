@@ -76,7 +76,7 @@ export async function chrome({ width = 1440, height = 900, webgl = false, webgpu
   };
   const mouse = (type, x, y, extra = {}) => send('Input.dispatchMouseEvent', { type, x, y, button: 'left', buttons: type === 'mouseReleased' ? 0 : 1, clickCount: 1, ...extra });
   const capture = async (file, format = 'png', quality, clip) => {
-    const img = await send('Page.captureScreenshot', { format, ...(quality ? { quality } : {}), ...(clip ? { clip: { ...clip, scale: 1 } } : {}) });
+    const img = await send('Page.captureScreenshot', { format, ...(quality ? { quality } : {}), ...(clip ? { clip: { scale: 1, ...clip } } : {}) });
     writeFileSync(file, Buffer.from(img.data, 'base64'));
   };
   const go = async (url) => {

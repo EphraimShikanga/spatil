@@ -5,6 +5,7 @@ struct World {
     inv_view_proj: mat4x4<f32>,
     // xyz the eye, w the water's time in seconds.
     eye: vec4<f32>,
+    // rgb, then 1 when the light is the moon.
     zenith: vec4<f32>,
     horizon: vec4<f32>,
     // rgb, then how tight the sun's disc is.
@@ -50,9 +51,34 @@ fn sky(d: vec3<f32>) -> vec3<f32> {
         c = world.horizon.rgb * 0.55;
     }
     let s = max(dot(d, world.sun.xyz), 0.0);
-    c += world.light.rgb * (pow(s, world.light.w) * 1.6 + pow(s, 12.0) * world.sun.w);
     let star = step(0.9992, hash3(floor(d * 520.0))) * world.params.x * smoothstep(0.02, 0.3, d.y);
-    return c + vec3<f32>(star * 0.9);
+    c += vec3<f32>(star * 0.9);
+    c += world.light.rgb * (pow(s, world.light.w) * 0.28 + pow(s, 12.0) * world.sun.w);
+    let light = disc_light(d);
+    return mix(c, light.rgb, light.a * disc(d));
+}
+
+const DISC: f32 = 0.0165;
+
+// How much of the sun's or moon's disc covers this direction, its edge a pixel soft.
+fn disc(d: vec3<f32>) -> f32 {
+    let off = length(d - world.sun.xyz);
+    return 1.0 - smoothstep(DISC - 0.0007, DISC + 0.0007, off);
+}
+
+// The disc's colour, and how much of it is lit.
+fn disc_light(d: vec3<f32>) -> vec4<f32> {
+    if (world.zenith.w < 0.5) {
+        return vec4<f32>(min(world.light.rgb * 1.15 + 0.08, vec3<f32>(1.0)), 1.0);
+    }
+    // The moon: a shadow across its upper left, and a few darker seas.
+    let p = (d - world.sun.xyz).xy / DISC;
+    let lit = smoothstep(0.82, 1.12, length(p - vec2<f32>(-0.62, 0.3)));
+    var seas = smoothstep(0.34, 0.2, length(p - vec2<f32>(0.4, 0.28)));
+    seas += smoothstep(0.26, 0.14, length(p - vec2<f32>(0.22, -0.34)));
+    seas += smoothstep(0.2, 0.1, length(p - vec2<f32>(0.66, -0.12)));
+    let face = vec3<f32>(0.9, 0.93, 0.97) * (1.0 - 0.16 * min(seas, 1.0));
+    return vec4<f32>(face, lit);
 }
 
 fn swell(p: vec2<f32>, t: f32) -> vec2<f32> {

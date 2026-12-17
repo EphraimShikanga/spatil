@@ -26,14 +26,14 @@ fn model() -> Model {
 #[test]
 fn access_point_properties_parse_from_dbus_values() {
     let props = HashMap::from([
-        ("Ssid".to_string(), owned(Value::from(b"Kamau_Home".to_vec()))),
+        ("Ssid".to_string(), owned(Value::from(b"Rooftop".to_vec()))),
         ("Strength".to_string(), owned(Value::from(82u8))),
         ("Frequency".to_string(), owned(Value::from(2437u32))),
         ("Flags".to_string(), owned(Value::from(1u32))),
         ("RsnFlags".to_string(), owned(Value::from(0x188u32))),
     ]);
     let ap = Ap::from_props(&props);
-    assert_eq!((ap.ssid.as_str(), ap.strength, ap.frequency), ("Kamau_Home", 82, 2437));
+    assert_eq!((ap.ssid.as_str(), ap.strength, ap.frequency), ("Rooftop", 82, 2437));
     let net = ap.network(false);
     assert!(net.secured && !net.enterprise);
     assert_eq!(net.frequency_mhz, 2437);

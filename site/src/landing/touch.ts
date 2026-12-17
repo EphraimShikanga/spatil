@@ -4,6 +4,8 @@ import type { Landing } from './live';
 
 const html = document.documentElement;
 const CLICK_SLOP = 5;
+/** Night light when it is simply on, as Spatil's starts. */
+export const NIGHT_K = 3400;
 
 /** Where a presented pane centres on a wide screen: a 600 × 296 pane at (700, 220). */
 const PRESENT_AT: [number, number] = [1000 / 1440, 368 / 900];
@@ -49,12 +51,12 @@ export function wireTouches(l: Landing): void {
       const target = ev.target as HTMLElement;
       if (target.closest('button, a, input, textarea, select')) return;
       const i = index(target);
-      if (i < 0 || !['feature', 'app'].includes(kindOf(i)!) || s.presented() === i) return;
+      if (i < 0 || !['feature', 'app', 'far'].includes(kindOf(i)!) || s.presented() === i) return;
       held = i;
       start = [ev.clientX, ev.clientY];
       moved = false;
       els[i].setPointerCapture(ev.pointerId);
-      s.grab(i, ev.clientX, ev.clientY, ev.timeStamp);
+      if (kindOf(i) !== 'far') s.grab(i, ev.clientX, ev.clientY, ev.timeStamp);
       kick();
     },
     { signal },
@@ -78,12 +80,43 @@ export function wireTouches(l: Landing): void {
     s.release(e.timeStamp);
     if (!moved) {
       if (wasMinimized) s.restore(i);
-      else if (l.track.current() === 2 && els[i].classList.contains('s-works')) s.present(i);
+      else if (els[i].querySelector('.present-view, [data-minimap], [data-bend]')) l.present(i);
     }
     kick();
   };
   addEventListener('pointerup', letGo, { signal });
   addEventListener('pointercancel', letGo, { signal });
+  // ── a feature's name on the card, and what a pane brought forward offers ──
+  const inChapter = (slug: string, n: number) => els.findIndex((el) => el.dataset.slug === slug && chapterOf(els.indexOf(el)) === n);
+  l.root.addEventListener('click', (e) => {
+    const t = e.target as HTMLElement;
+    const name = t.closest<HTMLElement>('[data-show]');
+    if (name) l.present(inChapter(name.dataset.show!, l.track.current()));
+    const tries = t.closest<HTMLElement>('[data-pv-try]');
+    if (tries || t.closest('[data-pv-close], [data-pv-go]')) {
+      s.dismiss();
+      kick();
+    }
+    if (tries) l.root.querySelector<HTMLElement>(`[data-preview-for="${tries.dataset.pvTry}"]`)?.click();
+  }, { signal });
+
+  // ── a thrown pane always comes to rest where it can be grabbed again ──
+  const reach = () => {
+    const n = l.track.current();
+    const card = l.root.querySelector<HTMLElement>(`[data-chapter-card="${n}"] .card`);
+    const phone = innerWidth <= 860;
+    const centre = ['familiar', 'ask'].includes(l.data.chapters[n].slug) && innerWidth > 1180;
+    const left = phone || !card ? 12 : card.getBoundingClientRect().right + 16;
+    s.set_reach(left, innerWidth - (centre ? 428 : 24), 16);
+  };
+  l.onChapter.push(reach);
+  addEventListener('resize', reach, { signal, passive: true });
+  l.onRest.push(() => {
+    const still = Math.abs(l.track.t - Math.round(l.track.t)) < 0.02 && !l.track.overview && s.presented() < 0 && framed < 0;
+    if (still && l.track.current() > 0 && s.gather()) kick();
+  });
+  reach();
+
   l.dimmer.addEventListener('click', () => (s.dismiss(), kick()), { signal });
   const presentAt = () => (innerWidth > 860 ? s.set_present_at(...PRESENT_AT) : s.set_present_at(0.5, 0.5));
   presentAt();
@@ -95,18 +128,34 @@ export function wireTouches(l: Landing): void {
     kick();
   });
 
-  // ── the dialog that follows its window ──
+  // ── a window's popup menu, and the dialog it opens, which follows the window ──
   const dialog = els.findIndex((el) => el.dataset.kind === 'dialog');
-  const host = els.findIndex((el) => el.dataset.slug === 'window-states');
+  const host = els.findIndex((el) => el.dataset.slug === 'dialogs-and-popups');
   if (dialog >= 0 && host >= 0) {
     s.tether(dialog, host);
+    const menu = els[host].querySelector<HTMLElement>('[data-popup]')!;
+    const opener = els[host].querySelector<HTMLElement>('[data-menu]')!;
+    const acts = l.root.querySelectorAll('[data-act="dialog"]');
+    const popup = (on: boolean) => {
+      menu.hidden = !on;
+      els[host].toggleAttribute('data-menu-open', on);
+      opener.setAttribute('aria-expanded', String(on));
+    };
     const show = (on: boolean) => {
+      popup(false);
       els[dialog].hidden = !on;
       s.set_hidden(dialog, !on);
+      els[host].toggleAttribute('data-has-dialog', on);
+      for (const b of acts) b.setAttribute('aria-pressed', String(on));
       kick();
     };
-    els[host].querySelector('[data-menu]')?.addEventListener('click', () => show(els[dialog].hidden !== false), { signal });
-    els[dialog].querySelector('[data-dialog-close]')?.addEventListener('click', () => show(false), { signal });
+    const on = (el: Element | null, f: () => void) => el?.addEventListener('click', f, { signal });
+    on(opener, () => (els[dialog].hidden ? popup(menu.hidden !== false) : show(false)));
+    on(menu.querySelector('[data-popup-dialog]'), () => show(true));
+    on(menu.querySelector('[data-popup-present]'), () => (popup(false), l.present(host)));
+    on(els[dialog].querySelector('[data-dialog-close]'), () => show(false));
+    for (const b of acts) on(b, () => show(els[dialog].hidden !== false));
+    l.onChapter.push(() => show(false));
   }
 
   for (const b of l.root.querySelectorAll<HTMLButtonElement>('[data-ray]')) {
@@ -147,15 +196,6 @@ export function wireTouches(l: Landing): void {
     { signal },
   );
   addEventListener('scroll', () => (framed = -1), { signal, passive: true });
-  for (const el of els) {
-    if (el.dataset.kind !== 'label') continue;
-    el.querySelector('a')!.addEventListener('click', (e) => {
-      e.preventDefault();
-      const n = chapterOf(index(el));
-      l.setOverview(false);
-      scrollTo({ top: l.track.scrollFor(n), behavior: 'instant' });
-    }, { signal });
-  }
 
   // ── the scene ──
   const syncScene = () => {
@@ -176,18 +216,10 @@ export function wireTouches(l: Landing): void {
   syncScene();
 
   // ── night light ──
-  const night = l.root.querySelector<HTMLInputElement>('[data-night]');
-  const nightOut = l.root.querySelector<HTMLOutputElement>('[data-night-out]');
-  const setNight = (k: number) => {
-    l.nightLight(k);
-    const text = k >= 6500 ? 'Off' : `${k} K`;
-    if (nightOut) nightOut.textContent = text;
-    night?.setAttribute('aria-valuetext', text);
-    const pass = l.root.querySelector<HTMLButtonElement>('[data-pass="night"]');
-    pass?.setAttribute('aria-pressed', String(k < 6500));
-    markPass('night', k < 6500);
-  };
-  night?.addEventListener('input', () => setNight(Number(night.value)), { signal });
+  l.onNight.push((on) => {
+    l.root.querySelector('[data-pass="night"]')?.setAttribute('aria-pressed', String(on));
+    markPass('night', on);
+  });
 
   // ── Familiar off: a bar of your own ──
   const familiar = l.root.querySelector<HTMLButtonElement>('[data-familiar]');
@@ -210,21 +242,19 @@ export function wireTouches(l: Landing): void {
     const pane = els.find((el) => el.dataset.kind === 'pass' && el.dataset.key === key);
     pane?.toggleAttribute('data-off', !on);
   }
+  let unseen: number[] = [];
   const passes: Record<string, (on: boolean) => void> = {
     shadows: (on) => s.set_pass('shadows', on),
     grid: (on) => (s.set_pass('grid', on), s.set_pass('particles', on)),
-    windows: (on) =>
-      els.forEach((el, i) => {
-        if (!['feature', 'app', 'shot', 'lead'].includes(el.dataset.kind!)) return;
-        el.hidden = !on;
+    windows: (on) => {
+      if (!on) unseen = els.map((_, i) => i).filter((i) => ['feature', 'app', 'shot', 'lead'].includes(kindOf(i)!) && !els[i].hidden);
+      for (const i of unseen) {
+        els[i].hidden = !on;
         s.set_hidden(i, !on);
-      }),
-    hud: (on) => (on ? delete html.dataset.hud : (html.dataset.hud = 'off')),
-    night: (on) => {
-      const k = on ? Math.min(Number(night?.value ?? 6500), 6400) : 6500;
-      if (night) night.value = String(on && k >= 6500 ? 3400 : k);
-      setNight(on ? Number(night?.value ?? 3400) : 6500);
+      }
     },
+    hud: (on) => (on ? delete html.dataset.hud : (html.dataset.hud = 'off')),
+    night: (on) => l.nightLight(on ? NIGHT_K : 6500),
     cursor: (on) => (on ? delete html.dataset.cursor : (html.dataset.cursor = 'off')),
   };
   l.root.addEventListener('click', (e) => {

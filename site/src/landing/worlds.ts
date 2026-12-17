@@ -1,5 +1,6 @@
 // Chapter 8: Tidewater behind the panes. Its sky keeps the visitor's clock, its water reflects
-// the panes, and the pointer sways the camera so the world moves as you look around.
+// the panes, and the pointer sways the camera so the world moves as you look around. The card can
+// set the hour itself.
 import { STRIDE, type Landing } from './live';
 
 const html = document.documentElement;
@@ -62,6 +63,41 @@ export function wireWorlds(l: Landing): void {
     l.schedule();
   };
   l.onChapter.push(show);
+
+  // ── the hour: the visitor's clock, until they choose one ──
+  const slider = l.root.querySelector<HTMLInputElement>('[data-hour]')!;
+  const out = l.root.querySelector<HTMLOutputElement>('[data-hour-out]')!;
+  const follow = l.root.querySelector<HTMLButtonElement>('[data-hour-follow]')!;
+  const calm = l.root.querySelector<HTMLButtonElement>('[data-calm]')!;
+  const clock = () => {
+    const d = new Date();
+    return d.getHours() + d.getMinutes() / 60;
+  };
+  const tell = (hour: number) => {
+    const m = Math.round(hour * 60) % 1440;
+    const text = `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
+    out.textContent = text;
+    slider.setAttribute('aria-valuetext', text);
+  };
+  const following = () => follow.getAttribute('aria-pressed') === 'true';
+  const setFollow = (on: boolean) => {
+    follow.setAttribute('aria-pressed', String(on));
+    if (on) slider.value = String(clock());
+    s.set_hour(on ? -1 : Number(slider.value));
+    tell(on ? clock() : Number(slider.value));
+    l.schedule();
+  };
+  slider.addEventListener('input', () => setFollow(false), { signal });
+  follow.addEventListener('click', () => setFollow(!following()), { signal });
+  calm.addEventListener('click', () => {
+    const on = calm.getAttribute('aria-pressed') !== 'true';
+    calm.setAttribute('aria-pressed', String(on));
+    s.set_calm(on);
+    l.schedule();
+  }, { signal });
+  const minute = setInterval(() => here() && following() && setFollow(true), 20_000);
+  signal.addEventListener('abort', () => clearInterval(minute));
+  setFollow(true);
 
   // ── the pointer sways the camera, so the world moves as you look around ──
   let target: [number, number] = [0, 0];

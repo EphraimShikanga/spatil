@@ -31,6 +31,8 @@ export class Track {
   t = 0;
   chapter = -1;
   overview = false;
+  /** Where the camera stands for the overview. */
+  wall: Pose | null = null;
 
   constructor(readonly chapters: ChapterPlace[]) {
     this.build();
@@ -66,28 +68,13 @@ export class Track {
     this.stops = [this.poster, reveal, ...this.chapters.slice(1).map((c) => this.chapterPose(c))];
   }
 
-  /** High over the track, looking down on all of it: the nearest row at the bottom, the farthest at the top. */
-  overviewPose(): Pose {
-    const rad = (d: number) => (d * Math.PI) / 180;
-    const [pitch, fovy] = [58, 44];
-    const [lo, hi] = [rad(pitch - fovy / 2), rad(pitch + fovy / 2)];
-    const xs = this.chapters.map((c) => c.x);
-    const zs = this.chapters.map((c) => c.z);
-    const [near, far] = [Math.max(...zs) + 1.2, Math.min(...zs) - 3];
-    const half = (Math.max(...xs) - Math.min(...xs)) / 2 + 2.5;
-    const across = Math.atan(Math.tan(rad(fovy / 2)) * this.aspect());
-    const h = Math.max((near - far) / (1 / Math.tan(lo) - 1 / Math.tan(hi)), (half / Math.tan(across)) * Math.sin(hi));
-    const z = (near + h / Math.tan(hi) + far + h / Math.tan(lo)) / 2;
-    return [(Math.min(...xs) + Math.max(...xs)) / 2 + 0.6, h, z, pitch, 0, 0, fovy];
-  }
-
   /** The scroll position in stops; stop 0 is the poster, 1 the reveal, 1 + n chapter n. */
   read(): void {
     this.t = Math.max(0, scrollY / Math.max(1, innerHeight));
   }
 
   pose(): Pose {
-    if (this.overview) return this.overviewPose();
+    if (this.overview && this.wall) return this.wall;
     const last = this.stops.length - 1;
     const k = Math.min(last - 1, Math.floor(this.t));
     const f = Math.min(1, this.t - k);

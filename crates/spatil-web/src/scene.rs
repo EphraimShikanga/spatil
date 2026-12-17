@@ -20,6 +20,8 @@ use history::Memory;
 pub const SITE_SCALE: f32 = 0.36;
 /// Floats per pane in [`Scene::export`]: a CSS `matrix3d`, opacity, view depth, visible.
 pub const STRIDE: usize = 20;
+/// A CSS pixel of a pane, in units.
+const UNIT_PER_PX: f32 = 0.001;
 const HELD_LIFT: f32 = 0.034;
 const FRAMED_LIFT: f32 = 0.05;
 const AETHER_LIFT: f32 = 0.12;
@@ -27,6 +29,8 @@ const PRESENT_DIM: f32 = 0.45;
 const MINIMIZED_FADE: f32 = 0.45;
 /// World units per second under which a throw stops gliding.
 const GLIDE_STOP: f32 = 0.03;
+/// A pane let go this close to the floor stands on it.
+const FLOOR_SNAP: f32 = 0.03;
 /// A release moving down faster than this, and mostly down, is a flick that minimizes.
 const RELEASE_STILL_MS: f64 = 150.0;
 const FLICK_SPEED: f32 = 1.1;
@@ -296,6 +300,10 @@ pub struct Pane {
     element: [f32; 2],
     /// A hash in 0..1, so Aether lifts panes to different heights.
     jitter: f32,
+    /// 1, or 0 while it stands in the way of a framed pane.
+    clear: Spring,
+    /// The visitor has thrown it, so it is kept within `Scene::reach`.
+    thrown: bool,
 }
 
 impl Pane {
@@ -324,6 +332,8 @@ impl Pane {
             soft: false,
             element: [spec.w * 1000.0, spec.h * 1000.0],
             jitter: ((index as f32 * 12.9898).sin() * 43758.547).fract().abs(),
+            clear: Spring::new(1.0),
+            thrown: false,
         }
     }
 
@@ -361,6 +371,10 @@ pub struct Scene {
     present: Tween,
     dim: Tween,
     presented: Option<usize>,
+    /// The pane presented before this one, on its way back.
+    leaving: Option<(usize, Tween)>,
+    /// Where a thrown pane may come to rest: left, right and top, CSS px.
+    pub reach: Option<[f32; 3]>,
     pub origin: Vector3<f32>,
     /// The chapter the console speaks to.
     pub group: u32,
@@ -373,8 +387,6 @@ pub struct Scene {
     pub shadows: bool,
     pub grid: bool,
     pub particles: bool,
-    /// The whole track from above: nothing fades with distance.
-    pub overview: bool,
     /// While walls are bent: what they bend from.
     bend_base: Option<BendBase>,
     pub memory: Memory,
@@ -383,8 +395,12 @@ pub struct Scene {
     world_mix: Tween,
     /// The water's clock, s.
     water_time: f32,
-    /// The visitor's hour, which the sky follows.
+    /// The visitor's hour, which the sky follows unless `hour` sets another.
     pub clock_hour: f32,
+    pub hour: Option<f32>,
+    sky_hour: Option<f32>,
+    /// Still water: the world is drawn only when something else changes.
+    pub calm: bool,
 }
 
 impl Scene {
@@ -400,6 +416,9 @@ impl Scene {
             world_mix: Tween::new(0.0, WORLD_FADE_MS, EASE_IN_OUT),
             water_time: 0.0,
             clock_hour: 12.0,
+            hour: None,
+            sky_hour: None,
+            calm: false,
             camera: pose.to_array().map(Spring::new),
             rest: pose,
             reveal: Spring::new(0.0),
@@ -408,6 +427,8 @@ impl Scene {
             present: Tween::new(0.0, look.present_ms, EASE_IN_OUT),
             dim: Tween::new(0.0, look.present_ms, EASE_IN_OUT),
             presented: None,
+            leaving: None,
+            reach: None,
             origin: Vector3::zero(),
             group: 0,
             viewport: [1440.0, 900.0],
@@ -416,7 +437,6 @@ impl Scene {
             shadows: true,
             grid: true,
             particles: true,
-            overview: false,
             bend_base: None,
             look,
         }
@@ -533,6 +553,17 @@ impl Scene {
         self.memory.set_start(i, place);
     }
 
+    /// Puts pane `i` at `home`, turned by `yaw` degrees and `size` units large, as where it was laid out.
+    pub fn seat(&mut self, i: usize, home: Vector3<f32>, yaw: f32, size: [f32; 2]) {
+        let Some(p) = self.panes.get_mut(i) else { return };
+        p.size = size;
+        p.element = size.map(|v| (v / UNIT_PER_PX).max(1.0));
+        p.yaw = yaw;
+        p.home = home;
+        p.pos.place(home);
+        self.memory.set_start(i, Place { home: home.into(), yaw, minimized: false });
+    }
+
     fn ray(&self, sx: f32, sy: f32) -> Option<(Vector3<f32>, Vector3<f32>)> {
         let inv = self.view_proj().invert()?;
         let ndc = [2.0 * sx / self.viewport[0] - 1.0, 1.0 - 2.0 * sy / self.viewport[1]];
@@ -607,14 +638,67 @@ impl Scene {
         if !moved {
             return false;
         }
+        p.thrown = true;
         if velocity.magnitude() < GLIDE_STOP {
             let at = p.pos.value();
-            p.home = Vector3::new(at.x, p.home.y, at.z);
-            p.pos.set_goal(p.home);
+            let home = self.rest_at(i, at);
+            let p = &mut self.panes[i];
+            p.home = home;
+            p.pos.set_goal(home);
         } else {
             p.glide = Some(velocity);
         }
         false
+    }
+
+    /// Where pane `i` comes to rest when let go at `at`: there, unless out of reach or just off the floor.
+    fn rest_at(&self, i: usize, at: Vector3<f32>) -> Vector3<f32> {
+        let mut home = self.within_reach(i, at);
+        if home.y < FLOOR_SNAP {
+            home.y = 0.0;
+        }
+        home
+    }
+
+    /// `home` for pane `i`, moved so that from the chapter's camera all of it stands within
+    /// `reach`, or its middle does if it is too wide.
+    fn within_reach(&self, i: usize, home: Vector3<f32>) -> Vector3<f32> {
+        let Some([left, right, top]) = self.reach else { return home };
+        let p = &self.panes[i];
+        let away = self.rest.eye[2] - home.z;
+        if p.tether.is_some() || away < 0.1 {
+            return home;
+        }
+        let lens = (self.rest.fovy.to_radians() / 2.0).tan();
+        let half = lens * self.aspect() * away;
+        let at = |px: f32| self.rest.eye[0] + (2.0 * px / self.viewport[0] - 1.0) * half;
+        let (lo, hi) = (at(left) + p.size[0] / 2.0, at(right) - p.size[0] / 2.0);
+        let x = if lo < hi { home.x.clamp(lo, hi) } else { (lo + hi) / 2.0 };
+        let up = (1.0 - 2.0 * top / self.viewport[1] - self.rest.shift) * lens;
+        let (sin, cos) = self.rest.pitch.to_radians().sin_cos();
+        let ceiling = self.rest.eye[1] + away * (up * cos - sin) / (cos + up * sin);
+        let highest = (ceiling - (0.5 - p.pivot[1]) * p.size[1]).max(0.0);
+        Vector3::new(x, home.y.min(highest), home.z)
+    }
+
+    /// Brings back the chapter's thrown panes that stand out of reach, as after a resize or in a
+    /// restored arrangement; true if any had to move.
+    pub fn gather(&mut self) -> bool {
+        let mut moved = false;
+        for i in 0..self.panes.len() {
+            let p = &self.panes[i];
+            if p.chapter != self.group || !p.thrown || p.held.is_some() || p.glide.is_some() {
+                continue;
+            }
+            let home = self.within_reach(i, p.home);
+            if (home - p.home).magnitude() > 1e-3 {
+                let p = &mut self.panes[i];
+                p.home = home;
+                p.pos.set_goal(home);
+                moved = true;
+            }
+        }
+        moved
     }
 
     pub fn minimize(&mut self, i: usize) {
@@ -652,6 +736,11 @@ impl Scene {
         }
         self.log(Event::Present(i));
         if self.presented != Some(i) {
+            if let Some(before) = self.presented {
+                let mut back = Tween::new(self.present.value(), self.ms(self.look.present_ms), EASE_IN_OUT);
+                back.set(0.0);
+                self.leaving = Some((before, back));
+            }
             self.presented = Some(i);
             self.present = Tween::new(0.0, self.ms(self.look.present_ms), EASE_IN_OUT);
         }
@@ -752,16 +841,21 @@ impl Scene {
         pose.pitch = 0.0;
         pose.yaw = 0.0;
         pose.shift = 0.0;
-        pose.eye = [centre.x, centre.y, centre.z + d];
+        // It centres where a presented pane does, beside the page's card.
+        let aside = (2.0 * self.present_at[0] - 1.0) * half * self.aspect() * d;
+        pose.eye = [centre.x - aside, centre.y, centre.z + d];
         self.aim(pose);
+        let z = self.panes[i].home.z;
         for (k, q) in self.panes.iter_mut().enumerate() {
             q.lift.goal = if k == i { FRAMED_LIFT } else { 0.0 };
+            q.clear.goal = if k != i && q.home.z > z + 0.01 { 0.0 } else { 1.0 };
         }
     }
 
     pub fn unframe(&mut self) {
         self.log(Event::Unframe);
         for q in &mut self.panes {
+            q.clear.goal = 1.0;
             if q.held.is_none() {
                 q.lift.goal = 0.0;
             }
@@ -779,9 +873,17 @@ impl Scene {
             if self.cut { s.snap() } else { moving |= s.tick(k, c, dt) }
         }
         if self.cut { self.reveal.snap() } else { moving |= self.reveal.tick(k, c, dt) }
-        if self.world_mix.value() > 0.0 && !self.cut {
+        if self.world_mix.value() > 0.0 && !self.cut && !self.calm {
             self.water_time += dt;
             moving = true;
+        }
+        moving |= self.turn_sky(dt);
+        if let Some((_, back)) = &mut self.leaving {
+            back.tick(dt_ms);
+            moving = true;
+            if back.progress() >= 1.0 {
+                self.leaving = None;
+            }
         }
         for t in [&mut self.aether, &mut self.present, &mut self.dim, &mut self.world_mix] {
             moving |= t.progress() < 1.0;
@@ -794,7 +896,15 @@ impl Scene {
         let decay = self.look.glide_damping.clamp(1e-6, 1.0).powf(dt);
         let tk = self.look.tether_stiffness.max(1.0);
         let parents: Vec<Vector3<f32>> = self.panes.iter().map(|p| p.pos.value()).collect();
-        for p in &mut self.panes {
+        for i in 0..self.panes.len() {
+            // Past the edge of reach a glide ends, and the spring swings the pane back.
+            let bound = self.panes[i].glide.and_then(|_| {
+                let at = self.panes[i].pos.value();
+                let to = self.within_reach(i, at);
+                ((to - at).magnitude() > 1e-3).then_some(to)
+            });
+            let stop = self.panes[i].glide.map(|v| self.rest_at(i, bound.unwrap_or(self.panes[i].pos.value() + v * dt)));
+            let p = &mut self.panes[i];
             if p.held.is_some() {
                 moving = true;
             } else if let Some(v) = p.glide {
@@ -802,9 +912,9 @@ impl Scene {
                 to.y = to.y.max(0.0);
                 p.pos.place(to);
                 let v = v * decay;
-                if v.magnitude() < GLIDE_STOP || self.cut {
+                if v.magnitude() < GLIDE_STOP || self.cut || bound.is_some() {
                     p.glide = None;
-                    p.home = Vector3::new(to.x, p.home.y, to.z);
+                    p.home = stop.unwrap_or(to);
                     p.pos.set_goal(p.home);
                     p.lift.goal = 0.0;
                 } else {
@@ -814,7 +924,8 @@ impl Scene {
             }
             if let (Some((parent, offset)), None) = (p.tether, &p.held) {
                 p.pos.set_goal(parents[parent] + offset);
-                if self.cut { p.pos.snap() } else { moving |= p.pos.tick(tk, 2.0 * tk.sqrt(), dt) }
+                // Out of sight it keeps up at once, so it appears in its place.
+                if self.cut || p.hidden { p.pos.snap() } else { moving |= p.pos.tick(tk, 2.0 * tk.sqrt(), dt) }
             } else if p.held.is_none() && p.glide.is_none() {
                 if self.cut {
                     p.pos.snap();
@@ -826,7 +937,7 @@ impl Scene {
                     moving |= p.pos.tick(k, c, dt);
                 }
             }
-            for s in [&mut p.lift, &mut p.fade, &mut p.turn] {
+            for s in [&mut p.lift, &mut p.fade, &mut p.turn, &mut p.clear] {
                 if self.cut { s.snap() } else { moving |= s.tick(k, c, dt) }
             }
         }
@@ -838,7 +949,7 @@ impl Scene {
         let a = self.aether();
         let mut pos = p.pos.value();
         let (mut pitch, mut yaw) = (p.pitch, p.yaw + p.turn.value);
-        let mut opacity = p.status.opacity() * p.fade.value.clamp(0.0, 1.0);
+        let mut opacity = p.status.opacity() * p.fade.value.clamp(0.0, 1.0) * p.clear.value.clamp(0.0, 1.0);
         if let Some(r) = p.reveal {
             let e = ease_in_out(self.reveal());
             pos += Vector3::from(r.offset) * e;
@@ -859,8 +970,12 @@ impl Scene {
             pos.y += a * AETHER_LIFT * (0.6 + p.jitter);
         }
         pitch *= 1.0 - a;
-        if self.presented == Some(i) {
-            let e = self.present.value().clamp(0.0, 1.0);
+        let forward = match &self.leaving {
+            Some((k, back)) if *k == i => Some(back.value()),
+            _ => (self.presented == Some(i)).then(|| self.present.value()),
+        };
+        if let Some(e) = forward {
+            let e = e.clamp(0.0, 1.0);
             let front = self.front_of_camera(p);
             pos += (front.pos - pos) * e;
             pitch += (front.pitch - pitch) * e;
@@ -871,10 +986,8 @@ impl Scene {
         let d = (pos - Vector3::from(pose.eye)).magnitude();
         // The landing page's fog: full strength to 1.5 units, half strength 2.6 units further.
         opacity *= (1.0 - (d - 1.5) / 5.2).clamp(0.5, 1.0);
-        if !self.overview {
-            // Past the chapter's last row, gone: the next row of the track stays out of the shot.
-            opacity *= ((FAR - d) / 1.5).clamp(0.0, 1.0);
-        }
+        // Past the chapter's last row, gone: the next row of the track stays out of the shot.
+        opacity *= ((FAR - d) / 1.5).clamp(0.0, 1.0);
         Placed { pos, pitch, yaw, opacity }
     }
 
@@ -905,7 +1018,7 @@ impl Scene {
     /// Whether the pane draws a shadow this frame.
     pub fn casts(&self, i: usize) -> bool {
         let p = &self.panes[i];
-        p.casts && !p.hidden && self.presented != Some(i) && (p.reveal.is_none_or(|r| r.fade[1] <= r.fade[0] || self.reveal() > r.fade[1] * 0.9))
+        p.casts && !p.hidden && p.clear.value > 0.5 && self.presented != Some(i) && (p.reveal.is_none_or(|r| r.fade[1] <= r.fade[0] || self.reveal() > r.fade[1] * 0.9))
     }
 
     /// Per pane, [`STRIDE`] floats: the element's CSS `matrix3d` (column-major, element px to
@@ -970,6 +1083,8 @@ impl Scene {
         let p = &mut self.panes[i];
         p.minimized = false;
         p.glide = None;
+        // A command puts it where it says, even out of reach.
+        p.thrown = false;
         p.pos.set_goal(p.home);
     }
 
@@ -1004,6 +1119,27 @@ impl Scene {
         self.world_mix.set(if on { 1.0 } else { 0.0 });
     }
 
+    /// Turns the sky towards its hour the short way round the day; true while it turns.
+    fn turn_sky(&mut self, dt: f32) -> bool {
+        let goal = self.hour.unwrap_or(self.clock_hour).rem_euclid(24.0);
+        let now = self.sky_hour.unwrap_or(goal);
+        let left = (goal - now + 12.0).rem_euclid(24.0) - 12.0;
+        let there = self.cut || self.sky_hour.is_none() || left.abs() < 0.004;
+        self.sky_hour = Some(if there { goal } else { (now + left * (1.0 - (-dt * 7.0).exp())).rem_euclid(24.0) });
+        !there
+    }
+
+    /// The sun's and moon's path as this viewport can show it: from beside the page's card to the
+    /// right edge, and at noon just under the top.
+    fn sky(&self) -> sky::Sky {
+        let pose = self.rest;
+        let half = (pose.fovy.to_radians() / 2.0).tan();
+        let across = |at: f32| ((2.0 * at - 1.0) * half * self.aspect()).atan();
+        let top = ((1.0 - pose.shift) * half).atan().max(0.05);
+        let left = if self.present_at[0] > 0.5 { 0.48 } else { 0.1 };
+        sky::sky_at(self.sky_hour.unwrap_or(self.clock_hour)).on_arc(across(left), across(0.95), top * 0.72)
+    }
+
     /// How far Tidewater has faded in over the grid, 0..1.
     pub fn world_mix(&self) -> f32 {
         self.world_mix.value()
@@ -1012,7 +1148,7 @@ impl Scene {
     /// Tidewater as drawn this frame, if it shows at all.
     pub fn tidewater_frame(&self) -> Option<TidewaterFrame> {
         let opacity = self.world_mix.value();
-        (opacity > 0.0).then(|| TidewaterFrame { sky: sky::sky_at(self.clock_hour), time: self.water_time, opacity, unit: WORLD_UNIT, water: WATER_LEVEL })
+        (opacity > 0.0).then(|| TidewaterFrame { sky: self.sky(), time: self.water_time, opacity, unit: WORLD_UNIT, water: WATER_LEVEL })
     }
 
     /// Per pane in `panes`: the CSS matrix of its reflection in Tidewater's water, and

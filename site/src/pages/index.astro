@@ -10,6 +10,12 @@ import Lead from '../components/landing/Lead.astro';
 const world = buildWorld();
 const flat = chapters[0];
 const last = chapters.length - 1;
+/** How many of a chapter's features the overview names. */
+const ABOUT = 6;
+const MONITORS = [
+  { k: 0, left: 0, name: 'Left monitor', mode: '2560 × 1440, 144 Hz' },
+  { k: 1, left: 392, name: 'Right monitor', mode: '1920 × 1080, 60 Hz' },
+];
 const data = JSON.stringify({ panes: wasmSpecs(world), chapters: world.chapters });
 const posterAlt = (slug: string) => {
   const own = features.filter((f) => f.chapter === slug);
@@ -19,8 +25,8 @@ const posterAlt = (slug: string) => {
 ---
 
 <Base title="Spatil: windows live in space" description={`${flat.line} ${flat.body}`} surface="landing">
-  <script is:inline>
-    // Before first paint: the live scene, unless motion is reduced or the browser can draw neither WebGPU nor WebGL2.
+  <script is:inline data-astro-rerun>
+    // Before first paint, and on every return to this page: the live scene, unless motion is reduced or the browser can draw neither WebGPU nor WebGL2.
     (function () {
       var h = document.documentElement;
       var chose = null;
@@ -32,11 +38,6 @@ const posterAlt = (slug: string) => {
       h.dataset.live = gpu && (h.dataset.motion !== 'reduce' || chose === 'on') ? 'pending' : 'off';
     })();
   </script>
-  <svg class="defs" width="0" height="0" aria-hidden="true">
-    <filter id="night-light" color-interpolation-filters="linearRGB">
-      <feColorMatrix type="matrix" values="1 0 0 0 0 0 1 0 0 0 0 0 1 0 0 0 0 0 1 0"></feColorMatrix>
-    </filter>
-  </svg>
   <div class="landing" data-landing>
     <canvas class="world-canvas" data-canvas aria-hidden="true"></canvas>
     <div class="world" data-world>
@@ -45,20 +46,38 @@ const posterAlt = (slug: string) => {
     </div>
 
     <div class="screens-void" aria-hidden="true"></div>
-    <div class="screens" data-screens aria-hidden="true">
+    <div class="screens" data-screens>
       <div class="desk" data-desk>
-        {[0, 1].map(() => (
-          <div class="monitor" data-monitor>
-            {['Notes', 'Mail', 'Music', 'Crossing the gap'].map((name, k) => (
-              <div class:list={['win', { crossing: k === 3 }]} data-window={k}>
-                <b>{name}</b>
-                {k === 3 ? <p>One window, half on each screen.</p> : [62, 48, 56].map((w) => <i style={`width:${w}%`} />)}
-                <span>Preview</span>
-              </div>
-            ))}
-          </div>
+        {MONITORS.map((m) => (
+          <>
+            <div class="monitor" data-monitor aria-hidden="true" style={`left:${m.left}px`}>
+              <canvas width="1104" height="690" />
+              <div class="win notes" data-window="0"><b>Notes</b><p>Book the ferry</p><p>Call the printer</p><p>Order film</p></div>
+              <div class="win web" data-window="1"><b>Browser</b><i style="width:88%" /><i style="width:70%" /><i style="width:80%" /><i style="width:46%" /></div>
+              <div class="win music" data-window="2"><b>Music</b><em /><i style="width:62%" /><i style="width:40%" /></div>
+              <div class="win tty crossing" data-window="3"><b>Terminal</b><p>$ cargo run --release</p><p>Compiling spatil v0.3.0</p><p>Finished in 41.2s</p><p>$ █</p></div>
+              <span class="off">Unplugged</span>
+            </div>
+            <div class="stand" aria-hidden="true" style={`left:${m.left + 184}px`} />
+            <p class="port" style={`left:${m.left}px`}>
+              <span>{m.name}</span> {m.mode}
+              <button type="button" data-plug={m.k}>Unplug</button>
+            </p>
+          </>
         ))}
-        <p class="caption">Preview: two cameras into one world. Drag the pane across the gap.</p>
+        <svg class="above" viewBox="0 0 760 262" width="760" height="262" role="img" aria-label="The same world from above: one eye looks through both monitors, and the terminal stands across the gap between them">
+          <defs>
+            <linearGradient id="sight" x1="0" y1="1" x2="0" y2="0"><stop offset="0.1" stop-color="#4a90e2" stop-opacity="0.3" /><stop offset="1" stop-color="#4a90e2" stop-opacity="0.04" /></linearGradient>
+          </defs>
+          {MONITORS.map((m) => <polygon data-sees={m.k} fill="url(#sight)" />)}
+          {MONITORS.map((m) => <rect class="glass" data-glass-bar={m.k} x={m.left} y="126" width="368" height="4" rx="2" />)}
+          {MONITORS.map((m) => <text class="glass-name" x={m.k ? 756 : 4} y="148" text-anchor={m.k ? 'end' : 'start'}>{m.name}</text>)}
+          {['Notes', 'Browser', 'Music', 'Terminal'].map((name, k) => (
+            <g class:list={['seen', { crossing: k === 3 }]} data-above={k}><rect y="-4" height="8" rx="4" /><text y="-9" text-anchor="middle">{name}</text></g>
+          ))}
+          <g data-eye><circle r="7" /><circle class="pupil" r="2.6" /><text x="14" y="4">You</text></g>
+        </svg>
+        <p class="caption">The same world, from above. You look through both monitors at once; the terminal stands between them, so each shows half of it.</p>
       </div>
     </div>
     <canvas class="familiar-canvas" data-familiar-canvas aria-hidden="true" hidden></canvas>
@@ -70,8 +89,28 @@ const posterAlt = (slug: string) => {
       <div class="lock-dots" data-lock-dots aria-hidden="true"></div>
       <p>An animation only: there is nothing to type. Click to end it.</p>
     </div>
+    <div class="night" data-night-veil aria-hidden="true"></div>
     <a class="wordmark" href="/">Spatil</a>
-    <p class="counter" aria-hidden="true"><span data-count>00 / {String(last).padStart(2, '0')}</span><span data-count-title>{flat.title}</span></p>
+    <button type="button" class="counter" data-overview-toggle aria-label="All chapters" aria-expanded="false"><span data-count>00 / {String(last).padStart(2, '0')}</span><span data-count-title>{flat.title}</span></button>
+    <div class="abouts" aria-live="polite">
+      {chapters.map((ch) => {
+        const names = features.filter((f) => f.chapter === ch.slug).map((f) => f.name);
+        return (
+          <div class="about" data-about={ch.n} hidden>
+            <p class="about-n">{String(ch.n).padStart(2, '0')}<span>You're here</span></p>
+            <h2>{ch.title}</h2>
+            <p class="about-line">{ch.line}</p>
+            {names.length > 0 && (
+              <ul>
+                {names.slice(0, ABOUT).map((name) => <li>{name}</li>)}
+                {names.length > ABOUT && <li>and {names.length - ABOUT} more</li>}
+              </ul>
+            )}
+          </div>
+        );
+      })}
+    </div>
+    <p class="wall-keys" aria-hidden="true"><kbd>←</kbd><kbd>→</kbd><kbd>↑</kbd><kbd>↓</kbd> look around <kbd>Enter</kbd> goes there</p>
     <p class="fps" data-fps aria-hidden="true" hidden><b data-fps-n>0</b> frames a second</p>
     <div class="idle-veil" data-idle-veil aria-hidden="true"></div>
     <p class="pill" data-idle-pill hidden>Move to stay</p>
@@ -138,8 +177,18 @@ const posterAlt = (slug: string) => {
 </script>
 
 <style>
-  .defs {
-    position: absolute;
+  /* Night light: the whole page, multiplied by the warm colour. */
+  .night {
+    position: fixed;
+    inset: 0;
+    z-index: 2147483000;
+    mix-blend-mode: multiply;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 600ms ease;
+  }
+  .night[data-on] {
+    opacity: 1;
   }
   .world-canvas,
   .world {
@@ -192,6 +241,90 @@ const posterAlt = (slug: string) => {
   }
   .counter span:last-child {
     color: var(--text);
+    text-decoration: underline transparent;
+    text-underline-offset: 4px;
+    transition: text-decoration-color 140ms ease;
+  }
+  .counter:hover span:last-child {
+    text-decoration-color: var(--accent);
+  }
+  .counter::after {
+    content: '';
+    position: absolute;
+    inset: -14px -16px;
+  }
+  .abouts,
+  .wall-keys {
+    position: fixed;
+    z-index: 4;
+    margin: 0;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 160ms ease;
+  }
+  :global(html[data-live='on']) [data-overview] :is(.abouts, .wall-keys) {
+    opacity: 1;
+    transition: opacity 320ms ease 160ms;
+  }
+  .landing:not([data-overview]) .abouts {
+    visibility: hidden;
+  }
+  .abouts {
+    left: 40px;
+    top: var(--about-y, 176px);
+    width: var(--about-w, 340px);
+  }
+  .about-n {
+    display: flex;
+    gap: 12px;
+    margin: 0 0 14px;
+    font-family: var(--mono);
+    font-size: 12px;
+    color: var(--t2);
+  }
+  .about-n span {
+    display: none;
+    color: var(--accent);
+  }
+  .about.here .about-n span {
+    display: inline;
+  }
+  .about h2 {
+    margin: 0 0 14px;
+    font-size: clamp(30px, 2.6vw, 42px);
+    line-height: 1.08;
+    font-weight: 500;
+    letter-spacing: -0.02em;
+    text-wrap: balance;
+  }
+  .about-line {
+    margin: 0;
+    font-size: 16px;
+    line-height: 1.5;
+    color: var(--body);
+    text-wrap: pretty;
+  }
+  .about ul {
+    margin: 22px 0 0;
+    padding: 18px 0 0;
+    border-top: 1px solid var(--hair);
+    list-style: none;
+    font-size: 14px;
+    line-height: 1.85;
+    color: var(--t2);
+  }
+  .wall-keys {
+    left: var(--keys-x);
+    top: var(--keys-y);
+    height: var(--keys-h);
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 13px;
+    color: var(--t2);
+  }
+  .wall-keys kbd:last-of-type {
+    margin-left: 14px;
   }
   /* Tidewater: darkens the world behind the card and gives the counter a pill. */
   .world-shade {
@@ -478,101 +611,262 @@ const posterAlt = (slug: string) => {
   }
   .desk {
     position: absolute;
-    left: calc(50vw - 30 * var(--k));
-    top: calc(26.667vh - 90 * var(--k));
-    width: 680px;
-    height: 470px;
+    left: calc(50vw - 80 * var(--k));
+    top: calc(26.667vh - 110 * var(--k));
+    width: 760px;
+    height: 640px;
     transform-origin: 0 0;
     transform: scale(tan(atan2(var(--k), 1px)));
   }
-  [data-chapter='screens']:not([data-overview]) .desk {
+  [data-chapter='screens']:not([data-overview]) :is(.monitor, .port) {
     pointer-events: auto;
     touch-action: none;
+  }
+  /* A feature brought forward stands over the monitors. */
+  [data-chapter='screens'][data-presenting] .world {
+    z-index: 3;
   }
   .monitor {
     position: absolute;
     top: 0;
-    width: 330px;
-    height: 470px;
+    width: 368px;
+    height: 230px;
     overflow: hidden;
-    border-radius: 6px;
+    border-radius: 3px;
+    background: linear-gradient(#0d1118, #151c28 36%, #0b0e13 37%, #101620);
   }
-  .monitor:nth-child(2) {
-    left: 350px;
-  }
+  /* The bezel stays outside the picture, so the two pictures keep their 24 px apart. */
   .monitor::after {
     content: '';
     position: absolute;
     inset: 0;
-    border-radius: 6px;
-    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.14);
+    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.1);
     pointer-events: none;
+  }
+  .desk::before,
+  .desk::after {
+    content: '';
+    position: absolute;
+    top: -8px;
+    left: -8px;
+    width: 384px;
+    height: 248px;
+    border-radius: 10px;
+    background: #20252d;
+    box-shadow:
+      inset 0 0 0 1px rgba(255, 255, 255, 0.1),
+      0 24px 50px rgba(0, 0, 0, 0.6);
+  }
+  .desk::after {
+    left: 384px;
+    z-index: -1;
+  }
+  .desk::before {
+    z-index: -1;
+  }
+  .monitor canvas {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    mask-image: linear-gradient(transparent 38%, #000 80%);
+  }
+  .stand {
+    position: absolute;
+    top: 240px;
+    width: 0;
+  }
+  .stand::before,
+  .stand::after {
+    content: '';
+    position: absolute;
+    background: #1a1e25;
+  }
+  .stand::before {
+    left: -20px;
+    width: 40px;
+    height: 24px;
+  }
+  .stand::after {
+    top: 24px;
+    left: -58px;
+    width: 116px;
+    height: 5px;
+    border-radius: 3px;
+    background: #20252d;
+  }
+  .port {
+    position: absolute;
+    top: 280px;
+    width: 368px;
+    margin: 0;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 12.5px;
+    color: var(--t2);
+  }
+  .port span {
+    color: var(--text);
+  }
+  .port button {
+    height: 26px;
+    margin-left: auto;
+    padding: 0 12px;
+    border-radius: 8px;
+    background: var(--s3);
+    font-size: 12px;
+    color: var(--text);
+  }
+  .port button:disabled {
+    opacity: 0.4;
+  }
+  .monitor .off {
+    display: none;
+    position: absolute;
+    inset: 0;
+    place-content: center;
+    font-size: 13px;
+    color: var(--t3);
+  }
+  .screens[data-off-0] .monitor[style*='left:0'],
+  .screens[data-off-1] .monitor[style*='left:392'] {
+    background: #050608;
+  }
+  .screens[data-off-0] .monitor[style*='left:0'] > :not(.off),
+  .screens[data-off-1] .monitor[style*='left:392'] > :not(.off) {
+    visibility: hidden;
+  }
+  .screens[data-off-0] .monitor[style*='left:0'] > .off,
+  .screens[data-off-1] .monitor[style*='left:392'] > .off {
+    display: grid;
   }
   .win {
     position: absolute;
     left: 0;
     top: 0;
     box-sizing: border-box;
-    width: 190px;
-    height: 124px;
-    padding: 0 13px;
-    border-radius: 10px;
+    padding: 0 12px;
+    border-radius: 9px;
     transform-origin: 0 0;
-    background: color-mix(in srgb, var(--s2) 86%, transparent);
-    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.05);
+    background: var(--s2);
+    box-shadow:
+      inset 0 0 0 1px rgba(255, 255, 255, 0.08),
+      0 12px 24px rgba(0, 0, 0, 0.45);
     cursor: grab;
     user-select: none;
+    overflow: hidden;
   }
   .desk[data-held] .win {
     cursor: grabbing;
   }
-  .win:nth-child(3) {
-    z-index: -1;
-    opacity: 0.6;
+  .win.music {
+    z-index: 1;
+    width: 210px;
+    height: 132px;
+  }
+  .win.web {
+    z-index: 2;
+    width: 190px;
+    height: 124px;
+  }
+  .win.notes {
+    z-index: 3;
+    width: 160px;
+    height: 104px;
   }
   .win.crossing {
-    width: 200px;
-    height: 130px;
-    background: var(--s2);
-    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.05), 0 0 0 2px var(--accent);
+    z-index: 4;
+    width: 176px;
+    height: 112px;
+    box-shadow: 0 0 0 2px var(--accent);
   }
   .win b {
     display: block;
-    margin: 0 -13px 14px;
-    padding: 0 13px;
-    border-bottom: 1px solid rgba(255, 255, 255, 0.06);
-    font-size: 13px;
+    margin: 0 -12px 8px;
+    padding: 0 12px;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+    font-size: 12px;
     font-weight: 500;
-    line-height: 31px;
+    line-height: 27px;
   }
   .win p {
-    margin: -4px 0 0;
-    font-size: 12.5px;
-    line-height: 1.45;
+    margin: 0;
+    font-size: 11.5px;
+    line-height: 1.65;
     color: #c9cfd8;
+    white-space: nowrap;
+  }
+  .win.tty p {
+    font-family: var(--mono);
+    font-size: 10px;
   }
   .win i {
     display: block;
     height: 6px;
-    margin-bottom: 9px;
+    margin: 10px 0 0;
     border-radius: 3px;
     background: var(--s3);
   }
-  .win span {
+  .win em {
+    display: block;
+    width: 44px;
+    height: 44px;
+    border-radius: 8px;
+    background: linear-gradient(#c2703d, #7a3f22);
+  }
+  .above {
     position: absolute;
-    left: 13px;
-    bottom: 9px;
+    left: 0;
+    top: 322px;
+    overflow: hidden;
+    mask-image: linear-gradient(transparent, #000 22%);
+    font-family: inherit;
+  }
+  .above polygon,
+  .glass {
+    transition: opacity 320ms ease;
+  }
+  .glass {
+    fill: var(--accent);
+  }
+  .above text {
     font-size: 11.5px;
-    color: var(--t2);
+    fill: var(--t2);
+  }
+  .seen rect {
+    fill: #59616d;
+  }
+  .seen.crossing rect {
+    fill: var(--text);
+  }
+  .seen.crossing text {
+    fill: var(--text);
+  }
+  [data-eye] circle {
+    fill: var(--text);
+  }
+  [data-eye] .pupil {
+    fill: var(--deep);
+  }
+  .screens[data-off-0] [data-sees='0'],
+  .screens[data-off-1] [data-sees='1'] {
+    opacity: 0;
+  }
+  .screens[data-off-0] [data-glass-bar='0'],
+  .screens[data-off-1] [data-glass-bar='1'] {
+    opacity: 0.2;
   }
   .desk .caption {
     position: absolute;
     left: 0;
-    top: 486px;
-    width: 680px;
+    top: 590px;
+    width: 760px;
     margin: 0;
-    font-size: 12.5px;
+    font-size: 13px;
+    line-height: 1.5;
     color: var(--t2);
+    text-wrap: pretty;
   }
   [data-share-view] .world {
     box-shadow: inset 0 0 0 3px var(--accent);
@@ -919,6 +1213,19 @@ const posterAlt = (slug: string) => {
     cursor: none !important;
   }
 
+  @media (max-width: 1000px) {
+    .abouts,
+    .wall-keys {
+      display: none;
+    }
+  }
+  @media (hover: none), (max-width: 860px) {
+    .wall-keys,
+    [data-overview] .counter span:first-child {
+      display: none;
+    }
+  }
+
   @media (max-width: 860px) {
     .wordmark {
       left: 20px;
@@ -930,7 +1237,7 @@ const posterAlt = (slug: string) => {
       top: 24px;
     }
     .screens {
-      --k: calc((100vw - 24px) / 680);
+      --k: calc((100vw - 24px) / 760);
     }
     .desk {
       left: 12px;

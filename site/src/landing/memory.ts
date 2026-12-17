@@ -361,7 +361,7 @@ function drawBundle(l: Landing, a: Float32Array): HTMLCanvasElement {
   g.lineWidth = 1.5 * k;
   g.font = `${12 * k}px ui-monospace, monospace`;
   l.els.forEach((el, i) => {
-    if (el.style.visibility === 'hidden' || el.hidden || el.dataset.kind === 'label') return;
+    if (el.style.visibility === 'hidden' || el.hidden || el.dataset.kind === 'chapter') return;
     const m = a.subarray(i * STRIDE, i * STRIDE + 16);
     const [w, h] = [el.offsetWidth, el.offsetHeight];
     const corner = (u: number, v: number) => {

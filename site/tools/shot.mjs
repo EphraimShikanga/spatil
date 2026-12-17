@@ -38,7 +38,7 @@ const chapter = async (n) => {
   await sleep(1800);
 };
 // Events carry their own timestamps, `gap` ms apart: headless Chrome delivers them too unevenly for a flick to read as one.
-const drag = async (from, to, steps, gap) => {
+const drag = async (from, to, steps, gap, hold = 0) => {
   const t0 = Date.now() / 1000;
   const at = (k) => ({ timestamp: t0 + (k * gap) / 1000 });
   await mouse('mouseMoved', from[0], from[1], { buttons: 0, ...at(0) });
@@ -46,7 +46,8 @@ const drag = async (from, to, steps, gap) => {
   for (let k = 1; k <= steps; k++) {
     await mouse('mouseMoved', from[0] + ((to[0] - from[0]) * k) / steps, from[1] + ((to[1] - from[1]) * k) / steps, at(k + 1));
   }
-  await mouse('mouseReleased', to[0], to[1], at(steps + 2));
+  await sleep(hold);
+  await mouse('mouseReleased', to[0], to[1], at(steps + 2 + hold / gap));
 };
 const click = async (x, y) => {
   await mouse('mouseMoved', x, y, { buttons: 0 });
@@ -77,7 +78,7 @@ const slugs = await js("[...document.querySelectorAll('section.stop')].map((s) =
 const missed = [];
 for (let n = 1; n < slugs.length; n++) {
   await js(`scrollTo({ top: ${n + 1} * innerHeight, behavior: 'instant' })`);
-  await sleep(400);
+  await until(`location.hash === '#${slugs[n]}'`, 3000);
   const [hash, count] = await js("[location.hash, document.querySelector('[data-count]').textContent]");
   if (hash !== `#${slugs[n]}` || !count.startsWith(String(n).padStart(2, '0'))) missed.push({ n, hash, count });
 }
@@ -130,6 +131,47 @@ if (throwable.length >= 2) {
   check('leaving the chapter brings a minimized pane home', home && Math.abs(home.w - q.w) < q.w * 0.15, { home });
 } else check('a throw moves a pane and it settles', false, 'no visible panes in chapter 1');
 
+// ── a pane stays at the height it was dropped at ──
+await chapter(7);
+const low = (await visiblePanes("(e) => e.dataset.key === 'loop-b'"))[0];
+await drag([low.x, low.y], [low.x, low.y - 220], 10, 30, 400);
+const high = await settled(low.i);
+check('a pane dropped higher up stays there', high && Math.abs(low.y - 220 - high.y) < 25, { low, high });
+
+// ── a thrown pane always comes back within reach ──
+const lost = [];
+for (const [dx, dy] of [[-700, 0], [1200, -40], [-900, -200]]) {
+  await chapter(7);
+  const loop = (await visiblePanes("(e) => e.dataset.key === 'loop-b'"))[0];
+  await drag([loop.x, loop.y], [Math.max(5, Math.min(1435, loop.x + dx)), loop.y + dy], 8, 16);
+  const at = await settled(loop.i);
+  await sleep(900);
+  const card = await js("document.querySelector('.card-frame.active .card').getBoundingClientRect().right");
+  const b = await js(`(() => { const b = document.querySelectorAll('[data-world] > .pane')[${loop.i}].getBoundingClientRect(); return [b.left, b.right]; })()`);
+  if (!at || b[0] < card || b[1] > 1440) lost.push({ dx, b, card });
+}
+check('a pane thrown behind the card or off the screen comes back', lost.length === 0, lost);
+
+// ── every feature can be read ──
+const blank = [];
+let read = 0;
+for (let n = 1; n < slugs.length; n++) {
+  await chapter(n);
+  const names = await js("[...document.querySelectorAll('.card-frame.active [data-show]')].map((b) => b.dataset.show)");
+  for (const name of [names[0], names.at(-1)]) {
+    await js(`document.querySelector('.card-frame.active [data-show="${name}"]').click()`);
+    await until("document.querySelector('.pane.presented')?.getBoundingClientRect().width > 420", 6000);
+    const seen = await js("(() => { const p = document.querySelector('.pane.presented'); if (!p) return null; const b = p.getBoundingClientRect(); const on = [...p.querySelectorAll('.pv-body p, [data-minimap], [data-bend]')].some((e) => e.getClientRects().length); return { slug: p.dataset.slug, w: b.width, on }; })()");
+    if (!seen || seen.slug !== name || !seen.on || seen.w < 420) blank.push({ n, name, seen });
+    else read++;
+    await key('Escape');
+    await until("!document.querySelector('.pane.presented')", 6000);
+    await sleep(150);
+  }
+}
+check("picking a feature's name brings it forward, large and with its text", read > 20 && blank.length === 0, blank);
+check('a pane that only shows when picked goes out of sight after', (await js("[...document.querySelectorAll('[data-key=\"shelf\"]')].every((e) => e.hidden)")) === true);
+
 // ── present ──
 await chapter(2);
 const works = await visiblePanes(hittable("(e) => e.dataset.kind === 'feature' && e.dataset.chapter === '2' && e.classList.contains('s-works')"));
@@ -155,6 +197,9 @@ await shot('find-framed');
 await key('ArrowRight');
 await sleep(1500);
 const framedTwo = await biggest();
+// The second one stands in the back row, behind where the first one was.
+const seenThrough = await js("(() => { const p = [...document.querySelectorAll('[data-world] > [data-chapter=\"3\"][data-kind=\"feature\"]')].filter((e) => e.style.visibility === 'visible'); const b = p.map((e) => ({ e, r: e.getBoundingClientRect() })).filter(({ r }) => r.left > 560 && r.right < 1440).sort((a, b) => b.r.width - a.r.width)[0]; if (!b) return null; const at = (fx, fy) => document.elementFromPoint(b.r.left + b.r.width * fx, b.r.top + b.r.height * fy)?.closest('.pane') === b.e; return { slug: b.e.dataset.slug, clear: [at(0.1, 0.1), at(0.5, 0.5), at(0.9, 0.9)] }; })()");
+check('nothing stands in front of a framed pane', seenThrough?.clear.every(Boolean), seenThrough);
 await key('Escape');
 await sleep(1200);
 check('the arrows frame panes', framedOne > before * 1.3 && framedTwo > before * 1.3, { before, framedOne, framedTwo });
@@ -183,10 +228,11 @@ await js(`${pass('shadows')}.click()`);
 await js(`${pass('night')}.click()`);
 await sleep(600);
 await shot('glass');
-const night = (await js('document.documentElement.style.filter')).includes('night-light');
+const warm = () => js("document.querySelector('[data-night-veil]').hasAttribute('data-on') && getComputedStyle(document.querySelector('[data-night-veil]')).backgroundColor !== 'rgb(255, 255, 255)'");
+const night = await warm();
 await js(`${pass('windows')}.click(); ${pass('shadows')}.click(); ${pass('night')}.click()`);
 await sleep(400);
-check('the glass toggles', shown > 0 && hiddenAll && night && (await featuresShown()) === shown && !(await js('document.documentElement.style.filter')), { shown, hiddenAll, night });
+check('the glass toggles', shown > 0 && hiddenAll && night && (await featuresShown()) === shown && !(await warm()), { shown, hiddenAll, night });
 
 // ── the console ──
 const script = slugs.indexOf('script');
@@ -216,14 +262,53 @@ await key('Escape');
 const overview = await until("document.querySelector('[data-landing]').hasAttribute('data-overview')");
 await sleep(2500);
 await shot('overview');
-const labels = await visiblePanes("(e) => e.dataset.kind === 'label'");
+const labels = await visiblePanes("(e) => e.dataset.kind === 'chapter'");
 check('Esc opens the overview with every chapter named', overview && labels.length === slugs.length, labels.length);
-const named = await visiblePanes(hittable("(e) => e.dataset.kind === 'label' && !e.querySelector('a[href=\"#flat\"]')"));
-const target = named.find((l) => l.y > 120 && l.y < 860) ?? named[0];
+const inView = labels.every((l) => l.x - l.w / 2 > 400 && l.x + l.w / 2 < 1440 && l.y - l.h / 2 > 80 && l.y + l.h / 2 < 900 && l.w > 150);
+const apart = labels.every((a, i) => labels.every((b, j) => i === j || Math.abs(a.x - b.x) > (a.w + b.w) / 2 + 6 || Math.abs(a.y - b.y) > (a.h + b.h) / 2 + 20));
+check('every chapter is a window of a readable size, whole and clear of the others', inView && apart, { inView, apart, labels });
+const pictures = await until("[...document.querySelectorAll('.chapter img')].every((i) => i.complete && i.naturalWidth === 512)", 4000);
+check('each shows a picture of its scene', pictures);
+const orbBox = await js("(() => { const b = document.querySelector('.orb').getBoundingClientRect(); return [b.left, b.top]; })()");
+check("the orb stands under the page's name", near(orbBox, [40, 76], 2), orbBox);
+const about = () => js("(() => { const a = document.querySelector('[data-about]:not([hidden])'); return [a.querySelector('h2').textContent, a.classList.contains('here')]; })()");
+const said = [await about()];
+await key('ArrowDown');
+said.push(await about());
+await mouse('mouseMoved', labels[16].x, labels[16].y, { buttons: 0 });
+await sleep(200);
+said.push(await about());
+check('the words follow the arrows and the pointer', JSON.stringify(said) === JSON.stringify([['Space', true], ['Ask', false], ['Get it', false]]), said);
+await js("document.querySelector('[data-overview-toggle]').click()");
+await sleep(1500);
+const shut = !(await js("document.querySelector('[data-landing]').hasAttribute('data-overview')")) && (await visiblePanes("(e) => e.dataset.kind === 'chapter'")).length === 0;
+await js("document.querySelector('[data-overview-toggle]').click()");
+await sleep(2500);
+check('the chapter number closes it and opens it', shut && (await js("document.querySelector('[data-landing]').hasAttribute('data-overview')")));
+const orbHome = await js("document.documentElement.dataset.orb ?? 'bottom'");
+check('the orb is held there only while it is open', orbHome === 'top_left');
+const named = await visiblePanes(hittable("(e) => e.dataset.kind === 'chapter' && !e.querySelector('a[href=\"#flat\"]')"));
+const target = named[7];
 const targetSlug = await js(`document.querySelectorAll('[data-world] > .pane')[${target.i}].querySelector('a').getAttribute('href')`);
 await click(target.x, target.y);
 await sleep(1200);
-check('a name on the overview takes you to its chapter', !(await js("document.querySelector('[data-landing]').hasAttribute('data-overview')")) && (await js('location.hash')) === targetSlug, { targetSlug });
+check('a window on the overview takes you to its chapter', (await js("document.documentElement.dataset.orb ?? 'bottom'")) !== 'top_left' && !(await js("document.querySelector('[data-landing]').hasAttribute('data-overview')")) && (await js('location.hash')) === targetSlug, { targetSlug });
+
+// ── away to the docs and back ──
+for (const how of ['link', 'history']) {
+  await js("document.querySelector('a[href=\"/docs/\"], a.wordmark') && Object.assign(document.createElement('a'), { href: '/docs/' })");
+  await js("(() => { const a = document.createElement('a'); a.href = '/docs/'; document.body.append(a); a.click(); })()");
+  await until("location.pathname.startsWith('/docs')", 8000);
+  await sleep(900);
+  if (how === 'link') await js("(() => { const a = document.createElement('a'); a.href = '/'; document.body.append(a); a.click(); })()");
+  else await js('history.back()');
+  await until("location.pathname === '/'", 8000);
+  const live = await until("document.documentElement.dataset.live === 'on'", 20000);
+  await chapter(4);
+  const card = await js("document.querySelector('.card-frame.active')?.dataset.chapterCard");
+  const panes = (await visiblePanes("(e) => e.dataset.kind === 'feature' && e.dataset.chapter === '4'")).length;
+  check(`the scene is live again after the docs, by ${how}`, live && card === '4' && panes > 1, { live, card, panes });
+}
 
 check('no console errors', errors.length === 0);
 const liveErrors = errors.splice(0);

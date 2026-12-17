@@ -21,3 +21,17 @@ fn the_palette_hits_its_keys_and_wraps_around_midnight() {
     let (a, b) = (sky_at(17.99), sky_at(18.01));
     assert!((brightness(a.horizon) - brightness(b.horizon)).abs() < 0.01, "no jump between keys");
 }
+
+#[test]
+fn the_sun_and_then_the_moon_cross_the_view_and_set_under_the_horizon() {
+    let at = |hour| sky_at(hour).on_arc(-0.1, 0.4, 0.12);
+    let azimuth = |s: &Sky| s.sun[0].atan2(-s.sun[2]);
+    for (rise, top, moon) in [(6.0, 12.0, false), (18.5, 23.9, true)] {
+        let (first, high) = (at(rise), at(top));
+        assert_eq!((first.moon, high.moon), (moon, moon));
+        assert!(first.sun[1] < 0.02, "it starts at the water");
+        assert!((high.sun[1].asin() - 0.12).abs() < 0.005, "it tops out in view");
+        assert!(azimuth(&first) < azimuth(&high));
+    }
+    assert!((azimuth(&at(18.0)) - 0.4).abs() < 0.01, "it sets at the right");
+}

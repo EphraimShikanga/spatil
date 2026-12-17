@@ -94,7 +94,7 @@ n = 10
 slug = "screens"
 title = "Every screen"
 line = "Each monitor is a camera into the same world."
-body = "A second monitor won't be a second desktop. It's a second camera into the same world, so a window can cross from one to the other."
+body = "A second monitor won't be a second desktop. Both look into one world from where you sit, like two panes of glass, so a window can stand across the gap."
 
 [[chapter]]
 n = 11

@@ -1,8 +1,9 @@
 // The control centre, live in chapters 5 and 6: the site's orb becomes Familiar's own, drawn on
 // a canvas over the page, and goes back to being the site's when the chapters are left.
+import { standOrb } from '../orb-corner';
 import type { Landing } from './live';
 import { toast } from './memory';
-import { setScene } from './touch';
+import { NIGHT_K, setScene } from './touch';
 
 export interface FamiliarView {
   resize(w: number, h: number, cssW: number, cssH: number, zoom: number): void;
@@ -239,9 +240,7 @@ export class FamiliarHost {
     this.raf = 0;
     clearTimeout(this.rest);
     delete html.dataset.familiarLive;
-    const stored = localStorage.getItem('spatil.orb');
-    if (stored) html.dataset.orb = stored;
-    else delete html.dataset.orb;
+    standOrb();
     if (this.idle) html.removeAttribute('data-idle-cursor');
     if (!fly || reduced() || from.length < 4) return;
     const to = this.orb.getBoundingClientRect();
@@ -327,13 +326,8 @@ export class FamiliarHost {
       // After this click, so the menu's own handlers see it open.
       setTimeout(() => this.orb.click());
     } else if (e.kind === 'toggle_scene') setScene(html.dataset.scene === 'aether' ? 'strata' : 'aether');
-    else if (e.kind === 'night_light') {
-      const slider = this.l.root.querySelector<HTMLInputElement>('[data-night]');
-      if (slider) {
-        slider.value = e.on ? '3400' : '6500';
-        slider.dispatchEvent(new Event('input', { bubbles: true }));
-      }
-    } else if (e.kind === 'keep_awake') {
+    else if (e.kind === 'night_light') this.l.nightLight(e.on ? NIGHT_K : 6500);
+    else if (e.kind === 'keep_awake') {
       this.keepsAwake = e.on;
       this.awake(e.on);
     } else if (e.kind === 'say') toast(this.l, e.text);
@@ -359,7 +353,7 @@ export class FamiliarHost {
     const named = (chapter: number) =>
       els
         .map((el, i) => ({ el, i, p: data.panes[i] }))
-        .filter(({ el, p }) => el.dataset.kind === 'feature' && p.chapter === chapter)
+        .filter(({ el, p }) => el.dataset.kind === 'feature' && el.dataset.key !== 'shelf' && p.chapter === chapter)
         .sort((a, b) => b.p.pos[2] - a.p.pos[2]);
     const window = ({ i, p }: { i: number; p: { title: string; pos: number[] } }, at: [number, number], focused = false) => ({ pane: i, app: p.title, title: c.title, at, turn: 0, focused });
     const own = named(n);
@@ -421,6 +415,8 @@ export class FamiliarHost {
       this.view?.release(e.clientX, e.clientY);
       this.kick();
       take(e);
+      // A finger sends no move on its way to the next tap, so let go of the page here.
+      if (e.pointerType !== 'mouse') pointAt(false);
     };
     addEventListener('pointerup', up, opts);
     addEventListener('pointercancel', up, opts);
@@ -448,6 +444,7 @@ export class FamiliarHost {
       if (!this.shown || e.ctrlKey || e.metaKey || e.altKey || above(e) || typing(document.activeElement)) return;
       const menu = document.querySelector<HTMLElement>('nav#site-menu');
       if ((menu && !menu.hidden) || document.querySelector('dialog[open]')) return;
+      if (e.key === 'Escape' && document.querySelector('.pane.presented')) return;
       // A focused button keeps its own keys; Escape is Familiar's first.
       if (e.key !== 'Escape' && document.activeElement instanceof HTMLButtonElement) return;
       if (!this.view!.key(e.key, e.shiftKey)) return;
@@ -456,6 +453,10 @@ export class FamiliarHost {
     }, opts);
   }
 }
+
+/** Where the calendar stands while its alert shows: forward, beside the card. */
+const SENDER: [number, number, number] = [0.14, 0.225, 0.5];
+const ARRIVE_MS = 420;
 
 export function wireFamiliar(l: Landing): void {
   const signal = l.ac.signal;
@@ -476,9 +477,7 @@ export function wireFamiliar(l: Landing): void {
     });
   }
   on(pane('capture-panel')?.querySelector('[data-try]'), () => host.with((v) => v.open_panel('capture')));
-  l.root.querySelector<HTMLInputElement>('[data-night]')?.addEventListener('input', (e) => {
-    host.nightLight(Number((e.target as HTMLInputElement).value) < 6500);
-  }, { signal });
+  l.onNight.push((v) => host.nightLight(v));
 
   // ── a notification beside its window instead of in the corner ──
   const bubble = l.els.findIndex((el) => el.dataset.key === 'notice');
@@ -488,13 +487,30 @@ export function wireFamiliar(l: Landing): void {
   const s = l.spatil!;
   s.tether(bubble, from);
   const chip = l.root.querySelector('[data-preview-for="notifications-in-place"]');
+  let arriving = 0;
+  // The calendar steps forward to send it, so what the alert belongs to is plain.
   const show = (v: boolean) => {
-    l.els[bubble].hidden = !v;
-    s.set_hidden(bubble, !v);
+    l.els[from].toggleAttribute('data-sending', v);
+    l.root.toggleAttribute('data-alert', v);
+    if (v) {
+      if (s.presented() >= 0) s.dismiss();
+      host.with((view) => view.close());
+      s.stand(from, ...SENDER);
+      toast(l, 'The alert stays with the window that sent it. Drag the calendar, and it follows.');
+    } else s.send_home(from, false);
+    clearTimeout(arriving);
+    const reveal = () => {
+      l.els[bubble].hidden = !v;
+      s.set_hidden(bubble, !v);
+      l.schedule();
+    };
+    if (v) arriving = window.setTimeout(reveal, reduced() ? 0 : ARRIVE_MS);
+    else reveal();
     for (const b of [ask, chip]) b?.setAttribute('aria-pressed', String(v));
     l.schedule();
   };
-  on(ask, () => show(l.els[bubble].hidden !== false));
-  on(l.els[bubble].querySelector('[data-notice-close]'), () => show(false));
-  l.onChapter.push(() => !l.els[bubble].hidden && show(false));
+  on(ask, () => show(!l.els[from].hasAttribute('data-sending')));
+  for (const b of l.els[bubble].querySelectorAll('button')) on(b, () => show(false));
+  l.onChapter.push(() => l.els[from].hasAttribute('data-sending') && show(false));
+  signal.addEventListener('abort', () => clearTimeout(arriving));
 }

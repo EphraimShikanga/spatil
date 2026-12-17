@@ -378,9 +378,9 @@ pub fn control() -> ControlData {
         wifi_on: true,
         wifi_blocked: false,
         wifi_connecting: false,
-        current: Some(WifiNetwork { saved: true, ..net("AUDREY", 55, true, 5180) }),
+        current: Some(WifiNetwork { saved: true, ..net("Harbour", 55, true, 5180) }),
         networks: vec![
-            net("Kamau_Home", 82, true, 2437),
+            net("Rooftop", 82, true, 2437),
             net("HomeNet-5G", 61, true, 5240),
             net("Office-Guest", 41, false, 2412),
             net("Mifi-2A7C", 18, true, 2462),
