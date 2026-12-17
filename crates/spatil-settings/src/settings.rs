@@ -86,7 +86,7 @@ pub struct Values {
 }
 
 impl Values {
-    /// The design's own values (SettingsScene/Familiar/Agent.dc.html).
+    /// The design's own values.
     pub fn design() -> Self {
         Self {
             aether: false,

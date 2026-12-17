@@ -36,7 +36,7 @@ const FAR: f32 = 7.0;
 /// The Tidewater design's units per page unit: its swell and fog, against these panes.
 const WORLD_UNIT: f32 = 12.0;
 const WORLD_FADE_MS: f32 = 900.0;
-/// Tidewater's water stands this far above the floor, where the W1 frame puts it under its windows.
+/// Tidewater's water stands this far above the floor, so it lies under its windows.
 const WATER_LEVEL: f32 = 0.06;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Deserialize)]
@@ -869,7 +869,7 @@ impl Scene {
         }
         let pose = self.pose();
         let d = (pos - Vector3::from(pose.eye)).magnitude();
-        // The W1 frames' fog: full strength to 1.5 units, half strength 2.6 units further.
+        // The landing page's fog: full strength to 1.5 units, half strength 2.6 units further.
         opacity *= (1.0 - (d - 1.5) / 5.2).clamp(0.5, 1.0);
         if !self.overview {
             // Past the chapter's last row, gone: the next row of the track stays out of the shot.

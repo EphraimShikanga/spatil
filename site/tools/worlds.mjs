@@ -1,4 +1,4 @@
-// Drives W5.3 in headless Chrome on WebGL2, and the touches redrawn to their W1 frames: chapter
+// Drives the worlds and touches in headless Chrome on WebGL2: chapter
 // 7's spatial audio, chapter 8's Tidewater, chapter 14's console with `spatil msg`, the presented
 // pane in Focus, Shape's card that follows the scene, and Get's links.
 // node tools/worlds.mjs BASE_URL [screenshot_dir]

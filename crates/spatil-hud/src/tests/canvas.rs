@@ -22,7 +22,7 @@ fn a_plan_step_flows_like_chrome() {
         Run::text("Research", 500, w),
     ];
     let f = layout_flow(&runs, "Noto Sans", 12.5, 288.0);
-    // AgentPlan.spec.json #18-21, relative to the step's text column at x=62.
+    // A plan step's runs, relative to the step's text column at x=62.
     let near = |a: f32, b: f32| (a - b).abs() < 1.0;
     assert!(near(f[0].width, 40.25), "Group: {}", f[0].width);
     assert!(near(f[1].x, 40.25) && near(f[1].width, 39.31), "kitty tag: {:?}", f[1]);
@@ -40,7 +40,7 @@ fn paragraphs_wrap_at_the_spec_width() {
     }
     let text = "Restart to finish installing 14 updates. Your windows will be where you left them.";
     let f = layout_flow(&[Run::text(text, 400, [1.0; 4])], "Noto Sans", 12.0, 282.0);
-    assert_eq!(f.len(), 2, "Alerts.spec.json #19 is two lines");
+    assert_eq!(f.len(), 2, "the design wraps it to two lines");
     assert!(f[1].text.starts_with("windows"), "{:?}", f[1].text);
     assert!((f[0].width.max(f[1].width) - 241.48).abs() < 1.0);
     // A space never starts a line.

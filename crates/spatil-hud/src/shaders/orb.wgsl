@@ -199,7 +199,7 @@ fn tri_sd(p: vec2<f32>, a: vec2<f32>, b: vec2<f32>, c: vec2<f32>) -> f32 {
     return -sqrt(d.x) * sign(d.y);
 }
 
-// Crown.dc.html's 14px glyphs, drawn in their own 24-unit viewBox; returns pixels.
+// The crown's 14px glyphs, drawn in their own 24-unit viewBox; returns pixels.
 fn glyph_sd(pixel: vec2<f32>, centre: vec2<f32>, which: i32) -> f32 {
     let scale = 14.0 / 24.0 * orb.screen.z;
     let q = (pixel - centre) / scale + vec2<f32>(12.0);
@@ -217,7 +217,7 @@ fn glyph_sd(pixel: vec2<f32>, centre: vec2<f32>, which: i32) -> f32 {
     return d * scale;
 }
 
-// Album art filling `rect` like `object-fit: cover`, or the mockups' art colour without it.
+// Album art filling `rect` like `object-fit: cover`, or the placeholder colour without it.
 fn art_at(pixel: vec2<f32>, rect: vec4<f32>) -> vec3<f32> {
     if (orb.crown_style.y < 0.5) {
         return orb.deep.rgb;
@@ -397,7 +397,7 @@ fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
 
     let face = fill(d - 1.0, aa);
     if (face > 0.0) {
-        // OrbStates.dc.html: #12161C at rest, #1A1F27 hovered, #0C0E12 ambient, all flat.
+        // #12161C at rest, #1A1F27 hovered, #0C0E12 ambient, all flat.
         let lift = orb.hover * (1.0 - ambient) * (1.0 - orb.open);
         let face_rgb = mix(mix(body, orb.face_hover.rgb, lift), orb.face_ambient.rgb, ambient);
         var f = vec4<f32>(face_rgb, face * orb.body_color.a);
@@ -457,7 +457,7 @@ fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
         let px_aa = aa * 28.0;
 
         if (orb.dial > 0.001 && reach > 0.001) {
-            // Orb.dc.html: the hands again, offset (0.5, 1) and filled black at 45%.
+            // The hands again, offset (0.5, 1) and filled black at 45%.
             let sp = pd - vec2<f32>(0.5, -1.0);
             let shadow = min(
                 polygon_hand(sp, hour, 0.0, 14.0 * reach, 1.4, 0.95),

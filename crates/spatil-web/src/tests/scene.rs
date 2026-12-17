@@ -5,7 +5,7 @@ use spatil_hud::world::memory;
 const W: f32 = 1440.0;
 const H: f32 = 900.0;
 
-/// The W1 frames' chapter camera: CSS perspective 1500 px on a 900 px frame, horizon at 240 px.
+/// The landing page's chapter camera: CSS perspective 1500 px on a 900 px frame, horizon at 240 px.
 fn chapter_pose() -> Pose {
     Pose { eye: [0.0, 0.484, 1.5], pitch: 0.0, yaw: 0.0, shift: 1.0 - 2.0 * 240.0 / 900.0, fovy: 2.0 * (450.0f32 / 1500.0).atan().to_degrees() }
 }

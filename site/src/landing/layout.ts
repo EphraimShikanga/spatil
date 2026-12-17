@@ -1,5 +1,5 @@
 // The landing's world, built from features.toml: where every pane stands, chapter by chapter.
-// Lengths are world units (1000 design px); the W1 frames' scene rules, converted.
+// Lengths are world units (1000 design px); positions come from a 1440 × 900 frame.
 import { chapters, features, STATUS_ORDER, type Chapter, type Feature, type Status } from '../data/features';
 
 export type PaneKind = 'feature' | 'app' | 'shot' | 'lead' | 'dialog' | 'console' | 'terminal' | 'links' | 'pass' | 'label' | 'far';
@@ -60,7 +60,7 @@ const P = 1500;
 const VX = 720;
 const FLOOR_Y = 724;
 
-/** The W1 frames' `scene.wx`: the world x (design px) that a screen x reaches at depth `z`. */
+/** The world x (design px) that a screen x reaches at depth `z`. */
 const wx = (sx: number, z: number) => VX + ((sx - VX) * (P - z)) / P;
 const u = (px: number) => Math.round(px) / 1000;
 
@@ -124,7 +124,7 @@ function layoutFeatures(feats: Feature[], o: LayoutOptions = {}): Map<string, Sl
   return placed;
 }
 
-/** Per chapter, the W1 layout's options; chapters not named here use the defaults. */
+/** Per chapter, the layout's options; chapters not named here use the defaults. */
 const OPTIONS: Record<string, LayoutOptions> = {
   space: { focus: 'throw' },
   focus: { rx0: 690, rx1: 1400, focus: 'window-states' },
@@ -190,7 +190,7 @@ export const LOOPS = [
 ];
 
 /**
- * Tidewater's windows, where the W1 frame shows them: `rect` is the pane on the 1440 × 900
+ * Tidewater's windows, where the design shows them: `rect` is the pane on the 1440 × 900
  * frame (left, top, right, bottom), `z` its depth and `yaw` its turn, so the pane lands there.
  */
 export const TIDEWATER = [
@@ -212,13 +212,13 @@ export const PASSES: { key: string; name: string; toggle?: boolean }[] = [
   { key: 'cursor', name: 'Cursor', toggle: true },
 ];
 
-/** A W1 `scene.place` box (x the centre, `bottom` the screen y of its foot, design px) as a pane. */
+/** A design box (x the centre, `bottom` the screen y of its foot, design px) as a pane. */
 function place(x: number, z: number, w: number, h: number, bottom = FLOOR_Y): Pick<WorldPane, 'pos' | 'w' | 'h'> {
   return { pos: [u(x - VX), u(FLOOR_Y - bottom), u(z)], w: u(w), h: u(h) };
 }
 
 const VY = 240;
-/** A pane of size `w` × `h` at depth `z` whose foot's centre lands at (`sx`, `sy`) on the W1 frame. */
+/** A pane of size `w` × `h` at depth `z` whose foot's centre lands at (`sx`, `sy`) on the 1440 × 900 frame. */
 function onScreen(sx: number, sy: number, z: number, w: number, h: number): Pick<WorldPane, 'pos' | 'w' | 'h'> {
   const s = P / (P - z);
   return place(VX + (sx - VX) / s, z, w, h, VY + (sy - VY) / s);
@@ -257,7 +257,7 @@ function chapterPanes(ch: Chapter, [ox, oz]: [number, number]): WorldPane[] {
   if (ch.slug === 'focus') {
     const host = out.find((p) => p.feature?.slug === 'window-states');
     if (host) {
-      // Presented, it shows the W1 frame's 600 × 296 pane; at rest it stands in the row at half that.
+      // Presented, it is a 600 × 296 pane; at rest it stands in the row at half that.
       host.w = 0.3;
       host.h = 0.148;
       out.push({
@@ -282,7 +282,7 @@ function chapterPanes(ch: Chapter, [ox, oz]: [number, number]): WorldPane[] {
     for (const loop of LOOPS) out.push(panel('app', loop.title, place(loop.x, loop.z, loop.w, loop.h), { key: loop.key, status: 'designed', front: true }));
   }
   if (ch.slug === 'worlds') {
-    // The W1 frame's Tidewater: the world's own windows float over the water, the ideas far out
+    // Tidewater: the world's own windows float over the water, the ideas far out
     // at the horizon (that frame's scene has its floor at 470 and its horizon at 262).
     out.length = 0;
     for (const t of TIDEWATER) {

@@ -1,4 +1,4 @@
-// Drives what the page really does in W5.2 in headless Chrome on WebGL2: world undo, the
+// Drives the page's memory features in headless Chrome on WebGL2: world undo, the
 // timeline, places and session restore, the frame counter, idle, replay, bug bundles and the
 // scene inspector.
 // node tools/memory.mjs BASE_URL [screenshot_dir]

@@ -27,7 +27,7 @@ fn sliders_jump_drag_and_scroll_in_five_percent_steps() {
     assert_eq!(slider_scroll(0.98, 1.0), 1.0);
     assert_eq!(slider_scroll(0.02, -1.0), 0.0);
     let knob = slider_knob(track, 0.74);
-    assert!((knob[0] - 214.98).abs() < 0.05 && knob[1] == 364.0, "Main.spec.json #83: {knob:?}");
+    assert!((knob[0] - 214.98).abs() < 0.05 && knob[1] == 364.0, "the volume knob: {knob:?}");
 }
 
 #[test]
@@ -77,11 +77,11 @@ fn months_have_as_many_weeks_as_they_need() {
 
 #[test]
 fn segments_split_the_track_like_the_specs() {
-    // Power.spec.json #19-23: three 112x52 segments in a 348x58 track, padding and gap 3.
+    // Power modes: three 112x52 segments in a 348x58 track, padding and gap 3.
     let r = segment_rects([16.0, 179.0, 348.0, 58.0], 3, 3.0, 3.0, 52.0, None);
     assert_eq!(r[0], [19.0, 182.0, 112.0, 52.0]);
     assert_eq!(r[2][0], 249.0);
-    // Capture.spec.json #10-11: two columns.
+    // Capture kinds: two columns.
     let r = segment_rects([16.0, 64.0, 348.0, 38.0], 2, 3.0, 3.0, 32.0, None);
     assert_eq!(r[1], [191.5, 67.0, 169.5, 32.0]);
     // SettingsFamiliar #54-56: as wide as their labels.
@@ -94,11 +94,11 @@ fn steps_and_dividers() {
     assert_eq!(step_of(0, 1), Step::Done);
     assert_eq!(step_of(1, 1), Step::Current);
     assert_eq!(step_of(2, 1), Step::Pending);
-    // Bluetooth.spec.json #22: one divider between two 54px rows, 56 in and 12 from the right.
+    // Connected devices: one divider between two 54px rows, 56 in and 12 from the right.
     let d = dividers([16.0, 91.0, 348.0, 109.0], 0.0, &[54.0, 54.0], 56.0, 12.0);
     assert_eq!(d, vec![[72.0, 145.0, 280.0, 1.0]]);
     let rows = radio_rows([16.0, 64.0, 348.0, 128.0], 4.0, 40.0, 3);
-    assert_eq!(rows[2], [16.0, 148.0, 348.0, 40.0], "Sound.spec.json #17");
+    assert_eq!(rows[2], [16.0, 148.0, 348.0, 40.0], "the last output row");
 }
 
 #[test]

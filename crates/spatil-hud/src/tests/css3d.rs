@@ -6,7 +6,7 @@ fn close(a: [f32; 4], b: [f32; 4]) -> bool {
 
 #[test]
 fn capture_window_art_projects_where_chrome_measured_it() {
-    // Capture.spec.json #15: a 52x34 span centred in a 70x46 box at (66, 129.5) with
+    // A 52x34 span centred in a 70x46 box at (66, 129.5) with
     // `perspective: 160px`, turned `rotateY(-22deg)`.
     let parent = [66.0, 129.5];
     let p = M4::translate(parent[0], parent[1], 0.0).mul(&perspective(160.0, [35.0, 23.0]));
@@ -17,7 +17,7 @@ fn capture_window_art_projects_where_chrome_measured_it() {
 
 #[test]
 fn a_workbench_thumbnail_tilts_like_the_design() {
-    // Windows.spec.json #16: the grid's `perspective: 520px` reaches only its children, and
+    // The grid's `perspective: 520px` reaches only its children, and
     // the thumbnail is a grandchild without `preserve-3d`, so its `rotateY(14deg)` is flat.
     let m = element([16.0, 92.0], M4::rotate_y(14.0), [109.33 / 2.0, 68.33 / 2.0]);
     let got = bounds(&m.corners(109.33, 68.33));

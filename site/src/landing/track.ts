@@ -3,7 +3,7 @@ import type { ChapterPlace } from './layout';
 
 export type Pose = [number, number, number, number, number, number, number];
 
-/** The W1 frames' camera: CSS perspective 1500 px over a 900 px frame, horizon 240 px down. */
+/** The chapters' camera: CSS perspective 1500 px over a 900 px frame, horizon 240 px down. */
 const DESK_TAN = 450 / 1500;
 const DESK_SHIFT = 1 - (2 * 240) / 900;
 const DESK_EYE_Y = 0.484;

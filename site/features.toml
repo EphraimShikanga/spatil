@@ -5,8 +5,8 @@
 # status: works | designed | planned | idea
 #   works     in Spatil today
 #   designed  the UI is built or designed; it waits for its backend
-#   planned   a roadmap step (dev/roadmap.md), or a README pillar not yet in a phase
-#   idea      in dev/Ideas.md
+#   planned   a roadmap step, or a README pillar not yet in a phase
+#   idea      not planned yet
 # phase:  the roadmap step ("C2", "E1-E4"), "" when there is none
 # source: where it is recorded ("A3", "Ideas #7", "S1", "core", "pillar")
 # demo:   real | capture | preview | none (how the site shows it)

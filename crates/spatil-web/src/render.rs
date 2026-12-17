@@ -16,7 +16,7 @@ use crate::scene::Scene;
 const SHADOW_RADIUS: f32 = 2.4;
 /// A floor that never ends along the track.
 const GRID_EXTENT: f32 = 1.0e4;
-/// The W1 frames draw Aether's particles as 1–3 px dots, a tenth of the compositor's at this scale.
+/// The site draws Aether's particles as 1–3 px dots, a tenth of the compositor's at this scale.
 const PARTICLE_SCALE: f32 = 0.1;
 
 struct Caster {

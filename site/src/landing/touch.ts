@@ -5,7 +5,7 @@ import type { Landing } from './live';
 const html = document.documentElement;
 const CLICK_SLOP = 5;
 
-/** Where a presented pane centres on a wide screen: the W1 frame's 600 × 296 pane at (700, 220). */
+/** Where a presented pane centres on a wide screen: a 600 × 296 pane at (700, 220). */
 const PRESENT_AT: [number, number] = [1000 / 1440, 368 / 900];
 
 /** JSON as the console's frames write it: a space after each colon and comma. */

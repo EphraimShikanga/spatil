@@ -9,7 +9,7 @@ fn line_boxes_sit_where_chrome_measured_them() {
     if !fonts_available() {
         return;
     }
-    // (size, weight, line-height, text top minus line top) from the stage-3 specs.
+    // (size, weight, line-height, text top minus line top) as the browser lays them out.
     for (size, weight, lh, want) in [
         (12.0, 400, 16.8, -1.0),
         (13.0, 400, 19.5, 0.0),
