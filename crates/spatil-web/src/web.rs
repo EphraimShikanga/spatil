@@ -1,13 +1,20 @@
-//! The page's side: the canvas and the GPU, one frame per call, and the console.
+//! The page's side: the canvas and the GPU, the landing's controls, and the console.
 
+use cgmath::Vector3;
+use serde::Deserialize;
 use spatil_config::SpatilConfig;
-use spatil_hud::frame::HudFrame;
 use wasm_bindgen::prelude::*;
 use web_sys::HtmlCanvasElement;
 
 use crate::console::{self, Reply};
 use crate::render::Renderer;
-use crate::scene::Scene;
+use crate::scene::{PaneSpec, Pose, Scene};
+
+#[derive(Deserialize)]
+struct Layout {
+    pose: Pose,
+    panes: Vec<PaneSpec>,
+}
 
 #[wasm_bindgen]
 pub struct Spatil {
@@ -16,8 +23,8 @@ pub struct Spatil {
     view_format: wgpu::TextureFormat,
     renderer: Renderer,
     scene: Scene,
-    dpr: f32,
     last_ms: Option<f64>,
+    dirty: bool,
     backend: String,
     adapter: String,
 }
@@ -26,14 +33,19 @@ fn err(e: impl std::fmt::Display) -> JsValue {
     JsValue::from_str(&e.to_string())
 }
 
+fn pose(a: &[f32]) -> Option<Pose> {
+    let &[x, y, z, pitch, yaw, shift, fovy] = a else { return None };
+    Some(Pose { eye: [x, y, z], pitch, yaw, shift, fovy })
+}
+
 #[wasm_bindgen]
 impl Spatil {
     /// `backend` is "webgpu", "webgl", or anything else for WebGPU where the browser has it.
-    /// `fonts` are TTF files; the first family becomes `sans-serif`. `hud` is a HUD frame's
-    /// JSON, or empty for none.
-    pub async fn start(canvas: HtmlCanvasElement, backend: String, fonts: Vec<js_sys::Uint8Array>, hud: String, dpr: f32) -> Result<Spatil, JsValue> {
+    /// `layout` is the world as JSON: `{"pose": …, "panes": […]}`. The canvas is in device px,
+    /// `css` the viewport in CSS px.
+    pub async fn start(canvas: HtmlCanvasElement, backend: String, layout: String, css_w: f32, css_h: f32) -> Result<Spatil, JsValue> {
         console_error_panic_hook::set_once();
-        spatil_hud::text::load_fonts(fonts.iter().map(|f| f.to_vec()).collect(), "Noto Sans");
+        let layout: Layout = serde_json::from_str(&layout).map_err(err)?;
 
         let backends = match backend.as_str() {
             "webgl" => wgpu::Backends::GL,
@@ -84,27 +96,23 @@ impl Spatil {
         };
         surface.configure(&device, &config);
 
-        let config_file = SpatilConfig::default();
-        let scene = Scene::new(&config_file);
-        let mut renderer = Renderer::new(device, queue, view_format, (width, height), &scene);
-        if !hud.is_empty() {
-            let frame: HudFrame = serde_json::from_str(&hud).map_err(err)?;
-            renderer.set_hud(&frame, &config_file.shell);
-        }
+        let mut scene = Scene::new(&SpatilConfig::default(), &layout.panes, layout.pose);
+        scene.viewport = [css_w.max(1.0), css_h.max(1.0)];
+        let renderer = Renderer::new(device, queue, view_format, (width, height), &scene);
         Ok(Spatil {
             surface,
             config,
             view_format,
             renderer,
             scene,
-            dpr,
             last_ms: None,
+            dirty: true,
             backend: format!("{:?}", info.backend),
             adapter: if info.name.is_empty() { info.driver } else { info.name },
         })
     }
 
-    /// Advances the springs to `now_ms` and draws; false once nothing moves.
+    /// Advances to `now_ms` and draws the canvas; false once nothing moves and nothing changed.
     pub fn frame(&mut self, now_ms: f64) -> bool {
         let dt = self.last_ms.map_or(1000.0 / 60.0, |last| (now_ms - last) as f32);
         let moving = self.scene.tick(dt);
@@ -117,24 +125,189 @@ impl Spatil {
             }
         };
         let view = texture.texture.create_view(&wgpu::TextureViewDescriptor { format: Some(self.view_format), ..Default::default() });
-        self.renderer.render(&self.scene, &view, self.dpr);
+        self.renderer.render(&self.scene, &view);
         self.renderer.queue.present(texture);
-        moving
+        let changed = moving || self.dirty;
+        self.dirty = false;
+        changed
     }
 
-    pub fn resize(&mut self, width: u32, height: u32, dpr: f32) {
+    /// Every pane's CSS matrix, opacity, depth and visibility, `scene::STRIDE` floats each.
+    pub fn panes(&self) -> Vec<f32> {
+        self.scene.export()
+    }
+
+    pub fn resize(&mut self, width: u32, height: u32, css_w: f32, css_h: f32) {
         if width == 0 || height == 0 {
             return;
         }
-        self.dpr = dpr;
+        self.scene.viewport = [css_w.max(1.0), css_h.max(1.0)];
         self.config.width = width;
         self.config.height = height;
         self.surface.configure(&self.renderer.device, &self.config);
         self.renderer.resize(width, height);
+        self.dirty = true;
+    }
+
+    /// `[x, y, z, pitch, yaw, shift, fovy]`: the camera travels there on the spring.
+    pub fn camera_goal(&mut self, pose_: &[f32]) {
+        if let Some(p) = pose(pose_) {
+            self.scene.camera_goal(p);
+            self.dirty = true;
+        }
+    }
+
+    pub fn camera_cut(&mut self, pose_: &[f32]) {
+        if let Some(p) = pose(pose_) {
+            self.scene.camera_cut(p);
+            self.dirty = true;
+        }
+    }
+
+    pub fn camera(&self) -> Vec<f32> {
+        let p = self.scene.pose();
+        vec![p.eye[0], p.eye[1], p.eye[2], p.pitch, p.yaw, p.shift, p.fovy]
+    }
+
+    /// The chapter in view: the console numbers its windows, and speaks relative to `x, y, z`.
+    pub fn set_origin(&mut self, chapter: u32, x: f32, y: f32, z: f32) {
+        self.scene.group = chapter;
+        self.scene.origin = Vector3::new(x, y, z);
+    }
+
+    pub fn set_reveal(&mut self, goal: f32) {
+        self.scene.set_reveal(goal);
+        self.dirty = true;
+    }
+
+    pub fn reveal(&self) -> f32 {
+        self.scene.reveal()
+    }
+
+    pub fn set_cut(&mut self, cut: bool) {
+        self.scene.cut = cut;
+        self.dirty = true;
+    }
+
+    pub fn place_on_screen(&mut self, i: usize, x: f32, y: f32, w: f32, h: f32, z: f32) {
+        self.scene.place_on_screen(i, [x, y, w, h], z);
+        self.dirty = true;
+    }
+
+    pub fn set_element_size(&mut self, i: usize, w: f32, h: f32) {
+        self.scene.set_element_size(i, w, h);
+        self.dirty = true;
+    }
+
+    pub fn set_hidden(&mut self, i: usize, hidden: bool) {
+        if let Some(p) = self.scene.panes.get_mut(i) {
+            p.hidden = hidden;
+            self.dirty = true;
+        }
+    }
+
+    pub fn grab(&mut self, i: usize, x: f32, y: f32, now_ms: f64) {
+        self.scene.grab(i, x, y, now_ms);
+        self.dirty = true;
+    }
+
+    pub fn drag(&mut self, x: f32, y: f32, now_ms: f64) {
+        self.scene.drag(x, y, now_ms);
+        self.dirty = true;
+    }
+
+    /// True if the release was a flick down, which minimized the pane.
+    pub fn release(&mut self, now_ms: f64) -> bool {
+        self.dirty = true;
+        self.scene.release(now_ms)
+    }
+
+    pub fn minimized(&self, i: usize) -> bool {
+        self.scene.panes.get(i).is_some_and(|p| p.minimized)
+    }
+
+    pub fn restore(&mut self, i: usize) {
+        self.scene.restore(i);
+        self.dirty = true;
+    }
+
+    pub fn present(&mut self, i: usize) {
+        self.scene.present(i);
+        self.dirty = true;
+    }
+
+    pub fn dismiss(&mut self) {
+        self.scene.dismiss();
+        self.dirty = true;
+    }
+
+    /// The presented pane, or -1.
+    pub fn presented(&self) -> i32 {
+        self.scene.presented().map_or(-1, |i| i as i32)
+    }
+
+    pub fn dim(&self) -> f32 {
+        self.scene.dim()
+    }
+
+    pub fn tether(&mut self, child: usize, parent: usize) {
+        self.scene.tether(child, parent);
+    }
+
+    pub fn frame_pane(&mut self, i: usize) {
+        self.scene.frame(i);
+        self.dirty = true;
+    }
+
+    pub fn unframe(&mut self) {
+        self.scene.unframe();
+        self.dirty = true;
+    }
+
+    pub fn set_overview(&mut self, on: bool) {
+        self.scene.overview = on;
+        self.dirty = true;
+    }
+
+    pub fn set_aether(&mut self, on: bool) {
+        self.scene.set_aether(on);
+        self.dirty = true;
+    }
+
+    pub fn is_aether(&self) -> bool {
+        self.scene.is_aether()
+    }
+
+    pub fn aether(&self) -> f32 {
+        self.scene.aether()
+    }
+
+    /// Turns one of the canvas's passes on or off: "shadows", "grid" or "particles".
+    pub fn set_pass(&mut self, name: &str, on: bool) {
+        match name {
+            "shadows" => self.scene.shadows = on,
+            "grid" => self.scene.grid = on,
+            "particles" => self.scene.particles = on,
+            _ => return,
+        }
+        self.dirty = true;
+    }
+
+    /// A `spatil.toml`, parsed by Spatil's own config types; empty if it applied, else the error.
+    pub fn apply_config(&mut self, toml: &str) -> String {
+        match spatil_config::parse(toml) {
+            Ok(config) => {
+                self.scene.apply_config(&config);
+                self.dirty = true;
+                String::new()
+            }
+            Err(e) => e,
+        }
     }
 
     /// One console line; the reply as JSON: `{"ok":true}`, the event, or `{"error":"…"}`.
     pub fn console(&mut self, line: &str) -> String {
+        self.dirty = true;
         match console::run(&mut self.scene, line) {
             Reply::Done => r#"{"ok":true}"#.to_string(),
             Reply::Event(json) => json,
@@ -149,4 +322,10 @@ impl Spatil {
     pub fn adapter(&self) -> String {
         self.adapter.clone()
     }
+}
+
+/// Night light's linear-light multiplier for `kelvin`, as the compositor applies it.
+#[wasm_bindgen]
+pub fn night_light(kelvin: f32) -> Vec<f32> {
+    spatil_hud::night_light::multiplier(kelvin).to_vec()
 }

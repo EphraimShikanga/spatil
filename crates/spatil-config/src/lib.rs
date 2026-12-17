@@ -383,6 +383,11 @@ impl Default for Aether {
     }
 }
 
+/// A config file's text, without following its `include`s.
+pub fn parse(src: &str) -> Result<SpatilConfig, String> {
+    toml::from_str(src).map_err(|e| e.to_string())
+}
+
 /// The choices a client offers for `shell.idle_ms`.
 pub const IDLE_CHOICES: [&str; 5] = ["3 seconds", "5 seconds", "10 seconds", "30 seconds", "Never"];
 /// The choices a client offers for `shell.familiar_accent`.

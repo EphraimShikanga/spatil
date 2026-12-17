@@ -1,6 +1,6 @@
 [package]
 name = "spatil-web"
-description = "Spatil's renderer in the browser: the Strata scene, the orb and card, and the console"
+description = "Spatil's renderer in the browser: the landing's world, its camera and physics, and the console"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
@@ -12,10 +12,11 @@ crate-type = ["cdylib", "rlib"]
 
 [dependencies]
 spatil-config.workspace = true
-spatil-hud = { workspace = true, features = ["frame"] }
+spatil-hud.workspace = true
 spatil-ipc.workspace = true
 bytemuck.workspace = true
 cgmath.workspace = true
+serde.workspace = true
 serde_json.workspace = true
 wgpu.workspace = true
 

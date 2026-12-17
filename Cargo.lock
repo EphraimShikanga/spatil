@@ -3013,6 +3013,7 @@ dependencies = [
  "cgmath",
  "console_error_panic_hook",
  "js-sys",
+ "serde",
  "serde_json",
  "spatil-config",
  "spatil-hud",

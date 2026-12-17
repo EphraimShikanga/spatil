@@ -1,0 +1,217 @@
+use super::*;
+use cgmath::{Matrix, Matrix4, SquareMatrix, Vector4};
+
+const W: f32 = 1440.0;
+const H: f32 = 900.0;
+
+/// The W1 frames' chapter camera: CSS perspective 1500 px on a 900 px frame, horizon at 240 px.
+fn chapter_pose() -> Pose {
+    Pose { eye: [0.0, 0.484, 1.5], pitch: 0.0, yaw: 0.0, shift: 1.0 - 2.0 * 240.0 / 900.0, fovy: 2.0 * (450.0f32 / 1500.0).atan().to_degrees() }
+}
+
+fn spec(x: f32, z: f32, status: Status) -> PaneSpec {
+    PaneSpec { title: format!("pane at {x}"), w: 0.23, h: 0.16, pos: [x, 0.0, z], pitch: 0.0, yaw: 0.0, pivot: [0.0, -0.5], status, shadow: None, reveal: None, hidden: false, chapter: 0 }
+}
+
+fn scene(specs: Vec<PaneSpec>) -> Scene {
+    let mut s = Scene::new(&SpatilConfig::default(), &specs, chapter_pose());
+    s.viewport = [W, H];
+    s
+}
+
+fn settle(s: &mut Scene) -> usize {
+    let mut frames = 0;
+    while s.tick(1000.0 / 60.0) {
+        frames += 1;
+        assert!(frames < 2000, "never settled");
+    }
+    frames
+}
+
+/// Where the exported CSS matrix of pane `i` sends element px `(u, v)`.
+fn css_point(s: &Scene, i: usize, u: f32, v: f32) -> [f32; 2] {
+    let out = s.export();
+    let m: &[f32; 16] = out[i * STRIDE..i * STRIDE + 16].try_into().unwrap();
+    let m: Matrix4<f32> = *<&Matrix4<f32>>::from(m);
+    let p = m * Vector4::new(u, v, 0.0, 1.0);
+    [p.x / p.w, p.y / p.w]
+}
+
+fn near(a: [f32; 2], b: [f32; 2], eps: f32) -> bool {
+    (a[0] - b[0]).abs() < eps && (a[1] - b[1]).abs() < eps
+}
+
+#[test]
+fn the_camera_matches_the_w1_frames() {
+    let s = scene(vec![spec(0.0, 0.0, Status::Works)]);
+    // A pane 230 px wide standing at z 0 in the frames spans 605..835 px, its foot on the floor at 724 px.
+    assert!(near(css_point(&s, 0, 0.0, 160.0), [605.0, 724.0], 0.5), "{:?}", css_point(&s, 0, 0.0, 160.0));
+    assert!(near(css_point(&s, 0, 230.0, 0.0), [835.0, 564.0], 0.5), "{:?}", css_point(&s, 0, 230.0, 0.0));
+}
+
+#[test]
+fn the_css_matrix_agrees_with_the_canvas_and_can_be_inverted() {
+    let mut s = scene(vec![PaneSpec { pitch: 30.0, yaw: -20.0, ..spec(0.3, -0.8, Status::Works) }]);
+    s.camera_cut(Pose { pitch: 12.0, yaw: 8.0, ..chapter_pose() });
+    let clip = s.view_proj() * s.model(0);
+    for (q, e) in [([-0.5f32, 0.5f32], [0.0f32, 0.0f32]), ([0.5, -0.5], [230.0, 160.0]), ([0.5, 0.5], [230.0, 0.0])] {
+        let c = clip * Vector4::new(q[0], q[1], 0.0, 1.0);
+        let px = [(c.x / c.w + 1.0) / 2.0 * W, (1.0 - c.y / c.w) / 2.0 * H];
+        assert!(near(css_point(&s, 0, e[0], e[1]), px, 0.01));
+    }
+    let out = s.export();
+    let m: &[f32; 16] = out[..16].try_into().unwrap();
+    let m: Matrix4<f32> = *<&Matrix4<f32>>::from(m);
+    assert!(m.determinant().abs() > 1e-9);
+    assert_eq!(m.transpose().z, Vector4::new(0.0, 0.0, 1.0, 0.0), "the z row is the identity");
+}
+
+#[test]
+fn a_pane_placed_on_screen_covers_that_rectangle() {
+    let mut s = scene(vec![spec(0.0, 0.0, Status::Works)]);
+    s.camera_cut(Pose { eye: [0.0, 0.432, 1.5], shift: 1.0 - 2.0 * 380.0 / 900.0, ..chapter_pose() });
+    s.place_on_screen(0, [120.0, 300.0, 1200.0, 440.0], 0.0);
+    assert!(near(css_point(&s, 0, 0.0, 0.0), [120.0, 300.0], 0.01));
+    assert!(near(css_point(&s, 0, 1200.0, 440.0), [1320.0, 740.0], 0.01));
+}
+
+#[test]
+fn a_throw_glides_and_settles_back_on_the_floor() {
+    let mut s = scene(vec![spec(0.0, 0.0, Status::Works)]);
+    let (x0, y0) = (css_point(&s, 0, 115.0, 80.0)[0], css_point(&s, 0, 115.0, 80.0)[1]);
+    s.grab(0, x0, y0, 0.0);
+    for k in 1..=6 {
+        s.drag(x0 + 30.0 * k as f32, y0 - 4.0 * k as f32, 16.0 * k as f64);
+        s.tick(16.0);
+    }
+    assert!(!s.release(96.0), "a sideways throw is not a flick");
+    let released = s.goal_of(0).x;
+    settle(&mut s);
+    let p = &s.panes[0];
+    assert!(p.pos.value().x > released + 0.02, "it glided on after the release");
+    assert!(p.pos.value().y.abs() < 1e-3 && p.lift.value.abs() < 1e-3, "it settled on the floor");
+}
+
+#[test]
+fn a_flick_down_minimizes_and_a_click_brings_it_back() {
+    let mut s = scene(vec![spec(0.0, 0.0, Status::Works)]);
+    let [x0, y0] = css_point(&s, 0, 115.0, 20.0);
+    s.grab(0, x0, y0, 0.0);
+    for k in 1..=4 {
+        s.drag(x0, y0 + 40.0 * k as f32, 12.0 * k as f64);
+    }
+    assert!(s.release(50.0));
+    settle(&mut s);
+    assert!(s.panes[0].minimized);
+    assert!((s.panes[0].pos.value().z + 6.0 * SITE_SCALE).abs() < 1e-3);
+    s.grab(0, x0, y0, 400.0);
+    s.release(420.0);
+    s.restore(0);
+    settle(&mut s);
+    assert!(!s.panes[0].minimized && s.panes[0].pos.value().z.abs() < 1e-3, "a click on it brings it back home");
+    assert!(s.panes[0].lift.value.abs() < 1e-3);
+}
+
+#[test]
+fn a_flick_reads_through_uneven_pointer_events_but_not_after_a_pause() {
+    let mut s = scene(vec![spec(0.0, 0.0, Status::Works), spec(0.6, 0.0, Status::Works)]);
+    let [x0, y0] = css_point(&s, 0, 115.0, 20.0);
+    s.grab(0, x0, y0, 0.0);
+    for (dy, t) in [(10.0, 20.0), (20.0, 40.0), (200.0, 130.0)] {
+        s.drag(x0, y0 + dy, t);
+    }
+    assert!(s.release(180.0), "the last two moves still make a flick");
+
+    let [x1, y1] = css_point(&s, 1, 115.0, 20.0);
+    s.grab(1, x1, y1, 0.0);
+    for k in 1..=4 {
+        s.drag(x1, y1 + 40.0 * k as f32, 12.0 * k as f64);
+    }
+    assert!(!s.release(300.0), "held still before letting go");
+    assert!(!s.panes[1].minimized);
+}
+
+#[test]
+fn present_fills_the_screen_dims_the_world_and_dismiss_puts_it_back() {
+    let mut s = scene(vec![spec(0.4, -0.6, Status::Works), spec(-0.2, 0.0, Status::Works)]);
+    s.present(0);
+    let frames = settle(&mut s);
+    assert!(frames <= 20, "about present_ms: {frames} frames");
+    assert!((s.dim() - PRESENT_DIM).abs() < 1e-4);
+    let (top, bottom) = (css_point(&s, 0, 115.0, 0.0), css_point(&s, 0, 115.0, 160.0));
+    let fill = (bottom[1] - top[1]) / H;
+    assert!((fill - s.look.present_fill).abs() < 0.03, "fills {fill}");
+    assert!((top[0] - W / 2.0).abs() < 1.0 && ((top[1] + bottom[1]) / 2.0 - H / 2.0).abs() < 1.0, "centred");
+    s.dismiss();
+    settle(&mut s);
+    assert_eq!(s.presented(), None);
+    assert_eq!(s.dim(), 0.0);
+}
+
+#[test]
+fn aether_crossfades_in_switch_ms_and_lifts_the_panes() {
+    let mut s = scene(vec![spec(0.0, 0.0, Status::Works)]);
+    s.set_aether(true);
+    assert!(s.is_aether());
+    let mut ms = 0.0;
+    while s.aether() < 1.0 {
+        s.tick(10.0);
+        ms += 10.0;
+        assert!(ms <= 510.0);
+    }
+    assert!(ms >= 490.0);
+    assert!(s.model(0).w.y > 0.05, "lifted off the floor");
+}
+
+#[test]
+fn the_reveal_reclines_the_screenshot_to_window_pitch() {
+    let reveal = RevealSpec { offset: [0.15, 0.0, -0.52], recline: true, yaw: 0.0, fade: [0.0, 0.0], land: true };
+    let fading = RevealSpec { fade: [0.4, 1.0], ..Default::default() };
+    let mut s = scene(vec![PaneSpec { reveal: Some(reveal), ..spec(0.0, 0.0, Status::Works) }, PaneSpec { reveal: Some(fading), ..spec(1.0, -2.0, Status::Works) }]);
+    assert_eq!(s.export()[STRIDE + 16], 0.0, "not yet faded in");
+    assert!(!s.casts(1));
+    s.set_reveal(1.0);
+    settle(&mut s);
+    let m = s.model(0);
+    let up = (m.y.truncate() / 0.16).normalize();
+    assert!((up.y - 45f32.to_radians().cos()).abs() < 1e-4 && up.z < 0.0, "leans back 45°: {up:?}");
+    let foot = m * Vector4::new(0.0, -0.5, 0.0, 1.0);
+    assert!((foot.x - 0.15).abs() < 1e-4 && foot.y.abs() < 1e-4 && (foot.z + 0.52).abs() < 1e-4, "it pivots on its bottom edge");
+    assert!(s.export()[STRIDE + 16] > 0.4 && s.casts(1));
+}
+
+#[test]
+fn a_tethered_dialog_follows_its_window() {
+    let mut s = scene(vec![spec(0.0, 0.0, Status::Works), spec(0.05, 0.0, Status::Works)]);
+    s.tether(1, 0);
+    s.move_pane(0, Vector3::new(0.5, 0.0, -0.3));
+    s.tick(16.0);
+    let lag = s.panes[1].pos.value().x;
+    assert!(lag < 0.5, "it trails the window");
+    settle(&mut s);
+    assert!((s.panes[1].pos.value() - Vector3::new(0.55, 0.0, -0.3)).magnitude() < 1e-3);
+}
+
+#[test]
+fn a_config_changes_the_look_in_site_units() {
+    let mut s = scene(vec![spec(0.0, 0.0, Status::Works)]);
+    let config = spatil_config::parse("[scene_graph]\nmode = \"aether\"\nminimize_depth = 2.0\n[scene_graph.strata]\ngrid_spacing = 0.5\n[animation]\nswitch_ms = 0\n").unwrap();
+    s.apply_config(&config);
+    s.tick(16.0);
+    assert!(s.is_aether() && s.aether() == 1.0);
+    assert!((s.look.strata.grid_spacing - 0.5 * SITE_SCALE).abs() < 1e-6);
+    assert!((s.look.minimize_depth - 2.0 * SITE_SCALE).abs() < 1e-6);
+    assert!(spatil_config::parse("[scene_graph\n").is_err());
+}
+
+#[test]
+fn reduced_motion_arrives_at_once() {
+    let mut s = scene(vec![spec(0.0, 0.0, Status::Works)]);
+    s.cut = true;
+    s.camera_goal(Pose { eye: [4.0, 0.484, 1.5], ..chapter_pose() });
+    s.set_aether(true);
+    s.present(0);
+    assert!(s.tick(16.0) == false || s.tick(16.0) == false);
+    assert_eq!(s.pose().eye[0], 4.0);
+    assert_eq!(s.aether(), 1.0);
+}

@@ -1,4 +1,4 @@
-//! Spatil's renderer in the browser: a Strata scene, the orb and card from a HUD frame, and the console.
+//! Spatil's renderer in the browser: the landing's world, its camera and physics, and the console.
 
 pub mod console;
 pub mod render;
