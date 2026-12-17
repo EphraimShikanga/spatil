@@ -1,0 +1,19 @@
+---
+title: Night light
+lead: Night light warms everything on screen, including the lock screen, to a colour temperature you choose.
+order: 5
+---
+import Key from '../../../components/Key.astro';
+
+The colour is a blackbody at <Key k="night_light.temperature" value /> kelvin, applied in linear light to every output: windows, Familiar, the cursor and the lock screen. 6500 is neutral, 4000 is warm and 2700 is like a candle.
+
+```toml
+[night_light]
+enabled = true
+temperature = 3400
+```
+
+- **From the control centre**, the Night light toggle turns it on or off for this session, easing over a second.
+- **From the config**, <Key k="night_light.enabled" value /> decides how Spatil starts, and saving the file switches it to that value.
+
+There is no schedule yet. Night light stays as you set it until you change it.

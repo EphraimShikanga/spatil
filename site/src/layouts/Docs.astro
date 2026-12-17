@@ -1,0 +1,250 @@
+---
+import Base from './Base.astro';
+import SearchBox from '../components/SearchBox.astro';
+import { docsNav, href, type DocsEntry } from '../data/docs';
+import '../styles/prose.css';
+
+interface Props {
+  title: string;
+  lead: string;
+  /** The page being shown, or none on the docs' front page. */
+  entry?: DocsEntry;
+}
+const { title, lead, entry } = Astro.props;
+const nav = await docsNav();
+const flat = nav.flatMap((s) => s.pages);
+const at = entry ? flat.findIndex((p) => p.id === entry.id) : -1;
+const prev = at > 0 ? flat[at - 1] : undefined;
+const next = at >= 0 && at < flat.length - 1 ? flat[at + 1] : entry ? undefined : flat[0];
+const section = entry ? nav.find((s) => entry.id.startsWith(`${s.slug}/`)) : undefined;
+
+// The motion spec's page change: the old page recedes, the new one arrives from a little depth.
+const recede = {
+  old: { name: 'spatil-recede', duration: '220ms', easing: 'ease-in', fillMode: 'both' },
+  new: { name: 'spatil-arrive', duration: '250ms', easing: 'cubic-bezier(0.2, 0.8, 0.2, 1)', fillMode: 'both' },
+};
+const pageChange = { forwards: recede, backwards: recede };
+---
+
+<Base title={entry ? `${title} · Spatil docs` : 'Spatil docs'} description={lead} surface="docs">
+  <header class="top" transition:name="docs-header" transition:animate="none">
+    <a class="wordmark" href="/">Spatil</a>
+    <a class="docs-label" href="/docs/">Docs</a>
+    <span class="spacer"></span>
+    <div class="header-search">
+      <SearchBox variant="header" label="Search the docs" placeholder="Search" />
+    </div>
+  </header>
+  <div class="frame">
+    <nav class="side" aria-label="Docs" transition:name="docs-side" transition:animate="none">
+      <details open>
+        <summary>Pages</summary>
+        <div class="sections">
+          {
+            nav.map((s) => (
+              <div class="section">
+                <span class="section-title">{s.title}</span>
+                {s.pages.map((p) => (
+                  <a href={href(p)} aria-current={entry?.id === p.id ? 'page' : undefined}>
+                    {p.data.title}
+                  </a>
+                ))}
+              </div>
+            ))
+          }
+        </div>
+      </details>
+    </nav>
+    <main class="page" transition:name="docs-page" transition:animate={pageChange}>
+      {section && <div class="crumb">{section.title} / {title}</div>}
+      <article data-pagefind-body>
+        <h1>{title}</h1>
+        <p class="lead">{lead}</p>
+        <div class="prose">
+          <slot />
+        </div>
+      </article>
+      {
+        (prev || next) && (
+          <nav class="pager" aria-label="Next and previous pages">
+            {prev ? (
+              <a href={href(prev)} class="prev">
+                <span>Previous</span>
+                {prev.data.title}
+              </a>
+            ) : (
+              <span />
+            )}
+            {next && (
+              <a href={href(next)} class="next">
+                <span>Next</span>
+                {next.data.title}
+              </a>
+            )}
+          </nav>
+        )
+      }
+    </main>
+  </div>
+</Base>
+
+<style>
+  .top {
+    display: flex;
+    align-items: center;
+    gap: 18px;
+    padding: 24px 40px;
+    font-size: 13.5px;
+  }
+  .wordmark {
+    font-size: 16px;
+    font-weight: 600;
+    letter-spacing: 0.01em;
+  }
+  .docs-label {
+    color: var(--t2);
+  }
+  .spacer {
+    flex: 1;
+  }
+  .header-search {
+    width: 280px;
+  }
+  .frame {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 64px;
+    max-width: 1280px;
+    margin: 0 auto;
+    padding: 32px 40px 160px;
+  }
+  .side {
+    flex: 0 0 220px;
+  }
+  .side summary {
+    display: none;
+  }
+  .sections {
+    position: sticky;
+    top: 24px;
+    display: flex;
+    flex-direction: column;
+    gap: 26px;
+  }
+  .section {
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+  }
+  .section-title {
+    font-size: 11px;
+    font-weight: 500;
+    letter-spacing: 0.6px;
+    text-transform: uppercase;
+    color: var(--t2);
+  }
+  .section a {
+    font-size: 13.5px;
+    color: var(--t2);
+  }
+  .section a:hover {
+    color: var(--text);
+  }
+  .section a[aria-current='page'] {
+    color: var(--text);
+    font-weight: 500;
+  }
+  .page {
+    flex: 999 1 560px;
+    min-width: 0;
+    max-width: 720px;
+    display: flex;
+    flex-direction: column;
+    gap: 22px;
+  }
+  .crumb {
+    font-size: 13px;
+    color: var(--t2);
+  }
+  h1 {
+    margin: 0 0 22px;
+    font-size: 34px;
+    line-height: 1.15;
+    font-weight: 500;
+    letter-spacing: -0.015em;
+    text-wrap: balance;
+  }
+  .lead {
+    margin: 0 0 8px;
+    font-size: 17px;
+    line-height: 1.65;
+    color: var(--body);
+  }
+  .pager {
+    display: flex;
+    justify-content: space-between;
+    gap: 16px;
+    margin-top: 40px;
+    padding-top: 22px;
+    border-top: 1px solid var(--hair);
+  }
+  .pager a {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    font-size: 15px;
+    font-weight: 500;
+  }
+  .pager a span {
+    font-size: 12px;
+    font-weight: 400;
+    color: var(--t2);
+  }
+  .pager .next {
+    text-align: right;
+    margin-left: auto;
+  }
+  .pager a:hover {
+    color: var(--accent);
+  }
+
+  @media (max-width: 860px) {
+    .top {
+      padding: 20px;
+      flex-wrap: wrap;
+    }
+    .header-search {
+      width: 100%;
+      order: 5;
+    }
+    .frame {
+      gap: 24px;
+      padding: 8px 20px 160px;
+    }
+    .side {
+      flex: 1 1 100%;
+    }
+    .side summary {
+      display: list-item;
+      cursor: pointer;
+      font-size: 13.5px;
+      color: var(--t2);
+      padding: 10px 0;
+    }
+    .sections {
+      position: static;
+      padding: 8px 0 16px;
+    }
+    h1 {
+      font-size: 28px;
+    }
+  }
+</style>
+
+<script>
+  // Phones start with the page list folded.
+  document.addEventListener('astro:page-load', () => {
+    const details = document.querySelector<HTMLDetailsElement>('.side details');
+    if (details && matchMedia('(max-width: 860px)').matches) details.open = false;
+  });
+</script>

@@ -1,0 +1,47 @@
+---
+import Docs from '../../layouts/Docs.astro';
+import { docsNav, href } from '../../data/docs';
+
+const nav = await docsNav();
+---
+
+<Docs title="The docs" lead="How to run Spatil, live in it, and make it yours. Start with Try it nested: Spatil opens as a window in the desktop you already have, so nothing changes until you choose.">
+  {
+    nav.map((s) => (
+      <section class="index-section">
+        <h2>{s.title}</h2>
+        <ul>
+          {s.pages.map((p) => (
+            <li>
+              <a href={href(p)}>{p.data.title}</a>{' '}
+              <span>{p.data.lead}</span>
+            </li>
+          ))}
+        </ul>
+      </section>
+    ))
+  }
+</Docs>
+
+<style>
+  ul {
+    list-style: none;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+  li {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    margin: 0 !important;
+  }
+  li a {
+    font-weight: 500;
+  }
+  li span {
+    font-size: 14.5px;
+    color: var(--t2);
+  }
+</style>

@@ -1,0 +1,41 @@
+---
+import { ClientRouter } from 'astro:transitions';
+import Orb from '../components/Orb.astro';
+import '../styles/global.css';
+
+interface Props {
+  title: string;
+  description: string;
+  surface: 'landing' | 'docs';
+}
+const { title, description, surface } = Astro.props;
+---
+
+<!doctype html>
+<html lang="en" data-surface={surface} data-theme="dark">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{title}</title>
+    <meta name="description" content={description} />
+    <meta name="color-scheme" content="dark light" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <script is:inline>
+      // Before first paint, so a light reader or a reduced-motion visitor never sees a flash.
+      (function () {
+        var h = document.documentElement;
+        var s = function (k) {
+          try { return localStorage.getItem('spatil.' + k); } catch (e) { return null; }
+        };
+        var light = s('theme') || (matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark');
+        h.dataset.theme = h.dataset.surface === 'docs' ? light : 'dark';
+        h.dataset.motion = s('motion') || (matchMedia('(prefers-reduced-motion: reduce)').matches ? 'reduce' : 'full');
+      })();
+    </script>
+    <ClientRouter />
+  </head>
+  <body>
+    <slot />
+    <Orb />
+  </body>
+</html>

@@ -1,0 +1,63 @@
+/* Familiar's tokens, and the reading theme the docs can switch to. */
+:root,
+[data-theme='dark'] {
+  color-scheme: dark;
+  --world: #0a0a0c;
+  --card: #171b22;
+  --s2: #1d2128;
+  --s3: #2b3037;
+  --deep: #0f1216;
+  --text: #f2f4f8;
+  --body: #c9cfd8;
+  --t2: #9aa3af;
+  --t3: #5f6672;
+  --icon: #c9cfd8;
+  --accent: #4a90e2;
+  --amber: #f5a524;
+  --hair: rgba(255, 255, 255, 0.08);
+  --hair-soft: rgba(255, 255, 255, 0.06);
+  --code-bg: #0f1216;
+  --mark: rgba(74, 144, 226, 0.28);
+  --scrim: rgba(0, 0, 0, 0.35);
+  --card-shadow: 0 24px 60px rgba(0, 0, 0, 0.6), inset 0 0 0 1px rgba(255, 255, 255, 0.06),
+    inset 0 1px 0 rgba(255, 255, 255, 0.06);
+}
+
+[data-theme='light'] {
+  color-scheme: light;
+  --world: #f4f5f7;
+  --card: #ffffff;
+  --s2: #eceef1;
+  --s3: #dde1e6;
+  --deep: #ffffff;
+  --text: #14171c;
+  --body: #2b3037;
+  --t2: #4b5360;
+  --t3: #8a919c;
+  --icon: #2b3037;
+  --accent: #2f6fbd;
+  --hair: rgba(0, 0, 0, 0.09);
+  --hair-soft: rgba(0, 0, 0, 0.06);
+  --code-bg: #ffffff;
+  --mark: rgba(47, 111, 189, 0.2);
+  --scrim: rgba(20, 23, 28, 0.18);
+  --card-shadow: 0 24px 60px rgba(20, 23, 28, 0.18), inset 0 0 0 1px rgba(0, 0, 0, 0.08);
+}
+
+:root {
+  --sans: 'Instrument Sans Variable', 'Helvetica Neue', Arial, sans-serif;
+  --mono: 'Commit Mono', ui-monospace, 'JetBrains Mono', monospace;
+  --radius-card: 22px;
+  --radius-tile: 14px;
+  --radius-field: 10px;
+
+  /* Spatil's [animation] defaults. */
+  --open-ms: 250ms;
+  --close-ms: 220ms;
+  --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+[data-motion='reduce'] {
+  --open-ms: 120ms;
+  --close-ms: 120ms;
+}

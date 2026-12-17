@@ -1,0 +1,30 @@
+---
+title: Strata and Aether
+lead: Spatil has two worlds for your windows. Strata stands them above a floor. Aether floats them in space. You can switch between them at any time.
+order: 6
+---
+import Key from '../../../components/Key.astro';
+
+<Key k="scene_graph.mode" value /> picks the world Spatil starts in. <kbd>Super</kbd>+<kbd>Tab</kbd>, the scene toggle in the control centre, and the `set_scene` action all switch between them. The switch takes <Key k="animation.switch_ms" value /> ms: the camera, the windows and the environment change together, never in a snap. Each world remembers where you put your windows, so switching back restores that arrangement.
+
+## Strata
+
+Windows recline above a grid floor that fades into fog, lit by one light, and cast real shadows on the floor.
+
+- **How far windows lean:** <Key k="scene_graph.strata.window_pitch" value /> degrees. <kbd>Super</kbd>+<kbd>Page Up</kbd> and <kbd>Page Down</kbd> change it live.
+- **Shadows:** <Key k="scene_graph.strata.enable_shadows" value />, with a <Key k="scene_graph.strata.shadow_map_size" value /> pixel shadow map.
+- **The light:** <Key k="scene_graph.strata.light_position" value />.
+- **The floor:** <Key k="scene_graph.strata.grid_level" />, <Key k="scene_graph.strata.grid_extent" />, <Key k="scene_graph.strata.grid_spacing" /> and <Key k="scene_graph.strata.grid_color" />.
+- **The fog:** <Key k="scene_graph.strata.fog_density" />, fading the floor into <Key k="scene_graph.strata.void_color" />.
+- **The default view:** <Key k="scene_graph.strata.camera_distance" />, <Key k="scene_graph.strata.camera_elevation" /> and <Key k="scene_graph.strata.camera_orbit" />.
+
+## Aether
+
+Windows are weightless glass panes in a dark field of particles. When <Key k="scene_graph.aether.parallax_enabled" value />, the camera leans with your cursor, so near particles drift faster than far ones.
+
+- **The glass:** <Key k="scene_graph.aether.glass_alpha" />, <Key k="scene_graph.aether.glass_tint" /> and <Key k="scene_graph.aether.glass_tint_strength" />.
+- **The field:** <Key k="scene_graph.aether.particle_count" value /> particles, spread over <Key k="scene_graph.aether.field_width" />, <Key k="scene_graph.aether.field_height" /> and <Key k="scene_graph.aether.field_depth" />.
+- **The lean:** <Key k="scene_graph.aether.parallax_strength" value /> world units at most.
+- **Layers:** windows stack <Key k="scene_graph.aether.z_layer_gap" value /> units apart.
+
+Every key on this page changes as soon as you save, except the shadow map size, which needs a restart. The full list is in [the reference](/docs/configure/reference/#scene_graph.strata).

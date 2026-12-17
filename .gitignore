@@ -1,2 +1,4 @@
 /target
 /site/spike/pkg
+/site/node_modules
+/site/build

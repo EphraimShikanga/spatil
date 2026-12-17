@@ -1,0 +1,22 @@
+---
+title: The spatil.toml reference
+lead: Every key Spatil reads, with its default and what it does. This page is generated from the starter config Spatil writes on its first start, so it always matches the code.
+order: 1
+---
+import ConfigReference from '../../../components/ConfigReference.astro';
+import Blocks from '../../../components/Blocks.astro';
+import { configRef } from '../../../data/ref';
+
+Spatil reads `~/.config/spatil/spatil.toml`, or `$XDG_CONFIG_HOME/spatil/spatil.toml` if that is set. Every table and every key is optional: anything you leave out takes the default shown here.
+
+**It reloads when you save.** A typo doesn't break anything: Spatil keeps the last config that parsed and reports the error in its log. A few keys say they need a restart.
+
+**`include` splits it up.** List other files at the top, relative to this one. Included files override this file, later ones override earlier ones, and tables merge key by key.
+
+```toml
+include = ["local.toml"]
+```
+
+Keys marked *unset unless you write it* are commented out in the starter file. Until you set one, the device or the system keeps its own default.
+
+<ConfigReference />

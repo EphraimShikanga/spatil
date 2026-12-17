@@ -1,0 +1,100 @@
+---
+import Blocks from './Blocks.astro';
+import { inline, keysRef } from '../data/ref';
+
+const live = keysRef.bindings.filter((b) => !b.commented);
+const suggested = keysRef.bindings.filter((b) => b.commented);
+const combo = (c: string) => c.split('+');
+---
+
+<h2 id="combos">Writing a combo</h2>
+<Blocks blocks={keysRef.syntax.slice(1)} />
+
+<h2 id="starter">The starter bindings</h2>
+<p>Spatil writes these into <code>~/.config/spatil/spatil.toml</code> the first time it starts. Bindings marked <em>starter file</em> are only in that file. The rest are also the built-in set Spatil uses when a config has no <code>[keybindings]</code> table.</p>
+<table>
+  <thead><tr><th>Keys</th><th>Action</th><th></th></tr></thead>
+  <tbody>
+    {
+      live.map((b) => (
+        <tr>
+          <td class="combo">{combo(b.combo).map((k, i) => <>{i > 0 && <span class="plus">+</span>}<kbd>{k}</kbd></>)}</td>
+          <td><code>{b.action}</code>{b.note && <span class="note"> {b.note}</span>}</td>
+          <td class="where">{b.builtin ? '' : 'starter file'}</td>
+        </tr>
+      ))
+    }
+  </tbody>
+</table>
+{
+  keysRef.builtin_only.length > 0 && (
+    <p>
+      Built in but not in the starter file: {keysRef.builtin_only.map((b) => <code>{b.combo} = {b.action}</code>)}
+    </p>
+  )
+}
+
+<h2 id="suggested">Written but commented out</h2>
+<p>The starter file carries these as suggestions. Remove the <code>#</code> to use one.</p>
+<table>
+  <thead><tr><th>Keys</th><th>Action</th></tr></thead>
+  <tbody>
+    {
+      suggested.map((b) => (
+        <tr>
+          <td class="combo">{combo(b.combo).map((k, i) => <>{i > 0 && <span class="plus">+</span>}<kbd>{k}</kbd></>)}</td>
+          <td><code>{b.action}</code>{b.note && <span class="note"> {b.note}</span>}</td>
+        </tr>
+      ))
+    }
+  </tbody>
+</table>
+
+<h2 id="actions">Actions</h2>
+<dl class="actions">
+  {
+    keysRef.actions.map((a) => (
+      <div id={`action-${a.names[0].split(' ')[0]}`}>
+        <dt>{a.names.map((n, i) => <>{i > 0 && <span class="or"> or </span>}<code>{n}</code></>)}</dt>
+        <dd set:html={inline(a.description)} />
+      </div>
+    ))
+  }
+</dl>
+
+<h2 id="notes">Good to know</h2>
+<Blocks blocks={keysRef.notes} />
+
+<style>
+  .combo {
+    white-space: nowrap;
+  }
+  .plus {
+    margin: 0 3px;
+    color: var(--t2);
+  }
+  .note,
+  .where {
+    font-size: 13px;
+    color: var(--t2);
+  }
+  .actions {
+    display: flex;
+    flex-direction: column;
+    margin: 0;
+  }
+  .actions > div {
+    padding: 14px 0;
+    border-top: 1px solid var(--hair);
+  }
+  .actions dt {
+    color: var(--text);
+  }
+  .actions dd {
+    margin: 6px 0 0;
+  }
+  .or {
+    font-size: 13px;
+    color: var(--t2);
+  }
+</style>

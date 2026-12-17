@@ -1,0 +1,455 @@
+---
+import OrbFace from './OrbFace.astro';
+import SearchBox from './SearchBox.astro';
+import { SOURCE } from '../data/site';
+
+const tiles = [
+  { name: 'Docs', href: '/docs/', d: '<path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5M9 13h7M9 17h5"/>' },
+  { name: 'Atlas', d: '<rect x="3.5" y="4" width="7" height="7" rx="1.5"/><rect x="13.5" y="4" width="7" height="7" rx="1.5"/><rect x="3.5" y="14" width="7" height="6" rx="1.5"/><rect x="13.5" y="14" width="7" height="6" rx="1.5"/>' },
+  { name: 'Roadmap', d: '<path d="M4 18h16M7 18V9M12 18V5M17 18v-6"/>' },
+  { name: 'Download', href: '/docs/start/install/', d: '<path d="M12 4v11M7 11l5 5 5-5M5 20h14"/>' },
+  { name: 'Source', href: SOURCE, d: '<path d="M9 8l-5 4 5 4M15 8l5 4-5 4"/>' },
+  { name: 'Changelog', d: '<path d="M12 7v5l3 2"/><circle cx="12" cy="12" r="8"/>' },
+];
+const switches = [
+  { pref: 'motion', label: 'Reduced motion' },
+  { pref: 'sound', label: 'Sound' },
+  { pref: 'theme', label: 'Light pages', docsOnly: true },
+];
+---
+
+<div class="orb-root" transition:persist="orb" transition:name="orb" transition:animate="none">
+  <div class="scrim" data-scrim hidden></div>
+  <nav id="site-menu" class="card" aria-label="Menu" data-card hidden>
+    <SearchBox variant="card" label="Search the docs" placeholder="Search the docs" />
+    <div class="tiles">
+      {
+        tiles.map((t) =>
+          t.href ? (
+            <a class="tile" href={t.href}>
+              <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" set:html={t.d} />
+              <span>{t.name}</span>
+            </a>
+          ) : (
+            <span class="tile" aria-disabled="true" title={`${t.name} arrives with the Atlas`}>
+              <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" set:html={t.d} />
+              <span>{t.name}</span>
+              <span class="visually-hidden">, not built yet</span>
+            </span>
+          ),
+        )
+      }
+    </div>
+    <div class="scene-row">
+      <span class="label" id="scene-label">Scene</span>
+      <div class="seg" role="group" aria-labelledby="scene-label">
+        <button type="button" data-scene="strata" aria-pressed="true">Strata</button>
+        <button type="button" data-scene="aether" aria-pressed="false">Aether</button>
+      </div>
+    </div>
+    <div class="switches">
+      {
+        switches.map((s) => (
+          <div class="switch-row" data-docs-only={s.docsOnly ? '' : undefined}>
+            <span id={`pref-${s.pref}`}>{s.label}</span>
+            <button type="button" role="switch" aria-checked="false" aria-labelledby={`pref-${s.pref}`} data-pref={s.pref}>
+              <span class="knob" />
+            </button>
+          </div>
+        ))
+      }
+    </div>
+    <div class="time-row">
+      <div class="time-col">
+        <span class="time" data-time>14:32</span>
+        <span class="note">Your time. The orb reads your clock.</span>
+      </div>
+      <button type="button" class="keys-button" data-keys-open><kbd>?</kbd> keys</button>
+    </div>
+  </nav>
+  <button class="orb" type="button" aria-label="Menu, 14:32" aria-expanded="false" aria-controls="site-menu" data-orb>
+    <OrbFace />
+  </button>
+  <dialog class="keys" data-keys aria-labelledby="keys-title">
+    <h2 id="keys-title">Keys</h2>
+    <dl>
+      <dt><kbd>/</kbd></dt><dd>Search the docs</dd>
+      <dt><kbd>Esc</kbd></dt><dd>Close the menu or this list</dd>
+      <dt><kbd>?</kbd></dt><dd>This list</dd>
+    </dl>
+    <form method="dialog"><button class="close">Close</button></form>
+  </dialog>
+</div>
+
+<script>
+  import { wireSearch } from '../scripts/search';
+
+  const root = document.querySelector<HTMLElement>('.orb-root')!;
+  const orb = root.querySelector<HTMLButtonElement>('[data-orb]')!;
+  const card = root.querySelector<HTMLElement>('[data-card]')!;
+  const scrim = root.querySelector<HTMLElement>('[data-scrim]')!;
+  const keys = root.querySelector<HTMLDialogElement>('[data-keys]')!;
+  const html = document.documentElement;
+
+  // ── preferences ──
+  type Pref = 'motion' | 'sound' | 'theme';
+  const stored = (k: string) => localStorage.getItem(`spatil.${k}`);
+  const store = (k: string, v: string) => localStorage.setItem(`spatil.${k}`, v);
+  const prefOn = (p: Pref) => html.dataset[p] === { motion: 'reduce', sound: 'on', theme: 'light' }[p];
+
+  function apply() {
+    html.dataset.motion = stored('motion') ?? (matchMedia('(prefers-reduced-motion: reduce)').matches ? 'reduce' : 'full');
+    html.dataset.sound = stored('sound') ?? 'off';
+    html.dataset.scene = stored('scene') ?? 'strata';
+    const light = stored('theme') ?? (matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark');
+    html.dataset.theme = html.dataset.surface === 'docs' ? light : 'dark';
+    html.dataset.themePref = light;
+    for (const b of root.querySelectorAll<HTMLButtonElement>('[data-pref]')) {
+      const p = b.dataset.pref as Pref;
+      b.setAttribute('aria-checked', String(p === 'theme' ? light === 'light' : prefOn(p)));
+    }
+    for (const b of root.querySelectorAll<HTMLButtonElement>('[data-scene]')) {
+      b.setAttribute('aria-pressed', String(b.dataset.scene === html.dataset.scene));
+    }
+  }
+
+  root.addEventListener('click', (e) => {
+    const target = e.target as HTMLElement;
+    const pref = target.closest<HTMLButtonElement>('[data-pref]');
+    if (pref) {
+      const p = pref.dataset.pref as Pref;
+      const on = pref.getAttribute('aria-checked') !== 'true';
+      store(p, { motion: on ? 'reduce' : 'full', sound: on ? 'on' : 'off', theme: on ? 'light' : 'dark' }[p]);
+      apply();
+    }
+    const scene = target.closest<HTMLButtonElement>('[data-scene]');
+    if (scene) {
+      store('scene', scene.dataset.scene!);
+      apply();
+    }
+  });
+
+  // ── the card ──
+  let closing = 0;
+  function open() {
+    clearTimeout(closing);
+    card.hidden = false;
+    scrim.hidden = false;
+    orb.setAttribute('aria-expanded', 'true');
+    requestAnimationFrame(() => root.classList.add('open'));
+    card.querySelector('input')!.focus({ preventScroll: true });
+  }
+  function close(returnFocus = true) {
+    if (orb.getAttribute('aria-expanded') !== 'true') return;
+    root.classList.remove('open');
+    orb.setAttribute('aria-expanded', 'false');
+    const ms = parseFloat(getComputedStyle(html).getPropertyValue('--close-ms')) || 220;
+    closing = window.setTimeout(() => {
+      card.hidden = true;
+      scrim.hidden = true;
+    }, ms);
+    if (returnFocus) orb.focus();
+  }
+  const isOpen = () => orb.getAttribute('aria-expanded') === 'true';
+
+  orb.addEventListener('click', () => (isOpen() ? close() : open()));
+  scrim.addEventListener('click', () => close(false));
+  root.querySelector('[data-keys-open]')!.addEventListener('click', () => keys.showModal());
+
+  const typing = (el: Element | null) =>
+    el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement || (el as HTMLElement | null)?.isContentEditable;
+
+  document.addEventListener('keydown', (e) => {
+    if (e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey) return;
+    if (e.key === 'Escape' && isOpen() && !keys.open) {
+      close();
+      return;
+    }
+    if (typing(document.activeElement)) return;
+    if (e.key === '/') {
+      e.preventDefault();
+      const header = document.querySelector<HTMLInputElement>('[data-variant="header"] input');
+      if (header && !isOpen()) header.focus();
+      else open();
+    } else if (e.key === '?') {
+      e.preventDefault();
+      if (!keys.open) keys.showModal();
+    }
+  });
+
+  // ── the clock ──
+  function tick() {
+    const now = new Date();
+    const h = now.getHours();
+    const m = now.getMinutes();
+    const text = `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
+    for (const hand of root.querySelectorAll('[data-hand="hour"]')) hand.setAttribute('transform', `rotate(${((h % 12) + m / 60) * 30})`);
+    for (const hand of root.querySelectorAll('[data-hand="minute"]')) hand.setAttribute('transform', `rotate(${m * 6})`);
+    root.querySelector('[data-time]')!.textContent = text;
+    orb.setAttribute('aria-label', `Menu, ${text}`);
+    setTimeout(tick, 60_000 - (now.getSeconds() * 1000 + now.getMilliseconds()) + 50);
+  }
+
+  apply();
+  tick();
+  wireSearch(card.querySelector('form')!);
+
+  document.addEventListener('astro:after-swap', () => {
+    apply();
+    close(false);
+  });
+  document.addEventListener('astro:page-load', () => {
+    for (const form of document.querySelectorAll<HTMLFormElement>('[data-search]')) wireSearch(form);
+  });
+</script>
+
+<style>
+  .orb-root {
+    position: relative;
+    z-index: 50;
+  }
+  .orb {
+    position: fixed;
+    left: 50%;
+    bottom: 24px;
+    width: 56px;
+    height: 56px;
+    margin-left: -28px;
+    border-radius: 50%;
+    box-shadow: 0 10px 28px rgba(0, 0, 0, 0.55);
+    transition: transform var(--open-ms) var(--ease-out);
+  }
+  .orb:hover {
+    transform: translateY(-2px) scale(1.04);
+  }
+  .orb:focus-visible {
+    outline-offset: 4px;
+    border-radius: 50%;
+  }
+  .scrim {
+    position: fixed;
+    inset: 0;
+    background: var(--scrim);
+    opacity: 0;
+    transition: opacity var(--close-ms) ease;
+  }
+  .card {
+    position: fixed;
+    left: 50%;
+    bottom: 96px;
+    width: min(380px, calc(100vw - 24px));
+    max-height: calc(100dvh - 120px);
+    overflow: auto;
+    padding: 16px 16px 12px;
+    border-radius: var(--radius-card);
+    background: var(--card);
+    box-shadow: var(--card-shadow);
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    transform-origin: 50% 100%;
+    transform: translateX(-50%) translateY(10px) scale(0.94);
+    opacity: 0;
+    transition:
+      transform var(--close-ms) var(--ease-out),
+      opacity var(--close-ms) ease;
+  }
+  .open .card {
+    transform: translateX(-50%);
+    opacity: 1;
+    transition:
+      transform var(--open-ms) var(--ease-out),
+      opacity var(--open-ms) ease;
+  }
+  .open .scrim {
+    opacity: 1;
+  }
+  :global([data-motion='reduce']) .card,
+  :global([data-motion='reduce']) .open .card {
+    transform: translateX(-50%);
+  }
+  .tiles {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 8px;
+  }
+  .tile {
+    height: 62px;
+    border-radius: var(--radius-tile);
+    background: var(--s2);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    color: var(--text);
+    font-size: 11.5px;
+    font-weight: 500;
+  }
+  .tile span {
+    color: var(--t2);
+  }
+  a.tile:hover {
+    background: var(--s3);
+  }
+  .tile[aria-disabled='true'] {
+    opacity: 0.45;
+    cursor: default;
+  }
+  .scene-row {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+  .label {
+    flex: 1;
+    font-size: 11px;
+    font-weight: 500;
+    letter-spacing: 0.6px;
+    text-transform: uppercase;
+    color: var(--t2);
+  }
+  .seg {
+    display: inline-flex;
+    padding: 3px;
+    gap: 2px;
+    border-radius: 11px;
+    background: var(--s2);
+  }
+  .seg button {
+    height: 28px;
+    padding: 0 14px;
+    border-radius: 9px;
+    font-size: 12.5px;
+    font-weight: 500;
+    color: var(--t2);
+  }
+  .seg button[aria-pressed='true'] {
+    background: var(--s3);
+    color: var(--text);
+  }
+  .switches {
+    border-radius: var(--radius-tile);
+    background: var(--s2);
+    display: flex;
+    flex-direction: column;
+  }
+  .switch-row {
+    display: flex;
+    align-items: center;
+    height: 46px;
+    padding: 0 14px;
+    gap: 12px;
+    font-size: 13px;
+    font-weight: 500;
+  }
+  .switch-row + .switch-row {
+    border-top: 1px solid var(--hair-soft);
+  }
+  .switch-row span {
+    flex: 1;
+  }
+  :global([data-surface='landing']) [data-docs-only] {
+    display: none;
+  }
+  [role='switch'] {
+    position: relative;
+    width: 36px;
+    height: 20px;
+    border-radius: 10px;
+    background: var(--s3);
+    transition: background var(--open-ms) ease;
+  }
+  [role='switch'][aria-checked='true'] {
+    background: var(--accent);
+  }
+  .knob {
+    position: absolute;
+    left: 2px;
+    top: 2px;
+    width: 16px;
+    height: 16px;
+    border-radius: 50%;
+    background: #f2f4f8;
+    transition: transform var(--open-ms) var(--ease-out);
+  }
+  [aria-checked='true'] .knob {
+    transform: translateX(16px);
+  }
+  .time-row {
+    display: flex;
+    align-items: flex-end;
+    gap: 12px;
+    padding: 4px 4px 0;
+  }
+  .time-col {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+  }
+  .time {
+    font-size: 29px;
+    font-weight: 300;
+    line-height: 1.1;
+    font-variant-numeric: tabular-nums;
+  }
+  .note,
+  .keys-button {
+    font-size: 12px;
+    color: var(--t2);
+  }
+  .keys-button {
+    display: flex;
+    gap: 6px;
+    align-items: center;
+  }
+  .keys {
+    width: min(360px, calc(100vw - 32px));
+    padding: 20px 22px 16px;
+    border: 0;
+    border-radius: var(--radius-card);
+    background: var(--card);
+    color: var(--text);
+    box-shadow: var(--card-shadow);
+  }
+  .keys::backdrop {
+    background: var(--scrim);
+  }
+  .keys h2 {
+    margin: 0 0 14px;
+    font-size: 15px;
+    font-weight: 500;
+  }
+  .keys dl {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    gap: 10px 16px;
+    margin: 0;
+    font-size: 14px;
+    color: var(--body);
+  }
+  .keys dt,
+  .keys dd {
+    margin: 0;
+  }
+  .close {
+    margin-top: 16px;
+    height: 32px;
+    padding: 0 14px;
+    border-radius: 9px;
+    background: var(--s2);
+    font-size: 13px;
+    font-weight: 500;
+  }
+  @media (max-width: 640px) {
+    .orb {
+      width: 60px;
+      height: 60px;
+      margin-left: -30px;
+      bottom: 28px;
+    }
+    .card {
+      bottom: 100px;
+    }
+  }
+</style>

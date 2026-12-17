@@ -1,0 +1,37 @@
+---
+title: Outputs
+lead: Which screen Spatil drives, at what mode, and the cursor it draws there.
+order: 4
+---
+import Key from '../../../components/Key.astro';
+
+Spatil tells apps about your screen as it really is: its name, make, model, size and refresh rate, read from the hardware.
+
+## Choosing the screen and mode
+
+These apply on the real screen. A nested Spatil uses the size of its window.
+
+- <Key k="output.connector" value /> picks the first connected screen. Name one to choose it, such as `"eDP-1"` or `"HDMI-A-1"`. Changing it needs a restart.
+- <Key k="output.mode" value /> uses the panel's preferred mode. `"1920x1080"` picks that size at the preferred or fastest rate, and `"1920x1080@60"` the nearest whole refresh rate. Saving applies a new mode immediately.
+
+```toml
+[output]
+connector = "HDMI-A-1"
+mode = "2560x1440@144"
+```
+
+Spatil renders on the GPU your screen is connected to. On a hybrid laptop that is the integrated GPU, so the copy between GPUs is never needed, and an integrated GPU draws a frame well within its budget.
+
+## Scale
+
+<Key k="output.scale" value /> scales Familiar. Apps are still told scale 1.
+
+## The cursor
+
+<Key k="cursor.theme" /> and <Key k="cursor.size" /> choose the pointer's xcursor theme and size, for Spatil and for every app it starts. Left empty, they use `XCURSOR_THEME` and `XCURSOR_SIZE` from the environment Spatil started in, or else `default` at 24. Saving swaps the theme live. On the real screen the cursor uses the hardware cursor plane.
+
+```toml
+[cursor]
+theme = "Bibata-Modern-Classic"
+size = 32
+```

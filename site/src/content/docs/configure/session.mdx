@@ -1,0 +1,38 @@
+---
+title: Session, idle and power
+lead: The lock screen, the power key, the lid, and the keys for volume, brightness and media.
+order: 6
+---
+import Key from '../../../components/Key.astro';
+
+## The lock screen
+
+Spatil speaks `ext-session-lock-v1`, so any locker built on it works: hyprlock, swaylock, gtklock. <Key k="session.lock_command" value /> is the one Spatil runs for <kbd>Super</kbd>+<kbd>L</kbd>, for Lock in the control centre's power panel, and for `loginctl lock-session`.
+
+- While the screen is locked, only the locker is drawn, and it gets every key except volume, mic mute, brightness and <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>F1</kbd> through <kbd>F12</kbd>.
+- **If the locker crashes, the screen stays locked.** Spatil runs the locker once more. If that also fails, press <kbd>Super</kbd>+<kbd>L</kbd>, or unlock from another console with `loginctl unlock-session`.
+- <Key k="session.lock_before_sleep" value /> locks before the system sleeps.
+
+## The power key
+
+With <Key k="session.power_key" value />, the power key opens Familiar's session panel. Press it again, or <kbd>Esc</kbd>, to close the panel. While the screen is locked, the power key suspends. Set it to `"logind"` to leave the key to logind's own `HandlePowerKey`, which often powers off. With Familiar turned off, the key always belongs to logind.
+
+## The lid
+
+<Key k="session.on_lid_close" /> and <Key k="session.on_lid_open" /> each take an action, written the same way as [a keybinding's](/docs/configure/keybindings/#actions): `"lock"`, `"exec <cmd>"` or `"hook <script>"`. Empty does nothing. logind still handles the lid itself (`HandleLidSwitch`), and scripts on the IPC socket get a `lid` event either way.
+
+```toml
+[session]
+lock_command = "swaylock -f"
+on_lid_close = "lock"
+```
+
+## Hardware keys
+
+Volume, mute, mic mute, brightness and the media keys work with no modifier. Each press shows on the orb. Volume and brightness move in steps of 5%. Brightness down stops at 1%, so the screen never goes black. Media keys control whatever player the orb's crown shows, and keep working while the screen is locked. All of these are ordinary [keybindings](/docs/configure/keybindings/), so you can move them.
+
+## Idle and Keep awake
+
+After <Key k="shell.idle_ms" value /> ms with no input, the orb goes ambient and your cursor becomes its second hand. The control centre's **Keep awake** toggle holds that off, and tells logind not to let the system idle or sleep while it's on.
+
+From the power panel you can lock, suspend, restart, power off or log out. A nested Spatil only logs these actions ([Try it nested](/docs/start/try-nested/#what-a-nested-spatil-leaves-alone)).

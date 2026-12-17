@@ -1,0 +1,185 @@
+---
+import Base from '../layouts/Base.astro';
+import { chapters } from '../data/features';
+
+const flat = chapters[0];
+---
+
+<Base title="Spatil: windows live in space" description={`${flat.line} ${flat.body}`} surface="landing">
+  <main class="flat">
+    <a class="wordmark" href="/">Spatil</a>
+    <h1>{flat.line}</h1>
+    <p class="body">{flat.body}</p>
+    <div class="shot" role="img" aria-label="A Spatil desktop, seen straight on: a notes window, a terminal and a music player">
+      <div class="win notes">
+        <div class="bar">Notes</div>
+        <div class="lines">{[70, 88, 54, 80, 62].map((w) => <i style={`width:${w}%`} />)}</div>
+      </div>
+      <div class="win term focus">
+        <div class="bar">kitty — ~/spatil</div>
+        <div class="tty">
+          <div><span class="dim">$</span> cargo run --release</div>
+          <div class="soft">&nbsp;&nbsp;&nbsp;Compiling spatil v0.1.0</div>
+          <div class="soft">&nbsp;&nbsp;&nbsp;&nbsp;Finished release in 41.2s</div>
+          <div><span class="dim">$</span> <span class="caret"></span></div>
+        </div>
+      </div>
+      <div class="win music">
+        <div class="bar">Music</div>
+        <div class="lines">{[46, 30].map((w) => <i style={`width:${w}%`} />)}</div>
+      </div>
+    </div>
+    <p class="next">
+      <a href="/docs/start/try-nested/">Try it nested</a>
+      <span aria-hidden="true">·</span>
+      <a href="/docs/">Read the docs</a>
+    </p>
+  </main>
+</Base>
+
+<style>
+  .flat {
+    max-width: 1440px;
+    margin: 0 auto;
+    padding: 30px 120px 140px;
+  }
+  .wordmark {
+    display: inline-block;
+    margin-left: -80px;
+    font-size: 16px;
+    font-weight: 600;
+    letter-spacing: 0.01em;
+  }
+  h1 {
+    max-width: 980px;
+    margin: 76px 0 0;
+    font-size: clamp(36px, 5vw, 64px);
+    line-height: 1.04;
+    font-weight: 500;
+    letter-spacing: -0.03em;
+    text-wrap: balance;
+  }
+  .body {
+    margin: 22px 0 0;
+    font-size: 19px;
+    line-height: 1.5;
+    color: var(--t2);
+  }
+  .shot {
+    position: relative;
+    max-width: 1200px;
+    aspect-ratio: 1200 / 440;
+    margin-top: 44px;
+    border-radius: 10px;
+    overflow: hidden;
+    background: #0d0e11;
+    box-shadow: inset 0 0 0 1px var(--hair);
+  }
+  .win {
+    position: absolute;
+    border-radius: 8px;
+    background: var(--s2);
+    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.05);
+    overflow: hidden;
+  }
+  .notes {
+    left: 5%;
+    top: 15.9%;
+    width: 25%;
+    height: 56.8%;
+  }
+  .term {
+    left: 33.3%;
+    top: 10.5%;
+    width: 35%;
+    height: 68.2%;
+  }
+  .music {
+    left: 71.7%;
+    top: 18.6%;
+    width: 23.3%;
+    height: 50%;
+  }
+  .focus {
+    box-shadow:
+      inset 0 0 0 1px rgba(255, 255, 255, 0.05),
+      0 0 0 2px var(--accent);
+  }
+  .bar {
+    height: 26px;
+    padding: 0 12px;
+    display: flex;
+    align-items: center;
+    border-bottom: 1px solid var(--hair-soft);
+    font-size: 11.5px;
+    color: var(--t2);
+  }
+  .lines {
+    padding: 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  .lines i {
+    display: block;
+    height: 6px;
+    border-radius: 3px;
+    background: var(--s3);
+  }
+  .tty {
+    padding: 14px 16px;
+    font-family: var(--mono);
+    font-size: 12px;
+    line-height: 1.7;
+    color: var(--body);
+    white-space: nowrap;
+  }
+  .dim {
+    color: var(--t3);
+  }
+  .soft {
+    color: var(--t2);
+  }
+  .caret {
+    display: inline-block;
+    width: 7px;
+    height: 13px;
+    vertical-align: -2px;
+    background: var(--body);
+  }
+  .next {
+    display: flex;
+    gap: 12px;
+    margin: 28px 0 0;
+    font-size: 15px;
+    color: var(--t2);
+  }
+  .next a {
+    color: var(--text);
+    text-decoration: underline;
+    text-decoration-color: var(--accent);
+    text-underline-offset: 3px;
+  }
+  @media (max-width: 860px) {
+    .flat {
+      padding: 22px 20px 140px;
+    }
+    .wordmark {
+      margin-left: 0;
+      font-size: 15px;
+    }
+    h1 {
+      margin-top: 64px;
+    }
+    .body {
+      font-size: 16px;
+    }
+    .shot {
+      aspect-ratio: auto;
+      height: 330px;
+    }
+    .tty {
+      font-size: 10px;
+    }
+  }
+</style>

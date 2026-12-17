@@ -1,0 +1,15 @@
+---
+// A config key in prose: links to its entry in the reference, and breaks the build if it's renamed.
+import { anchor, lookup } from '../data/ref';
+
+interface Props {
+  k: string;
+  /** Show `key = default`, not just the name. */
+  value?: boolean;
+}
+const { k, value = false } = Astro.props;
+const { section, key } = lookup(k);
+const label = key ? (value ? `${key.name} = ${key.value}` : key.name) : `[${section.name}]`;
+---
+
+<a class="key" href={`/docs/configure/reference/#${anchor(section.name, key?.name)}`}><code>{label}</code></a>

@@ -1,0 +1,32 @@
+---
+title: What Spatil is
+lead: Spatil is a Wayland compositor for Linux where every window is an object in one 3D scene, and the screen is a camera looking at it.
+order: 1
+---
+Most desktops arrange windows on a flat plane: tiled side by side, or stacked in an order. Spatil keeps every window in a single 3D world instead. Each window has a position, a size and a rotation, and Spatil draws it as a textured quad. What you see on screen is wherever the camera is pointing.
+
+That changes a few everyday things:
+
+- **Windows stay where you put them.** There is no layout and no snapping. Move a window, throw it, push it back, and it stays there.
+- **Depth means something.** A minimized window doesn't disappear. It sinks back into the world and keeps running, and you can see it there.
+- **You move the camera, not the windows.** Pan, orbit, zoom or fly to any part of the world, and Alt+Tab frames each window in turn.
+
+## The parts
+
+**The scene.** You choose between two worlds. *Strata* stands windows above a grid floor, lit by one light, with real shadows. *Aether* floats them as glass panes in a field of particles. See [Strata and Aether](/docs/start/strata-and-aether/).
+
+**Familiar.** Spatil has no taskbar. Its shell is a single orb in a corner of the screen. The orb is a clock, and clicking it opens the control centre: Wi-Fi, Bluetooth, sound, power, alerts, your calendar and your tray apps. See [Familiar](/docs/start/familiar/).
+
+**Your own shell, if you prefer.** Spatil speaks the same layer-shell protocol as sway, Hyprland and niri, so Waybar, QuickShell, eww, wofi and mako run unmodified. See [Your own bar or shell](/docs/configure/your-own-shell/).
+
+**One config file.** Everything lives in `~/.config/spatil/spatil.toml`, and Spatil changes as soon as you save it. See [the reference](/docs/configure/reference/).
+
+## How it's built
+
+Spatil is written in Rust. [Smithay](https://github.com/Smithay/smithay) handles the Wayland protocols, input and the hardware. Everything you see is drawn by Spatil's own renderer on [wgpu](https://wgpu.rs), which is why windows can recline, cast shadows and sit at any depth. It runs on a bare TTY with DRM/KMS, or as a window inside the compositor you already use.
+
+## Where it stands
+
+Spatil is young. It is used every day on one laptop. The docs describe what works today. Features that are designed or planned have pages in the Atlas, which arrives later, and not here.
+
+The first thing to try is [Spatil in a window](/docs/start/try-nested/). Nothing changes on your system until you decide it should.

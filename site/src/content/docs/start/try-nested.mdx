@@ -1,0 +1,51 @@
+---
+title: Try it nested
+lead: Spatil can run as a window inside the compositor you already use. You don't have to log out, and nothing in your session changes.
+order: 2
+---
+import Key from '../../../components/Key.astro';
+
+When Spatil starts inside a graphical session (with `WAYLAND_DISPLAY` or `DISPLAY` set), it opens a window instead of taking over the screen. Inside that window is a complete Spatil: its own Wayland socket, its own windows, Familiar and the scene.
+
+## Build and run
+
+You need Rust and a handful of system libraries. [Install](/docs/start/install/) lists them. Then:
+
+```sh
+git clone https://github.com/EphraimShikanga/spatil
+cd spatil
+scripts/run-nested.sh
+```
+
+The script builds a release binary of Spatil and its settings app, starts Spatil in a window, and prints where everything is:
+
+```text
+== Spatil nested ==
+   socket:   /run/user/1000/spatil-0.sock
+   display:  WAYLAND_DISPLAY=wayland-1
+   log:      ~/.local/state/spatil/logs/<date_time>.log
+```
+
+To run the binary yourself instead, use `cargo build --release -p spatil -p spatil-settings` and then `target/release/spatil`. Keep `spatil-settings` beside `spatil`, because the control centre's settings button starts it from there.
+
+## Open apps inside it
+
+Point any Wayland app at the nested display:
+
+```sh
+WAYLAND_DISPLAY=wayland-1 kitty
+```
+
+Inside Spatil, <kbd>Super</kbd>+<kbd>Return</kbd> runs `kitty` too, and every program Spatil starts already knows its display. If your own compositor keeps <kbd>Super</kbd> combinations for itself, use its passthrough feature (for example a Hyprland submap) while the Spatil window has focus.
+
+## What a nested Spatil leaves alone
+
+A Spatil in a window is a guest, and it behaves like one:
+
+- **Session actions are dry runs.** Suspend, reboot, power off and log out from the control centre are logged and never sent to the system.
+- **It doesn't take your notifications.** Your notification daemon keeps them. Start Spatil with `--own-notifications` to test Familiar's.
+- **It doesn't open your devices.** Your compositor keeps the keyboard, mouse and touchpad. To test touchpad gestures, the lid or a touchscreen in the window, list the devices in <Key k="debug.nested_devices" />, or run `scripts/run-nested.sh --devices touchpad`. They are given back when the window loses focus, when Spatil quits, and if it crashes.
+
+The window's Wayland app id is `spatil-nested`, so window rules in your compositor can match it.
+
+When you want the real thing, [run it on the hardware](/docs/start/install/#on-the-real-screen).

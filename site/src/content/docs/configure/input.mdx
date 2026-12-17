@@ -1,0 +1,67 @@
+---
+title: Input, gestures, touchscreen
+lead: Keyboard layouts, touchpad and mouse settings, and the gestures that move the world. Every setting here applies the moment you save.
+order: 3
+---
+import Key from '../../../components/Key.astro';
+
+## Keyboard
+
+`[keyboard]` takes the usual xkb settings: <Key k="keyboard.xkb_layout" />, <Key k="keyboard.xkb_variant" />, <Key k="keyboard.xkb_options" />, <Key k="keyboard.xkb_model" /> and <Key k="keyboard.xkb_rules" />.
+
+```toml
+[keyboard]
+xkb_layout = "us,fr"
+xkb_variant = ",azerty"
+xkb_options = "ctrl:nocaps,grp:alt_shift_toggle"
+repeat_rate = 30
+repeat_delay = 250
+```
+
+With more than one layout, the `layout next` and `layout prev` actions switch between them, and so does an xkb option such as `grp:alt_shift_toggle`. The orb shows the new layout each time. <Key k="keyboard.numlock" /> turns Num Lock on at start and after every reload.
+
+**Input methods.** fcitx5 and other input methods work through the standard protocols. Their candidate window opens beside the caret, even on a window that leans back.
+
+## Touchpad and mouse
+
+`[input.touchpad]` and `[input.mouse]` hold libinput settings. They apply when a device appears and again when you save. A key you leave out keeps the device's own default. The one exception is tap-to-click, which Spatil turns on.
+
+```toml
+[input.touchpad]
+tap = true
+natural_scroll = true
+disable_while_typing = true
+accel_speed = 0.2
+
+[input.mouse]
+accel_profile = "flat"
+```
+
+All the keys, with their values, are in [the reference](/docs/configure/reference/#input.touchpad). A bad value is reported in the log and skipped, and the rest still applies. These apply on the real screen only. A nested Spatil has no libinput devices of its own unless you lend it some ([Try it nested](/docs/start/try-nested/)).
+
+## Gestures
+
+On a touchpad, with <Key k="input.gestures.enabled" value />:
+
+| Fingers | What happens |
+| --- | --- |
+| Three, dragging | The world moves like a map, and glides to a stop when you lift. Resting fingers on the pad stops the glide. |
+| Four, left or right | Switch windows like <kbd>Alt</kbd>+<kbd>Tab</kbd>. Lifting picks the window in view. |
+| Two, pinching over empty space | Zoom |
+| Two, twisting over empty space | Orbit |
+
+Over a window, a pinch belongs to the app. Hold the world modifier to zoom the world anyway. While a window is presented or fullscreen, or a game holds the pointer, every gesture goes to the app. <Key k="input.gestures.pan_speed" /> at `1.0` keeps the world exactly under your fingers.
+
+## Touchscreen
+
+Touches are cast into the scene like the pointer, so a tap lands on the right spot of a window even when it leans back. On empty world, one finger pans, and two fingers pinch to zoom and twist to orbit.
+
+## The world modifier
+
+Every way of moving windows and the camera with the mouse (see [Your first session](/docs/start/first-session/)) needs <Key k="input.world_modifier" value /> held, so apps keep the mouse to themselves the rest of the time. Its speeds:
+
+- <Key k="input.orbit_speed" value />, radians per pixel dragged
+- <Key k="input.pan_speed" value />, world units per pixel
+- <Key k="input.zoom_speed" value />, the fraction of the distance per scroll notch
+- <Key k="input.drag_depth_speed" value />, for pushing and pulling a window
+- <Key k="input.invert_scroll_zoom" /> flips the scroll direction

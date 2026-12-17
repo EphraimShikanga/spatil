@@ -1,0 +1,62 @@
+---
+title: Your first session
+lead: How to move windows, move the camera, and bring one window forward to work in it. Everything here works with the default config.
+order: 4
+---
+import Key from '../../../components/Key.astro';
+
+Spatil puts every window into one world, and the screen is a camera on that world. A new window opens under the pointer, at the depth you're looking at, so it appears where your attention already is.
+
+Nothing on this page happens without the **world modifier**, <kbd>Super</kbd> by default (<Key k="input.world_modifier" />). Without it, the mouse belongs to your apps as usual.
+
+## Move a window
+
+| Do this | And |
+| --- | --- |
+| <kbd>Super</kbd> + left-drag a window | It moves across the plane facing you, in any direction. |
+| <kbd>Super</kbd> + right-drag a window | It moves away from you or toward you. |
+| Scroll while dragging | It moves in depth too. |
+| Let go while it's moving | It glides on, slows down and settles where it lands. |
+
+A grabbed window lifts slightly on a spring. When you throw one, <Key k="animation.damping" /> sets how much of its speed is left after a second. Windows never snap to a grid. They stay where you leave them, and each scene remembers its own arrangement.
+
+## Move the camera
+
+| Do this | And the camera |
+| --- | --- |
+| <kbd>Super</kbd> + left-drag empty space | orbits around what you're looking at |
+| <kbd>Super</kbd> + <kbd>Shift</kbd> + left-drag | pans, sliding what you're looking at |
+| <kbd>Super</kbd> + click empty space | flies to that point |
+| <kbd>Super</kbd> + scroll | zooms toward the pointer, and keeps going into the world, however deep the window you're pointing at is |
+| Middle-drag, <kbd>Shift</kbd> + middle-drag | orbits, pans |
+
+From the keyboard: <kbd>Super</kbd>+<kbd>Shift</kbd> with <kbd>h</kbd> <kbd>j</kbd> <kbd>k</kbd> <kbd>l</kbd> pans, <kbd>Super</kbd>+<kbd>[</kbd> and <kbd>]</kbd> orbit, <kbd>Super</kbd>+<kbd>=</kbd> and <kbd>-</kbd> zoom, and <kbd>Super</kbd>+<kbd>0</kbd> eases back to the default view. On a touchpad, three fingers drag the world like a map and two fingers pinch to zoom ([gestures](/docs/configure/input/#gestures)).
+
+Together these reach any viewpoint, including the back of a window. <Key k="input.orbit_speed" />, <Key k="input.pan_speed" /> and <Key k="input.zoom_speed" /> set how fast each one goes.
+
+## Focus and switch
+
+Click a window to focus it. A thin outline in the accent colour marks it (<Key k="input.focus_border_enabled" />). <kbd>Super</kbd> with an arrow key focuses the nearest window in that direction, as you see it.
+
+<kbd>Alt</kbd>+<kbd>Tab</kbd> has no switcher panel. The camera frames each window in turn, most recent first, and lifts it. Keep <kbd>Alt</kbd> held and press <kbd>Tab</kbd> again to step on. Let go to focus the window in view, or press <kbd>Esc</kbd> to go back to where you were.
+
+## Four ways a window can be
+
+- **Ambient.** Out in the world, where you put it. This is where windows normally live.
+- **Spotlit.** A window launched from Familiar opens in the middle of the view at its own size, covering about <Key k="shell.spotlight_fill" value /> of it, with the world dimmed behind it.
+- **Presented.** <kbd>Super</kbd>+<kbd>Space</kbd> brings the focused window forward and resizes it to <Key k="input.present_fill" value /> of the screen, so its text stays sharp. The world dims behind it (<Key k="input.backdrop_dim" />). Press the keys again, or click the dimmed world, to send it back. <kbd>Esc</kbd> is left to your app.
+- **Fullscreen.** <kbd>Super</kbd>+<kbd>f</kbd>, or when the app asks for it.
+
+## Minimize into depth
+
+The `minimize` action sinks a window <Key k="scene_graph.minimize_depth" value /> world units back along your view. It keeps running, and you can still see it far off. Click it, pick it with <kbd>Alt</kbd>+<kbd>Tab</kbd>, or let the app activate it to bring it forward. It isn't bound by default: add `"Super+h" = "minimize"` to [your keybindings](/docs/configure/keybindings/).
+
+## Dialogs and menus
+
+Menus open posed with their window, at its angle. Dialogs float just in front of the window they belong to and follow it on a spring when you move it (<Key k="animation.tether_stiffness" />). A modal dialog dims its window.
+
+## Closing, and getting out
+
+- <kbd>Super</kbd>+<kbd>q</kbd> closes the focused window. <kbd>Super</kbd>+<kbd>Shift</kbd>+<kbd>q</kbd> quits Spatil.
+- If a game or a VM has taken the pointer or every key, <kbd>Super</kbd>+<kbd>Esc</kbd> always makes it let go. That combination can't be rebound.
+- <kbd>Print</kbd> saves a screenshot to `~/Pictures/Spatil/`. <kbd>Super</kbd>+<kbd>Print</kbd> saves a bug report folder with the frame, the scene and the last log lines.

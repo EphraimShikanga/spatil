@@ -1,0 +1,74 @@
+---
+title: Install
+lead: Spatil is built from source for now. This page covers Arch Linux first, then any other distribution.
+order: 3
+---
+import Key from '../../../components/Key.astro';
+
+There is no package yet. You build Spatil with Cargo, then run it nested or from a text console.
+
+## What it needs
+
+- **A GPU with a Vulkan driver.** Spatil draws with wgpu on Vulkan, on the GPU your screen is connected to. On a hybrid laptop that is the integrated GPU, and it is plenty.
+- **Rust**, stable, through `rustup` or your distribution.
+- **The libraries Spatil links:** libinput, libseat, libudev, GBM (Mesa), libxkbcommon and libdisplay-info.
+
+## Arch Linux
+
+```sh
+sudo pacman -S --needed base-devel rustup libinput seatd systemd-libs mesa \
+  libxkbcommon libdisplay-info vulkan-icd-loader
+rustup default stable
+```
+
+Then add the Vulkan driver for your GPU: `vulkan-intel`, `vulkan-radeon` or `nvidia-utils`.
+
+## Other distributions
+
+Install the same pieces under their local names: a C toolchain and `pkg-config`, Rust, and the development packages for libinput, libseat, libudev, GBM, libxkbcommon and libdisplay-info, plus a Vulkan loader and driver.
+
+## Build
+
+```sh
+git clone https://github.com/EphraimShikanga/spatil
+cd spatil
+cargo build --release -p spatil -p spatil-settings
+```
+
+The binaries are `target/release/spatil` and `target/release/spatil-settings`. If you copy them somewhere else, copy both into the same directory:
+
+```sh
+install -Dm755 -t ~/.local/bin target/release/spatil target/release/spatil-settings
+```
+
+## What Familiar talks to
+
+Spatil runs without any of these. Each one, when present, lights up part of the control centre. When one is missing, its tile says so instead of showing anything made up.
+
+| Service | What it powers |
+| --- | --- |
+| NetworkManager | Wi-Fi |
+| BlueZ | Bluetooth |
+| PipeWire (`pw-dump`, `wpctl`) | Sound, volume, the microphone light |
+| UPower, power-profiles-daemon | Battery and power modes |
+| systemd-logind | Lock, suspend, Keep awake, brightness |
+| evolution-data-server | Calendar |
+| A locker such as hyprlock | The lock screen (<Key k="session.lock_command" />) |
+
+## The first start
+
+On its first start Spatil writes a starter `~/.config/spatil/spatil.toml` and two example hooks, and never overwrites them afterwards. Packagers who place their own files can set `SPATIL_NO_BOOTSTRAP=1`.
+
+## On the real screen
+
+Switch to a text console (<kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>F3</kbd>), log in, and start Spatil:
+
+```sh
+spatil
+```
+
+With no graphical session around it, Spatil takes the screen through DRM/KMS and your seat. <kbd>Super</kbd>+<kbd>Shift</kbd>+<kbd>q</kbd> quits. <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>F1</kbd> through <kbd>F12</kbd> switch consoles without quitting.
+
+From a clone of the repository, `scripts/run-tty.sh` builds Spatil, starts it and keeps a log in `~/.local/state/spatil/logs/`.
+
+To choose the display, or a mode other than the panel's preferred one, see [Outputs](/docs/configure/outputs/).

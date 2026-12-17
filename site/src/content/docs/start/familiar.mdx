@@ -1,0 +1,55 @@
+---
+title: Familiar
+lead: Familiar is Spatil's shell. It is one orb in a corner of the screen. The orb tells the time, and when you click it, it opens into the control centre.
+order: 5
+---
+import Key from '../../../components/Key.astro';
+
+There's no taskbar and no status bar. The orb sits in a corner (<Key k="shell.familiar_corner" value />) and stays quiet unless something needs you.
+
+## The orb
+
+- **It's a clock.** Analog hands, or `HH:MM` with <Key k="shell.familiar_clock" />.
+- **Put it anywhere.** Drag it to any corner and Spatil remembers it in `~/.local/state/spatil/state.toml`. Delete that file, or change <Key k="shell.familiar_corner" /> yourself, and your setting wins again.
+- **The second hand is your cursor.** Leave the mouse alone for <Key k="shell.idle_ms" value /> ms and the cursor glides onto the orb and sweeps as its second hand. Touch the mouse and it's yours again.
+- **An amber arc means trouble**, such as a critical battery or no network. Otherwise the orb shows nothing extra.
+- **An amber light means the microphone is on.** It stays lit while any app records, and the control centre says which app it is.
+- **It shows what's playing.** A crown on the orb shows the track from any MPRIS player, and the media keys control it.
+- **It's the volume and brightness display.** Press those keys and the hands fold away while the orb's twelve marks fill to the new level.
+
+The orb's colour, accent and size are <Key k="shell.familiar_color" />, <Key k="shell.familiar_accent" /> and <Key k="shell.familiar_size" />.
+
+## The control centre
+
+Click the orb. One card opens beside it. <kbd>Esc</kbd> or a click outside closes it.
+
+- **Running in background:** your tray apps. Click one for its menu.
+- **Alerts, Calendar, Windows, Map:** the places the card can go. Alerts and Calendar are live. Windows and Map show sample data until they are built.
+- **Wi-Fi, Bluetooth, Battery, Focus.** Click a tile's switch to turn it on or off, and its name to open its panel. The Wi-Fi panel lists networks and connects, with the password right in the list.
+- **Night light, Keep awake, the scene, Capture.** Keep awake stops the system from idling or sleeping while it's on. The scene toggle switches between [Strata and Aether](/docs/start/strata-and-aether/).
+- **Volume and brightness** sliders.
+- **The time and date**, the Settings button, and the power button for lock, suspend and the rest.
+
+Panels open the system's own app when you need more than the card offers, such as `nm-connection-editor` for Wi-Fi. [`[shell.commands]`](/docs/configure/reference/#shell.commands) chooses which app.
+
+Each part reads the real system, using the services listed in [Install](/docs/start/install/#what-familiar-talks-to). If a service is missing, its tile says it is unavailable rather than inventing a state.
+
+## Notifications
+
+While Familiar is on, Spatil is the notification server. A banner grows out of the orb, and alerts collect in the card. **Focus** holds banners back and keeps collecting, but a critical notification still shows. If another daemon such as mako or dunst already holds the name, it keeps it, and Alerts says which daemon has it.
+
+## Calendar
+
+Calendar shows your events from evolution-data-server, so any account it syncs appears there, including ones added through GNOME Online Accounts.
+
+## Settings
+
+The Settings button opens Spatil's settings app, drawn with the same toolkit as the orb. It changes `spatil.toml` in place and keeps your comments and layout. It covers the scene, the orb's corner, clock and accent, how far windows recline, shadows, idle, and whether Familiar is on at all.
+
+## Text
+
+The card's text uses <Key k="shell.font" value /> at <Key k="shell.font_size" value />. Any installed face works, and shaping falls back across all your fonts, so other scripts and colour emoji work too.
+
+## Using your own shell instead
+
+Familiar is the default, not a requirement. See [Your own bar or shell](/docs/configure/your-own-shell/).

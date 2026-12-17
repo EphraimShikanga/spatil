@@ -1,0 +1,124 @@
+---
+import Blocks from './Blocks.astro';
+import { anchor, configRef, inline } from '../data/ref';
+
+const sections = configRef.sections.filter((s) => s.name !== 'keybindings');
+---
+
+<nav class="toc" aria-label="Sections">
+  {sections.map((s) => <a href={`#${anchor(s.name)}`}><code>{s.name ? `[${s.name}]` : 'top level'}</code></a>)}
+  <a href="/docs/configure/keybindings/"><code>[keybindings]</code></a>
+</nav>
+
+{
+  sections.map((s) => (
+    <section class="ref-section">
+      <h2 id={anchor(s.name)}>
+        <code>{s.name ? `[${s.name}]` : 'Top level'}</code>
+      </h2>
+      {s.commented && <p class="aside">This table is not in the starter file. Write the header to use it.</p>}
+      <Blocks blocks={s.description} />
+      {s.keys.map((k) => (
+        <div class="ref-key" id={anchor(s.name, k.name)}>
+          <div class="head">
+            <a class="self" href={`#${anchor(s.name, k.name)}`}>
+              <code>
+                {k.name} = <span class="value">{k.value}</span>
+              </code>
+            </a>{' '}
+            <span class="type">
+              {k.type}
+              {k.optional && ', unset unless you write it'}
+            </span>
+          </div>
+          {k.summary && <p class="summary" set:html={inline(k.summary)} />}
+          <Blocks blocks={k.description} />
+        </div>
+      ))}
+    </section>
+  ))
+}
+
+<section class="ref-section">
+  <h2 id="keybindings"><code>[keybindings]</code></h2>
+  <p>Every binding, every action and the combo syntax are on <a href="/docs/configure/keybindings/">Keybindings</a>.</p>
+</section>
+
+<style>
+  .toc {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px 14px;
+    font-size: 13px;
+  }
+  .toc a {
+    text-decoration: none;
+    color: var(--t2);
+  }
+  .toc a:hover {
+    color: var(--text);
+  }
+  .toc code {
+    background: none;
+    padding: 0;
+    color: inherit;
+  }
+  .ref-section h2 code {
+    background: none;
+    padding: 0;
+    font-size: 21px;
+    font-weight: 400;
+  }
+  .ref-section {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+  .ref-section :global(p) {
+    margin: 0;
+  }
+  .ref-key {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    padding: 18px 0 4px;
+    border-top: 1px solid var(--hair);
+    scroll-margin-top: 24px;
+  }
+  .head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 6px 14px;
+  }
+  .head .self {
+    text-decoration: none;
+  }
+  .head code {
+    background: none;
+    padding: 0;
+    font-size: 15px;
+    color: var(--text);
+    white-space: pre-wrap;
+  }
+  .value {
+    color: var(--t2);
+  }
+  .type {
+    font-size: 12px;
+    color: var(--t2);
+  }
+  .summary {
+    color: var(--body);
+  }
+  .aside {
+    font-size: 14px;
+    color: var(--t2);
+  }
+  :target {
+    scroll-margin-top: 24px;
+  }
+  .ref-key:target .head code {
+    color: var(--accent);
+  }
+</style>

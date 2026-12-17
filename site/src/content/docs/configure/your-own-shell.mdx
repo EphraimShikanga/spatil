@@ -1,0 +1,44 @@
+---
+title: Your own bar or shell
+lead: Waybar, QuickShell, eww, wofi and mako run on Spatil unmodified. Turn Familiar off and use yours, or run both side by side.
+order: 7
+---
+import Key from '../../../components/Key.astro';
+
+Spatil supports `zwlr_layer_shell_v1`, the protocol bars, launchers and notification daemons use on sway, Hyprland and niri. Spatil has no plugin API of its own, on purpose: anything written for that protocol works here, and keeps working if you stop using Spatil.
+
+## Start it with the session
+
+Start your bar or shell from <Key k="autostart.exec" />. Programs started there already have `WAYLAND_DISPLAY` and `SPATIL_SOCKET` set.
+
+```toml
+[shell]
+familiar_enabled = false
+
+[autostart]
+exec = ["waybar", "mako"]
+```
+
+With <Key k="shell.familiar_enabled" /> set to `false`:
+
+- the screen is all yours, with no orb
+- Spatil leaves `org.freedesktop.Notifications` for your own daemon
+- <kbd>Super</kbd>+<kbd>L</kbd> is left unbound, so your shell can take it
+
+## Running both
+
+Leave Familiar on and start your bar anyway. The orb places itself outside any exclusive zone a panel reserves, so a top bar and a corner orb fit together without extra settings. The tray protocol allows many readers, so your bar's tray and Familiar's show the same apps.
+
+## What works
+
+| Your shell wants to | Works | How |
+| --- | --- | --- |
+| Draw a bar, panel or dock | Yes | Layer shell, the Top and Overlay layers, with anchors, margins and exclusive zones |
+| Open a launcher or a menu | Yes | The Overlay layer, with on-demand keyboard focus, and popups from the panel |
+| Show notifications | Yes | The Overlay layer, once Spatil isn't the notification server |
+| Lock the screen | Yes | Any `ext-session-lock-v1` locker; see [Session](/docs/configure/session/) |
+| Show a system tray | Yes | Spatil runs the `StatusNotifierWatcher`, so trays work with Familiar on or off |
+| Draw a wallpaper | No | The Background and Bottom layers are never drawn: the 3D world fills the screen |
+| Show a window list | Not yet | It needs a foreign-toplevel protocol, which Spatil doesn't offer yet |
+
+What a Wayland protocol can't express, such as the camera, the scene, or where a window sits in three dimensions, is available on Spatil's JSON socket at `$SPATIL_SOCKET`.
