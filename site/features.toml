@@ -1,0 +1,1221 @@
+# Every Spatil feature, and how close it is to shipping. The website reads only this file
+# for names, statuses and summaries. When a feature ships, change its `status` and add its
+# `docs` page in the same commit.
+#
+# status: works | designed | planned | idea
+#   works     in Spatil today
+#   designed  the UI is built or designed; it waits for its backend
+#   planned   a roadmap step (dev/roadmap.md), or a README pillar not yet in a phase
+#   idea      in dev/Ideas.md
+# phase:  the roadmap step ("C2", "E1-E4"), "" when there is none
+# source: where it is recorded ("A3", "Ideas #7", "S1", "core", "pillar")
+# demo:   real | capture | preview | none (how the site shows it)
+# docs:   docs page under /docs/, required for works
+# needs:  what must exist first, required for everything but works
+
+schema = 1
+as_of = "2026-12-17"
+
+[[chapter]]
+n = 0
+slug = "flat"
+title = "Flat"
+line = "Spatil is a Wayland compositor where windows live in space."
+
+[[chapter]]
+n = 1
+slug = "space"
+title = "Space"
+line = "Every window is an object: a position, a size, a rotation. The screen is just where the camera points."
+
+[[chapter]]
+n = 2
+slug = "focus"
+title = "Focus"
+line = "Bring one forward. The rest of the world waits, dimmed, exactly where you left it."
+
+[[chapter]]
+n = 3
+slug = "find"
+title = "Find anything"
+line = "However many windows you have, they're in one place, and you can always see the whole of it."
+
+[[chapter]]
+n = 4
+slug = "shape"
+title = "Shape it"
+line = "The same windows, arranged three ways."
+
+[[chapter]]
+n = 5
+slug = "familiar"
+title = "Familiar"
+line = "No bar. One orb that knows the time, your alerts and your music."
+
+[[chapter]]
+n = 6
+slug = "ask"
+title = "Ask"
+line = "Hold the orb and talk. It acts on the world through the same commands a script would use."
+
+[[chapter]]
+n = 7
+slug = "hear"
+title = "Hear it"
+line = "Sound comes from where its window is. Move the window and the sound moves."
+
+[[chapter]]
+n = 8
+slug = "worlds"
+title = "Worlds"
+line = "Wallpapers were for flat screens. Spatil has a horizon."
+
+[[chapter]]
+n = 9
+slug = "time"
+title = "Time"
+line = "Every move is a change to the scene graph. So the world can undo, and it can remember."
+
+[[chapter]]
+n = 10
+slug = "screens"
+title = "Every screen"
+line = "Each monitor is a camera into the same world."
+
+[[chapter]]
+n = 11
+slug = "laptop"
+title = "Made for a laptop"
+line = "Built on one laptop, for laptops."
+
+[[chapter]]
+n = 12
+slug = "others"
+title = "Plays well with others"
+line = "No lock-in. Spatil speaks the protocols everyone else speaks."
+
+[[chapter]]
+n = 13
+slug = "glass"
+title = "Under the glass"
+line = "One frame, every 16.6 ms, on wgpu. No GL compositor underneath."
+
+[[chapter]]
+n = 14
+slug = "script"
+title = "Script it"
+line = "Anything a protocol can't express is one JSON line away."
+
+[[chapter]]
+n = 15
+slug = "open"
+title = "Built in the open"
+line = "For the people who'll build it with us."
+
+[[chapter]]
+n = 16
+slug = "get"
+title = "Get it"
+line = "Try it without leaving your desktop: Spatil runs as a window inside your current compositor."
+
+# ── 1 Space ─────────────────────────────────────────────────────────────────────────
+
+[[feature]]
+slug = "scene-graph"
+name = "The 3D scene graph"
+chapter = "space"
+status = "works"
+phase = ""
+source = "core"
+summary = "Every window is a node with a position, a size and a rotation in one world, drawn as a textured quad."
+demo = "real"
+docs = "start/first-session"
+
+[[feature]]
+slug = "camera"
+name = "The camera"
+chapter = "space"
+status = "works"
+phase = ""
+source = "core"
+summary = "Pan, fly, orbit and zoom with the mouse, the touchpad, the keyboard or IPC. Together they reach any viewpoint."
+demo = "real"
+touch = "Drag empty space to pan; scroll to zoom."
+docs = "start/first-session"
+config = ["input.orbit_speed", "input.zoom_speed"]
+
+[[feature]]
+slug = "strata"
+name = "Strata"
+chapter = "space"
+status = "works"
+phase = ""
+source = "core"
+summary = "Windows recline above a grid floor that fades into fog, lit by one light, casting real shadows."
+demo = "real"
+docs = "start/strata-and-aether"
+config = ["scene_graph.strata.window_pitch", "scene_graph.strata.enable_shadows"]
+
+[[feature]]
+slug = "throw"
+name = "Throw and glide"
+chapter = "space"
+status = "works"
+phase = ""
+source = "world-interaction"
+summary = "A grabbed window lifts on a spring. Let go while moving and it glides, then settles."
+demo = "real"
+touch = "Drag a pane and throw it."
+docs = "start/first-session"
+config = ["animation.damping", "animation.spring_stiffness", "animation.spring_damping"]
+
+[[feature]]
+slug = "raycast-input"
+name = "Raycast input"
+chapter = "space"
+status = "works"
+phase = ""
+source = "core"
+summary = "The pointer and every touch are cast as rays into the scene, so a click lands on the right window at any angle."
+demo = "real"
+touch = "Click a button on a tilted pane."
+docs = "start/first-session"
+
+[[feature]]
+slug = "minimize-into-depth"
+name = "Minimize into depth"
+chapter = "space"
+status = "works"
+phase = "A3"
+source = "A3"
+summary = "A minimized window sinks back into the world and keeps running. A click, Alt+Tab or IPC brings it forward."
+demo = "real"
+touch = "Flick a pane down and it sinks back."
+docs = "start/first-session"
+config = ["scene_graph.minimize_depth"]
+
+[[feature]]
+slug = "depth-of-field"
+name = "Depth of field"
+chapter = "space"
+status = "planned"
+phase = "H4"
+source = "pillar"
+summary = "Far windows soften, and focus follows the window you're working in."
+demo = "preview"
+touch = "Hover a pane and the focus pulls to it."
+needs = "The blur engine (H4), which waits for render on demand (H1)."
+
+# ── 2 Focus ─────────────────────────────────────────────────────────────────────────
+
+[[feature]]
+slug = "window-states"
+name = "Four window states"
+chapter = "focus"
+status = "works"
+phase = "A3"
+source = "A3"
+summary = "Ambient, Spotlit, Presented and Fullscreen. Presenting brings a window forward at 1:1 and dims the world to 45%."
+demo = "real"
+touch = "Click a pane: it comes forward and the world dims. Esc returns it."
+docs = "start/first-session"
+config = ["animation.present_ms", "input.backdrop_dim"]
+
+[[feature]]
+slug = "dialogs-and-popups"
+name = "Dialogs and popups"
+chapter = "focus"
+status = "works"
+phase = "A4"
+source = "A4"
+summary = "Popups are posed with their window. Dialogs float in front of their parent and follow it on a spring; modal ones dim it."
+demo = "real"
+touch = "Open a pane's menu, then drag the pane."
+docs = "start/first-session"
+
+[[feature]]
+slug = "x-ray-peek"
+name = "X-ray peek"
+chapter = "focus"
+status = "idea"
+phase = ""
+source = "Ideas #7"
+summary = "Hold a key and the windows in front turn see-through, so you can find what's behind them."
+demo = "preview"
+touch = "Hold X: the panes in front go clear."
+needs = "A binding, and a rule for how far \"in front\" reaches."
+
+[[feature]]
+slug = "tidy-desk"
+name = "A desk that tidies itself"
+chapter = "focus"
+status = "idea"
+phase = ""
+source = "Ideas #5"
+summary = "Opt-in. Windows you haven't touched drift slowly back into depth, and the one you use comes forward."
+demo = "preview"
+touch = "Leave the panes alone and watch the untouched ones recede."
+needs = "A speed slow enough never to be seen, and exceptions for pinned windows and video."
+
+# ── 3 Find anything ─────────────────────────────────────────────────────────────────
+
+[[feature]]
+slug = "window-switching"
+name = "Window switching"
+chapter = "find"
+status = "works"
+phase = "A6"
+source = "A6"
+summary = "Alt+Tab with no switcher panel: the camera frames each window in turn, most recent first. Minimized windows rise while they're chosen."
+demo = "real"
+touch = "Use the arrow keys: the camera frames each pane in turn."
+docs = "start/first-session"
+
+[[feature]]
+slug = "overview"
+name = "Overview"
+chapter = "find"
+status = "designed"
+phase = "I1"
+source = "I1"
+summary = "Zoom out until every window is in frame, then click one to fly to it. Also Familiar's Windows destination."
+demo = "preview"
+touch = "Press Esc."
+needs = "Live data from the scene graph (I1); the UI runs on demo data."
+
+[[feature]]
+slug = "minimap"
+name = "Minimap"
+chapter = "find"
+status = "designed"
+phase = "I2"
+source = "I2"
+summary = "A small map of the world. Click it to move the camera; its texture shows CPU, memory and heat."
+demo = "preview"
+touch = "The minimap's pattern is this page's own frame timing."
+needs = "Live data from the scene graph and /proc (I2); the UI runs on demo data."
+
+# ── 4 Shape it ──────────────────────────────────────────────────────────────────────
+
+[[feature]]
+slug = "aether"
+name = "Aether"
+chapter = "shape"
+status = "works"
+phase = ""
+source = "core"
+summary = "Weightless glass panes in a field of particles, with a camera that leans with your cursor. Switching from Strata crossfades in half a second."
+demo = "real"
+touch = "The Strata / Aether switch."
+docs = "start/strata-and-aether"
+config = ["scene_graph.mode", "scene_graph.aether.parallax_enabled", "animation.switch_ms"]
+
+[[feature]]
+slug = "curved-walls"
+name = "Curved walls"
+chapter = "shape"
+status = "planned"
+phase = ""
+source = "pillar"
+summary = "Windows turned to face you around an arc: a wrap-around workspace on one flat screen."
+demo = "preview"
+touch = "A slider bends the row of panes into an arc."
+needs = "A layout that turns each window toward the viewer. Not yet in a roadmap phase."
+
+[[feature]]
+slug = "constellations"
+name = "Constellations"
+chapter = "shape"
+status = "planned"
+phase = "I3"
+source = "I3"
+summary = "Windows grouped into a cluster that moves as one. Park a cluster away and bring it back whole."
+demo = "preview"
+touch = "Lasso three panes, then drag them together."
+needs = "A park action, restore state and group nodes (I3)."
+
+# ── 5 Familiar ──────────────────────────────────────────────────────────────────────
+
+[[feature]]
+slug = "orb"
+name = "The orb"
+chapter = "familiar"
+status = "works"
+phase = ""
+source = "Familiar"
+summary = "A clock in any corner of the screen, analog or digital, remembered between sessions. It's the whole shell."
+demo = "real"
+touch = "Drag it to a corner."
+docs = "start/familiar"
+config = ["shell.familiar_corner", "shell.familiar_clock", "shell.familiar_accent"]
+
+[[feature]]
+slug = "control-centre"
+name = "The control centre"
+chapter = "familiar"
+status = "works"
+phase = ""
+source = "Familiar backends"
+summary = "Click the orb: one card with Wi-Fi, Bluetooth, sound, power, alerts and the session, all live."
+demo = "real"
+touch = "Click the orb. Every panel works."
+docs = "start/familiar"
+
+[[feature]]
+slug = "calendar"
+name = "Calendar"
+chapter = "familiar"
+status = "works"
+phase = "I4"
+source = "I4"
+summary = "Your events in the card, from evolution-data-server, whichever provider they come from."
+demo = "real"
+docs = "start/familiar"
+
+[[feature]]
+slug = "tray"
+name = "System tray"
+chapter = "familiar"
+status = "works"
+phase = ""
+source = "Familiar"
+summary = "Tray icons and their menus live inside the card, beside a third-party bar's if you run one."
+demo = "real"
+touch = "Right-click a tray icon."
+docs = "start/familiar"
+
+[[feature]]
+slug = "notifications"
+name = "Notifications"
+chapter = "familiar"
+status = "works"
+phase = "D1"
+source = "D1"
+summary = "Spatil is the notification server. A banner grows out of the orb, alerts gather in the card, and Focus holds them back."
+demo = "real"
+touch = "Send a notification."
+docs = "start/familiar"
+
+[[feature]]
+slug = "notifications-in-place"
+name = "Notifications where they come from"
+chapter = "familiar"
+status = "idea"
+phase = ""
+source = "Ideas #4"
+summary = "When an app's window is in view, its notification appears beside the window instead of in the corner."
+demo = "preview"
+touch = "Send the same notification from a pane."
+needs = "A rule for Focus, and for windows that are visible but far away."
+
+[[feature]]
+slug = "now-playing"
+name = "Now playing"
+chapter = "familiar"
+status = "works"
+phase = ""
+source = "Familiar"
+summary = "A crown on the orb shows the track that's playing, from any MPRIS player. The media keys drive it."
+demo = "real"
+touch = "Play a track (visual only)."
+docs = "start/familiar"
+
+[[feature]]
+slug = "level"
+name = "Level"
+chapter = "familiar"
+status = "works"
+phase = "B4"
+source = "B4"
+summary = "The orb is the on-screen display. Its hands fold away and its twelve marks fill to the volume or brightness."
+demo = "real"
+touch = "Scroll on the orb."
+docs = "start/familiar"
+
+[[feature]]
+slug = "privacy-light"
+name = "Privacy light"
+chapter = "familiar"
+status = "works"
+phase = ""
+source = "Familiar backends"
+summary = "An amber light on the orb while any app uses the microphone, and the card names which."
+demo = "real"
+docs = "start/familiar"
+
+[[feature]]
+slug = "night-light"
+name = "Night light"
+chapter = "familiar"
+status = "works"
+phase = ""
+source = "Familiar"
+summary = "The whole scene warms in the evening, on a schedule or by hand."
+demo = "real"
+touch = "A slider warms the scene."
+docs = "configure/night-light"
+config = ["night_light"]
+
+[[feature]]
+slug = "second-hand"
+name = "The second hand"
+chapter = "familiar"
+status = "works"
+phase = ""
+source = "Familiar"
+summary = "Leave the mouse alone and the cursor glides onto the orb and sweeps as its second hand. Touch the mouse and it's yours again."
+demo = "real"
+touch = "Happens by itself when you're idle."
+docs = "start/familiar"
+config = ["shell.idle_ms"]
+
+[[feature]]
+slug = "capture-panel"
+name = "Capture panel"
+chapter = "familiar"
+status = "designed"
+phase = "F1"
+source = "F1"
+summary = "Screenshots and recordings from the card: the screen, a region or one window."
+demo = "preview"
+needs = "Screencopy (F1); the panel runs on demo data."
+
+[[feature]]
+slug = "settings-app"
+name = "Settings"
+chapter = "familiar"
+status = "works"
+phase = ""
+source = "spatil-settings"
+summary = "A settings app drawn with Familiar's toolkit. It edits spatil.toml in place and keeps your comments."
+demo = "capture"
+touch = "A settings pane with live previews."
+docs = "start/familiar"
+
+# ── 6 Ask ───────────────────────────────────────────────────────────────────────────
+
+[[feature]]
+slug = "agent"
+name = "The agent"
+chapter = "ask"
+status = "designed"
+phase = "I7"
+source = "I7"
+summary = "Hold the orb and speak. It listens, shows its plan, runs it and answers out loud."
+demo = "preview"
+touch = "Hold the orb: a scripted exchange plays. No microphone is used."
+needs = "Speech to text, the model and text to speech (I7). Every orb state and panel is built."
+
+[[feature]]
+slug = "agent-actions"
+name = "The agent acts through IPC"
+chapter = "ask"
+status = "planned"
+phase = "I7"
+source = "I7"
+summary = "The agent opens, moves, groups and pans through the same IPC commands a script would send."
+demo = "preview"
+touch = "In the same preview, the scene really moves."
+needs = "The model's function calling mapped onto IPC (I7)."
+
+[[feature]]
+slug = "clipboard-history"
+name = "Clipboard history, by asking"
+chapter = "ask"
+status = "idea"
+phase = ""
+source = "Ideas #1"
+summary = "No history panel. Ask for \"the link I copied before lunch\" and it's back on the clipboard."
+demo = "preview"
+needs = "The agent (I7), and a local matcher so the model sees as little as possible."
+
+# ── 7 Hear it ───────────────────────────────────────────────────────────────────────
+
+[[feature]]
+slug = "spatial-audio"
+name = "Spatial audio"
+chapter = "hear"
+status = "designed"
+phase = "I5"
+source = "I5"
+summary = "A window's sound gets quieter as it moves away and pans with it left and right."
+demo = "preview"
+touch = "Press Play (headphones), then drag the two panes."
+needs = "Per-window PipeWire volume and pan from the scene (I5); the Sound panel's switch runs on demo data."
+
+# ── 8 Worlds ────────────────────────────────────────────────────────────────────────
+
+[[feature]]
+slug = "worlds"
+name = "Worlds"
+chapter = "worlds"
+status = "idea"
+phase = ""
+source = "Ideas #2"
+summary = "An environment instead of a wallpaper: a folder with a world.toml, picked in Settings, reloaded as you edit it."
+demo = "preview"
+touch = "Tidewater, live: the sky follows your clock and the panes reflect in the water."
+needs = "A world engine, and render on demand (H1) so a still world costs nothing."
+
+[[feature]]
+slug = "sky-panoramas"
+name = "Sky panoramas"
+chapter = "worlds"
+status = "idea"
+phase = ""
+source = "Ideas #2"
+summary = "A 360° image as the sky. It shifts as you orbit, and Aether's glass reflects it."
+demo = "preview"
+needs = "Worlds."
+
+[[feature]]
+slug = "depth-photos"
+name = "Depth photos"
+chapter = "worlds"
+status = "idea"
+phase = ""
+source = "Ideas #2"
+summary = "Any wallpaper becomes a gentle relief that moves with the camera, from a depth map made on your machine."
+demo = "preview"
+needs = "Worlds, and an on-device depth model."
+
+[[feature]]
+slug = "layered-parallax"
+name = "Layered parallax"
+chapter = "worlds"
+status = "idea"
+phase = ""
+source = "Ideas #2"
+summary = "A few image layers at different depths, sliding past each other as the camera moves."
+demo = "preview"
+needs = "Worlds."
+
+[[feature]]
+slug = "floors-and-weather"
+name = "Floors and weather"
+chapter = "worlds"
+status = "idea"
+phase = ""
+source = "Ideas #2"
+summary = "Water, sand or wood under the windows, fog, light that follows the time of day, and weather."
+demo = "preview"
+needs = "Worlds."
+
+[[feature]]
+slug = "shader-worlds"
+name = "Shader worlds"
+chapter = "worlds"
+status = "idea"
+phase = ""
+source = "Ideas #2"
+summary = "Small WGSL programs as the world, given time, the camera, the music level and the battery."
+demo = "preview"
+needs = "Worlds, and a GPU budget someone enforces."
+
+[[feature]]
+slug = "world-rooms"
+name = "Rooms"
+chapter = "worlds"
+status = "idea"
+phase = ""
+source = "Ideas #2"
+summary = "A .glb model as the room your windows float in."
+demo = "preview"
+needs = "Worlds, and a safety rule for models from strangers."
+
+[[feature]]
+slug = "reactive-worlds"
+name = "Reactive worlds"
+chapter = "worlds"
+status = "idea"
+phase = ""
+source = "Ideas #2"
+summary = "World parameters driven over IPC: the sky reddens when CI fails, and it rains when it rains outside."
+demo = "preview"
+touch = "Type world set rain 0.6 in the console."
+needs = "Worlds."
+
+[[feature]]
+slug = "head-tracking"
+name = "Head-tracked parallax"
+chapter = "worlds"
+status = "idea"
+phase = ""
+source = "Ideas #3"
+summary = "The webcam follows your head on the device, and the windows shift as you lean. Off by default; the privacy light shows."
+demo = "preview"
+touch = "Lean in (opt-in webcam, processed on your device)."
+needs = "Latency under two frames, and a plan for when the face is lost."
+
+# ── 9 Time ──────────────────────────────────────────────────────────────────────────
+
+[[feature]]
+slug = "world-undo"
+name = "World undo"
+chapter = "time"
+status = "idea"
+phase = ""
+source = "Ideas #6"
+summary = "Ctrl+Z works on the world: undo a throw, a resize or a minimize."
+demo = "preview"
+touch = "Ctrl+Z undoes your throws from earlier on this page."
+needs = "A rule for what counts as one step."
+
+[[feature]]
+slug = "timeline"
+name = "The timeline"
+chapter = "time"
+status = "idea"
+phase = ""
+source = "Ideas #6"
+summary = "Scrub back to how your desk looked at 11am, for the windows still open."
+demo = "preview"
+touch = "Scrub through your own session on this page."
+needs = "World undo, and a decision on keeping history on disk."
+
+[[feature]]
+slug = "places"
+name = "Places"
+chapter = "time"
+status = "idea"
+phase = ""
+source = "Ideas #8"
+summary = "Named layouts, like Writing or Debugging, offered when the time, the network or the monitor fits."
+demo = "preview"
+touch = "Save this arrangement as a place, and share it as a link."
+needs = "Session restore."
+
+[[feature]]
+slug = "session-restore"
+name = "Session restore"
+chapter = "time"
+status = "planned"
+phase = ""
+source = "roadmap"
+summary = "Your windows come back where you left them after a restart."
+demo = "preview"
+touch = "Reload this page: your arrangement is still there."
+needs = "Saving the world layout across sessions. Not yet in a roadmap phase."
+
+# ── 10 Every screen ─────────────────────────────────────────────────────────────────
+
+[[feature]]
+slug = "multiple-monitors"
+name = "Multiple monitors"
+chapter = "screens"
+status = "planned"
+phase = "E1-E4"
+source = "E1-E4"
+summary = "Each monitor is its own camera into one shared world."
+demo = "preview"
+touch = "The page splits into two views of one world. Drag a pane across the gap."
+needs = "N outputs in the backend and renderer (E1, E2), then the spatial model (E4)."
+
+[[feature]]
+slug = "hotplug"
+name = "Hotplug"
+chapter = "screens"
+status = "planned"
+phase = "E3"
+source = "E3"
+summary = "Plug a monitor in and it lights up; unplug it and its windows move to a screen you still have."
+demo = "none"
+needs = "Multiple monitors (E2)."
+
+[[feature]]
+slug = "output-config"
+name = "Output configuration"
+chapter = "screens"
+status = "planned"
+phase = "E5"
+source = "E5"
+summary = "Mode, position, scale and rotation per monitor, set in config, by kanshi or wdisplays, or in Familiar's Displays panel."
+demo = "none"
+needs = "Multiple monitors, and a design for the Displays panel (E5)."
+
+[[feature]]
+slug = "hidpi"
+name = "HiDPI and fractional scaling"
+chapter = "screens"
+status = "planned"
+phase = "E6"
+source = "E6"
+summary = "Sharp text at any scale. Presented and fullscreen windows still land at exactly one buffer pixel per screen pixel."
+demo = "none"
+needs = "Output configuration (E5)."
+
+[[feature]]
+slug = "cross-gpu"
+name = "Cross-GPU outputs"
+chapter = "screens"
+status = "planned"
+phase = "E7"
+source = "E7"
+summary = "Monitors wired to the discrete GPU light up too."
+demo = "none"
+needs = "Multiple monitors (E2)."
+
+# ── 11 Made for a laptop ────────────────────────────────────────────────────────────
+
+[[feature]]
+slug = "touchpad-gestures"
+name = "Touchpad gestures"
+chapter = "laptop"
+status = "works"
+phase = "B2"
+source = "B2"
+summary = "Three fingers pan the world, four switch windows, and a pinch zooms or orbits. Apps get their own gestures too."
+demo = "real"
+touch = "Pinch and swipe on the scene."
+docs = "configure/input"
+config = ["input.gestures"]
+
+[[feature]]
+slug = "touchscreen"
+name = "Touchscreen"
+chapter = "laptop"
+status = "works"
+phase = "B6"
+source = "B6"
+summary = "Touch lands on tilted windows too. On empty world, one finger pans and two pinch and twist."
+demo = "real"
+docs = "configure/input"
+
+[[feature]]
+slug = "input-settings"
+name = "Input settings"
+chapter = "laptop"
+status = "works"
+phase = "B1"
+source = "B1"
+summary = "Tap to click, natural scroll and acceleration per device, applied the moment you save."
+demo = "none"
+docs = "configure/input"
+config = ["input.touchpad", "input.mouse"]
+
+[[feature]]
+slug = "keyboard-layouts"
+name = "Keyboard layouts"
+chapter = "laptop"
+status = "works"
+phase = "B5"
+source = "B5"
+summary = "Several layouts, variants and options, switched live. The orb shows each switch."
+demo = "none"
+docs = "configure/input"
+config = ["keyboard"]
+
+[[feature]]
+slug = "hardware-keys"
+name = "Hardware keys and the lid"
+chapter = "laptop"
+status = "works"
+phase = "B3"
+source = "B3"
+summary = "Volume, brightness, mic and media keys. The power key opens the session panel; the lid can run an action."
+demo = "none"
+docs = "configure/session"
+config = ["session.power_key"]
+
+[[feature]]
+slug = "displays-and-cursors"
+name = "Real modes and cursors"
+chapter = "laptop"
+status = "works"
+phase = "A1, A2"
+source = "A1, A2"
+summary = "The screen's real name, size and refresh rate, and your cursor theme on the hardware cursor plane."
+demo = "none"
+docs = "configure/outputs"
+config = ["output.mode", "cursor"]
+
+[[feature]]
+slug = "session-lock"
+name = "Session lock"
+chapter = "laptop"
+status = "works"
+phase = "C3"
+source = "C3"
+summary = "Any ext-session-lock locker works. If the locker crashes, the screen stays locked."
+demo = "none"
+docs = "configure/session"
+config = ["session.lock_command"]
+
+[[feature]]
+slug = "spatil-lock"
+name = "spatil-lock"
+chapter = "laptop"
+status = "idea"
+phase = ""
+source = "Ideas #11"
+summary = "A locker of our own: the orb grows to the centre as a large clock, over a picture of the world with no window contents."
+demo = "preview"
+touch = "An animation only. It never shows a field that looks like it takes a password."
+needs = "A design, and PAM in its own process."
+
+[[feature]]
+slug = "session-integration"
+name = "A real session"
+chapter = "laptop"
+status = "planned"
+phase = "C1"
+source = "C1"
+summary = "Start Spatil from a display manager, with systemd and the environment every app expects."
+demo = "none"
+needs = "A session file, a systemd unit and the environment export (C1)."
+
+[[feature]]
+slug = "idle"
+name = "Idle"
+chapter = "laptop"
+status = "planned"
+phase = "C2"
+source = "C2"
+summary = "Dim, then lock, then the screen off, then suspend, shorter on battery. A video you can see keeps it awake."
+demo = "preview"
+touch = "This page dims itself after a minute without input."
+needs = "ext_idle_notify and idle inhibit (C2)."
+
+[[feature]]
+slug = "kept-awake"
+name = "Kept awake"
+chapter = "laptop"
+status = "designed"
+phase = "C2"
+source = "C2"
+summary = "While something holds the screen on, the orb's rim turns blue. Hover it to see who."
+demo = "preview"
+touch = "Play the video pane and the orb's rim lights."
+needs = "Idle inhibitors (C2). The design is done."
+
+[[feature]]
+slug = "screen-off"
+name = "Screen off and the lid"
+chapter = "laptop"
+status = "planned"
+phase = "C4"
+source = "C4"
+summary = "The screen turns off when idle, the lid can suspend or just blank, and resume lands on the lock screen."
+demo = "none"
+needs = "Output power management (C4)."
+
+[[feature]]
+slug = "render-on-demand"
+name = "Render on demand"
+chapter = "laptop"
+status = "planned"
+phase = "H1"
+source = "H1"
+summary = "An idle desktop draws nothing. A frame is drawn only when something changes."
+demo = "real"
+touch = "This page draws only when something moves; the corner counter falls to 0."
+needs = "Damage tracking across the scene (H1)."
+
+[[feature]]
+slug = "calm-world"
+name = "Calm world on battery"
+chapter = "laptop"
+status = "designed"
+phase = "H1"
+source = "H1"
+summary = "On battery, the world's own motion stops, so a still desk costs nothing."
+demo = "preview"
+needs = "Render on demand (H1); the switch in the Power panel runs on demo data."
+
+# ── 12 Plays well with others ───────────────────────────────────────────────────────
+
+[[feature]]
+slug = "layer-shell"
+name = "Your own bar and shell"
+chapter = "others"
+status = "works"
+phase = ""
+source = "layer-shell"
+summary = "Waybar, QuickShell, eww, wofi and mako run unmodified. Turn Familiar off, or run both."
+demo = "real"
+touch = "Switch the orb off and a bar appears along the top."
+docs = "configure/your-own-shell"
+config = ["shell.familiar_enabled"]
+
+[[feature]]
+slug = "protocols"
+name = "The protocols apps expect"
+chapter = "others"
+status = "works"
+phase = "A4"
+source = "A4"
+summary = "Viewporter, presentation time, pointer constraints, shortcut inhibit so VMs get Super, dialogs, foreign toplevels, and more."
+demo = "none"
+docs = "reference/protocols"
+
+[[feature]]
+slug = "clipboard"
+name = "Clipboard and drag and drop"
+chapter = "others"
+status = "works"
+phase = ""
+source = "core"
+summary = "Copy, paste, middle-click paste and drag and drop between apps."
+demo = "none"
+docs = "reference/protocols"
+
+[[feature]]
+slug = "input-methods"
+name = "Input methods"
+chapter = "others"
+status = "works"
+phase = "A5"
+source = "A5"
+summary = "fcitx5 and friends type Chinese, Japanese and Korean, with candidates beside the caret even on a tilted window."
+demo = "none"
+docs = "configure/input"
+
+[[feature]]
+slug = "screencopy"
+name = "Screenshots and recording"
+chapter = "others"
+status = "planned"
+phase = "F1"
+source = "F1"
+summary = "grim, slurp and wf-recorder work, and Familiar's Capture panel goes live."
+demo = "none"
+needs = "The screencopy protocols, written by hand (F1)."
+
+[[feature]]
+slug = "screen-sharing"
+name = "Screen sharing"
+chapter = "others"
+status = "planned"
+phase = "F2"
+source = "F2"
+summary = "Share your screen from browsers, OBS and Discord through the standard portals."
+demo = "none"
+needs = "Screencopy (F1) and a real session (C1)."
+
+[[feature]]
+slug = "spatil-portal"
+name = "Spatil's own portal"
+chapter = "others"
+status = "idea"
+phase = ""
+source = "Ideas #12"
+summary = "Share a window, a constellation or the view. Your accent and dark mode reach GTK and Qt apps."
+demo = "preview"
+touch = "The share picker."
+needs = "Screen sharing (F2) first."
+
+[[feature]]
+slug = "xwayland"
+name = "X11 apps and games"
+chapter = "others"
+status = "planned"
+phase = "G1"
+source = "G1"
+summary = "X11 apps, Steam and its games through xwayland-satellite."
+demo = "none"
+needs = "xwayland-satellite started and exported (G1)."
+
+# ── 13 Under the glass ──────────────────────────────────────────────────────────────
+
+[[feature]]
+slug = "renderer"
+name = "The wgpu renderer"
+chapter = "glass"
+status = "works"
+phase = ""
+source = "core"
+summary = "Every frame is drawn on wgpu, pass by pass: shadow, floor, windows, HUD, night light, cursor."
+demo = "real"
+touch = "Turn each pass on and off."
+docs = "contribute/architecture"
+
+[[feature]]
+slug = "dmabuf"
+name = "Zero-copy buffers"
+chapter = "glass"
+status = "works"
+phase = ""
+source = "core"
+summary = "Apps' GPU buffers are imported without a copy, on the GPU that drives the display."
+demo = "none"
+docs = "contribute/architecture"
+
+[[feature]]
+slug = "drm-backend"
+name = "Runs on bare metal"
+chapter = "glass"
+status = "works"
+phase = ""
+source = "core"
+summary = "Native DRM/KMS from a TTY, with VT switching and a vblank-driven frame loop."
+demo = "none"
+docs = "start/install"
+
+[[feature]]
+slug = "direct-scanout"
+name = "Direct scanout, VRR and explicit sync"
+chapter = "glass"
+status = "planned"
+phase = "H2"
+source = "H2"
+summary = "A fullscreen game or video goes straight to the screen with no compositing, and the refresh rate follows it."
+demo = "preview"
+touch = "Go fullscreen and the passes collapse into one."
+needs = "Plane checks per output, and drm_syncobj (H2)."
+
+[[feature]]
+slug = "occlusion"
+name = "Hidden windows rest"
+chapter = "glass"
+status = "planned"
+phase = "H3"
+source = "H3"
+summary = "Windows that are fully hidden or far behind stop being asked to draw."
+demo = "none"
+needs = "Occlusion tests against the scene (H3)."
+
+[[feature]]
+slug = "glass"
+name = "Blur and glass"
+chapter = "glass"
+status = "planned"
+phase = "H4"
+source = "H4"
+summary = "The world blurs behind a presented window, and panes can be frosted glass."
+demo = "preview"
+touch = "A glass switch."
+needs = "Render on demand (H1), then the blur engine (H4)."
+
+# ── 14 Script it ────────────────────────────────────────────────────────────────────
+
+[[feature]]
+slug = "ipc"
+name = "The IPC socket"
+chapter = "script"
+status = "works"
+phase = ""
+source = "core"
+summary = "JSON in, JSON out: move the camera, place a window in three dimensions, switch scenes, and listen for events."
+demo = "real"
+touch = "Type a command in the console, and the scene on this page obeys."
+docs = "build/ipc"
+
+[[feature]]
+slug = "hot-reload"
+name = "Live config"
+chapter = "script"
+status = "works"
+phase = ""
+source = "core"
+summary = "Save spatil.toml and Spatil changes as you watch."
+demo = "real"
+touch = "Edit a config snippet and the scene follows as you type."
+docs = "configure/reference"
+
+[[feature]]
+slug = "keybindings"
+name = "Keybindings and actions"
+chapter = "script"
+status = "works"
+phase = ""
+source = "core"
+summary = "Bind any key to an action, a program or a hook, and start programs with the session."
+demo = "none"
+docs = "configure/keybindings"
+config = ["keybindings", "autostart"]
+
+[[feature]]
+slug = "spatil-msg"
+name = "spatil msg"
+chapter = "script"
+status = "planned"
+phase = "I6"
+source = "I6"
+summary = "A command-line client for the socket, and a supervisor that restarts your hooks."
+demo = "preview"
+touch = "The console accepts spatil msg syntax."
+needs = "The CLI and the hook supervisor (I6)."
+
+# ── 15 Built in the open ────────────────────────────────────────────────────────────
+
+[[feature]]
+slug = "dev-loop"
+name = "The dev loop"
+chapter = "open"
+status = "works"
+phase = "S1"
+source = "S1"
+summary = "Develop Spatil inside Spatil's own window, with the real touchpad, touchscreen and lid borrowed from the host."
+demo = "none"
+docs = "contribute/dev-loop"
+
+[[feature]]
+slug = "bug-bundles"
+name = "Bug bundles"
+chapter = "open"
+status = "works"
+phase = "S1"
+source = "S1"
+summary = "One key press saves a screenshot, the scene and the recent logs, ready to attach."
+demo = "real"
+touch = "Press B: this page saves its own bundle."
+docs = "contribute/dev-loop"
+
+[[feature]]
+slug = "input-replay"
+name = "Input replay"
+chapter = "open"
+status = "idea"
+phase = ""
+source = "Ideas #9"
+summary = "Record the input with its timing into a bug bundle and replay it in nested Spatil to reproduce the bug exactly."
+demo = "real"
+touch = "Replay your last 30 seconds on this page."
+needs = "Animations and timers on the replayed clock, and redaction of passwords."
+
+[[feature]]
+slug = "scene-inspector"
+name = "Scene inspector"
+chapter = "open"
+status = "idea"
+phase = ""
+source = "Ideas #10"
+summary = "Devtools for the desktop: click a window to see its node, transform, state, buffer and frame timing, live."
+demo = "real"
+touch = "Click any pane to inspect it."
+needs = "A separate client, and a decision on how much state IPC exposes."
+
+[[feature]]
+slug = "design-harness"
+name = "The design harness"
+chapter = "open"
+status = "works"
+phase = ""
+source = "Familiar"
+summary = "Spatil renders its own shell headless and checks every screen against the design, to the pixel."
+demo = "none"
+docs = "contribute/design-harness"
+
+[[feature]]
+slug = "crates"
+name = "A workspace of small crates"
+chapter = "open"
+status = "works"
+phase = "S2"
+source = "S2"
+summary = "Config, IPC, the HUD toolkit, services, the compositor and settings, with a checked dependency graph."
+demo = "none"
+docs = "contribute/crates"
+
+# ── 16 Get it ───────────────────────────────────────────────────────────────────────
+
+[[feature]]
+slug = "nested"
+name = "Runs nested"
+chapter = "get"
+status = "works"
+phase = ""
+source = "core"
+summary = "Spatil runs as a window inside your current compositor. Try it without logging out."
+demo = "none"
+docs = "start/try-nested"
