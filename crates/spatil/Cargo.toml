@@ -6,12 +6,10 @@ edition.workspace = true
 license.workspace = true
 authors.workspace = true
 repository.workspace = true
-# Two binaries (spatil, spatil-settings); a bare `cargo run` starts the compositor.
-default-run = "spatil"
 
 [features]
 default = ["design-fixture"]
-# `--hud-snapshot`, `--fixture design` and `spatil-settings --snapshot`, for the fidelity tests.
+# `--hud-snapshot` and `--fixture design`, for the fidelity tests.
 design-fixture = ["spatil-hud/design-fixture"]
 
 [dependencies]

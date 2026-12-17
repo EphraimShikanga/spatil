@@ -5,7 +5,7 @@ use spatil_hud::hudlog::HudLog;
 use spatil_hud::render::HudRenderer;
 use spatil_hud::render::snapshot::Snapshotter;
 
-use crate::settings::app::frame;
+use crate::app::frame;
 use crate::settings::{HEIGHT, Section, Settings, Values, WIDTH};
 
 /// Handles `--snapshot DIR`; false when it was not asked for.

@@ -26,7 +26,8 @@ if [[ -z ${WAYLAND_DISPLAY:-}${DISPLAY:-} ]]; then
     exit 1
 fi
 
-cargo build --release --manifest-path "$repo/Cargo.toml" -p spatil
+# The Settings button starts the spatil-settings built beside spatil.
+cargo build --release --manifest-path "$repo/Cargo.toml" -p spatil -p spatil-settings
 
 state=${XDG_STATE_HOME:-$HOME/.local/state}/spatil
 bugs=${SPATIL_BUGS_DIR:-$(dirname "$repo")/bugs}

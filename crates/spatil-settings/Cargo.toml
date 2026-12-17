@@ -1,0 +1,23 @@
+[package]
+name = "spatil-settings"
+description = "Spatil's settings window, a Wayland client that edits spatil.toml"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+
+[features]
+default = ["design-fixture"]
+# `--snapshot`, for the fidelity tests.
+design-fixture = ["dep:serde_json", "spatil-hud/design-fixture"]
+
+[dependencies]
+spatil-config.workspace = true
+spatil-hud.workspace = true
+pollster.workspace = true
+serde_json = { workspace = true, optional = true }
+tracing.workspace = true
+tracing-subscriber.workspace = true
+wgpu.workspace = true
+winit.workspace = true

@@ -92,10 +92,10 @@ impl ApplicationHandler for App {
             }
             WindowEvent::CursorMoved { position, .. } => {
                 self.pointer = (position.x / scale, position.y / scale);
-                self.settings.motion(self.pointer.into());
+                self.settings.motion(self.pointer);
             }
             WindowEvent::MouseInput { state, button: MouseButton::Left, .. } => match state {
-                ElementState::Pressed => self.settings.press(self.pointer.into()),
+                ElementState::Pressed => self.settings.press(self.pointer),
                 ElementState::Released => self.settings.release(),
             },
             WindowEvent::MouseWheel { delta, .. } => {

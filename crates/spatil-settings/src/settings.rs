@@ -1,18 +1,11 @@
-//! Spatil Settings: the sections the design draws (World, Familiar, Familiar agent), on the HUD toolkit.
+//! The sections the design draws (World, Familiar, Familiar agent), on the HUD toolkit.
 
-pub mod app;
-#[cfg(feature = "design-fixture")]
-pub mod snapshot;
-
-use smithay::utils::{Logical, Point};
 use spatil_config::{ACCENTS, IDLE_CHOICES, SpatilConfig, edit};
-
-use spatil_hud::render::panel::PanelInstance;
 use spatil_hud::canvas::{Align, Canvas};
 use spatil_hud::css3d::{self, M4};
 use spatil_hud::menu::{MenuNode, MenuRuntime, Toggle};
-use spatil_hud::widgets::Switches;
-use spatil_hud::widgets::{self, HitList, hex, mix, over, with_canvas_alpha};
+use spatil_hud::render::panel::PanelInstance;
+use spatil_hud::widgets::{self, HitList, Switches, hex, mix, over, with_canvas_alpha};
 
 pub const WIDTH: f32 = 960.0;
 pub const HEIGHT: f32 = 620.0;
@@ -539,14 +532,14 @@ impl Settings {
 
     // ---- input ----
 
-    pub fn motion(&mut self, p: Point<f64, Logical>) {
+    pub fn motion(&mut self, p: (f64, f64)) {
         if self.menu.is_open() {
             let row = self.menu.row_at(p);
             self.menu.highlight(row);
         }
         self.hovered = self.hits.at(p);
         if let Some((key, track)) = self.dragging {
-            let v = widgets::slider_value_at(track, p.x as f32);
+            let v = widgets::slider_value_at(track, p.0 as f32);
             self.set_slider(key, v);
         }
     }
@@ -557,7 +550,7 @@ impl Settings {
         }
     }
 
-    pub fn press(&mut self, p: Point<f64, Logical>) {
+    pub fn press(&mut self, p: (f64, f64)) {
         if self.menu.is_open() {
             match self.menu.row_at(p) {
                 Some(i) => self.choose(i),
@@ -584,7 +577,7 @@ impl Settings {
                 if let Some(r) = self.hits.rect_of(|h| *h == Hit::Slider(key)) {
                     let track = [r[0] + 8.0, r[1], r[2] - 16.0, r[3]];
                     self.dragging = Some((key, track));
-                    self.set_slider(key, widgets::slider_value_at(track, p.x as f32));
+                    self.set_slider(key, widgets::slider_value_at(track, p.0 as f32));
                 }
             }
             Hit::Switch(key) => self.toggle(key),

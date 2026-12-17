@@ -1,5 +1,4 @@
-//! Spatil: a 3D spatial Wayland compositor (the `spatil` binary) and its HUD toolkit, shared
-//! with the `spatil-settings` client.
+//! Spatil: a 3D spatial Wayland compositor.
 
 pub mod backend;
 pub mod capture;
@@ -16,5 +15,4 @@ pub mod log_ring;
 pub mod output;
 pub mod renderer;
 pub mod scene;
-pub mod settings;
 pub mod state;
