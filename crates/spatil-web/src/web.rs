@@ -252,6 +252,27 @@ impl Spatil {
 
     pub fn tether(&mut self, child: usize, parent: usize) {
         self.scene.tether(child, parent);
+        self.dirty = true;
+    }
+
+    pub fn untether(&mut self, i: usize) {
+        self.scene.untether(i);
+        self.dirty = true;
+    }
+
+    pub fn pose_pane(&mut self, i: usize, x: f32, y: f32, z: f32, yaw: f32) {
+        self.scene.pose_pane(i, Vector3::new(x, y, z), yaw);
+        self.dirty = true;
+    }
+
+    pub fn drift(&mut self, i: usize, dz: f32, soft: bool) {
+        self.scene.drift(i, dz, soft);
+        self.dirty = true;
+    }
+
+    /// `[x, y, z, yaw]` where pane `i` rests; empty for no such pane.
+    pub fn home(&self, i: usize) -> Vec<f32> {
+        self.scene.home_of(i).map(|(h, yaw)| vec![h.x, h.y, h.z, yaw]).unwrap_or_default()
     }
 
     pub fn frame_pane(&mut self, i: usize) {

@@ -215,3 +215,47 @@ fn reduced_motion_arrives_at_once() {
     assert_eq!(s.pose().eye[0], 4.0);
     assert_eq!(s.aether(), 1.0);
 }
+
+#[test]
+fn a_posed_pane_moves_and_turns_on_its_springs() {
+    let mut s = scene(vec![spec(0.0, 0.0, Status::Works)]);
+    s.pose_pane(0, Vector3::new(0.3, 0.0, -0.4), 25.0);
+    s.tick(16.0);
+    assert!(s.panes[0].turn.value > 0.0 && s.panes[0].turn.value < 25.0, "it turns over time");
+    settle(&mut s);
+    let (home, yaw) = s.home_of(0).unwrap();
+    assert!((home - Vector3::new(0.3, 0.0, -0.4)).magnitude() < 1e-6 && (yaw - 25.0).abs() < 1e-4);
+    assert!((s.placed(0).yaw - 25.0).abs() < 1e-3 && (s.panes[0].pos.value().x - 0.3).abs() < 1e-3);
+}
+
+#[test]
+fn a_drift_is_slower_than_a_spring_and_a_grab_stops_it() {
+    let mut s = scene(vec![spec(0.0, 0.0, Status::Works), spec(0.6, 0.0, Status::Works)]);
+    s.drift(0, 0.5, true);
+    s.drift(1, 0.5, false);
+    for _ in 0..30 {
+        s.tick(16.0);
+    }
+    let (soft, quick) = (s.panes[0].pos.value().z, s.panes[1].pos.value().z);
+    assert!(soft > quick + 0.1, "half a second in, the drift has gone less far: {soft} vs {quick}");
+    let frames = settle(&mut s);
+    assert!(frames > 60 && (s.panes[0].pos.value().z + 0.5).abs() < 1e-3 && !s.panes[0].soft);
+    s.drift(0, -0.5, true);
+    let [x, y] = css_point(&s, 0, 115.0, 80.0);
+    s.grab(0, x, y, 0.0);
+    assert!(!s.panes[0].soft, "a held pane leaves the drift");
+}
+
+#[test]
+fn a_group_follows_the_pane_it_is_tethered_to_and_stays_put_when_let_go() {
+    let mut s = scene(vec![spec(0.0, 0.0, Status::Works), spec(0.4, -0.3, Status::Works)]);
+    s.tether(1, 0);
+    s.pose_pane(0, Vector3::new(0.2, 0.0, 0.0), 0.0);
+    settle(&mut s);
+    assert!((s.panes[1].pos.value() - Vector3::new(0.6, 0.0, -0.3)).magnitude() < 1e-3, "it kept its offset");
+    s.untether(1);
+    s.pose_pane(0, Vector3::new(-0.4, 0.0, 0.0), 0.0);
+    settle(&mut s);
+    assert!((s.panes[1].pos.value() - Vector3::new(0.6, 0.0, -0.3)).magnitude() < 1e-3, "let go, it stays");
+    assert!((s.home_of(1).unwrap().0 - Vector3::new(0.6, 0.0, -0.3)).magnitude() < 1e-3);
+}

@@ -20,6 +20,8 @@ const MINIMIZED_FADE: f32 = 0.45;
 const GLIDE_STOP: f32 = 0.03;
 /// A release moving down faster than this, and mostly down, is a flick that minimizes.
 const RELEASE_STILL_MS: f64 = 150.0;
+/// The tidy desk's drift: slow enough to watch, critically damped.
+const SOFT_STIFFNESS: f32 = 6.0;
 const FLICK_SPEED: f32 = 1.1;
 const SETTLE: f32 = 1e-4;
 /** Panes this far from the eye have faded out. */
@@ -273,6 +275,10 @@ pub struct Pane {
     pub hidden: bool,
     reveal: Option<RevealSpec>,
     tether: Option<(usize, Vector3<f32>)>,
+    /// Degrees turned from its resting yaw, on a spring.
+    turn: Spring,
+    /// Moving on the slow spring of a drift, until it arrives.
+    soft: bool,
     /// The element's CSS size, px.
     element: [f32; 2],
     /// A hash in 0..1, so Aether lifts panes to different heights.
@@ -301,13 +307,15 @@ impl Pane {
             hidden: spec.hidden,
             reveal: spec.reveal,
             tether: None,
+            turn: Spring::new(0.0),
+            soft: false,
             element: [spec.w * 1000.0, spec.h * 1000.0],
             jitter: ((index as f32 * 12.9898).sin() * 43758.547).fract().abs(),
         }
     }
 
     fn normal(&self) -> Vector3<f32> {
-        let (p, y) = (self.pitch.to_radians(), self.yaw.to_radians());
+        let (p, y) = (self.pitch.to_radians(), (self.yaw + self.turn.value).to_radians());
         Vector3::new(y.sin() * p.cos(), p.sin(), y.cos() * p.cos())
     }
 }
@@ -507,6 +515,7 @@ impl Scene {
         let p = &mut self.panes[i];
         p.held = Some(Held { offset: point - hit, plane_point: point, normal, samples: vec![(now_ms, point)] });
         p.glide = None;
+        p.soft = false;
         p.lift.goal = HELD_LIFT;
     }
 
@@ -599,8 +608,43 @@ impl Scene {
         if child >= self.panes.len() || parent >= self.panes.len() || child == parent {
             return;
         }
-        let offset = self.panes[child].home - self.panes[parent].home;
+        let offset = self.panes[child].pos.goal() - self.panes[parent].pos.goal();
         self.panes[child].tether = Some((parent, offset));
+    }
+
+    /// Lets a tethered pane go; it rests where the tether had brought it.
+    pub fn untether(&mut self, i: usize) {
+        let Some(p) = self.panes.get_mut(i) else { return };
+        if p.tether.take().is_some() {
+            p.home = p.pos.goal();
+            p.pos.set_goal(p.home);
+        }
+    }
+
+    /// Sends pane `i` to a new home and yaw (degrees), both on their springs.
+    pub fn pose_pane(&mut self, i: usize, home: Vector3<f32>, yaw: f32) {
+        let Some(p) = self.panes.get_mut(i) else { return };
+        p.home = Vector3::new(home.x, home.y.max(0.0), home.z);
+        p.glide = None;
+        p.pos.set_goal(p.home);
+        p.turn.goal = yaw - p.yaw;
+    }
+
+    /// Moves pane `i`'s home back by `dz` (forward if negative), on the slow drift spring if `soft`.
+    pub fn drift(&mut self, i: usize, dz: f32, soft: bool) {
+        let Some(p) = self.panes.get_mut(i) else { return };
+        if p.held.is_some() {
+            return;
+        }
+        p.home.z -= dz;
+        p.glide = None;
+        p.soft = soft;
+        p.pos.set_goal(p.home);
+    }
+
+    /// Where pane `i` rests, and its yaw in degrees.
+    pub fn home_of(&self, i: usize) -> Option<(Vector3<f32>, f32)> {
+        self.panes.get(i).map(|p| (p.home, p.yaw + p.turn.goal))
     }
 
     /// Flies the camera to face pane `i`, lifted from its row, as Alt+Tab frames a window.
@@ -668,13 +712,21 @@ impl Scene {
                 }
                 moving = true;
             }
-            if let Some((parent, offset)) = p.tether {
+            if let (Some((parent, offset)), None) = (p.tether, &p.held) {
                 p.pos.set_goal(parents[parent] + offset);
                 if self.cut { p.pos.snap() } else { moving |= p.pos.tick(tk, 2.0 * tk.sqrt(), dt) }
             } else if p.held.is_none() && p.glide.is_none() {
-                if self.cut { p.pos.snap() } else { moving |= p.pos.tick(k, c, dt) }
+                if self.cut {
+                    p.pos.snap();
+                } else if p.soft {
+                    let still = !p.pos.tick(SOFT_STIFFNESS, 2.0 * SOFT_STIFFNESS.sqrt(), dt);
+                    p.soft = !still;
+                    moving |= !still;
+                } else {
+                    moving |= p.pos.tick(k, c, dt);
+                }
             }
-            for s in [&mut p.lift, &mut p.fade] {
+            for s in [&mut p.lift, &mut p.fade, &mut p.turn] {
                 if self.cut { s.snap() } else { moving |= s.tick(k, c, dt) }
             }
         }
@@ -685,7 +737,7 @@ impl Scene {
         let p = &self.panes[i];
         let a = self.aether();
         let mut pos = p.pos.value();
-        let (mut pitch, mut yaw) = (p.pitch, p.yaw);
+        let (mut pitch, mut yaw) = (p.pitch, p.yaw + p.turn.value);
         let mut opacity = p.status.opacity() * p.fade.value.clamp(0.0, 1.0);
         if let Some(r) = p.reveal {
             let e = ease_in_out(self.reveal());
