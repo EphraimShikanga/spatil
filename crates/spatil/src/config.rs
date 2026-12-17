@@ -857,7 +857,7 @@ mod tests {
     #[test]
     fn the_shipped_example_config_matches_the_built_in_defaults() {
         let example: SpatilConfig =
-            toml::from_str(include_str!("../assets/spatil.toml")).expect("assets/spatil.toml");
+            toml::from_str(include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/../../assets/spatil.toml"))).expect("assets/spatil.toml");
         let defaults = SpatilConfig::default();
 
         assert_eq!(example.input.world_modifier, defaults.input.world_modifier);
@@ -919,7 +919,7 @@ mod tests {
     #[test]
     fn every_documented_action_and_modifier_actually_parses() {
         let example: SpatilConfig =
-            toml::from_str(include_str!("../assets/spatil.toml")).expect("assets/spatil.toml");
+            toml::from_str(include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/../../assets/spatil.toml"))).expect("assets/spatil.toml");
         let compiled = example.compile_keybindings();
         assert_eq!(
             compiled.len(),

@@ -3,10 +3,10 @@ use std::path::Path;
 
 use super::SpatilConfig;
 
-const EXAMPLE_CONFIG: &str = include_str!("../../assets/spatil.toml");
+const EXAMPLE_CONFIG: &str = include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/../../assets/spatil.toml"));
 const EXAMPLE_HOOKS: &[(&str, &str)] = &[
-    ("auto_place.py", include_str!("../../assets/hooks/auto_place.py")),
-    ("place_next.py", include_str!("../../assets/hooks/place_next.py")),
+    ("auto_place.py", include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/../../assets/hooks/auto_place.py"))),
+    ("place_next.py", include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/../../assets/hooks/place_next.py"))),
 ];
 
 /// Writes the example config and hook into the config directory on first run,

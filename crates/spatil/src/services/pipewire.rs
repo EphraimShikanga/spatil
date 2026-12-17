@@ -1029,7 +1029,7 @@ mod tests {
         assert_eq!(merged, vec![mic, cam, discord]);
         assert_eq!(PrivacyKind::Camera.what(), "Camera");
         assert_eq!((PrivacyKind::Microphone.icon(), PrivacyKind::Camera.icon()), ("privacy-mic", "privacy-camera"));
-        let svg = include_str!("../../assets/icons/familiar/privacy-camera.svg");
+        let svg = include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/../../assets/icons/familiar/privacy-camera.svg"));
         assert!(svg.contains(r#"viewBox="0 0 24 24""#) && svg.contains("#F2F4F8"));
     }
 }
