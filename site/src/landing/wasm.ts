@@ -4,10 +4,25 @@ import type { Module } from './live';
 /** Floats per pane from `Spatil.panes()`. */
 export const STRIDE = 20;
 
+/** The GPU's name as WebGL reports it, which a faked user agent doesn't change. */
+function gpuName(): string {
+  try {
+    const gl = document.createElement('canvas').getContext('webgl');
+    const info = gl?.getExtension('WEBGL_debug_renderer_info');
+    const name = info ? String(gl!.getParameter(info.UNMASKED_RENDERER_WEBGL)) : '';
+    gl?.getExtension('WEBGL_lose_context')?.loseContext();
+    return name;
+  } catch {
+    return '';
+  }
+}
+
 /** Chromium on Linux: its WebGPU canvas hands Vulkan images too small for some canvas sizes, so the scene draws nothing. */
-function brokenWebGpu(): boolean {
-  const ua = navigator.userAgent;
-  return /Linux/.test(ua) && !/Android|CrOS/.test(ua) && /Chrome\//.test(ua);
+export function brokenWebGpu(ua = navigator.userAgent, gpu = gpuName): boolean {
+  if (!/Chrome\//.test(ua) || /CrOS/.test(ua)) return false;
+  if (/Linux/.test(ua) && !/Android/.test(ua)) return true;
+  // A desktop's device emulation says Android; its GPU still says what it is.
+  return /Android/.test(ua) && /Mesa|Intel|AMD|Radeon|NVIDIA|GeForce|llvmpipe|SwiftShader/i.test(gpu());
 }
 
 export async function pickBuild(): Promise<'webgpu' | 'webgl'> {
