@@ -42,7 +42,7 @@ const wheel = async (dy) => {
   await send('Input.dispatchMouseEvent', { type: 'mouseWheel', x: 720, y: 450, deltaX: 0, deltaY: dy });
   await sleep(2200);
 };
-const labels = (kind) => js(`[...document.querySelectorAll("[data-label='${kind}']")].map((e) => { const b = e.getBoundingClientRect(); return { x: b.left + b.width / 2, y: b.top, on: e.style.visibility === 'visible' && Number(e.style.opacity || 1) > 0.5 && b.left > 0 && b.right < innerWidth }; })`);
+const labels = (kind) => js(`[...document.querySelectorAll("[data-label='${kind}']")].map((e) => { const b = e.getBoundingClientRect(); return { x: b.left + b.width / 2, y: b.top, on: e.style.visibility === 'visible' && Number(e.style.opacity || 1) > 0.5 && b.left + b.width / 2 > 0 && b.left + b.width / 2 < innerWidth }; })`);
 const shown = (sel) => js(`[...document.querySelectorAll(${JSON.stringify(sel)})].filter((e) => e.style.visibility === 'visible').length`);
 
 await motion('no-preference');
@@ -147,12 +147,12 @@ check('the roadmap turns the same scene, with no reload', (await until("location
 await sleep(3500);
 await shot('roadmap');
 const decks = await labels('roadmap');
-const near = decks.slice(0, 3);
-check('the roadmap: Now at the front left, the next decks back to the right, by name', near[0].on && near[0].x < 720 && near.every((d, i) => !i || (d.x > near[i - 1].x && d.y < near[i - 1].y)) && (await js("document.querySelectorAll(\"[data-label='roadmap']\")[1].textContent.trim().startsWith('Sessions')")) && !(await shown("[data-label='atlas']")), decks);
+check('the roadmap opens on the whole road: Now at the front left, every deck back to the right, by name', decks.every((d) => d.on) && decks[0].x < 300 && decks.every((d, i) => !i || (d.x > decks[i - 1].x && d.y < decks[i - 1].y)) && (await js("document.querySelectorAll(\"[data-label='roadmap']\")[1].textContent.trim().startsWith('Sessions')")) && !(await shown("[data-label='atlas']")), decks);
+await wheel(120);
 await wheel(120);
 await wheel(120);
 const on2 = await labels('roadmap');
-check('the wheel walks down the road: the decks passed fade, the next stands at the front left', !on2[0].on && !on2[1].on && on2[2].on && on2[2].x < 720, on2);
+check('the wheel walks down the road deck by deck: the decks passed fade, the next stands at the front left', !on2[0].on && !on2[1].on && on2[2].on && on2[2].x < 720, on2);
 await shot('roadmap-walk');
 await js("document.querySelector('.views a[href=\"/atlas/\"]').click()");
 await until("location.pathname === '/atlas/'", 6000);

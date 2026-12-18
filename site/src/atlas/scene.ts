@@ -17,6 +17,8 @@ interface Layout {
   starts: number[];
   /** Where each deck of the roadmap's road begins, along -z. */
   decks: number[];
+  /** How long the roadmap's road is, from Now's first tile to the last idea. */
+  road: number;
   side: number;
   column: number[];
   rank: number[];
@@ -37,7 +39,7 @@ const OPACITY = 16;
 const DEPTH = 17;
 const VISIBLE = 18;
 /** How far the fog reaches in each view: the Atlas's rows run far deeper than the landing's. */
-const FOG = { atlas: 4, roadmap: 1.8 };
+const FOG = { atlas: 4, roadmap: 2.2 };
 const WHEEL_STEP = 60;
 const WHEEL_REST_MS = 450;
 
@@ -76,6 +78,7 @@ class AtlasScene {
     this.canvas = root.querySelector('[data-atlas-canvas]')!;
     this.dimmer = root.querySelector('[data-atlas-dimmer]')!;
     this.says = root.querySelector('[data-atlas-says]')!;
+    this.stop = this.first();
     this.start();
   }
 
@@ -163,7 +166,9 @@ class AtlasScene {
     const fz = -Math.cos(rad(side));
     const [[cx, cz], d, rise] = spot
       ? [[spot[0], spot[2]] as [number, number], 1.1, 0.12]
-      : [[-0.22 * Math.cos(rad(side)), this.data.decks[this.stop] - 0.8 + 0.22 * Math.sin(rad(side))] as [number, number], 2.3 / Math.min(1, aspect / 1.6), 0.16];
+      : this.stop < 0
+        ? this.whole(aspect)
+        : [[-0.22 * Math.cos(rad(side)), this.data.decks[this.stop] - 0.8 + 0.22 * Math.sin(rad(side))] as [number, number], 2.3 / Math.min(1, aspect / 1.6), 0.16];
     return [cx - fx * d, rise * d, cz - fz * d, 0, side, SHIFT, FOVY];
   }
 
@@ -172,6 +177,22 @@ class AtlasScene {
   }
 
   /** How many stops the walk has: the Atlas's statuses, or the roadmap's decks. */
+  /** The whole road, from its near end at the left edge to its far end at the right: where on it
+   * the camera looks and from how far, solved from where both ends land across the screen. */
+  private whole(aspect: number): [[number, number], number, number] {
+    const [a, b] = [Math.sin(rad(this.data.side)), Math.cos(rad(this.data.side))];
+    const k = TAN * aspect;
+    const [left, right] = [0.86 * k, 0.84 * k];
+    const near = left / (a + left * b);
+    const d = this.data.road / (near + right / (a - right * b));
+    return [[0, -near * d], d, 0.16];
+  }
+
+  /** Where the walk starts: the Atlas at its front row, the roadmap at the whole road. */
+  private first(): number {
+    return this.view === 'atlas' ? 0 : -1;
+  }
+
   private stops(): number {
     return this.view === 'atlas' ? this.data.starts.length : this.data.decks.length;
   }
@@ -213,7 +234,7 @@ class AtlasScene {
     this.view = view;
     if (!s) return;
     if (s.presented() >= 0) s.dismiss();
-    this.stop = 0;
+    this.stop = this.first();
     this.at = -1;
     this.on = -1;
     this.only = '';
@@ -246,7 +267,7 @@ class AtlasScene {
 
   /** The group the keys move between: the Atlas's chapter, or the roadmap's deck. */
   private group(): number {
-    return this.view === 'atlas' ? this.at : this.stop;
+    return this.view === 'atlas' ? this.at : Math.max(0, this.stop);
   }
 
   private settle(): void {
@@ -258,7 +279,7 @@ class AtlasScene {
 
   /** Walks to a stop: the Atlas's status rows, or the roadmap's decks. */
   private walk(n: number): void {
-    this.stop = Math.max(0, Math.min(this.stops() - 1, n));
+    this.stop = Math.max(this.first(), Math.min(this.stops() - 1, n));
     this.on = -1;
     this.settle();
   }
@@ -314,7 +335,7 @@ class AtlasScene {
       if (s.presented() >= 0) s.dismiss();
       else if (this.on >= 0) this.on = -1;
       else if (this.at >= 0) this.at = -1;
-      else if (this.stop > 0) this.stop = 0;
+      else if (this.stop > this.first()) this.stop = this.first();
       else return;
       e.preventDefault();
       this.settle();
@@ -474,8 +495,15 @@ class AtlasScene {
       const show = a[o + VISIBLE] > 0 && a[o + OPACITY] > 0.004;
       el.style.visibility = show ? 'visible' : 'hidden';
       if (!show) return;
-      el.style.transform = `matrix3d(${a.subarray(o, o + 16).join(',')})`;
-      el.style.opacity = a[o + OPACITY] >= 0.999 ? '' : a[o + OPACITY].toFixed(3);
+      if (el.dataset.label === 'roadmap') {
+        // Where the top middle of its pane lands on the screen.
+        const u = parseFloat(el.style.width) / 2;
+        const w = a[o + 3] * u + a[o + 15];
+        el.style.transform = `translate(${(a[o] * u + a[o + 12]) / w - u}px, ${(a[o + 1] * u + a[o + 13]) / w}px)`;
+      } else el.style.transform = `matrix3d(${a.subarray(o, o + 16).join(',')})`;
+      // A flat name doesn't fade into the fog (which leaves panes at half or more), only out as the walk passes it.
+      const op = el.dataset.label === 'roadmap' ? Math.min(1, a[o + OPACITY] * 2) : a[o + OPACITY];
+      el.style.opacity = op >= 0.999 ? '' : op.toFixed(3);
       el.style.zIndex = String(i === top ? 99999 : Math.max(1, Math.round(60000 - a[o + DEPTH] * 600)));
     });
     const dim = s.dim();

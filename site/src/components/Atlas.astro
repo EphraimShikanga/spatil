@@ -57,7 +57,7 @@ const groups = [
 // between decks. The camera looks at it from SIDE degrees round, so the road runs off to the right.
 const SIDE = 52;
 const PITCH = 0.035;
-const APART = 0.8;
+const APART = 0.55;
 const deckZ: number[] = [];
 const roadAt = new Map<Feature, Spot>();
 groups.reduce((z, g) => {
@@ -65,6 +65,7 @@ groups.reduce((z, g) => {
   g.features.forEach((f, k) => roadAt.set(f, [0, 0, z - k * PITCH]));
   return z - (g.features.length - 1) * PITCH - APART;
 }, 0);
+const road = APART - groups.reduce((z, g) => z - (g.features.length - 1) * PITCH - APART, 0);
 
 const tiles = features.map((f) => {
   const c = chapterOf(f);
@@ -87,6 +88,7 @@ const layout = JSON.stringify({
   columns: shown.map((c) => ({ x: chapterX(c.slug), slug: c.slug })),
   starts,
   decks: deckZ,
+  road,
   side: SIDE,
   column: features.map((f) => shown.findIndex((c) => c.slug === f.chapter)),
   rank: features.map((f) => ORDER.indexOf(f.status)),
@@ -528,12 +530,18 @@ const description =
     color: var(--body);
     pointer-events: none;
   }
+  /* The roadmap's names lie flat on the screen at one size, under the first tile of their deck. */
   .label.deck {
     flex-direction: column;
+    justify-content: flex-start;
     gap: 2px;
+    padding-top: 10px;
     font-family: var(--sans);
-    font-size: 30px;
+    font-size: 14px;
     color: var(--text);
+  }
+  .label.deck small {
+    font-size: 11px;
   }
   .label small {
     font-family: var(--mono);
