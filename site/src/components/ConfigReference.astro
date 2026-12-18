@@ -1,6 +1,7 @@
 ---
 import Blocks from './Blocks.astro';
 import { anchor, configRef, inline } from '../data/ref';
+import { PREVIEWS, controlValue } from '../data/previews';
 
 const sections = configRef.sections.filter((s) => s.name !== 'keybindings');
 ---
@@ -33,6 +34,32 @@ const sections = configRef.sections.filter((s) => s.name !== 'keybindings');
           </div>
           {k.summary && <p class="summary" set:html={inline(k.summary)} />}
           <Blocks blocks={k.description} />
+          {(() => {
+            const path = s.name ? `${s.name}.${k.name}` : k.name;
+            const p = PREVIEWS[path];
+            if (!p) return null;
+            const value = controlValue(k.value);
+            const label = `Try ${k.name}`;
+            return (
+              <figure class="preview" data-preview-key={path} data-picture={p.picture} data-name={k.name} data-default={value} data-quoted={String(k.value.startsWith('"'))} hidden>
+                <div class={`pic pic-${p.picture}`} data-pic aria-hidden="true" />
+                <figcaption>
+                  {p.control.kind === 'color' && <input type="color" aria-label={label} value={value} />}
+                  {p.control.kind === 'range' && <input type="range" aria-label={label} min={p.control.min} max={p.control.max} step={p.control.step} value={value} />}
+                  {p.control.kind === 'choice' && (
+                    <span class="choices" role="group" aria-label={label}>
+                      {p.control.choices.map((c) => <button type="button" data-choice={c}>{c.replace('_', ' ')}</button>)}
+                    </span>
+                  )}
+                  <code data-line />
+                  <span class="acts">
+                    <button type="button" data-copy>Copy</button>
+                    <button type="button" data-reset hidden>Reset</button>
+                  </span>
+                </figcaption>
+              </figure>
+            );
+          })()}
         </div>
       ))}
     </section>
@@ -43,6 +70,11 @@ const sections = configRef.sections.filter((s) => s.name !== 'keybindings');
   <h2 id="keybindings"><code>[keybindings]</code></h2>
   <p>Every binding, every action and the combo syntax are on <a href="/docs/configure/keybindings/">Keybindings</a>.</p>
 </section>
+
+<script>
+  import { previews } from '../docs/previews';
+  document.addEventListener('astro:page-load', previews);
+</script>
 
 <style>
   .toc {
@@ -120,5 +152,205 @@ const sections = configRef.sections.filter((s) => s.name !== 'keybindings');
   }
   .ref-key:target .head code {
     color: var(--accent);
+  }
+
+  .preview {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 14px 18px;
+    align-items: center;
+    margin: 6px 0 4px;
+    padding: 12px;
+    background: var(--deep);
+    border: 1px solid var(--hair);
+    border-radius: var(--radius-tile);
+  }
+  .preview[hidden] {
+    display: none;
+  }
+  .pic {
+    position: relative;
+    width: 220px;
+    height: 128px;
+    flex: none;
+    overflow: hidden;
+    border-radius: 10px;
+    background: var(--world);
+  }
+  figcaption {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 10px;
+    min-width: 0;
+    flex: 1 1 200px;
+  }
+  figcaption code {
+    font-size: 13px;
+    color: var(--t2);
+    background: none;
+    padding: 0;
+    word-break: break-all;
+  }
+  .preview.changed figcaption code {
+    color: var(--text);
+  }
+  input[type='range'] {
+    width: 100%;
+    max-width: 260px;
+    accent-color: var(--accent);
+  }
+  input[type='color'] {
+    width: 44px;
+    height: 30px;
+    padding: 0;
+    border: 1px solid var(--hair);
+    border-radius: 8px;
+    background: none;
+    cursor: pointer;
+  }
+  .choices,
+  .acts {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  figcaption button {
+    font: inherit;
+    font-size: 12px;
+    padding: 4px 10px;
+    color: var(--body);
+    background: var(--s2);
+    border: 1px solid var(--hair);
+    border-radius: 999px;
+    cursor: pointer;
+  }
+  figcaption button:hover {
+    color: var(--text);
+  }
+  figcaption button[aria-pressed='true'] {
+    color: var(--text);
+    border-color: var(--accent);
+  }
+  .pic :global(.stage) {
+    display: grid;
+    place-items: center;
+    height: 100%;
+    background: radial-gradient(circle at 50% 60%, #1a1f27, var(--world) 70%);
+  }
+  .pic :global(.screen) {
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(#14181e, #0c0e12);
+  }
+  .pic :global(.dot) {
+    position: absolute;
+    border-radius: 50%;
+    box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.2);
+  }
+  .pic :global(.floor) {
+    position: absolute;
+    inset: 0;
+    perspective: 160px;
+    perspective-origin: 50% 0%;
+  }
+  .pic :global(.plane) {
+    position: absolute;
+    left: -60%;
+    right: -60%;
+    top: 30%;
+    height: 220%;
+    transform: rotateX(72deg);
+    transform-origin: 50% 0;
+  }
+  .pic :global(.fog) {
+    position: absolute;
+    inset: 0;
+  }
+  .pic :global(.sky) {
+    display: block;
+    width: 100%;
+    height: 100%;
+  }
+  .pic :global(.desk) {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    place-items: center;
+    background: linear-gradient(#14181e, #0c0e12);
+  }
+  .pic :global(.pane) {
+    position: absolute;
+    border-radius: 4px;
+    background: #d9dee6;
+  }
+  .pic :global(.pane.back) {
+    width: 34%;
+    height: 40%;
+    left: 14%;
+    top: 22%;
+    opacity: 0.45;
+  }
+  .pic :global(.pane.front) {
+    width: 38%;
+    height: 46%;
+    left: 44%;
+    top: 34%;
+  }
+  .pic :global(.pane.a) {
+    width: 28%;
+    height: 34%;
+    left: 6%;
+    top: 14%;
+  }
+  .pic :global(.pane.b) {
+    width: 30%;
+    height: 36%;
+    left: 62%;
+    top: 10%;
+  }
+  .pic :global(.pane.c) {
+    width: 32%;
+    height: 32%;
+    left: 36%;
+    top: 60%;
+  }
+  .pic :global(.shade) {
+    position: absolute;
+    inset: 0;
+  }
+  .pic :global(.pane.shown) {
+    position: relative;
+    background: #f2f4f8;
+    transition: width var(--open-ms) var(--ease-out), height var(--open-ms) var(--ease-out);
+  }
+  .pic :global(.page) {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    place-items: center;
+    background: #e9edf2;
+  }
+  .pic :global(.sheet) {
+    display: grid;
+    gap: 8px;
+    width: 70%;
+  }
+  .pic :global(.sheet i) {
+    display: block;
+    height: 8px;
+    border-radius: 4px;
+    background: #9aa6b5;
+  }
+  .pic :global(.sheet b) {
+    display: block;
+    height: 26px;
+    border-radius: 6px;
+    background: linear-gradient(90deg, #4a90e2, #7fd1c7, #f5a524);
+  }
+  .pic :global(.warm) {
+    position: absolute;
+    inset: 0;
+    mix-blend-mode: multiply;
   }
 </style>

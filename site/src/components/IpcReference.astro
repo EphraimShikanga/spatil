@@ -2,10 +2,13 @@
 import { inline, ipcRef } from '../data/ref';
 
 /** The JSON a command sends, without the fields it leaves empty. */
+const FIELDS = ['command', 'window_id', 'args', 'text', 'lines'];
 const wire = (json: Record<string, unknown>) =>
-  JSON.stringify(Object.fromEntries(Object.entries(json).filter(([, v]) => v !== null && !(Array.isArray(v) && v.length === 0))));
+  JSON.stringify(Object.fromEntries(FIELDS.map((k) => [k, json[k]]).filter(([, v]) => v != null && !(Array.isArray(v) && v.length === 0))));
+const known = ipcRef.groups.flatMap((g) => g.commands.flatMap((c) => [c.name, ...c.aliases]));
 ---
 
+<div class="ipc" data-ipc-known={JSON.stringify(known)}>
 {
   ipcRef.groups.map((g) => (
     <section class="group">
@@ -26,13 +29,19 @@ const wire = (json: Record<string, unknown>) =>
               {c.lines && (<><dt><code>lines</code></dt><dd set:html={inline(c.lines)} /></>)}
             </dl>
           )}
-          <pre class="example" data-ipc-example={c.example}><code>{c.example}</code></pre>
-          <pre class="wire"><code>{wire(c.json)}</code></pre>
+          <form class="console" data-ipc-example={c.example}>
+            <label>
+              <span class="prompt" aria-hidden="true">$</span>
+              <input value={c.example} spellcheck="false" autocomplete="off" aria-label={`Try ${c.name}: a spatil msg line`} />
+            </label>
+            <pre class="wire" data-ipc-wire aria-live="polite"><code>{wire(c.json)}</code></pre>
+          </form>
         </article>
       ))}
     </section>
   ))
 }
+</div>
 
 <h2 id="events">Events Spatil sends unasked</h2>
 <p>Besides the answers above, every connected script hears these as they happen.</p>
@@ -50,6 +59,11 @@ const wire = (json: Record<string, unknown>) =>
     }
   </tbody>
 </table>
+
+<script>
+  import { ipcConsoles } from '../docs/ipc-console';
+  document.addEventListener('astro:page-load', ipcConsoles);
+</script>
 
 <style>
   .command {
@@ -89,11 +103,48 @@ const wire = (json: Record<string, unknown>) =>
     margin: 0;
     color: var(--body);
   }
-  .example,
-  .wire {
-    margin: 6px 0 0;
+  .console {
+    display: flex;
+    flex-direction: column;
+    gap: 0;
+    margin: 10px 0 0;
+    border: 1px solid var(--hair);
+    border-radius: var(--radius-field);
+    background: var(--code-bg);
+    overflow: hidden;
   }
-  .wire {
-    opacity: 0.75;
+  .console label {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 12px;
+    font-family: var(--mono);
+    font-size: 13.5px;
+  }
+  .prompt {
+    color: var(--t3);
+  }
+  .console input {
+    flex: 1;
+    min-width: 0;
+    font: inherit;
+    color: var(--text);
+    background: none;
+    border: 0;
+    outline: none;
+  }
+  .console:focus-within {
+    border-color: color-mix(in srgb, var(--accent) 60%, transparent);
+  }
+  .console .wire {
+    margin: 0;
+    padding: 8px 12px;
+    background: none;
+    border-radius: 0;
+    border-top: 1px solid var(--hair);
+    color: var(--t2);
+  }
+  .console .wire.error {
+    color: var(--amber);
   }
 </style>

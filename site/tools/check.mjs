@@ -77,11 +77,33 @@ const commands = ipc.groups.flatMap((g) => g.commands.map((c) => c.name));
 await go('/docs/build/scripting/');
 check('the scripting page lists every command', (await js(`JSON.stringify([...document.querySelectorAll('article[id^="command-"]')].map((a) => a.id.slice(8)))`)) === JSON.stringify(commands));
 check('each command shows its spatil msg line', (await js(`document.querySelectorAll('[data-ipc-example]').length`)) === commands.length);
+await js(`(() => { const i = document.querySelector('#command-move_cluster input'); i.focus(); i.value = 'spatil msg move 2 1 0 -4'; i.dispatchEvent(new Event('input')); })()`);
+check('a console shows the JSON its line sends', await until(`document.querySelector('#command-move_cluster [data-ipc-wire]').textContent === '{"command":"move","window_id":2,"args":[1,0,-4]}'`, 15000));
+await js(`(() => { const i = document.querySelector('#command-move_cluster input'); i.value = 'spatil msg mvoe 2'; i.dispatchEvent(new Event('input')); })()`);
+check('a console says when a command is unknown', await until(`document.querySelector('#command-move_cluster [data-ipc-wire]').classList.contains('error')`));
 await go('/docs/reference/protocols/');
 check('the protocols page lists xdg_wm_base', await js(`[...document.querySelectorAll('td code')].some((c) => c.textContent === 'xdg_wm_base')`));
 await go('/docs/');
 check('the docs map shows the new sections', await js(`['/docs/build/scripting/', '/docs/contribute/architecture/', '/docs/reference/faq/'].every((h) => document.querySelector('a[href="' + h + '"]'))`));
 check('the docs map still lists the changelog', await js(`!!document.querySelector('a[href="/changelog/"]')`));
+
+await go('/docs/configure/reference/');
+check('visual keys have a preview', (await js(`document.querySelectorAll('[data-preview-key]:not([hidden])').length`)) >= 15);
+await js(`(() => { const i = document.querySelector('[data-preview-key="shell.familiar_accent"] input'); i.value = '#ff0000'; i.dispatchEvent(new Event('input')); })()`);
+check('a preview writes the line to copy', (await js(`document.querySelector('[data-preview-key="shell.familiar_accent"] [data-line]').textContent`)) === 'familiar_accent = "#ff0000"');
+check('the orb preview takes the colour', await js(`!!document.querySelector('[data-preview-key="shell.familiar_color"] [data-pic] [fill="#ff0000"], [data-preview-key="shell.familiar_color"] [data-pic] [stroke="#ff0000"]')`));
+await js(`document.querySelector('[data-preview-key="shell.familiar_accent"] [data-reset]').click()`);
+check('reset puts the default back', (await js(`document.querySelector('[data-preview-key="shell.familiar_accent"] [data-reset]').hidden`)) === true);
+
+await go('/docs/configure/keybindings/');
+check('the keyboard lights Super+Q', await js(`document.querySelector('[data-kb] [data-sym="q"]').classList.contains('bound')`));
+await js(`document.querySelector('[data-kb] [data-sym="q"]').click()`);
+check('a key says what it does', (await js(`document.querySelector('[data-readout]').textContent`)).includes('close_window'));
+await js(`document.querySelector('.mods [data-mod="Shift"]').click(); document.querySelector('[data-kb] [data-sym="q"]').click()`);
+check('Shift changes the binding', (await js(`document.querySelector('[data-readout]').textContent`)).includes('quit'));
+
+await go('/404.html');
+check('the 404 closes its window', await until(`document.querySelector('[data-closing]').classList.contains('closed')`, 3000) && (await js(`document.querySelector('h1').textContent`)) === 'This window was closed.');
 
 await send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 2, mobile: true });
 await go('/');

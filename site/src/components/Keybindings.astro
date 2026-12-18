@@ -1,11 +1,16 @@
 ---
 import Blocks from './Blocks.astro';
+import KeyboardMap from './KeyboardMap.astro';
 import { inline, keysRef } from '../data/ref';
 
 const live = keysRef.bindings.filter((b) => !b.commented);
 const suggested = keysRef.bindings.filter((b) => b.commented);
 const combo = (c: string) => c.split('+');
 ---
+
+<h2 id="keyboard">On the keyboard</h2>
+<p>The starter bindings, laid out. Choose the modifiers you'd hold, and the keys they bind light up. Dashed keys are suggestions the starter file leaves commented out.</p>
+<KeyboardMap />
 
 <h2 id="combos">Writing a combo</h2>
 <Blocks blocks={keysRef.syntax.slice(1)} />

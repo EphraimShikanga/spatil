@@ -1,0 +1,242 @@
+---
+// The starter bindings on a keyboard: hold modifiers, and the keys they bind light up.
+import { keysRef } from '../data/ref';
+
+type Cap = [sym: string, label: string, width?: number];
+const letters = (s: string): Cap[] => [...s].map((c) => [c, c.toUpperCase()]);
+const ROWS: Cap[][] = [
+  [['grave', '`'], ...[...'1234567890'].map((d): Cap => [d, d]), ['minus', '-'], ['equal', '='], ['BackSpace', '⌫', 2]],
+  [['Tab', 'Tab', 1.5], ...letters('qwertyuiop'), ['bracketleft', '['], ['bracketright', ']'], ['backslash', '\\', 1.5]],
+  [['Caps_Lock', 'Caps', 1.75], ...letters('asdfghjkl'), ['semicolon', ';'], ['apostrophe', "'"], ['Return', 'Enter', 2.25]],
+  [['Shift', 'Shift', 2.25], ...letters('zxcvbnm'), ['comma', ','], ['period', '.'], ['slash', '/'], ['Shift', 'Shift', 2.75]],
+  [['Ctrl', 'Ctrl', 1.5], ['Super', 'Super', 1.5], ['Alt', 'Alt', 1.5], ['space', '', 6], ['Alt', 'Alt', 1.5], ['Super', 'Super', 1.5], ['Ctrl', 'Ctrl', 1.5]],
+];
+const SIDE: Cap[][] = [
+  [['Print', 'Print'], ['Prior', 'PgUp'], ['Next', 'PgDn']],
+  [['', ''], ['Up', '↑'], ['', '']],
+  [['Left', '←'], ['Down', '↓'], ['Right', '→']],
+];
+const MEDIA: Cap[] = [
+  ['XF86AudioLowerVolume', 'Vol −'], ['XF86AudioRaiseVolume', 'Vol +'], ['XF86AudioMute', 'Mute'], ['XF86AudioMicMute', 'Mic'],
+  ['XF86MonBrightnessDown', 'Bright −'], ['XF86MonBrightnessUp', 'Bright +'], ['XF86AudioPrev', 'Prev'], ['XF86AudioPlay', 'Play'],
+  ['XF86AudioPause', 'Pause'], ['XF86AudioNext', 'Next'], ['XF86AudioStop', 'Stop'],
+];
+const MODS = ['Super', 'Shift', 'Alt', 'Ctrl'];
+const bindings = keysRef.bindings.map((b) => ({ combo: b.combo, action: b.action, note: b.note, suggested: b.commented }));
+const cap = ([sym, label, w = 1]: Cap) => ({ sym, label, w, mod: MODS.includes(sym) });
+---
+
+<div class="kb" data-kb data-bindings={JSON.stringify(bindings)}>
+  <div class="mods" role="group" aria-label="Modifiers held">
+    {MODS.map((m) => <button type="button" data-mod={m} aria-pressed={m === 'Super' ? 'true' : 'false'}>{m}</button>)}
+    <span class="hint">Pick modifiers, then a lit key.</span>
+  </div>
+  <div class="board">
+    <div class="main">
+      {
+        ROWS.map((row) => (
+          <div class="row">
+            {row.map(cap).map((c) =>
+              c.mod ? (
+                <button type="button" class="key mod" data-mod={c.sym} style={`flex:${c.w}`} aria-label={`${c.sym} (modifier)`}>{c.label}</button>
+              ) : (
+                <button type="button" class="key" data-sym={c.sym} style={`flex:${c.w}`} aria-label={c.label || 'Space'}>{c.label}</button>
+              ),
+            )}
+          </div>
+        ))
+      }
+    </div>
+    <div class="side">
+      {
+        SIDE.map((row) => (
+          <div class="row">
+            {row.map(cap).map((c) => (c.sym ? <button type="button" class="key" data-sym={c.sym} aria-label={c.label}>{c.label}</button> : <span class="key gap" />))}
+          </div>
+        ))
+      }
+    </div>
+  </div>
+  <div class="row media">
+    {MEDIA.map(cap).map((c) => <button type="button" class="key" data-sym={c.sym} aria-label={c.label}>{c.label}</button>)}
+  </div>
+  <p class="readout" data-readout aria-live="polite">&nbsp;</p>
+</div>
+
+<script>
+  type Binding = { combo: string; action: string; note: string; suggested: boolean };
+  const MODS = ['Super', 'Shift', 'Alt', 'Ctrl'];
+  const norm = (k: string) => (k.length === 1 ? k.toLowerCase() : k);
+  const esc = (s: string) => s.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
+
+  function parse(combo: string) {
+    const parts = combo.split('+');
+    const key = norm(parts.pop()!);
+    return { key, mods: MODS.filter((m) => parts.includes(m)).join('+') };
+  }
+
+  function keyboard(root: HTMLElement) {
+    const all = (JSON.parse(root.dataset.bindings!) as Binding[]).map((b) => ({ ...b, ...parse(b.combo) }));
+    const held = new Set(['Super']);
+    const readout = root.querySelector<HTMLElement>('[data-readout]')!;
+    const mods = () => MODS.filter((m) => held.has(m)).join('+');
+    const lookup = (sym: string) => all.find((b) => b.key === norm(sym) && b.mods === mods());
+
+    const paint = () => {
+      for (const b of root.querySelectorAll<HTMLElement>('[data-mod]')) b.setAttribute('aria-pressed', String(held.has(b.dataset.mod!)));
+      for (const k of root.querySelectorAll<HTMLButtonElement>('[data-sym]')) {
+        const b = lookup(k.dataset.sym!);
+        k.classList.toggle('bound', !!b && !b.suggested);
+        k.classList.toggle('suggested', !!b?.suggested);
+        k.title = b ? b.action : '';
+      }
+    };
+    const say = (sym: string, label: string) => {
+      const b = lookup(sym);
+      const combo = [...MODS.filter((m) => held.has(m)), label || 'Space'].join(' + ');
+      readout.innerHTML = b
+        ? `<kbd>${esc(combo)}</kbd> <code>${esc(b.action)}</code>${b.suggested ? ' <span>suggested, commented out</span>' : ''}${b.note ? ` <span>${esc(b.note)}</span>` : ''}`
+        : `<kbd>${esc(combo)}</kbd> <span>${held.size ? 'is free' : 'goes to the focused window'}</span>`;
+    };
+
+    for (const b of root.querySelectorAll<HTMLElement>('[data-mod]'))
+      b.addEventListener('click', () => {
+        const m = b.dataset.mod!;
+        held.has(m) ? held.delete(m) : held.add(m);
+        paint();
+      });
+    for (const k of root.querySelectorAll<HTMLButtonElement>('[data-sym]')) {
+      const show = () => say(k.dataset.sym!, k.getAttribute('aria-label')!);
+      k.addEventListener('click', show);
+      k.addEventListener('pointerenter', show);
+      k.addEventListener('focus', show);
+    }
+    paint();
+  }
+
+  document.addEventListener('astro:page-load', () => document.querySelectorAll<HTMLElement>('[data-kb]').forEach(keyboard));
+</script>
+
+<style>
+  .kb {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    padding: 14px;
+    background: var(--deep);
+    border: 1px solid var(--hair);
+    border-radius: var(--radius-tile);
+    font-size: 12px;
+  }
+  .mods {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+  }
+  .mods button {
+    font: inherit;
+    padding: 4px 12px;
+    color: var(--body);
+    background: var(--s2);
+    border: 1px solid var(--hair);
+    border-radius: 999px;
+    cursor: pointer;
+  }
+  .hint {
+    color: var(--t2);
+    margin-left: 6px;
+  }
+  .board {
+    display: flex;
+    gap: 14px;
+  }
+  .main {
+    flex: 15;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+  .side {
+    flex: 3.2;
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-end;
+    gap: 4px;
+  }
+  .row {
+    display: flex;
+    gap: 4px;
+  }
+  .key {
+    flex: 1;
+    min-width: 0;
+    height: 34px;
+    padding: 0 2px;
+    font: inherit;
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--t3);
+    background: var(--card);
+    border: 1px solid var(--hair);
+    border-radius: 6px;
+    overflow: hidden;
+    white-space: nowrap;
+    cursor: default;
+  }
+  .key.gap {
+    visibility: hidden;
+  }
+  .key.bound {
+    color: var(--text);
+    border-color: color-mix(in srgb, var(--accent) 70%, transparent);
+    background: color-mix(in srgb, var(--accent) 18%, var(--card));
+    cursor: pointer;
+  }
+  .key.suggested {
+    color: var(--body);
+    border-style: dashed;
+    border-color: var(--t3);
+    cursor: pointer;
+  }
+  .key.mod,
+  .mods button {
+    color: var(--body);
+  }
+  .key.mod {
+    cursor: pointer;
+  }
+  .key.mod[aria-pressed='true'],
+  .mods button[aria-pressed='true'] {
+    color: var(--text);
+    background: var(--s3);
+    border-color: var(--accent);
+  }
+  .media .key {
+    height: 28px;
+    font-size: 10px;
+  }
+  .readout {
+    margin: 0;
+    min-height: 1.6em;
+    font-size: 14px;
+    color: var(--body);
+  }
+  .readout :global(span) {
+    color: var(--t2);
+    font-size: 13px;
+  }
+  @media (max-width: 640px) {
+    .board {
+      flex-direction: column;
+    }
+    .side {
+      width: 50%;
+      align-self: flex-end;
+    }
+    .key {
+      height: 28px;
+      font-size: 9px;
+    }
+  }
+</style>
