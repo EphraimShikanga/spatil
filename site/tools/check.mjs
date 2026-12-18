@@ -1,5 +1,5 @@
 // Drives the built site in headless Chrome: the orb and its card, search, keys, the persisted orb
-// across client-side navigation, the reading theme, and console errors.
+// across client-side navigation, dark docs on a light system, and console errors.
 // node tools/check.mjs BASE_URL [screenshot_dir]
 import path from 'node:path';
 import { chrome, sleep } from './cdp.mjs';
@@ -16,7 +16,7 @@ const shot = async (name) => {
 };
 const go = (url) => c.go(base + url);
 
-await send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value: 'dark' }, { name: 'prefers-reduced-motion', value: 'no-preference' }] });
+await send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value: 'light' }, { name: 'prefers-reduced-motion', value: 'no-preference' }] });
 
 const checks = {};
 const check = (name, ok) => (checks[name] = !!ok);
@@ -58,18 +58,10 @@ await shot('keys');
 await key('Escape');
 check('Esc closes the keys', await until("!document.querySelector('[data-keys]').open"));
 
-await js("document.querySelector('button[data-orb]').click()");
-await until("!document.querySelector('[data-card]').hidden");
-await js("document.querySelector('[data-pref=\"theme\"]').click()");
-check('Light pages switches the theme', (await js('document.documentElement.dataset.theme')) === 'light');
-await key('Escape');
 await js("document.querySelector('.side a[href=\"/docs/configure/reference/\"]').click()");
 await until("location.pathname === '/docs/configure/reference/'");
 await sleep(500);
-check('the theme survives navigation', (await js('document.documentElement.dataset.theme')) === 'light');
-await shot('reference-light');
-await go('/');
-check('the landing stays dark', (await js('document.documentElement.dataset.theme')) === 'dark');
+check('the docs stay dark, even when the system is light', (await js('document.documentElement.dataset.theme')) === 'dark' && !(await js('!!document.querySelector(\'[data-pref="theme"]\')')));
 
 await go('/docs/configure/keybindings/');
 await js("document.querySelector('button[data-orb]').click()");

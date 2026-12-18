@@ -6,7 +6,7 @@ import { chrome, sleep } from './cdp.mjs';
 
 const [base, shots] = process.argv.slice(2);
 const c = await chrome({ webgl: true });
-const { send, js, until, key, errors } = c;
+const { send, js, until, key, mouse, errors } = c;
 const shot = async (name) => {
   if (shots) await c.capture(path.join(shots, `${name}.png`));
 };
@@ -102,6 +102,16 @@ check('the map comes back to the page left', (await js('document.activeElement?.
 await sleep(1500);
 check('the map is at rest after flying out', !(await js('!!document.querySelector(".pane.presented")')));
 check('the orb is back at the bottom centre', (await orb()) === 'centre');
+// A real click: it focuses the page as well, and must open it rather than fly up to it.
+const [cx, cy, href] = JSON.parse(await js(`JSON.stringify((() => { const at = document.querySelector('[data-fly][aria-current=true]').dataset.fly; const p = [...document.querySelectorAll('.pane')].find((p) => p.dataset.group === at && p.tagName === 'A' && p.style.visibility === 'visible'); const b = p.getBoundingClientRect(); return [b.left + b.width / 2, b.top + b.height / 2, p.getAttribute('href')]; })())`));
+await mouse('mouseMoved', cx, cy, { buttons: 0 });
+await mouse('mousePressed', cx, cy);
+await sleep(80);
+await mouse('mouseReleased', cx, cy);
+check('a click on a page opens it', await until(`location.pathname === ${JSON.stringify(href)}`, 8000));
+await c.go(`${base}/docs/`);
+await until(() => js('document.documentElement.dataset.map === "on"'), 60000);
+await sleep(1500);
 
 for (const [url, want] of [['/', 'centre'], ['/atlas/', 'centre'], ['/roadmap/', 'centre'], ['/changelog/', 'bottom_right'], ['/404.html', 'bottom_right']]) {
   await c.go(base + url);

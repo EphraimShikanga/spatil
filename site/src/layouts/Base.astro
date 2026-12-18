@@ -29,8 +29,6 @@ const { title, description, surface, centred = surface === 'docs' } = Astro.prop
         var s = function (k) {
           try { return localStorage.getItem('spatil.' + k); } catch (e) { return null; }
         };
-        var light = s('theme') || (matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark');
-        h.dataset.theme = h.dataset.surface === 'docs' ? light : 'dark';
         h.dataset.motion = s('motion') || (matchMedia('(prefers-reduced-motion: reduce)').matches ? 'reduce' : 'full');
         h.dataset.scene = s('scene') || 'strata';
         var corner = s('orb') || ('centred' in h.dataset ? 'bottom_right' : '');

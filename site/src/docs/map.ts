@@ -191,10 +191,11 @@ export class DocsMap {
     return best === this.framed ? -1 : best;
   }
 
-  /** Tab or a click lands on a page from outside: come up to it. */
+  /** Tab lands on a page from outside: come up to it. */
   private focus(e: FocusEvent): void {
     const el = (e.target as HTMLElement).closest<HTMLElement>('[data-map-pane]');
-    if (!el || !this.s || this.quiet) return;
+    // A click focuses too; framing then would slide the page out from under the pointer.
+    if (!el || !this.s || this.quiet || !el.matches(':focus-visible')) return;
     const i = this.els.indexOf(el);
     if (i === this.framed) return;
     const n = Number(el.dataset.group);

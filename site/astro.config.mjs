@@ -10,8 +10,7 @@ export default defineConfig({
   prefetch: { prefetchAll: false, defaultStrategy: 'hover' },
   integrations: [
     expressiveCode({
-      themes: ['github-dark-default', 'github-light-default'],
-      themeCssSelector: (theme) => (theme.type === 'dark' ? '[data-theme="dark"]' : '[data-theme="light"]'),
+      themes: ['github-dark-default'],
       useDarkModeMediaQuery: false,
       styleOverrides: {
         borderRadius: '12px',

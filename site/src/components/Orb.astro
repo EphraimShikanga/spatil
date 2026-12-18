@@ -14,7 +14,6 @@ const tiles = [
 const switches = [
   { pref: 'motion', label: 'Reduced motion' },
   { pref: 'sound', label: 'Sound' },
-  { pref: 'theme', label: 'Light pages', docsOnly: true },
 ];
 ---
 
@@ -85,22 +84,19 @@ const switches = [
   const html = document.documentElement;
 
   // ── preferences ──
-  type Pref = 'motion' | 'sound' | 'theme';
+  type Pref = 'motion' | 'sound';
   const stored = (k: string) => localStorage.getItem(`spatil.${k}`);
   const store = (k: string, v: string) => localStorage.setItem(`spatil.${k}`, v);
-  const prefOn = (p: Pref) => html.dataset[p] === { motion: 'reduce', sound: 'on', theme: 'light' }[p];
+  const prefOn = (p: Pref) => html.dataset[p] === { motion: 'reduce', sound: 'on' }[p];
 
   function apply() {
     html.dataset.motion = stored('motion') ?? (matchMedia('(prefers-reduced-motion: reduce)').matches ? 'reduce' : 'full');
     html.dataset.sound = stored('sound') ?? 'on';
     html.dataset.scene = stored('scene') ?? 'strata';
     standOrb();
-    const light = stored('theme') ?? (matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark');
-    html.dataset.theme = html.dataset.surface === 'docs' ? light : 'dark';
-    html.dataset.themePref = light;
     for (const b of root.querySelectorAll<HTMLButtonElement>('[data-pref]')) {
       const p = b.dataset.pref as Pref;
-      b.setAttribute('aria-checked', String(p === 'theme' ? light === 'light' : prefOn(p)));
+      b.setAttribute('aria-checked', String(prefOn(p)));
     }
     for (const b of root.querySelectorAll<HTMLButtonElement>('[data-scene]')) {
       b.setAttribute('aria-pressed', String(b.dataset.scene === html.dataset.scene));
@@ -113,7 +109,7 @@ const switches = [
     if (pref) {
       const p = pref.dataset.pref as Pref;
       const on = pref.getAttribute('aria-checked') !== 'true';
-      store(p, { motion: on ? 'reduce' : 'full', sound: on ? 'on' : 'off', theme: on ? 'light' : 'dark' }[p]);
+      store(p, { motion: on ? 'reduce' : 'full', sound: on ? 'on' : 'off' }[p]);
       apply();
     }
     const scene = target.closest<HTMLButtonElement>('[data-scene]');

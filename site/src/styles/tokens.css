@@ -1,4 +1,4 @@
-/* Familiar's tokens, and the reading theme the docs can switch to. */
+/* Familiar's tokens: the site is dark everywhere, like Spatil. */
 :root,
 [data-theme='dark'] {
   color-scheme: dark;
@@ -23,26 +23,6 @@
     inset 0 1px 0 rgba(255, 255, 255, 0.06);
 }
 
-[data-theme='light'] {
-  color-scheme: light;
-  --world: #f4f5f7;
-  --card: #ffffff;
-  --s2: #eceef1;
-  --s3: #dde1e6;
-  --deep: #ffffff;
-  --text: #14171c;
-  --body: #2b3037;
-  --t2: #4b5360;
-  --t3: #8a919c;
-  --icon: #2b3037;
-  --accent: #2f6fbd;
-  --hair: rgba(0, 0, 0, 0.09);
-  --hair-soft: rgba(0, 0, 0, 0.06);
-  --code-bg: #ffffff;
-  --mark: rgba(47, 111, 189, 0.2);
-  --scrim: rgba(20, 23, 28, 0.18);
-  --card-shadow: 0 24px 60px rgba(20, 23, 28, 0.18), inset 0 0 0 1px rgba(0, 0, 0, 0.08);
-}
 
 :root {
   --sans: 'Instrument Sans Variable', 'Helvetica Neue', Arial, sans-serif;
