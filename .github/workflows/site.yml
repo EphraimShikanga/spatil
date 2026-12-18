@@ -49,6 +49,9 @@ jobs:
         with:
           tool: wasm-bindgen@${{ steps.bindgen.outputs.version }}
 
+      # spatil-config links libxkbcommon on native targets, which xtask is.
+      - run: sudo apt-get update && sudo apt-get install --yes --no-install-recommends libxkbcommon-dev
+
       - name: Generated reference is current
         run: cargo xtask site-ref --check
 
