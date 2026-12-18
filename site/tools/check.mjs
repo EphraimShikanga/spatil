@@ -26,6 +26,7 @@ check('landing is dark', (await js('document.documentElement.dataset.theme')) ==
 const now = await js("(() => { const d = new Date(); return String(d.getHours()).padStart(2,'0') + ':' + String(d.getMinutes()).padStart(2,'0'); })()");
 check('orb reads the clock', (await js("document.querySelector('button[data-orb]').getAttribute('aria-label')")) === `Menu, ${now}`);
 await shot('landing');
+check('the orb offers no Home on the landing', await js("document.querySelector('[data-orb-home]').hidden"));
 
 await go('/docs/start/first-session/');
 check('docs follow a dark system', (await js('document.documentElement.dataset.theme')) === 'dark');
@@ -47,6 +48,7 @@ await js("document.querySelector('.side a[href=\"/docs/configure/input/\"]').cli
 check('client router navigates', await until("location.pathname === '/docs/configure/input/'"));
 await sleep(500);
 check('orb persists across pages', await js("document.querySelector('button[data-orb]') === window.__orb"));
+check('away from the landing, the orb offers Home', await js("!document.querySelector('[data-orb-home]').hidden && document.querySelector('[data-orb-home]').getAttribute('href') === '/'"));
 
 await js('document.activeElement.blur()');
 await key('/', 'Slash');

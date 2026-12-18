@@ -20,6 +20,10 @@ const switches = [
 <div class="orb-root" transition:persist="orb" transition:name="orb" transition:animate="none">
   <div class="scrim" data-scrim hidden></div>
   <nav id="site-menu" class="card" aria-label="Menu" data-card hidden>
+    <a class="home" href="/" data-orb-home hidden>
+      <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 11l8-7 8 7M6 9.5V20h12V9.5M10 20v-6h4v6" /></svg>
+      <span>Home</span>
+    </a>
     <SearchBox variant="card" label="Search the docs" placeholder="Search the docs" />
     <div class="tiles">
       {
@@ -231,7 +235,12 @@ const switches = [
     apply();
     close(false);
   });
+  // The orb stays from page to page, so Home is offered everywhere but on the landing itself.
+  const home = card.querySelector<HTMLAnchorElement>('[data-orb-home]')!;
+  const homeHere = () => (home.hidden = location.pathname === '/');
+  homeHere();
   document.addEventListener('astro:page-load', () => {
+    homeHere();
     for (const form of document.querySelectorAll<HTMLFormElement>('[data-search]')) wireSearch(form);
   });
 </script>
@@ -388,6 +397,24 @@ const switches = [
   :global([data-motion='reduce']) .card,
   :global([data-motion='reduce']) .open .card {
     transform: translateX(-50%);
+  }
+  .home {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    height: 44px;
+    padding: 0 14px;
+    border-radius: var(--radius-tile);
+    background: var(--s2);
+    color: var(--text);
+    font-size: 13.5px;
+    font-weight: 500;
+  }
+  .home[hidden] {
+    display: none;
+  }
+  .home:hover {
+    background: var(--s3);
   }
   .tiles {
     display: grid;
