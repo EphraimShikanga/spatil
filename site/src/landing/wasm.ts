@@ -4,9 +4,16 @@ import type { Module } from './live';
 /** Floats per pane from `Spatil.panes()`. */
 export const STRIDE = 20;
 
+/** Chromium on Linux: its WebGPU canvas hands Vulkan images too small for some canvas sizes, so the scene draws nothing. */
+function brokenWebGpu(): boolean {
+  const ua = navigator.userAgent;
+  return /Linux/.test(ua) && !/Android|CrOS/.test(ua) && /Chrome\//.test(ua);
+}
+
 export async function pickBuild(): Promise<'webgpu' | 'webgl'> {
   const gpu = (navigator as Navigator & { gpu?: { requestAdapter(): Promise<unknown> } }).gpu;
-  if (gpu && !new URLSearchParams(location.search).has('webgl')) {
+  const ask = new URLSearchParams(location.search);
+  if (gpu && !ask.has('webgl') && (ask.has('webgpu') || !brokenWebGpu())) {
     try {
       if (await gpu.requestAdapter()) return 'webgpu';
     } catch {
