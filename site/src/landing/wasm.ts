@@ -17,12 +17,13 @@ function gpuName(): string {
   }
 }
 
-/** Chromium on Linux: its WebGPU canvas hands Vulkan images too small for some canvas sizes, so the scene draws nothing. */
-export function brokenWebGpu(ua = navigator.userAgent, gpu = gpuName): boolean {
-  if (!/Chrome\//.test(ua) || /CrOS/.test(ua)) return false;
+/** Chromium on a Linux desktop: its WebGPU canvas hands Vulkan images too small for some canvas sizes, so the scene draws nothing. */
+export function brokenWebGpu(ua = navigator.userAgent, gpu = gpuName, chromium = 'chrome' in window): boolean {
+  if (!chromium || /CrOS|Windows|Macintosh/.test(ua)) return false;
   if (/Linux/.test(ua) && !/Android/.test(ua)) return true;
-  // A desktop's device emulation says Android; its GPU still says what it is.
-  return /Android/.test(ua) && /Mesa|Intel|AMD|Radeon|NVIDIA|GeForce|llvmpipe|SwiftShader/i.test(gpu());
+  // DevTools' device emulation fakes the user agent (Android or iPhone); the GPU still says what it is.
+  const name = gpu();
+  return /Mesa|Intel|AMD|Radeon|NVIDIA|GeForce|Quadro|llvmpipe|SwiftShader/i.test(name) && !/Direct3D|D3D11|Metal/i.test(name);
 }
 
 export async function pickBuild(): Promise<'webgpu' | 'webgl'> {
