@@ -38,6 +38,11 @@ const field = () => js(`(() => {
   return out;
 })()`);
 const centre = (sel) => js(`(() => { const b = document.querySelector(${JSON.stringify(sel)}).getBoundingClientRect(); return [b.left + b.width / 2, b.top + b.height / 2]; })()`);
+const wheel = async (dy) => {
+  await send('Input.dispatchMouseEvent', { type: 'mouseWheel', x: 720, y: 450, deltaX: 0, deltaY: dy });
+  await sleep(2200);
+};
+const labels = (kind) => js(`[...document.querySelectorAll("[data-label='${kind}']")].map((e) => { const b = e.getBoundingClientRect(); return { x: b.left + b.width / 2, y: b.top, on: e.style.visibility === 'visible' && Number(e.style.opacity || 1) > 0.5 && b.left > 0 && b.right < innerWidth }; })`);
 const shown = (sel) => js(`[...document.querySelectorAll(${JSON.stringify(sel)})].filter((e) => e.style.visibility === 'visible').length`);
 
 await motion('no-preference');
@@ -80,7 +85,20 @@ check('and back to the Atlas', (await until("location.pathname === '/atlas/'", 6
 
 await c.go(`${base}/atlas/`);
 await on();
-await sleep(1500);
+await sleep(2500);
+const front = await field();
+await wheel(120);
+const designed = await field();
+check('the wheel walks in: what works fades behind, and the designed row comes up to the front', designed.works.shown === 0 && designed.designed.w > front.designed.w * 1.6 && designed.designed.inside, designed);
+await wheel(120);
+await wheel(120);
+const ideas = await field();
+check('and on to the ideas, as near as what works stood', ideas.planned.shown === 0 && ideas.idea.shown === ideas.idea.n && ideas.idea.w > front.works.w * 0.8 && ideas.idea.inside, ideas);
+await shot('atlas-ideas');
+check('the chapter names come along', (await labels('atlas')).every((l) => l.on && l.y > ideas.idea.y));
+await key('Escape');
+await sleep(2200);
+check('Esc walks back to the front', (await field()).works.shown === front.works.n);
 await key('ArrowRight');
 await sleep(900);
 await key('ArrowDown');
@@ -128,22 +146,26 @@ await js("document.querySelector('.views a[href=\"/roadmap/\"]').click()");
 check('the roadmap turns the same scene, with no reload', (await until("location.pathname === '/roadmap/'", 6000)) && (await js("document.querySelector('[data-atlas-canvas]').dataset.kept === '1' && document.documentElement.dataset.atlas === 'on'")));
 await sleep(3500);
 await shot('roadmap');
-const decks = await js(`[...document.querySelectorAll("[data-label='roadmap']")].map((e) => { const b = e.getBoundingClientRect(); return [b.left + b.width / 2, b.top, e.style.visibility]; })`);
-check('the roadmap: every deck named, from Now at the front left to the ideas at the back right', decks.length > 3 && decks.every((d) => d[2] === 'visible') && decks.every((d, i) => !i || (d[0] > decks[i - 1][0] && d[1] < decks[i - 1][1] + 1)) && !(await shown("[data-label='atlas']")), decks);
-const road = await field();
-check('the roadmap: every tile stands in the shot', Object.values(road).every((o) => o.shown === o.n && o.inside), road);
+const decks = await labels('roadmap');
+const near = decks.slice(0, 3);
+check('the roadmap: Now at the front left, the next decks back to the right, by name', near[0].on && near[0].x < 720 && near.every((d, i) => !i || (d.x > near[i - 1].x && d.y < near[i - 1].y)) && (await js("document.querySelectorAll(\"[data-label='roadmap']\")[1].textContent.trim().startsWith('Sessions')")) && !(await shown("[data-label='atlas']")), decks);
+await wheel(120);
+await wheel(120);
+const on2 = await labels('roadmap');
+check('the wheel walks down the road: the decks passed fade, the next stands at the front left', !on2[0].on && !on2[1].on && on2[2].on && on2[2].x < 720, on2);
+await shot('roadmap-walk');
 await js("document.querySelector('.views a[href=\"/atlas/\"]').click()");
 await until("location.pathname === '/atlas/'", 6000);
 await sleep(3500);
 const back = await field();
 check('and turns back to the Atlas', (await js("document.querySelector('[data-atlas-canvas]').dataset.kept === '1'")) && back.works.y > back.idea.y && (await shown("[data-label='atlas']")) > 10, back);
 
-await c.go(`${base}/roadmap/#phase-e`);
+await c.go(`${base}/roadmap/#monitors`);
 await on();
 await sleep(3000);
-const e = await js("document.querySelectorAll('#phase-e li').length");
-const deck = await js(`(() => { const ns = [...document.querySelectorAll('#phase-e li a')].map((a) => a.getAttribute('href')); const bs = ns.map((h) => document.querySelector('a.tile[href="' + h + '"]').getBoundingClientRect()); const x = bs.reduce((s, b) => s + b.left + b.width / 2, 0) / bs.length; return { x, w: bs[0].width }; })()`);
-check('a phase link comes up to its deck', e > 0 && Math.abs(deck.x - 720) < 300 && deck.w > 40, deck);
+const n = await js("[...document.querySelectorAll(\"[data-label='roadmap']\")].findIndex((e) => e.textContent.trim().startsWith('Monitors'))");
+const at = await labels('roadmap');
+check('a phase link walks to its deck', n > 0 && !at[0].on && at[n].on && at[n].x < 720 && (await js("document.querySelectorAll('#monitors li').length")) > 0, at);
 await shot('roadmap-phase');
 
 await c.go(`${base}/features/spatial-audio/`);

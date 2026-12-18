@@ -1,6 +1,6 @@
 ---
 import Base from '../layouts/Base.astro';
-import { chapters, chapterOf, features, phaseOf, phases, type Feature, type Status } from '../data/features';
+import { chapters, chapterOf, features, phaseAnchor, phaseOf, phases, type Feature, type Status } from '../data/features';
 
 export interface Props {
   view: 'atlas' | 'roadmap';
@@ -14,74 +14,69 @@ const GAP = 0.014;
 const ELEMENT: [number, number] = [420, 294];
 const COLUMN = 0.24;
 /** Status is depth: what works in front, and the further off a feature, the further back it stands. */
-const DEPTH: Record<Status, number> = { works: 0, designed: -3.2, planned: -5, idea: -7.2 };
-/** A chapter's tiles stand in rows of two, each row a step behind the one before and half a tile across. */
+/** Status is depth: what works in front, and each status after it further back. */
+const ORDER: Status[] = ['works', 'designed', 'planned', 'idea'];
+/** A chapter's tiles stand in rows of two, each row a step behind the one before and every other a quarter tile across. */
 const ROW = 0.4;
+const BETWEEN = 1.4;
 const LABEL: [number, number] = [0.22, 0.04];
 const name = (slug: string) => slug[0].toUpperCase() + slug.slice(1);
 
 const shown = chapters.filter((c) => features.some((f) => f.chapter === c.slug));
+const rows = (s: Status) => Math.max(...shown.map((c) => Math.ceil(features.filter((f) => f.chapter === c.slug && f.status === s).length / 2)));
+const starts: number[] = [];
+ORDER.reduce((z, s) => (starts.push(z), z - rows(s) * ROW - BETWEEN), 0);
 type Spot = [number, number, number];
 const atlasAt = new Map<Feature, Spot>();
 shown.forEach((c, n) => {
   const x = (n - (shown.length - 1) / 2) * COLUMN;
-  for (const s of Object.keys(DEPTH) as Status[]) {
+  ORDER.forEach((s, rank) => {
     const own = features.filter((f) => f.chapter === c.slug && f.status === s);
     own.forEach((f, k) => {
       const row = Math.floor(k / 2);
       const alone = row * 2 + 1 === own.length;
       const across = alone ? 0 : ((k % 2) - 0.5) * (W + GAP);
       const sway = row % 2 ? (W + GAP) / 4 : 0;
-      atlasAt.set(f, [x + across + sway, 0, DEPTH[s] - row * ROW]);
+      atlasAt.set(f, [x + across + sway, 0, starts[rank] - row * ROW]);
     });
-  }
+  });
 });
 const chapterX = (slug: string) => (shown.findIndex((c) => c.slug === slug) - (shown.length - 1) / 2) * COLUMN;
 
 // The roadmap's groups, in the order they come: an idea is an idea even with a phase, so nothing shows twice.
 const groupOf = (f: Feature) => (f.status === 'idea' ? 'ideas' : f.status === 'works' ? 'now' : (phaseOf(f)?.id ?? 'later'));
 const groups = [
-  { id: 'now', title: 'Now', line: 'Everything that works today.' },
-  ...phases.map((p) => ({ id: p.id, title: `Phase ${p.id}`, line: `${p.title}. ${p.line}` })),
-  { id: 'later', title: 'Unscheduled', line: 'Part of the plan, with no place in the order yet.' },
-  { id: 'ideas', title: 'Ideas', line: 'Written down because they might be good. Nothing here is promised.' },
+  { id: 'now', anchor: 'now', title: 'Now', line: 'Everything that works today.' },
+  ...phases.map((p) => ({ id: p.id, anchor: phaseAnchor(p), title: p.title, line: p.line })),
+  { id: 'later', anchor: 'later', title: 'Later', line: 'Part of the plan, with no place in the order yet.' },
+  { id: 'ideas', anchor: 'ideas', title: 'Ideas', line: 'Written down because they might be good. Nothing here is promised.' },
 ]
   .map((g) => ({ ...g, features: features.filter((f) => groupOf(f) === g.id) }))
   .filter((g) => g.features.length);
-// The roadmap is the same tiles seen from the side: each group a deck, its tiles one behind another,
-// and the decks laid out in the turned camera's frame, from Now at the front left to the ideas far right.
+// The roadmap is one road back along -z: each group a deck, its tiles one behind another, with room
+// between decks. The camera looks at it from SIDE degrees round, so the road runs off to the right.
 const SIDE = 52;
-const fwd: [number, number] = [-Math.sin((SIDE * Math.PI) / 180), -Math.cos((SIDE * Math.PI) / 180)];
-const right: [number, number] = [-fwd[1], fwd[0]];
-const ACROSS = 2.2;
-const AWAY = 1.6;
-const deckAt = (n: number): [number, number] => {
-  const t = groups.length > 1 ? n / (groups.length - 1) - 0.5 : 0;
-  return [right[0] * ACROSS * t + fwd[0] * AWAY * t, right[1] * ACROSS * t + fwd[1] * AWAY * t];
-};
-const pitchOf = (g: { features: Feature[] }) => Math.min(0.03, 0.36 / g.features.length);
+const PITCH = 0.035;
+const APART = 0.8;
+const deckZ: number[] = [];
 const roadAt = new Map<Feature, Spot>();
-groups.forEach((g, n) => {
-  const [x, z] = deckAt(n);
-  g.features.forEach((f, k) => roadAt.set(f, [x, 0, z - k * pitchOf(g)]));
-});
-const anchor = (id: string) => (/^[A-Z]$/.test(id) ? `phase-${id.toLowerCase()}` : id);
-const deckMid = groups.map((g, n) => {
-  const [x, z] = deckAt(n);
-  return [x, z - (pitchOf(g) * (g.features.length - 1)) / 2];
-});
+groups.reduce((z, g) => {
+  deckZ.push(z);
+  g.features.forEach((f, k) => roadAt.set(f, [0, 0, z - k * PITCH]));
+  return z - (g.features.length - 1) * PITCH - APART;
+}, 0);
 
 const tiles = features.map((f) => {
   const c = chapterOf(f);
   const p = f.status === 'idea' ? undefined : phaseOf(f);
-  return { f, chapter: c.title, phase: p ? `Phase ${p.id}, ${p.title}` : undefined };
+  return { f, chapter: c.title, phase: p?.title };
 });
 const spec = (title: string, w: number, h: number, pos: Spot, extra: object = {}) => ({ title, w, h, pos, ...extra });
 const panes = [
-  ...tiles.map(({ f }) => spec(f.name, W, H, view === 'atlas' ? atlasAt.get(f)! : roadAt.get(f)!, { status: f.status })),
+  ...tiles.map(({ f }) => spec(f.name, W, H, view === 'atlas' ? atlasAt.get(f)! : roadAt.get(f)!)),
   // Labels stand just below the floor, so they read under their tiles.
   ...shown.map((c) => spec(name(c.slug), LABEL[0], LABEL[1], [chapterX(c.slug), -0.075, 0], { shadow: false, hidden: view !== 'atlas' })),
-  ...groups.map((g, n) => spec(g.title, LABEL[0] * 1.6, LABEL[1] * 2.4, [deckAt(n)[0], -0.11, deckAt(n)[1]], { shadow: false, yaw: SIDE, hidden: view !== 'roadmap' })),
+  ...groups.map((g, n) => spec(g.title, LABEL[0] * 1.6, LABEL[1] * 2.4, [0, -0.11, deckZ[n]], { shadow: false, yaw: SIDE, hidden: view !== 'roadmap' })),
 ];
 const layout = JSON.stringify({
   view,
@@ -90,12 +85,13 @@ const layout = JSON.stringify({
   atlas: features.map((f) => atlasAt.get(f)),
   roadmap: features.map((f) => roadAt.get(f)),
   columns: shown.map((c) => ({ x: chapterX(c.slug), slug: c.slug })),
-  decks: deckMid,
+  starts,
+  decks: deckZ,
   side: SIDE,
-  reach: [ACROSS, AWAY],
   column: features.map((f) => shown.findIndex((c) => c.slug === f.chapter)),
+  rank: features.map((f) => ORDER.indexOf(f.status)),
   deck: features.map((f) => groups.findIndex((g) => g.id === groupOf(f))),
-  anchors: groups.map((g) => anchor(g.id)),
+  anchors: groups.map((g) => g.anchor),
   tiles: tiles.length,
 });
 const works = features.filter((f) => f.status === 'works').length;
@@ -142,14 +138,14 @@ const description =
           <h1>The roadmap is the Atlas, seen from the side.</h1>
           <p>The camera turns, and depth becomes time: what works now at the front, then each phase, then the ideas in the fog.</p>
           <p class="how" aria-hidden="true">
-            Hover a pane to read it. <kbd>←</kbd> <kbd>→</kbd> between phases, <kbd>↓</kbd> to go in, <kbd>Esc</kbd> to step back.
+            Scroll to walk on through time. Hover a pane to read it, <kbd>↓</kbd> to go into a deck, <kbd>Esc</kbd> to step back.
           </p>
         </div>
       ) : (
         <div class="intro">
           <h1 class="visually-hidden">The Atlas: every Spatil feature</h1>
           <p class="how" aria-hidden="true">
-            What works stands in front; the further back, the further off. <kbd>←</kbd> <kbd>→</kbd> between chapters, <kbd>↓</kbd> to go in, <kbd>Esc</kbd> to step back.
+            What works stands in front; the further back, the further off. Scroll to walk back to it. <kbd>←</kbd> <kbd>→</kbd> between chapters, <kbd>↓</kbd> to go in, <kbd>Esc</kbd> to step back.
           </p>
         </div>
       )
@@ -174,7 +170,7 @@ const description =
               </div>
             ))
           : groups.map((g) => (
-              <div class="list" id={anchor(g.id)}>
+              <div class="list" id={g.anchor}>
                 <h2>
                   {g.title} <small>{g.features.length}</small>
                 </h2>
@@ -521,10 +517,6 @@ const description =
   .tile:is(:hover, :focus-visible, .chosen) {
     outline: none;
     box-shadow: inset 0 0 0 6px var(--accent);
-  }
-  .tile.s-planned,
-  .tile.s-idea {
-    background: color-mix(in srgb, var(--s2) 55%, transparent);
   }
   .label {
     display: flex;

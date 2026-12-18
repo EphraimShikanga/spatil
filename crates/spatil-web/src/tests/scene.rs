@@ -584,6 +584,21 @@ fn aether_lift_scales_the_float_and_leaves_labels_under_the_floor() {
 }
 
 #[test]
+fn a_cleared_pane_fades_out_and_back() {
+    let mut s = scene(vec![spec(0.0, 0.0, Status::Works)]);
+    settle(&mut s);
+    let whole = s.export()[16];
+    s.set_cleared(0, true);
+    s.tick(1000.0 / 60.0);
+    assert!(s.export()[16] > whole * 0.5, "it fades rather than vanishing");
+    settle(&mut s);
+    assert!(s.export()[16] < 0.01, "then it has gone");
+    s.set_cleared(0, false);
+    settle(&mut s);
+    assert!((s.export()[16] - whole).abs() < 1e-3, "and back as it was");
+}
+
+#[test]
 fn fog_reach_stretches_how_far_panes_fade() {
     let mut s = scene(vec![spec(0.0, -10.0, Status::Works)]);
     settle(&mut s);

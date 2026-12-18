@@ -56,6 +56,8 @@ export function featuresFor(page: string): Feature[] {
 
 export const STATUS_NAME: Record<Status, string> = { works: 'Works', designed: 'Designed', planned: 'Planned', idea: 'Idea' };
 export const phases: Phase[] = data.phase;
+/** A phase's place on the roadmap's address: its title, as a fragment. */
+export const phaseAnchor = (p: Phase) => p.title.toLowerCase().replace(/'/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
 export const phaseOf = (f: Feature) => (f.status === 'works' ? undefined : phases.find((p) => p.id === f.phase?.[0]));
 export const chapterOf = (f: Feature) => chapters.find((c) => c.slug === f.chapter)!;
 

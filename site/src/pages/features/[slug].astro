@@ -1,7 +1,7 @@
 ---
 import Base from '../../layouts/Base.astro';
 import Key from '../../components/Key.astro';
-import { chapterOf, day, docsHref, features, needs, phaseOf, STATUS_NAME, STATUS_ORDER, type Feature } from '../../data/features';
+import { chapterOf, day, docsHref, features, needs, phaseOf, STATUS_NAME, STATUS_ORDER, type Feature, phaseAnchor } from '../../data/features';
 
 export function getStaticPaths() {
   return features.map((f) => ({ params: { slug: f.slug }, props: { f } }));
@@ -55,7 +55,7 @@ const state = {
         <section>
           <h2>What it needs first</h2>
           <p>{needs(f)}</p>
-          {f.status !== 'idea' && <a class="go" href={`/roadmap/#${phase ? `phase-${phase.id.toLowerCase()}` : 'later'}`}>{phase ? `On the roadmap: ${phase.title}` : 'On the roadmap'}</a>}
+          {f.status !== 'idea' && <a class="go" href={`/roadmap/#${phase ? phaseAnchor(phase) : 'later'}`}>{phase ? `On the roadmap: ${phase.title}` : 'On the roadmap'}</a>}
         </section>
       )}
     </div>

@@ -13,10 +13,13 @@ interface Layout {
   atlas: Spot[];
   roadmap: Spot[];
   columns: { x: number; slug: string }[];
-  decks: [number, number][];
+  /** How far back each status's first row stands. */
+  starts: number[];
+  /** Where each deck of the roadmap's road begins, along -z. */
+  decks: number[];
   side: number;
-  reach: [number, number];
   column: number[];
+  rank: number[];
   deck: number[];
   anchors: string[];
   tiles: number;
@@ -54,9 +57,11 @@ class AtlasScene {
   private s: Spatil | null = null;
   private raf = 0;
   private top = -1;
-  /** The chapter or phase the camera has come up to, or -1 for the whole field. */
+  /** How far the camera has walked in: a status on the Atlas, a deck on the roadmap. What it has passed fades. */
+  private stop = 0;
+  /** The Atlas's chapter the camera has come up to, or -1 for the whole field. */
   private at = -1;
-  /** The tile the keys are on inside it, or -1. */
+  /** The tile the keys are on, or -1. */
   private on = -1;
   private hovered = -1;
   private only = '';
@@ -138,25 +143,27 @@ class AtlasScene {
 
   // ── where things stand ──
 
-  /** The camera for the whole field, or for one chapter or phase. */
-  private pose(n = this.at): Pose {
+  /** The camera: for the whole field at the stop walked to, a chapter there, or the chosen tile. */
+  private pose(): Pose {
     const aspect = innerWidth / innerHeight;
+    const spot = this.on >= 0 ? this.spots()[this.on] : null;
     if (this.view === 'atlas') {
       const cols = this.data.columns;
-      if (n >= 0) {
-        const d = 1.6;
-        return [cols[n].x, RISE * d + 0.12, d, 0, 0, SHIFT, FOVY];
-      }
+      const z0 = this.data.starts[this.stop];
+      if (spot) return [spot[0], RISE * 1.6 + 0.12, spot[2] + 1.6, 0, 0, SHIFT, FOVY];
+      if (this.at >= 0) return [cols[this.at].x, RISE * 1.6 + 0.12, z0 + 1.6, 0, 0, SHIFT, FOVY];
       const span = cols[cols.length - 1].x - cols[0].x + 0.4;
       const d = (span * 0.5) / (TAN * aspect);
-      return [0, RISE * d, d, 0, 0, SHIFT, FOVY];
+      return [0, RISE * d, z0 + d, 0, 0, SHIFT, FOVY];
     }
-    // From the side: the camera stands back along the turned forward, which runs towards the far end of time.
+    // From the side: the camera stands back along its turned forward from a point on the road, so
+    // the deck walked to stands at the front left and the road runs off to the right.
     const side = this.data.side;
     const fx = -Math.sin(rad(side));
     const fz = -Math.cos(rad(side));
-    const [across, away] = this.data.reach;
-    const [[cx, cz], d, rise] = n >= 0 ? [this.data.decks[n], 1.3, 0.12] : [[0, 0] as [number, number], away / 2 + (across / 2 + 0.15) / (TAN * aspect), 0.16];
+    const [[cx, cz], d, rise] = spot
+      ? [[spot[0], spot[2]] as [number, number], 1.1, 0.12]
+      : [[-0.22 * Math.cos(rad(side)), this.data.decks[this.stop] - 0.8 + 0.22 * Math.sin(rad(side))] as [number, number], 2.3 / Math.min(1, aspect / 1.6), 0.16];
     return [cx - fx * d, rise * d, cz - fz * d, 0, side, SHIFT, FOVY];
   }
 
@@ -164,14 +171,39 @@ class AtlasScene {
     return this.view === 'atlas' ? this.data.atlas : this.data.roadmap;
   }
 
-  /** Takes up what the address asks for: a chapter on the Atlas, a phase on the roadmap. */
+  /** How many stops the walk has: the Atlas's statuses, or the roadmap's decks. */
+  private stops(): number {
+    return this.view === 'atlas' ? this.data.starts.length : this.data.decks.length;
+  }
+
+  /** Shows what's in front of the walk and fades what it has passed, and brings the Atlas's chapter names along. */
+  private sync(): void {
+    const s = this.s;
+    if (!s) return;
+    const passed = this.view === 'atlas' ? this.data.rank : this.data.deck;
+    for (let i = 0; i < this.data.tiles; i++) {
+      s.set_cleared(i, passed[i] < this.stop);
+      s.set_hidden(i, !!this.only && this.els[i].dataset.chapter !== this.only);
+    }
+    const cols = this.data.columns.length;
+    this.data.columns.forEach((c, n) => {
+      const i = this.data.tiles + n;
+      s.set_hidden(i, this.view !== 'atlas');
+      if (this.view === 'atlas') s.stand(i, c.x, -0.075, this.data.starts[this.stop]);
+    });
+    this.data.decks.forEach((_, n) => {
+      s.set_hidden(this.data.tiles + cols + n, this.view !== 'roadmap');
+      s.set_cleared(this.data.tiles + cols + n, n < this.stop);
+    });
+  }
+
+  /** Takes up what the address asks for: a chapter on the Atlas, a deck on the roadmap. */
   arrive(): void {
     const chapter = new URLSearchParams(location.search).get('chapter') ?? '';
-    if (this.view === 'atlas' && this.data.columns.some((c) => c.slug === chapter)) {
-      this.filter(chapter);
-    } else if (this.view === 'roadmap') {
+    if (this.view === 'atlas' && this.data.columns.some((c) => c.slug === chapter)) this.filter(chapter);
+    else if (this.view === 'roadmap') {
       const n = this.data.anchors.indexOf(location.hash.slice(1));
-      if (n >= 0) this.goTo(n);
+      if (n >= 0) this.walk(n);
     }
   }
 
@@ -181,17 +213,13 @@ class AtlasScene {
     this.view = view;
     if (!s) return;
     if (s.presented() >= 0) s.dismiss();
+    this.stop = 0;
     this.at = -1;
     this.on = -1;
     this.only = '';
     s.set_fog_reach(FOG[view]);
-    this.spots().forEach(([x, y, z], i) => {
-      s.set_hidden(i, false);
-      s.stand(i, x, y, z);
-    });
-    this.els.forEach((el, i) => {
-      if (el.dataset.label) s.set_hidden(i, el.dataset.label !== view);
-    });
+    this.spots().forEach(([x, y, z], i) => s.stand(i, x, y, z));
+    this.sync();
     this.hover(null);
     this.look();
     this.arrive();
@@ -208,7 +236,7 @@ class AtlasScene {
     this.schedule();
   }
 
-  /** The tiles of a chapter (Atlas) or a phase (roadmap), in the order they stand. */
+  /** The tiles of an Atlas chapter, or of a roadmap deck, in the order they stand. */
   private members(n: number): number[] {
     const of = this.view === 'atlas' ? this.data.column : this.data.deck;
     const out: number[] = [];
@@ -216,38 +244,48 @@ class AtlasScene {
     return out;
   }
 
-  private groups(): number {
-    return this.view === 'atlas' ? this.data.columns.length : this.data.decks.length;
+  /** The group the keys move between: the Atlas's chapter, or the roadmap's deck. */
+  private group(): number {
+    return this.view === 'atlas' ? this.at : this.stop;
   }
 
-  private goTo(n: number): void {
-    this.at = Math.max(0, Math.min(this.groups() - 1, n));
-    this.on = -1;
+  private settle(): void {
     this.hover(null);
     if (this.s && this.s.presented() >= 0) this.s.dismiss();
+    this.sync();
     this.look();
   }
 
-  /** The tile the keys stand on: its card shows beside it. */
+  /** Walks to a stop: the Atlas's status rows, or the roadmap's decks. */
+  private walk(n: number): void {
+    this.stop = Math.max(0, Math.min(this.stops() - 1, n));
+    this.on = -1;
+    this.settle();
+  }
+
+  /** Comes up to an Atlas chapter. */
+  private goTo(n: number): void {
+    this.at = Math.max(0, Math.min(this.data.columns.length - 1, n));
+    this.on = -1;
+    this.settle();
+  }
+
+  /** The tile the keys stand on: the camera follows it, and its card shows beside it. */
   private choose(i: number): void {
     if (i < 0) return;
-    const n = this.groupOf(i);
-    if (n !== this.at) {
-      this.at = n;
-      this.look();
-    }
+    if (this.view === 'atlas') {
+      this.at = this.data.column[i];
+      this.stop = this.data.rank[i];
+    } else this.stop = this.data.deck[i];
     this.on = i;
+    this.sync();
     this.look();
     requestAnimationFrame(() => setTimeout(() => this.hover(i), 380));
   }
 
-  private groupOf(i: number): number {
-    return (this.view === 'atlas' ? this.data.column : this.data.deck)[i];
-  }
-
   /** The tile nearest the chosen one in a direction: across, and further back is up. */
   private toward(dx: number, dy: number): number {
-    const own = this.members(this.at);
+    const own = this.members(this.group());
     const [fx, fy, fz] = this.spots()[this.on];
     let best = -1;
     let score = Infinity;
@@ -271,24 +309,31 @@ class AtlasScene {
     const s = this.s;
     if (!s || e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey || t.closest('input, textarea, select, [contenteditable], dialog, [data-atlas-pick]')) return;
     const k = e.key;
+    const atlas = this.view === 'atlas';
     if (k === 'Escape') {
       if (s.presented() >= 0) s.dismiss();
       else if (this.on >= 0) this.on = -1;
       else if (this.at >= 0) this.at = -1;
+      else if (this.stop > 0) this.stop = 0;
       else return;
       e.preventDefault();
-      this.hover(null);
-      this.look();
+      this.settle();
+      return;
+    }
+    if (k === 'PageDown' || k === 'PageUp') {
+      e.preventDefault();
+      this.walk(this.stop + (k === 'PageDown' ? 1 : -1));
       return;
     }
     if (this.on >= 0) {
-      const own = this.members(this.at);
+      const own = this.members(this.group());
       const dir = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, 1], ArrowDown: [0, -1] }[k];
       if (dir) {
         e.preventDefault();
         const next = this.toward(dir[0], dir[1]);
         if (next >= 0) this.choose(next);
-        else if (dir[0]) this.goTo(this.at + dir[0]);
+        else if (dir[0] && atlas) this.goTo(this.at + dir[0]);
+        else if (dir[0]) this.walk(this.stop + dir[0]);
       } else if (k === 'Tab') {
         e.preventDefault();
         const at = own.indexOf(this.on);
@@ -300,25 +345,36 @@ class AtlasScene {
       }
       return;
     }
+    const inside = (k === 'ArrowDown' || k === 'Enter' || (k === 'Tab' && !e.shiftKey)) && !t.closest('a, button');
     if (k === 'ArrowLeft' || k === 'ArrowRight') {
       e.preventDefault();
-      this.goTo(this.at < 0 ? (k === 'ArrowLeft' ? this.groups() - 1 : 0) : this.at + (k === 'ArrowLeft' ? -1 : 1));
-    } else if (this.at >= 0 && (k === 'ArrowDown' || k === 'Enter' || (k === 'Tab' && !e.shiftKey)) && !t.closest('a, button')) {
+      const step = k === 'ArrowLeft' ? -1 : 1;
+      if (!atlas) this.walk(this.stop + step);
+      else this.goTo(this.at < 0 ? (step < 0 ? this.data.columns.length - 1 : 0) : this.at + step);
+    } else if (inside && (!atlas || this.at >= 0)) {
       e.preventDefault();
-      this.choose(this.members(this.at)[0]);
+      // Inside a chapter, the first tile still ahead of the walk.
+      const own = this.members(this.group());
+      this.choose(own.find((i) => !atlas || this.data.rank[i] >= this.stop) ?? own[0]);
+    } else if (atlas && (k === 'ArrowUp' || k === 'ArrowDown')) {
+      e.preventDefault();
+      this.walk(this.stop + (k === 'ArrowUp' ? 1 : -1));
     }
   }
 
+  /** The wheel walks: on through the statuses or the decks. Sideways, it moves between the Atlas's chapters. */
   private wheel(e: WheelEvent): void {
-    if ((e.target as HTMLElement).closest('dialog, .menu, [role=dialog], .card')) return;
+    if ((e.target as HTMLElement).closest('dialog, .menu, [role=dialog], .card, [data-atlas-pick]')) return;
     const now = performance.now();
     if (now - this.wheelAt < WHEEL_REST_MS) return;
-    this.wheeled += Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY;
+    const across = Math.abs(e.deltaX) > Math.abs(e.deltaY);
+    this.wheeled += across ? e.deltaX : e.deltaY;
     if (Math.abs(this.wheeled) < WHEEL_STEP) return;
     const step = Math.sign(this.wheeled);
     this.wheeled = 0;
     this.wheelAt = now;
-    this.goTo(this.at < 0 ? (step > 0 ? 0 : this.groups() - 1) : this.at + step);
+    if (across && this.view === 'atlas') this.goTo(this.at < 0 ? (step > 0 ? 0 : this.data.columns.length - 1) : this.at + step);
+    else this.walk(this.stop + step);
   }
 
   private click(e: MouseEvent): void {
@@ -374,19 +430,16 @@ class AtlasScene {
   }
 
   filter(slug: string): void {
-    const s = this.s;
-    if (!s || this.view !== 'atlas') return;
+    if (!this.s || this.view !== 'atlas') return;
     this.only = slug;
     showPicked(slug);
     const url = new URL(location.href);
     if (slug) url.searchParams.set('chapter', slug);
     else url.searchParams.delete('chapter');
     history.replaceState(history.state, '', url);
-    for (let i = 0; i < this.data.tiles; i++) s.set_hidden(i, !!slug && this.els[i].dataset.chapter !== slug);
     this.on = -1;
-    this.hover(null);
     this.at = slug ? this.data.columns.findIndex((c) => c.slug === slug) : -1;
-    this.look();
+    this.settle();
   }
 
   private resize(): void {

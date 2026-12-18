@@ -249,6 +249,12 @@ impl Spatil {
         }
     }
 
+    /// Fades a pane away as the camera walks past it, or back as it returns.
+    pub fn set_cleared(&mut self, i: usize, cleared: bool) {
+        self.scene.set_cleared(i, cleared);
+        self.dirty = true;
+    }
+
     /// Sends a pane back where the page started it, on its spring or at once.
     pub fn send_home(&mut self, i: usize, at_once: bool) {
         self.scene.send_home(i, at_once);

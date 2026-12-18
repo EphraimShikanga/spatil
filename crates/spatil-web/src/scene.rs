@@ -788,7 +788,9 @@ impl Scene {
     /// Sends pane `i` to a new home and yaw (degrees), both on their springs.
     pub fn pose_pane(&mut self, i: usize, home: Vector3<f32>, yaw: f32) {
         let Some(p) = self.panes.get_mut(i) else { return };
-        p.home = Vector3::new(home.x, home.y.max(0.0), home.z);
+        // Nothing sinks through the floor, but a label that stands under it stays there.
+        let y = if p.home.y < 0.0 { home.y } else { home.y.max(0.0) };
+        p.home = Vector3::new(home.x, y, home.z);
         p.glide = None;
         p.pos.set_goal(p.home);
         p.turn.goal = yaw - p.yaw;
@@ -855,6 +857,17 @@ impl Scene {
         for (k, q) in self.panes.iter_mut().enumerate() {
             q.lift.goal = if k == i { FRAMED_LIFT } else { 0.0 };
             q.clear.goal = if k != i && q.home.z > z + 0.01 { 0.0 } else { 1.0 };
+        }
+    }
+
+    /// Fades a pane out of the way, or back, on the same spring framing clears rows with.
+    pub fn set_cleared(&mut self, i: usize, cleared: bool) {
+        let cut = self.cut;
+        if let Some(p) = self.panes.get_mut(i) {
+            p.clear.goal = if cleared { 0.0 } else { 1.0 };
+            if cut {
+                p.clear.snap();
+            }
         }
     }
 
