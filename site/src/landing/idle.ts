@@ -28,12 +28,12 @@ export function wireIdle(l: Landing): void {
   let raf = 0;
   let before = 0;
 
-  const hands = () => document.querySelectorAll<SVGElement>('[data-orb] [data-hand="second"]');
+  const hands = () => document.querySelectorAll<SVGElement>('button[data-orb] [data-hand="second"]');
   const fly = (now: number) => {
     const dt = before ? now - before : 16;
     before = now;
     [ambient, velocity] = s.ambient_step(ambient, velocity, goal, dt);
-    const orb = document.querySelector('[data-orb]')?.getBoundingClientRect();
+    const orb = document.querySelector('button[data-orb]')?.getBoundingClientRect();
     const resting = goal === 0 && ambient < 0.002 && Math.abs(velocity) < 0.01;
     if (!orb || resting) {
       raf = 0;

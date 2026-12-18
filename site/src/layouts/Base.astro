@@ -7,12 +7,14 @@ interface Props {
   title: string;
   description: string;
   surface: 'landing' | 'docs';
+  /** The page's text is a centred column, which the orb would cover in the middle. Docs pages are. */
+  centred?: boolean;
 }
-const { title, description, surface } = Astro.props;
+const { title, description, surface, centred = surface === 'docs' } = Astro.props;
 ---
 
 <!doctype html>
-<html lang="en" data-surface={surface} data-theme="dark">
+<html lang="en" data-surface={surface} data-theme="dark" data-centred={centred ? '' : undefined}>
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -31,7 +33,8 @@ const { title, description, surface } = Astro.props;
         h.dataset.theme = h.dataset.surface === 'docs' ? light : 'dark';
         h.dataset.motion = s('motion') || (matchMedia('(prefers-reduced-motion: reduce)').matches ? 'reduce' : 'full');
         h.dataset.scene = s('scene') || 'strata';
-        if (s('orb')) h.dataset.orb = s('orb');
+        var corner = s('orb') || ('centred' in h.dataset ? 'bottom_right' : '');
+        if (corner) h.dataset.orb = corner;
       })();
     </script>
     <ClientRouter />

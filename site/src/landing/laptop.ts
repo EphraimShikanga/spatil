@@ -15,7 +15,7 @@ export function wireLaptop(l: Landing): void {
   const signal = l.ac.signal;
   const pane = (slug: string) => l.els.find((el) => el.dataset.slug === slug);
   const chip = (slug: string) => l.root.querySelector(`[data-preview-for="${slug}"]`);
-  const orb = document.querySelector<HTMLElement>('[data-orb]')!;
+  const orb = document.querySelector<HTMLElement>('button[data-orb]')!;
   const pressed = (slug: string, on: boolean, text: string) => {
     const b = pane(slug)?.querySelector<HTMLElement>('[data-try]');
     if (b) b.textContent = text;

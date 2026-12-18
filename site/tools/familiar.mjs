@@ -182,7 +182,7 @@ await shot('ask-clipboard');
 // ── leaving: the orb goes back to being the site's ──
 await chapter('hear');
 check("leaving gives the orb back to the site's menu", !(await live()) && !(await canvasShown()) && (await js("document.querySelector('[data-key=\"agent-kitty\"]').hidden")));
-await js("document.querySelector('[data-orb]').click()");
+await js("document.querySelector('button[data-orb]').click()");
 check('and it opens the menu again', await until("!document.querySelector('nav#site-menu').hidden", 2000));
 await key('Escape');
 await sleep(400);

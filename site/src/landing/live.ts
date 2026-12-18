@@ -15,6 +15,7 @@ import { wireSettings } from './settings';
 import { wireLaptop } from './laptop';
 import { wireScreens, type ScreensModule } from './screens';
 import { wirePasses } from './passes';
+import { loadSpatil, STRIDE } from './wasm';
 
 export interface Spatil {
   frame(now: number): boolean;
@@ -101,7 +102,7 @@ interface WorldData {
   chapters: ChapterPlace[];
 }
 
-export const STRIDE = 20;
+export { STRIDE };
 /** Offsets into a pane's `STRIDE` floats from `Spatil.panes()`. */
 export const DISTANCE = 17;
 const html = document.documentElement;
@@ -109,18 +110,6 @@ const DPR_CAP = 2;
 const LEAD_PAD = 44;
 /** How long a pane takes to leave the front for another, ms. */
 const LEAVE_MS = 600;
-
-async function pickBuild(): Promise<'webgpu' | 'webgl'> {
-  const gpu = (navigator as Navigator & { gpu?: { requestAdapter(): Promise<unknown> } }).gpu;
-  if (gpu && !new URLSearchParams(location.search).has('webgl')) {
-    try {
-      if (await gpu.requestAdapter()) return 'webgpu';
-    } catch {
-      /* no adapter: WebGL2 */
-    }
-  }
-  return 'webgl';
-}
 
 export class Landing {
   readonly ac = new AbortController();
@@ -177,10 +166,7 @@ export class Landing {
 
   async start(): Promise<void> {
     try {
-      const build = await pickBuild();
-      const base = `/wasm/${build}/spatil_web`;
-      const mod = (await import(/* @vite-ignore */ `${base}.js`)) as Module;
-      await mod.default({ module_or_path: `${base}_bg.wasm` });
+      const { mod, build } = await loadSpatil();
       if (this.ac.signal.aborted) return;
       this.sizeCanvas();
       const [x, y, z, pitch, yaw, shift, fovy] = this.track.poster;

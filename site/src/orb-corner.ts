@@ -1,8 +1,9 @@
-// Which corner the orb stands in: one the page holds it in, Familiar's own, or the visitor's choice.
+// Which corner the orb stands in: one the page holds it in, Familiar's own, the visitor's choice,
+// or, on a page whose text is a centred column, the bottom right.
 const html = document.documentElement;
 
 export function orbCorner(): string | null {
-  return html.dataset.orbAt ?? html.dataset.familiarLive ?? localStorage.getItem('spatil.orb');
+  return html.dataset.orbAt ?? html.dataset.familiarLive ?? localStorage.getItem('spatil.orb') ?? ('centred' in html.dataset ? 'bottom_right' : null);
 }
 
 export function standOrb(): void {

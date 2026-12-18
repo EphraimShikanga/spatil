@@ -24,15 +24,15 @@ const check = (name, ok) => (checks[name] = !!ok);
 await go('/');
 check('landing is dark', (await js('document.documentElement.dataset.theme')) === 'dark');
 const now = await js("(() => { const d = new Date(); return String(d.getHours()).padStart(2,'0') + ':' + String(d.getMinutes()).padStart(2,'0'); })()");
-check('orb reads the clock', (await js("document.querySelector('[data-orb]').getAttribute('aria-label')")) === `Menu, ${now}`);
+check('orb reads the clock', (await js("document.querySelector('button[data-orb]').getAttribute('aria-label')")) === `Menu, ${now}`);
 await shot('landing');
 
 await go('/docs/start/first-session/');
 check('docs follow a dark system', (await js('document.documentElement.dataset.theme')) === 'dark');
 await shot('docs-dark');
 
-await js("document.querySelector('[data-orb]').click()");
-check('orb opens its card', await until("!document.querySelector('[data-card]').hidden && document.querySelector('[data-orb]').getAttribute('aria-expanded') === 'true'"));
+await js("document.querySelector('button[data-orb]').click()");
+check('orb opens its card', await until("!document.querySelector('[data-card]').hidden && document.querySelector('button[data-orb]').getAttribute('aria-expanded') === 'true'"));
 await sleep(400);
 check('search field takes focus', await js("document.activeElement === document.querySelector('[data-card] input')"));
 await shot('card');
@@ -40,13 +40,13 @@ await send('Input.insertText', { text: 'gestures' });
 check('search finds pages', await until("document.querySelectorAll('[data-card] [data-hits] li').length > 0", 6000));
 await shot('card-search');
 await key('Escape');
-check('Esc closes the card', await until("document.querySelector('[data-orb]').getAttribute('aria-expanded') === 'false'"));
+check('Esc closes the card', await until("document.querySelector('button[data-orb]').getAttribute('aria-expanded') === 'false'"));
 
-await js("window.__orb = document.querySelector('[data-orb]')");
+await js("window.__orb = document.querySelector('button[data-orb]')");
 await js("document.querySelector('.side a[href=\"/docs/configure/input/\"]').click()");
 check('client router navigates', await until("location.pathname === '/docs/configure/input/'"));
 await sleep(500);
-check('orb persists across pages', await js("document.querySelector('[data-orb]') === window.__orb"));
+check('orb persists across pages', await js("document.querySelector('button[data-orb]') === window.__orb"));
 
 await js('document.activeElement.blur()');
 await key('/', 'Slash');
@@ -58,7 +58,7 @@ await shot('keys');
 await key('Escape');
 check('Esc closes the keys', await until("!document.querySelector('[data-keys]').open"));
 
-await js("document.querySelector('[data-orb]').click()");
+await js("document.querySelector('button[data-orb]').click()");
 await until("!document.querySelector('[data-card]').hidden");
 await js("document.querySelector('[data-pref=\"theme\"]').click()");
 check('Light pages switches the theme', (await js('document.documentElement.dataset.theme')) === 'light');
@@ -72,7 +72,7 @@ await go('/');
 check('the landing stays dark', (await js('document.documentElement.dataset.theme')) === 'dark');
 
 await go('/docs/configure/keybindings/');
-await js("document.querySelector('[data-orb]').click()");
+await js("document.querySelector('button[data-orb]').click()");
 await until("!document.querySelector('[data-card]').hidden");
 await js("document.querySelector('[data-pref=\"motion\"]').click()");
 check('Reduced motion sets data-motion', (await js('document.documentElement.dataset.motion')) === 'reduce');

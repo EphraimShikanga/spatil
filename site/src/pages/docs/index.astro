@@ -1,47 +1,397 @@
 ---
-import Docs from '../../layouts/Docs.astro';
-import { docsNav, href } from '../../data/docs';
+import Base from '../../layouts/Base.astro';
+import SearchBox from '../../components/SearchBox.astro';
+import { docsMap, href } from '../../data/docs';
 
-const nav = await docsNav();
+const nav = await docsMap();
+const lead = 'How to run Spatil, live in it, and make it yours. Start with Try it nested: Spatil opens as a window in the desktop you already have, so nothing changes until you choose.';
+
+// Each section is a constellation: its pages scattered around a centre at different depths and heights, its name above them.
+// The constellations lie far apart over the floor. World units; 1 is 1000 px at the camera's usual distance.
+const W = 0.3;
+const H = 0.17;
+const PLACES: [number, number][] = [[0, 0], [2.2, -2.6], [-2.5, -3.6], [0.4, -6.4], [-3.2, -7.6]];
+const place = (n: number): [number, number] => PLACES[n] ?? [Math.sin(n * 2.4) * 3, -n * 1.7];
+/** A page's spot in its constellation: a sunflower spiral, wider than deep; the further back, the higher it floats. */
+const spot = (k: number): [number, number, number] => {
+  const r = 0.24 * Math.sqrt(k + 1);
+  const a = (k + 1) * 2.39996;
+  const back = Math.sin(a) * r * 0.8;
+  return [Math.cos(a) * r * 1.35, 0.03 + Math.max(0, back + 0.3) * 0.5 + (k % 2) * 0.02, -0.3 - back];
+};
+const LABEL: [number, number] = [0.34, 0.05];
+const panes: { title: string; w: number; h: number; pos: [number, number, number]; shadow?: boolean }[] = [];
+const put = (title: string, w: number, h: number, pos: [number, number, number], shadow = true) => {
+  panes.push({ title, w, h, pos, shadow });
+  return `--pw:${Math.round(w * 1000)}px;--ph:${Math.round(h * 1000)}px`;
+};
+const groups: { title: string; x: number; z: number; wide: number }[] = [];
+const sections = nav.map((s, n) => {
+  const [cx, cz] = place(n);
+  const count = Math.max(1, s.pages.length + s.coming.length);
+  const spots = Array.from({ length: count }, (_, k) => spot(k));
+  const at = (k: number): [number, number, number] => [cx + spots[k][0], spots[k][1], cz + spots[k][2]];
+  const pages = s.pages.map((p, k) => ({ p, style: put(p.data.title, W, H, at(k)) }));
+  const coming = s.coming.map((c, k) => ({ c, style: put(c.title, W, H, at(s.pages.length + k)) }));
+  const xs = spots.map((p) => p[0]);
+  const top = Math.max(...spots.map((p) => p[1])) + H + 0.06;
+  const label = put(s.title, LABEL[0], LABEL[1], [cx, top, cz + Math.min(...spots.map((p) => p[2]))], false);
+  groups.push({ title: s.title, x: cx, z: cz, wide: Math.max(...xs) - Math.min(...xs) + W });
+  return { s, label, pages, coming };
+});
+// The star chart runs into the distance: depth across, side to side up and down.
+const xs = groups.map((g) => g.x);
+const zs = groups.map((g) => g.z);
+const span = (v: number, lo: number, hi: number) => (hi > lo ? (v - lo) / (hi - lo) : 0.5) * 100;
+const chart = groups.map((g) => ({ left: span(-g.z, -Math.max(...zs), -Math.min(...zs)), top: span(g.x, Math.min(...xs), Math.max(...xs)) }));
+const layout = JSON.stringify({ groups, panes });
 ---
 
-<Docs title="The docs" lead="How to run Spatil, live in it, and make it yours. Start with Try it nested: Spatil opens as a window in the desktop you already have, so nothing changes until you choose.">
-  {
-    nav.map((s) => (
-      <section class="index-section">
-        <h2>{s.title}</h2>
-        <ul>
-          {s.pages.map((p) => (
-            <li>
-              <a href={href(p)}>{p.data.title}</a>{' '}
-              <span>{p.data.lead}</span>
-            </li>
-          ))}
-        </ul>
-      </section>
-    ))
-  }
-</Docs>
+<Base title="Spatil docs" description={lead} surface="docs" centred={false}>
+  <header class="top">
+    <a class="wordmark" href="/">Spatil</a>
+    <a class="docs-label" href="/docs/" aria-current="page">Docs</a>
+    <span class="spacer"></span>
+    <div class="header-search">
+      <SearchBox variant="header" label="Search the docs" placeholder="Search" />
+    </div>
+  </header>
+  <main class="map" data-map>
+    <div class="intro">
+      <h1>The docs</h1>
+      <p>{lead}</p>
+      <p class="how" aria-hidden="true">
+        <kbd>←</kbd> <kbd>→</kbd> or scroll travel between sections; <kbd>↓</kbd> or <kbd>Tab</kbd> goes into one. Inside, the arrows and <kbd>Tab</kbd> move between its pages, <kbd>Enter</kbd> opens one, <kbd>Esc</kbd> comes back out.
+      </p>
+    </div>
+    <canvas class="world-canvas" data-map-canvas aria-hidden="true"></canvas>
+    <div class="world">
+      {
+        sections.map(({ s, label, pages, coming }, n) => (
+          <section class="section">
+            <ul>
+              {pages.map(({ p, style }) => (
+                <li>
+                  <a class="pane" data-map-pane data-group={n} href={href(p)} style={style}>
+                    <b>{p.data.title}</b>
+                    <span>{p.data.lead}</span>
+                  </a>
+                </li>
+              ))}
+              {coming.map(({ c, style }) =>
+                c.href ? (
+                  <li>
+                    <a class="pane" data-map-pane data-group={n} href={c.href} style={style}>
+                      <b>{c.title}</b>
+                      <span>Everything that has shipped, newest first.</span>
+                    </a>
+                  </li>
+                ) : (
+                  <li>
+                    <div class="pane soon" data-map-pane data-group={n} style={style}>
+                      <b>{c.title}</b>
+                      <span>Being written.</span>
+                    </div>
+                  </li>
+                ),
+              )}
+            </ul>
+            <h2 class="label" data-map-pane data-group={n} style={label}>
+              {s.title} <span>{s.pages.length ? `${s.pages.length} pages` : 'being written'}</span>
+            </h2>
+          </section>
+        ))
+      }
+      <div class="dimmer" data-map-dimmer hidden></div>
+    </div>
+    <nav class="chart" aria-label="Sections of the docs">
+      <div class="stars">
+        {
+          groups.map((g, n) => (
+            <button type="button" data-fly={n} style={`left:${chart[n].left.toFixed(1)}%;top:${chart[n].top.toFixed(1)}%`}>
+              <i />
+              <span>{g.title}</span>
+            </button>
+          ))
+        }
+      </div>
+    </nav>
+    <script type="application/json" data-map-layout set:html={layout} />
+  </main>
+</Base>
+
+<script>
+  import '../../docs/map';
+</script>
 
 <style>
-  ul {
-    list-style: none;
-    padding: 0;
+  .top {
+    position: relative;
+    z-index: 3;
     display: flex;
-    flex-direction: column;
-    gap: 14px;
+    align-items: center;
+    gap: 18px;
+    padding: 24px 40px;
+    font-size: 13.5px;
   }
-  li {
-    display: flex;
-    flex-direction: column;
-    gap: 2px;
-    margin: 0 !important;
+  .wordmark {
+    font-size: 16px;
+    font-weight: 600;
+    letter-spacing: 0.01em;
   }
-  li a {
+  .docs-label {
+    color: var(--t2);
+  }
+  .spacer {
+    flex: 1;
+  }
+  .header-search {
+    width: 280px;
+  }
+  .map {
+    max-width: 1280px;
+    margin: 0 auto;
+    padding: 24px 40px 160px;
+  }
+  .intro {
+    position: relative;
+    z-index: 3;
+    max-width: 620px;
+  }
+  h1 {
+    margin: 0 0 12px;
+    font-size: 34px;
+    line-height: 1.15;
     font-weight: 500;
+    letter-spacing: -0.015em;
   }
-  li span {
+  .intro p {
+    margin: 0;
+    font-size: 16.5px;
+    line-height: 1.6;
+    color: var(--body);
+  }
+  .intro .how {
+    display: none;
+    margin-top: 10px;
     font-size: 14.5px;
     color: var(--t2);
+  }
+  .world-canvas,
+  .dimmer,
+  .chart {
+    display: none;
+  }
+
+  /* Without the scene: a document, each section's pages in a grid. */
+  .world {
+    display: flex;
+    flex-direction: column;
+    gap: 40px;
+    margin-top: 48px;
+  }
+  .section {
+    display: flex;
+    flex-direction: column;
+  }
+  .label {
+    order: -1;
+    margin: 0 0 14px;
+    font-size: 20px;
+    font-weight: 500;
+  }
+  .label span {
+    margin-left: 8px;
+    font-family: var(--mono);
+    font-size: 12px;
+    font-weight: 400;
+    color: var(--t2);
+  }
+  ul {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(250px, 100%), 1fr));
+    gap: 12px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .pane {
+    display: block;
+    height: 100%;
+    padding: 14px 16px 16px;
+    border-radius: 12px;
+    background: var(--s2);
+    box-shadow: inset 0 0 0 1px var(--hair);
+    transition: box-shadow 140ms ease;
+  }
+  .pane b {
+    display: block;
+    font-size: 15px;
+    font-weight: 500;
+  }
+  .pane span {
+    display: block;
+    margin-top: 6px;
+    font-size: 13.5px;
+    line-height: 1.5;
+    color: var(--t2);
+  }
+  .pane.soon {
+    opacity: 0.6;
+    box-shadow: inset 0 0 0 1px var(--hair);
+    background: transparent;
+  }
+  .pane:is(:hover, :focus-visible) {
+    outline: none;
+    box-shadow: inset 0 0 0 2px var(--accent);
+  }
+
+  /* With the scene: every page a window Spatil draws, and its text placed on it by the scene's matrix. */
+  :global(html[data-map='on']) .intro .how {
+    display: block;
+  }
+  .intro {
+    transition: opacity 300ms ease;
+  }
+  [data-framed] .intro {
+    opacity: 0.12;
+  }
+  :global(html[data-map='on']) .map {
+    max-width: none;
+  }
+  :global(html[data-map='on']) .world-canvas,
+  :global(html[data-map='on']) .world {
+    position: fixed;
+    inset: 0;
+    z-index: 0;
+    width: 100vw;
+    height: 100vh;
+  }
+  :global(html[data-map='on']) .world-canvas {
+    display: block;
+  }
+  :global(html[data-map='on']) .world {
+    z-index: 1;
+    display: block;
+    margin: 0;
+    overflow: hidden;
+    pointer-events: none;
+  }
+  :global(html[data-map='on']) .dimmer {
+    display: block;
+    position: absolute;
+    inset: 0;
+    z-index: 99990;
+    background: #000;
+  }
+  :global(html[data-map='on']) .dimmer[hidden] {
+    display: none;
+  }
+  :global(html[data-map='on']) ul {
+    display: block;
+  }
+  :global(html[data-map='on']) [data-map-pane] {
+    position: absolute;
+    left: 0;
+    top: 0;
+    box-sizing: border-box;
+    width: var(--pw);
+    height: var(--ph);
+    margin: 0;
+    overflow: hidden;
+    transform-origin: 0 0;
+    backface-visibility: hidden;
+    visibility: hidden;
+    pointer-events: auto;
+  }
+  :global(html[data-map='on']) .label {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 27px;
+    pointer-events: none;
+  }
+  :global(html[data-map='on']) .label span {
+    font-size: 17px;
+  }
+  :global(html[data-map='on']) .pane {
+    padding: 13px 15px;
+    border-radius: 10px;
+    background: color-mix(in srgb, var(--s2) 88%, transparent);
+  }
+  :global(html[data-map='on']) .pane.soon {
+    background: color-mix(in srgb, var(--s2) 45%, transparent);
+    pointer-events: auto;
+  }
+  :global(html[data-map='on']) .pane span {
+    display: -webkit-box;
+    -webkit-line-clamp: 3;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+    font-size: 13px;
+  }
+  :global(html[data-map='on']) .chart {
+    display: block;
+    position: fixed;
+    left: 40px;
+    bottom: 34px;
+    z-index: 3;
+    width: min(460px, 34vw);
+    height: 76px;
+    padding: 6px 40px 30px 30px;
+    box-sizing: border-box;
+  }
+  .stars {
+    position: relative;
+    width: 100%;
+    height: 100%;
+  }
+  .chart button {
+    position: absolute;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 7px;
+    padding: 4px;
+    transform: translate(-50%, -7px);
+    border: 0;
+    background: none;
+    color: var(--t2);
+    font: 500 12.5px/1 var(--sans, inherit);
+    white-space: nowrap;
+    cursor: pointer;
+  }
+  .chart i {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: currentColor;
+    opacity: 0.7;
+    transition: transform 200ms var(--ease-out), opacity 200ms ease;
+  }
+  .chart button:is(:hover, :focus-visible) {
+    outline: none;
+    color: var(--t1, #fff);
+  }
+  .chart button[aria-current='true'] {
+    color: var(--t1, #fff);
+  }
+  .chart button[aria-current='true'] i {
+    opacity: 1;
+    transform: scale(1.6);
+    background: var(--accent);
+  }
+  @media (max-width: 860px) {
+    .top,
+    .map {
+      padding-left: 20px;
+      padding-right: 20px;
+    }
+    .top {
+      flex-wrap: wrap;
+    }
+    .header-search {
+      width: 100%;
+    }
   }
 </style>

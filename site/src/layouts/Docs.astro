@@ -55,7 +55,7 @@ const pageChange = { forwards: recede, backwards: recede };
         </div>
       </details>
     </nav>
-    <main class="page" transition:name="docs-page" transition:animate={pageChange}>
+    <main class="page" data-docs-page={entry ? '' : undefined} transition:name="docs-page" transition:animate={pageChange}>
       {section && <div class="crumb">{section.title} / {title}</div>}
       <article data-pagefind-body>
         <h1>{title}</h1>
@@ -89,12 +89,21 @@ const pageChange = { forwards: recede, backwards: recede };
 </Base>
 
 <style>
+  /* The header and the sidebar stay; only the page scrolls. */
+  :global(html) {
+    --docs-head: 88px;
+    scroll-padding-top: calc(var(--docs-head) + 16px);
+  }
   .top {
+    position: sticky;
+    top: 0;
+    z-index: 20;
     display: flex;
     align-items: center;
     gap: 18px;
     padding: 24px 40px;
     font-size: 13.5px;
+    background: var(--world);
   }
   .wordmark {
     font-size: 16px;
@@ -120,13 +129,18 @@ const pageChange = { forwards: recede, backwards: recede };
   }
   .side {
     flex: 0 0 220px;
+    align-self: flex-start;
+    position: sticky;
+    top: var(--docs-head);
+    max-height: calc(100vh - var(--docs-head) - 24px);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-width: thin;
   }
   .side summary {
     display: none;
   }
   .sections {
-    position: sticky;
-    top: 24px;
     display: flex;
     flex-direction: column;
     gap: 26px;
@@ -209,6 +223,9 @@ const pageChange = { forwards: recede, backwards: recede };
   }
 
   @media (max-width: 860px) {
+    :global(html) {
+      --docs-head: 128px;
+    }
     .top {
       padding: 20px;
       flex-wrap: wrap;
@@ -223,6 +240,9 @@ const pageChange = { forwards: recede, backwards: recede };
     }
     .side {
       flex: 1 1 100%;
+      position: static;
+      max-height: none;
+      overflow: visible;
     }
     .side summary {
       display: list-item;
@@ -232,7 +252,6 @@ const pageChange = { forwards: recede, backwards: recede };
       padding: 10px 0;
     }
     .sections {
-      position: static;
       padding: 8px 0 16px;
     }
     h1 {
@@ -242,9 +261,21 @@ const pageChange = { forwards: recede, backwards: recede };
 </style>
 
 <script>
+  import { navigate } from 'astro:transitions/client';
+
   // Phones start with the page list folded.
   document.addEventListener('astro:page-load', () => {
     const details = document.querySelector<HTMLDetailsElement>('.side details');
     if (details && matchMedia('(max-width: 860px)').matches) details.open = false;
+  });
+
+  // Esc flies back out to the map, which starts from this page's pane.
+  document.addEventListener('keydown', (e) => {
+    const page = document.querySelector<HTMLElement>('[data-docs-page]');
+    const el = document.activeElement as HTMLElement | null;
+    if (e.key !== 'Escape' || e.defaultPrevented || !page || document.querySelector('dialog[open]')) return;
+    if (el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement || el?.isContentEditable) return;
+    sessionStorage.setItem('spatil.docs-from', location.pathname);
+    navigate('/docs/');
   });
 </script>

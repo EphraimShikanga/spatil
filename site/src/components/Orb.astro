@@ -66,7 +66,7 @@ const switches = [
     <h2 id="keys-title">Keys</h2>
     <dl>
       <dt><kbd>/</kbd></dt><dd>Search the docs</dd>
-      <dt><kbd>Esc</kbd></dt><dd>Close the menu or this list</dd>
+      <dt><kbd>Esc</kbd></dt><dd>Close the menu or this list. On a docs page, fly out to the map of the docs</dd>
       <dt><kbd>?</kbd></dt><dd>This list</dd>
     </dl>
     <form method="dialog"><button class="close">Close</button></form>
@@ -198,6 +198,7 @@ const switches = [
   document.addEventListener('keydown', (e) => {
     if (e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey) return;
     if (e.key === 'Escape' && isOpen() && !keys.open) {
+      e.preventDefault();
       close();
       return;
     }

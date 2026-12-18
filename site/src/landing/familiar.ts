@@ -69,7 +69,7 @@ export class FamiliarHost {
   private view: FamiliarView | null = null;
   private loading: Promise<void> | null = null;
   private readonly canvas: HTMLCanvasElement;
-  private readonly orb = document.querySelector<HTMLElement>('[data-orb]')!;
+  private readonly orb = document.querySelector<HTMLElement>('button[data-orb]')!;
   private readonly chapters: number[];
   private raf = 0;
   private rest = 0;
