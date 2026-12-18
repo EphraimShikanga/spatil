@@ -206,6 +206,12 @@ impl Spatil {
         self.scene.origin = Vector3::new(x, y, z);
     }
 
+    /// Stretches how far panes fade into the fog: 1 is the landing page's.
+    pub fn set_fog_reach(&mut self, k: f32) {
+        self.scene.fog_reach = k.max(0.1);
+        self.dirty = true;
+    }
+
     pub fn set_reveal(&mut self, goal: f32) {
         self.scene.set_reveal(goal);
         self.dirty = true;

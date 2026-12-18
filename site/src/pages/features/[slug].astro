@@ -24,7 +24,7 @@ const state = {
 <Base title={`${f.name} · Spatil`} description={f.summary} surface="docs">
   <header class="top">
     <a class="wordmark" href="/">Spatil</a>
-    <nav aria-label="Breadcrumb"><a href={`/atlas/#${f.status}`}>Atlas</a><span aria-hidden="true">/</span><a href={`/atlas/?chapter=${chapter.slug}#${f.status}`}>{chapter.title}</a></nav>
+    <nav aria-label="Breadcrumb"><a href="/atlas/">Atlas</a><span aria-hidden="true">/</span><a href={`/atlas/?chapter=${chapter.slug}`}>{chapter.title}</a></nav>
   </header>
   <main class="feature">
     <h1>{f.name}</h1>

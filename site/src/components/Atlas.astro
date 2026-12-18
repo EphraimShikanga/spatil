@@ -1,0 +1,524 @@
+---
+import Base from '../layouts/Base.astro';
+import { chapters, chapterOf, features, phaseOf, phases, type Feature, type Status } from '../data/features';
+
+export interface Props {
+  view: 'atlas' | 'roadmap';
+}
+const { view } = Astro.props;
+
+// World units; 1 is 1000 px at the desk camera's distance. Every feature is one tile.
+const W = 0.1;
+const H = 0.07;
+const GAP = 0.014;
+const ELEMENT: [number, number] = [420, 294];
+const COLUMN = 0.24;
+/** Status is depth: what works in front, and the further off a feature, the further back it stands. */
+const DEPTH: Record<Status, number> = { works: 0, designed: -5.4, planned: -10, idea: -20 };
+const LABEL: [number, number] = [0.22, 0.04];
+const name = (slug: string) => slug[0].toUpperCase() + slug.slice(1);
+
+const shown = chapters.filter((c) => features.some((f) => f.chapter === c.slug));
+type Spot = [number, number, number];
+const atlasAt = new Map<Feature, Spot>();
+shown.forEach((c, n) => {
+  const x = (n - (shown.length - 1) / 2) * COLUMN;
+  for (const s of Object.keys(DEPTH) as Status[]) {
+    const own = features.filter((f) => f.chapter === c.slug && f.status === s);
+    own.forEach((f, k) => {
+      const across = own.length === 1 ? 0 : ((k % 2) - 0.5) * (W + GAP);
+      atlasAt.set(f, [x + across, Math.floor(k / 2) * (H + GAP), DEPTH[s]]);
+    });
+  }
+});
+const chapterX = (slug: string) => (shown.findIndex((c) => c.slug === slug) - (shown.length - 1) / 2) * COLUMN;
+
+// The roadmap's groups, in the order they come: an idea is an idea even with a phase, so nothing shows twice.
+const groupOf = (f: Feature) => (f.status === 'idea' ? 'ideas' : f.status === 'works' ? 'now' : (phaseOf(f)?.id ?? 'later'));
+const groups = [
+  { id: 'now', title: 'Now', line: 'Everything that works today.' },
+  ...phases.map((p) => ({ id: p.id, title: `Phase ${p.id}`, line: `${p.title}. ${p.line}` })),
+  { id: 'later', title: 'Unscheduled', line: 'Part of the plan, with no place in the order yet.' },
+  { id: 'ideas', title: 'Ideas', line: 'Written down because they might be good. Nothing here is promised.' },
+]
+  .map((g) => ({ ...g, features: features.filter((f) => groupOf(f) === g.id) }))
+  .filter((g) => g.features.length);
+// The roadmap is the same tiles seen from the side: each group a deck, its tiles one behind another,
+// and the decks laid out in the turned camera's frame, from Now at the front left to the ideas far right.
+const SIDE = 52;
+const fwd: [number, number] = [-Math.sin((SIDE * Math.PI) / 180), -Math.cos((SIDE * Math.PI) / 180)];
+const right: [number, number] = [-fwd[1], fwd[0]];
+const ACROSS = 2.2;
+const AWAY = 1.6;
+const deckAt = (n: number): [number, number] => {
+  const t = groups.length > 1 ? n / (groups.length - 1) - 0.5 : 0;
+  return [right[0] * ACROSS * t + fwd[0] * AWAY * t, right[1] * ACROSS * t + fwd[1] * AWAY * t];
+};
+const pitchOf = (g: { features: Feature[] }) => Math.min(0.03, 0.36 / g.features.length);
+const roadAt = new Map<Feature, Spot>();
+groups.forEach((g, n) => {
+  const [x, z] = deckAt(n);
+  g.features.forEach((f, k) => roadAt.set(f, [x, 0, z - k * pitchOf(g)]));
+});
+const anchor = (id: string) => (/^[A-Z]$/.test(id) ? `phase-${id.toLowerCase()}` : id);
+const deckMid = groups.map((g, n) => {
+  const [x, z] = deckAt(n);
+  return [x, z - (pitchOf(g) * (g.features.length - 1)) / 2];
+});
+
+const tiles = features.map((f) => {
+  const c = chapterOf(f);
+  const p = f.status === 'idea' ? undefined : phaseOf(f);
+  return { f, chapter: c.title, phase: p ? `Phase ${p.id}, ${p.title}` : undefined };
+});
+const spec = (title: string, w: number, h: number, pos: Spot, extra: object = {}) => ({ title, w, h, pos, ...extra });
+const panes = [
+  ...tiles.map(({ f }) => spec(f.name, W, H, view === 'atlas' ? atlasAt.get(f)! : roadAt.get(f)!, { status: f.status })),
+  // Labels stand just below the floor, so they read under their tiles.
+  ...shown.map((c) => spec(name(c.slug), LABEL[0], LABEL[1], [chapterX(c.slug), -0.075, 0], { shadow: false, hidden: view !== 'atlas' })),
+  ...groups.map((g, n) => spec(g.title, LABEL[0] * 1.6, LABEL[1] * 2.4, [deckAt(n)[0], -0.11, deckAt(n)[1]], { shadow: false, yaw: SIDE, hidden: view !== 'roadmap' })),
+];
+const layout = JSON.stringify({
+  view,
+  panes,
+  element: ELEMENT,
+  atlas: features.map((f) => atlasAt.get(f)),
+  roadmap: features.map((f) => roadAt.get(f)),
+  columns: shown.map((c) => ({ x: chapterX(c.slug), slug: c.slug })),
+  decks: deckMid,
+  side: SIDE,
+  reach: [ACROSS, AWAY],
+  column: features.map((f) => shown.findIndex((c) => c.slug === f.chapter)),
+  deck: features.map((f) => groups.findIndex((g) => g.id === groupOf(f))),
+  anchors: groups.map((g) => anchor(g.id)),
+  tiles: tiles.length,
+});
+const works = features.filter((f) => f.status === 'works').length;
+const title = view === 'atlas' ? 'Atlas · Spatil' : 'Roadmap · Spatil';
+const description =
+  view === 'atlas'
+    ? `Every Spatil feature in one place: ${works} that work today, and ${features.length - works} on the way.`
+    : 'What Spatil is building next, in order, and the ideas after that.';
+---
+
+<Base {title} {description} surface="landing">
+  <header class="top">
+    <a class="wordmark" href="/">Spatil</a>
+    <nav class="views" aria-label="Views">
+      <a href="/atlas/" aria-current={view === 'atlas' ? 'page' : undefined}>Atlas</a>
+      <a href="/roadmap/" aria-current={view === 'roadmap' ? 'page' : undefined}>Roadmap</a>
+    </nav>
+    {
+      view === 'atlas' && (
+        <label class="filter">
+          <span class="visually-hidden">Chapter</span>
+          <select data-atlas-filter>
+            <option value="">Every chapter</option>
+            {shown.map((c) => (
+              <option value={c.slug}>{name(c.slug)}</option>
+            ))}
+          </select>
+        </label>
+      )
+    }
+  </header>
+
+  <main class="atlas" data-atlas-view={view}>
+    {
+      view === 'roadmap' ? (
+        <div class="intro">
+          <h1>The roadmap is the Atlas, seen from the side.</h1>
+          <p>The camera turns, and depth becomes time: what works now at the front, then each phase, then the ideas in the fog.</p>
+          <p class="how" aria-hidden="true">
+            Hover a pane to read it. <kbd>←</kbd> <kbd>→</kbd> between phases, <kbd>↓</kbd> to go in, <kbd>Esc</kbd> to step back.
+          </p>
+        </div>
+      ) : (
+        <div class="intro">
+          <h1 class="visually-hidden">The Atlas: every Spatil feature</h1>
+          <p class="how" aria-hidden="true">
+            What works stands in front; the further back, the further off. <kbd>←</kbd> <kbd>→</kbd> between chapters, <kbd>↓</kbd> to go in, <kbd>Esc</kbd> to step back.
+          </p>
+        </div>
+      )
+    }
+
+    <section class="plain" aria-label={view === 'atlas' ? 'Every feature, by chapter' : 'What comes next, in order'}>
+      {
+        view === 'atlas'
+          ? shown.map((c) => (
+              <div class="list" id={c.slug}>
+                <h2>{c.title}</h2>
+                <ul>
+                  {features
+                    .filter((f) => f.chapter === c.slug)
+                    .map((f) => (
+                      <li class={`s-${f.status}`}>
+                        <a href={`/features/${f.slug}/`}>{f.name}</a>
+                        <span>{f.summary}</span>
+                      </li>
+                    ))}
+                </ul>
+              </div>
+            ))
+          : groups.map((g) => (
+              <div class="list" id={anchor(g.id)}>
+                <h2>
+                  {g.title} <small>{g.features.length}</small>
+                </h2>
+                <p>{g.line}</p>
+                <ul>
+                  {g.features.map((f) => (
+                    <li>
+                      <a href={`/features/${f.slug}/`}>{f.name}</a>
+                      <span>{f.summary}</span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            ))
+      }
+    </section>
+  </main>
+
+  <div class="world-root" data-atlas transition:persist="atlas-world">
+    <canvas class="world-canvas" data-atlas-canvas aria-hidden="true"></canvas>
+    <div class="world" data-atlas-world>
+      {
+        tiles.map(({ f, chapter, phase }) => (
+          <a class={`tile s-${f.status}`} data-atlas-pane href={`/features/${f.slug}/`} data-chapter={f.chapter} data-name={f.name} data-summary={f.summary} data-where={phase ? `${chapter} · ${phase}` : chapter} style={`width:${ELEMENT[0]}px;height:${ELEMENT[1]}px`}>
+            <b>{f.name}</b>
+            <span class="summary">{f.summary}</span>
+            <span class="where">{phase ? `${chapter} · ${phase}` : chapter}</span>
+            <span class="more">Read more</span>
+          </a>
+        ))
+      }
+      {
+        shown.map((c) => (
+          <span class="label" data-atlas-pane data-label="atlas" aria-hidden="true" style={`width:${LABEL[0] * 1000}px;height:${LABEL[1] * 1000}px`}>
+            {name(c.slug)}
+          </span>
+        ))
+      }
+      {
+        groups.map((g) => (
+          <span class="label deck" data-atlas-pane data-label="roadmap" aria-hidden="true" style={`width:${LABEL[0] * 1600}px;height:${LABEL[1] * 2400}px`}>
+            {g.title}
+            <small>{g.features.length}</small>
+          </span>
+        ))
+      }
+      <div class="dimmer" data-atlas-dimmer hidden></div>
+    </div>
+    <div class="says" data-atlas-says role="status" hidden>
+      <b></b>
+      <p></p>
+      <small></small>
+    </div>
+    <script type="application/json" data-atlas-layout set:html={layout} />
+  </div>
+</Base>
+
+<script>
+  import '../atlas/scene';
+</script>
+
+<style>
+  .top {
+    position: relative;
+    z-index: 5;
+    display: flex;
+    align-items: center;
+    gap: 28px;
+    padding: 28px 40px;
+    font-size: 14px;
+  }
+  .wordmark {
+    font-size: 16px;
+    font-weight: 600;
+  }
+  .views {
+    display: flex;
+    gap: 18px;
+    margin-left: auto;
+  }
+  .views a {
+    color: var(--t2);
+  }
+  .views a[aria-current='page'] {
+    color: var(--text);
+  }
+  .filter select {
+    appearance: none;
+    padding: 6px 28px 6px 12px;
+    border: 0;
+    border-radius: 999px;
+    background: var(--s2) url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="10" height="6"><path d="M1 1l4 4 4-4" fill="none" stroke="%23aab" stroke-width="1.4"/></svg>') no-repeat right 11px center;
+    color: var(--text);
+    font: inherit;
+    cursor: pointer;
+  }
+  .atlas {
+    position: relative;
+    z-index: 3;
+    max-width: 1120px;
+    margin: 0 auto;
+    padding: 8px 40px 160px;
+    pointer-events: none;
+  }
+  .atlas > * {
+    pointer-events: auto;
+  }
+  .intro {
+    max-width: 520px;
+  }
+  .intro h1 {
+    margin: 24px 0 14px;
+    font-size: 40px;
+    line-height: 1.12;
+    font-weight: 500;
+    letter-spacing: -0.02em;
+  }
+  .intro p {
+    margin: 0;
+    font-size: 16px;
+    line-height: 1.6;
+    color: var(--body);
+  }
+  .intro .how {
+    display: none;
+    margin-top: 12px;
+    font-size: 14px;
+    color: var(--t2);
+  }
+
+  /* Without the scene: readable lists. */
+  .plain {
+    display: grid;
+    gap: 36px;
+    margin-top: 40px;
+  }
+  .list h2 {
+    margin: 0 0 6px;
+    font-size: 22px;
+    font-weight: 500;
+  }
+  .list h2 small {
+    margin-left: 6px;
+    font-family: var(--mono);
+    font-size: 12px;
+    color: var(--t2);
+  }
+  .list > p {
+    margin: 0 0 12px;
+    color: var(--t2);
+  }
+  .list ul {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(300px, 100%), 1fr));
+    gap: 10px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .list li {
+    padding: 12px 14px;
+    border-radius: 10px;
+    background: var(--s2);
+  }
+  .list li a {
+    display: block;
+    font-weight: 500;
+  }
+  .list li span {
+    display: block;
+    margin-top: 4px;
+    font-size: 13.5px;
+    line-height: 1.5;
+    color: var(--t2);
+  }
+  .list li.s-idea,
+  .list li.s-planned {
+    background: transparent;
+    box-shadow: inset 0 0 0 1px var(--hair);
+  }
+  .world-root,
+  .says {
+    display: none;
+  }
+
+  /* With the scene. */
+  :global(html[data-atlas='on']) .plain {
+    display: none;
+  }
+  :global(html[data-atlas='on']) .intro .how {
+    display: block;
+  }
+  :global(html[data-atlas='on']) .atlas {
+    max-width: none;
+    margin: 0;
+  }
+  :global(html[data-atlas='on']) .world-root {
+    display: block;
+  }
+  .world-canvas,
+  .world {
+    position: fixed;
+    inset: 0;
+    width: 100vw;
+    height: 100vh;
+  }
+  .world-canvas {
+    z-index: 0;
+    display: block;
+  }
+  .world {
+    z-index: 1;
+    overflow: hidden;
+    pointer-events: none;
+  }
+  [data-atlas-pane] {
+    position: absolute;
+    left: 0;
+    top: 0;
+    box-sizing: border-box;
+    transform-origin: 0 0;
+    backface-visibility: hidden;
+    visibility: hidden;
+  }
+  .tile {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    padding: 28px 32px;
+    overflow: hidden;
+    border-radius: 34px;
+    background: #22272e;
+    box-shadow: inset 0 0 0 3px rgba(255, 255, 255, 0.07);
+    color: var(--text);
+    pointer-events: auto;
+    transition: box-shadow 140ms ease;
+  }
+  .tile b {
+    font-size: 30px;
+    font-weight: 500;
+    line-height: 1.2;
+    opacity: 0;
+  }
+  .tile .summary {
+    font-size: 21px;
+    line-height: 1.5;
+    color: var(--body);
+  }
+  .tile .where,
+  .tile .more {
+    font-size: 17px;
+    color: var(--t2);
+  }
+  .tile .more {
+    margin-top: auto;
+    color: var(--accent);
+  }
+  .tile .summary,
+  .tile .where,
+  .tile .more {
+    display: none;
+  }
+  .tile.presented b {
+    opacity: 1;
+  }
+  .tile.presented .summary,
+  .tile.presented .where,
+  .tile.presented .more {
+    display: block;
+  }
+  .tile:is(:hover, :focus-visible, .chosen) {
+    outline: none;
+    box-shadow: inset 0 0 0 6px var(--accent);
+  }
+  .tile.s-planned,
+  .tile.s-idea {
+    background: color-mix(in srgb, var(--s2) 55%, transparent);
+  }
+  .label {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    font-family: var(--mono);
+    font-size: 30px;
+    color: var(--body);
+    pointer-events: none;
+  }
+  .label.deck {
+    flex-direction: column;
+    gap: 2px;
+    font-family: var(--sans);
+    font-size: 30px;
+    color: var(--text);
+  }
+  .label small {
+    font-family: var(--mono);
+    font-size: 22px;
+    color: var(--t2);
+  }
+  .dimmer {
+    position: absolute;
+    inset: 0;
+    z-index: 99990;
+    background: #000;
+    pointer-events: auto;
+  }
+  .dimmer[hidden] {
+    display: none;
+  }
+  :global(html[data-atlas='on']) .says:not([hidden]) {
+    display: block;
+    position: fixed;
+    z-index: 4;
+    width: 260px;
+    padding: 14px 16px;
+    border-radius: 16px;
+    background: var(--card, #15181d);
+    box-shadow: var(--card-shadow, 0 20px 50px rgba(0, 0, 0, 0.4));
+    pointer-events: none;
+  }
+  .says b {
+    display: block;
+    font-size: 14.5px;
+    font-weight: 500;
+  }
+  .says p {
+    margin: 6px 0 8px;
+    font-size: 13.5px;
+    line-height: 1.5;
+    color: var(--body);
+  }
+  .says small {
+    font-size: 12px;
+    color: var(--t2);
+  }
+  .visually-hidden {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+  }
+  @media (max-width: 860px) {
+    .top,
+    .atlas {
+      padding-left: 20px;
+      padding-right: 20px;
+    }
+    .top {
+      flex-wrap: wrap;
+      gap: 16px;
+    }
+    .intro h1 {
+      font-size: 30px;
+    }
+  }
+</style>

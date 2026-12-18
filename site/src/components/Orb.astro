@@ -41,7 +41,7 @@ const switches = [
     <div class="switches">
       {
         switches.map((s) => (
-          <div class="switch-row" data-docs-only={s.docsOnly ? '' : undefined}>
+          <div class="switch-row">
             <span id={`pref-${s.pref}`}>{s.label}</span>
             <button type="button" role="switch" aria-checked="false" aria-labelledby={`pref-${s.pref}`} data-pref={s.pref}>
               <span class="knob" />
@@ -465,9 +465,6 @@ const switches = [
   }
   .switch-row span {
     flex: 1;
-  }
-  :global([data-surface='landing']) [data-docs-only] {
-    display: none;
   }
   [role='switch'] {
     position: relative;

@@ -30,6 +30,8 @@ export interface Spatil {
   set_cut(cut: boolean): void;
   place_on_screen(i: number, x: number, y: number, w: number, h: number, z: number): void;
   set_hidden(i: number, hidden: boolean): void;
+  set_element_size(i: number, w: number, h: number): void;
+  set_fog_reach(k: number): void;
   grab(i: number, x: number, y: number, now: number): void;
   drag(x: number, y: number, now: number): void;
   release(now: number): boolean;

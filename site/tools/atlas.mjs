@@ -1,5 +1,5 @@
-// Drives the Atlas, the roadmap, the changelog and the feature pages in headless Chrome: the walk
-// between walls, the chapter filter, what a pane says, its page, and the plain document without motion.
+// Drives the Atlas, the roadmap, the changelog and the feature pages in headless Chrome: the field of
+// tiles, the camera turning to the roadmap, what a tile says, its page, and the plain lists without motion.
 // node tools/atlas.mjs BASE_URL [screenshot_dir]
 import path from 'node:path';
 import { chrome, sleep } from './cdp.mjs';
@@ -18,58 +18,124 @@ const check = (name, ok, note) => {
 };
 const size = (width, height) => send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: false });
 const motion = (value) => send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value: 'dark' }, { name: 'prefers-reduced-motion', value }] });
-// The wall in front, whether its panes are whole on the screen and clear of each other, and how many.
-const wall = () => js(`(() => {
-  const w = document.querySelector('.wall.here');
-  if (!w) return null;
-  const boxes = [...w.querySelectorAll('.tile')].map((t) => t.getBoundingClientRect());
-  const whole = boxes.every((b) => b.left >= 0 && b.right <= innerWidth && b.top >= 70 && b.bottom <= innerHeight);
-  const apart = boxes.every((a, i) => boxes.every((b, j) => i >= j || a.right <= b.left + 1 || b.right <= a.left + 1 || a.bottom <= b.top + 1 || b.bottom <= a.top + 1));
-  const words = w.querySelector('.words').getBoundingClientRect();
-  const orb = document.querySelector('.orb').getBoundingClientRect();
-  const free = boxes.every((b) => b.right < orb.left || b.left > orb.right || b.bottom < orb.top);
-  return { id: w.id, n: boxes.length, whole, apart, free, beside: boxes.every((b) => b.left >= words.right - 1) };
+const on = () => until("document.documentElement.dataset.atlas === 'on'", 60000);
+// Where each status stands on the screen: how many tiles show, their mean height on screen and size.
+const field = () => js(`(() => {
+  const out = {};
+  for (const t of document.querySelectorAll('[data-atlas-world] .tile')) {
+    const s = [...t.classList].find((k) => k.startsWith('s-')).slice(2);
+    const b = t.getBoundingClientRect();
+    out[s] = out[s] || { n: 0, shown: 0, y: 0, w: 0, inside: true };
+    const o = out[s];
+    o.n++;
+    if (t.style.visibility !== 'visible') continue;
+    o.shown++;
+    o.y += (b.top + b.bottom) / 2;
+    o.w = Math.max(o.w, b.width);
+    if (b.left < 0 || b.right > innerWidth || b.bottom > innerHeight) o.inside = false;
+  }
+  for (const o of Object.values(out)) o.y = Math.round(o.y / Math.max(1, o.shown));
+  return out;
 })()`);
-const arrive = (id) => until(`(() => { const w = document.querySelector('.wall.here'); return w?.id === '${id}' && w.style.opacity === '1'; })()`, 12000);
+const centre = (sel) => js(`(() => { const b = document.querySelector(${JSON.stringify(sel)}).getBoundingClientRect(); return [b.left + b.width / 2, b.top + b.height / 2]; })()`);
+const shown = (sel) => js(`[...document.querySelectorAll(${JSON.stringify(sel)})].filter((e) => e.style.visibility === 'visible').length`);
 
 await motion('no-preference');
-for (const [page, w, h] of [['atlas', 1440, 900], ['roadmap', 1440, 900], ['atlas', 1888, 975], ['atlas', 1280, 760]]) {
+for (const [w, h] of [[1440, 900], [1888, 975], [1280, 760]]) {
   await size(w, h);
-  await c.go(`${base}/${page}/`);
-  const ids = await js("[...document.querySelectorAll('.wall')].map((e) => e.id)");
-  const bad = [];
-  for (const [i, id] of ids.entries()) {
-    await js(`scrollTo({ top: ${i} * innerHeight, behavior: 'instant' })`);
-    await arrive(id);
-    await sleep(500);
-    const at = await wall();
-    if (!at || at.id !== id || !at.whole || !at.apart || !at.beside || !at.free) bad.push(at ?? id);
-    if (w === 1440) await shot(`${page}-${i}-${id}`);
-  }
-  check(`${page} at ${w}×${h}: every wall is whole, beside its words and clear of the orb`, ids.length > 3 && !bad.length, bad);
+  await c.go(`${base}/atlas/`);
+  await on();
+  await sleep(2500);
+  const f = await field();
+  const all = Object.values(f);
+  check(`Atlas at ${w}×${h}: every tile stands in the shot`, all.every((o) => o.shown === o.n && o.inside), f);
+  check(`Atlas at ${w}×${h}: what works stands in front, the rest further back by how far off it is`, f.works.y > f.designed.y && f.designed.y > f.planned.y && f.planned.y > f.idea.y && f.works.w > f.idea.w * 2, f);
+  check(`Atlas at ${w}×${h}: every chapter's name shows, and no status word`, (await shown("[data-label='atlas']")) === (await js("document.querySelectorAll(\"[data-label='atlas']\").length")) && !(await shown("[data-label='roadmap']")) && !/\b(Works|Designed|Planned)\b/.test(await js("document.querySelector('.world').innerText")));
+  if (w === 1440) await shot('atlas');
 }
 
 await size(1440, 900);
 await c.go(`${base}/atlas/`);
-await js("document.querySelectorAll('[data-stop]')[2].click()");
-check('a stop walks to its wall', (await arrive('planned')) && (await js("location.hash === '#planned' && document.querySelector('[data-stop][aria-current]').dataset.stop === '2'")));
-const at = await js("(() => { const b = [...document.querySelectorAll('#planned .tile')].find((t) => t.textContent.includes('Curved walls')).getBoundingClientRect(); return [b.left + 40, b.top + 12]; })()");
-await sleep(600);
-await mouse('mouseMoved', ...at, { buttons: 0 });
-await sleep(150);
-check('pointing at a pane says what it is', (await js("document.querySelector('#planned [data-says]').textContent")).includes('Curved walls'));
-await js("(() => { const s = document.querySelector('[data-filter]'); s.value = 'space'; s.dispatchEvent(new Event('change')); })()");
-const sifted = await js("[...document.querySelectorAll('[data-stop-count]')].map((e) => Number(e.textContent))");
-check('one chapter: the rest sink back and the stops count it', sifted[0] === 6 && sifted[0] + sifted[1] + sifted[2] + sifted[3] < 10 && (await js("location.search === '?chapter=space'")), sifted);
-await c.go(`${base}/atlas/?chapter=hear#designed`);
-check('a link opens on its wall with its chapter', (await arrive('designed')) && (await js("document.querySelector('[data-filter]').value === 'hear'")));
-await js("document.querySelector('#designed .tile:not(.off)').click()");
-check('a pane opens its page', await until("location.pathname === '/features/spatial-audio/' && document.querySelector('h1')?.textContent === 'Spatial audio'", 6000));
+await on();
 await sleep(2500);
-await shot('feature');
-check('the walk leaves nothing behind', await js("!('walk' in document.documentElement.dataset)"));
-await js("history.back()");
-check('and back to the wall', (await until("location.pathname === '/atlas/'", 6000)) && (await arrive('designed')));
+const level = "a.tile[href='/features/level/']";
+await mouse('mouseMoved', ...(await centre(level)), { buttons: 0 });
+await sleep(200);
+check('pointing at a tile says what it is', await js("!document.querySelector('[data-atlas-says]').hidden && document.querySelector('[data-atlas-says] b').textContent === 'Level'"));
+await shot('atlas-says');
+const [lx, ly] = await centre(level);
+await mouse('mousePressed', lx, ly, { button: 'left', buttons: 1, clickCount: 1 });
+await mouse('mouseReleased', lx, ly, { button: 'left', buttons: 0, clickCount: 1 });
+await sleep(1400);
+const big = await js(`(() => { const t = document.querySelector(${JSON.stringify(level)}); const b = t.getBoundingClientRect(); return { on: t.classList.contains('presented'), w: b.width, more: t.querySelector('.more').getClientRects().length > 0, path: location.pathname }; })()`);
+check('a click brings the tile forward at reading size, with a way to its page', big.on && big.w > 300 && big.more && big.path === '/atlas/', big);
+await shot('atlas-presented');
+const [px, py] = await centre(level);
+await mouse('mousePressed', px, py, { button: 'left', buttons: 1, clickCount: 1 });
+await mouse('mouseReleased', px, py, { button: 'left', buttons: 0, clickCount: 1 });
+check('a second click opens its page', await until("location.pathname === '/features/level/' && document.querySelector('h1')?.textContent === 'Level'", 8000));
+check('the scene leaves with the page', await js("!('atlas' in document.documentElement.dataset) && !document.querySelector('[data-atlas-canvas]')"));
+await js('history.back()');
+check('and back to the Atlas', (await until("location.pathname === '/atlas/'", 6000)) && (await on()));
+
+await c.go(`${base}/atlas/`);
+await on();
+await sleep(1500);
+await key('ArrowRight');
+await sleep(900);
+await key('ArrowDown');
+await sleep(1200);
+const chosen = await js("document.querySelector('.tile.chosen')?.dataset.chapter");
+check('the keys come up to a chapter and go in', chosen === 'space' && (await js("!document.querySelector('[data-atlas-says]').hidden")), chosen);
+const first = await js("document.querySelector('.tile.chosen').dataset.name");
+await key('ArrowRight');
+await sleep(900);
+const next = await js("document.querySelector('.tile.chosen')?.dataset.name");
+check('the arrows move between its tiles', next && next !== first, [first, next]);
+await key('Enter');
+await sleep(1200);
+check('Enter brings the tile forward', await js("document.querySelector('.tile.chosen.presented') !== null"));
+for (let i = 0; i < 3; i++) {
+  await key('Escape');
+  await sleep(500);
+}
+check('Esc steps back out to the whole field', await js("!document.querySelector('.tile.chosen, .tile.presented')"));
+
+await js("(() => { const s = document.querySelector('[data-atlas-filter]'); s.value = 'hear'; s.dispatchEvent(new Event('change')); })()");
+await sleep(1500);
+const hear = await js("[...document.querySelectorAll('.tile')].filter((t) => t.style.visibility === 'visible').map((t) => t.dataset.chapter)");
+check('one chapter: only its tiles stay, and the address says so', hear.length > 0 && hear.every((ch) => ch === 'hear') && (await js("location.search === '?chapter=hear'")), hear);
+await shot('atlas-hear');
+await c.go(`${base}/atlas/?chapter=hear`);
+await on();
+await sleep(1500);
+check('a link opens on its chapter', await js("document.querySelector('[data-atlas-filter]').value === 'hear'") && (await shown('.tile')) === hear.length);
+
+await c.go(`${base}/atlas/`);
+await on();
+await sleep(1500);
+await js("document.querySelector('[data-atlas-canvas]').dataset.kept = '1'");
+await js("document.querySelector('.views a[href=\"/roadmap/\"]').click()");
+check('the roadmap turns the same scene, with no reload', (await until("location.pathname === '/roadmap/'", 6000)) && (await js("document.querySelector('[data-atlas-canvas]').dataset.kept === '1' && document.documentElement.dataset.atlas === 'on'")));
+await sleep(3500);
+await shot('roadmap');
+const decks = await js(`[...document.querySelectorAll("[data-label='roadmap']")].map((e) => { const b = e.getBoundingClientRect(); return [b.left + b.width / 2, b.top, e.style.visibility]; })`);
+check('the roadmap: every deck named, from Now at the front left to the ideas at the back right', decks.length > 3 && decks.every((d) => d[2] === 'visible') && decks.every((d, i) => !i || (d[0] > decks[i - 1][0] && d[1] < decks[i - 1][1] + 1)) && !(await shown("[data-label='atlas']")), decks);
+const road = await field();
+check('the roadmap: every tile stands in the shot', Object.values(road).every((o) => o.shown === o.n && o.inside), road);
+await js("document.querySelector('.views a[href=\"/atlas/\"]').click()");
+await until("location.pathname === '/atlas/'", 6000);
+await sleep(3500);
+const back = await field();
+check('and turns back to the Atlas', (await js("document.querySelector('[data-atlas-canvas]').dataset.kept === '1'")) && back.works.y > back.idea.y && (await shown("[data-label='atlas']")) > 10, back);
+
+await c.go(`${base}/roadmap/#phase-e`);
+await on();
+await sleep(3000);
+const e = await js("document.querySelectorAll('#phase-e li').length");
+const deck = await js(`(() => { const ns = [...document.querySelectorAll('#phase-e li a')].map((a) => a.getAttribute('href')); const bs = ns.map((h) => document.querySelector('a.tile[href="' + h + '"]').getBoundingClientRect()); const x = bs.reduce((s, b) => s + b.left + b.width / 2, 0) / bs.length; return { x, w: bs[0].width }; })()`);
+check('a phase link comes up to its deck', e > 0 && Math.abs(deck.x - 720) < 300 && deck.w > 40, deck);
+await shot('roadmap-phase');
 
 await c.go(`${base}/features/spatial-audio/`);
 await js("document.querySelector('.see').setAttribute('href', '/?webgl&show=spatial-audio#hear'); document.querySelector('.see').click()");
@@ -86,7 +152,7 @@ await size(390, 844);
 await c.go(`${base}/atlas/`);
 await sleep(400);
 await shot('atlas-phone');
-const flat = () => js("!('walk' in document.documentElement.dataset) && document.documentElement.scrollWidth <= innerWidth && [...document.querySelectorAll('.about')].every((e) => e.getClientRects().length)");
+const flat = () => js("!('atlas' in document.documentElement.dataset) && document.documentElement.scrollWidth <= innerWidth && document.querySelectorAll('.plain li').length > 20 && [...document.querySelectorAll('.plain li span')].every((e) => e.getClientRects().length)");
 check('a phone gets a page to read, summaries and all', await flat());
 await c.go(`${base}/features/spatial-audio/`);
 await shot('feature-phone');

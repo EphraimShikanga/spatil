@@ -401,6 +401,8 @@ pub struct Scene {
     sky_hour: Option<f32>,
     /// Still water: the world is drawn only when something else changes.
     pub calm: bool,
+    /// How far the fog reaches, against the landing page's.
+    pub fog_reach: f32,
 }
 
 impl Scene {
@@ -419,6 +421,7 @@ impl Scene {
             hour: None,
             sky_hour: None,
             calm: false,
+            fog_reach: 1.0,
             camera: pose.to_array().map(Spring::new),
             rest: pose,
             reveal: Spring::new(0.0),
@@ -985,9 +988,10 @@ impl Scene {
         let pose = self.pose();
         let d = (pos - Vector3::from(pose.eye)).magnitude();
         // The landing page's fog: full strength to 1.5 units, half strength 2.6 units further.
-        opacity *= (1.0 - (d - 1.5) / 5.2).clamp(0.5, 1.0);
+        let k = self.fog_reach;
+        opacity *= (1.0 - (d - 1.5 * k) / (5.2 * k)).clamp(0.5, 1.0);
         // Past the chapter's last row, gone: the next row of the track stays out of the shot.
-        opacity *= ((FAR - d) / 1.5).clamp(0.0, 1.0);
+        opacity *= ((FAR * k - d) / (1.5 * k)).clamp(0.0, 1.0);
         Placed { pos, pitch, yaw, opacity }
     }
 

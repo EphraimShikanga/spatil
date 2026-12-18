@@ -569,3 +569,13 @@ fn a_seated_pane_stands_there_at_once_and_is_no_move_to_undo() {
     assert!(near([b[0] - a[0], b[1] - a[1]], [400.0, 250.0], 0.5), "{a:?} {b:?}");
     assert!(!s.can_undo() && s.arrangement().is_empty());
 }
+
+#[test]
+fn fog_reach_stretches_how_far_panes_fade() {
+    let mut s = scene(vec![spec(0.0, -10.0, Status::Works)]);
+    settle(&mut s);
+    assert_eq!(s.export()[16], 0.0, "past the landing's fog, gone");
+    s.fog_reach = 4.0;
+    settle(&mut s);
+    assert!(s.export()[16] > 0.5, "stretched, it shows through the fog: {}", s.export()[16]);
+}
