@@ -1,0 +1,36 @@
+---
+title: The crate map
+lead: The repository is one Cargo workspace. Each crate has a narrow job, and a script checks that none reaches into another it shouldn't.
+order: 2
+---
+
+| Crate | What it is |
+| --- | --- |
+| `spatil` | The compositor: backends, protocol handlers, input, the scene and its renderer, the IPC server, and Familiar's host. |
+| `spatil-familiar` | The orb, the control centre, banners and on-screen displays, as state, input and drawing over a plain model of the system. |
+| `spatil-hud` | The HUD toolkit: canvas, text, icons, widgets, motion, and the wgpu renderer that draws it. It also holds the parts of the world the website shares. |
+| `spatil-services` | System services on their own threads: NetworkManager, BlueZ, PipeWire, UPower, logind, MPRIS, notifications, calendars, the tray. |
+| `spatil-config` | `spatil.toml`: its schema, loading, editing in place, keybinding parsing, and the starter config. |
+| `spatil-ipc` | The wire protocol, a client, and the command list behind `spatil msg`. |
+| `spatil-settings` | The settings window, an ordinary Wayland client. |
+| `spatil-web` | This website's live scene, compiled to WebAssembly. |
+| `xtask` | Repository tasks. `cargo xtask site-ref` writes the generated parts of these docs. |
+
+## What may depend on what
+
+```text
+spatil           → spatil-familiar spatil-hud spatil-services spatil-config spatil-ipc
+spatil-familiar  → spatil-hud spatil-config
+spatil-settings  → spatil-hud spatil-config
+spatil-hud       → spatil-config
+spatil-web       → spatil-familiar spatil-hud spatil-config spatil-ipc
+spatil-services, spatil-config, spatil-ipc → no other member
+```
+
+- **The toolkit and the services never see Smithay, nor each other.** A worker that can't name the compositor's state can't take a shortcut into it.
+- **The services never see wgpu.** A worker hands over pixels, not textures.
+- **Familiar never sees the compositor, the services or a clock.** Its host tells it the time and the facts, which is how the same control centre runs in a browser.
+- **The web crate builds for `wasm32-unknown-unknown`**, so nothing it uses may need Smithay, winit, calloop or D-Bus.
+- **There is no shared types crate.** A type crossing a boundary is converted on the compositor's side.
+
+`scripts/check-crate-graph.sh` fails when one of these rules is broken.

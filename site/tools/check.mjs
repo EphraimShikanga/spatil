@@ -1,6 +1,7 @@
 // Drives the built site in headless Chrome: the orb and its card, search, keys, the persisted orb
 // across client-side navigation, dark docs on a light system, and console errors.
 // node tools/check.mjs BASE_URL [screenshot_dir]
+import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { chrome, sleep } from './cdp.mjs';
 
@@ -70,6 +71,17 @@ await js("document.querySelector('button[data-orb]').click()");
 await until("!document.querySelector('[data-card]').hidden");
 await js("document.querySelector('[data-pref=\"motion\"]').click()");
 check('Reduced motion sets data-motion', (await js('document.documentElement.dataset.motion')) === 'reduce');
+
+const ipc = JSON.parse(readFileSync(new URL('../src/data/ref/ipc.json', import.meta.url)));
+const commands = ipc.groups.flatMap((g) => g.commands.map((c) => c.name));
+await go('/docs/build/scripting/');
+check('the scripting page lists every command', (await js(`JSON.stringify([...document.querySelectorAll('article[id^="command-"]')].map((a) => a.id.slice(8)))`)) === JSON.stringify(commands));
+check('each command shows its spatil msg line', (await js(`document.querySelectorAll('[data-ipc-example]').length`)) === commands.length);
+await go('/docs/reference/protocols/');
+check('the protocols page lists xdg_wm_base', await js(`[...document.querySelectorAll('td code')].some((c) => c.textContent === 'xdg_wm_base')`));
+await go('/docs/');
+check('the docs map shows the new sections', await js(`['/docs/build/scripting/', '/docs/contribute/architecture/', '/docs/reference/faq/'].every((h) => document.querySelector('a[href="' + h + '"]'))`));
+check('the docs map still lists the changelog', await js(`!!document.querySelector('a[href="/changelog/"]')`));
 
 await send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 2, mobile: true });
 await go('/');

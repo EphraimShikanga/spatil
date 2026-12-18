@@ -1,0 +1,38 @@
+---
+title: Theming Familiar
+lead: Familiar's look comes from a handful of keys in the shell section of your config. Each one applies the moment you save.
+order: 2
+---
+import Key from '../../../components/Key.astro';
+
+## The orb
+
+- <Key k="shell.familiar_color" value /> is the orb's body.
+- <Key k="shell.familiar_accent" value /> is its second hand and hub, the active tiles in the control centre, and the tint of its idle glow.
+- <Key k="shell.familiar_size" value /> is its diameter in pixels, and <Key k="shell.familiar_margin" value /> how far it sits from the corner.
+- <Key k="shell.familiar_corner" value /> picks the corner. Dragging the orb moves it too, and Spatil remembers where you left it.
+- <Key k="shell.familiar_clock" value /> shows the time as hands or as digits.
+
+```toml
+[shell]
+familiar_color = "#1B1410"
+familiar_accent = "#E8A15A"
+familiar_size = 64
+familiar_clock = "digital"
+```
+
+## Text and icons
+
+<Key k="shell.font" value /> takes a family name or a generic one (`sans-serif`, `monospace`, `serif`), and <Key k="shell.font_size" value /> its size in points. Characters the font lacks, emoji among them, fall back to any installed font that has them.
+
+<Key k="shell.icon_theme" value /> names the icon theme for the tray. Left empty, it follows your GTK setting.
+
+## How it behaves
+
+- <Key k="shell.idle_ms" value /> is how long the pointer must be still before the orb goes ambient.
+- <Key k="shell.spotlight_fill" value /> is how much of the view a window launched from Familiar covers.
+- <Key k="shell.familiar_enabled" value /> set to `false` hands the screen to [your own shell](/docs/configure/your-own-shell/).
+
+## Matching the scene
+
+Familiar sits over the scene, so a theme usually changes both. The floor and the void are <Key k="scene_graph.strata.grid_color" /> and <Key k="scene_graph.strata.void_color" /> in Strata, <Key k="scene_graph.aether.void_color" /> and <Key k="scene_graph.aether.particle_color" /> in Aether. The focused window's outline is <Key k="input.focus_border_color" />, and the shade behind a presented window <Key k="input.backdrop_dim_color" />. Colours are `#RRGGBB` or `#RRGGBBAA`, as a colour picker gives them.

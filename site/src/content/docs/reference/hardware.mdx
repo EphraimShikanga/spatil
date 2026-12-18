@@ -1,0 +1,26 @@
+---
+title: Hardware notes
+lead: What Spatil needs from the machine, and how it uses what it finds.
+order: 2
+---
+import Key from '../../../components/Key.astro';
+
+## The GPU
+
+Spatil draws with wgpu on Vulkan, so the GPU that drives your screen needs a Vulkan driver: `vulkan-intel`, `vulkan-radeon` or `nvidia-utils` on Arch, and their equivalents elsewhere. It renders on the GPU that owns the screen's connector, and stops with an error if no Vulkan adapter matches it.
+
+- **Hybrid laptops** render on the integrated GPU, since it owns the panel. The discrete GPU isn't needed.
+- **Frames follow the display.** Each one is drawn on vblank and flipped onto the screen, so the frame rate is the refresh rate and never more.
+- **Apps' GPU buffers are used directly.** Buffers shared as dmabufs are imported without a copy.
+
+## Screens
+
+Spatil drives one screen at a time, chosen by <Key k="output.connector" />. [Outputs](/docs/configure/outputs/) covers modes and the cursor.
+
+## Input
+
+Keyboards, mice, touchpads, touchscreens and tablet switches come through libinput, and Spatil opens them through your login session with libseat, so it needs no special group. The lid and the power button are handled as described in [Session](/docs/configure/session/).
+
+## Running nested
+
+Nested, Spatil is an ordinary Vulkan app in a window. It needs the same driver but doesn't open the screen or, unless asked, your input devices. See [Try it nested](/docs/start/try-nested/).

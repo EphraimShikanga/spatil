@@ -1,0 +1,860 @@
+{
+  "events": [
+    {
+      "carries": "window_id",
+      "name": "window_committed",
+      "summary": "A new window has drawn its first frame. While a script is connected it is held back for `windows.map_timeout_ms`, so the script can place it first."
+    },
+    {
+      "carries": "window_id",
+      "name": "window_closed",
+      "summary": "A window has closed."
+    },
+    {
+      "carries": "closed",
+      "name": "lid",
+      "summary": "The lid has closed or opened."
+    },
+    {
+      "carries": "on",
+      "name": "tablet_mode",
+      "summary": "A convertible has folded into a tablet, or back."
+    }
+  ],
+  "groups": [
+    {
+      "commands": [
+        {
+          "aliases": [
+            "move"
+          ],
+          "args": "x, y, z: where it stands in the world",
+          "example": "spatil msg move 3 0 1.5 -2",
+          "json": {
+            "args": [
+              0.0,
+              1.5,
+              -2.0
+            ],
+            "command": "move",
+            "lines": [],
+            "text": null,
+            "window_id": 3
+          },
+          "lines": null,
+          "name": "move_cluster",
+          "reply": null,
+          "summary": "Places a window in the world and shows it. A window held back for scripts appears there, already in place.",
+          "text": null,
+          "window": "the window to place"
+        },
+        {
+          "aliases": [
+            "map"
+          ],
+          "args": null,
+          "example": "spatil msg show 3",
+          "json": {
+            "args": [],
+            "command": "show",
+            "lines": [],
+            "text": null,
+            "window_id": 3
+          },
+          "lines": null,
+          "name": "show",
+          "reply": null,
+          "summary": "Shows a window that is still held back, where it already stands.",
+          "text": null,
+          "window": "the window to show"
+        },
+        {
+          "aliases": [
+            "restore"
+          ],
+          "args": null,
+          "example": "spatil msg restore 3",
+          "json": {
+            "args": [],
+            "command": "restore",
+            "lines": [],
+            "text": null,
+            "window_id": 3
+          },
+          "lines": null,
+          "name": "restore_window",
+          "reply": null,
+          "summary": "Brings a minimized window back from the depths.",
+          "text": null,
+          "window": "the window to bring back"
+        },
+        {
+          "aliases": [],
+          "args": null,
+          "example": "spatil msg close 3",
+          "json": {
+            "args": [],
+            "command": "close",
+            "lines": [],
+            "text": null,
+            "window_id": 3
+          },
+          "lines": null,
+          "name": "close",
+          "reply": null,
+          "summary": "Asks a window to close, as its own close button would.",
+          "text": null,
+          "window": "the window to close"
+        }
+      ],
+      "name": "Windows"
+    },
+    {
+      "commands": [
+        {
+          "aliases": [
+            "camera"
+          ],
+          "args": "x, y, z: the point to look at",
+          "example": "spatil msg look_at 0 1 -4",
+          "json": {
+            "args": [
+              0.0,
+              1.0,
+              -4.0
+            ],
+            "command": "look_at",
+            "lines": [],
+            "text": null,
+            "window_id": null
+          },
+          "lines": null,
+          "name": "look_at",
+          "reply": null,
+          "summary": "Turns and moves the camera to look at a point in the world.",
+          "text": null,
+          "window": null
+        },
+        {
+          "aliases": [],
+          "args": null,
+          "example": "spatil msg reset_view",
+          "json": {
+            "args": [],
+            "command": "reset_view",
+            "lines": [],
+            "text": null,
+            "window_id": null
+          },
+          "lines": null,
+          "name": "reset_view",
+          "reply": null,
+          "summary": "Takes the camera back to where it starts.",
+          "text": null,
+          "window": null
+        }
+      ],
+      "name": "Camera"
+    },
+    {
+      "commands": [
+        {
+          "aliases": [],
+          "args": null,
+          "example": "spatil msg scene_state",
+          "json": {
+            "args": [],
+            "command": "scene_state",
+            "lines": [],
+            "text": null,
+            "window_id": null
+          },
+          "lines": null,
+          "name": "scene_state",
+          "reply": "scene_state",
+          "summary": "Every window, with its id, place, size and state, and what is under the pointer.",
+          "text": null,
+          "window": null
+        },
+        {
+          "aliases": [],
+          "args": null,
+          "example": "spatil msg output_state",
+          "json": {
+            "args": [],
+            "command": "output_state",
+            "lines": [],
+            "text": null,
+            "window_id": null
+          },
+          "lines": null,
+          "name": "output_state",
+          "reply": "output_state",
+          "summary": "Each display: its name, mode, scale and place.",
+          "text": null,
+          "window": null
+        },
+        {
+          "aliases": [],
+          "args": null,
+          "example": "spatil msg frame_stats",
+          "json": {
+            "args": [],
+            "command": "frame_stats",
+            "lines": [],
+            "text": null,
+            "window_id": null
+          },
+          "lines": null,
+          "name": "frame_stats",
+          "reply": "frame_stats",
+          "summary": "How long recent frames took to draw and present.",
+          "text": null,
+          "window": null
+        },
+        {
+          "aliases": [],
+          "args": null,
+          "example": "spatil msg frame_stats_reset",
+          "json": {
+            "args": [],
+            "command": "frame_stats_reset",
+            "lines": [],
+            "text": null,
+            "window_id": null
+          },
+          "lines": null,
+          "name": "frame_stats_reset",
+          "reply": null,
+          "summary": "Starts the frame timings afresh.",
+          "text": null,
+          "window": null
+        },
+        {
+          "aliases": [],
+          "args": null,
+          "example": "spatil msg text_state",
+          "json": {
+            "args": [],
+            "command": "text_state",
+            "lines": [],
+            "text": null,
+            "window_id": null
+          },
+          "lines": null,
+          "name": "text_state",
+          "reply": "text_state",
+          "summary": "The text input and input method in use, if any.",
+          "text": null,
+          "window": null
+        },
+        {
+          "aliases": [],
+          "args": null,
+          "example": "spatil msg keyboard_state",
+          "json": {
+            "args": [],
+            "command": "keyboard_state",
+            "lines": [],
+            "text": null,
+            "window_id": null
+          },
+          "lines": null,
+          "name": "keyboard_state",
+          "reply": "keyboard_state",
+          "summary": "The keyboard layouts and which one is active.",
+          "text": null,
+          "window": null
+        },
+        {
+          "aliases": [],
+          "args": null,
+          "example": "spatil msg touch_state",
+          "json": {
+            "args": [],
+            "command": "touch_state",
+            "lines": [],
+            "text": null,
+            "window_id": null
+          },
+          "lines": null,
+          "name": "touch_state",
+          "reply": "touch_state",
+          "summary": "The touch points down right now, and any gesture they make.",
+          "text": null,
+          "window": null
+        },
+        {
+          "aliases": [],
+          "args": null,
+          "example": "spatil msg input_devices",
+          "json": {
+            "args": [],
+            "command": "input_devices",
+            "lines": [],
+            "text": null,
+            "window_id": null
+          },
+          "lines": null,
+          "name": "input_devices",
+          "reply": "input_devices",
+          "summary": "The input devices Spatil has open.",
+          "text": null,
+          "window": null
+        },
+        {
+          "aliases": [],
+          "args": null,
+          "example": "spatil msg session_state",
+          "json": {
+            "args": [],
+            "command": "session_state",
+            "lines": [],
+            "text": null,
+            "window_id": null
+          },
+          "lines": null,
+          "name": "session_state",
+          "reply": "session_state",
+          "summary": "Idle, lock and keep-awake, as the session sees them.",
+          "text": null,
+          "window": null
+        },
+        {
+          "aliases": [],
+          "args": null,
+          "example": "spatil msg session_lock_state",
+          "json": {
+            "args": [],
+            "command": "session_lock_state",
+            "lines": [],
+            "text": null,
+            "window_id": null
+          },
+          "lines": null,
+          "name": "session_lock_state",
+          "reply": "session_lock_state",
+          "summary": "Whether the session is locked, and by what.",
+          "text": null,
+          "window": null
+        },
+        {
+          "aliases": [],
+          "args": null,
+          "example": "spatil msg night_light_state",
+          "json": {
+            "args": [],
+            "command": "night_light_state",
+            "lines": [],
+            "text": null,
+            "window_id": null
+          },
+          "lines": null,
+          "name": "night_light_state",
+          "reply": "night_light_state",
+          "summary": "Whether night light is on, and its warmth now.",
+          "text": null,
+          "window": null
+        },
+        {
+          "aliases": [],
+          "args": null,
+          "example": "spatil msg orb_state",
+          "json": {
+            "args": [],
+            "command": "orb_state",
+            "lines": [],
+            "text": null,
+            "window_id": null
+          },
+          "lines": null,
+          "name": "orb_state",
+          "reply": "orb_state",
+          "summary": "The orb: its corner, whether its card is open, and what it shows.",
+          "text": null,
+          "window": null
+        },
+        {
+          "aliases": [],
+          "args": null,
+          "example": "spatil msg tray_state",
+          "json": {
+            "args": [],
+            "command": "tray_state",
+            "lines": [],
+            "text": null,
+            "window_id": null
+          },
+          "lines": null,
+          "name": "tray_state",
+          "reply": "tray_state",
+          "summary": "The apps in the tray, in the order the orb shows them.",
+          "text": null,
+          "window": null
+        },
+        {
+          "aliases": [],
+          "args": null,
+          "example": "spatil msg menu_state",
+          "json": {
+            "args": [],
+            "command": "menu_state",
+            "lines": [],
+            "text": null,
+            "window_id": null
+          },
+          "lines": null,
+          "name": "menu_state",
+          "reply": "menu_state",
+          "summary": "The tray menu that is open, if any, with its items.",
+          "text": null,
+          "window": null
+        },
+        {
+          "aliases": [],
+          "args": null,
+          "example": "spatil msg level_state",
+          "json": {
+            "args": [],
+            "command": "level_state",
+            "lines": [],
+            "text": null,
+            "window_id": null
+          },
+          "lines": null,
+          "name": "level_state",
+          "reply": "level_state",
+          "summary": "What Level, the on-screen display, is showing.",
+          "text": null,
+          "window": null
+        }
+      ],
+      "name": "State"
+    },
+    {
+      "commands": [
+        {
+          "aliases": [],
+          "args": null,
+          "example": "spatil msg tray_activate -w 0",
+          "json": {
+            "args": [],
+            "command": "tray_activate",
+            "lines": [],
+            "text": null,
+            "window_id": 0
+          },
+          "lines": null,
+          "name": "tray_activate",
+          "reply": null,
+          "summary": "Activates a tray item, as a click on its icon would.",
+          "text": null,
+          "window": "the tray item's place in `tray_state`, from 0"
+        },
+        {
+          "aliases": [],
+          "args": null,
+          "example": "spatil msg menu_close",
+          "json": {
+            "args": [],
+            "command": "menu_close",
+            "lines": [],
+            "text": null,
+            "window_id": null
+          },
+          "lines": null,
+          "name": "menu_close",
+          "reply": null,
+          "summary": "Closes an open tray menu.",
+          "text": null,
+          "window": null
+        },
+        {
+          "aliases": [],
+          "args": "the value from 0 to 1, then 1 if muted",
+          "example": "spatil msg level volume 0.4 0",
+          "json": {
+            "args": [
+              0.4000000059604645,
+              0.0
+            ],
+            "command": "level",
+            "lines": [],
+            "text": "volume",
+            "window_id": null
+          },
+          "lines": null,
+          "name": "level",
+          "reply": null,
+          "summary": "Shows Level for a change, as a media key would.",
+          "text": "volume, brightness, mic or layout",
+          "window": null
+        },
+        {
+          "aliases": [],
+          "args": "1 for on, 0 for off",
+          "example": "spatil msg night_light 1",
+          "json": {
+            "args": [
+              1.0
+            ],
+            "command": "night_light",
+            "lines": [],
+            "text": null,
+            "window_id": null
+          },
+          "lines": null,
+          "name": "night_light",
+          "reply": null,
+          "summary": "Turns night light on or off.",
+          "text": null,
+          "window": null
+        },
+        {
+          "aliases": [],
+          "args": null,
+          "example": "spatil msg familiar_notification clear",
+          "json": {
+            "args": [],
+            "command": "familiar_notification",
+            "lines": [],
+            "text": "clear",
+            "window_id": null
+          },
+          "lines": null,
+          "name": "familiar_notification",
+          "reply": null,
+          "summary": "Runs a notification's action, or clears them all.",
+          "text": "invoke <id> <key>, or clear",
+          "window": null
+        },
+        {
+          "aliases": [],
+          "args": null,
+          "example": "spatil msg familiar_session lock",
+          "json": {
+            "args": [],
+            "command": "familiar_session",
+            "lines": [],
+            "text": "lock",
+            "window_id": null
+          },
+          "lines": null,
+          "name": "familiar_session",
+          "reply": null,
+          "summary": "Does what the card's session buttons do.",
+          "text": "lock, sleep, logout, restart or shutdown",
+          "window": null
+        },
+        {
+          "aliases": [],
+          "args": "1 for on, 0 for off",
+          "example": "spatil msg familiar_privacy 1",
+          "json": {
+            "args": [
+              1.0
+            ],
+            "command": "familiar_privacy",
+            "lines": [],
+            "text": null,
+            "window_id": null
+          },
+          "lines": null,
+          "name": "familiar_privacy",
+          "reply": null,
+          "summary": "Shows or hides the privacy complication.",
+          "text": null,
+          "window": null
+        },
+        {
+          "aliases": [],
+          "args": "1 for on, 0 for off",
+          "example": "spatil msg familiar_focus 1",
+          "json": {
+            "args": [
+              1.0
+            ],
+            "command": "familiar_focus",
+            "lines": [],
+            "text": null,
+            "window_id": null
+          },
+          "lines": null,
+          "name": "familiar_focus",
+          "reply": null,
+          "summary": "Shows or hides the Focus complication.",
+          "text": null,
+          "window": null
+        },
+        {
+          "aliases": [],
+          "args": "how many",
+          "example": "spatil msg familiar_alerts 2",
+          "json": {
+            "args": [
+              2.0
+            ],
+            "command": "familiar_alerts",
+            "lines": [],
+            "text": null,
+            "window_id": null
+          },
+          "lines": null,
+          "name": "familiar_alerts",
+          "reply": null,
+          "summary": "Sets the alert count the orb shows.",
+          "text": null,
+          "window": null
+        },
+        {
+          "aliases": [],
+          "args": null,
+          "example": "spatil msg familiar_demo_alert",
+          "json": {
+            "args": [],
+            "command": "familiar_demo_alert",
+            "lines": [],
+            "text": null,
+            "window_id": null
+          },
+          "lines": null,
+          "name": "familiar_demo_alert",
+          "reply": null,
+          "summary": "Plays a sample alert on the orb.",
+          "text": null,
+          "window": null
+        }
+      ],
+      "name": "Familiar"
+    },
+    {
+      "commands": [
+        {
+          "aliases": [],
+          "args": "for working: the step it is on, then how many there are",
+          "example": "spatil msg agent_phase working 2 4",
+          "json": {
+            "args": [
+              2.0,
+              4.0
+            ],
+            "command": "agent_phase",
+            "lines": [],
+            "text": "working",
+            "window_id": null
+          },
+          "lines": null,
+          "name": "agent_phase",
+          "reply": null,
+          "summary": "Puts the orb in one of the agent's phases, for an agent of your own.",
+          "text": "idle, listening, thinking, waiting, working, answering or done",
+          "window": null
+        },
+        {
+          "aliases": [],
+          "args": "your voice's level, then the answer's, each from 0 to 1",
+          "example": "spatil msg agent_level 0.6 0",
+          "json": {
+            "args": [
+              0.6000000238418579,
+              0.0
+            ],
+            "command": "agent_level",
+            "lines": [],
+            "text": null,
+            "window_id": null
+          },
+          "lines": null,
+          "name": "agent_level",
+          "reply": null,
+          "summary": "Moves the orb's voice ripples.",
+          "text": null,
+          "window": null
+        },
+        {
+          "aliases": [],
+          "args": null,
+          "example": "spatil msg agent_transcript \"tidy my desk\"",
+          "json": {
+            "args": [],
+            "command": "agent_transcript",
+            "lines": [],
+            "text": "tidy my desk",
+            "window_id": null
+          },
+          "lines": null,
+          "name": "agent_transcript",
+          "reply": null,
+          "summary": "Shows what the agent heard.",
+          "text": "what you said",
+          "window": null
+        },
+        {
+          "aliases": [],
+          "args": null,
+          "example": "spatil msg agent_answer \"Done: four windows moved.\"",
+          "json": {
+            "args": [],
+            "command": "agent_answer",
+            "lines": [],
+            "text": "Done: four windows moved.",
+            "window_id": null
+          },
+          "lines": null,
+          "name": "agent_answer",
+          "reply": null,
+          "summary": "Shows the agent's answer.",
+          "text": "the answer",
+          "window": null
+        },
+        {
+          "aliases": [],
+          "args": null,
+          "example": "spatil msg agent_plan --line \"Group the terminals\" --line \"Look at the editor\"",
+          "json": {
+            "args": [],
+            "command": "agent_plan",
+            "lines": [
+              "Group the terminals",
+              "Look at the editor"
+            ],
+            "text": null,
+            "window_id": null
+          },
+          "lines": "one step of the plan",
+          "name": "agent_plan",
+          "reply": null,
+          "summary": "Shows the steps the agent means to take.",
+          "text": null,
+          "window": null
+        }
+      ],
+      "name": "Agent"
+    },
+    {
+      "commands": [
+        {
+          "aliases": [],
+          "args": null,
+          "example": "spatil msg screenshot",
+          "json": {
+            "args": [],
+            "command": "screenshot",
+            "lines": [],
+            "text": null,
+            "window_id": null
+          },
+          "lines": null,
+          "name": "screenshot",
+          "reply": "screenshot",
+          "summary": "Saves a PNG of the screen, with the cursor.",
+          "text": "optional: a deadline, in Unix milliseconds, after which the request is dropped",
+          "window": null
+        },
+        {
+          "aliases": [],
+          "args": null,
+          "example": "spatil msg bug_bundle",
+          "json": {
+            "args": [],
+            "command": "bug_bundle",
+            "lines": [],
+            "text": null,
+            "window_id": null
+          },
+          "lines": null,
+          "name": "bug_bundle",
+          "reply": "bug_bundle",
+          "summary": "Saves a folder for a bug report: the screen, the scene and the recent log.",
+          "text": "optional: a deadline, in Unix milliseconds, after which the request is dropped",
+          "window": null
+        }
+      ],
+      "name": "Capture"
+    },
+    {
+      "commands": [
+        {
+          "aliases": [],
+          "args": null,
+          "example": "spatil msg action toggle_scene",
+          "json": {
+            "args": [],
+            "command": "action",
+            "lines": [],
+            "text": "toggle_scene",
+            "window_id": null
+          },
+          "lines": null,
+          "name": "action",
+          "reply": null,
+          "summary": "Runs any keybinding action, without a key.",
+          "text": "an action, as a keybinding names it",
+          "window": null
+        },
+        {
+          "aliases": [],
+          "args": null,
+          "example": "spatil msg keyboard_layout next",
+          "json": {
+            "args": [],
+            "command": "keyboard_layout",
+            "lines": [],
+            "text": "next",
+            "window_id": null
+          },
+          "lines": null,
+          "name": "keyboard_layout",
+          "reply": null,
+          "summary": "Switches to the next or previous keyboard layout.",
+          "text": "next or prev",
+          "window": null
+        },
+        {
+          "aliases": [],
+          "args": "the touch point's slot, then x and y in logical pixels",
+          "example": "spatil msg touch down 0 400 300",
+          "json": {
+            "args": [
+              0.0,
+              400.0,
+              300.0
+            ],
+            "command": "touch",
+            "lines": [],
+            "text": "down",
+            "window_id": null
+          },
+          "lines": null,
+          "name": "touch",
+          "reply": null,
+          "summary": "Plays a touch, as a touchscreen would.",
+          "text": "down, motion, up or cancel",
+          "window": null
+        },
+        {
+          "aliases": [],
+          "args": "1 for closed, 0 for open",
+          "example": "spatil msg lid 1",
+          "json": {
+            "args": [
+              1.0
+            ],
+            "command": "lid",
+            "lines": [],
+            "text": null,
+            "window_id": null
+          },
+          "lines": null,
+          "name": "lid",
+          "reply": null,
+          "summary": "Plays the lid closing or opening.",
+          "text": null,
+          "window": null
+        }
+      ],
+      "name": "Input"
+    }
+  ],
+  "source": "crates/spatil-ipc/src/catalogue.rs"
+}

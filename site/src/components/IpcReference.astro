@@ -1,0 +1,99 @@
+---
+import { inline, ipcRef } from '../data/ref';
+
+/** The JSON a command sends, without the fields it leaves empty. */
+const wire = (json: Record<string, unknown>) =>
+  JSON.stringify(Object.fromEntries(Object.entries(json).filter(([, v]) => v !== null && !(Array.isArray(v) && v.length === 0))));
+---
+
+{
+  ipcRef.groups.map((g) => (
+    <section class="group">
+      <h3 id={`commands-${g.name.toLowerCase()}`}>{g.name}</h3>
+      {g.commands.map((c) => (
+        <article class="command" id={`command-${c.name}`}>
+          <header>
+            <code class="name">{c.name}</code>
+            {c.aliases.length > 0 && <span class="aliases">or {c.aliases.map((a) => <code>{a}</code>)}</span>}
+            {c.reply && <span class="reply">answers with <code>{c.reply}</code></span>}
+          </header>
+          <p set:html={inline(c.summary)} />
+          {(c.window || c.args || c.text || c.lines) && (
+            <dl class="fields">
+              {c.window && (<><dt><code>window_id</code></dt><dd set:html={inline(c.window)} /></>)}
+              {c.args && (<><dt><code>args</code></dt><dd set:html={inline(c.args)} /></>)}
+              {c.text && (<><dt><code>text</code></dt><dd set:html={inline(c.text)} /></>)}
+              {c.lines && (<><dt><code>lines</code></dt><dd set:html={inline(c.lines)} /></>)}
+            </dl>
+          )}
+          <pre class="example" data-ipc-example={c.example}><code>{c.example}</code></pre>
+          <pre class="wire"><code>{wire(c.json)}</code></pre>
+        </article>
+      ))}
+    </section>
+  ))
+}
+
+<h2 id="events">Events Spatil sends unasked</h2>
+<p>Besides the answers above, every connected script hears these as they happen.</p>
+<table>
+  <thead><tr><th>Event</th><th>Carries</th><th>When</th></tr></thead>
+  <tbody>
+    {
+      ipcRef.events.map((e) => (
+        <tr id={`event-${e.name}`}>
+          <td><code>{e.name}</code></td>
+          <td><code>{e.carries}</code></td>
+          <td set:html={inline(e.summary)} />
+        </tr>
+      ))
+    }
+  </tbody>
+</table>
+
+<style>
+  .command {
+    margin: 0 0 28px;
+    padding: 0 0 24px;
+    border-bottom: 1px solid var(--hair);
+  }
+  .command header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 6px 14px;
+  }
+  .name {
+    font-size: 15px;
+    font-weight: 600;
+  }
+  .aliases,
+  .reply {
+    font-size: 13px;
+    color: var(--t2);
+  }
+  .aliases code + code {
+    margin-left: 6px;
+  }
+  .command p {
+    margin: 8px 0 10px;
+  }
+  .fields {
+    display: grid;
+    grid-template-columns: max-content 1fr;
+    gap: 4px 14px;
+    margin: 0 0 12px;
+    font-size: 14px;
+  }
+  .fields dd {
+    margin: 0;
+    color: var(--body);
+  }
+  .example,
+  .wire {
+    margin: 6px 0 0;
+  }
+  .wire {
+    opacity: 0.75;
+  }
+</style>

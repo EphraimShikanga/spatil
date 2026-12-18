@@ -1,0 +1,10 @@
+---
+title: Supported protocols
+lead: The Wayland protocols Spatil offers to apps. This list is written from the compositor's code, so it can't fall behind it.
+order: 1
+---
+import Protocols from '../../../components/Protocols.astro';
+
+Apps ask for a protocol by its global's name. If a name isn't here, Spatil doesn't advertise it, and an app that needs it will say so or fall back.
+
+<Protocols />

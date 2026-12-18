@@ -1,0 +1,35 @@
+---
+title: Code and comment style
+lead: Short files, names that explain themselves, and comments only where the reason isn't in the code.
+order: 5
+---
+
+## Code
+
+- `cargo fmt` and `cargo clippy --workspace` before you send a change.
+- Keep the [crate rules](/docs/contribute/crates/): if a crate needs something it can't see, convert it on the compositor's side rather than widening a dependency.
+- New Wayland protocols are handled on the compositor's state, with their dispatch implemented there.
+- The renderer is 3D. Don't assume a flat stacking order; windows have depth.
+
+## Comments
+
+- A module starts with one `//!` line at most.
+- No comment that repeats what the code says. A clearer name is better.
+- `///` on public items only when the signature doesn't explain itself, in a line or two.
+- `//` for the reasons you can't see: a Smithay or wgpu quirk, why `unsafe` is sound, a coordinate-space trick, a protocol edge case.
+
+## Tests
+
+Unit tests live in `src/tests/`, mirroring the module they test and pulled in with a `#[path]` module, so source files stay about the code. A bug fix comes with the test that would have caught it.
+
+## Docs
+
+A change that users can see changes these pages too, in the same commit:
+
+- Move the feature forward in `site/features.toml`, and give every working feature a docs page.
+- New config keys go in `assets/spatil.toml`, then `cargo xtask site-ref` regenerates the [reference](/docs/configure/reference/). Mention a key in prose as `<Key k="section.key" />`, so renaming it breaks the build instead of leaving a stale page.
+- These docs are for people using Spatil. How the code works belongs with the code's own notes, not here.
+
+## Commits
+
+One change per commit, with a short conventional message: `feat(familiar): …`, `fix(input): …`, `docs: …`.

@@ -1,0 +1,190 @@
+{
+  "protocols": [
+    {
+      "does": "Surfaces and subsurfaces: what every app draws into.",
+      "globals": [
+        "wl_compositor",
+        "wl_subcompositor"
+      ],
+      "group": "Core"
+    },
+    {
+      "does": "Buffers in shared memory, for apps that draw on the CPU.",
+      "globals": [
+        "wl_shm"
+      ],
+      "group": "Core"
+    },
+    {
+      "does": "GPU buffers handed over without a copy.",
+      "globals": [
+        "zwp_linux_dmabuf_v1"
+      ],
+      "group": "Core"
+    },
+    {
+      "does": "The keyboard, pointer and touch.",
+      "globals": [
+        "wl_seat"
+      ],
+      "group": "Core"
+    },
+    {
+      "does": "The displays, their modes, scale and names.",
+      "globals": [
+        "wl_output",
+        "zxdg_output_manager_v1"
+      ],
+      "group": "Core"
+    },
+    {
+      "does": "Copy, paste, and drag and drop.",
+      "globals": [
+        "wl_data_device_manager"
+      ],
+      "group": "Clipboard"
+    },
+    {
+      "does": "Middle-click paste.",
+      "globals": [
+        "zwp_primary_selection_device_manager_v1"
+      ],
+      "group": "Clipboard"
+    },
+    {
+      "does": "Application windows and their popups.",
+      "globals": [
+        "xdg_wm_base"
+      ],
+      "group": "Windows"
+    },
+    {
+      "does": "Who draws a window's title bar: the app or Spatil.",
+      "globals": [
+        "zxdg_decoration_manager_v1"
+      ],
+      "group": "Windows"
+    },
+    {
+      "does": "Dialogs that stay with their window.",
+      "globals": [
+        "xdg_wm_dialog_v1"
+      ],
+      "group": "Windows"
+    },
+    {
+      "does": "One app handing focus to another, as a link opening in a browser does.",
+      "globals": [
+        "xdg_activation_v1"
+      ],
+      "group": "Windows"
+    },
+    {
+      "does": "A dialog from one process belonging to another's window, as portals need.",
+      "globals": [
+        "zxdg_exporter_v2",
+        "zxdg_importer_v2"
+      ],
+      "group": "Windows"
+    },
+    {
+      "does": "A list of open windows, for docks and switchers.",
+      "globals": [
+        "ext_foreign_toplevel_list_v1"
+      ],
+      "group": "Windows"
+    },
+    {
+      "does": "Bars, launchers, notifications and wallpapers.",
+      "globals": [
+        "zwlr_layer_shell_v1"
+      ],
+      "group": "Shells"
+    },
+    {
+      "does": "Lock screens such as hyprlock and swaylock.",
+      "globals": [
+        "ext_session_lock_manager_v1"
+      ],
+      "group": "Shells"
+    },
+    {
+      "does": "Scaling and cropping a buffer, as video players do.",
+      "globals": [
+        "wp_viewporter"
+      ],
+      "group": "Drawing"
+    },
+    {
+      "does": "Plain colour surfaces without a buffer to fill.",
+      "globals": [
+        "wp_single_pixel_buffer_manager_v1"
+      ],
+      "group": "Drawing"
+    },
+    {
+      "does": "When a frame reached the screen, for smooth video and games.",
+      "globals": [
+        "wp_presentation"
+      ],
+      "group": "Drawing"
+    },
+    {
+      "does": "Apps name a cursor and Spatil draws it from your theme.",
+      "globals": [
+        "wp_cursor_shape_manager_v1"
+      ],
+      "group": "Input"
+    },
+    {
+      "does": "Locking or confining the pointer, for games and remote desktops.",
+      "globals": [
+        "zwp_pointer_constraints_v1"
+      ],
+      "group": "Input"
+    },
+    {
+      "does": "Raw pointer motion, for games.",
+      "globals": [
+        "zwp_relative_pointer_manager_v1"
+      ],
+      "group": "Input"
+    },
+    {
+      "does": "Touchpad pinches and swipes, for apps that zoom or swipe.",
+      "globals": [
+        "zwp_pointer_gestures_v1"
+      ],
+      "group": "Input"
+    },
+    {
+      "does": "Virtual machines and remote desktops taking every key.",
+      "globals": [
+        "zwp_keyboard_shortcuts_inhibit_manager_v1"
+      ],
+      "group": "Input"
+    },
+    {
+      "does": "Text fields talking to an input method.",
+      "globals": [
+        "zwp_text_input_manager_v3"
+      ],
+      "group": "Input"
+    },
+    {
+      "does": "Input methods such as fcitx5, for other scripts and languages.",
+      "globals": [
+        "zwp_input_method_manager_v2"
+      ],
+      "group": "Input"
+    },
+    {
+      "does": "On-screen keyboards and input methods typing keys.",
+      "globals": [
+        "zwp_virtual_keyboard_manager_v1"
+      ],
+      "group": "Input"
+    }
+  ],
+  "source": "crates/spatil/src"
+}

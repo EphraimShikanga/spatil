@@ -3,7 +3,15 @@
 use crate::SpatilCommand;
 
 /// The commands whose first whole number is the window they act on.
-pub const WINDOW_COMMANDS: &[&str] = &["move", "move_cluster", "show", "map", "restore", "restore_window", "close"];
+pub const WINDOW_COMMANDS: &[&str] = &[
+    "move",
+    "move_cluster",
+    "show",
+    "map",
+    "restore",
+    "restore_window",
+    "close",
+];
 
 /// Splits a line into words as a shell would for these: spaces separate, quotes group, and a
 /// backslash in double quotes escapes the next character.
@@ -52,8 +60,14 @@ pub fn parse(words: &[String]) -> Result<SpatilCommand, String> {
             return Err("only `spatil msg …` talks to the socket".into());
         }
     }
-    let Some(name) = words.next() else { return Err("no command".into()) };
-    if name.is_empty() || !name.chars().all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '_') {
+    let Some(name) = words.next() else {
+        return Err("no command".into());
+    };
+    if name.is_empty()
+        || !name
+            .chars()
+            .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '_')
+    {
         return Err(format!("{name:?} is not a command name"));
     }
     let mut cmd = SpatilCommand::new(name);
@@ -63,10 +77,19 @@ pub fn parse(words: &[String]) -> Result<SpatilCommand, String> {
         match word {
             "-w" | "--window" => {
                 let id = words.next().ok_or("-w needs a window id")?;
-                cmd.window_id = Some(id.parse().map_err(|_| format!("{id:?} is not a window id"))?);
+                cmd.window_id = Some(
+                    id.parse()
+                        .map_err(|_| format!("{id:?} is not a window id"))?,
+                );
             }
-            "--line" => cmd.lines.push(words.next().ok_or("--line needs some text")?.to_string()),
-            _ if takes_window && cmd.window_id.is_none() && text.is_empty() && word.parse::<u32>().is_ok() => {
+            "--line" => cmd
+                .lines
+                .push(words.next().ok_or("--line needs some text")?.to_string()),
+            _ if takes_window
+                && cmd.window_id.is_none()
+                && text.is_empty()
+                && word.parse::<u32>().is_ok() =>
+            {
                 cmd.window_id = word.parse().ok();
             }
             _ => match word.parse::<f32>() {
@@ -84,6 +107,54 @@ pub fn parse(words: &[String]) -> Result<SpatilCommand, String> {
 /// `split`, then `parse`.
 pub fn parse_line(line: &str) -> Result<SpatilCommand, String> {
     parse(&split(line)?)
+}
+
+/// Sends a `spatil msg` line to the compositor listening as `socket_name`, and for a command
+/// that answers, waits up to `wait` for its event.
+#[cfg(unix)]
+pub fn send(
+    socket_name: &str,
+    words: &[String],
+    wait: std::time::Duration,
+) -> Result<Option<crate::SpatilEvent>, String> {
+    send_to(&crate::socket_path(socket_name), words, wait)
+}
+
+/// `send`, to the socket at `path`.
+#[cfg(unix)]
+pub fn send_to(
+    path: &std::path::Path,
+    words: &[String],
+    wait: std::time::Duration,
+) -> Result<Option<crate::SpatilEvent>, String> {
+    let cmd = parse(words)?;
+    let doc = crate::catalogue::command(&cmd.command)
+        .ok_or_else(|| format!("{:?} is not a command Spatil knows", cmd.command))?;
+    let stream = std::os::unix::net::UnixStream::connect(path)
+        .map_err(|e| format!("{}: {e}; is Spatil running?", path.display()))?;
+    let mut client = crate::Client::from_stream(stream);
+    client.send(&cmd).map_err(|e| e.to_string())?;
+    let Some(reply) = doc.reply else {
+        return Ok(None);
+    };
+    client.set_timeout(Some(wait)).map_err(|e| e.to_string())?;
+    // Every connected script hears every event, so skip the ones that aren't the answer.
+    loop {
+        match client.next_event() {
+            Ok(Some(event)) if event.event == reply => return Ok(Some(event)),
+            Ok(Some(_)) => {}
+            Ok(None) => return Err("Spatil closed the socket".into()),
+            Err(e)
+                if matches!(
+                    e.kind(),
+                    std::io::ErrorKind::WouldBlock | std::io::ErrorKind::TimedOut
+                ) =>
+            {
+                return Err(format!("no {reply} event within {} ms", wait.as_millis()));
+            }
+            Err(e) => return Err(e.to_string()),
+        }
+    }
 }
 
 #[cfg(test)]

@@ -1,0 +1,33 @@
+---
+title: FAQ
+lead: Short answers to the questions people ask first.
+order: 3
+---
+
+## Can I use it every day?
+
+Not yet. Spatil runs real apps on real hardware, but many features are still being built. The [roadmap](/roadmap/) shows what works and what's next, and [trying it nested](/docs/start/try-nested/) costs nothing.
+
+## Do my apps work?
+
+Any Wayland app should. Apps that only speak X11 need Xwayland, which Spatil doesn't start yet. [Supported protocols](/docs/reference/protocols/) lists what apps can ask for.
+
+## Does it need a powerful GPU?
+
+No. It needs a Vulkan driver, and an integrated GPU is enough. See [Hardware notes](/docs/reference/hardware/).
+
+## Can I use my own bar, launcher or notifications?
+
+Yes. Turn Familiar off and Spatil hands those jobs to your programs. See [Your own shell](/docs/configure/your-own-shell/).
+
+## How do I script it?
+
+Send JSON lines to its socket, or use `spatil msg` from a shell. See [Scripting over IPC](/docs/build/scripting/).
+
+## Where's my config?
+
+`~/.config/spatil/spatil.toml`, written for you on the first start. Saving it applies the change. Every key is in the [config reference](/docs/configure/reference/).
+
+## Something broke. What should I send?
+
+Press <kbd>Super</kbd>+<kbd>Print</kbd> for a bug bundle (a screenshot, the scene and the log), and attach it to an issue. [The dev loop](/docs/contribute/dev-loop/) says where it lands.

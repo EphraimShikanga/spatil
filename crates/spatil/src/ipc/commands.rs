@@ -225,3 +225,7 @@ impl SpatilState {
             .map(|(_, s)| s.id.clone())
     }
 }
+
+#[cfg(test)]
+#[path = "../tests/ipc/commands.rs"]
+mod tests;

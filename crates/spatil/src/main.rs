@@ -2,6 +2,10 @@ use spatil::{backend, familiar, log_ring};
 use spatil_config::SpatilConfig;
 
 fn main() {
+    let args: Vec<String> = std::env::args().skip(1).collect();
+    if args.first().is_some_and(|a| a == "msg") {
+        std::process::exit(msg(&args[1..]));
+    }
     log_ring::init();
     // The DRM backend blanks the screen, so a panic on stderr is invisible on a TTY.
     // Route it through tracing to land in the same redirectable log stream
@@ -54,4 +58,37 @@ fn main() {
     });
 
     backend::run(config);
+}
+
+/// `spatil msg <command> …`: one command to a running Spatil, printing its answer if it has one.
+fn msg(words: &[String]) -> i32 {
+    if words.is_empty() || words[0] == "--help" || words[0] == "-h" {
+        println!("usage: spatil msg <command> [window] [numbers…] [words…] [-w ID] [--line TEXT]…");
+        println!("       spatil msg --list    every command, and what it does");
+        return if words.is_empty() { 2 } else { 0 };
+    }
+    if words[0] == "--list" {
+        use std::io::Write;
+        let mut out = std::io::stdout().lock();
+        for group in spatil_ipc::catalogue::GROUPS {
+            // A closed pipe (`| head`) just ends the list.
+            let _ = writeln!(out, "{group}");
+            for c in spatil_ipc::catalogue::COMMANDS.iter().filter(|c| c.group == *group) {
+                let _ = writeln!(out, "  {:<22} {}", c.name, c.summary);
+            }
+        }
+        return 0;
+    }
+    let socket = std::env::var("SPATIL_SOCKET").unwrap_or_else(|_| SpatilConfig::load().general.socket_name);
+    match spatil_ipc::msg::send(&socket, words, std::time::Duration::from_secs(2)) {
+        Ok(Some(event)) => {
+            println!("{}", serde_json::to_string_pretty(&event).unwrap_or_default());
+            0
+        }
+        Ok(None) => 0,
+        Err(err) => {
+            eprintln!("spatil msg: {err}");
+            1
+        }
+    }
 }

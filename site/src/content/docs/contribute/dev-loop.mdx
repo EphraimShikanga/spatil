@@ -1,0 +1,39 @@
+---
+title: The dev loop
+lead: Most work on Spatil happens in a nested window, with logs, screenshots and bug bundles a keypress away. The real screen is for the things a window can't show.
+order: 3
+---
+import Key from '../../../components/Key.astro';
+
+## Run it
+
+```sh
+scripts/run-nested.sh                       # build and run in a window
+scripts/run-nested.sh --devices touchpad    # and borrow the real touchpad
+```
+
+[Try it nested](/docs/start/try-nested/) covers the basics. `--devices` takes any of `touchpad`, `touchscreen`, `switches` (the lid and tablet mode) and `power_button`, the same list as <Key k="debug.nested_devices" />. A borrowed device is grabbed only while Spatil's window has focus. <kbd>Super</kbd>+<kbd>Alt</kbd>+<kbd>F6</kbd> gives them all back at once.
+
+On a text console, `scripts/run-tty.sh` runs Spatil on the hardware.
+
+## Logs
+
+Each run writes a log to `~/.local/state/spatil/logs/`, and `latest.log` always points at the newest. Set `RUST_LOG` for more, for example `RUST_LOG=spatil=debug`.
+
+## Showing a bug
+
+- <kbd>Print</kbd> saves a screenshot to `Spatil` in your pictures folder.
+- <kbd>Super</kbd>+<kbd>Print</kbd> writes a bug bundle: the frame as a PNG, the scene as JSON, and the end of the log. Bundles go to `$SPATIL_BUGS_DIR`, which the run scripts set to `bugs/` beside the repository, with `latest` pointing at the newest.
+- If Spatil is stuck, `scripts/spatil-capture.sh` asks it for a bundle and falls back to a plain screenshot from the host after two seconds. `scripts/spatil-capture.sh record` starts and stops a screen recording.
+
+From a script, `spatil msg screenshot` and `spatil msg bug_bundle` do the same.
+
+## Tests
+
+```sh
+cargo test --workspace
+scripts/check-crate-graph.sh
+cargo xtask site-ref --check
+```
+
+Unit tests live in each crate's `src/tests/`, one file per module, so the code they test stays short.

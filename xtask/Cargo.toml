@@ -8,5 +8,6 @@ publish = false
 
 [dependencies]
 spatil-config.workspace = true
+spatil-ipc.workspace = true
 serde_json.workspace = true
 toml.workspace = true

@@ -1,0 +1,33 @@
+---
+title: The architecture
+lead: Spatil is a Wayland compositor whose renderer is a 3D engine. Smithay speaks the protocols, and wgpu draws every pixel.
+order: 1
+---
+
+## Two halves
+
+| Half | Library | Owns |
+| --- | --- | --- |
+| The plumbing | Smithay | Clients, surfaces and buffers, the shells, the seat and input, and the DRM, GBM, libinput and libseat backends |
+| The picture | wgpu | The scene: camera, depth, shaders, shadows, particles, and the passes that draw them |
+
+Spatil doesn't use Smithay's own renderer, which draws flat textures into rectangles. Each window is a textured quad in a 3D scene, with a perspective camera and a depth buffer, so the renderer is written on wgpu. Client buffers that arrive as dmabufs are imported without a copy, which wgpu offers only through Vulkan; that is why Spatil needs a Vulkan driver for the GPU that drives the display.
+
+## How a window reaches the screen
+
+1. **A client connects** and makes a toplevel. Spatil makes an entity for it in the scene and gives it focus, but keeps it hidden for now.
+2. **It commits a buffer.** Shared-memory pixels are uploaded; a dmabuf was imported once, when it was made, and is reused. The quad takes the buffer's size, and every IPC script hears `window_committed`.
+3. **It appears** once a script has placed it, or when the map timeout runs out, and its open animation starts.
+4. **Each frame**, on the display's vblank, animations step, the scene is drawn into the next scanout buffer, and the buffer is flipped onto the screen. Clients are then told to draw their next frame.
+
+The same render function draws into a window when Spatil runs nested and into a scanout buffer on real hardware. Only getting the target and presenting it differ.
+
+## Around the scene
+
+- **Input** goes through the seat to the focused window, or to the camera and the scene's own gestures when a modifier is held.
+- **Familiar**, the orb and control centre, is drawn by a small HUD toolkit on top of the scene. It reads a plain model of the system that the compositor fills from its services.
+- **Services** (network, Bluetooth, audio, power, media, notifications, calendars, the tray) run on their own threads and talk to the compositor in plain messages.
+- **The IPC server** reads JSON lines from the socket and broadcasts events to every script. See [Scripting over IPC](/docs/build/scripting/).
+- **The config** is watched, and a save applies at once.
+
+[The crate map](/docs/contribute/crates/) shows where each of these lives.

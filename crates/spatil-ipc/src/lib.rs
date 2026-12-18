@@ -1,5 +1,6 @@
 //! The IPC wire protocol, and a blocking client for it.
 
+pub mod catalogue;
 #[cfg(unix)]
 mod client;
 pub mod msg;

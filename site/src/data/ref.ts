@@ -1,5 +1,7 @@
 import config from './ref/config.json';
 import keybindings from './ref/keybindings.json';
+import ipc from './ref/ipc.json';
+import protocols from './ref/protocols.json';
 
 export interface Block {
   kind: 'p' | 'pre';
@@ -29,6 +31,25 @@ export const keysRef = keybindings as {
   bindings: { combo: string; action: string; note: string; commented: boolean; builtin: boolean; lead: Block[] }[];
   builtin_only: { combo: string; action: string }[];
 };
+
+export interface IpcCommand {
+  name: string;
+  aliases: string[];
+  summary: string;
+  window: string | null;
+  args: string | null;
+  text: string | null;
+  lines: string | null;
+  reply: string | null;
+  example: string;
+  json: Record<string, unknown>;
+}
+export const ipcRef = ipc as {
+  source: string;
+  groups: { name: string; commands: IpcCommand[] }[];
+  events: { name: string; summary: string; carries: string }[];
+};
+export const protocolsRef = protocols as { source: string; protocols: { globals: string[]; group: string; does: string }[] };
 
 const escape = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 

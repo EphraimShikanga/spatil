@@ -1,0 +1,77 @@
+---
+title: Scripting over IPC
+lead: Spatil listens on a Unix socket for one JSON command per line, and tells every connected script when windows open and close. Anything that can write to a socket can drive it.
+order: 1
+---
+import Key from '../../../components/Key.astro';
+import IpcReference from '../../../components/IpcReference.astro';
+
+## The socket
+
+Spatil opens `$XDG_RUNTIME_DIR/<socket_name>.sock`, named by <Key k="general.socket_name" value />. Programs Spatil starts, including hooks and everything in `[autostart]`, find the name in `SPATIL_SOCKET`.
+
+Every message is one line of JSON. A command looks like this:
+
+```json
+{"command": "move_cluster", "window_id": 3, "args": [0.0, 0.0, -3.0]}
+```
+
+Only `command` is always needed. `window_id` names a window, `args` carries numbers, `text` a word or a sentence, and `lines` a list of strings. A command that asks a question is answered with an event of the name given under it below. Every client sees every event, so a script that only listens can ignore the ones it didn't ask for.
+
+## From the shell
+
+`spatil msg` sends one command and, if it has an answer, waits for it and prints it:
+
+```sh
+spatil msg scene_state            # where every window is
+spatil msg move 3 0 0 -3          # window 3 to the middle of the room
+spatil msg look_at 3              # turn the camera to it
+spatil msg night_light on
+spatil msg --list                 # every command, by group
+```
+
+Numbers after the command become `args` (after the window id, for commands that take one) and words become `text`. `SPATIL_SOCKET` picks another Spatil, for example a nested one.
+
+## Placing windows as they open
+
+While a script is connected, a new window waits up to <Key k="windows.map_timeout_ms" value /> milliseconds before it is shown, so a script can move it first and it appears already in place. With no script connected, windows appear at once.
+
+This is the shape of a placement hook. It listens for `window_committed` and answers with a move:
+
+```python
+import json, os, socket
+
+path = os.path.join(os.environ["XDG_RUNTIME_DIR"], os.environ.get("SPATIL_SOCKET", "spatil-0") + ".sock")
+sock = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+sock.connect(path)
+
+placed = 0
+for line in sock.makefile():
+    event = json.loads(line)
+    if event.get("event") != "window_committed":
+        continue
+    x = (placed % 3 - 1) * 1.2
+    move = {"command": "move_cluster", "window_id": event["window_id"], "args": [x, 0.0, -3.0]}
+    sock.sendall((json.dumps(move) + "\n").encode())
+    placed += 1
+```
+
+The `hooks` folder beside your config has two to start from: `auto_place.py`, which runs for the whole session from `[autostart]`, and `place_next.py`, which places one window and exits, for a key:
+
+```toml
+[autostart]
+exec = ["hooks/auto_place.py"]
+
+[keybindings]
+"Super+g" = "hook place_next.py"
+```
+
+## Recipes
+
+- **Tidy on a key.** Ask `scene_state`, then send one `move_cluster` per window to lay them out in a row. Bind the script with `hook` as above.
+- **A status bar.** Ask `orb_state`, `night_light_state` or `session_state` on a timer and print what you need. [Your own shell](/docs/configure/your-own-shell/) covers turning Familiar off.
+- **A screenshot key.** `spatil msg screenshot` answers with the path of the PNG it wrote.
+
+## Every command
+
+<IpcReference />

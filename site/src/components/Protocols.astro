@@ -1,0 +1,36 @@
+---
+import { protocolsRef } from '../data/ref';
+
+const groups = [...new Set(protocolsRef.protocols.map((p) => p.group))];
+---
+
+{
+  groups.map((g) => (
+    <>
+      <h2 id={g.toLowerCase()}>{g}</h2>
+      <table>
+        <thead><tr><th>Protocol</th><th>What it lets apps do</th></tr></thead>
+        <tbody>
+          {protocolsRef.protocols
+            .filter((p) => p.group === g)
+            .map((p) => (
+              <tr>
+                <td class="globals">{p.globals.map((n) => <code>{n}</code>)}</td>
+                <td>{p.does}</td>
+              </tr>
+            ))}
+        </tbody>
+      </table>
+    </>
+  ))
+}
+
+<style>
+  .globals code {
+    display: block;
+    white-space: nowrap;
+  }
+  .globals code + code {
+    margin-top: 4px;
+  }
+</style>
