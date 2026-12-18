@@ -106,6 +106,8 @@ class AtlasScene {
     for (let i = 0; i < this.data.tiles; i++) s.set_element_size(i, ew, eh);
     s.set_cut(true);
     s.set_fog_reach(FOG[this.view]);
+    // The landing's float is twice a tile's height here; a third of it keeps rows and labels together.
+    s.set_aether_lift(0.3);
     s.set_reveal(1);
     s.set_aether(html.dataset.scene === 'aether');
     s.set_cut(false);
@@ -166,8 +168,6 @@ class AtlasScene {
   arrive(): void {
     const chapter = new URLSearchParams(location.search).get('chapter') ?? '';
     if (this.view === 'atlas' && this.data.columns.some((c) => c.slug === chapter)) {
-      const select = document.querySelector<HTMLSelectElement>('[data-atlas-filter]');
-      if (select) select.value = chapter;
       this.filter(chapter);
     } else if (this.view === 'roadmap') {
       const n = this.data.anchors.indexOf(location.hash.slice(1));
@@ -269,7 +269,7 @@ class AtlasScene {
   private key(e: KeyboardEvent): void {
     const t = e.target as HTMLElement;
     const s = this.s;
-    if (!s || e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey || t.closest('input, textarea, select, [contenteditable], dialog')) return;
+    if (!s || e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey || t.closest('input, textarea, select, [contenteditable], dialog, [data-atlas-pick]')) return;
     const k = e.key;
     if (k === 'Escape') {
       if (s.presented() >= 0) s.dismiss();
@@ -377,6 +377,7 @@ class AtlasScene {
     const s = this.s;
     if (!s || this.view !== 'atlas') return;
     this.only = slug;
+    showPicked(slug);
     const url = new URL(location.href);
     if (slug) url.searchParams.set('chapter', slug);
     else url.searchParams.delete('chapter');
@@ -434,6 +435,63 @@ class AtlasScene {
 
 let scene: AtlasScene | null = null;
 
+/** Marks the chosen chapter in the picker and names it on its button. */
+function showPicked(slug: string): void {
+  const menu = document.querySelector<HTMLElement>('[data-atlas-menu]');
+  if (!menu) return;
+  for (const b of menu.querySelectorAll<HTMLElement>('button')) {
+    const on = b.dataset.chapter === slug;
+    b.setAttribute('aria-pressed', String(on));
+    if (on) document.querySelector('[data-atlas-pick-label]')!.textContent = slug ? b.firstChild!.textContent!.trim() : 'Every chapter';
+  }
+}
+
+/** The chapter picker: a panel of chapters under its button, worked by pointer or keys. */
+function picker(): void {
+  const root = document.querySelector<HTMLElement>('[data-atlas-pick]');
+  if (!root) return;
+  const open = root.querySelector<HTMLButtonElement>('.pick-open')!;
+  const menu = root.querySelector<HTMLElement>('[data-atlas-menu]')!;
+  const items = [...menu.querySelectorAll<HTMLButtonElement>('button')];
+  const show = (on: boolean, focus = false) => {
+    menu.hidden = !on;
+    open.setAttribute('aria-expanded', String(on));
+    if (on) (items.find((b) => b.getAttribute('aria-pressed') === 'true') ?? items[0]).focus();
+    else if (focus) open.focus();
+  };
+  const choose = (slug: string) => {
+    show(false, true);
+    if (scene) scene.filter(slug);
+    else {
+      showPicked(slug);
+      document.getElementById(slug)?.scrollIntoView({ block: 'start' });
+    }
+  };
+  open.addEventListener('click', () => show(menu.hasAttribute('hidden')));
+  menu.addEventListener('click', (e) => {
+    const b = (e.target as HTMLElement).closest<HTMLButtonElement>('button');
+    if (b) choose(b.dataset.chapter!);
+  });
+  root.addEventListener('keydown', (e) => {
+    if (menu.hidden) return;
+    const at = items.indexOf(document.activeElement as HTMLButtonElement);
+    // "Every chapter" spans both columns; the chapters below it run in pairs.
+    const col = (i: number) => (i - 1) % 2;
+    const step = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: at <= 2 ? -at : -2, ArrowDown: at === 0 ? 1 : 2 }[e.key];
+    if (e.key === 'Escape') show(false, true);
+    else if (step !== undefined && at >= 0) {
+      const next = Math.max(0, Math.min(items.length - 1, at + step));
+      if (!(e.key === 'ArrowLeft' && at > 0 && col(at) === 0) && !(e.key === 'ArrowRight' && at > 0 && col(at) === 1)) items[next].focus();
+    } else if (e.key === 'Tab') show(false);
+    else return;
+    e.preventDefault();
+  });
+  document.addEventListener('pointerdown', (e) => {
+    if (!menu.hidden && !root.contains(e.target as Node)) show(false);
+  }, { signal: scene?.ac.signal });
+  showPicked(new URLSearchParams(location.search).get('chapter') ?? '');
+}
+
 document.addEventListener('astro:before-swap', (e) => {
   // The world persists between the Atlas and the roadmap; anywhere else, it goes.
   if (scene && !(e as Event & { newDocument: Document }).newDocument.querySelector('[data-atlas]')) {
@@ -446,8 +504,7 @@ document.addEventListener('astro:page-load', () => {
   const root = document.querySelector<HTMLElement>('[data-atlas]');
   const view = document.querySelector<HTMLElement>('[data-atlas-view]')?.dataset.atlasView as View | undefined;
   if (!root || !view) return;
-  const filter = document.querySelector<HTMLSelectElement>('[data-atlas-filter]');
-  filter?.addEventListener('change', () => scene?.filter(filter.value));
+  picker();
   if (scene && scene.root === root) {
     if (scene.view !== view) scene.setView(view);
     html.dataset.atlas = 'on';

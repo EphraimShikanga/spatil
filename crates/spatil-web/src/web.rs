@@ -206,6 +206,12 @@ impl Spatil {
         self.scene.origin = Vector3::new(x, y, z);
     }
 
+    /// Scales how high Aether lifts panes: 1 is the landing page's.
+    pub fn set_aether_lift(&mut self, k: f32) {
+        self.scene.aether_lift = k.max(0.0);
+        self.dirty = true;
+    }
+
     /// Stretches how far panes fade into the fog: 1 is the landing page's.
     pub fn set_fog_reach(&mut self, k: f32) {
         self.scene.fog_reach = k.max(0.1);

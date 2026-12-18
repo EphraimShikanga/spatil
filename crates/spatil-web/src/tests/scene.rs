@@ -571,6 +571,19 @@ fn a_seated_pane_stands_there_at_once_and_is_no_move_to_undo() {
 }
 
 #[test]
+fn aether_lift_scales_the_float_and_leaves_labels_under_the_floor() {
+    let mut s = scene(vec![spec(0.0, 0.0, Status::Works), spec(0.4, 0.0, Status::Works), PaneSpec { pos: [0.0, -0.08, 0.0], ..spec(0.0, 0.0, Status::Works) }]);
+    s.aether_lift = 0.25;
+    s.set_aether(true);
+    settle(&mut s);
+    for i in 0..2 {
+        let y = s.placed(i).pos.y;
+        assert!(y > 0.0 && y <= AETHER_LIFT * 0.25 * 1.6 + 1e-4, "pane {i} floats a quarter as high: {y}");
+    }
+    assert!((s.placed(2).pos.y + 0.08).abs() < 1e-4, "the label stays put");
+}
+
+#[test]
 fn fog_reach_stretches_how_far_panes_fade() {
     let mut s = scene(vec![spec(0.0, -10.0, Status::Works)]);
     settle(&mut s);

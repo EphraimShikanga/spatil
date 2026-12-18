@@ -403,6 +403,8 @@ pub struct Scene {
     pub calm: bool,
     /// How far the fog reaches, against the landing page's.
     pub fog_reach: f32,
+    /// How high Aether lifts panes, against the landing page's.
+    pub aether_lift: f32,
 }
 
 impl Scene {
@@ -422,6 +424,7 @@ impl Scene {
             sky_hour: None,
             calm: false,
             fog_reach: 1.0,
+            aether_lift: 1.0,
             camera: pose.to_array().map(Spring::new),
             rest: pose,
             reveal: Spring::new(0.0),
@@ -968,9 +971,9 @@ impl Scene {
             }
         }
         pos.y += p.lift.value;
-        // Aether lifts what stands on the floor; what already floats stays where it is.
-        if p.home.y < 0.01 {
-            pos.y += a * AETHER_LIFT * (0.6 + p.jitter);
+        // Aether lifts what stands on the floor; what floats, or stands under it as a label, stays.
+        if p.home.y.abs() < 0.01 {
+            pos.y += a * AETHER_LIFT * self.aether_lift * (0.6 + p.jitter);
         }
         pitch *= 1.0 - a;
         let forward = match &self.leaving {

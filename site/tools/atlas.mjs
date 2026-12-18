@@ -101,7 +101,16 @@ for (let i = 0; i < 3; i++) {
 }
 check('Esc steps back out to the whole field', await js("!document.querySelector('.tile.chosen, .tile.presented')"));
 
-await js("(() => { const s = document.querySelector('[data-atlas-filter]'); s.value = 'hear'; s.dispatchEvent(new Event('change')); })()");
+await js("document.querySelector('.pick-open').click()");
+await sleep(300);
+check('the chapter picker opens on the chosen chapter', await js("!document.querySelector('[data-atlas-menu]').hidden && document.activeElement.dataset.chapter === ''"));
+await shot('atlas-pick');
+await key('ArrowDown');
+await key('ArrowDown');
+check('its arrows move through the chapters', await js("document.activeElement.dataset.chapter === 'find'"));
+await key('Escape');
+check('Esc closes it without moving the scene', await js("document.querySelector('[data-atlas-menu]').hidden && document.activeElement.classList.contains('pick-open')"));
+await js("document.querySelector('.pick-open').click(); document.querySelector('[data-atlas-menu] [data-chapter=hear]').click()");
 await sleep(1500);
 const hear = await js("[...document.querySelectorAll('.tile')].filter((t) => t.style.visibility === 'visible').map((t) => t.dataset.chapter)");
 check('one chapter: only its tiles stay, and the address says so', hear.length > 0 && hear.every((ch) => ch === 'hear') && (await js("location.search === '?chapter=hear'")), hear);
@@ -109,7 +118,7 @@ await shot('atlas-hear');
 await c.go(`${base}/atlas/?chapter=hear`);
 await on();
 await sleep(1500);
-check('a link opens on its chapter', await js("document.querySelector('[data-atlas-filter]').value === 'hear'") && (await shown('.tile')) === hear.length);
+check('a link opens on its chapter', await js("document.querySelector('[data-atlas-pick-label]').textContent === 'Hear'") && (await shown('.tile')) === hear.length);
 
 await c.go(`${base}/atlas/`);
 await on();

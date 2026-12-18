@@ -14,7 +14,9 @@ const GAP = 0.014;
 const ELEMENT: [number, number] = [420, 294];
 const COLUMN = 0.24;
 /** Status is depth: what works in front, and the further off a feature, the further back it stands. */
-const DEPTH: Record<Status, number> = { works: 0, designed: -5.4, planned: -10, idea: -20 };
+const DEPTH: Record<Status, number> = { works: 0, designed: -3.2, planned: -5, idea: -7.2 };
+/** A chapter's tiles stand in rows of two, each row a step behind the one before and half a tile across. */
+const ROW = 0.4;
 const LABEL: [number, number] = [0.22, 0.04];
 const name = (slug: string) => slug[0].toUpperCase() + slug.slice(1);
 
@@ -26,8 +28,11 @@ shown.forEach((c, n) => {
   for (const s of Object.keys(DEPTH) as Status[]) {
     const own = features.filter((f) => f.chapter === c.slug && f.status === s);
     own.forEach((f, k) => {
-      const across = own.length === 1 ? 0 : ((k % 2) - 0.5) * (W + GAP);
-      atlasAt.set(f, [x + across, Math.floor(k / 2) * (H + GAP), DEPTH[s]]);
+      const row = Math.floor(k / 2);
+      const alone = row * 2 + 1 === own.length;
+      const across = alone ? 0 : ((k % 2) - 0.5) * (W + GAP);
+      const sway = row % 2 ? (W + GAP) / 4 : 0;
+      atlasAt.set(f, [x + across + sway, 0, DEPTH[s] - row * ROW]);
     });
   }
 });
@@ -110,15 +115,22 @@ const description =
     </nav>
     {
       view === 'atlas' && (
-        <label class="filter">
-          <span class="visually-hidden">Chapter</span>
-          <select data-atlas-filter>
-            <option value="">Every chapter</option>
+        <div class="pick" data-atlas-pick>
+          <button type="button" class="pick-open" aria-haspopup="true" aria-expanded="false" aria-label="Chapter">
+            <span data-atlas-pick-label>Every chapter</span>
+            <svg width="10" height="6" viewBox="0 0 10 6" aria-hidden="true"><path d="M1 1l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.4" /></svg>
+          </button>
+          <div class="pick-menu" data-atlas-menu hidden>
+            <button type="button" class="all" data-chapter="" aria-pressed="true">
+              Every chapter <small>{features.length}</small>
+            </button>
             {shown.map((c) => (
-              <option value={c.slug}>{name(c.slug)}</option>
+              <button type="button" data-chapter={c.slug} aria-pressed="false">
+                {name(c.slug)} <small>{features.filter((f) => f.chapter === c.slug).length}</small>
+              </button>
             ))}
-          </select>
-        </label>
+          </div>
+        </div>
       )
     }
   </header>
@@ -249,15 +261,88 @@ const description =
   .views a[aria-current='page'] {
     color: var(--text);
   }
-  .filter select {
-    appearance: none;
-    padding: 6px 28px 6px 12px;
+  .pick {
+    position: relative;
+  }
+  .pick-open {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 0;
     border: 0;
-    border-radius: 999px;
-    background: var(--s2) url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="10" height="6"><path d="M1 1l4 4 4-4" fill="none" stroke="%23aab" stroke-width="1.4"/></svg>') no-repeat right 11px center;
-    color: var(--text);
+    background: none;
+    color: var(--t2);
     font: inherit;
     cursor: pointer;
+  }
+  .pick-open:hover,
+  .pick-open[aria-expanded='true'] {
+    color: var(--text);
+  }
+  .pick-open svg {
+    transition: transform 160ms ease;
+  }
+  .pick-open[aria-expanded='true'] svg {
+    transform: rotate(180deg);
+  }
+  .pick-menu {
+    position: absolute;
+    top: calc(100% + 14px);
+    right: -12px;
+    display: grid;
+    grid-template-columns: repeat(2, 132px);
+    gap: 2px;
+    padding: 8px;
+    border-radius: 16px;
+    background: var(--card, #15181d);
+    box-shadow: var(--card-shadow, 0 20px 50px rgba(0, 0, 0, 0.4)), inset 0 0 0 1px var(--hair);
+    animation: pick-in 160ms ease;
+  }
+  .pick-menu[hidden] {
+    display: none;
+  }
+  .pick-menu button {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    padding: 8px 10px;
+    border: 0;
+    border-radius: 10px;
+    background: none;
+    color: var(--body);
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+  }
+  .pick-menu .all {
+    grid-column: 1 / -1;
+    margin-bottom: 4px;
+    box-shadow: 0 1px 0 var(--hair);
+    border-radius: 10px 10px 0 0;
+  }
+  .pick-menu small {
+    font-family: var(--mono);
+    font-size: 11.5px;
+    color: var(--t2);
+  }
+  .pick-menu button:is(:hover, :focus-visible) {
+    outline: none;
+    background: var(--s2);
+    color: var(--text);
+  }
+  .pick-menu button[aria-pressed='true'] {
+    color: var(--accent);
+  }
+  @keyframes pick-in {
+    from {
+      opacity: 0;
+      transform: translateY(-4px);
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .pick-menu {
+      animation: none;
+    }
   }
   .atlas {
     position: relative;
