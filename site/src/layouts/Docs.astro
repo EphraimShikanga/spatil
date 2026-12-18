@@ -54,6 +54,10 @@ const pageChange = { forwards: recede, backwards: recede };
           }
         </div>
       </details>
+      <script is:inline>
+        // Folded on phones before the first paint, so the page doesn't jump when it folds.
+        if (matchMedia('(max-width: 860px)').matches) document.currentScript.previousElementSibling.open = false;
+      </script>
     </nav>
     <main class="page" data-docs-page={entry ? '' : undefined} transition:name="docs-page" transition:animate={pageChange}>
       {section && <div class="crumb">{section.title} / {title}</div>}

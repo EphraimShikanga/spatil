@@ -1,28 +1,13 @@
 // Captures each chapter of the live landing as the picture shown without it, into public/posters.
 // Run after a build (it serves dist); build again afterwards so dist carries the new pictures.
-import { createServer } from 'node:http';
-import { mkdirSync, readFileSync, statSync } from 'node:fs';
+import { mkdirSync, statSync } from 'node:fs';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
 import { chrome, sleep } from './cdp.mjs';
+import { serveDist, site } from './serve.mjs';
 
-const site = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const dist = path.join(site, 'dist');
 const out = path.join(site, 'public', 'posters');
-const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.wasm': 'application/wasm', '.json': 'application/json', '.svg': 'image/svg+xml', '.webp': 'image/webp', '.woff2': 'font/woff2', '.ttf': 'font/ttf' };
-
-const server = createServer((req, res) => {
-  let file = path.join(dist, decodeURIComponent(new URL(req.url, 'http://x').pathname));
-  if (!file.startsWith(dist)) return res.writeHead(403).end();
-  try {
-    if (statSync(file).isDirectory()) file = path.join(file, 'index.html');
-    res.writeHead(200, { 'content-type': TYPES[path.extname(file)] ?? 'application/octet-stream' }).end(readFileSync(file));
-  } catch {
-    res.writeHead(404).end();
-  }
-});
-await new Promise((r) => server.listen(0, '127.0.0.1', r));
-const base = `http://127.0.0.1:${server.address().port}`;
+const server = await serveDist();
+const { base } = server;
 
 const c = await chrome({ width: 1440, height: 900, webgl: true });
 await c.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value: 'dark' }, { name: 'prefers-reduced-motion', value: 'no-preference' }] });

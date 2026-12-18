@@ -86,3 +86,108 @@ code {
     scroll-behavior: auto !important;
   }
 }
+
+/* Paper: the page's text in black on white, without the furniture, the scene or the controls. */
+@media print {
+  :root,
+  [data-theme='dark'] {
+    color-scheme: light;
+    --world: #fff;
+    --card: #fff;
+    --deep: #fff;
+    --s2: #f2f3f5;
+    --s3: #e4e6ea;
+    --text: #000;
+    --body: #111;
+    --t2: #444;
+    --t3: #666;
+    --accent: #000;
+    --hair: #ccc;
+    --hair-soft: #ddd;
+    --code-bg: #f6f7f9;
+  }
+  html,
+  body {
+    background: #fff !important;
+    color: #000;
+  }
+  .orb-root,
+  .top,
+  .side,
+  canvas,
+  .preview,
+  .kb,
+  .mods,
+  .toc,
+  .pick,
+  [data-atlas-pick],
+  [data-night-veil] {
+    display: none !important;
+  }
+  html,
+  body,
+  body > .frame,
+  main {
+    height: auto !important;
+    min-height: 0 !important;
+    overflow: visible !important;
+    position: static !important;
+  }
+  body > .frame {
+    display: block !important;
+  }
+  main {
+    max-width: none !important;
+    margin: 0 !important;
+    padding: 0 !important;
+  }
+  a {
+    color: inherit;
+    text-decoration: underline;
+  }
+  main a[href^='http']::after {
+    content: ' (' attr(href) ')';
+    font-size: 0.85em;
+    color: #444;
+    word-break: break-all;
+  }
+  pre,
+  table,
+  figure,
+  .command,
+  .ref-key {
+    break-inside: avoid;
+  }
+  h1,
+  h2,
+  h3 {
+    break-after: avoid;
+  }
+  pre,
+  code {
+    white-space: pre-wrap;
+    word-break: break-word;
+  }
+  .expressive-code pre,
+  .expressive-code .frame {
+    background: #f6f7f9 !important;
+    border-color: #ccc !important;
+  }
+  .expressive-code pre span {
+    color: #000 !important;
+  }
+  .expressive-code .ec-line .code {
+    white-space: pre-wrap !important;
+    word-break: break-all;
+  }
+  .expressive-code .copy,
+  .expressive-code .header::after {
+    display: none !important;
+  }
+  * {
+    box-shadow: none !important;
+    text-shadow: none !important;
+    animation: none !important;
+    transition: none !important;
+  }
+}

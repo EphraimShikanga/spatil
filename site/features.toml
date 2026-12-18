@@ -211,6 +211,11 @@ until = 2026-12-17
 title = "Made for a laptop"
 line = "Gestures, touch, layouts, the lid and the media keys. The code splits into small crates."
 
+[[step]]
+until = 2026-12-18
+title = "Scripted from a terminal"
+line = "spatil msg sends any command to Spatil and prints its answer."
+
 
 # ── 1 Space ─────────────────────────────────────────────────────────────────────────
 
@@ -1227,7 +1232,7 @@ source = "core"
 summary = "JSON in, JSON out: move the camera, place a window in three dimensions, switch scenes, and listen for events."
 demo = "real"
 touch = "Type a command in the console, and the scene on this page obeys."
-docs = "build/ipc"
+docs = "build/scripting"
 
 [[feature]]
 slug = "hot-reload"
@@ -1259,13 +1264,25 @@ config = ["keybindings", "autostart"]
 slug = "spatil-msg"
 name = "spatil msg"
 chapter = "script"
+status = "works"
+shipped = 2026-12-18
+phase = ""
+source = "core"
+summary = "A command-line client for the socket: send any command from a terminal, and print its answer."
+demo = "preview"
+touch = "The console accepts spatil msg syntax."
+docs = "build/scripting"
+
+[[feature]]
+slug = "hook-supervisor"
+name = "Hook supervisor"
+chapter = "script"
 status = "planned"
 phase = "I6"
 source = "I6"
-summary = "A command-line client for the socket, and a supervisor that restarts your hooks."
-demo = "preview"
-touch = "The console accepts spatil msg syntax."
-needs = "The CLI and the hook supervisor (I6)."
+summary = "A supervisor that keeps your hooks running, restarting one that exits or crashes."
+demo = "none"
+needs = "The hook supervisor (I6)."
 
 # ── 15 Built in the open ────────────────────────────────────────────────────────────
 

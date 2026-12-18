@@ -81,6 +81,10 @@ await js(`(() => { const i = document.querySelector('#command-move_cluster input
 check('a console shows the JSON its line sends', await until(`document.querySelector('#command-move_cluster [data-ipc-wire]').textContent === '{"command":"move","window_id":2,"args":[1,0,-4]}'`, 15000));
 await js(`(() => { const i = document.querySelector('#command-move_cluster input'); i.value = 'spatil msg mvoe 2'; i.dispatchEvent(new Event('input')); })()`);
 check('a console says when a command is unknown', await until(`document.querySelector('#command-move_cluster [data-ipc-wire]').classList.contains('error')`));
+check('a docs page shares its section\'s picture', await js(`(async () => { const u = document.querySelector('meta[property="og:image"]').content; const r = await fetch(u); return u.endsWith('/og/docs-build.jpg') && r.ok && (r.headers.get('content-type') || '').startsWith('image/'); })()`));
+await send('Emulation.setEmulatedMedia', { media: 'print' });
+check('print keeps the page and drops the furniture', await js(`document.querySelector('main').getBoundingClientRect().height > 1000 && getComputedStyle(document.querySelector('.side')).display === 'none' && getComputedStyle(document.querySelector('.orb-root')).display === 'none'`));
+await send('Emulation.setEmulatedMedia', { media: '' });
 await go('/docs/reference/protocols/');
 check('the protocols page lists xdg_wm_base', await js(`[...document.querySelectorAll('td code')].some((c) => c.textContent === 'xdg_wm_base')`));
 await go('/docs/');

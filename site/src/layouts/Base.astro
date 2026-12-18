@@ -2,6 +2,7 @@
 import { ClientRouter } from 'astro:transitions';
 import Orb from '../components/Orb.astro';
 import '../styles/global.css';
+import { ogImage } from '../og';
 
 interface Props {
   title: string;
@@ -11,6 +12,9 @@ interface Props {
   centred?: boolean;
 }
 const { title, description, surface, centred = surface === 'docs' } = Astro.props;
+// Absolute once the site has an address (`site` in astro.config); until then, from the root.
+const at = (p: string) => (Astro.site ? new URL(p, Astro.site).href : p);
+const image = at(`/og/${ogImage(Astro.url.pathname)}.jpg`);
 ---
 
 <!doctype html>
@@ -22,6 +26,15 @@ const { title, description, surface, centred = surface === 'docs' } = Astro.prop
     <meta name="description" content={description} />
     <meta name="color-scheme" content="dark light" />
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Spatil" />
+    <meta property="og:title" content={title} />
+    <meta property="og:description" content={description} />
+    <meta property="og:image" content={image} />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    {Astro.site && <meta property="og:url" content={at(Astro.url.pathname)} />}
+    <meta name="twitter:card" content="summary_large_image" />
     <script is:inline>
       // Before first paint, so a light reader or a reduced-motion visitor never sees a flash.
       (function () {

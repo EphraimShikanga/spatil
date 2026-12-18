@@ -176,7 +176,7 @@ const cap = ([sym, label, w = 1]: Cap) => ({ sym, label, w, mod: MODS.includes(s
     font: inherit;
     font-family: var(--mono);
     font-size: 11px;
-    color: var(--t3);
+    color: var(--t2);
     background: var(--card);
     border: 1px solid var(--hair);
     border-radius: 6px;
@@ -226,17 +226,13 @@ const cap = ([sym, label, w = 1]: Cap) => ({ sym, label, w, mod: MODS.includes(s
     color: var(--t2);
     font-size: 13px;
   }
-  @media (max-width: 640px) {
-    .board {
-      flex-direction: column;
+  @media (max-width: 760px) {
+    .kb {
+      overflow-x: auto;
     }
-    .side {
-      width: 50%;
-      align-self: flex-end;
-    }
-    .key {
-      height: 28px;
-      font-size: 9px;
+    .board,
+    .media {
+      min-width: 720px;
     }
   }
 </style>
