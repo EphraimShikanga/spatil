@@ -225,6 +225,9 @@ impl SpatilState {
     }
 
     pub fn gesture_begin(&mut self, kind: GestureKind, fingers: u32, time_ms: u32) {
+        if self.wake_gate(crate::input::wake::WakeInput::GestureBegin) {
+            return;
+        }
         self.note_input();
         let location = self.pointer_location;
         let input = RouteInput {
@@ -271,6 +274,9 @@ impl SpatilState {
     }
 
     pub fn gesture_swipe_update(&mut self, delta: Point<f64, Logical>, time_ms: u32) {
+        if self.wake_gate(crate::input::wake::WakeInput::GestureMore { end: false }) {
+            return;
+        }
         match self.gesture_route(GestureKind::Swipe) {
             Some(Route::Forward) => {
                 if let Some(pointer) = self.seat.get_pointer() {
@@ -327,6 +333,9 @@ impl SpatilState {
     }
 
     pub fn gesture_pinch_update(&mut self, delta: Point<f64, Logical>, scale: f64, rotation: f64) {
+        if self.wake_gate(crate::input::wake::WakeInput::GestureMore { end: false }) {
+            return;
+        }
         match self.gesture_route(GestureKind::Pinch) {
             Some(Route::Forward) => {
                 if let Some(pointer) = self.seat.get_pointer() {
@@ -355,6 +364,9 @@ impl SpatilState {
     }
 
     pub fn gesture_end(&mut self, kind: GestureKind, cancelled: bool, time_ms: u32) {
+        if self.wake_gate(crate::input::wake::WakeInput::GestureMore { end: true }) {
+            return;
+        }
         let Some(session) = self.gesture.take_if(|g| g.kind == kind) else {
             return;
         };

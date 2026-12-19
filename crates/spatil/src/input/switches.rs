@@ -9,6 +9,7 @@ impl SpatilState {
     pub fn dispatch_lid(&mut self, closed: bool) {
         if !closed {
             self.note_input();
+            self.set_output_power(true, crate::familiar::output_power::PowerCause::Lid);
         }
         self.lid_closed = closed;
         tracing::info!("lid {}", if closed { "closed" } else { "opened" });
@@ -58,6 +59,7 @@ fn lid_action_allowed(action: &Action, locked: bool) -> bool {
         Action::Exec(_)
         | Action::Hook(_)
         | Action::Lock
+        | Action::ScreenOff
         | Action::Volume(_)
         | Action::VolumeMute
         | Action::MicMute

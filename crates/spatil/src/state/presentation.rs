@@ -262,6 +262,7 @@ impl SpatilState {
             "ime_popup": self.ime_popup_rect(),
             "lid_closed": self.lid_closed,
             "idle_inhibitors": self.idle_inhibitors_report(),
+            "outputs": self.outputs_report(),
             "camera": {
                 "eye": [self.wgpu_state.camera.eye.x, self.wgpu_state.camera.eye.y, self.wgpu_state.camera.eye.z],
                 "target": [self.wgpu_state.camera.target.x, self.wgpu_state.camera.target.y, self.wgpu_state.camera.target.z],

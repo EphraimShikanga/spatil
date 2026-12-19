@@ -57,16 +57,22 @@ When you stop using it, Spatil goes through four stages, each a number of second
 
 1. **Dim** after <Key k="idle.dim_after" value />. The world darkens and steps back a little, and the backlight eases down to <Key k="idle.dim_to" value /> of where it was. The orb counts down to the next stage on its dial, and the strip beside it says what is coming ("Locking soon", "Screen off soon" or "Sleeping soon") and how long is left.
 2. **Lock** after <Key k="idle.lock_after" value />, with your <Key k="session.lock_command" />.
-3. **Screen off** after <Key k="idle.screen_off_after" value />. For now the screen goes black with its backlight still on; turning the display itself off comes later.
+3. **Screen off** after <Key k="idle.screen_off_after" value />. The display itself turns off.
 4. **Suspend** after <Key k="idle.suspend_on_battery_after" value /> on battery, and after <Key k="idle.suspend_after" value /> on mains power (0, so it doesn't suspend on mains).
 
 Set any of them to 0 to skip that stage. A stage set sooner than the one before it runs straight after it.
 
 Any input brings everything back: the dim lifts, the backlight returns to exactly the brightness you had, and the screen comes back on. Input during the dim reaches your app as usual, so the key you press to stay isn't lost. If you change the brightness while dimmed, your new brightness stays.
 
+Once the screen is off, the key, click or touch that wakes it only wakes it: it doesn't reach your app or trigger a binding, so you can't type into a lock screen you can't see yet. Notifications and new windows don't wake it.
+
 Once the screen is locked, there's no dim, and the screen goes off after <Key k="idle.locked_screen_off_after" value /> without input, unless Keep awake is on.
 
 `spatil msg idle_status` shows how long you've been idle, the stage you're at, what's next and when, and anything holding it off. A script connected to Spatil's socket gets an `idle` event at every stage.
+
+### Turning the screen off yourself
+
+The `screen_off` action turns the screen off now, from a key (it has no default binding) or from <Key k="session.on_lid_close" />. From a script, `spatil msg output_power off` and `spatil msg output_power on`; `spatil msg scene_state` shows each screen's power and why, and scripts on the socket get an `output_power` event at every change.
 
 ### With swayidle or hypridle
 

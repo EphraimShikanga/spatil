@@ -272,6 +272,9 @@ impl SpatilState {
     }
 
     pub fn dispatch_touch_down(&mut self, slot: TouchSlot, at: Point<f64, Logical>) {
+        if self.wake_gate(crate::input::wake::WakeInput::TouchDown(slot.into())) {
+            return;
+        }
         self.note_input();
         self.cursor.touched = true;
         let serial = SERIAL_COUNTER.next_serial();
@@ -299,6 +302,9 @@ impl SpatilState {
     }
 
     pub fn dispatch_touch_motion(&mut self, slot: TouchSlot, at: Point<f64, Logical>) {
+        if self.wake_gate(crate::input::wake::WakeInput::TouchMotion(slot.into())) {
+            return;
+        }
         self.note_input();
         let Some(point) = self.touch.points.get_mut(&slot) else {
             return;
@@ -332,6 +338,9 @@ impl SpatilState {
     }
 
     pub fn dispatch_touch_up(&mut self, slot: TouchSlot) {
+        if self.wake_gate(crate::input::wake::WakeInput::TouchUp(slot.into())) {
+            return;
+        }
         self.note_input();
         let Some(point) = self.touch.points.remove(&slot) else {
             return;
@@ -353,6 +362,9 @@ impl SpatilState {
     }
 
     pub fn dispatch_touch_cancel(&mut self) {
+        if self.wake_gate(crate::input::wake::WakeInput::TouchCancel) {
+            return;
+        }
         self.note_input();
         if self.touch.hud.take().is_some() {
             self.dispatch_pointer_button(BTN_LEFT, ButtonState::Released);

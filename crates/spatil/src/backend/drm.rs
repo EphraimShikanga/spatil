@@ -75,6 +75,10 @@ pub struct DrmOutput {
     first_flip_done: bool,
     mode_size: (i32, i32),
     active: bool,
+    /// The screen is on (not off for idle, the lid or a client).
+    powered: bool,
+    /// Turning the CRTC off failed (a flip was still in flight); tried again at its vblank.
+    clear_pending: bool,
     last_vblank: Option<Duration>,
     cursor: Option<HwCursor>,
     /// A frame drawn while locked is queued for scanout; its vblank means it is on screen.
@@ -241,6 +245,8 @@ fn try_run(config: SpatilConfig) -> Result<(), String> {
         first_flip_done: false,
         mode_size: (mw as i32, mh as i32),
         active: true,
+        powered: true,
+        clear_pending: false,
         last_vblank: None,
         cursor,
         locked_flip: false,
@@ -280,10 +286,11 @@ fn try_run(config: SpatilConfig) -> Result<(), String> {
                         tracing::error!("failed to re-activate DRM device: {err}");
                     }
                     drm.active = true;
-                    drm.first_flip_done = false;
-                    drm.last_vblank = None;
-                    drm.rearm_cursor();
-                    state.render_drm_frame(0.0, true);
+                    if state.screen_off() {
+                        state.set_output_power(true, crate::familiar::output_power::PowerCause::Session);
+                    } else {
+                        state.restart_scanout();
+                    }
                 }
             }
         })
@@ -344,8 +351,14 @@ fn try_run(config: SpatilConfig) -> Result<(), String> {
 impl SpatilState {
     pub fn render_drm_frame(&mut self, dt_ms: f32, initial: bool) {
         {
-            let Some(drm) = self.drm.as_ref() else { return };
+            let Some(drm) = self.drm.as_mut() else { return };
             if !drm.active {
+                return;
+            }
+            if !drm.powered {
+                if drm.clear_pending {
+                    drm.clear_output();
+                }
                 return;
             }
         }
@@ -447,6 +460,42 @@ impl SpatilState {
         self.send_frame_callbacks();
         if let Err(err) = self.display_handle.flush_clients() {
             tracing::warn!("failed to flush clients: {err}");
+        }
+    }
+
+    /// Starts scanout again from a fresh frame: after a VT switch back, the screen coming on,
+    /// and resume. The next commit is a modeset, which also re-enables a cleared CRTC.
+    pub fn restart_scanout(&mut self) {
+        let Some(drm) = self.drm.as_mut() else { return };
+        if !drm.active || !drm.powered {
+            return;
+        }
+        drm.first_flip_done = false;
+        drm.last_vblank = None;
+        drm.locked_flip = false;
+        drm.rearm_cursor();
+        self.render_drm_frame(0.0, true);
+    }
+
+    /// The screen off (the CRTC inactive, or DPMS off on a legacy device) or on again.
+    pub fn drm_power(&mut self, on: bool) {
+        let Some(drm) = self.drm.as_mut() else { return };
+        if drm.powered == on {
+            return;
+        }
+        drm.powered = on;
+        if !drm.active {
+            return;
+        }
+        if on {
+            drm.clear_pending = false;
+            self.restart_scanout();
+        } else {
+            if let Some(cursor) = drm.cursor.as_mut() {
+                disarm(&drm.device, drm.crtc, cursor);
+            }
+            drm.clear_pending = true;
+            drm.clear_output();
         }
     }
 
@@ -558,7 +607,7 @@ impl SpatilState {
     pub fn show_hw_cursor(&mut self, image: Option<&CursorImage>) -> bool {
         let fill = crate::familiar::night_light::tint_srgb8([255; 3], self.wgpu_state.night_light);
         let Some(drm) = self.drm.as_mut() else { return false };
-        if !drm.active {
+        if !drm.active || !drm.powered {
             return true;
         }
         let Some(cursor) = drm.cursor.as_mut().filter(|c| !c.refused) else { return false };
@@ -639,6 +688,16 @@ impl DrmOutput {
     /// False while switched away or unplugged: nothing of the session is on screen.
     pub fn is_active(&self) -> bool {
         self.active
+    }
+
+    fn clear_output(&mut self) {
+        match self.surface.clear() {
+            Ok(()) => {
+                self.clear_pending = false;
+                self.first_flip_done = false;
+            }
+            Err(err) => tracing::debug!("output off deferred to the next vblank: {err}"),
+        }
     }
 
     #[allow(deprecated)]

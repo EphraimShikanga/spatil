@@ -21,6 +21,11 @@
       "summary": "Spatil's idle stage has changed: dimmed, locked, screen off, suspended, or back with you."
     },
     {
+      "carries": "name, power, cause (per output)",
+      "name": "output_power",
+      "summary": "A screen has gone off or come on, and why: idle, the lid, input, a client, a script or resume."
+    },
+    {
       "carries": "on",
       "name": "tablet_mode",
       "summary": "A convertible has folded into a tablet, or back."
@@ -467,6 +472,24 @@
           "reply": "level_state",
           "summary": "What Level, the on-screen display, is showing.",
           "text": null,
+          "window": null
+        },
+        {
+          "aliases": [],
+          "args": null,
+          "example": "spatil msg output_power off",
+          "json": {
+            "args": [],
+            "command": "output_power",
+            "lines": [],
+            "text": "off",
+            "window_id": null
+          },
+          "lines": null,
+          "name": "output_power",
+          "reply": null,
+          "summary": "Turns the screen off or on. Off, any input turns it back on and goes nowhere else.",
+          "text": "on or off",
           "window": null
         }
       ],

@@ -275,6 +275,9 @@ impl SpatilState {
         delta_unaccel: Point<f64, Logical>,
         utime: u64,
     ) {
+        if self.wake_gate(crate::input::wake::WakeInput::Motion) {
+            return;
+        }
         let (w, h) = self.screen_size();
         let target: Point<f64, Logical> = (
             (self.pointer_location.x + delta.x).clamp(0.0, w - 1.0),
@@ -288,6 +291,9 @@ impl SpatilState {
     /// An absolute position (the host's cursor, nested): frozen while locked, held inside
     /// while confined.
     pub fn dispatch_constrained_motion(&mut self, target: Point<f64, Logical>) {
+        if self.wake_gate(crate::input::wake::WakeInput::Motion) {
+            return;
+        }
         self.cursor.touched = false;
         match self.active_constraint() {
             Some((_, Active::Locked)) => self.note_input(),

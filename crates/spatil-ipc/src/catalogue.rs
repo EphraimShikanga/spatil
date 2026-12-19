@@ -377,6 +377,15 @@ pub const COMMANDS: &[CommandDoc] = &[
         args: "1 for closed, 0 for open",
         ..cmd("lid", "Input", "Plays the lid closing or opening.", "lid 1")
     },
+    CommandDoc {
+        text: "on or off",
+        ..cmd(
+            "output_power",
+            "State",
+            "Turns the screen off or on. Off, any input turns it back on and goes nowhere else.",
+            "output_power off",
+        )
+    },
 ];
 
 pub const EVENTS: &[EventDoc] = &[
@@ -399,6 +408,11 @@ pub const EVENTS: &[EventDoc] = &[
         name: "idle",
         summary: "Spatil's idle stage has changed: dimmed, locked, screen off, suspended, or back with you.",
         carries: "stage, reached, next, countdown, inhibited, outputs",
+    },
+    EventDoc {
+        name: "output_power",
+        summary: "A screen has gone off or come on, and why: idle, the lid, input, a client, a script or resume.",
+        carries: "name, power, cause (per output)",
     },
     EventDoc {
         name: "tablet_mode",

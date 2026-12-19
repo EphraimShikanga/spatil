@@ -23,6 +23,9 @@ impl SpatilState {
     }
 
     pub fn dispatch_pointer_motion_absolute(&mut self, x: f64, y: f64) {
+        if self.wake_gate(crate::input::wake::WakeInput::Motion) {
+            return;
+        }
         self.note_input();
         self.pointer_location = (x, y).into();
         self.pointer_moved = true;
@@ -85,6 +88,9 @@ impl SpatilState {
     }
 
     pub fn dispatch_pointer_button(&mut self, button_code: u32, button_state: ButtonState) {
+        if self.wake_gate(crate::input::wake::WakeInput::Button { code: button_code, pressed: button_state == ButtonState::Pressed }) {
+            return;
+        }
         self.note_input();
         if self.session_locked() {
             self.locked_pointer_button(button_code, button_state);
@@ -219,6 +225,9 @@ impl SpatilState {
     }
 
     pub fn dispatch_pointer_axis(&mut self, frame: AxisFrame) {
+        if self.wake_gate(crate::input::wake::WakeInput::Scroll) {
+            return;
+        }
         self.note_input();
         if self.session_locked() {
             if let Some(pointer) = self.seat.get_pointer() {

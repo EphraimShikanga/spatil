@@ -65,6 +65,9 @@ impl SpatilState {
     }
 
     pub fn dispatch_key(&mut self, keycode: Keycode, key_state: KeyState) {
+        if self.wake_gate(crate::input::wake::WakeInput::Key { code: keycode.raw(), pressed: key_state == KeyState::Pressed }) {
+            return;
+        }
         self.note_input();
         let Some(keyboard) = self.seat.get_keyboard() else {
             return;
@@ -236,6 +239,7 @@ impl SpatilState {
             Action::Layout(step) => self.step_layout(step),
             Action::Screenshot => self.request_capture(crate::capture::Kind::Screenshot),
             Action::BugBundle => self.request_capture(crate::capture::Kind::BugBundle),
+            Action::ScreenOff => self.set_output_power(false, crate::familiar::output_power::PowerCause::Action),
         }
     }
 

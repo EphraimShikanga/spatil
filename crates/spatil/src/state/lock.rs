@@ -91,7 +91,7 @@ impl SpatilState {
 
     pub(crate) fn begin_lock(&mut self, locker: SessionLocker) {
         let lock = locker.ext_session_lock().clone();
-        let blank = self.drm.as_ref().is_some_and(|drm| !drm.is_active());
+        let blank = self.drm.as_ref().is_some_and(|drm| !drm.is_active()) || self.screen_off();
         let (phase, decision) = lock_phase::on_lock_request(self.session_lock.phase, blank);
         self.session_lock.others.retain(|l| l.is_alive());
         if decision == LockDecision::Refuse {
@@ -204,9 +204,13 @@ impl SpatilState {
 
     /// A backend showed a frame drawn while locked.
     pub fn lock_frame_presented(&mut self) {
-        if !self.wgpu_state.last_frame.locked {
-            return;
+        if self.wgpu_state.last_frame.locked {
+            self.lock_shown();
         }
+    }
+
+    /// Every output shows the lock, or nothing at all.
+    pub fn lock_shown(&mut self) {
         for slot in &mut self.session_lock.outputs {
             slot.presented = true;
         }

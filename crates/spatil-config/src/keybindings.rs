@@ -117,6 +117,8 @@ pub enum Action {
     Screenshot,
     /// The next frame, the scene and the log, in a folder under the state dir.
     BugBundle,
+    /// Every output off until input or an explicit power-on.
+    ScreenOff,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -189,6 +191,7 @@ impl Action {
             "lock" => Some(Action::Lock),
             "screenshot" => Some(Action::Screenshot),
             "bug_bundle" => Some(Action::BugBundle),
+            "screen_off" => Some(Action::ScreenOff),
             _ => None,
         }
     }

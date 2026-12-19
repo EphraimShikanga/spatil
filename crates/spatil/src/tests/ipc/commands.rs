@@ -45,6 +45,7 @@ fn every_event_sent_is_a_reply_or_listed() {
         include_str!("../../handlers/xdg_shell.rs"),
         include_str!("../../input/switches.rs"),
         include_str!("../../familiar/idle.rs"),
+        include_str!("../../familiar/output_power.rs"),
     ];
     for name in sources.iter().flat_map(|s| sent(s)) {
         let replied = COMMANDS.iter().any(|c| c.reply == Some(&name));

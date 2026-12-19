@@ -7,12 +7,12 @@ use cgmath::{Matrix4, Vector4};
 use hecs::Entity;
 use smithay::desktop::{WindowSurfaceType, find_popup_root_surface, layer_map_for_output};
 use smithay::reexports::wayland_server::Resource;
-use smithay::reexports::wayland_server::protocol::wl_surface::WlSurface;
-
 use smithay::reexports::calloop::timer::{TimeoutAction, Timer};
+use smithay::reexports::wayland_server::protocol::wl_surface::WlSurface;
 use spatil_familiar::idle::IdleNext;
 use spatil_services::idle::{Act, Facts as StageFacts, Machine, Plan, Stage};
 
+use crate::familiar::output_power::PowerCause;
 use crate::scene::components::{Popup, Presentation, Transform, WaylandSurface, WindowState};
 use crate::state::SpatilState;
 
@@ -292,7 +292,6 @@ impl SpatilState {
 pub struct OutputIdle {
     pub name: String,
     pub dimmed: bool,
-    pub powered: bool,
 }
 
 #[derive(Debug, Default)]
@@ -361,6 +360,10 @@ impl SpatilState {
         self.idle_policy.input_pending = true;
         self.loop_handle.insert_idle(|state| {
             state.idle_policy.input_pending = false;
+            // Input that didn't wake the screen (a lone release) leaves the stages as they are.
+            if state.screen_off() {
+                return;
+            }
             let before = state.idle_policy.machine.stage();
             let acts = state.idle_policy.machine.input();
             state.apply_idle(before, acts);
@@ -402,7 +405,7 @@ impl SpatilState {
 
     pub fn run_idle_policy(&mut self) {
         if self.idle_policy.outputs.is_empty() {
-            self.idle_policy.outputs.push(OutputIdle { name: self.output.name(), dimmed: false, powered: true });
+            self.idle_policy.outputs.push(OutputIdle { name: self.output.name(), dimmed: false });
         }
         if !self.idle_policy_on() {
             self.tell_once("policy", "nested: the idle stages are off ([debug] nested_idle = true runs them)");
@@ -434,8 +437,8 @@ impl SpatilState {
                 Act::Dim => self.idle_dim(),
                 Act::Undim { restore } => self.idle_undim(restore),
                 Act::Lock => self.lock_session(),
-                Act::ScreenOff => self.set_output_power(false),
-                Act::ScreenOn => self.set_output_power(true),
+                Act::ScreenOff => self.set_output_power(false, PowerCause::Idle),
+                Act::ScreenOn => self.set_output_power(true, PowerCause::Idle),
                 Act::Suspend => {
                     if self.nested() {
                         self.tell_once("suspend", "nested: suspend skipped (logind is dry-run)");
@@ -489,18 +492,6 @@ impl SpatilState {
         }
     }
 
-    /// Screen off and on, per output. The frame goes black and the cursor away; nested, that is
-    /// the whole of it.
-    pub fn set_output_power(&mut self, on: bool) {
-        for output in &mut self.idle_policy.outputs {
-            if output.powered != on {
-                output.powered = on;
-                tracing::info!("output {}: screen {}", output.name, if on { "on" } else { "off" });
-            }
-        }
-        self.wgpu_state.output_off = self.idle_policy.outputs.iter().all(|o| !o.powered);
-    }
-
     pub fn idle_dimmed(&self) -> bool {
         self.idle_policy.outputs.iter().any(|o| o.dimmed) && !self.session_locked()
     }
@@ -526,7 +517,7 @@ impl SpatilState {
     #[cfg(feature = "design-fixture")]
     pub fn fixture_idle(&mut self, countdown: Option<(IdleNext, f64)>) {
         if self.idle_policy.outputs.is_empty() {
-            self.idle_policy.outputs.push(OutputIdle { name: self.output.name(), dimmed: false, powered: true });
+            self.idle_policy.outputs.push(OutputIdle { name: self.output.name(), dimmed: false });
         }
         for output in &mut self.idle_policy.outputs {
             output.dimmed = countdown.is_some();
@@ -570,7 +561,9 @@ impl SpatilState {
             "inhibited": facts.held,
             "holds": self.idle_inhibitors_report(),
             "outputs": self.idle_policy.outputs.iter().map(|o| serde_json::json!({
-                "name": o.name, "dimmed": o.dimmed, "powered": o.powered,
+                "name": o.name,
+                "dimmed": o.dimmed,
+                "powered": self.output_power.iter().find(|p| p.name == o.name).is_none_or(|p| p.on),
             })).collect::<Vec<_>>(),
             "dim": self.idle_policy.dim,
             "step_back": 1.0 + crate::renderer::camera::IDLE_STEP_BACK * self.idle_policy.dim,

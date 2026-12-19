@@ -23,6 +23,8 @@ struct SpatilApp {
     surface: Option<wgpu::Surface<'static>>,
     surface_config: Option<wgpu::SurfaceConfiguration>,
     needs_reconfigure: bool,
+    /// The screen is off and its black frame has been presented.
+    dark_shown: bool,
     display_handle: DisplayHandle,
     calloop: CalloopEventLoop<'static, SpatilState>,
     config: SpatilConfig,
@@ -123,6 +125,19 @@ impl ApplicationHandler for SpatilApp {
             WindowEvent::Touch(touch) if !state.touchscreen_borrowed() => state.handle_touch(touch),
             WindowEvent::Focused(focused) => state.borrow_focus(focused),
             WindowEvent::RedrawRequested => {
+                // Off: one black frame, then nothing is presented and no frame callbacks go out.
+                if state.wgpu_state.output_off && self.dark_shown {
+                    self.calloop.dispatch(Some(std::time::Duration::from_millis(16)), state).unwrap();
+                    state.display_handle.flush_clients().unwrap();
+                    if state.should_quit {
+                        event_loop.exit();
+                        return;
+                    }
+                    if let Some(window) = &self.window {
+                        window.request_redraw();
+                    }
+                    return;
+                }
                 let started = Instant::now();
                 state.reveal_pending();
                 let dt_ms = state.cpu_dt_ms();
@@ -170,6 +185,7 @@ impl ApplicationHandler for SpatilApp {
                         total: started.elapsed(),
                     });
                     state.wgpu_state.queue.present(surface_texture);
+                    self.dark_shown = state.wgpu_state.output_off;
                     state.frame_submitted(feedback);
                     state.lock_frame_presented();
                     state.send_frame_callbacks();
@@ -232,6 +248,7 @@ pub fn run(config: SpatilConfig) {
         surface: None,
         surface_config: None,
         needs_reconfigure: false,
+        dark_shown: false,
         display_handle,
         calloop,
         config,

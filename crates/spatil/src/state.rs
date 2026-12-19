@@ -156,6 +156,8 @@ pub struct SpatilState {
     pub idle_inhibit_manager_state: smithay::wayland::idle_inhibit::IdleInhibitManagerState,
     pub idle_holds: crate::familiar::idle::IdleHolds,
     pub idle_policy: crate::familiar::idle::IdlePolicy,
+    pub output_power: Vec<crate::familiar::output_power::OutputPower>,
+    pub wake_gate: crate::input::wake::WakeGate,
     pub session_lock: lock::SessionLock,
     pub night_light: crate::familiar::night_light::NightLight,
     pub output_manager_state: OutputManagerState,
@@ -411,6 +413,8 @@ impl SpatilState {
             idle_inhibit_manager_state,
             idle_holds: Default::default(),
             idle_policy: Default::default(),
+            output_power: Vec::new(),
+            wake_gate: Default::default(),
             session_lock: Default::default(),
             night_light: crate::familiar::night_light::NightLight::new(
                 crate::familiar::services::live_services() && config.night_light.enabled,

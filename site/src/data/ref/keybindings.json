@@ -149,6 +149,12 @@
       ]
     },
     {
+      "description": "turn the screen off now. Any key, click, touch or mouse move turns it back on, and that input goes nowhere else. Unbound by default.",
+      "names": [
+        "screen_off"
+      ]
+    },
+    {
       "description": "save the next frame, cursor included, as $XDG_PICTURES_DIR/Spatil/spatil-<date_time>.png (else ~/Pictures/Spatil/). A notification gives the path.",
       "names": [
         "screenshot"

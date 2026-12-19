@@ -437,6 +437,9 @@ temperature = 4000
 #                      such as grp:alt_shift_toggle instead).
 #   "lock"           — lock the session (Super+L). Left unbound while Familiar is
 #                      off (familiar_enabled = false), so your own shell owns it.
+#   "screen_off"     — turn the screen off now. Any key, click, touch or mouse move
+#                      turns it back on, and that input goes nowhere else. Unbound by
+#                      default.
 #   "screenshot"     — save the next frame, cursor included, as
 #                      $XDG_PICTURES_DIR/Spatil/spatil-<date_time>.png (else
 #                      ~/Pictures/Spatil/). A notification gives the path.

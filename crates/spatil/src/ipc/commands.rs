@@ -154,6 +154,7 @@ impl SpatilState {
                 let event = SpatilEvent::with_data("session_state", self.session_report());
                 self.broadcast_event(&event);
             }
+            "output_power" => self.output_power_command(cmd.text.as_deref().unwrap_or("")),
             "idle_status" => {
                 let event = SpatilEvent::with_data("idle_status", self.idle_report());
                 self.broadcast_event(&event);
