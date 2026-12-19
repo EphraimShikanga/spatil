@@ -1,0 +1,113 @@
+//! The programs Spatil keeps running for the session (autostart, hooks, the locker), ended on exit.
+
+use std::os::fd::{AsRawFd, FromRawFd, OwnedFd};
+use std::os::unix::process::CommandExt;
+use std::process::{Child, Command};
+use std::time::{Duration, Instant};
+
+/// How long children get between SIGTERM and SIGKILL on exit.
+pub const GRACE: Duration = Duration::from_secs(2);
+
+struct Tracked {
+    pid: i32,
+    /// Spatil auto-reaps (SIGCHLD ignored), so a bare pid could be reused by an unrelated
+    /// process; the pidfd always means this one.
+    pidfd: OwnedFd,
+    what: String,
+}
+
+#[derive(Default)]
+pub struct Children {
+    tracked: Vec<Tracked>,
+}
+
+/// Gives a tracked child its own process group, so ending it also ends what `sh -c` started.
+pub fn own_group(cmd: &mut Command) -> &mut Command {
+    cmd.process_group(0)
+}
+
+fn pidfd_open(pid: i32) -> std::io::Result<OwnedFd> {
+    // SAFETY: pidfd_open takes a pid and flags and returns a new fd or -1.
+    let fd = unsafe { libc::syscall(libc::SYS_pidfd_open, pid, 0) };
+    if fd < 0 {
+        return Err(std::io::Error::last_os_error());
+    }
+    // SAFETY: the kernel just returned this fd, and nothing else owns it.
+    Ok(unsafe { OwnedFd::from_raw_fd(fd as i32) })
+}
+
+/// A pidfd polls readable once its process has exited.
+fn exited(pidfd: &OwnedFd) -> bool {
+    let mut poll = libc::pollfd { fd: pidfd.as_raw_fd(), events: libc::POLLIN, revents: 0 };
+    // SAFETY: one valid pollfd, no wait.
+    let ready = unsafe { libc::poll(&mut poll, 1, 0) };
+    ready > 0
+}
+
+fn signal_group(pid: i32, signal: i32) {
+    // SAFETY: kill with a negative pid signals that process group; the caller has just
+    // checked through the pidfd that the leader is alive, so the group number is still its.
+    unsafe {
+        libc::kill(-pid, signal);
+    }
+}
+
+impl Children {
+    pub fn track(&mut self, child: &Child, what: &str) {
+        self.prune();
+        let pid = child.id() as i32;
+        match pidfd_open(pid) {
+            Ok(pidfd) => self.tracked.push(Tracked { pid, pidfd, what: what.to_string() }),
+            Err(err) => tracing::debug!("not tracking {what:?} (pid {pid}): {err}"),
+        }
+    }
+
+    pub fn prune(&mut self) {
+        self.tracked.retain(|t| !exited(&t.pidfd));
+    }
+
+    pub fn len(&mut self) -> usize {
+        self.prune();
+        self.tracked.len()
+    }
+
+    pub fn is_empty(&mut self) -> bool {
+        self.len() == 0
+    }
+
+    pub fn pids(&mut self) -> Vec<i32> {
+        self.prune();
+        self.tracked.iter().map(|t| t.pid).collect()
+    }
+
+    /// SIGTERM to every live child's group, up to `grace` for them to go, then SIGKILL.
+    pub fn terminate(&mut self, grace: Duration) {
+        self.prune();
+        if self.tracked.is_empty() {
+            return;
+        }
+        let names: Vec<&str> = self.tracked.iter().map(|t| t.what.as_str()).collect();
+        tracing::info!("ending {} session children: {}", names.len(), names.join(", "));
+        for t in &self.tracked {
+            signal_group(t.pid, libc::SIGTERM);
+        }
+        let deadline = Instant::now() + grace;
+        while Instant::now() < deadline {
+            self.prune();
+            if self.tracked.is_empty() {
+                return;
+            }
+            std::thread::sleep(Duration::from_millis(20));
+        }
+        self.prune();
+        for t in &self.tracked {
+            tracing::warn!("{:?} (pid {}) ignored SIGTERM for {grace:?}; killing it", t.what, t.pid);
+            signal_group(t.pid, libc::SIGKILL);
+        }
+        self.tracked.clear();
+    }
+}
+
+#[cfg(test)]
+#[path = "tests/children.rs"]
+mod tests;

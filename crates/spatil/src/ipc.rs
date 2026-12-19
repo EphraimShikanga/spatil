@@ -8,7 +8,6 @@ use std::path::PathBuf;
 use smithay::reexports::calloop::generic::Generic;
 use smithay::reexports::calloop::{Interest, LoopHandle, Mode, PostAction};
 use spatil_ipc::{SpatilCommand, SpatilEvent, socket_path};
-use spatil_config::SpatilConfig;
 
 use crate::state::SpatilState;
 
@@ -20,9 +19,9 @@ const MAX_COMMAND_SIZE: usize = 64 * 1024;
 /// removed first.
 pub fn init_ipc(
     loop_handle: &LoopHandle<'static, SpatilState>,
-    config: &SpatilConfig,
+    socket_name: &str,
 ) -> std::io::Result<PathBuf> {
-    let path = socket_path(&config.general.socket_name);
+    let path = socket_path(socket_name);
     if std::env::var_os("XDG_RUNTIME_DIR").is_none_or(|dir| dir.is_empty()) {
         tracing::warn!("XDG_RUNTIME_DIR unset; using /tmp for the IPC socket (less secure)");
     }

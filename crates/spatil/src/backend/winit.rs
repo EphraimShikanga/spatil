@@ -44,7 +44,7 @@ impl ApplicationHandler for SpatilApp {
 
             let (wgpu_state, surface, surface_config) =
                 pollster::block_on(WgpuState::new_winit(window.clone(), &self.config));
-            backend::export_socket(&self.socket_name, &self.config.general.socket_name);
+            backend::export_socket(&self.socket_name);
             self.surface = Some(surface);
             self.surface_config = Some(surface_config);
 
@@ -218,7 +218,13 @@ pub fn run(config: SpatilConfig) {
         display_handle,
         config_watcher,
         socket_name,
-    } = backend::harness(&config);
+    } = match backend::harness(&config) {
+        Ok(harness) => harness,
+        Err(err) => {
+            tracing::error!("Spatil cannot start: {err}");
+            std::process::exit(1);
+        }
+    };
 
     let mut app = SpatilApp {
         state: None,

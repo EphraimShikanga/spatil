@@ -67,7 +67,7 @@ Switch to a text console (<kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>F3</kbd>), log in,
 spatil
 ```
 
-With no graphical session around it, Spatil takes the screen through DRM/KMS and your seat. <kbd>Super</kbd>+<kbd>Shift</kbd>+<kbd>q</kbd> quits. <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>F1</kbd> through <kbd>F12</kbd> switch consoles without quitting.
+With no graphical session around it, Spatil takes the screen through DRM/KMS and your seat. If it can't (another compositor already controls the seat, or the console isn't logged in), it says why in one line and exits with status 1. <kbd>Super</kbd>+<kbd>Shift</kbd>+<kbd>q</kbd> quits. <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>F1</kbd> through <kbd>F12</kbd> switch consoles without quitting.
 
 From a clone of the repository, `scripts/run-tty.sh` builds Spatil, starts it and keeps a log in `~/.local/state/spatil/logs/`.
 

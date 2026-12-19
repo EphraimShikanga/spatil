@@ -83,13 +83,26 @@ pub struct DrmOutput {
 
 pub fn run(config: SpatilConfig) {
     if let Err(err) = try_run(config) {
-        tracing::error!("DRM backend failed: {err}");
+        tracing::error!("Spatil cannot start on this screen: {err}");
+        std::process::exit(1);
     }
 }
 
+/// libseat gives no error kind, only its own log line, so the likely causes are named.
+pub fn no_session(err: &dyn std::fmt::Display) -> String {
+    format!(
+        "no seat session ({err}): another compositor already controls this seat, or this is not \
+         a logged-in text console (logind or seatd must hand Spatil the seat)"
+    )
+}
+
+/// Opening the GPU or becoming DRM master failed.
+pub fn display_busy(what: &str, path: &std::path::Path, err: &dyn std::fmt::Display) -> String {
+    format!("{what} {} failed ({err}): another compositor holds the display, or this console is not in front", path.display())
+}
+
 fn try_run(config: SpatilConfig) -> Result<(), String> {
-    let (mut session, session_notifier) = LibSeatSession::new()
-        .map_err(|e| format!("failed to create libseat session (run from a TTY?): {e}"))?;
+    let (mut session, session_notifier) = LibSeatSession::new().map_err(|e| no_session(&e))?;
     let seat_name = session.seat();
     tracing::info!("session on seat {seat_name}");
 
@@ -114,10 +127,10 @@ fn try_run(config: SpatilConfig) -> Result<(), String> {
             &path,
             OFlags::RDWR | OFlags::CLOEXEC | OFlags::NONBLOCK,
         )
-        .map_err(|e| format!("session failed to open {}: {e}", path.display()))?;
+        .map_err(|e| display_busy("opening", &path, &e))?;
     let drm_fd = DrmDeviceFd::new(DeviceFd::from(fd));
     let (mut drm, drm_notifier) =
-        DrmDevice::new(drm_fd.clone(), true).map_err(|e| format!("DrmDevice::new: {e}"))?;
+        DrmDevice::new(drm_fd.clone(), true).map_err(|e| display_busy("taking DRM master on", &path, &e))?;
     let gbm = GbmDevice::new(drm_fd.clone()).map_err(|e| format!("GbmDevice::new: {e}"))?;
 
     let picked = pick_output(&drm, &config.output)?;
@@ -196,9 +209,9 @@ fn try_run(config: SpatilConfig) -> Result<(), String> {
         display_handle,
         config_watcher,
         socket_name,
-    } = backend::harness(&config);
+    } = backend::harness(&config)?;
     let _config_watcher = config_watcher;
-    backend::export_socket(&socket_name, &config.general.socket_name);
+    backend::export_socket(&socket_name);
 
     let mut state = SpatilState::new(
         display_handle,

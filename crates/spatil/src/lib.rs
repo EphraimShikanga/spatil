@@ -2,6 +2,7 @@
 
 pub mod backend;
 pub mod capture;
+pub mod children;
 pub mod config_watcher;
 pub mod cursor;
 pub mod familiar;

@@ -8,6 +8,7 @@ use smithay::reexports::calloop::EventLoop as CalloopEventLoop;
 use smithay::reexports::calloop::generic::Generic;
 use smithay::reexports::calloop::{Interest, Mode, PostAction};
 use smithay::reexports::wayland_server::{Display, DisplayHandle};
+use smithay::reexports::wayland_server::BindError;
 use smithay::wayland::socket::ListeningSocketSource;
 use spatil_config::SpatilConfig;
 
@@ -64,21 +65,47 @@ pub struct Harness {
     pub display_handle: DisplayHandle,
     /// Kept alive to hold the inotify watch open; dropping it stops hot-reload.
     pub config_watcher: Option<notify::RecommendedWatcher>,
-    /// Our socket; exported as WAYLAND_DISPLAY by `export_socket` once the GPU adapter is chosen.
+    /// Our socket, which also names the IPC socket; exported as WAYLAND_DISPLAY by
+    /// `export_socket` once the GPU adapter is chosen.
     pub socket_name: String,
 }
 
 /// Points this process (and every child it spawns) at our socket. Nested, this must wait until
 /// the renderer exists: Mesa's device_select Vulkan layer connects to `$WAYLAND_DISPLAY` while
 /// enumerating devices, and pointed at us it waits on a loop that is blocked waiting for it.
-pub fn export_socket(socket_name: &str, ipc_name: &str) {
+pub fn export_socket(socket_name: &str) {
     unsafe {
         std::env::set_var("WAYLAND_DISPLAY", socket_name);
     }
-    crate::familiar::launch::set_child_sockets(socket_name, ipc_name);
+    crate::familiar::launch::set_child_sockets(socket_name, socket_name);
 }
 
-pub fn harness(config: &SpatilConfig) -> Harness {
+/// The Wayland socket names to try, in order: the configured one, then `spatil-1`…`spatil-32`.
+pub fn socket_candidates(configured: &str) -> Vec<String> {
+    let mut out = vec![configured.to_string()];
+    out.extend((1..=32).map(|n| format!("spatil-{n}")).filter(|n| n != configured));
+    out
+}
+
+/// Binds the first free name. Another Spatil holds its name's lock file, so a second one
+/// (nested, usually) moves on to the next.
+fn bind_socket(configured: &str) -> Result<(ListeningSocketSource, String), String> {
+    for name in socket_candidates(configured) {
+        match ListeningSocketSource::with_name(&name) {
+            Ok(socket) => {
+                if name != configured {
+                    tracing::warn!("Wayland socket {configured} is in use (another Spatil?); using {name}");
+                }
+                return Ok((socket, name));
+            }
+            Err(BindError::AlreadyInUse) => continue,
+            Err(err) => return Err(format!("cannot create the Wayland socket {name}: {err}")),
+        }
+    }
+    Err(format!("every Wayland socket name from {configured} to spatil-32 is in use"))
+}
+
+pub fn harness(config: &SpatilConfig) -> Result<Harness, String> {
     let calloop = CalloopEventLoop::<'static, SpatilState>::try_new().unwrap();
 
     let (config_tx, config_channel) =
@@ -106,10 +133,6 @@ pub fn harness(config: &SpatilConfig) -> Harness {
         Err(err) => tracing::warn!("cannot watch SIGTERM/SIGINT ({err}); they will end Spatil without cleaning up"),
     }
 
-    if let Err(err) = ipc::init_ipc(&calloop.handle(), config) {
-        tracing::warn!("failed to start IPC control socket: {err}; scripting disabled");
-    }
-
     let wayland_display = Display::<SpatilState>::new().unwrap();
     let display_handle = wayland_display.handle();
 
@@ -123,13 +146,11 @@ pub fn harness(config: &SpatilConfig) -> Harness {
         })
         .expect("failed to init the wayland display event source");
 
-    let listening_socket =
-        ListeningSocketSource::new_auto().expect("failed to init wayland socket");
-    let socket_name = listening_socket
-        .socket_name()
-        .to_string_lossy()
-        .into_owned();
+    let (listening_socket, socket_name) = bind_socket(&config.general.socket_name)?;
     tracing::info!("Listening on WAYLAND_DISPLAY={socket_name}");
+    if let Err(err) = ipc::init_ipc(&calloop.handle(), &socket_name) {
+        tracing::warn!("failed to start IPC control socket: {err}; scripting disabled");
+    }
 
     calloop
         .handle()
@@ -143,10 +164,14 @@ pub fn harness(config: &SpatilConfig) -> Harness {
         })
         .expect("failed to init the wayland socket source");
 
-    Harness {
+    Ok(Harness {
         calloop,
         display_handle,
         config_watcher,
         socket_name,
-    }
+    })
 }
+
+#[cfg(test)]
+#[path = "tests/backend.rs"]
+mod tests;

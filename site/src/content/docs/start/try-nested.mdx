@@ -22,9 +22,11 @@ The script builds a release binary of Spatil and its settings app, starts Spatil
 ```text
 == Spatil nested ==
    socket:   /run/user/1000/spatil-0.sock
-   display:  WAYLAND_DISPLAY=wayland-1
+   display:  WAYLAND_DISPLAY=spatil-0
    log:      ~/.local/state/spatil/logs/<date_time>.log
 ```
+
+Start a second one and it takes `spatil-1`, with its own IPC socket, so two can run side by side.
 
 To run the binary yourself instead, use `cargo build --release -p spatil -p spatil-settings` and then `target/release/spatil`. Keep `spatil-settings` beside `spatil`, because the control centre's settings button starts it from there.
 

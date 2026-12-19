@@ -8,7 +8,7 @@ import IpcReference from '../../../components/IpcReference.astro';
 
 ## The socket
 
-Spatil opens `$XDG_RUNTIME_DIR/<socket_name>.sock`, named by <Key k="general.socket_name" value />. Programs Spatil starts, including hooks and everything in `[autostart]`, find the name in `SPATIL_SOCKET`.
+Spatil opens `$XDG_RUNTIME_DIR/<socket_name>.sock`, named by <Key k="general.socket_name" value />, beside its Wayland socket of the same name. If another Spatil already has that name, this one takes the next free `spatil-1`, `spatil-2` and so on for both. Programs Spatil starts, including hooks and everything in `[autostart]`, find the name in `SPATIL_SOCKET`.
 
 Every message is one line of JSON. A command looks like this:
 

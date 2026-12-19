@@ -172,6 +172,8 @@ pub struct SpatilState {
     pub should_quit: bool,
     /// DRM: the systemd/D-Bus activation environment as found, put back on exit.
     pub activation_env: Option<crate::systemd::ActivationEnv>,
+    /// Autostart entries, hooks and the locker, ended on exit.
+    pub children: crate::children::Children,
     pub last_frame: std::time::Instant,
     pub drm: Option<crate::backend::drm::DrmOutput>,
     pub drag: Option<Drag>,
@@ -419,6 +421,7 @@ impl SpatilState {
             ipc_clients: Vec::new(),
             should_quit: false,
             activation_env: None,
+            children: Default::default(),
             last_frame: std::time::Instant::now(),
             drm: None,
             drag: None,
@@ -693,17 +696,22 @@ impl SpatilState {
         if let Some(env) = self.activation_env.take() {
             env.restore();
         }
+        self.children.terminate(crate::children::GRACE);
     }
 
-    pub fn run_autostart(&self) {
+    pub fn run_autostart(&mut self) {
         let config_dir = SpatilConfig::config_dir();
-        for entry in &self.config.autostart.exec {
-            let mut cmd = crate::familiar::launch::shell_command(entry);
+        for entry in self.config.autostart.exec.clone() {
+            let mut cmd = crate::familiar::launch::shell_command(&entry);
+            crate::children::own_group(&mut cmd);
             if let Some(dir) = &config_dir {
                 cmd.current_dir(dir);
             }
             match cmd.spawn() {
-                Ok(_) => tracing::info!("autostart: launched {entry:?}"),
+                Ok(child) => {
+                    tracing::info!("autostart: launched {entry:?}");
+                    self.children.track(&child, &entry);
+                }
                 Err(err) => tracing::warn!("autostart: failed to launch {entry:?}: {err}"),
             }
         }

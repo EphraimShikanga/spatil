@@ -8,8 +8,8 @@
 #                                      or stop the recording running
 #
 # Bundles go to $SPATIL_BUGS_DIR, by default bugs/ next to the repo (where run-nested.sh
-# points Spatil too), with `latest` pointing at the newest. The socket is $SPATIL_SOCKET, else general.socket_name from
-# ~/.config/spatil/spatil.toml, else spatil-0. Needs hyprctl, jq, grim, python3, notify-send.
+# points Spatil too), with `latest` pointing at the newest. The socket is $SPATIL_SOCKET, else the one
+# in logs/latest.log, else general.socket_name from ~/.config/spatil/spatil.toml, else spatil-0. Needs hyprctl, jq, grim, python3, notify-send.
 set -uo pipefail
 
 repo=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
@@ -27,7 +27,11 @@ socket_name() {
         return
     fi
     local config=${XDG_CONFIG_HOME:-$HOME/.config}/spatil/spatil.toml name=""
-    if [[ -f $config ]]; then
+    # The newest run's own line, since a second Spatil moves on to spatil-N.
+    if [[ -r $state/logs/latest.log ]]; then
+        name=$(sed -n 's/.*IPC control socket listening at .*\/\([^/]*\)\.sock$/\1/p' "$state/logs/latest.log" | tail -n1)
+    fi
+    if [[ -z $name && -f $config ]]; then
         name=$(sed -n 's/^[[:space:]]*socket_name[[:space:]]*=[[:space:]]*"\([^"]*\)".*/\1/p' "$config" | head -n1)
     fi
     echo "${name:-spatil-0}"

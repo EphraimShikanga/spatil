@@ -17,6 +17,6 @@ Bindings live in the `[keybindings]` table, one per line: the combination in quo
 
 Writing a `[keybindings]` table replaces the built-in set entirely, so keep the lines you still want. Changes apply when you save.
 
-To start programs with the session rather than on a key, use <Key k="autostart.exec" />. Commands run through `sh -c` from the config directory, and inherit `WAYLAND_DISPLAY` and `SPATIL_SOCKET`.
+To start programs with the session rather than on a key, use <Key k="autostart.exec" />. Commands run through `sh -c` from the config directory, with [the environment Spatil gives its children](/docs/configure/session/#the-environment-apps-get). When Spatil quits, autostart programs, hooks still running and the locker are sent SIGTERM, and SIGKILL two seconds later if they are still there. Apps started with `exec` are Wayland clients, so they close when Spatil does.
 
 <Keybindings />

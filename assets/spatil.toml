@@ -16,9 +16,10 @@
 # include = ["local.toml"]
 
 [general]
-# Base name of the IPC control socket. Resolved to
-# $XDG_RUNTIME_DIR/<socket_name>.sock (falls back to /tmp if unset). Automation
-# scripts connect here
+# The name of Spatil's sockets: the Wayland socket is $XDG_RUNTIME_DIR/<socket_name>
+# (what WAYLAND_DISPLAY says) and the IPC control socket, which scripts connect to, is
+# <socket_name>.sock beside it (in /tmp if XDG_RUNTIME_DIR is unset). If another Spatil
+# already has the name, this one takes the next free spatil-1, spatil-2 … and logs it.
 socket_name = "spatil-0"
 
 # The screen. Clients are told its real name, make, model, size and refresh, read
@@ -325,7 +326,7 @@ on_lid_open = ""            #   "lock", "exec <cmd>", "hook <script>". Empty doe
 # session's X server). Entries here are applied last: a value sets the variable, and ""
 # removes it, including one Spatil sets. `spatil msg child_env` shows the result, and
 # scripts/spatil-run starts a program from any terminal with the same environment.
-# [session.child_env]
+[session.child_env]
 # QT_QPA_PLATFORM = "wayland;xcb"
 # EDITOR = "hx"
 

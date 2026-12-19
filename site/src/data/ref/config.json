@@ -38,7 +38,7 @@
           "description": [
             {
               "kind": "p",
-              "text": "Base name of the IPC control socket. Resolved to $XDG_RUNTIME_DIR/<socket_name>.sock (falls back to /tmp if unset). Automation scripts connect here"
+              "text": "The name of Spatil's sockets: the Wayland socket is $XDG_RUNTIME_DIR/<socket_name> (what WAYLAND_DISPLAY says) and the IPC control socket, which scripts connect to, is <socket_name>.sock beside it (in /tmp if XDG_RUNTIME_DIR is unset). If another Spatil already has the name, this one takes the next free spatil-1, spatil-2 … and logs it."
             }
           ],
           "name": "socket_name",
@@ -1239,7 +1239,7 @@
       "name": "session"
     },
     {
-      "commented": true,
+      "commented": false,
       "description": [
         {
           "kind": "p",

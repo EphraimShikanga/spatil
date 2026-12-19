@@ -79,8 +79,12 @@ impl SpatilState {
             return;
         }
         self.session_lock.last_spawn = Some(now);
-        match crate::familiar::launch::shell_command(&command).spawn() {
-            Ok(_) => tracing::info!("session lock: running {command:?} ({why})"),
+        let mut cmd = crate::familiar::launch::shell_command(&command);
+        match crate::children::own_group(&mut cmd).spawn() {
+            Ok(child) => {
+                tracing::info!("session lock: running {command:?} ({why})");
+                self.children.track(&child, &command);
+            }
             Err(err) => tracing::warn!("session lock: failed to run {command:?}: {err}"),
         }
     }

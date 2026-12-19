@@ -21,7 +21,7 @@
 # `body` the two sentences under it.
 
 schema = 1
-as_of = "2026-12-17"
+as_of = "2026-12-19"
 
 [[chapter]]
 n = 0
@@ -215,6 +215,11 @@ line = "Gestures, touch, layouts, the lid and the media keys. The code splits in
 until = 2026-12-18
 title = "Scripted from a terminal"
 line = "spatil msg sends any command to Spatil and prints its answer."
+
+[[step]]
+until = 2026-12-19
+title = "A session of its own"
+line = "Pick Spatil at the login screen: systemd, the environment apps expect, and nothing left behind on exit."
 
 
 # ── 1 Space ─────────────────────────────────────────────────────────────────────────
@@ -983,12 +988,14 @@ needs = "A design, and PAM in its own process."
 slug = "session-integration"
 name = "A real session"
 chapter = "laptop"
-status = "planned"
+status = "works"
+shipped = 2026-12-19
 phase = "C1"
 source = "C1"
 summary = "Start Spatil from a display manager, with systemd and the environment every app expects."
 demo = "none"
-needs = "A session file, a systemd unit and the environment export (C1)."
+docs = "start/install"
+config = ["session.child_env"]
 
 [[feature]]
 slug = "idle"

@@ -315,16 +315,16 @@ impl SpatilState {
     }
 
     /// the script must be executable.
-    fn run_hook(&self, spec: &str) {
+    fn run_hook(&mut self, spec: &str) {
         let Some(hooks_dir) = SpatilConfig::config_dir().map(|d| d.join("hooks")) else {
             tracing::warn!("cannot run hook {spec:?}: no config dir");
             return;
         };
-        let spawn = crate::familiar::launch::shell_command(spec)
-            .current_dir(&hooks_dir)
-            .spawn();
-        if let Err(err) = spawn {
-            tracing::warn!("failed to run hook {spec:?}: {err}");
+        let mut cmd = crate::familiar::launch::shell_command(spec);
+        crate::children::own_group(&mut cmd).current_dir(&hooks_dir);
+        match cmd.spawn() {
+            Ok(child) => self.children.track(&child, spec),
+            Err(err) => tracing::warn!("failed to run hook {spec:?}: {err}"),
         }
     }
 
