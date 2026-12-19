@@ -15,6 +15,7 @@ impl SpatilState {
     pub fn note_input(&mut self) {
         self.last_input = std::time::Instant::now();
         self.idle_notifier_state.notify_activity(&self.seat);
+        self.idle_input();
     }
 
     pub fn handle_pointer_motion(&mut self, position: PhysicalPosition<f64>) {

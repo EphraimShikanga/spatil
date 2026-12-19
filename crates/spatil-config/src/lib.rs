@@ -35,6 +35,7 @@ pub struct SpatilConfig {
     pub autostart: Autostart,
     pub session: Session,
     pub night_light: NightLightConfig,
+    pub idle: IdleConfig,
     pub debug: DebugOptions,
     pub keybindings: HashMap<String, String>,
 }
@@ -449,6 +450,39 @@ pub struct DebugOptions {
     /// Real devices nested Spatil opens itself: "touchpad", "touchscreen", "switches",
     /// "power_button". Ignored on DRM.
     pub nested_devices: Vec<String>,
+    /// Run the idle stages in nested Spatil too (dim and countdown, lock, a simulated screen
+    /// off, a logged suspend).
+    pub nested_idle: bool,
+}
+
+/// Seconds without input before each idle stage; 0 skips it.
+#[derive(Debug, Clone, PartialEq, Deserialize)]
+#[serde(default)]
+pub struct IdleConfig {
+    pub dim_after: u64,
+    pub lock_after: u64,
+    pub screen_off_after: u64,
+    /// On AC power.
+    pub suspend_after: u64,
+    pub suspend_on_battery_after: u64,
+    /// Once locked, if still idle.
+    pub locked_screen_off_after: u64,
+    /// The fraction of the current brightness the backlight dims to.
+    pub dim_to: f32,
+}
+
+impl Default for IdleConfig {
+    fn default() -> Self {
+        Self {
+            dim_after: 270,
+            lock_after: 300,
+            screen_off_after: 330,
+            suspend_after: 0,
+            suspend_on_battery_after: 900,
+            locked_screen_off_after: 30,
+            dim_to: 0.3,
+        }
+    }
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -564,6 +598,7 @@ impl Default for SpatilConfig {
             autostart: Autostart::default(),
             session: Session::default(),
             night_light: NightLightConfig::default(),
+            idle: IdleConfig::default(),
             debug: DebugOptions::default(),
             keybindings: default_keybindings(),
         }

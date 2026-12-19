@@ -550,6 +550,28 @@ fn level(state: &mut SpatilState, event_loop: &mut EventLoop<'static, SpatilStat
     show(state, event_loop, "level-7", "volume", &[0.62], Crop { reference: "Level", ours: [48.0, 740.0, 380.0, 68.0], at: [48.0, 1382.0] });
 }
 
+/// Idle: kept awake, then dimmed with the countdown to the lock, then to sleep. Frame 3's upper
+/// strip (screen off next) is drawn in the strip's own place and compared where the design has it.
+fn idle(state: &mut SpatilState, event_loop: &mut EventLoop<'static, SpatilState>, shot: &Shot<'_>) {
+    use spatil_familiar::idle::IdleNext;
+    // Each frame's orb is 24px from its bottom-right corner, as ours is from the screen's.
+    let frame = |top: f32, height: f32| Crop { reference: "Idle", ours: [0.0, 820.0 - height, 440.0, height], at: [0.0, top] };
+    let dimmed = |state: &mut SpatilState, event_loop: &mut EventLoop<'static, SpatilState>, next: IdleNext, left_s: f64| {
+        state.fixture_idle(Some((next, left_s)));
+        settle(state, event_loop, 1500.0);
+        // Again, so the countdown reads exactly this on the shot's frame.
+        state.fixture_idle(Some((next, left_s)));
+    };
+    settle(state, event_loop, 900.0);
+    shot(state, "idle-1", Some(frame(0.0, 196.0)));
+    dimmed(state, event_loop, IdleNext::Lock, 28.0);
+    shot(state, "idle-2", Some(frame(198.0, 296.0)));
+    dimmed(state, event_loop, IdleNext::Sleep, 12.0);
+    shot(state, "idle-3", Some(frame(496.0, 314.0)));
+    dimmed(state, event_loop, IdleNext::ScreenOff, 12.0);
+    shot(state, "idle-3-screen-off", Some(Crop { reference: "Idle", ours: [152.0, 738.0, 204.0, 58.0], at: [152.0, 662.0] }));
+}
+
 fn alerts(state: &mut SpatilState, event_loop: &mut EventLoop<'static, SpatilState>, shot: &Shot<'_>) {
     open_panel(state, event_loop, crate::familiar::card::Panel::Alerts);
     shot(state, "alerts", None);
@@ -641,6 +663,7 @@ pub const DESIGN_SCREENS: &[DesignScreen] = &[
     DesignScreen { name: "Privacy", run: privacy },
     DesignScreen { name: "Arrival", run: arrival },
     DesignScreen { name: "Level", run: level },
+    DesignScreen { name: "Idle", run: idle },
     DesignScreen { name: "Alerts", run: alerts },
     DesignScreen { name: "Calendar", run: calendar },
     DesignScreen { name: "Windows", run: windows },
@@ -797,6 +820,7 @@ impl SpatilState {
         self.familiar.banner.arrival = None;
         self.familiar.hold_banner_back(false);
         self.familiar.level = Default::default();
+        self.fixture_idle(None);
         self.dispatch_pointer_motion_absolute(20.0, 20.0);
     }
 

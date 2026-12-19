@@ -11,6 +11,8 @@ const LINE_HEIGHT: f32 = 1.25;
 pub const REGULAR: u16 = 400;
 /// OR-ed into a weight to shape italic; CSS weights are multiples of 100, so the low bit is free.
 pub const ITALIC: u16 = 1;
+/// Ored into a weight: tabular figures (`font-variant-numeric: tabular-nums`).
+pub const TABULAR: u16 = 2;
 
 static FONT_SYSTEM: OnceLock<Mutex<FontSystem>> = OnceLock::new();
 
@@ -445,7 +447,8 @@ fn shape_line(fs: &mut FontSystem, text: &str, font: &str, size: f32, weight: u1
 fn shape_line_tracked(fs: &mut FontSystem, text: &str, font: &str, size: f32, weight: u16, tracking: f32) -> Buffer {
     let size = size.max(1.0);
     let italic = weight & ITALIC != 0;
-    let weight = resolve_weight(fs, font, weight & !ITALIC);
+    let tabular = weight & TABULAR != 0;
+    let weight = resolve_weight(fs, font, weight & !(ITALIC | TABULAR));
     let mut buffer = Buffer::new(fs, Metrics::new(size, line_height(size)));
     buffer.set_wrap(fs, Wrap::None);
     buffer.set_size(fs, None, Some(size * 4.0));
@@ -455,6 +458,11 @@ fn shape_line_tracked(fs: &mut FontSystem, text: &str, font: &str, size: f32, we
     }
     if tracking != 0.0 {
         attrs = attrs.letter_spacing(tracking / size);
+    }
+    if tabular {
+        let mut features = cosmic_text::FontFeatures::new();
+        features.enable(cosmic_text::FeatureTag::new(b"tnum"));
+        attrs = attrs.font_features(features);
     }
     buffer.set_text(fs, text, &attrs, Shaping::Advanced, None);
     buffer.shape_until_scroll(fs, false);

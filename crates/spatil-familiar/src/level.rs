@@ -27,6 +27,8 @@ pub enum LevelKind {
     Brightness,
     Mic,
     Layout,
+    /// The idle dim's countdown.
+    Idle,
 }
 
 impl LevelKind {
@@ -46,6 +48,7 @@ impl LevelKind {
             Self::Brightness => "brightness",
             Self::Mic => "mic",
             Self::Layout => "layout",
+            Self::Idle => "idle",
         }
     }
 }
@@ -55,6 +58,8 @@ pub enum LevelValue {
     Percent(u32),
     Muted,
     Code(String),
+    /// m:ss, in tabular figures.
+    Countdown(String),
     None,
 }
 
@@ -63,7 +68,7 @@ impl LevelValue {
         match self {
             Self::Percent(p) => format!("{p}%"),
             Self::Muted => "Muted".to_string(),
-            Self::Code(code) => code.clone(),
+            Self::Code(code) | Self::Countdown(code) => code.clone(),
             Self::None => String::new(),
         }
     }
@@ -262,6 +267,8 @@ pub struct LevelRuntime {
     last: Option<LevelKind>,
     /// The debug command's values, in place of the live ones.
     pinned: Option<(f32, bool)>,
+    /// The last idle countdown, kept while the strip slides back.
+    idle_shown: Option<crate::idle::IdleCountdown>,
     strip: Tween,
     strip_alpha: Tween,
     dial: Eased,
@@ -276,6 +283,7 @@ impl Default for LevelRuntime {
             timer: LevelTimer::default(),
             last: None,
             pinned: None,
+            idle_shown: None,
             strip: Tween::new(0.0, STRIP_MS, STRIP_CURVE),
             strip_alpha: Tween::new(0.0, STRIP_FADE_MS, EASE),
             dial: Eased::default(),
@@ -356,10 +364,35 @@ impl Familiar {
             LevelKind::Layout => {
                 layout_content(&pick(&demo.layout_name, &levels.layout.0), &pick(&demo.layout_code, &levels.layout.1))
             }
+            LevelKind::Idle => {
+                let shown = self.level.idle_shown.unwrap_or(crate::idle::IdleCountdown {
+                    next: crate::idle::IdleNext::Lock,
+                    ends_ms: self.now_ms,
+                    length_ms: 1.0,
+                });
+                crate::idle::countdown_content(&shown, self.now_ms)
+            }
+        }
+    }
+
+    /// The dim's countdown holds the strip out for as long as it runs.
+    fn tick_idle_countdown(&mut self) {
+        match self.idle_countdown {
+            Some(countdown) => {
+                self.level.idle_shown = Some(countdown);
+                if self.level.timer.kind() == Some(LevelKind::Idle) {
+                    self.level.timer.show(LevelKind::Idle);
+                } else {
+                    self.show_level(LevelKind::Idle, None);
+                }
+            }
+            None if self.level.timer.kind() == Some(LevelKind::Idle) => self.level.timer.hide(),
+            None => {}
         }
     }
 
     pub fn tick_level(&mut self, dt_ms: f32) {
+        self.tick_idle_countdown();
         if self.locked {
             self.level.timer.hide();
             self.level.strip = Tween::new(0.0, STRIP_MS, STRIP_CURVE);
@@ -448,11 +481,15 @@ impl Familiar {
 
         let value = content.value.text();
         let text_right = match &content.value {
-            LevelValue::Percent(_) | LevelValue::Code(_) => {
+            LevelValue::Percent(_) | LevelValue::Code(_) | LevelValue::Countdown(_) => {
+                let weight = match content.value {
+                    LevelValue::Countdown(_) => 500 | spatil_hud::text::TABULAR,
+                    _ => 500,
+                };
                 let (h, _) = spatil_hud::text::css_box(&c.font, 13.0, 500);
-                let w = c.measure(&value, 13.0, 500, 0.0);
+                let w = c.measure(&value, 13.0, weight, 0.0);
                 c.alpha = shown(right - VALUE_BOX, right);
-                c.text("level.value", &value, right - w, cy - h * 0.5, 13.0, 500, 0.0, hex("#F2F4F8"));
+                c.text("level.value", &value, right - w, cy - h * 0.5, 13.0, weight, 0.0, hex("#F2F4F8"));
                 right - VALUE_BOX - GAP
             }
             LevelValue::Muted => {

@@ -1,6 +1,6 @@
 pub mod backdrop;
 pub use spatil_hud::world::{grid, pipeline, shadow};
-mod camera;
+pub mod camera;
 pub mod cursor;
 pub mod dmabuf;
 mod frame;

@@ -103,7 +103,7 @@ mod record {
                 radius: None,
                 text: Some(text.to_string()),
                 font_size: Some(size),
-                font_weight: Some(weight),
+                font_weight: Some(weight & !(crate::text::ITALIC | crate::text::TABULAR)),
                 tracking: Some(tracking),
             });
         }

@@ -113,3 +113,29 @@ fn connector_directories_parse() {
     assert_eq!(connector_kind("backlight"), None);
     assert_eq!(connector_kind("card1"), None);
 }
+
+#[test]
+fn an_ease_is_one_job_and_ends_where_it_was_asked() {
+    let mut pending = Pending::default();
+    pending.ease(40, 250, 3);
+    assert!(pending.waiting());
+    assert_eq!(pending.take(), Some(Job::Ease(40, 250, 3)));
+    assert!(!pending.waiting());
+    assert_eq!(ease_at(100, 40, 0.0), 100);
+    assert_eq!(ease_at(100, 40, 1.0), 40);
+    assert!(ease_at(100, 40, 0.5) < 70, "eased out: most of the way by half time");
+}
+
+#[test]
+fn a_drag_or_key_overrides_a_queued_ease() {
+    let mut pending = Pending::default();
+    pending.ease(40, 250, 1);
+    pending.set(80, 2);
+    assert_eq!(pending.take(), Some(Job::Write(80)));
+    assert_eq!(pending.take(), None);
+
+    let mut pending = Pending::default();
+    pending.ease(40, 250, 1);
+    pending.step(true, 100, 2);
+    assert_eq!(pending.take(), Some(Job::Write(45)), "the key steps from where the ease was going");
+}

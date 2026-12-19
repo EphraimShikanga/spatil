@@ -155,6 +155,7 @@ pub struct SpatilState {
     pub idle_notifier_state: smithay::wayland::idle_notify::IdleNotifierState<SpatilState>,
     pub idle_inhibit_manager_state: smithay::wayland::idle_inhibit::IdleInhibitManagerState,
     pub idle_holds: crate::familiar::idle::IdleHolds,
+    pub idle_policy: crate::familiar::idle::IdlePolicy,
     pub session_lock: lock::SessionLock,
     pub night_light: crate::familiar::night_light::NightLight,
     pub output_manager_state: OutputManagerState,
@@ -409,6 +410,7 @@ impl SpatilState {
             idle_notifier_state,
             idle_inhibit_manager_state,
             idle_holds: Default::default(),
+            idle_policy: Default::default(),
             session_lock: Default::default(),
             night_light: crate::familiar::night_light::NightLight::new(
                 crate::familiar::services::live_services() && config.night_light.enabled,
@@ -500,6 +502,7 @@ impl SpatilState {
             state.power_requests = init_power(&state.loop_handle);
             state.calendar = crate::familiar::calendar::init_calendar(&state.loop_handle);
             crate::familiar::session::init_logind(&mut state);
+            crate::familiar::idle::init_idle_policy(&mut state);
             state.bt_requests = init_bluetooth(&state.loop_handle);
             state.sound_requests = crate::familiar::audio::init_sound(&state.loop_handle);
             state.net_requests = crate::familiar::nm::init_nm(&state.loop_handle);
@@ -640,6 +643,7 @@ impl SpatilState {
         self.tick_session_lock();
         self.tick_night_light(dt_ms);
         self.tick_idle_holds();
+        self.tick_idle_dim(dt_ms);
         self.tick_familiar(dt_ms);
         self.flush_resize();
         // Focus changes and moving windows both start or end constraints; never from inside

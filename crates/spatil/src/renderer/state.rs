@@ -64,6 +64,8 @@ pub struct WgpuState {
     pub shadow_pipeline: ShadowPipeline,
     pub shadow_map: ShadowMap,
     pub backdrop_pipeline: BackdropPipeline,
+    /// The idle dim's own copy, so it can draw in the same pass as a modal's dim.
+    pub idle_backdrop: BackdropPipeline,
     /// Layer-shell surfaces in screen pixels, back-to-front.
     pub hud_layout: Vec<HudQuad>,
     pub orb_pipeline: OrbPipeline,
@@ -87,6 +89,10 @@ pub struct WgpuState {
     pub pointer_ndc: [f32; 2],
     pub parallax_frozen: bool,
     pub backdrop_dim: f32,
+    /// The idle dim's weight, 0..1: the overlay and the camera's step back.
+    pub idle_dim: f32,
+    /// Every output is off: frames are black, with no cursor.
+    pub output_off: bool,
     pub focused_surface: Option<ObjectId>,
     pub strata: StrataParams,
     pub aether: AetherParams,
@@ -150,6 +156,7 @@ impl WgpuState {
         let grid_pipeline = GridPipeline::new(&device, format, &shadow_map);
         let particle_pipeline = ParticlePipeline::new(&device, format);
         let backdrop_pipeline = BackdropPipeline::new(&device, format);
+        let idle_backdrop = BackdropPipeline::new(&device, format);
         let orb_pipeline = OrbPipeline::new(&device, &queue, format);
         let night_light_pipeline = NightLightPipeline::new(&device, format);
         let particle_positions = particles::generate_particles(
@@ -189,6 +196,7 @@ impl WgpuState {
             shadow_pipeline,
             shadow_map,
             backdrop_pipeline,
+            idle_backdrop,
             hud_layout: Vec::new(),
             orb_pipeline,
             orb: OrbParams::from_config(&config.shell),
@@ -207,6 +215,8 @@ impl WgpuState {
             pointer_ndc: [0.0, 0.0],
             parallax_frozen: false,
             backdrop_dim: 0.0,
+            idle_dim: 0.0,
+            output_off: false,
             focused_surface: None,
             strata,
             aether,

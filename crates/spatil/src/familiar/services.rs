@@ -122,6 +122,7 @@ impl SpatilState {
                 if let Some(backlight) = self.backlight.as_mut() {
                     backlight.set(value);
                 }
+                self.idle_brightness_changed();
             }
             Slider::App(i) => {
                 let Some(app) = self.sound.as_mut().and_then(|s| s.apps.get_mut(i)) else {
@@ -159,6 +160,7 @@ impl SpatilState {
         if let Some(backlight) = self.backlight.as_mut() {
             backlight.step(up);
         }
+        self.idle_brightness_changed();
     }
 
     /// The volume keys: 5% on the default sink, capped at 100%.

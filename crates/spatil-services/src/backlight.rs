@@ -15,6 +15,8 @@ pub struct Pending {
     write: Option<u32>,
     /// Key presses not yet applied: net steps up (negative is down), taken from a fresh read.
     steps: i32,
+    /// An eased move to this level over this many ms (the idle dim).
+    ease: Option<(u32, u32)>,
     read: bool,
     generation: u64,
 }
@@ -24,6 +26,8 @@ pub enum Job {
     Write(u32),
     /// Read the level, move it by these key steps, write it back, report it at this generation.
     Step(i32, u64),
+    /// From the hardware's level to this one over this many ms, given up for any newer job.
+    Ease(u32, u32, u64),
     /// Every write up to this generation has been sent.
     Read(u64),
 }
@@ -32,11 +36,27 @@ impl Pending {
     pub fn set(&mut self, raw: u32, generation: u64) {
         self.write = Some(raw);
         self.steps = 0;
+        self.ease = None;
         self.generation = generation;
+    }
+
+    pub fn ease(&mut self, raw: u32, ms: u32, generation: u64) {
+        self.write = None;
+        self.steps = 0;
+        self.ease = Some((raw, ms));
+        self.generation = generation;
+    }
+
+    /// Something newer than a running ease is waiting.
+    pub fn waiting(&self) -> bool {
+        self.write.is_some() || self.steps != 0 || self.ease.is_some()
     }
 
     /// A key press; onto a queued drag value when there is one, else from the hardware's level.
     pub fn step(&mut self, up: bool, max: u32, generation: u64) {
+        if let Some((raw, _)) = self.ease.take() {
+            self.write = Some(raw);
+        }
         match self.write.as_mut() {
             Some(raw) => *raw = step(*raw, max, up),
             None => self.steps += if up { 1 } else { -1 },
@@ -52,6 +72,10 @@ impl Pending {
     pub fn take(&mut self) -> Option<Job> {
         if let Some(raw) = self.write.take() {
             return Some(Job::Write(raw));
+        }
+        if let Some((raw, ms)) = self.ease.take() {
+            self.read = false;
+            return Some(Job::Ease(raw, ms, self.generation));
         }
         let steps = std::mem::take(&mut self.steps);
         if steps != 0 {
@@ -206,6 +230,16 @@ impl Backlight {
         }
     }
 
+    /// Eases to `raw` over `ms`, shown at once like `set`.
+    pub fn ease_to_raw(&mut self, raw: u32, ms: u32) {
+        self.current = raw.min(self.max);
+        self.generation += 1;
+        if let Some(slot) = &self.worker {
+            slot.pending.lock().unwrap_or_else(|e| e.into_inner()).ease(self.current, ms, self.generation);
+            slot.wake.notify_one();
+        }
+    }
+
     pub fn request_read(&self) {
         if let Some(slot) = &self.worker {
             slot.pending.lock().unwrap_or_else(|e| e.into_inner()).request_read();
@@ -257,6 +291,18 @@ fn set_brightness(connection: &mut Option<zbus::Connection>, name: &str, raw: u3
     }
 }
 
+/// Writes per eased move; at about 60 Hz over the idle dim's quarter second.
+pub const EASE_STEPS: u32 = 15;
+/// The idle dim's ease.
+pub const EASE_MS: u32 = 250;
+
+/// The level `t` (0..1) of the way from `from` to `to`, eased out (cubic).
+pub fn ease_at(from: u32, to: u32, t: f32) -> u32 {
+    let t = t.clamp(0.0, 1.0);
+    let e = 1.0 - (1.0 - t).powi(3);
+    (from as f32 + (to as f32 - from as f32) * e).round() as u32
+}
+
 /// Applies `steps` key presses to `current`.
 pub fn steps_from(current: u32, max: u32, steps: i32) -> u32 {
     (0..steps.unsigned_abs()).fold(current.min(max), |raw, _| step(raw, max, steps > 0))
@@ -280,6 +326,22 @@ fn run(slot: &Slot, name: &str, path: &Path, max: u32, tx: &Sender<Level>) {
                 let Some(current) = read_u32(path) else { continue };
                 let raw = steps_from(current, max, steps);
                 set_brightness(&mut connection, name, raw);
+                if tx.send(Level { raw, generation }).is_err() {
+                    return;
+                }
+            }
+            Job::Ease(target, ms, generation) => {
+                let Some(from) = read_u32(path) else { continue };
+                let mut raw = from;
+                let steps = EASE_STEPS.max(1);
+                for i in 1..=steps {
+                    if slot.pending.lock().unwrap_or_else(|e| e.into_inner()).waiting() {
+                        break;
+                    }
+                    raw = ease_at(from, target, i as f32 / steps as f32);
+                    set_brightness(&mut connection, name, raw);
+                    std::thread::sleep(std::time::Duration::from_millis((ms / steps) as u64));
+                }
                 if tx.send(Level { raw, generation }).is_err() {
                     return;
                 }

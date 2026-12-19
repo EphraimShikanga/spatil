@@ -154,6 +154,10 @@ pub const COMMANDS: &[CommandDoc] = &[
         "Idle, lock and keep-awake, as the session sees them.",
     ),
     state(
+        "idle_status",
+        "How long you've been idle, the stage reached, what holds it off, and the next stage and when.",
+    ),
+    state(
         "child_env",
         "The environment every program Spatil starts gets: the variables it sets and the ones it removes.",
     ),
@@ -390,6 +394,11 @@ pub const EVENTS: &[EventDoc] = &[
         name: "lid",
         summary: "The lid has closed or opened.",
         carries: "closed",
+    },
+    EventDoc {
+        name: "idle",
+        summary: "Spatil's idle stage has changed: dimmed, locked, screen off, suspended, or back with you.",
+        carries: "stage, reached, next, countdown, inhibited, outputs",
     },
     EventDoc {
         name: "tablet_mode",

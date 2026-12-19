@@ -229,7 +229,7 @@ impl Familiar {
         let card_open = self.card_rect().is_some();
         if let Some((alert, ms)) = self.banner.arrival.as_mut() {
             *ms += dt_ms;
-            if *ms >= self.banner.arrival_hold_ms || card_open {
+            if *ms >= self.banner.arrival_hold_ms || card_open || self.dimmed {
                 // A live notification's dot follows the model (tick_notifications).
                 if alert.id == 0 {
                     self.agent.alerts += 1;

@@ -51,11 +51,32 @@ on_lid_close = "lock"
 
 Volume, mute, mic mute, brightness and the media keys work with no modifier. Each press shows on the orb. Volume and brightness move in steps of 5%. Brightness down stops at 1%, so the screen never goes black. Media keys control whatever player the orb's crown shows, and keep working while the screen is locked. All of these are ordinary [keybindings](/docs/configure/keybindings/), so you can move them.
 
+## When you leave it
+
+When you stop using it, Spatil goes through four stages, each a number of seconds after your last input:
+
+1. **Dim** after <Key k="idle.dim_after" value />. The world darkens and steps back a little, and the backlight eases down to <Key k="idle.dim_to" value /> of where it was. The orb counts down to the next stage on its dial, and the strip beside it says what is coming ("Locking soon", "Screen off soon" or "Sleeping soon") and how long is left.
+2. **Lock** after <Key k="idle.lock_after" value />, with your <Key k="session.lock_command" />.
+3. **Screen off** after <Key k="idle.screen_off_after" value />. For now the screen goes black with its backlight still on; turning the display itself off comes later.
+4. **Suspend** after <Key k="idle.suspend_on_battery_after" value /> on battery, and after <Key k="idle.suspend_after" value /> on mains power (0, so it doesn't suspend on mains).
+
+Set any of them to 0 to skip that stage. A stage set sooner than the one before it runs straight after it.
+
+Any input brings everything back: the dim lifts, the backlight returns to exactly the brightness you had, and the screen comes back on. Input during the dim reaches your app as usual, so the key you press to stay isn't lost. If you change the brightness while dimmed, your new brightness stays.
+
+Once the screen is locked, there's no dim, and the screen goes off after <Key k="idle.locked_screen_off_after" value /> without input, unless Keep awake is on.
+
+`spatil msg idle_status` shows how long you've been idle, the stage you're at, what's next and when, and anything holding it off. A script connected to Spatil's socket gets an `idle` event at every stage.
+
+### With swayidle or hypridle
+
+Prefer your own idle daemon? Set the four stages to 0 and let it do the work. Spatil speaks `ext-idle-notify-v1`, so swayidle and hypridle see your input, and it honours idle inhibitors for them as described below.
+
 ## Idle and Keep awake
 
-After <Key k="shell.idle_ms" value /> ms with no input, the orb goes ambient and your cursor becomes its second hand. The control centre's **Keep awake** toggle holds that off, and tells logind not to let the system idle or sleep while it's on.
+After <Key k="shell.idle_ms" value /> ms with no input, the orb goes ambient and your cursor becomes its second hand. The control centre's **Keep awake** toggle holds that off, holds off every stage above, and tells logind not to let the system idle or sleep while it's on.
 
-Apps can hold idle off too, as a video player or a browser playing a video does. Spatil honours that only while you can see the window:
+Apps can hold idle off too, as a video player or a browser playing a video does: no stage runs while one holds. When it stops, the stages count from that moment. Spatil honours an app's hold only while you can see the window:
 
 - it is mapped and not minimized
 - some of it is in the camera's view: turn away from a playing video and it stops holding; turn back and it holds again

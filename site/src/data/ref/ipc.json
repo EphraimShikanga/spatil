@@ -16,6 +16,11 @@
       "summary": "The lid has closed or opened."
     },
     {
+      "carries": "stage, reached, next, countdown, inhibited, outputs",
+      "name": "idle",
+      "summary": "Spatil's idle stage has changed: dimmed, locked, screen off, suspended, or back with you."
+    },
+    {
       "carries": "on",
       "name": "tablet_mode",
       "summary": "A convertible has folded into a tablet, or back."
@@ -317,6 +322,24 @@
           "name": "session_state",
           "reply": "session_state",
           "summary": "Idle, lock and keep-awake, as the session sees them.",
+          "text": null,
+          "window": null
+        },
+        {
+          "aliases": [],
+          "args": null,
+          "example": "spatil msg idle_status",
+          "json": {
+            "args": [],
+            "command": "idle_status",
+            "lines": [],
+            "text": null,
+            "window_id": null
+          },
+          "lines": null,
+          "name": "idle_status",
+          "reply": "idle_status",
+          "summary": "How long you've been idle, the stage reached, what holds it off, and the next stage and when.",
           "text": null,
           "window": null
         },

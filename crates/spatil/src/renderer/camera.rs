@@ -5,14 +5,19 @@ use super::WgpuState;
 use super::pipeline::Camera;
 use crate::scene::mode::{self, AetherView};
 
+pub const IDLE_STEP_BACK: f32 = 0.04;
+
 impl WgpuState {
     pub(super) fn frame_for(&self, camera: &mut Camera, mode: SceneMode) {
         let parallax = if self.parallax_frozen { 0.0 } else { self.aether.parallax() };
-        self.frame_with(camera, mode, parallax);
+        // Idle: the world steps back 4% along the view, then returns to the exact pose.
+        let step_back = 1.0 + IDLE_STEP_BACK * self.idle_dim.clamp(0.0, 1.0);
+        self.frame_with(camera, mode, parallax, step_back);
     }
 
-    fn frame_with(&self, camera: &mut Camera, mode: SceneMode, parallax: f32) {
+    fn frame_with(&self, camera: &mut Camera, mode: SceneMode, parallax: f32, step_back: f32) {
         let (yaw, pitch, pan, zoom) = self.camera_controller.smoothed();
+        let zoom = zoom * step_back;
         match mode {
             SceneMode::Strata => {
                 let mut framing = self.strata.camera_framing();
@@ -38,7 +43,7 @@ impl WgpuState {
 
     pub(crate) fn settled_camera(&self, mode: SceneMode) -> Camera {
         let mut camera = self.camera;
-        self.frame_with(&mut camera, mode, 0.0);
+        self.frame_with(&mut camera, mode, 0.0, 1.0);
         camera
     }
 

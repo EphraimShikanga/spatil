@@ -38,7 +38,12 @@ pub struct FrameDraw {
     pub orb: bool,
     pub cursor: bool,
     pub night_light: bool,
+    /// The screen is off: a black frame.
+    pub off: bool,
 }
+
+/// The idle dim's darkening at full weight: the design's rgba(0,0,0,0.55) over everything.
+pub const IDLE_DIM: f32 = 0.55;
 
 /// The glass tint, then the dim over it, as one tint (the shader mixes once).
 fn dim_tint(tint: [f32; 4], dim: [f32; 3], amount: f32) -> [f32; 4] {
@@ -85,6 +90,10 @@ impl WgpuState {
     /// Draws one frame into `view` (a winit swapchain image or a DRM scanout texture)
     /// and submits it. The backend owns acquire/present; this never touches a `Surface`.
     pub fn render(&mut self, world: &mut hecs::World, view: &wgpu::TextureView) {
+        if self.output_off {
+            self.render_off(view);
+            return;
+        }
         if let Some(lock) = self.lock_view.clone() {
             self.render_locked(&lock, view);
             return;
@@ -151,6 +160,14 @@ impl WgpuState {
         if draw_particles {
             self.prepare_particles(&matrices, field_alpha);
         }
+        let idle_dim = self.idle_dim.clamp(0.0, 1.0) * IDLE_DIM;
+        if idle_dim > 0.001 {
+            self.queue.write_buffer(
+                &self.idle_backdrop.uniform_buffer,
+                0,
+                bytemuck::cast_slice(&[BackdropUniform { color: [0.0, 0.0, 0.0, idle_dim] }]),
+            );
+        }
 
         {
             let mut pass = begin_pass(&mut encoder, "Render Pass", view, &self.depth_texture_view, clear);
@@ -169,6 +186,13 @@ impl WgpuState {
             }
             self.draw_raised(&mut pass, &windows.raised);
             self.draw_layers(&mut pass, &layers);
+            // Idle: every window and layer darkens, even fullscreen; the orb and its strip stay
+            // bright, and Familiar shows nothing else while dimmed.
+            if idle_dim > 0.001 {
+                pass.set_pipeline(&self.idle_backdrop.pipeline);
+                pass.set_bind_group(0, &self.idle_backdrop.uniform_bind_group, &[]);
+                pass.draw(0..3, 0..1);
+            }
             self.draw_orb(&mut pass);
             self.hud.draw(&mut pass);
             if cursor_drawn {
@@ -388,6 +412,16 @@ impl WgpuState {
                 _pad: [0.0; 2],
             }]),
         );
+    }
+
+    /// The screen is off. Black, so a lock asked for meanwhile is safe to confirm.
+    fn render_off(&mut self, view: &wgpu::TextureView) {
+        let mut encoder = self.device.create_command_encoder(&wgpu::CommandEncoderDescriptor { label: Some("Off Encoder") });
+        {
+            let _pass = begin_pass(&mut encoder, "Off Pass", view, &self.depth_texture_view, [0.0, 0.0, 0.0, 1.0]);
+        }
+        self.queue.submit(std::iter::once(encoder.finish()));
+        self.last_frame = FrameDraw { locked: self.lock_view.is_some(), solid: true, off: true, ..FrameDraw::default() };
     }
 
     fn prepare_backdrop(&self, dim: f32) {

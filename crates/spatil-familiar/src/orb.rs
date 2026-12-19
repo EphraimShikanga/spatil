@@ -169,7 +169,8 @@ impl Familiar {
         let busy = self.agent.phase() != crate::agent::AgentPhase::Idle;
         let ambient_target = (idle && !hovered && !expanded && !busy) as u8 as f32;
         self.orb.ambient.tick(ambient_target, stiffness, damping, dt);
-        self.orb.kept.tick(self.kept_awake() as u8 as f32, stiffness, damping, dt);
+        // The rim is the closed orb's; the card's Foot orb has none.
+        self.orb.kept.tick((self.kept_awake() && !expanded) as u8 as f32, stiffness, damping, dt);
         let mut look = self.agent.tick(dt_ms, stiffness, damping);
         self.tick_banner(dt_ms);
         let open = self.orb.open.value.clamp(0.0, 1.0);

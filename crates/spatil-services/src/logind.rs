@@ -112,7 +112,7 @@ impl DryRunLog {
     }
 }
 
-/// The session path to call `SetLockedHint` on; never under dry-run.
+/// The session path to call `SetLockedHint` and `SetIdleHint` on; never under dry-run.
 pub fn locked_hint_target(dry_run: bool, session: Option<&Session>) -> Option<&str> {
     session.filter(|_| !dry_run).map(|s| s.path.as_str())
 }
@@ -244,6 +244,8 @@ pub enum LogindRequest {
     Resumed,
     /// Session.SetLockedHint, on lock and unlock.
     LockedHint(bool),
+    /// Session.SetIdleHint: true at the first idle stage, false on input.
+    IdleHint(bool),
     /// Take or drop the power-key inhibitor.
     PowerKey(bool),
     /// The real power button is borrowed by nested Spatil: the power-key inhibitor is taken for
@@ -505,6 +507,7 @@ impl Rpc {
                 }
             }
             LogindRequest::LockedHint(locked) => self.locked_hint(locked).await,
+            LogindRequest::IdleHint(idle) => self.idle_hint(idle).await,
             LogindRequest::SleepLocked => self.inhibit(Inhibitor::SleepDelay, false).await,
             LogindRequest::Resumed if self.config.lock_before_sleep => self.inhibit(Inhibitor::SleepDelay, true).await,
             LogindRequest::Resumed => {}
@@ -581,6 +584,17 @@ impl Rpc {
                     Err(err) => tracing::warn!("logind: {} failed: {err}", kind.label()),
                 }
             }
+        }
+    }
+
+    async fn idle_hint(&self, idle: bool) {
+        let Some(path) = locked_hint_target(self.config.dry_run, self.session.as_ref()) else {
+            tracing::debug!("logind: SetIdleHint({idle}) skipped");
+            return;
+        };
+        let Some(connection) = &self.connection else { return };
+        if let Err(err) = connection.call_method(Some(SERVICE), path, Some(SESSION), "SetIdleHint", &(idle,)).await {
+            tracing::warn!("logind: SetIdleHint({idle}) failed: {err}");
         }
     }
 

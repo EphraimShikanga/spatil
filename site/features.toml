@@ -219,7 +219,7 @@ line = "spatil msg sends any command to Spatil and prints its answer."
 [[step]]
 until = 2026-12-19
 title = "A session of its own"
-line = "Pick Spatil at the login screen: systemd, the environment apps expect, and nothing left behind on exit."
+line = "Pick Spatil at the login screen: systemd, the environment apps expect, and nothing left behind on exit. Left alone, it dims, locks and sleeps, unless a video you can see is playing."
 
 
 # ── 1 Space ─────────────────────────────────────────────────────────────────────────
@@ -1001,26 +1001,28 @@ config = ["session.child_env"]
 slug = "idle"
 name = "Idle"
 chapter = "laptop"
-status = "planned"
+status = "works"
+shipped = 2026-12-19
 phase = "C2"
 source = "C2"
-summary = "Dim, then lock, then the screen off, then suspend, shorter on battery. A video you can see keeps it awake."
+summary = "Dim, then lock, then a black screen, then suspend, sooner on battery, with a countdown on the orb. A video you can see keeps it awake."
 demo = "preview"
 touch = "This page dims itself after a minute without input."
-needs = "Spatil's own stages (C2.3); ext_idle_notify and idle inhibit are in."
+docs = "configure/session"
+config = ["idle.dim_after", "idle.lock_after", "idle.screen_off_after", "idle.suspend_after", "idle.suspend_on_battery_after", "idle.locked_screen_off_after", "idle.dim_to"]
 
 [[feature]]
 slug = "kept-awake"
 name = "Kept awake"
 chapter = "laptop"
-status = "designed"
+status = "works"
+shipped = 2026-12-19
 phase = "C2"
 source = "C2"
 summary = "A video you can see keeps the screen on, and the orb's rim turns blue. Hover it to see who."
 demo = "preview"
 touch = "Play the video pane and the orb's rim lights."
 docs = "configure/session"
-needs = "The rest of C2 (C2.3, the idle stages it holds off). The rim, the tooltip and the visibility rule are built."
 
 [[feature]]
 slug = "screen-off"

@@ -330,6 +330,26 @@ on_lid_open = ""            #   "lock", "exec <cmd>", "hook <script>". Empty doe
 # QT_QPA_PLATFORM = "wayland;xcb"
 # EDITOR = "hx"
 
+# Spatil's own idle stages, each in seconds since your last input (0 skips the stage):
+# the screen dims and the world steps back, with a countdown on the orb, then it locks
+# (with `lock_command`), the screen goes off, and the system suspends. Any input brings
+# everything back; input while dimmed reaches the window as usual. A video you can see
+# (an app's idle inhibitor) or Keep awake in the control centre holds every stage off.
+# Once locked, the screen goes off `locked_screen_off_after` seconds after the later of
+# your last input and the lock. Battery or AC comes from UPower. `spatil msg idle_status`
+# shows where you are, and the IPC socket emits an "idle" event at every stage.
+#
+# Using swayidle or hypridle instead? Set every stage here to 0 and let them do it:
+# Spatil speaks ext-idle-notify-v1 and honours idle inhibitors for them too.
+[idle]
+dim_after = 270                 # the screen dims to `dim_to` of its brightness
+lock_after = 300
+screen_off_after = 330
+suspend_after = 0               # on AC power
+suspend_on_battery_after = 900  # on battery
+locked_screen_off_after = 30
+dim_to = 0.3                    # a fraction of the brightness you had
+
 # Night light warms every output: windows, HUD, cursor and the lock screen. The
 # colour is a blackbody at `temperature` Kelvin (6500 = neutral, 4000 = warm, 2700 =
 # candle-like), applied in linear light. The control centre's quick toggle turns it
@@ -351,8 +371,14 @@ temperature = 4000
 # logind still suspends on the lid. With "power_button" and power_key = "menu", Spatil
 # holds logind's power-key inhibitor while it runs. SPATIL_NESTED_DEVICES=touchpad,switches
 # overrides this for one run.
+#
+# nested_idle: run the [idle] stages nested too. The dim is the overlay only (the
+# backlight is left alone), the screen off is a black frame, the lock runs
+# `lock_command` in the window, and suspend is logged, not done. Off, `idle_status`
+# says the policy is "off (nested)"; ext-idle-notify and idle inhibitors still work.
 # [debug]
 # nested_devices = []
+# nested_idle = false
 
 # Keybindings: "Combo" = "action".
 #

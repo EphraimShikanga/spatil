@@ -98,6 +98,9 @@ const ICONS: &[(&str, &str)] = &[
     ("level-muted", svg!("level-muted.svg")),
     ("level-mic-off", svg!("level-mic-off.svg")),
     ("level-keyboard", svg!("level-keyboard.svg")),
+    ("idle-lock", svg!("idle-lock.svg")),
+    ("idle-screen-off", svg!("idle-screen-off.svg")),
+    ("idle-sleep", svg!("idle-sleep.svg")),
 ];
 
 /// The World toggle's glyph, the design's CSS 3D plane projected (`tests/familiar_world_grid_svg.py`).

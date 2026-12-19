@@ -131,6 +131,7 @@ impl SpatilState {
         // A fullscreen window has the whole screen: the orb and all of Familiar's HUD stand aside.
         let stands_aside = matches!(self.modal_window(), Some((_, crate::scene::components::WindowState::Fullscreen)));
         let locked = self.session_locked();
+        let dimmed = self.idle_dimmed();
         let familiar = &mut self.familiar;
         familiar.now_ms = self.start_time.elapsed().as_secs_f64() * 1000.0;
         familiar.seconds_of_day = seconds_of_day();
@@ -139,6 +140,7 @@ impl SpatilState {
         familiar.pointer = at(self.pointer_location);
         familiar.locked = locked;
         familiar.stands_aside = stands_aside;
+        familiar.dimmed = dimmed;
     }
 
     fn run_familiar_requests(&mut self) {

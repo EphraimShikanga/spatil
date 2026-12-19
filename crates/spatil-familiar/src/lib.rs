@@ -75,6 +75,10 @@ pub struct Familiar {
     pub stands_aside: bool,
     /// The apps whose idle inhibitors count now, by name.
     pub kept_by: Vec<String>,
+    /// The world is dimmed for idle: arrivals fold straight into the rim dot.
+    pub dimmed: bool,
+    /// The dim's countdown, while one runs.
+    pub idle_countdown: Option<idle::IdleCountdown>,
     /// The scene's name on the World toggle and the Map.
     pub world: &'static str,
 
@@ -122,6 +126,8 @@ impl Familiar {
             locked: false,
             stands_aside: false,
             kept_by: Vec::new(),
+            dimmed: false,
+            idle_countdown: None,
             world: "Strata",
             control: ControlData::default(),
             system: System::default(),

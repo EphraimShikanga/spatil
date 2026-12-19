@@ -3,6 +3,7 @@
 pub mod backlight;
 pub mod bluez;
 pub mod calendar_model;
+pub mod idle;
 pub mod logind;
 pub mod mpris;
 pub mod network;
