@@ -58,9 +58,9 @@ impl ApplicationHandler for SpatilApp {
                 output_info,
             );
 
-            state.run_autostart();
             self.state = Some(state);
             if let Some(state) = self.state.as_mut() {
+                state.begin_session();
                 state.start_borrowing();
             }
         }
@@ -188,6 +188,10 @@ impl ApplicationHandler for SpatilApp {
                     .dispatch(Some(std::time::Duration::from_millis(1)), state)
                     .unwrap();
                 state.display_handle.flush_clients().unwrap();
+                if state.should_quit {
+                    event_loop.exit();
+                    return;
+                }
 
                 if let Some(window) = &self.window {
                     window.request_redraw();
@@ -230,4 +234,7 @@ pub fn run(config: SpatilConfig) {
     };
 
     event_loop.run_app(&mut app).unwrap();
+    if let Some(state) = app.state.as_mut() {
+        state.shutdown();
+    }
 }

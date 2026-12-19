@@ -1,0 +1,15 @@
+[Unit]
+Description=Spatil, a 3D spatial Wayland compositor
+BindsTo=graphical-session.target
+Before=graphical-session.target
+Wants=graphical-session-pre.target
+After=graphical-session-pre.target
+
+[Service]
+Slice=session.slice
+Type=notify
+# The user manager can still hold another session's WAYLAND_DISPLAY; with it set, Spatil
+# would start nested inside that session instead of on the screen.
+UnsetEnvironment=WAYLAND_DISPLAY DISPLAY
+Environment=SPATIL_BACKEND=drm RUST_LOG=info
+ExecStart=spatil

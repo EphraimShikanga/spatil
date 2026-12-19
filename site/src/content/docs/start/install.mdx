@@ -72,3 +72,21 @@ With no graphical session around it, Spatil takes the screen through DRM/KMS and
 From a clone of the repository, `scripts/run-tty.sh` builds Spatil, starts it and keeps a log in `~/.local/state/spatil/logs/`.
 
 To choose the display, or a mode other than the panel's preferred one, see [Outputs](/docs/configure/outputs/).
+
+## As a login session
+
+To pick Spatil from a display manager (tuigreet, greetd, SDDM, GDM), or start it from a console as a proper systemd session, install the session files. `scripts/install-session.sh` prints the commands, which need root, so it doesn't run them:
+
+```sh
+cargo build --release -p spatil -p spatil-settings
+scripts/install-session.sh               # prints the sudo commands
+scripts/install-session.sh --user-units  # also installs the two user units, no root needed
+```
+
+That puts `spatil`, `spatil-settings` and `spatil-session` in `/usr/local/bin`, `spatil.desktop` in `/usr/share/wayland-sessions`, and `spatil.service` with `spatil-shutdown.target` in `~/.config/systemd/user`. Then choose **Spatil** at the login screen, or run `spatil-session` from a console.
+
+`spatil-session` imports your login environment and runs `spatil.service` until Spatil exits. While it runs, `graphical-session.target` is up, so user services that wait for a graphical session start with it. Running it a second time while a Spatil session is up refuses with a message.
+
+On the real screen, however it is started, Spatil exports `WAYLAND_DISPLAY`, `XDG_CURRENT_DESKTOP=spatil`, `XDG_SESSION_TYPE=wayland` and your cursor theme to systemd and to D-Bus activation, and removes `DISPLAY` there. Apps that D-Bus starts on demand (a file manager answering "show this folder", a portal) then open on Spatil. When Spatil quits, each variable goes back to what it was before. If another session of yours is still running (say on another console), its values come back. A nested Spatil never changes any of this.
+
+The session's log is in the journal: `journalctl --user -u spatil`.

@@ -16,3 +16,4 @@ pub mod output;
 pub mod renderer;
 pub mod scene;
 pub mod state;
+pub mod systemd;

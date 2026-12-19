@@ -170,6 +170,8 @@ pub struct SpatilState {
     pub keybindings: HashMap<KeyCombo, Action>,
     pub ipc_clients: Vec<UnixStream>,
     pub should_quit: bool,
+    /// DRM: the systemd/D-Bus activation environment as found, put back on exit.
+    pub activation_env: Option<crate::systemd::ActivationEnv>,
     pub last_frame: std::time::Instant,
     pub drm: Option<crate::backend::drm::DrmOutput>,
     pub drag: Option<Drag>,
@@ -416,6 +418,7 @@ impl SpatilState {
             keybindings,
             ipc_clients: Vec::new(),
             should_quit: false,
+            activation_env: None,
             last_frame: std::time::Instant::now(),
             drm: None,
             drag: None,
@@ -671,6 +674,25 @@ impl SpatilState {
         let id = self.window_id_counter;
         self.window_id_counter = self.window_id_counter.wrapping_add(1);
         id
+    }
+
+    /// Once the socket listens and the renderer exists: on DRM, export the session to systemd
+    /// and D-Bus and tell systemd it is ready; then autostart. Nested touches neither manager.
+    pub fn begin_session(&mut self) {
+        if self.drm.is_some() {
+            self.activation_env = Some(crate::systemd::ActivationEnv::import());
+            crate::systemd::notify_ready();
+        } else {
+            tracing::info!("nested: not touching the systemd/D-Bus activation environment");
+        }
+        self.run_autostart();
+    }
+
+    /// The clean exit, from `quit`, logout, SIGTERM or SIGINT.
+    pub fn shutdown(&mut self) {
+        if let Some(env) = self.activation_env.take() {
+            env.restore();
+        }
     }
 
     pub fn run_autostart(&self) {

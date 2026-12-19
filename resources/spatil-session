@@ -1,0 +1,59 @@
+#!/bin/sh
+# Starts Spatil as a systemd user service, from a display manager or a text console.
+#
+# Imports the login environment, runs spatil.service until it exits, then stops
+# graphical-session.target and puts back the session variables Spatil exports, as they were
+# before (another session of yours may still be using them).
+
+# Run by systemd as the service itself: there is nothing to manage, start the compositor.
+if [ -n "${MANAGERPID:-}" ] && [ "${SYSTEMD_EXEC_PID:-}" = "$$" ]; then
+    exec spatil
+fi
+
+# Once through the user's login shell, so its profile (PATH, XDG_*, …) applies.
+if [ "${1:-}" != "--login" ] && [ -n "${SHELL:-}" ] && grep -qx "$SHELL" /etc/shells 2>/dev/null; then
+    case $SHELL in
+        *nologin | *false) ;;
+        *) exec "$SHELL" -l -c "exec '$0' --login" ;;
+    esac
+fi
+
+if ! command -v systemctl >/dev/null 2>&1; then
+    echo "spatil-session needs systemd; without it, run spatil directly from a text console." >&2
+    exit 1
+fi
+
+if systemctl --user -q is-active spatil.service; then
+    echo "A Spatil session is already running (spatil.service is active); not starting another." >&2
+    exit 1
+fi
+
+vars="WAYLAND_DISPLAY DISPLAY XDG_CURRENT_DESKTOP XDG_SESSION_TYPE XCURSOR_THEME XCURSOR_SIZE"
+before=$(systemctl --user show-environment 2>/dev/null)
+
+systemctl --user reset-failed
+
+# The login environment, for the service and for everything systemd and D-Bus start.
+systemctl --user import-environment
+if command -v dbus-update-activation-environment >/dev/null 2>&1; then
+    dbus-update-activation-environment --all
+fi
+
+systemctl --user --wait start spatil.service
+
+# graphical-session.target is bound to the service, but force it down in case it lingers.
+systemctl --user start --job-mode=replace-irreversibly spatil-shutdown.target
+
+# Spatil restores these itself on a clean exit; this covers a crash.
+for var in $vars; do
+    value=$(printf '%s\n' "$before" | sed -n "s/^$var=//p")
+    if [ -n "$value" ]; then
+        if command -v dbus-update-activation-environment >/dev/null 2>&1; then
+            dbus-update-activation-environment --systemd "$var=$value"
+        else
+            systemctl --user set-environment "$var=$value"
+        fi
+    else
+        systemctl --user unset-environment "$var"
+    fi
+done

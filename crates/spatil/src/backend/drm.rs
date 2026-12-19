@@ -208,7 +208,6 @@ fn try_run(config: SpatilConfig) -> Result<(), String> {
         config,
         picked.info.clone(),
     );
-    state.run_autostart();
     state.note_borrowing_ignored();
     state.frame_stats.set_refresh_hz(refresh_hz);
     state.drm = Some(DrmOutput {
@@ -312,6 +311,8 @@ fn try_run(config: SpatilConfig) -> Result<(), String> {
         })
         .map_err(|e| format!("insert udev source: {e}"))?;
 
+    state.begin_session();
+
     // First frame does the modeset via commit(); vblanks drive the rest.
     state.render_drm_frame(0.0, true);
 
@@ -323,6 +324,7 @@ fn try_run(config: SpatilConfig) -> Result<(), String> {
             }
         })
         .map_err(|e| format!("event loop: {e}"))?;
+    state.shutdown();
     Ok(())
 }
 

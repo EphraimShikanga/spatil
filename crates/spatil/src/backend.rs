@@ -3,6 +3,7 @@ pub mod winit;
 
 use std::sync::Arc;
 
+use calloop::signals::{Signal, Signals};
 use smithay::reexports::calloop::EventLoop as CalloopEventLoop;
 use smithay::reexports::calloop::generic::Generic;
 use smithay::reexports::calloop::{Interest, Mode, PostAction};
@@ -91,6 +92,19 @@ pub fn harness(config: &SpatilConfig) -> Harness {
         })
         .expect("failed to insert the config-reload event source");
     let config_watcher = spawn_config_watcher(config_tx);
+
+    match Signals::new(&[Signal::SIGTERM, Signal::SIGINT]) {
+        Ok(signals) => {
+            let inserted = calloop.handle().insert_source(signals, |event, _, state: &mut SpatilState| {
+                tracing::info!("{:?}: quitting", event.signal());
+                state.should_quit = true;
+            });
+            if let Err(err) = inserted {
+                tracing::warn!("cannot watch SIGTERM/SIGINT ({err}); they will end Spatil without cleaning up");
+            }
+        }
+        Err(err) => tracing::warn!("cannot watch SIGTERM/SIGINT ({err}); they will end Spatil without cleaning up"),
+    }
 
     if let Err(err) = ipc::init_ipc(&calloop.handle(), config) {
         tracing::warn!("failed to start IPC control socket: {err}; scripting disabled");

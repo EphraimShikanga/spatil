@@ -52,6 +52,17 @@ fn main() {
         }
     }
 
+    // SIGTERM (systemd stopping the service) and SIGINT quit cleanly through the event loop,
+    // which reads them from a signalfd. Blocked here, before any thread exists, so no thread
+    // takes the default action instead. std::process resets the mask for children.
+    unsafe {
+        let mut set: libc::sigset_t = std::mem::zeroed();
+        libc::sigemptyset(&mut set);
+        libc::sigaddset(&mut set, libc::SIGTERM);
+        libc::sigaddset(&mut set, libc::SIGINT);
+        libc::pthread_sigmask(libc::SIG_BLOCK, &set, std::ptr::null_mut());
+    }
+
     let warm_started = std::time::Instant::now();
     spatil_hud::text::warm_fonts(move || {
         tracing::info!("fonts ready in {:?}", warm_started.elapsed());

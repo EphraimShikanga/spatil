@@ -1,0 +1,6 @@
+[Desktop Entry]
+Name=Spatil
+Comment=A 3D spatial Wayland compositor
+Exec=spatil-session
+Type=Application
+DesktopNames=spatil
