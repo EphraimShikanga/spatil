@@ -123,6 +123,13 @@
       "group": "Drawing"
     },
     {
+      "does": "Letting idle daemons such as swayidle turn the screen off and on. Refused while locked, except to turn it on.",
+      "globals": [
+        "zwlr_output_power_manager_v1"
+      ],
+      "group": "Shells"
+    },
+    {
       "does": "Scaling and cropping a buffer, as video players do.",
       "globals": [
         "wp_viewporter"

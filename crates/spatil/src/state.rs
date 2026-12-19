@@ -154,6 +154,7 @@ pub struct SpatilState {
     pub session_lock_state: smithay::wayland::session_lock::SessionLockManagerState,
     pub idle_notifier_state: smithay::wayland::idle_notify::IdleNotifierState<SpatilState>,
     pub idle_inhibit_manager_state: smithay::wayland::idle_inhibit::IdleInhibitManagerState,
+    pub output_power_state: crate::handlers::output_power::OutputPowerManagerState,
     pub idle_holds: crate::familiar::idle::IdleHolds,
     pub idle_policy: crate::familiar::idle::IdlePolicy,
     pub output_power: Vec<crate::familiar::output_power::OutputPower>,
@@ -298,6 +299,7 @@ impl SpatilState {
             smithay::wayland::idle_notify::IdleNotifierState::new(&display_handle, loop_handle.clone());
         let idle_inhibit_manager_state =
             smithay::wayland::idle_inhibit::IdleInhibitManagerState::new::<Self>(&display_handle);
+        let output_power_state = crate::handlers::output_power::OutputPowerManagerState::new(&display_handle);
 
         let output = output_info.to_output(&display_handle);
 
@@ -411,6 +413,7 @@ impl SpatilState {
             session_lock_state,
             idle_notifier_state,
             idle_inhibit_manager_state,
+            output_power_state,
             idle_holds: Default::default(),
             idle_policy: Default::default(),
             output_power: Vec::new(),

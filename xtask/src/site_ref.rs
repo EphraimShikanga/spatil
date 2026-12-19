@@ -172,6 +172,7 @@ const PROTOCOLS: &[(&str, &[&str], &str, &str)] = &[
     ("SessionLockManagerState", &["ext_session_lock_manager_v1"], "Shells", "Lock screens such as hyprlock and swaylock."),
     ("IdleNotifierState", &["ext_idle_notifier_v1"], "Shells", "Telling idle daemons such as swayidle and hypridle when you step away and come back."),
     ("IdleInhibitManagerState", &["zwp_idle_inhibit_manager_v1"], "Drawing", "A video you can see keeps the screen on; one you can't see doesn't."),
+    ("OutputPowerManagerState", &["zwlr_output_power_manager_v1"], "Shells", "Letting idle daemons such as swayidle turn the screen off and on. Refused while locked, except to turn it on."),
     ("ViewporterState", &["wp_viewporter"], "Drawing", "Scaling and cropping a buffer, as video players do."),
     ("SinglePixelBufferState", &["wp_single_pixel_buffer_manager_v1"], "Drawing", "Plain colour surfaces without a buffer to fill."),
     ("PresentationState", &["wp_presentation"], "Drawing", "When a frame reached the screen, for smooth video and games."),

@@ -70,6 +70,7 @@ impl SpatilState {
         }
         self.wgpu_state.output_off = self.screen_off();
         self.drm_power(on);
+        self.send_output_power_modes();
         if !on {
             self.confirm_lock_while_dark();
         }

@@ -78,6 +78,14 @@ The `screen_off` action turns the screen off now, from a key (it has no default 
 
 Prefer your own idle daemon? Set the four stages to 0 and let it do the work. Spatil speaks `ext-idle-notify-v1`, so swayidle and hypridle see your input, and it honours idle inhibitors for them as described below.
 
+To turn the screen off from swayidle, use a tool that speaks `wlr-output-power-management`, such as `wlopm`:
+
+```sh
+swayidle timeout 300 'wlopm --off "*"' resume 'wlopm --on "*"'
+```
+
+While the screen is locked, a client can turn the screen on but not off; Spatil's own <Key k="idle.locked_screen_off_after" /> turns it off then.
+
 ## Idle and Keep awake
 
 After <Key k="shell.idle_ms" value /> ms with no input, the orb goes ambient and your cursor becomes its second hand. The control centre's **Keep awake** toggle holds that off, holds off every stage above, and tells logind not to let the system idle or sleep while it's on.
