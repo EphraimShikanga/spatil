@@ -1,6 +1,5 @@
 //! The calendar providers behind the Calendar panel, and opening an event's link.
 
-use std::os::unix::process::CommandExt;
 use std::process::{Command, Stdio};
 
 use smithay::reexports::calloop::LoopHandle;
@@ -30,14 +29,6 @@ pub fn open_link(link: &str) {
     let mut cmd = Command::new("xdg-open");
     cmd.arg(link).stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null());
     crate::familiar::launch::apply_child_env(&mut cmd);
-    // SAFETY: only async-signal-safe libc::signal runs between fork and exec. Spatil ignores
-    // SIGCHLD, which xdg-open's own children would inherit and then fail to wait on.
-    unsafe {
-        cmd.pre_exec(|| {
-            libc::signal(libc::SIGCHLD, libc::SIG_DFL);
-            Ok(())
-        });
-    }
     if let Err(err) = cmd.spawn() {
         tracing::warn!("calendar: could not run xdg-open: {err}");
     }

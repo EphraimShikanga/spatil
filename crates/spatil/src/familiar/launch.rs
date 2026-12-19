@@ -96,12 +96,24 @@ pub fn current_child_env() -> ChildEnv {
     CHILD_ENV.lock().unwrap().clone().unwrap_or_default()
 }
 
+/// The environment, and default signals: Spatil ignores SIGCHLD and blocks SIGTERM and SIGINT
+/// for its signalfd, and a program would otherwise inherit both.
 pub fn apply_child_env(cmd: &mut Command) {
     for (k, v) in child_env(&current_child_env()) {
         match v {
             Some(v) => cmd.env(k, v),
             None => cmd.env_remove(k),
         };
+    }
+    // SAFETY: only async-signal-safe libc calls run between fork and exec.
+    unsafe {
+        cmd.pre_exec(|| {
+            libc::signal(libc::SIGCHLD, libc::SIG_DFL);
+            let mut none: libc::sigset_t = std::mem::zeroed();
+            libc::sigemptyset(&mut none);
+            libc::pthread_sigmask(libc::SIG_SETMASK, &none, std::ptr::null_mut());
+            Ok(())
+        });
     }
 }
 
@@ -124,12 +136,6 @@ pub fn shell_command(command: &str) -> Command {
     let mut cmd = Command::new("sh");
     cmd.arg("-c").arg(command);
     apply_child_env(&mut cmd);
-    unsafe {
-        cmd.pre_exec(|| {
-            libc::signal(libc::SIGCHLD, libc::SIG_DFL);
-            Ok(())
-        });
-    }
     cmd
 }
 
