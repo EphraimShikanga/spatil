@@ -198,7 +198,7 @@ impl SpatilState {
                 tracing::warn!(surface_id = ?surface.id(), buffer_id = ?buffer.id(), "commit with a dmabuf buffer that was never imported");
             } else {
                 self.apply_surface_view(&target_surface_id, crop, size);
-                self.frame_stats.record_dmabuf_commit();
+                self.commit_stats.record_dmabuf_commit();
                 tracing::trace!(surface_id = ?surface.id(), buffer_id = ?buffer.id(), "attached imported dmabuf texture");
             }
             return;
@@ -248,7 +248,7 @@ impl SpatilState {
                     &bytes,
                     has_alpha,
                 );
-                self.frame_stats.record_shm_upload(upload_started.elapsed());
+                self.commit_stats.record_shm_upload(upload_started.elapsed());
                 self.apply_surface_view(&target_surface_id, crop, size);
             }
             Ok(None) => {

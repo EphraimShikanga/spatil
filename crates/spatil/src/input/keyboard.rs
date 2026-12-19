@@ -311,7 +311,7 @@ impl SpatilState {
             return;
         };
         let Some(next) =
-            systems::focus_in_direction(&self.world, &self.wgpu_state.camera, from, direction)
+            systems::focus_in_direction(&self.world, &self.wgpu_state.eye, from, direction)
         else {
             return;
         };

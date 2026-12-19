@@ -134,7 +134,7 @@ impl SpatilState {
         toplevel.send_configure();
 
         let mode = self.config.scene_graph.scene_mode();
-        let screen = (self.wgpu_state.width.max(1) as f32, self.wgpu_state.height.max(1) as f32);
+        let screen = { let (w, h) = self.primary_size(); (w as f32, h as f32) };
         // One buffer pixel per screen pixel: the view is exactly the screen's height deep;
         // at that depth a screen pixel is a buffer pixel, so the area's offset moves it there.
         let camera = self.wgpu_state.settled_camera(mode);
@@ -373,7 +373,7 @@ impl SpatilState {
             .max()
             .unwrap_or(0);
         let depth = self.config.scene_graph.minimize_depth;
-        let target = sunk(pose.translation, self.wgpu_state.camera.forward(), depth);
+        let target = sunk(pose.translation, self.wgpu_state.eye.forward(), depth);
         let _ = self.world.insert_one(entity, Minimized { pose, order });
         self.spring_to(entity, target);
 

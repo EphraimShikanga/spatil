@@ -36,40 +36,32 @@ impl PowerCause {
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct OutputPower {
-    pub name: String,
     pub on: bool,
     pub cause: PowerCause,
 }
 
 impl SpatilState {
-    fn power_outputs(&mut self) -> &mut Vec<OutputPower> {
-        if self.output_power.is_empty() {
-            self.output_power.push(OutputPower { name: self.output.name(), on: true, cause: PowerCause::Start });
-        }
-        &mut self.output_power
-    }
-
     /// Every output is off: nothing of the session is on screen.
     pub fn screen_off(&self) -> bool {
-        !self.output_power.is_empty() && self.output_power.iter().all(|o| !o.on)
+        !self.outputs.is_empty() && self.outputs.iter().all(|o| !o.power.on)
     }
 
     /// The one way the screen goes off or on.
     pub fn set_output_power(&mut self, on: bool, cause: PowerCause) {
-        let mut changed = false;
-        for output in self.power_outputs() {
-            if output.on != on {
-                output.on = on;
-                output.cause = cause;
-                changed = true;
-                tracing::info!("output {}: screen {} ({})", output.name, if on { "on" } else { "off" }, cause.as_str());
+        let mut changed = Vec::new();
+        for (index, slot) in self.outputs.iter_mut().enumerate() {
+            if slot.power.on != on {
+                slot.power = OutputPower { on, cause };
+                changed.push(index);
+                tracing::info!("output {}: screen {} ({})", slot.name(), if on { "on" } else { "off" }, cause.as_str());
             }
         }
-        if !changed {
+        if changed.is_empty() {
             return;
         }
-        self.wgpu_state.output_off = self.screen_off();
-        self.drm_power(on);
+        for index in changed {
+            self.drm_power(index, on);
+        }
         self.send_output_power_modes();
         if !on {
             self.confirm_lock_while_dark();
@@ -96,7 +88,7 @@ impl SpatilState {
     /// is on screen, and the next frame is drawn locked.
     fn confirm_lock_while_dark(&mut self) {
         if self.screen_off() {
-            self.lock_shown();
+            self.lock_shown(None);
         }
     }
 
@@ -109,14 +101,17 @@ impl SpatilState {
     }
 
     pub fn outputs_report(&self) -> serde_json::Value {
-        let outputs: Vec<_> = if self.output_power.is_empty() {
-            vec![serde_json::json!({ "name": self.output.name(), "power": "on", "cause": PowerCause::Start.as_str() })]
-        } else {
-            self.output_power
-                .iter()
-                .map(|o| serde_json::json!({ "name": o.name, "power": if o.on { "on" } else { "off" }, "cause": o.cause.as_str() }))
-                .collect()
-        };
+        let outputs: Vec<_> = self
+            .outputs
+            .iter()
+            .map(|o| {
+                serde_json::json!({
+                    "name": o.name(),
+                    "power": if o.power.on { "on" } else { "off" },
+                    "cause": o.power.cause.as_str(),
+                })
+            })
+            .collect();
         serde_json::json!(outputs)
     }
 }

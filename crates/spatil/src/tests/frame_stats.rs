@@ -51,11 +51,13 @@ fn no_refresh_rate_means_no_late_counting() {
 #[test]
 fn reset_clears_samples_but_keeps_refresh_rate() {
     let mut stats = FrameStats::new(false);
+    let mut commits = CommitStats::default();
     stats.set_refresh_hz(144);
-    stats.record_shm_upload(Duration::from_millis(2));
-    stats.record_dmabuf_commit();
+    commits.record_shm_upload(Duration::from_millis(2));
+    commits.record_dmabuf_commit();
     stats.reset();
-    let r = stats.report("drm", true);
+    commits.reset();
+    let r = stats.report("drm", true, &commits);
     assert_eq!(r["shm_commits"], 0);
     assert_eq!(r["dmabuf_commits"], 0);
     assert!(r["shm_upload_ms"].is_null());

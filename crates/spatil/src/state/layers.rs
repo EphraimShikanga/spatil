@@ -17,8 +17,9 @@ const DRAW_ORDER: [WlrLayer; 2] = [WlrLayer::Top, WlrLayer::Overlay];
 
 impl SpatilState {
     pub fn layer_commit_target(&mut self, surface: &WlSurface) -> Option<ObjectId> {
+        let output = self.primary_output()?;
         let layer_surface = {
-            let mut map = layer_map_for_output(&self.output);
+            let mut map = layer_map_for_output(&output);
             map.arrange();
             map.layer_for_surface(
                 surface,
@@ -45,8 +46,8 @@ impl SpatilState {
 
     pub fn update_hud_layout(&mut self) {
         let mut layout: Vec<HudQuad> = Vec::new();
-        {
-            let mut map = layer_map_for_output(&self.output);
+        if let Some(output) = self.primary_output() {
+            let mut map = layer_map_for_output(&output);
             map.cleanup();
             for layer in DRAW_ORDER {
                 for mapped in map.layers_on(layer) {
@@ -89,7 +90,8 @@ impl SpatilState {
         &self,
         point: Point<f64, Logical>,
     ) -> Option<(WlSurface, Point<f64, Logical>)> {
-        let map = layer_map_for_output(&self.output);
+        let output = self.primary_output()?;
+        let map = layer_map_for_output(&output);
         for layer in HIT_ORDER {
             let Some(mapped) = map.layer_under(layer, point) else {
                 continue;
@@ -106,13 +108,16 @@ impl SpatilState {
     }
 
     pub fn layer_accepts_focus(&self, surface: &WlSurface) -> bool {
-        let map = layer_map_for_output(&self.output);
-        map.layer_for_surface(surface, WindowSurfaceType::ALL)
-            .is_some_and(|layer| layer.can_receive_keyboard_focus())
+        self.primary_output().is_some_and(|output| {
+            layer_map_for_output(&output)
+                .layer_for_surface(surface, WindowSurfaceType::ALL)
+                .is_some_and(|layer| layer.can_receive_keyboard_focus())
+        })
     }
 
     pub fn exclusive_layer(&self) -> Option<WlSurface> {
-        let map = layer_map_for_output(&self.output);
+        let output = self.primary_output()?;
+        let map = layer_map_for_output(&output);
         for layer in HIT_ORDER {
             let found = map.layers_on(layer).rev().find(|mapped| {
                 mapped.cached_state().keyboard_interactivity == KeyboardInteractivity::Exclusive
@@ -158,8 +163,11 @@ impl SpatilState {
     }
 
     pub fn layer_surfaces(&self) -> Vec<WlSurface> {
-        let map = layer_map_for_output(&self.output);
         let mut surfaces = Vec::new();
+        let Some(output) = self.primary_output() else {
+            return surfaces;
+        };
+        let map = layer_map_for_output(&output);
         for mapped in map.layers() {
             let surface = mapped.wl_surface();
             surfaces.push(surface.clone());
@@ -171,6 +179,8 @@ impl SpatilState {
     }
 
     pub fn rearrange_layers(&mut self) {
-        layer_map_for_output(&self.output).arrange();
+        if let Some(output) = self.primary_output() {
+            layer_map_for_output(&output).arrange();
+        }
     }
 }

@@ -70,10 +70,11 @@ impl SpatilState {
 }
 
 impl SpatilState {
-    /// With one output the touchscreen spans it; several outputs will map it by connector.
+    /// The touchscreen spans the primary output.
     fn touch_point<E: AbsolutePositionEvent<LibinputInputBackend>>(&self, event: &E) -> Point<f64, Logical> {
-        let (w, h) = self.screen_size();
-        (event.x_transformed(w as i32), event.y_transformed(h as i32)).into()
+        let (w, h) = self.primary_size();
+        let origin = self.outputs.primary().map_or_else(Point::default, |o| o.position.to_f64());
+        origin + Point::from((event.x_transformed(w as i32), event.y_transformed(h as i32)))
     }
 }
 

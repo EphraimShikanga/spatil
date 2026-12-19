@@ -117,7 +117,10 @@ impl SpatilState {
 
     /// The HUD rect of layer-shell's free zone.
     pub fn orb_zone(&self) -> Rectangle<i32, Logical> {
-        layer_map_for_output(&self.output).non_exclusive_zone()
+        match self.primary_output() {
+            Some(output) => layer_map_for_output(&output).non_exclusive_zone(),
+            None => Rectangle::default(),
+        }
     }
 
     /// Where the orb rests when shown, and its corner; also while a fullscreen window hides it.

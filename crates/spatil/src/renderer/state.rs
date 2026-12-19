@@ -13,9 +13,7 @@ use spatil_hud::render::{HudRenderer, gpu};
 use super::backdrop::BackdropPipeline;
 use super::cursor::CursorDraw;
 use super::dmabuf::{query_dmabuf_modifiers, query_render_node_dev_t};
-use super::frame::FrameDraw;
 use super::grid::GridPipeline;
-use super::lock::LockView;
 use super::night_light::NightLightPipeline;
 use spatil_familiar::frame::OrbFrame;
 use spatil_hud::orb::{OrbParams, OrbPipeline};
@@ -52,11 +50,8 @@ pub(crate) fn device_features(adapter: &wgpu::Adapter) -> wgpu::Features {
 pub struct WgpuState {
     pub device: Device,
     pub queue: Queue,
-    pub width: u32,
-    pub height: u32,
     /// Draw no world: clear to this colour, as the design references' flat backdrop.
     pub flat_backdrop: Option<[f32; 4]>,
-    pub depth_texture_view: wgpu::TextureView,
     pub quad_pipeline: QuadPipeline,
     pub grid_pipeline: GridPipeline,
     pub particle_pipeline: ParticlePipeline,
@@ -82,7 +77,8 @@ pub struct WgpuState {
     pub cursor_images: HashMap<String, TexturedQuad>,
     /// Familiar's surfaces: panels, icons and text.
     pub hud: HudRenderer,
-    pub camera: Camera,
+    /// The one eye: the primary output's camera; every other output's is derived from it.
+    pub eye: Camera,
     pub camera_controller: CameraController,
     pub scene_mode: SceneMode,
     pub scene_transition: SceneTransition,
@@ -91,8 +87,6 @@ pub struct WgpuState {
     pub backdrop_dim: f32,
     /// The idle dim's weight, 0..1: the overlay and the camera's step back.
     pub idle_dim: f32,
-    /// Every output is off: frames are black, with no cursor.
-    pub output_off: bool,
     pub focused_surface: Option<ObjectId>,
     pub strata: StrataParams,
     pub aether: AetherParams,
@@ -101,9 +95,6 @@ pub struct WgpuState {
     pub dmabuf_textures: HashMap<ObjectId, (wgpu::Texture, u32, u32, [f32; 2], bool)>,
     pub main_device_id: Option<u64>,
     pub dmabuf_modifiers: Vec<Modifier>,
-    /// Set while the session is locked: draw only this (state/lock.rs).
-    pub lock_view: Option<LockView>,
-    pub last_frame: FrameDraw,
     /// The colour format every pipeline renders into.
     pub format: wgpu::TextureFormat,
     pub adapter_name: String,
@@ -141,8 +132,6 @@ impl WgpuState {
         height: u32,
         config: &SpatilConfig,
     ) -> Self {
-        let depth_texture_view = gpu::create_depth_view(&device, width, height);
-
         let scene = &config.scene_graph;
         let scene_mode = scene.scene_mode();
         let strata = StrataParams::from_config(&scene.strata);
@@ -186,9 +175,6 @@ impl WgpuState {
         Self {
             device,
             queue,
-            width,
-            height,
-            depth_texture_view,
             quad_pipeline,
             grid_pipeline,
             particle_pipeline,
@@ -208,7 +194,7 @@ impl WgpuState {
             cursor_images: HashMap::new(),
             flat_backdrop: None,
             hud,
-            camera,
+            eye: camera,
             camera_controller: CameraController::default(),
             scene_mode,
             scene_transition: SceneTransition::idle(),
@@ -216,7 +202,6 @@ impl WgpuState {
             parallax_frozen: false,
             backdrop_dim: 0.0,
             idle_dim: 0.0,
-            output_off: false,
             focused_surface: None,
             strata,
             aether,
@@ -225,8 +210,6 @@ impl WgpuState {
             dmabuf_textures: HashMap::new(),
             main_device_id,
             dmabuf_modifiers,
-            lock_view: None,
-            last_frame: FrameDraw::default(),
             format,
             adapter_name: adapter.get_info().name,
         }
@@ -257,20 +240,16 @@ impl WgpuState {
         }
         self.aether = aether;
 
-        let mut camera = self.camera;
+        let mut camera = self.eye;
         self.frame_for(&mut camera, self.scene_mode);
-        self.camera = camera;
+        self.eye = camera;
     }
 
-    /// Resizes the render targets (winit resize / DRM mode-set): reallocates depth
-    /// and updates the projection aspect. The backend reconfigures its own swapchain.
-    pub fn resize(&mut self, width: u32, height: u32) {
+    /// The HUD's space is the primary output: its size, and the eye's aspect.
+    pub fn set_hud_size(&mut self, width: u32, height: u32) {
         if width > 0 && height > 0 {
-            self.width = width;
-            self.height = height;
-            self.depth_texture_view = gpu::create_depth_view(&self.device, width, height);
             self.hud.resize(width, height);
-            self.camera.set_aspect(width as f32 / height as f32);
+            self.eye.set_aspect(width as f32 / height as f32);
         }
     }
 }

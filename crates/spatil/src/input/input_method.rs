@@ -111,7 +111,7 @@ impl SpatilState {
             .collect();
         let caret = bounding_box(&corners)?;
         let size = (quad.width as f32, quad.height as f32);
-        let screen = (self.wgpu_state.width.max(1) as f32, self.wgpu_state.height.max(1) as f32);
+        let screen = { let (w, h) = self.primary_size(); (w as f32, h as f32) };
         let (left, top) = place_ime_popup(caret, size, screen);
         Some([left, top, size.0, size.1])
     }

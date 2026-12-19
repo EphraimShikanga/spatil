@@ -67,8 +67,8 @@ impl SpatilState {
         surfaces
     }
 
-    /// Takes the feedback of the surfaces this frame draws and discards the others'.
-    pub fn take_frame_feedback(&mut self) -> Vec<PresentationFeedbackCallback> {
+    /// Takes the feedback of the surfaces output `index`'s frame draws and discards the others'.
+    pub fn take_frame_feedback(&mut self, _index: usize) -> Vec<PresentationFeedbackCallback> {
         let mut taken = Vec::new();
         for (surface, shown) in self.feedback_surfaces() {
             if !surface.alive() {
@@ -82,32 +82,39 @@ impl SpatilState {
         taken
     }
 
-    pub fn frame_refresh(&self) -> Refresh {
-        refresh_period(self.output_info.current.refresh)
+    pub fn frame_refresh(&self, index: usize) -> Refresh {
+        self.outputs.get(index).map_or(Refresh::Unknown, |o| refresh_period(o.info.current.refresh))
     }
 
     /// A vblank put the frame on screen (DRM): its hardware time and sequence.
-    pub fn frame_presented(&mut self, time: Option<Duration>, sequence: u32) {
-        let feedback = std::mem::take(&mut self.presentation_in_flight);
+    pub fn frame_presented(&mut self, index: usize, time: Option<Duration>, sequence: u32) {
+        let Some(slot) = self.outputs.get_mut(index) else {
+            return;
+        };
+        let feedback = std::mem::take(&mut slot.presentation_in_flight);
         if feedback.is_empty() {
             return;
         }
+        let output = slot.output.clone();
         let (time, flags) = match time {
             Some(time) => (time, Kind::Vsync | Kind::HwClock | Kind::HwCompletion),
             None => (Duration::from(Clock::<Monotonic>::new().now()), Kind::Vsync | Kind::HwCompletion),
         };
-        let refresh = self.frame_refresh();
+        let refresh = self.frame_refresh(index);
         for callback in feedback {
-            callback.presented(&self.output, time, refresh, sequence as u64, flags);
+            callback.presented(&output, time, refresh, sequence as u64, flags);
         }
     }
 
     /// The nested frame was handed to the host: no vblank, so the time it was submitted.
-    pub fn frame_submitted(&mut self, feedback: Vec<PresentationFeedbackCallback>) {
+    pub fn frame_submitted(&mut self, index: usize, feedback: Vec<PresentationFeedbackCallback>) {
+        let Some(output) = self.outputs.get(index).map(|o| o.output.clone()) else {
+            return self.frame_dropped(feedback);
+        };
         let now = Duration::from(Clock::<Monotonic>::new().now());
-        let refresh = self.frame_refresh();
+        let refresh = self.frame_refresh(index);
         for callback in feedback {
-            callback.presented(&self.output, now, refresh, 0, Kind::empty());
+            callback.presented(&output, now, refresh, 0, Kind::empty());
         }
     }
 

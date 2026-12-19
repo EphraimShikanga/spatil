@@ -42,7 +42,7 @@ impl WgpuState {
     }
 
     pub(crate) fn settled_camera(&self, mode: SceneMode) -> Camera {
-        let mut camera = self.camera;
+        let mut camera = self.eye;
         self.frame_with(&mut camera, mode, 0.0, 1.0);
         camera
     }
@@ -74,17 +74,17 @@ impl WgpuState {
         if self.scene_transition.active {
             let p = self.scene_transition.eased();
             let (from, to) = (self.scene_transition.from, self.scene_transition.to);
-            let mut c0 = self.camera;
+            let mut c0 = self.eye;
             self.frame_for(&mut c0, from);
-            let mut c1 = self.camera;
+            let mut c1 = self.eye;
             self.frame_for(&mut c1, to);
-            self.camera.eye = c0.eye + (c1.eye - c0.eye) * p;
-            self.camera.target = c0.target + (c1.target - c0.target) * p;
-            self.camera.up = Vector3::unit_y();
+            self.eye.eye = c0.eye + (c1.eye - c0.eye) * p;
+            self.eye.target = c0.target + (c1.target - c0.target) * p;
+            self.eye.up = Vector3::unit_y();
         } else {
-            let mut c = self.camera;
+            let mut c = self.eye;
             self.frame_for(&mut c, self.scene_mode);
-            self.camera = c;
+            self.eye = c;
         }
     }
 }

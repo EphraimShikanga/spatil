@@ -130,13 +130,23 @@ fn headless(config: &SpatilConfig, width: u32, height: u32) -> Result<WgpuState,
 }
 
 /// Snapshots are compared with the design: never tinted, whatever the config says.
-fn capture_frame(shooter: &Snapshotter, gpu: &mut WgpuState, world: &mut hecs::World, name: &str) -> Result<PathBuf, String> {
-    let (device, queue) = (gpu.device.clone(), gpu.queue.clone());
+fn capture_frame(shooter: &Snapshotter, state: &mut SpatilState, name: &str) -> Result<PathBuf, String> {
+    let (device, queue) = (state.wgpu_state.device.clone(), state.wgpu_state.queue.clone());
     shooter.capture(&device, &queue, name, |view| {
-        let night_light = std::mem::replace(&mut gpu.night_light, [1.0; 3]);
-        gpu.render(world, view);
-        gpu.night_light = night_light;
+        let night_light = std::mem::replace(&mut state.wgpu_state.night_light, [1.0; 3]);
+        state.render_output(0, view);
+        state.wgpu_state.night_light = night_light;
     })
+}
+
+/// The fixture's one output: no window, no scanout.
+fn headless_output(state: &mut SpatilState, logical: (u32, u32), render: (u32, u32)) {
+    state.add_output(crate::outputs::NewOutput {
+        info: crate::output::OutputInfo::nested(logical.0 as i32, logical.1 as i32, 60_000),
+        target: crate::backend::OutputTarget::Headless,
+        render_size: render,
+        position: (0, 0).into(),
+    });
 }
 
 pub fn run(out_dir: &Path) {
@@ -170,14 +180,14 @@ pub fn run(out_dir: &Path) {
         event_loop.get_signal(),
         gpu,
         config,
-        crate::output::OutputInfo::nested(WIDTH as i32, HEIGHT as i32, 60_000),
     );
+    headless_output(&mut state, (WIDTH, HEIGHT), (WIDTH, HEIGHT));
     state.familiar.preview_orb_corner(Corner::BottomRight);
     state.familiar.freeze_orb_clock(MOCKUP_TIME);
     state.rearrange_layers();
 
     let shot = |state: &mut SpatilState, name: &str| {
-        match capture_frame(&shooter, &mut state.wgpu_state, &mut state.world, name) {
+        match capture_frame(&shooter, state, name) {
             Ok(path) => println!("{}", path.display()),
             Err(err) => eprintln!("hud-snapshot {name}: {err}"),
         }
@@ -708,7 +718,8 @@ fn design_state(scale: u32, out_dir: &Path) -> Result<(SpatilState, EventLoop<'s
 
     let event_loop = EventLoop::<'static, SpatilState>::try_new().map_err(|e| e.to_string())?;
     let display = Display::<SpatilState>::new().map_err(|e| e.to_string())?;
-    let mut state = SpatilState::new(display.handle(), event_loop.handle(), event_loop.get_signal(), gpu, config, crate::output::OutputInfo::nested(DESIGN_W as i32, DESIGN_H as i32, 60_000));
+    let mut state = SpatilState::new(display.handle(), event_loop.handle(), event_loop.get_signal(), gpu, config);
+    headless_output(&mut state, (DESIGN_W, DESIGN_H), (w, h));
     // The display must outlive the state's handle; the fixture is one short process.
     std::mem::forget(display);
     state.familiar.preview_orb_corner(Corner::BottomRight);
@@ -728,7 +739,7 @@ fn design_fixture_at(out_dir: &Path, scale: u32, only: Option<&str>, frames: boo
         state.familiar.hud_log.clear();
         // One more frame so the log holds exactly what this capture shows.
         state.tick_animations(FRAME_MS);
-        match capture_frame(&shooter, &mut state.wgpu_state, &mut state.world, &format!("{name}{suffix}")) {
+        match capture_frame(&shooter, state, &format!("{name}{suffix}")) {
             Ok(path) => println!("{}", path.display()),
             Err(err) => eprintln!("hud-snapshot {name}: {err}"),
         }
@@ -781,7 +792,7 @@ fn design_fixture_at(out_dir: &Path, scale: u32, only: Option<&str>, frames: boo
 
 fn hud_frame(gpu: &WgpuState) -> String {
     let orb = gpu.orb_frame.as_ref().map(|frame| {
-        let screen = [gpu.width.max(1) as f32, gpu.height.max(1) as f32];
+        let screen = [gpu.hud.width.max(1) as f32, gpu.hud.height.max(1) as f32];
         bytemuck::cast_slice(&[spatil_familiar::frame::uniform(frame, &gpu.orb, screen, gpu.hud.scale)]).to_vec()
     });
     let clear = gpu.flat_backdrop.unwrap_or([0.0, 0.0, 0.0, 1.0]);

@@ -174,14 +174,14 @@ impl SpatilState {
                 return hit;
             }
         }
-        self.cursor_on_focal_plane().unwrap_or_else(|| self.wgpu_state.camera.target.to_vec())
+        self.cursor_on_focal_plane().unwrap_or_else(|| self.wgpu_state.eye.target.to_vec())
     }
 
     /// World units per screen pixel at the depth of the anchor under `location`.
     pub(crate) fn pan_units(&self, location: Point<f64, Logical>) -> f32 {
-        let camera = &self.wgpu_state.camera;
+        let camera = &self.wgpu_state.eye;
         let depth = (self.world_anchor(location) - camera.eye.to_vec()).dot(camera.forward());
-        units_per_pixel(depth, camera.fovy, self.wgpu_state.height as f32)
+        units_per_pixel(depth, camera.fovy, self.primary_size().1 as f32)
     }
 
     /// The gesture in progress, for bug bundles.
@@ -292,7 +292,7 @@ impl SpatilState {
 
     fn gesture_pan(&mut self, delta: Point<f64, Logical>, time_ms: u32) {
         let (pan_speed, _) = self.gesture_speeds();
-        let (right, up) = self.wgpu_state.camera.screen_axes();
+        let (right, up) = self.wgpu_state.eye.screen_axes();
         let Some(GestureSession { world: World::Pan { units, last_ms, samples }, .. }) = self.gesture.as_mut() else {
             return;
         };

@@ -185,8 +185,7 @@ impl SpatilState {
         if let Some(hint) = hint
             && let Some(at) = self.surface_to_screen_point(surface, hint)
         {
-            let (w, h) = self.screen_size();
-            self.pointer_location = (at.x.clamp(0.0, w - 1.0), at.y.clamp(0.0, h - 1.0)).into();
+            self.pointer_location = self.outputs.clamp(at);
             self.pointer_moved = true;
             self.move_hw_cursor();
         }
@@ -200,12 +199,11 @@ impl SpatilState {
     }
 
     fn placement(&self, surface: &WlSurface) -> Option<Placement> {
-        if self.lock_surfaces().contains(surface) {
-            let size = self.screen_size();
-            return Some(Placement::Screen { origin: (0.0, 0.0).into(), size });
+        if let Some(slot) = self.outputs.iter().find(|o| o.lock.surface.as_ref().is_some_and(|l| l.wl_surface() == surface)) {
+            return Some(Placement::Screen { origin: slot.position.to_f64(), size: slot.size() });
         }
-        {
-            let map = layer_map_for_output(&self.output);
+        if let Some(output) = self.primary_output() {
+            let map = layer_map_for_output(&output);
             if let Some(layer) = map.layer_for_surface(surface, WindowSurfaceType::ALL)
                 && let Some(geometry) = map.layer_geometry(layer)
             {
@@ -232,16 +230,13 @@ impl SpatilState {
         }
     }
 
-    pub(crate) fn screen_size(&self) -> (f64, f64) {
-        (self.wgpu_state.width.max(1) as f64, self.wgpu_state.height.max(1) as f64)
-    }
-
     fn surface_local(&self, surface: &WlSurface, at: Point<f64, Logical>) -> Option<Point<f64, Logical>> {
         match self.placement(surface)? {
             Placement::Screen { origin, .. } => Some(at - origin),
             Placement::World { model, size } => {
-                let inverse = self.wgpu_state.camera.build_inverse_view_projection_matrix()?;
-                screen_to_surface(model, inverse, size, self.screen_size(), at)
+                let slot = self.outputs.at(at)?;
+                let inverse = slot.camera.build_inverse_view_projection_matrix()?;
+                screen_to_surface(model, inverse, size, slot.size(), slot.local(at))
             }
         }
     }
@@ -250,8 +245,9 @@ impl SpatilState {
         match self.placement(surface)? {
             Placement::Screen { origin, .. } => Some(at + origin),
             Placement::World { model, size } => {
-                let view_projection = self.wgpu_state.camera.build_view_projection_matrix();
-                surface_to_screen(model, view_projection, size, self.screen_size(), at)
+                let slot = self.outputs.at(self.pointer_location)?;
+                let view_projection = slot.camera.build_view_projection_matrix();
+                surface_to_screen(model, view_projection, size, slot.size(), at).map(|p| p + slot.position.to_f64())
             }
         }
     }
@@ -278,12 +274,7 @@ impl SpatilState {
         if self.wake_gate(crate::input::wake::WakeInput::Motion) {
             return;
         }
-        let (w, h) = self.screen_size();
-        let target: Point<f64, Logical> = (
-            (self.pointer_location.x + delta.x).clamp(0.0, w - 1.0),
-            (self.pointer_location.y + delta.y).clamp(0.0, h - 1.0),
-        )
-            .into();
+        let target = self.outputs.clamp(self.pointer_location + delta);
         self.dispatch_constrained_motion(target);
         self.send_relative_motion(delta, delta_unaccel, utime);
     }

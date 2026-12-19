@@ -138,7 +138,7 @@ impl SpatilState {
         let Ok(position) = self.world.get::<&Transform>(entity).map(|t| t.translation) else {
             return false;
         };
-        let plane_normal = -self.wgpu_state.camera.forward();
+        let plane_normal = -self.wgpu_state.eye.forward();
         let hit = raycast::cursor_ray(self, cursor)
             .and_then(|ray| ray.plane_hit(position, plane_normal))
             .unwrap_or(position);
@@ -154,10 +154,10 @@ impl SpatilState {
         grabbed_at: Vector3<f32>,
         client: bool,
     ) {
-        let plane_normal = -self.wgpu_state.camera.forward();
+        let plane_normal = -self.wgpu_state.eye.forward();
         let mut grab_offset = position - grabbed_at;
         if let Some(ratio) = self.unmaximize_for_drag(target) {
-            let (right, up) = self.wgpu_state.camera.screen_axes();
+            let (right, up) = self.wgpu_state.eye.screen_axes();
             grab_offset = shrink_offset(grab_offset, right, up, ratio);
         }
         self.world.remove_one::<Velocity>(target).ok();
@@ -301,7 +301,7 @@ impl SpatilState {
 
     /// Keyboard zoom: no cursor, so it aims straight ahead.
     pub fn zoom_centered(&mut self, steps: f32) {
-        let camera = &self.wgpu_state.camera;
+        let camera = &self.wgpu_state.eye;
         let distance = (camera.eye - camera.target).magnitude();
         let pivot = camera.target.to_vec() + camera.forward() * distance;
         let speed = self.config.input.zoom_speed;
@@ -309,7 +309,7 @@ impl SpatilState {
     }
 
     fn cursor_pivot(&self) -> Vector3<f32> {
-        let camera = &self.wgpu_state.camera;
+        let camera = &self.wgpu_state.eye;
         let fallback = camera.target.to_vec();
         if let Some(hit) = raycast_entity(self, self.pointer_location) {
             return hit.world_hit;
@@ -318,7 +318,7 @@ impl SpatilState {
     }
 
     pub(crate) fn cursor_on_focal_plane(&self) -> Option<Vector3<f32>> {
-        let camera = &self.wgpu_state.camera;
+        let camera = &self.wgpu_state.eye;
         raycast::cursor_ray(self, self.pointer_location)?
             .plane_hit(camera.target.to_vec(), -camera.forward())
     }
@@ -329,7 +329,7 @@ impl SpatilState {
     }
 
     pub fn centre_spawn_point(&self) -> Vector3<f32> {
-        let camera = &self.wgpu_state.camera;
+        let camera = &self.wgpu_state.eye;
         camera.target.to_vec() - camera.forward() * CENTRE_LIFT
     }
 
@@ -375,7 +375,7 @@ impl SpatilState {
     }
 
     fn pan_camera(&mut self, right_amount: f32, up_amount: f32) {
-        let (right, up) = self.wgpu_state.camera.screen_axes();
+        let (right, up) = self.wgpu_state.eye.screen_axes();
         let delta = right * right_amount + up * up_amount;
         self.wgpu_state.camera_controller.pan_by(delta);
     }
@@ -394,7 +394,7 @@ impl SpatilState {
             return;
         };
         self.unmaximize_for_drag(entity);
-        let (right, up) = self.wgpu_state.camera.screen_axes();
+        let (right, up) = self.wgpu_state.eye.screen_axes();
         let (sx, sy) = direction.screen_step();
         let step = (right * sx + up * sy) * self.config.input.move_step;
 

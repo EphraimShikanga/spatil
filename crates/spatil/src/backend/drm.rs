@@ -22,8 +22,9 @@ use smithay::utils::{DeviceFd, Rectangle, Size, Transform};
 use spatil_config::SpatilConfig;
 use spatil_hud::render::gpu;
 
-use crate::backend;
+use crate::backend::{self, BackendState, OutputTarget};
 use crate::cursor::CursorImage;
+use crate::outputs::NewOutput;
 use crate::output::{EdidIdentity, ModeCandidate, OutputInfo, parse_mode_spec, select_mode};
 use crate::frame_stats::FrameSample;
 use crate::renderer::{self, WgpuState};
@@ -55,31 +56,35 @@ struct HwCursor {
     refused: bool,
 }
 
-pub struct DrmOutput {
+/// The device every output shares: the seat session, the DRM device and its allocator.
+pub struct DrmBackend {
     session: LibSeatSession,
     device: DrmDevice,
     _gbm: GbmDevice<DrmDeviceFd>, // keeps the buffers/framebuffers valid
     drm_fd: DrmDeviceFd,
     allocator: GbmAllocator<DrmDeviceFd>,
     render_mods: Vec<Modifier>,
+    /// False while switched away to another VT.
+    active: bool,
+}
+
+/// One connector on its CRTC: what an output slot scans out through.
+pub struct DrmTarget {
     surface: DrmSurface,
     connector: connector::Handle,
-    connector_name: String,
     /// The connector's modes, in the order `OutputInfo::modes` lists them.
     modes: Vec<Mode>,
     /// A mode change from hot reload, applied at the next vblank, when no flip is pending.
     pending_mode: Option<Mode>,
     crtc: crtc::Handle,
     ring: Vec<ScanoutBuffer>,
-    front: usize,
-    first_flip_done: bool,
     mode_size: (i32, i32),
-    active: bool,
+    /// Plugged in; an unplugged connector pauses its scanout.
+    connected: bool,
     /// The screen is on (not off for idle, the lid or a client).
     powered: bool,
     /// Turning the CRTC off failed (a flip was still in flight); tried again at its vblank.
     clear_pending: bool,
-    last_vblank: Option<Duration>,
     cursor: Option<HwCursor>,
     /// A frame drawn while locked is queued for scanout; its vblank means it is on screen.
     locked_flip: bool,
@@ -137,10 +142,13 @@ fn try_run(config: SpatilConfig) -> Result<(), String> {
         DrmDevice::new(drm_fd.clone(), true).map_err(|e| display_busy("taking DRM master on", &path, &e))?;
     let gbm = GbmDevice::new(drm_fd.clone()).map_err(|e| format!("GbmDevice::new: {e}"))?;
 
-    let picked = pick_output(&drm, &config.output)?;
+    let usable = usable_outputs(&drm, &config.output)?;
+    for other in usable.iter().skip(1) {
+        tracing::info!("output {} is connected too; one output is shown for now", other.info.name);
+    }
+    let picked = usable.into_iter().next().ok_or("no connected connector with a usable CRTC found")?;
     let PickedOutput { connector, crtc, mode, .. } = picked;
     let (mw, mh) = mode.size();
-    let refresh_hz = mode.vrefresh();
     tracing::info!(
         "output: {} ({} {}, serial {:?}, {}x{} mm) mode {mw}x{mh}@{:.3}Hz crtc {crtc:?}",
         picked.info.name,
@@ -223,33 +231,35 @@ fn try_run(config: SpatilConfig) -> Result<(), String> {
         calloop.get_signal(),
         wgpu_state,
         config,
-        picked.info.clone(),
     );
     state.note_borrowing_ignored();
-    state.frame_stats.set_refresh_hz(refresh_hz);
-    state.drm = Some(DrmOutput {
+    state.backend = BackendState::Drm(Box::new(DrmBackend {
         session: session.clone(),
         device: drm,
         _gbm: gbm,
         drm_fd,
         allocator,
         render_mods,
-        surface,
-        connector,
-        connector_name: picked.info.name.clone(),
-        modes: picked.modes,
-        pending_mode: None,
-        crtc,
-        ring,
-        front: 0,
-        first_flip_done: false,
-        mode_size: (mw as i32, mh as i32),
         active: true,
-        powered: true,
-        clear_pending: false,
-        last_vblank: None,
-        cursor,
-        locked_flip: false,
+    }));
+    state.add_output(NewOutput {
+        info: picked.info.clone(),
+        target: OutputTarget::Drm(Box::new(DrmTarget {
+            surface,
+            connector,
+            modes: picked.modes,
+            pending_mode: None,
+            crtc,
+            ring,
+            mode_size: (mw as i32, mh as i32),
+            connected: true,
+            powered: true,
+            clear_pending: false,
+            cursor,
+            locked_flip: false,
+        })),
+        render_size: (mw as u32, mh as u32),
+        position: (0, 0).into(),
     });
 
     let mut libinput = Libinput::new_with_udev(LibinputSessionInterface::from(session.clone()));
@@ -269,7 +279,7 @@ fn try_run(config: SpatilConfig) -> Result<(), String> {
     calloop
         .handle()
         .insert_source(session_notifier, move |event, _, state: &mut SpatilState| {
-            let Some(drm) = state.drm.as_mut() else { return };
+            let Some(drm) = state.backend.drm_mut() else { return };
             match event {
                 SessionEvent::PauseSession => {
                     tracing::info!("session paused (VT switch away)");
@@ -301,24 +311,30 @@ fn try_run(config: SpatilConfig) -> Result<(), String> {
         .insert_source(
             drm_notifier,
             |event, meta: &mut Option<DrmEventMetadata>, state: &mut SpatilState| {
-                if let DrmEvent::VBlank(_crtc) = event {
+                if let DrmEvent::VBlank(crtc) = event {
+                    let Some(index) = state.drm_slot(crtc) else { return };
                     let ts = meta.as_ref().and_then(|m| match m.time {
                         DrmEventTime::Monotonic(d) => Some(d),
                         DrmEventTime::Realtime(_) => None,
                     });
-                    state.frame_presented(ts, meta.as_ref().map_or(0, |m| m.sequence));
-                    let dt_ms = state.vblank_dt_ms(ts);
-                    if state.drm.as_mut().is_some_and(|drm| std::mem::take(&mut drm.locked_flip)) {
-                        state.lock_frame_presented();
+                    state.frame_presented(index, ts, meta.as_ref().map_or(0, |m| m.sequence));
+                    let dt_ms = state.vblank_dt_ms(index, ts);
+                    let locked_flip = state
+                        .outputs
+                        .get_mut(index)
+                        .and_then(|s| s.target.drm_mut())
+                        .is_some_and(|t| std::mem::take(&mut t.locked_flip));
+                    if locked_flip {
+                        state.lock_frame_presented(index);
                     }
-                    state.render_drm_frame(dt_ms, false);
+                    state.render_drm_frame(index, dt_ms, false);
                 }
             },
         )
         .map_err(|e| format!("insert drm source: {e}"))?;
 
     // a udev change on our card signals a connector plug/unplug.
-    let our_device = state.drm.as_ref().map(|d| d.device.device_id());
+    let our_device = state.backend.drm().map(|d| d.device.device_id());
     let udev = UdevBackend::new(&seat_name).map_err(|e| format!("UdevBackend::new: {e}"))?;
     calloop
         .handle()
@@ -334,7 +350,9 @@ fn try_run(config: SpatilConfig) -> Result<(), String> {
     state.begin_session();
 
     // First frame does the modeset via commit(); vblanks drive the rest.
-    state.render_drm_frame(0.0, true);
+    for index in 0..state.outputs.len() {
+        state.render_drm_frame(index, 0.0, true);
+    }
 
     tracing::info!("DRM backend up; entering event loop");
     calloop
@@ -349,46 +367,49 @@ fn try_run(config: SpatilConfig) -> Result<(), String> {
 }
 
 impl SpatilState {
-    pub fn render_drm_frame(&mut self, dt_ms: f32, initial: bool) {
+    /// The output scanning out through `crtc`.
+    pub fn drm_slot(&self, crtc: crtc::Handle) -> Option<usize> {
+        self.outputs.iter().position(|s| s.target.drm().is_some_and(|t| t.crtc == crtc))
+    }
+
+    pub fn render_drm_frame(&mut self, index: usize, dt_ms: f32, initial: bool) {
+        if !self.backend.active() {
+            return;
+        }
         {
-            let Some(drm) = self.drm.as_mut() else { return };
-            if !drm.active {
+            let Some(slot) = self.outputs.get_mut(index) else { return };
+            let vblank = &mut slot.vblank;
+            let Some(target) = slot.target.drm_mut() else { return };
+            if !target.connected {
                 return;
             }
-            if !drm.powered {
-                if drm.clear_pending {
-                    drm.clear_output();
+            if !target.powered {
+                if target.clear_pending {
+                    target.clear_output(vblank);
                 }
                 return;
             }
         }
 
-        let _retired_ring = self.apply_pending_mode();
+        let _retired_ring = self.apply_pending_mode(index);
         let started = Instant::now();
         self.reveal_pending();
         self.tick_animations(dt_ms);
         let ticked = Instant::now();
 
-        // Clone the view (Arc) + copy the fb handle so no borrow of self.drm is held
+        // Clone the view (Arc) + copy the fb handle so no borrow of the slot is held
         // across the mutable render below.
         let (idx, view, fb) = {
-            let drm = self.drm.as_ref().unwrap();
-            let idx = if initial {
-                0
-            } else {
-                (drm.front + 1) % drm.ring.len()
-            };
-            (
-                idx,
-                drm.ring[idx].view.clone(),
-                *drm.ring[idx].framebuffer.as_ref(),
-            )
+            let slot = self.outputs.get(index).unwrap();
+            let target = slot.target.drm().unwrap();
+            let idx = if initial { 0 } else { (slot.vblank.front + 1) % target.ring.len() };
+            (idx, target.ring[idx].view.clone(), *target.ring[idx].framebuffer.as_ref())
         };
 
-        self.wgpu_state.render(&mut self.world, &view);
-        let feedback = self.take_frame_feedback();
+        let frame = self.render_output(index, &view);
+        let feedback = self.take_frame_feedback(index);
         let rendered = Instant::now();
-        self.render_capture();
+        self.render_capture(index);
 
         // Block until the GPU write completes before scanning out. A KMS in-fence
         // would avoid the CPU stall, but wgpu 30 exposes no exportable fence from
@@ -401,7 +422,9 @@ impl SpatilState {
         });
         let waited = Instant::now();
         if let Err(err) = poll {
-            self.frame_stats.record_skipped();
+            if let Some(slot) = self.outputs.get_mut(index) {
+                slot.frame_stats.record_skipped();
+            }
             tracing::error!(
                 "GPU wait failed ({err:?}) after {GPU_WAIT_TIMEOUT:?}; skipping flip \
                  (loop stays responsive -- Super+Shift+q or a VT switch still work)"
@@ -410,10 +433,12 @@ impl SpatilState {
             return;
         }
 
-        let drm = self.drm.as_mut().unwrap();
-        let (w, h) = drm.mode_size;
+        let slot = self.outputs.get_mut(index).unwrap();
+        let vblank = &mut slot.vblank;
+        let target = slot.target.drm_mut().unwrap();
+        let (w, h) = target.mode_size;
         let plane = PlaneState {
-            handle: drm.surface.plane(),
+            handle: target.surface.plane(),
             config: Some(PlaneConfig {
                 src: Rectangle::from_size(Size::from((w as f64, h as f64))),
                 dst: Rectangle::from_size(Size::from((w, h))),
@@ -425,39 +450,42 @@ impl SpatilState {
             }),
         };
 
-        let result = if drm.first_flip_done {
-            drm.surface.page_flip([plane], true)
+        let result = if vblank.first_flip_done {
+            target.surface.page_flip([plane], true)
         } else {
-            drm.surface.commit([plane], true)
+            target.surface.commit([plane], true)
         };
         let flipped = match result {
             Ok(()) => {
-                if !drm.first_flip_done {
+                if !vblank.first_flip_done {
                     tracing::info!("initial modeset committed; display should be live");
                 }
-                drm.front = idx;
-                drm.first_flip_done = true;
-                drm.locked_flip = self.wgpu_state.last_frame.locked;
+                vblank.front = idx;
+                vblank.first_flip_done = true;
+                target.locked_flip = frame.locked;
                 true
             }
             Err(err) => {
-                tracing::error!("DRM {} failed: {err}", if drm.first_flip_done { "page-flip" } else { "commit" });
+                tracing::error!("DRM {} failed: {err}", if vblank.first_flip_done { "page-flip" } else { "commit" });
                 false
             }
         };
         match flipped {
-            true => self.presentation_in_flight.extend(feedback),
+            true => slot.presentation_in_flight.extend(feedback),
             false => self.frame_dropped(feedback),
         }
-        self.frame_stats.record_frame(FrameSample {
+        let sample = FrameSample {
             tick: ticked - started,
             render_cpu: rendered - ticked,
             gpu_wait: Some(waited - rendered),
             total: started.elapsed(),
-        });
+        };
+        if let Some(slot) = self.outputs.get_mut(index) {
+            slot.frame_stats.record_frame(sample, &self.commit_stats);
+        }
         self.poll_capture();
 
-        self.send_frame_callbacks();
+        self.send_frame_callbacks(index);
         if let Err(err) = self.display_handle.flush_clients() {
             tracing::warn!("failed to flush clients: {err}");
         }
@@ -466,69 +494,96 @@ impl SpatilState {
     /// Starts scanout again from a fresh frame: after a VT switch back, the screen coming on,
     /// and resume. The next commit is a modeset, which also re-enables a cleared CRTC.
     pub fn restart_scanout(&mut self) {
-        let Some(drm) = self.drm.as_mut() else { return };
-        if !drm.active || !drm.powered {
+        for index in 0..self.outputs.len() {
+            self.restart_output(index);
+        }
+    }
+
+    fn restart_output(&mut self, index: usize) {
+        if !self.backend.active() {
             return;
         }
-        drm.first_flip_done = false;
-        drm.last_vblank = None;
-        drm.locked_flip = false;
-        drm.rearm_cursor();
-        self.render_drm_frame(0.0, true);
+        {
+            let Some(drm) = self.backend.drm() else { return };
+            let Some(slot) = self.outputs.get_mut(index) else { return };
+            let vblank = &mut slot.vblank;
+            let Some(target) = slot.target.drm_mut().filter(|t| t.powered && t.connected) else { return };
+            vblank.first_flip_done = false;
+            vblank.last = None;
+            target.locked_flip = false;
+            target.rearm_cursor(&drm.device);
+        }
+        self.render_drm_frame(index, 0.0, true);
     }
 
     /// After suspend the CRTC may have been reset under us: forget what smithay thinks it is.
     pub fn drm_resume_reset(&mut self) {
-        let Some(drm) = self.drm.as_mut().filter(|d| d.active) else { return };
-        if let Err(err) = drm.surface.reset_state() {
-            tracing::warn!("resume: could not reset the display state: {err}");
+        if !self.backend.active() {
+            return;
         }
-        drm.clear_pending = false;
+        for slot in self.outputs.iter_mut() {
+            let Some(target) = slot.target.drm_mut() else { continue };
+            if let Err(err) = target.surface.reset_state() {
+                tracing::warn!("resume: could not reset the display state: {err}");
+            }
+            target.clear_pending = false;
+        }
     }
 
     /// The screen off (the CRTC inactive, or DPMS off on a legacy device) or on again.
-    pub fn drm_power(&mut self, on: bool) {
-        let Some(drm) = self.drm.as_mut() else { return };
-        if drm.powered == on {
-            return;
-        }
-        drm.powered = on;
-        if !drm.active {
-            return;
-        }
-        if on {
-            drm.clear_pending = false;
-            self.restart_scanout();
-        } else {
-            if let Some(cursor) = drm.cursor.as_mut() {
-                disarm(&drm.device, drm.crtc, cursor);
+    pub fn drm_power(&mut self, index: usize, on: bool) {
+        let active = self.backend.active();
+        {
+            let Some(drm) = self.backend.drm() else { return };
+            let Some(slot) = self.outputs.get_mut(index) else { return };
+            let vblank = &mut slot.vblank;
+            let Some(target) = slot.target.drm_mut() else { return };
+            if target.powered == on {
+                return;
             }
-            drm.clear_pending = true;
-            drm.clear_output();
+            target.powered = on;
+            if !active {
+                return;
+            }
+            if !on {
+                if let Some(cursor) = target.cursor.as_mut() {
+                    disarm(&drm.device, target.crtc, cursor);
+                }
+                target.clear_pending = true;
+                target.clear_output(vblank);
+                return;
+            }
+            target.clear_pending = false;
         }
+        self.restart_output(index);
     }
 
-    /// Hot reload: re-resolves `[output] mode` against the connector. A changed connector
-    /// needs a restart; nested, the window decides the mode and this does nothing.
+    /// Hot reload: re-resolves `[output] mode` against the primary output's connector. A changed
+    /// connector needs a restart; nested, the window decides the mode and this does nothing.
     pub fn request_output_mode(&mut self, cfg: &spatil_config::Output) {
-        let Some(drm) = self.drm.as_mut() else { return };
-        if cfg.connector != "auto" && !cfg.connector.eq_ignore_ascii_case(&drm.connector_name) {
+        let Some(slot) = self.outputs.primary_mut() else { return };
+        let name = slot.info.name.clone();
+        let Some(target) = slot.target.drm_mut() else { return };
+        if cfg.connector != "auto" && !cfg.connector.eq_ignore_ascii_case(&name) {
             tracing::warn!("[output] connector {:?} takes effect after a restart", cfg.connector);
         }
-        let Some(mode) = choose_mode(&drm.modes, &cfg.mode) else { return };
-        let current = drm.pending_mode.unwrap_or_else(|| drm.surface.pending_mode());
+        let Some(mode) = choose_mode(&target.modes, &cfg.mode) else { return };
+        let current = target.pending_mode.unwrap_or_else(|| target.surface.pending_mode());
         if mode != current {
-            drm.pending_mode = Some(mode);
+            target.pending_mode = Some(mode);
         }
     }
 
     /// Returns the old ring, which must outlive the modeset commit that replaces its
     /// buffer on screen.
-    fn apply_pending_mode(&mut self) -> Option<Vec<ScanoutBuffer>> {
-        let drm = self.drm.as_mut()?;
-        let mode = drm.pending_mode.take()?;
+    fn apply_pending_mode(&mut self, index: usize) -> Option<Vec<ScanoutBuffer>> {
+        let drm = self.backend.drm_mut()?;
+        let slot = self.outputs.get_mut(index)?;
+        let vblank = &mut slot.vblank;
+        let target = slot.target.drm_mut()?;
+        let mode = target.pending_mode.take()?;
         let (w, h) = mode.size();
-        if let Err(err) = drm.surface.use_mode(mode) {
+        if let Err(err) = target.surface.use_mode(mode) {
             tracing::warn!("output mode {w}x{h} refused: {err}");
             return None;
         }
@@ -536,33 +591,34 @@ impl SpatilState {
             Ok(ring) => ring,
             Err(err) => {
                 tracing::warn!("no scanout ring for {w}x{h} ({err}); keeping the current mode");
-                let _ = drm.surface.use_mode(drm.surface.current_mode());
+                let _ = target.surface.use_mode(target.surface.current_mode());
                 return None;
             }
         };
-        let retired = std::mem::replace(&mut drm.ring, ring);
-        drm.mode_size = (w as i32, h as i32);
-        drm.front = 0;
-        drm.first_flip_done = false;
-        drm.last_vblank = None;
-        self.wgpu_state.resize(w as u32, h as u32);
-        self.set_output_mode(OutputMode::from(mode));
+        let retired = std::mem::replace(&mut target.ring, ring);
+        target.mode_size = (w as i32, h as i32);
+        vblank.front = 0;
+        vblank.first_flip_done = false;
+        vblank.last = None;
+        let name = slot.info.name.clone();
+        self.resize_output(&name, w as u32, h as u32);
+        self.set_output_mode(&name, OutputMode::from(mode));
         Some(retired)
     }
 
-    pub fn vblank_dt_ms(&mut self, now: Option<Duration>) -> f32 {
-        let Some(drm) = self.drm.as_mut() else {
+    pub fn vblank_dt_ms(&mut self, index: usize, now: Option<Duration>) -> f32 {
+        let Some(slot) = self.outputs.get_mut(index) else {
             return 16.6;
         };
-        match (now, drm.last_vblank) {
+        match (now, slot.vblank.last) {
             (Some(now), Some(last)) => {
-                drm.last_vblank = Some(now);
+                slot.vblank.last = Some(now);
                 let interval = now.saturating_sub(last).as_secs_f32() * 1000.0;
-                self.frame_stats.record_interval(interval);
+                slot.frame_stats.record_interval(interval);
                 interval
             }
             (Some(now), None) => {
-                drm.last_vblank = Some(now);
+                slot.vblank.last = Some(now);
                 0.0
             }
             (None, _) => 16.6,
@@ -570,26 +626,29 @@ impl SpatilState {
     }
 
     pub fn handle_connector_hotplug(&mut self) {
-        let Some(drm) = self.drm.as_mut() else { return };
-        let connected = drm
-            .device
-            .get_connector(drm.connector, true)
-            .map(|c| c.state() == connector::State::Connected)
-            .unwrap_or(false);
-        match (connected, drm.active) {
-            (false, true) => {
-                tracing::warn!("output disconnected; pausing scanout");
-                drm.active = false;
+        let Some(drm) = self.backend.drm() else { return };
+        for slot in self.outputs.iter_mut() {
+            let Some(target) = slot.target.drm_mut() else { continue };
+            let connected = drm
+                .device
+                .get_connector(target.connector, true)
+                .map(|c| c.state() == connector::State::Connected)
+                .unwrap_or(false);
+            match (connected, target.connected) {
+                (false, true) => {
+                    tracing::warn!("output disconnected; pausing scanout");
+                    target.connected = false;
+                }
+                (true, false) => {
+                    tracing::info!("output reconnected; restart Spatil to re-initialize it");
+                }
+                _ => {}
             }
-            (true, false) => {
-                tracing::info!("output reconnected; restart Spatil to re-initialize it");
-            }
-            _ => {}
         }
     }
 
     pub fn change_vt(&mut self, vt: i32) {
-        match self.drm.as_mut() {
+        match self.backend.drm_mut() {
             Some(drm) => {
                 if let Err(err) = drm.session.change_vt(vt) {
                     tracing::warn!("change_vt({vt}) failed: {err}");
@@ -600,33 +659,40 @@ impl SpatilState {
     }
 
     pub fn move_hw_cursor(&self) {
-        if let Some(drm) = &self.drm
-            && let Some(cursor) = &drm.cursor
+        let Some(drm) = self.backend.drm() else { return };
+        let Some(slot) = self.outputs.at(self.pointer_location) else { return };
+        if let Some(target) = slot.target.drm()
+            && let Some(cursor) = &target.cursor
             && cursor.armed
         {
-            let x = self.pointer_location.x as i32 - cursor.hotspot.0;
-            let y = self.pointer_location.y as i32 - cursor.hotspot.1;
+            let local = slot.local(self.pointer_location);
+            let x = local.x as i32 - cursor.hotspot.0;
+            let y = local.y as i32 - cursor.hotspot.1;
             #[allow(deprecated)]
-            let _ = drm.device.move_cursor(drm.crtc, (x, y));
+            let _ = drm.device.move_cursor(target.crtc, (x, y));
         }
     }
 
-    /// Puts `image` on the cursor plane, or clears the plane; false when the image must be
-    /// drawn as a HUD quad instead (always, nested).
+    /// Puts `image` on the cursor plane of the output under the pointer, or clears it; false
+    /// when the image must be drawn as a HUD quad instead (always, nested).
     pub fn show_hw_cursor(&mut self, image: Option<&CursorImage>) -> bool {
         let fill = crate::familiar::night_light::tint_srgb8([255; 3], self.wgpu_state.night_light);
-        let Some(drm) = self.drm.as_mut() else { return false };
-        if !drm.active || !drm.powered {
+        let active = self.backend.active();
+        let Some(drm) = self.backend.drm() else { return false };
+        let Some(index) = self.outputs.index_at(self.pointer_location) else { return false };
+        let Some(target) = self.outputs.get_mut(index).and_then(|s| s.target.drm_mut()) else { return false };
+        if !active || !target.powered {
             return true;
         }
-        let Some(cursor) = drm.cursor.as_mut().filter(|c| !c.refused) else { return false };
+        let crtc = target.crtc;
+        let Some(cursor) = target.cursor.as_mut().filter(|c| !c.refused) else { return false };
         let Some(image) = image else {
-            disarm(&drm.device, drm.crtc, cursor);
+            disarm(&drm.device, crtc, cursor);
             return true;
         };
         let fits = image.size.0 <= cursor.plane.0 && image.size.1 <= cursor.plane.1;
         let Some(pixels) = image.pixels.bytes().filter(|_| fits) else {
-            disarm(&drm.device, drm.crtc, cursor);
+            disarm(&drm.device, crtc, cursor);
             return false;
         };
         let content = (image.key.clone(), fill);
@@ -645,14 +711,14 @@ impl SpatilState {
         if let Err(err) = mapped {
             tracing::warn!("cannot map the cursor buffer ({err}); drawing the cursor in the HUD");
             cursor.refused = true;
-            disarm(&drm.device, drm.crtc, cursor);
+            disarm(&drm.device, crtc, cursor);
             return false;
         }
         #[allow(deprecated)]
-        if let Err(err) = drm.device.set_cursor2(drm.crtc, Some(&cursor.buffers[back]), image.hotspot) {
+        if let Err(err) = drm.device.set_cursor2(crtc, Some(&cursor.buffers[back]), image.hotspot) {
             tracing::warn!("the cursor plane refused an image ({err}); drawing the cursor in the HUD");
             cursor.refused = true;
-            disarm(&drm.device, drm.crtc, cursor);
+            disarm(&drm.device, crtc, cursor);
             return false;
         }
         cursor.front = back;
@@ -693,29 +759,29 @@ fn write_cursor(map: &mut [u8], pitch: usize, pixels: &[u8], (w, h): (u32, u32),
     }
 }
 
-impl DrmOutput {
-    /// False while switched away or unplugged: nothing of the session is on screen.
+impl DrmBackend {
+    /// False while switched away: nothing of the session is on screen.
     pub fn is_active(&self) -> bool {
         self.active
     }
+}
 
-    fn clear_output(&mut self) {
+impl DrmTarget {
+    fn clear_output(&mut self, vblank: &mut crate::outputs::Vblank) {
         match self.surface.clear() {
             Ok(()) => {
                 self.clear_pending = false;
-                self.first_flip_done = false;
+                vblank.first_flip_done = false;
             }
             Err(err) => tracing::debug!("output off deferred to the next vblank: {err}"),
         }
     }
 
     #[allow(deprecated)]
-    fn rearm_cursor(&self) {
+    fn rearm_cursor(&self, device: &DrmDevice) {
         if let Some(cursor) = &self.cursor
             && cursor.armed
-            && let Err(err) = self
-                .device
-                .set_cursor2(self.crtc, Some(&cursor.buffers[cursor.front]), cursor.hotspot)
+            && let Err(err) = device.set_cursor2(self.crtc, Some(&cursor.buffers[cursor.front]), cursor.hotspot)
         {
             tracing::warn!("failed to re-arm hardware cursor after VT switch: {err}");
         }
@@ -745,12 +811,15 @@ struct PickedOutput {
     info: OutputInfo,
 }
 
-fn pick_output(drm: &DrmDevice, cfg: &spatil_config::Output) -> Result<PickedOutput, String> {
+/// Every connected connector that can get a CRTC no earlier one took, `[output] connector`
+/// first when it names one.
+fn usable_outputs(drm: &DrmDevice, cfg: &spatil_config::Output) -> Result<Vec<PickedOutput>, String> {
     let res = drm
         .resource_handles()
         .map_err(|e| format!("resource_handles: {e}"))?;
-    let want_connector = (cfg.connector != "auto").then(|| cfg.connector.as_str());
+    let want_connector = (cfg.connector != "auto").then_some(cfg.connector.as_str());
 
+    let mut connected = Vec::new();
     for conn_handle in res.connectors() {
         let Ok(conn) = drm.get_connector(*conn_handle, false) else {
             continue;
@@ -759,29 +828,44 @@ fn pick_output(drm: &DrmDevice, cfg: &spatil_config::Output) -> Result<PickedOut
             continue;
         }
         let name = connector_name(&conn);
-        if let Some(want) = want_connector
-            && !name.eq_ignore_ascii_case(want)
-        {
-            continue;
-        }
         let modes = conn.modes().to_vec();
         let Some(mode) = choose_mode(&modes, &cfg.mode) else {
             continue;
         };
-        for enc_handle in conn.encoders() {
-            let Ok(enc) = drm.get_encoder(*enc_handle) else {
-                continue;
-            };
-            if let Some(crtc) = res.filter_crtcs(enc.possible_crtcs()).into_iter().next() {
-                tracing::info!("selected connector {name}");
-                let info = describe_connector(drm, &conn, name, &modes, mode);
-                return Ok(PickedOutput { connector: *conn_handle, crtc, mode, modes, info });
+        let crtcs: Vec<crtc::Handle> = conn
+            .encoders()
+            .iter()
+            .filter_map(|e| drm.get_encoder(*e).ok())
+            .flat_map(|enc| res.filter_crtcs(enc.possible_crtcs()))
+            .collect();
+        connected.push((conn, name, modes, mode, crtcs));
+    }
+    if let Some(want) = want_connector {
+        match connected.iter().position(|(_, name, ..)| name.eq_ignore_ascii_case(want)) {
+            Some(i) => {
+                let wanted = connected.remove(i);
+                connected.insert(0, wanted);
             }
+            None => return Err(format!("configured connector {want:?} not connected / has no CRTC")),
         }
     }
-    match want_connector {
-        Some(want) => Err(format!("configured connector {want:?} not connected / has no CRTC")),
-        None => Err("no connected connector with a usable CRTC found".into()),
+
+    let possible: Vec<Vec<crtc::Handle>> = connected.iter().map(|(.., crtcs)| crtcs.clone()).collect();
+    let assigned = crate::outputs::assign_crtcs(&possible);
+    let mut usable = Vec::new();
+    for ((conn, name, modes, mode, _), crtc) in connected.into_iter().zip(assigned) {
+        let Some(crtc) = crtc else {
+            tracing::warn!("{name} is connected but every CRTC that can drive it is taken");
+            continue;
+        };
+        tracing::info!("selected connector {name}");
+        let info = describe_connector(drm, &conn, name, &modes, mode);
+        usable.push(PickedOutput { connector: conn.handle(), crtc, mode, modes, info });
+    }
+    match (usable.is_empty(), want_connector) {
+        (true, Some(want)) => Err(format!("configured connector {want:?} not connected / has no CRTC")),
+        (true, None) => Err("no connected connector with a usable CRTC found".into()),
+        _ => Ok(usable),
     }
 }
 

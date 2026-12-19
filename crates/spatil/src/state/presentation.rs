@@ -264,8 +264,8 @@ impl SpatilState {
             "idle_inhibitors": self.idle_inhibitors_report(),
             "outputs": self.outputs_report(),
             "camera": {
-                "eye": [self.wgpu_state.camera.eye.x, self.wgpu_state.camera.eye.y, self.wgpu_state.camera.eye.z],
-                "target": [self.wgpu_state.camera.target.x, self.wgpu_state.camera.target.y, self.wgpu_state.camera.target.z],
+                "eye": [self.wgpu_state.eye.eye.x, self.wgpu_state.eye.eye.y, self.wgpu_state.eye.eye.z],
+                "target": [self.wgpu_state.eye.target.x, self.wgpu_state.eye.target.y, self.wgpu_state.eye.target.z],
             },
             "switch_candidate": self.switching.as_ref().and_then(|s| s.session.candidate())
                 .and_then(|e| self.world.get::<&WaylandSurface>(e).ok().map(|s| s.window_id)),
@@ -287,7 +287,7 @@ impl SpatilState {
     }
 
     fn raised_size(&self, target: WindowState) -> (i32, i32) {
-        let (w, h) = (self.wgpu_state.width as f32, self.wgpu_state.height as f32);
+        let (w, h) = { let (w, h) = self.primary_size(); (w as f32, h as f32) };
         let fill = match target {
             WindowState::Fullscreen => 1.0,
             _ => self.config.input.present_fill.clamp(0.1, 1.0),

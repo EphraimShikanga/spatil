@@ -188,7 +188,7 @@ impl SpatilState {
         if self.session_locked() {
             return self.capture_finished(Outcome { kind, result: Err("the session is locked".into()) });
         }
-        if self.drm.as_ref().is_some_and(|drm| !drm.is_active()) {
+        if !self.backend.active() {
             return self.capture_finished(Outcome { kind, result: Err("the output is not active (VT switched away)".into()) });
         }
         if self.capture.done.is_none() {
@@ -223,13 +223,16 @@ impl SpatilState {
         self.request_capture(kind);
     }
 
-    /// After a frame's render: draws the same frame again offscreen if a capture is waiting.
-    pub fn render_capture(&mut self) {
-        if self.capture.pending.is_empty() || self.capture.in_flight.is_some() {
+    /// After output `index`'s render: draws the same frame again offscreen if a capture of it
+    /// is waiting.
+    pub fn render_capture(&mut self, index: usize) {
+        if index != 0 || self.capture.pending.is_empty() || self.capture.in_flight.is_some() {
             return;
         }
+        let Some(slot) = self.outputs.get(index) else { return };
+        let (width, height) = slot.render_size;
         let gpu = &mut self.wgpu_state;
-        let (width, height, format) = (gpu.width.max(1), gpu.height.max(1), gpu.format);
+        let format = gpu.format;
         let fits = self.capture.target.as_ref().is_some_and(|t| {
             t.readback.width == width && t.readback.height == height && t.readback.format == format
         });
@@ -253,10 +256,10 @@ impl SpatilState {
         // The plane's cursor is not in the frame; this copy draws it as the HUD quad instead.
         let cursor = gpu.cursor_plane_draw.clone().or_else(|| gpu.cursor_draw.clone());
         let shown = std::mem::replace(&mut gpu.cursor_draw, cursor);
-        let last_frame = gpu.last_frame;
-        gpu.render(&mut self.world, &view);
-        gpu.last_frame = last_frame;
+        self.draw_output(index, &view);
+        let gpu = &mut self.wgpu_state;
         gpu.cursor_draw = shown;
+        let target = self.capture.target.as_ref().unwrap();
 
         let mut encoder =
             gpu.device.create_command_encoder(&wgpu::CommandEncoderDescriptor { label: Some("capture copy") });
@@ -358,7 +361,7 @@ impl SpatilState {
             "level": self.familiar.level_report(),
             "build": { "commit": env!("SPATIL_GIT_COMMIT"), "version": env!("CARGO_PKG_VERSION") },
             "backend": backend,
-            "output": self.output_info.report(),
+            "output": self.outputs.primary().map(|o| o.info.report()),
             "adapter": self.wgpu_state.adapter_name,
             "config_path": spatil_config::SpatilConfig::config_path(),
         })

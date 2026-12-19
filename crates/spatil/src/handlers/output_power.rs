@@ -32,10 +32,7 @@ fn mode(on: bool) -> Mode {
 
 impl SpatilState {
     fn output_on(&self, name: &str) -> Option<bool> {
-        if self.output_power.is_empty() {
-            return (self.output.name() == name).then_some(true);
-        }
-        self.output_power.iter().find(|o| o.name == name).map(|o| o.on)
+        self.outputs.by_name(name).map(|o| o.power.on)
     }
 
     /// Tells every protocol object its output's power, after a change; `failed` once its

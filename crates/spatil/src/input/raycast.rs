@@ -30,19 +30,20 @@ pub struct SurfaceHit {
     pub local_point: Point<f64, Logical>,
 }
 
-/// `cursor_pos` is in host-window pixels.
+/// `cursor_pos` is in the global layout space; the output under it casts the ray.
 pub fn cursor_ray(state: &SpatilState, cursor_pos: Point<f64, Logical>) -> Option<Ray> {
-    let width = state.wgpu_state.width as f32;
-    let height = state.wgpu_state.height as f32;
+    let slot = state.outputs.at(cursor_pos)?;
+    let (width, height) = (slot.render_size.0 as f32, slot.render_size.1 as f32);
     if width <= 0.0 || height <= 0.0 {
         return None;
     }
+    let local = slot.local(cursor_pos);
 
     // Cursor pixels -> NDC. Screen Y grows downward, clip Y upward, so flip Y.
-    let ndc_x = (cursor_pos.x as f32 / width) * 2.0 - 1.0;
-    let ndc_y = 1.0 - (cursor_pos.y as f32 / height) * 2.0;
+    let ndc_x = (local.x as f32 / width) * 2.0 - 1.0;
+    let ndc_y = 1.0 - (local.y as f32 / height) * 2.0;
 
-    let inv_vp = state.wgpu_state.camera.build_inverse_view_projection_matrix()?;
+    let inv_vp = slot.camera.build_inverse_view_projection_matrix()?;
 
     // Unproject the near (z=0) and far (z=1) clip points.
     let near = unproject(&inv_vp, ndc_x, ndc_y, 0.0)?;

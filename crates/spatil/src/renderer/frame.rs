@@ -6,7 +6,9 @@ use spatil_hud::render::quad::{QuadUniform, hud_mvp, projected_mvp};
 use spatil_hud::render::texture::TexturedQuad;
 
 use super::WgpuState;
+use super::LockView;
 use super::backdrop::BackdropUniform;
+use super::pipeline::Camera;
 use super::cursor::CursorSource;
 use super::grid::GridUniform;
 use super::night_light::NightLightUniform;
@@ -76,6 +78,7 @@ struct View {
     view_proj: Matrix4<f32>,
     inv_view_proj: Matrix4<f32>,
     light_view_proj: Matrix4<f32>,
+    eye: cgmath::Point3<f32>,
 }
 
 /// Visible surfaces as (index into `quads`, sort key), back to front.
@@ -86,17 +89,40 @@ struct Windows {
     raised: Vec<(usize, f32)>,
 }
 
+/// One output's frame: where it goes, which camera sees it, and what it shows.
+pub struct RenderTarget<'a> {
+    pub view: &'a wgpu::TextureView,
+    pub depth: &'a wgpu::TextureView,
+    pub size: (u32, u32),
+    /// The output's place in the layout: the cursor's corners are global.
+    pub origin: (f32, f32),
+    pub camera: &'a Camera,
+    /// Layer surfaces, the orb and Familiar's panels.
+    pub hud: bool,
+    /// The cursor quad.
+    pub cursor: bool,
+    /// The screen is off: black.
+    pub off: bool,
+    /// The session is locked: only this output's lock surface.
+    pub lock: Option<&'a LockView>,
+}
+
 impl WgpuState {
-    /// Draws one frame into `view` (a winit swapchain image or a DRM scanout texture)
-    /// and submits it. The backend owns acquire/present; this never touches a `Surface`.
-    pub fn render(&mut self, world: &mut hecs::World, view: &wgpu::TextureView) {
-        if self.output_off {
-            self.render_off(view);
-            return;
+    /// Poses the eye for this frame and every window's world matrix, once for all outputs.
+    pub fn pose_world(&mut self, world: &mut hecs::World) {
+        self.pose_camera();
+        // After the camera, because billboards are turned to face it.
+        update_world_matrices(world, &self.eye);
+    }
+
+    /// Draws one output's frame into `target.view` (a winit swapchain image or a DRM scanout
+    /// texture) and submits it. The backend owns acquire/present; this never touches a `Surface`.
+    pub fn render(&mut self, world: &hecs::World, target: &RenderTarget) -> FrameDraw {
+        if target.off {
+            return self.render_off(target);
         }
-        if let Some(lock) = self.lock_view.clone() {
-            self.render_locked(&lock, view);
-            return;
+        if let Some(lock) = target.lock {
+            return self.render_locked(lock, target);
         }
         let night_light = self.prepare_night_light();
         let mut encoder = self
@@ -106,9 +132,7 @@ impl WgpuState {
             });
 
         let presence = self.scene_presence();
-        self.pose_camera();
-        // After the camera, because billboards are turned to face it.
-        update_world_matrices(world, &self.camera);
+        let camera = target.camera;
 
         // A fullscreen window is the whole picture: the world behind is not dimmed,
         // it is not drawn.
@@ -130,21 +154,23 @@ impl WgpuState {
             .flat_backdrop
             .unwrap_or_else(|| lerp4(self.strata.void_color, self.aether.void_color, presence));
         let matrices = View {
-            view_proj: self.camera.build_view_projection_matrix(),
-            inv_view_proj: self
-                .camera
+            view_proj: camera.build_view_projection_matrix(),
+            inv_view_proj: camera
                 .build_inverse_view_projection_matrix()
-                .unwrap_or_else(|| Matrix4::identity()),
-            light_view_proj: light_view_projection(self.strata.light_position, (self.width, self.height)),
+                .unwrap_or_else(Matrix4::identity),
+            light_view_proj: light_view_projection(self.strata.light_position, target.size),
+            eye: camera.eye,
         };
 
         let windows = self.prepare_windows(world, &matrices, &raised, world_hidden, presence);
-        self.hud.shape();
-        let layers = self.prepare_layers();
-        self.prepare_orb();
-        (self.hud.accent, self.hud.body) = (self.orb.accent_color, self.orb.body_color);
-        self.hud.upload();
-        let cursor_drawn = self.prepare_cursor();
+        let layers = if target.hud { self.prepare_layers(target.size) } else { Vec::new() };
+        if target.hud {
+            self.hud.shape();
+            self.prepare_orb(target.size);
+            (self.hud.accent, self.hud.body) = (self.orb.accent_color, self.orb.body_color);
+            self.hud.upload();
+        }
+        let cursor_drawn = target.cursor && self.prepare_cursor(target);
 
         // Runs even with no windows, so the map is cleared to 1.0 (unoccluded)
         // every frame rather than sampled stale by the grid.
@@ -158,7 +184,7 @@ impl WgpuState {
             self.prepare_backdrop(dim);
         }
         if draw_particles {
-            self.prepare_particles(&matrices, field_alpha);
+            self.prepare_particles(&matrices, camera, field_alpha);
         }
         let idle_dim = self.idle_dim.clamp(0.0, 1.0) * IDLE_DIM;
         if idle_dim > 0.001 {
@@ -170,7 +196,7 @@ impl WgpuState {
         }
 
         {
-            let mut pass = begin_pass(&mut encoder, "Render Pass", view, &self.depth_texture_view, clear);
+            let mut pass = begin_pass(&mut encoder, "Render Pass", target.view, target.depth, clear);
             // Backdrop first, windows, then the floor last (fills where no window drew).
             if draw_particles {
                 self.draw_particles(&mut pass);
@@ -193,26 +219,29 @@ impl WgpuState {
                 pass.set_bind_group(0, &self.idle_backdrop.uniform_bind_group, &[]);
                 pass.draw(0..3, 0..1);
             }
-            self.draw_orb(&mut pass);
-            self.hud.draw(&mut pass);
-            if cursor_drawn {
-                self.draw_cursor(&mut pass);
+            if target.hud {
+                self.draw_orb(&mut pass);
+                self.hud.draw(&mut pass);
             }
-            self.draw_night_light(&mut pass, night_light);
+            if cursor_drawn {
+                self.draw_cursor(&mut pass, target.size);
+            }
+            self.draw_night_light(&mut pass, night_light, target.size);
         }
 
         self.queue.submit(std::iter::once(encoder.finish()));
-        self.last_frame = FrameDraw {
+        let hud = target.hud;
+        FrameDraw {
             windows: windows.ambient.len() + windows.raised.len(),
             hud_layers: layers.len(),
-            tray: self.hud.icon_count(),
-            panels: self.hud.panel_count(),
-            text_glyphs: self.hud.glyph_count(),
-            orb: self.orb_frame.is_some(),
+            tray: if hud { self.hud.icon_count() } else { 0 },
+            panels: if hud { self.hud.panel_count() } else { 0 },
+            text_glyphs: if hud { self.hud.glyph_count() } else { 0 },
+            orb: hud && self.orb_frame.is_some(),
             cursor: cursor_drawn,
             night_light,
             ..FrameDraw::default()
-        };
+        }
     }
 
     /// Sorts the visible surfaces and writes their uniforms.
@@ -335,8 +364,8 @@ impl WgpuState {
     }
 
     /// Writes the layer-shell surfaces' uniforms; returns their quads, back to front.
-    fn prepare_layers(&self) -> Vec<usize> {
-        let (screen_w, screen_h) = (self.width.max(1) as f32, self.height.max(1) as f32);
+    fn prepare_layers(&self, size: (u32, u32)) -> Vec<usize> {
+        let (screen_w, screen_h) = (size.0.max(1) as f32, size.1.max(1) as f32);
         let mut hud_list: Vec<usize> = Vec::new();
         for entry in &self.hud_layout {
             let Some(idx) = self.quads.iter().position(|(qid, _)| *qid == entry.id) else {
@@ -350,9 +379,9 @@ impl WgpuState {
         hud_list
     }
 
-    fn prepare_orb(&self) {
+    fn prepare_orb(&self, size: (u32, u32)) {
         let Some(frame) = &self.orb_frame else { return };
-        let screen = [self.width.max(1) as f32, self.height.max(1) as f32];
+        let screen = [size.0.max(1) as f32, size.1.max(1) as f32];
         self.queue.write_buffer(
             &self.orb_pipeline.uniform_buffer,
             0,
@@ -399,7 +428,7 @@ impl WgpuState {
             bytemuck::cast_slice(&[GridUniform {
                 inv_view_proj: view.inv_view_proj.into(),
                 light_view_proj: view.light_view_proj.into(),
-                camera_eye: [self.camera.eye.x, self.camera.eye.y, self.camera.eye.z, 1.0],
+                camera_eye: [view.eye.x, view.eye.y, view.eye.z, 1.0],
                 grid_color: self.strata.grid_color,
                 void_color: self.strata.void_color,
                 axis_color: self.strata.axis_color,
@@ -415,13 +444,13 @@ impl WgpuState {
     }
 
     /// The screen is off. Black, so a lock asked for meanwhile is safe to confirm.
-    fn render_off(&mut self, view: &wgpu::TextureView) {
+    fn render_off(&mut self, target: &RenderTarget) -> FrameDraw {
         let mut encoder = self.device.create_command_encoder(&wgpu::CommandEncoderDescriptor { label: Some("Off Encoder") });
         {
-            let _pass = begin_pass(&mut encoder, "Off Pass", view, &self.depth_texture_view, [0.0, 0.0, 0.0, 1.0]);
+            let _pass = begin_pass(&mut encoder, "Off Pass", target.view, target.depth, [0.0, 0.0, 0.0, 1.0]);
         }
         self.queue.submit(std::iter::once(encoder.finish()));
-        self.last_frame = FrameDraw { locked: self.lock_view.is_some(), solid: true, off: true, ..FrameDraw::default() };
+        FrameDraw { locked: target.lock.is_some(), solid: true, off: true, ..FrameDraw::default() }
     }
 
     fn prepare_backdrop(&self, dim: f32) {
@@ -433,9 +462,9 @@ impl WgpuState {
         );
     }
 
-    fn prepare_particles(&self, view: &View, field_alpha: f32) {
-        let forward = self.camera.forward();
-        let right = forward.cross(self.camera.up).normalize();
+    fn prepare_particles(&self, view: &View, camera: &Camera, field_alpha: f32) {
+        let forward = camera.forward();
+        let right = forward.cross(camera.up).normalize();
         let cam_up = right.cross(forward);
         self.queue.write_buffer(
             &self.particle_pipeline.uniform_buffer,
@@ -444,7 +473,7 @@ impl WgpuState {
                 view_proj: view.view_proj.into(),
                 camera_right: [right.x, right.y, right.z, 0.0],
                 camera_up: [cam_up.x, cam_up.y, cam_up.z, 0.0],
-                camera_eye: [self.camera.eye.x, self.camera.eye.y, self.camera.eye.z, 1.0],
+                camera_eye: [camera.eye.x, camera.eye.y, camera.eye.z, 1.0],
                 bg_color: self.aether.void_color,
                 color: self.aether.particle_color,
                 size: self.aether.particle_size,
@@ -523,11 +552,13 @@ impl WgpuState {
     }
 
     /// Writes the cursor quad's uniform; false when there is nothing to draw.
-    pub(super) fn prepare_cursor(&self) -> bool {
+    pub(super) fn prepare_cursor(&self, target: &RenderTarget) -> bool {
         let (Some(draw), Some(quad)) = (self.cursor_draw.as_ref(), self.cursor_quad()) else {
             return false;
         };
-        let mvp = projected_mvp(draw.corners, self.width.max(1) as f32, self.height.max(1) as f32);
+        let (ox, oy) = target.origin;
+        let corners = draw.corners.map(|[x, y]| [x - ox, y - oy]);
+        let mvp = projected_mvp(corners, target.size.0.max(1) as f32, target.size.1.max(1) as f32);
         self.queue.write_buffer(
             &quad.uniform_buffer,
             0,
@@ -536,9 +567,9 @@ impl WgpuState {
         true
     }
 
-    pub(super) fn draw_cursor(&self, pass: &mut wgpu::RenderPass<'_>) {
+    pub(super) fn draw_cursor(&self, pass: &mut wgpu::RenderPass<'_>, size: (u32, u32)) {
         let Some(quad) = self.cursor_quad() else { return };
-        pass.set_scissor_rect(0, 0, self.width, self.height);
+        pass.set_scissor_rect(0, 0, size.0, size.1);
         pass.set_pipeline(&self.hud.quads.pipeline);
         self.hud.quads.bind(pass);
         self.hud.quads.draw(pass, 0, &quad.bind_group);
@@ -559,11 +590,11 @@ impl WgpuState {
     }
 
     /// Last in the pass, so it covers windows, HUD and cursor alike.
-    pub(super) fn draw_night_light(&self, pass: &mut wgpu::RenderPass<'_>, active: bool) {
+    pub(super) fn draw_night_light(&self, pass: &mut wgpu::RenderPass<'_>, active: bool, size: (u32, u32)) {
         if !active {
             return;
         }
-        pass.set_scissor_rect(0, 0, self.width.max(1), self.height.max(1));
+        pass.set_scissor_rect(0, 0, size.0.max(1), size.1.max(1));
         pass.set_pipeline(&self.night_light_pipeline.pipeline);
         pass.set_bind_group(0, &self.night_light_pipeline.uniform_bind_group, &[]);
         pass.draw(0..3, 0..1);

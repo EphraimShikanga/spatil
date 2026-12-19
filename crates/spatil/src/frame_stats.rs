@@ -59,17 +59,37 @@ pub struct FrameStats {
     gpu_wait: Series,
     frame: Series,
     interval: Series,
-    shm_upload: Series,
     frames: u64,
     skipped: u64,
     late: u64,
     missed_refreshes: u64,
-    shm_commits: u64,
-    dmabuf_commits: u64,
     refresh_hz: Option<u32>,
     since: Instant,
     log: bool,
     last_log: Instant,
+}
+
+/// What client commits cost, whichever output shows them.
+#[derive(Default)]
+pub struct CommitStats {
+    shm_upload: Series,
+    shm_commits: u64,
+    dmabuf_commits: u64,
+}
+
+impl CommitStats {
+    pub fn record_shm_upload(&mut self, took: Duration) {
+        self.shm_commits += 1;
+        self.shm_upload.push(ms(took));
+    }
+
+    pub fn record_dmabuf_commit(&mut self) {
+        self.dmabuf_commits += 1;
+    }
+
+    pub fn reset(&mut self) {
+        *self = Self::default();
+    }
 }
 
 impl FrameStats {
@@ -81,13 +101,10 @@ impl FrameStats {
             gpu_wait: Series::default(),
             frame: Series::default(),
             interval: Series::default(),
-            shm_upload: Series::default(),
             frames: 0,
             skipped: 0,
             late: 0,
             missed_refreshes: 0,
-            shm_commits: 0,
-            dmabuf_commits: 0,
             refresh_hz: None,
             since: now,
             log,
@@ -99,7 +116,7 @@ impl FrameStats {
         self.refresh_hz = (hz > 0).then_some(hz);
     }
 
-    pub fn record_frame(&mut self, sample: FrameSample) {
+    pub fn record_frame(&mut self, sample: FrameSample, commits: &CommitStats) {
         self.frames += 1;
         self.tick.push(ms(sample.tick));
         self.render_cpu.push(ms(sample.render_cpu));
@@ -107,7 +124,7 @@ impl FrameStats {
             self.gpu_wait.push(ms(wait));
         }
         self.frame.push(ms(sample.total));
-        self.maybe_log();
+        self.maybe_log(commits);
     }
 
     pub fn record_interval(&mut self, interval_ms: f32) {
@@ -128,22 +145,13 @@ impl FrameStats {
         self.skipped += 1;
     }
 
-    pub fn record_shm_upload(&mut self, took: Duration) {
-        self.shm_commits += 1;
-        self.shm_upload.push(ms(took));
-    }
-
-    pub fn record_dmabuf_commit(&mut self) {
-        self.dmabuf_commits += 1;
-    }
-
     pub fn reset(&mut self) {
         let (refresh_hz, log) = (self.refresh_hz, self.log);
         *self = Self::new(log);
         self.refresh_hz = refresh_hz;
     }
 
-    pub fn report(&self, backend: &str, dmabuf_advertised: bool) -> Value {
+    pub fn report(&self, backend: &str, dmabuf_advertised: bool, commits: &CommitStats) -> Value {
         json!({
             "backend": backend,
             "dmabuf_advertised": dmabuf_advertised,
@@ -154,18 +162,18 @@ impl FrameStats {
             "skipped_frames": self.skipped,
             "late_frames": self.late,
             "missed_refreshes": self.missed_refreshes,
-            "shm_commits": self.shm_commits,
-            "dmabuf_commits": self.dmabuf_commits,
+            "shm_commits": commits.shm_commits,
+            "dmabuf_commits": commits.dmabuf_commits,
             "tick_ms": self.tick.summary(),
             "render_cpu_ms": self.render_cpu.summary(),
             "gpu_wait_ms": self.gpu_wait.summary(),
             "frame_ms": self.frame.summary(),
             "vblank_interval_ms": self.interval.summary(),
-            "shm_upload_ms": self.shm_upload.summary(),
+            "shm_upload_ms": commits.shm_upload.summary(),
         })
     }
 
-    fn maybe_log(&mut self) {
+    fn maybe_log(&mut self, commits: &CommitStats) {
         if !self.log || self.last_log.elapsed() < LOG_EVERY {
             return;
         }
@@ -174,7 +182,7 @@ impl FrameStats {
             self.frame.summary(),
             self.gpu_wait.summary(),
             self.interval.summary(),
-            self.shm_upload.summary(),
+            commits.shm_upload.summary(),
         );
         tracing::info!(
             target: "spatil::frame_stats",
@@ -189,9 +197,9 @@ impl FrameStats {
             self.late,
             self.missed_refreshes,
             self.skipped,
-            self.shm_commits,
+            commits.shm_commits,
             upload["p95"],
-            self.dmabuf_commits,
+            commits.dmabuf_commits,
         );
     }
 }

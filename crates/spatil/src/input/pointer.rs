@@ -18,8 +18,10 @@ impl SpatilState {
         self.idle_input();
     }
 
-    pub fn handle_pointer_motion(&mut self, position: PhysicalPosition<f64>) {
-        self.dispatch_constrained_motion((position.x, position.y).into());
+    /// Nested: `position` is in output `index`'s window.
+    pub fn handle_pointer_motion(&mut self, index: usize, position: PhysicalPosition<f64>) {
+        let origin = self.outputs.get(index).map_or_else(Point::default, |o| o.position.to_f64());
+        self.dispatch_constrained_motion(origin + Point::from((position.x, position.y)));
     }
 
     pub fn dispatch_pointer_motion_absolute(&mut self, x: f64, y: f64) {
@@ -36,10 +38,7 @@ impl SpatilState {
         let hover = self.familiar_do(|f| f.pointer_hover(f.pointer));
         self.cursor.hud_hover = hover.over_hud;
         // NDC cursor for the Aether parallax camera (y up), in output pixel space.
-        let (w, h) = (
-            self.wgpu_state.width.max(1) as f64,
-            self.wgpu_state.height.max(1) as f64,
-        );
+        let (w, h) = self.primary_size();
         self.wgpu_state.pointer_ndc = [
             (x / w * 2.0 - 1.0) as f32,
             (1.0 - y / h * 2.0) as f32,
@@ -298,14 +297,14 @@ impl SpatilState {
 
     /// Every lock surface covers its output from the origin, so surface-local is screen space.
     fn locked_pointer_motion(&mut self) {
-        let (w, h) = (self.wgpu_state.width.max(1) as f64, self.wgpu_state.height.max(1) as f64);
+        let (w, h) = self.primary_size();
         let location = self.pointer_location;
         self.wgpu_state.pointer_ndc = [(location.x / w * 2.0 - 1.0) as f32, (1.0 - location.y / h * 2.0) as f32];
         self.move_hw_cursor();
         let Some(pointer) = self.seat.get_pointer() else {
             return;
         };
-        let focus = self.lock_surface_under_pointer().map(|surface| (surface, (0.0, 0.0).into()));
+        let focus = self.lock_surface_under_pointer();
         let serial = SERIAL_COUNTER.next_serial();
         let time = self.input_time();
         pointer.motion(self, focus, &MotionEvent { location, serial, time });
@@ -317,7 +316,7 @@ impl SpatilState {
         let serial = SERIAL_COUNTER.next_serial();
         let time = self.input_time();
         if state == ButtonState::Pressed
-            && let Some(surface) = self.lock_surface_under_pointer()
+            && let Some((surface, _)) = self.lock_surface_under_pointer()
             && let Some(keyboard) = self.seat.get_keyboard()
         {
             keyboard.set_focus(self, Some(surface), serial);

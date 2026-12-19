@@ -30,7 +30,10 @@ impl WlrLayerShellHandler for SpatilState {
         }
 
         let mapped = desktop::LayerSurface::new(surface, namespace);
-        let mut map = layer_map_for_output(&self.output);
+        let Some(output) = self.primary_output() else {
+            return;
+        };
+        let mut map = layer_map_for_output(&output);
         if let Err(err) = map.map_layer(&mapped) {
             tracing::warn!("failed to map layer surface: {err}");
         }
@@ -39,8 +42,8 @@ impl WlrLayerShellHandler for SpatilState {
     fn layer_destroyed(&mut self, surface: LayerSurface) {
         let wl_surface = surface.wl_surface().clone();
         self.despawn_layer_popups(&wl_surface);
-        {
-            let mut map = layer_map_for_output(&self.output);
+        if let Some(output) = self.primary_output() {
+            let mut map = layer_map_for_output(&output);
             let mapped = map
                 .layers()
                 .find(|l| l.layer_surface() == &surface)

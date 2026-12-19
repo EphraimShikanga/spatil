@@ -191,8 +191,9 @@ impl SpatilState {
                 }
                 facts.minimized = self.is_minimized(root);
                 facts.hidden_by = self.raised_over(root);
-                let view_proj = self.wgpu_state.camera.build_view_projection_matrix();
-                facts.in_view = self.world.get::<&Transform>(entity).is_ok_and(|t| quad_in_view(t.world_matrix, view_proj));
+                facts.in_view = self.world.get::<&Transform>(entity).is_ok_and(|t| {
+                    self.outputs.iter().any(|o| quad_in_view(t.world_matrix, o.camera.build_view_projection_matrix()))
+                });
             }
             Owner::Layer => {
                 facts.mapped = true;
@@ -218,7 +219,7 @@ impl SpatilState {
             if self.lock_surfaces().contains(&current) {
                 return Owner::Lock;
             }
-            if layer_map_for_output(&self.output).layer_for_surface(&current, WindowSurfaceType::ALL).is_some() {
+            if self.outputs.iter().any(|o| layer_map_for_output(&o.output).layer_for_surface(&current, WindowSurfaceType::ALL).is_some()) {
                 return Owner::Layer;
             }
             let next = smithay::wayland::compositor::get_parent(&current)
@@ -287,17 +288,9 @@ impl SpatilState {
     }
 }
 
-/// One output's idle state (an array of one until there are several).
-#[derive(Debug, Clone, PartialEq)]
-pub struct OutputIdle {
-    pub name: String,
-    pub dimmed: bool,
-}
-
 #[derive(Debug, Default)]
 pub struct IdlePolicy {
     pub machine: Machine,
-    pub outputs: Vec<OutputIdle>,
     /// The policy's clock starts here when a hold ended after the last input.
     released_at: Option<Instant>,
     held: bool,
@@ -404,9 +397,6 @@ impl SpatilState {
     }
 
     pub fn run_idle_policy(&mut self) {
-        if self.idle_policy.outputs.is_empty() {
-            self.idle_policy.outputs.push(OutputIdle { name: self.output.name(), dimmed: false });
-        }
         if !self.idle_policy_on() {
             self.tell_once("policy", "nested: the idle stages are off ([debug] nested_idle = true runs them)");
             return;
@@ -460,8 +450,8 @@ impl SpatilState {
     }
 
     fn idle_dim(&mut self) {
-        for output in &mut self.idle_policy.outputs {
-            output.dimmed = true;
+        for slot in self.outputs.iter_mut() {
+            slot.idle_dimmed = true;
         }
         self.familiar_do(|f| {
             f.close_menu();
@@ -483,8 +473,8 @@ impl SpatilState {
     }
 
     fn idle_undim(&mut self, restore: bool) {
-        for output in &mut self.idle_policy.outputs {
-            output.dimmed = false;
+        for slot in self.outputs.iter_mut() {
+            slot.idle_dimmed = false;
         }
         let pre_dim = self.idle_policy.pre_dim.take();
         if let (true, Some(raw), Some(backlight)) = (restore, pre_dim, self.backlight.as_mut()) {
@@ -493,7 +483,7 @@ impl SpatilState {
     }
 
     pub fn idle_dimmed(&self) -> bool {
-        self.idle_policy.outputs.iter().any(|o| o.dimmed) && !self.session_locked()
+        self.outputs.iter().any(|o| o.idle_dimmed) && !self.session_locked()
     }
 
     /// Once a frame: the dim's weight on the `[animation]` spring, for the overlay and the
@@ -516,11 +506,8 @@ impl SpatilState {
     /// The fixture's dim: dimmed with this countdown (of a 30s dim), or none and the dim gone at once.
     #[cfg(feature = "design-fixture")]
     pub fn fixture_idle(&mut self, countdown: Option<(IdleNext, f64)>) {
-        if self.idle_policy.outputs.is_empty() {
-            self.idle_policy.outputs.push(OutputIdle { name: self.output.name(), dimmed: false });
-        }
-        for output in &mut self.idle_policy.outputs {
-            output.dimmed = countdown.is_some();
+        for slot in self.outputs.iter_mut() {
+            slot.idle_dimmed = countdown.is_some();
         }
         if countdown.is_some() {
             self.familiar.card.keep_awake = false;
@@ -560,10 +547,10 @@ impl SpatilState {
             "locked": facts.locked,
             "inhibited": facts.held,
             "holds": self.idle_inhibitors_report(),
-            "outputs": self.idle_policy.outputs.iter().map(|o| serde_json::json!({
-                "name": o.name,
-                "dimmed": o.dimmed,
-                "powered": self.output_power.iter().find(|p| p.name == o.name).is_none_or(|p| p.on),
+            "outputs": self.outputs.iter().map(|o| serde_json::json!({
+                "name": o.name(),
+                "dimmed": o.idle_dimmed,
+                "powered": o.power.on,
             })).collect::<Vec<_>>(),
             "dim": self.idle_policy.dim,
             "step_back": 1.0 + crate::renderer::camera::IDLE_STEP_BACK * self.idle_policy.dim,

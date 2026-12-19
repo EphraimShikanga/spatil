@@ -248,8 +248,8 @@ impl SpatilState {
 
     fn touch_route(&mut self, at: Point<f64, Logical>, serial: Serial) -> Owner {
         if self.session_locked() {
-            return match self.lock_surface_under_pointer() {
-                Some(surface) => Owner::Client { surface, origin: (0.0, 0.0).into(), plane: None },
+            return match self.lock_surface_at(at) {
+                Some((surface, origin)) => Owner::Client { surface, origin, plane: None },
                 None => Owner::Ignored,
             };
         }
@@ -495,7 +495,7 @@ impl SpatilState {
         let locked = self.session_locked();
         let now = self.input_time();
         let zoom_speed = self.config.input.zoom_speed.clamp(0.01, 0.9);
-        let (right, up) = self.wgpu_state.camera.screen_axes();
+        let (right, up) = self.wgpu_state.eye.screen_axes();
         let Some(world) = &mut self.touch.world else {
             return;
         };

@@ -23,6 +23,85 @@ pub enum Backend {
     Drm,
 }
 
+/// What one output draws into.
+pub enum OutputTarget {
+    Nested(winit::NestedTarget),
+    Drm(Box<drm::DrmTarget>),
+    /// Frames rendered on request only (the design fixture).
+    Headless,
+}
+
+impl OutputTarget {
+    pub fn drm(&self) -> Option<&drm::DrmTarget> {
+        match self {
+            Self::Drm(target) => Some(target),
+            _ => None,
+        }
+    }
+
+    pub fn drm_mut(&mut self) -> Option<&mut drm::DrmTarget> {
+        match self {
+            Self::Drm(target) => Some(target),
+            _ => None,
+        }
+    }
+
+    pub fn nested(&self) -> Option<&winit::NestedTarget> {
+        match self {
+            Self::Nested(target) => Some(target),
+            _ => None,
+        }
+    }
+
+    pub fn nested_mut(&mut self) -> Option<&mut winit::NestedTarget> {
+        match self {
+            Self::Nested(target) => Some(target),
+            _ => None,
+        }
+    }
+}
+
+/// The device behind every output: nothing nested, the seat session and DRM device native.
+pub enum BackendState {
+    Nested,
+    Drm(Box<drm::DrmBackend>),
+}
+
+impl BackendState {
+    pub fn native(&self) -> bool {
+        matches!(self, Self::Drm(_))
+    }
+
+    pub fn name(&self) -> &'static str {
+        match self {
+            Self::Nested => "winit",
+            Self::Drm(_) => "drm",
+        }
+    }
+
+    /// False while switched away to another VT: nothing of the session is on screen.
+    pub fn active(&self) -> bool {
+        match self {
+            Self::Nested => true,
+            Self::Drm(drm) => drm.is_active(),
+        }
+    }
+
+    pub fn drm(&self) -> Option<&drm::DrmBackend> {
+        match self {
+            Self::Drm(drm) => Some(drm),
+            Self::Nested => None,
+        }
+    }
+
+    pub fn drm_mut(&mut self) -> Option<&mut drm::DrmBackend> {
+        match self {
+            Self::Drm(drm) => Some(drm),
+            Self::Nested => None,
+        }
+    }
+}
+
 pub fn select() -> Backend {
     match std::env::var("SPATIL_BACKEND").ok().as_deref() {
         Some("winit") => Backend::Winit,

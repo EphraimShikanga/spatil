@@ -42,8 +42,6 @@ use smithay::desktop::PopupManager;
 use smithay::wayland::compositor::CompositorState;
 use smithay::wayland::dmabuf::{DmabufFeedbackBuilder, DmabufGlobal, DmabufState};
 use smithay::wayland::output::OutputManagerState;
-use smithay::output::Output;
-use crate::output::OutputInfo;
 use smithay::wayland::selection::data_device::DataDeviceState;
 use smithay::wayland::shell::wlr_layer::WlrLayerShellState;
 use smithay::wayland::shell::xdg::{ToplevelSurface, XdgShellState};
@@ -128,8 +126,6 @@ pub struct SpatilState {
     pub single_pixel_buffer_state: smithay::wayland::single_pixel_buffer::SinglePixelBufferState,
     pub presentation_state: smithay::wayland::presentation::PresentationState,
     pub primary_selection_state: smithay::wayland::selection::primary_selection::PrimarySelectionState,
-    /// Feedback for the frame flipped but not yet on screen (DRM).
-    pub presentation_in_flight: Vec<smithay::wayland::presentation::PresentationFeedbackCallback>,
     pub pointer_constraints_state: smithay::wayland::pointer_constraints::PointerConstraintsState,
     pub relative_pointer_state: smithay::wayland::relative_pointer::RelativePointerManagerState,
     pub pointer_gestures_state: smithay::wayland::pointer_gestures::PointerGesturesState,
@@ -157,7 +153,6 @@ pub struct SpatilState {
     pub output_power_state: crate::handlers::output_power::OutputPowerManagerState,
     pub idle_holds: crate::familiar::idle::IdleHolds,
     pub idle_policy: crate::familiar::idle::IdlePolicy,
-    pub output_power: Vec<crate::familiar::output_power::OutputPower>,
     pub wake_gate: crate::input::wake::WakeGate,
     pub session_lock: lock::SessionLock,
     pub night_light: crate::familiar::night_light::NightLight,
@@ -169,8 +164,10 @@ pub struct SpatilState {
     pub seat_state: SeatState<SpatilState>,
     pub seat: Seat<SpatilState>,
     pub pointer_location: Point<f64, Logical>,
-    pub output: Output,
-    pub output_info: OutputInfo,
+    /// Every output, with its place, camera, backend target and per-output state.
+    pub outputs: crate::outputs::Outputs,
+    /// The device behind the outputs.
+    pub backend: crate::backend::BackendState,
     pub start_time: std::time::Instant,
     pub world: hecs::World,
     pub config: SpatilConfig,
@@ -182,7 +179,6 @@ pub struct SpatilState {
     /// Autostart entries, hooks and the locker, ended on exit.
     pub children: crate::children::Children,
     pub last_frame: std::time::Instant,
-    pub drm: Option<crate::backend::drm::DrmOutput>,
     pub drag: Option<Drag>,
     pub resize: Option<crate::input::resize::Resize>,
     pub navigate: Option<Navigate>,
@@ -232,7 +228,9 @@ pub struct SpatilState {
     pub notify: crate::familiar::notify::NotifyLive,
     pub cursor_hidden: bool,
     pub cursor: crate::cursor::CursorRuntime,
-    pub frame_stats: crate::frame_stats::FrameStats,
+    pub commit_stats: crate::frame_stats::CommitStats,
+    /// `SPATIL_FRAME_STATS`: each output's frame stats log a summary.
+    pub frame_stats_log: bool,
     pub capture: crate::capture::Capture,
     /// libinput devices (DRM only), with what was applied to each.
     pub input_devices: Vec<crate::input::devices::KeptDevice>,
@@ -253,7 +251,6 @@ impl SpatilState {
         loop_signal: LoopSignal,
         wgpu_state: WgpuState,
         config: SpatilConfig,
-        output_info: OutputInfo,
     ) -> Self {
         let start_time = std::time::Instant::now();
         let compositor_state = CompositorState::new_v6::<Self>(&display_handle);
@@ -300,8 +297,6 @@ impl SpatilState {
         let idle_inhibit_manager_state =
             smithay::wayland::idle_inhibit::IdleInhibitManagerState::new::<Self>(&display_handle);
         let output_power_state = crate::handlers::output_power::OutputPowerManagerState::new(&display_handle);
-
-        let output = output_info.to_output(&display_handle);
 
         // Only advertise zwp_linux_dmabuf_v1 if the device can actually import
         // dmabufs; advertising formats we can't back would break clients.
@@ -395,7 +390,6 @@ impl SpatilState {
             single_pixel_buffer_state,
             presentation_state,
             primary_selection_state,
-            presentation_in_flight: Vec::new(),
             pointer_constraints_state,
             relative_pointer_state,
             pointer_gestures_state,
@@ -416,7 +410,6 @@ impl SpatilState {
             output_power_state,
             idle_holds: Default::default(),
             idle_policy: Default::default(),
-            output_power: Vec::new(),
             wake_gate: Default::default(),
             session_lock: Default::default(),
             night_light: crate::familiar::night_light::NightLight::new(
@@ -431,8 +424,8 @@ impl SpatilState {
             seat_state,
             seat,
             pointer_location: (0.0, 0.0).into(),
-            output,
-            output_info,
+            outputs: Default::default(),
+            backend: crate::backend::BackendState::Nested,
             start_time,
             world: hecs::World::new(),
             config,
@@ -442,7 +435,6 @@ impl SpatilState {
             activation_env: None,
             children: Default::default(),
             last_frame: std::time::Instant::now(),
-            drm: None,
             drag: None,
             resize: None,
             navigate: None,
@@ -483,7 +475,8 @@ impl SpatilState {
             notify: Default::default(),
             cursor_hidden: false,
             cursor,
-            frame_stats: crate::frame_stats::FrameStats::new(env_flag("SPATIL_FRAME_STATS")),
+            commit_stats: Default::default(),
+            frame_stats_log: env_flag("SPATIL_FRAME_STATS"),
             capture: crate::capture::Capture::default(),
             input_devices: Vec::new(),
             borrowed: None,
@@ -524,25 +517,26 @@ impl SpatilState {
         state
     }
 
-    /// Resolves every toplevel's pending `wl_surface.frame()` callbacks so clients
-    /// draw their next frame. Called by both backends after presenting a frame; without
-    /// it real clients freeze after their first.
-    pub fn send_frame_callbacks(&self) {
+    /// Resolves the pending `wl_surface.frame()` callbacks of what `index` shows, so clients
+    /// draw their next frame. Called by both backends after an output presents a frame;
+    /// without it real clients freeze after their first.
+    pub fn send_frame_callbacks(&self, index: usize) {
+        let Some(output) = self.outputs.get(index).map(|s| s.output.clone()) else { return };
         let elapsed = self.start_time.elapsed();
         let send = |surface: &smithay::reexports::wayland_server::protocol::wl_surface::WlSurface| {
             smithay::desktop::utils::send_frames_surface_tree(
                 surface,
-                &self.output,
+                &output,
                 elapsed,
                 Some(Duration::ZERO),
-                |_, _| Some(self.output.clone()),
+                |_, _| Some(output.clone()),
             );
         };
         // Minimized windows keep drawing, slowly: never the primary output, overdue at 4 Hz.
         let slow = |surface: &smithay::reexports::wayland_server::protocol::wl_surface::WlSurface| {
             smithay::desktop::utils::send_frames_surface_tree(
                 surface,
-                &self.output,
+                &output,
                 elapsed,
                 Some(MINIMIZED_FRAME_INTERVAL),
                 |_, _| None,
@@ -665,6 +659,8 @@ impl SpatilState {
         // dismissed would otherwise leave the parallax frozen for good.
         self.wgpu_state.parallax_frozen =
             self.drag.is_some() || self.navigate.is_some() || self.anything_raised();
+        self.wgpu_state.pose_world(&mut self.world);
+        self.derive_output_cameras();
     }
 
     fn physics(&self) -> Physics {
@@ -675,9 +671,21 @@ impl SpatilState {
         }
     }
 
+    /// The primary output's frames, with every commit.
     pub fn frame_stats_report(&self) -> serde_json::Value {
-        let backend = if self.drm.is_some() { "drm" } else { "winit" };
-        self.frame_stats.report(backend, self.dmabuf_global.is_some())
+        let backend = self.backend.name();
+        let dmabuf = self.dmabuf_global.is_some();
+        let Some(primary) = self.outputs.primary() else {
+            return crate::frame_stats::FrameStats::new(false).report(backend, dmabuf, &self.commit_stats);
+        };
+        primary.frame_stats.report(backend, dmabuf, &self.commit_stats)
+    }
+
+    pub fn reset_frame_stats(&mut self) {
+        self.commit_stats.reset();
+        for slot in self.outputs.iter_mut() {
+            slot.frame_stats.reset();
+        }
     }
 
     /// CPU-clock frame delta (winit backend). DRM uses the vblank timestamp instead.
@@ -705,7 +713,7 @@ impl SpatilState {
     /// Once the socket listens and the renderer exists: on DRM, export the session to systemd
     /// and D-Bus and tell systemd it is ready; then autostart. Nested touches neither manager.
     pub fn begin_session(&mut self) {
-        if self.drm.is_some() {
+        if self.backend.native() {
             self.activation_env = Some(crate::systemd::ActivationEnv::import());
             crate::systemd::notify_ready();
         } else {

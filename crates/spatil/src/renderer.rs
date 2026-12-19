@@ -13,7 +13,7 @@ mod textures;
 
 pub use dmabuf::{query_dmabuf_modifiers, query_render_modifiers};
 pub(crate) use dmabuf::query_render_node_dev_t;
-pub use frame::FrameDraw;
+pub use frame::{FrameDraw, RenderTarget};
 pub use lock::LockView;
 pub(crate) use state::device_features;
 pub use state::{HudQuad, WgpuState};

@@ -10,21 +10,15 @@ use winit::platform::wayland::WindowAttributesExtWayland;
 use winit::window::{Window, WindowId};
 use spatil_config::SpatilConfig;
 
-use crate::backend;
+use crate::backend::{self, OutputTarget};
 use crate::frame_stats::FrameSample;
 use crate::output::OutputInfo;
+use crate::outputs::NewOutput;
 use crate::renderer::WgpuState;
 use crate::state::SpatilState;
 
 struct SpatilApp {
     state: Option<SpatilState>,
-    window: Option<Arc<Window>>,
-    // Backend-owned (not WgpuState) because acquire/present is winit-specific.
-    surface: Option<wgpu::Surface<'static>>,
-    surface_config: Option<wgpu::SurfaceConfiguration>,
-    needs_reconfigure: bool,
-    /// The screen is off and its black frame has been presented.
-    dark_shown: bool,
     display_handle: DisplayHandle,
     calloop: CalloopEventLoop<'static, SpatilState>,
     config: SpatilConfig,
@@ -32,9 +26,25 @@ struct SpatilApp {
     socket_name: String,
 }
 
+/// A nested output: a host window and its swapchain, which the backend acquires and presents.
+pub struct NestedTarget {
+    pub window: Arc<Window>,
+    surface: wgpu::Surface<'static>,
+    surface_config: wgpu::SurfaceConfiguration,
+    needs_reconfigure: bool,
+    /// The screen is off and its black frame has been presented.
+    dark_shown: bool,
+}
+
+impl SpatilState {
+    fn nested_slot(&self, id: WindowId) -> Option<usize> {
+        self.outputs.iter().position(|s| s.target.nested().is_some_and(|t| t.window.id() == id))
+    }
+}
+
 impl ApplicationHandler for SpatilApp {
     fn resumed(&mut self, event_loop: &ActiveEventLoop) {
-        if self.window.is_none() {
+        if self.state.is_none() {
             // The app id lets the host compositor's window rules find the nested window.
             let window_attributes =
                 WindowAttributesExtWayland::with_name(Window::default_attributes(), "spatil-nested", "")
@@ -42,29 +52,35 @@ impl ApplicationHandler for SpatilApp {
             let window = Arc::new(event_loop.create_window(window_attributes).unwrap());
             // Spatil draws the cursor itself, so the host's must not show over it.
             window.set_cursor_visible(false);
-            self.window = Some(window.clone());
 
             let (wgpu_state, surface, surface_config) =
                 pollster::block_on(WgpuState::new_winit(window.clone(), &self.config));
             backend::export_socket(&self.socket_name);
-            self.surface = Some(surface);
-            self.surface_config = Some(surface_config);
 
-            let output_info = nested_output(&window);
-            let state = SpatilState::new(
+            let info = nested_output(&window);
+            let render_size = (surface_config.width, surface_config.height);
+            let mut state = SpatilState::new(
                 self.display_handle.clone(),
                 self.calloop.handle(),
                 self.calloop.get_signal(),
                 wgpu_state,
                 self.config.clone(),
-                output_info,
             );
-
+            state.add_output(NewOutput {
+                info,
+                target: OutputTarget::Nested(NestedTarget {
+                    window,
+                    surface,
+                    surface_config,
+                    needs_reconfigure: false,
+                    dark_shown: false,
+                }),
+                render_size,
+                position: (0, 0).into(),
+            });
+            state.begin_session();
+            state.start_borrowing();
             self.state = Some(state);
-            if let Some(state) = self.state.as_mut() {
-                state.begin_session();
-                state.start_borrowing();
-            }
         }
     }
 
@@ -76,29 +92,29 @@ impl ApplicationHandler for SpatilApp {
         }
     }
 
-    fn window_event(&mut self, event_loop: &ActiveEventLoop, _id: WindowId, event: WindowEvent) {
+    fn window_event(&mut self, event_loop: &ActiveEventLoop, id: WindowId, event: WindowEvent) {
         let state = if let Some(state) = &mut self.state {
             state
         } else {
             return;
         };
+        let Some(index) = state.nested_slot(id) else { return };
 
         match event {
             WindowEvent::CloseRequested => {
                 event_loop.exit();
             }
             WindowEvent::Resized(size) => {
-                if let (Some(surface), Some(surface_config)) =
-                    (&self.surface, &mut self.surface_config)
-                {
-                    surface_config.width = size.width.max(1);
-                    surface_config.height = size.height.max(1);
-                    surface.configure(&state.wgpu_state.device, surface_config);
-                    state.wgpu_state.resize(size.width, size.height);
-                }
-                if let Some(window) = &self.window {
-                    state.set_output_mode(nested_output(window).current);
-                }
+                let device = state.wgpu_state.device.clone();
+                let Some(slot) = state.outputs.get_mut(index) else { return };
+                let name = slot.info.name.clone();
+                let Some(target) = slot.target.nested_mut() else { return };
+                target.surface_config.width = size.width.max(1);
+                target.surface_config.height = size.height.max(1);
+                target.surface.configure(&device, &target.surface_config);
+                let mode = nested_output(&target.window).current;
+                state.resize_output(&name, size.width, size.height);
+                state.set_output_mode(&name, mode);
             }
             WindowEvent::KeyboardInput { event, .. } => {
                 state.handle_keyboard(event);
@@ -110,7 +126,7 @@ impl ApplicationHandler for SpatilApp {
             WindowEvent::CursorEntered { .. } => state.cursor.inside = true,
             WindowEvent::CursorLeft { .. } => state.cursor.inside = false,
             WindowEvent::CursorMoved { position, .. } => {
-                state.handle_pointer_motion(position);
+                state.handle_pointer_motion(index, position);
             }
             WindowEvent::MouseInput {
                 state: btn_state,
@@ -125,16 +141,20 @@ impl ApplicationHandler for SpatilApp {
             WindowEvent::Touch(touch) if !state.touchscreen_borrowed() => state.handle_touch(touch),
             WindowEvent::Focused(focused) => state.borrow_focus(focused),
             WindowEvent::RedrawRequested => {
+                let dark = state
+                    .outputs
+                    .get(index)
+                    .is_some_and(|s| !s.power.on && s.target.nested().is_some_and(|t| t.dark_shown));
                 // Off: one black frame, then nothing is presented and no frame callbacks go out.
-                if state.wgpu_state.output_off && self.dark_shown {
+                if dark {
                     self.calloop.dispatch(Some(std::time::Duration::from_millis(16)), state).unwrap();
                     state.display_handle.flush_clients().unwrap();
                     if state.should_quit {
                         event_loop.exit();
                         return;
                     }
-                    if let Some(window) = &self.window {
-                        window.request_redraw();
+                    if let Some(target) = state.outputs.get(index).and_then(|s| s.target.nested()) {
+                        target.window.request_redraw();
                     }
                     return;
                 }
@@ -142,62 +162,79 @@ impl ApplicationHandler for SpatilApp {
                 state.reveal_pending();
                 let dt_ms = state.cpu_dt_ms();
                 state.tick_animations(dt_ms);
-                state.frame_stats.record_interval(dt_ms);
+                if let Some(slot) = state.outputs.get_mut(index) {
+                    slot.frame_stats.record_interval(dt_ms);
+                }
                 let ticked = Instant::now();
 
-                let surface = self.surface.as_ref().unwrap();
-                let surface_config = self.surface_config.as_mut().unwrap();
-
-                let acquired = match surface.get_current_texture() {
-                    wgpu::CurrentSurfaceTexture::Success(t) => Some(t),
-                    wgpu::CurrentSurfaceTexture::Suboptimal(t) => {
-                        // Drawable this frame; reconfigure after present.
-                        self.needs_reconfigure = true;
-                        Some(t)
-                    }
-                    wgpu::CurrentSurfaceTexture::Outdated => {
-                        surface.configure(&state.wgpu_state.device, surface_config);
-                        None
-                    }
-                    wgpu::CurrentSurfaceTexture::Timeout
-                    | wgpu::CurrentSurfaceTexture::Occluded
-                    | wgpu::CurrentSurfaceTexture::Validation => None,
-                    wgpu::CurrentSurfaceTexture::Lost => {
-                        surface.configure(&state.wgpu_state.device, surface_config);
-                        state
-                            .wgpu_state
-                            .resize(surface_config.width, surface_config.height);
-                        None
+                let mut lost = None;
+                let acquired = {
+                    let device = &state.wgpu_state.device;
+                    let Some(slot) = state.outputs.get_mut(index) else { return };
+                    let name = slot.info.name.clone();
+                    let Some(target) = slot.target.nested_mut() else { return };
+                    match target.surface.get_current_texture() {
+                        wgpu::CurrentSurfaceTexture::Success(t) => Some(t),
+                        wgpu::CurrentSurfaceTexture::Suboptimal(t) => {
+                            // Drawable this frame; reconfigure after present.
+                            target.needs_reconfigure = true;
+                            Some(t)
+                        }
+                        wgpu::CurrentSurfaceTexture::Outdated => {
+                            target.surface.configure(device, &target.surface_config);
+                            None
+                        }
+                        wgpu::CurrentSurfaceTexture::Timeout
+                        | wgpu::CurrentSurfaceTexture::Occluded
+                        | wgpu::CurrentSurfaceTexture::Validation => None,
+                        wgpu::CurrentSurfaceTexture::Lost => {
+                            target.surface.configure(device, &target.surface_config);
+                            lost = Some((name, target.surface_config.width, target.surface_config.height));
+                            None
+                        }
                     }
                 };
+                if let Some((name, w, h)) = lost {
+                    state.resize_output(&name, w, h);
+                }
 
                 if let Some(surface_texture) = acquired {
                     let view = surface_texture
                         .texture
                         .create_view(&wgpu::TextureViewDescriptor::default());
-                    state.wgpu_state.render(&mut state.world, &view);
-                    let feedback = state.take_frame_feedback();
+                    state.render_output(index, &view);
+                    let feedback = state.take_frame_feedback(index);
                     // Measured before present: it blocks on the host compositor's vsync.
-                    state.frame_stats.record_frame(FrameSample {
+                    let sample = FrameSample {
                         tick: ticked - started,
                         render_cpu: ticked.elapsed(),
                         gpu_wait: None,
                         total: started.elapsed(),
-                    });
-                    state.wgpu_state.queue.present(surface_texture);
-                    self.dark_shown = state.wgpu_state.output_off;
-                    state.frame_submitted(feedback);
-                    state.lock_frame_presented();
-                    state.send_frame_callbacks();
-
-                    if self.needs_reconfigure {
-                        self.needs_reconfigure = false;
-                        surface.configure(&state.wgpu_state.device, surface_config);
+                    };
+                    if let Some(slot) = state.outputs.get_mut(index) {
+                        slot.frame_stats.record_frame(sample, &state.commit_stats);
                     }
-                } else {
-                    state.frame_stats.record_skipped();
+                    state.wgpu_state.queue.present(surface_texture);
+                    let device = state.wgpu_state.device.clone();
+                    if let Some(slot) = state.outputs.get_mut(index) {
+                        let off = !slot.power.on;
+                        if let Some(target) = slot.target.nested_mut() {
+                            target.dark_shown = off;
+                        }
+                    }
+                    state.frame_submitted(index, feedback);
+                    state.lock_frame_presented(index);
+                    state.send_frame_callbacks(index);
+
+                    if let Some(target) = state.outputs.get_mut(index).and_then(|s| s.target.nested_mut())
+                        && std::mem::take(&mut target.needs_reconfigure)
+                    {
+                        target.surface.configure(&device, &target.surface_config);
+                    }
+                } else if let Some(slot) = state.outputs.get_mut(index) {
+                    slot.frame_stats.record_skipped();
                 }
-                state.render_capture();
+                state.render_capture(index);
                 state.poll_capture();
 
                 self.calloop
@@ -209,8 +246,8 @@ impl ApplicationHandler for SpatilApp {
                     return;
                 }
 
-                if let Some(window) = &self.window {
-                    window.request_redraw();
+                if let Some(target) = state.outputs.get(index).and_then(|s| s.target.nested()) {
+                    target.window.request_redraw();
                 }
             }
             _ => (),
@@ -244,11 +281,6 @@ pub fn run(config: SpatilConfig) {
 
     let mut app = SpatilApp {
         state: None,
-        window: None,
-        surface: None,
-        surface_config: None,
-        needs_reconfigure: false,
-        dark_shown: false,
         display_handle,
         calloop,
         config,

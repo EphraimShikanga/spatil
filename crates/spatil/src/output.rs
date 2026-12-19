@@ -2,6 +2,8 @@
 
 use smithay::output::{Mode, Output, PhysicalProperties, Scale, Subpixel};
 use smithay::reexports::wayland_server::DisplayHandle;
+use smithay::reexports::wayland_server::backend::GlobalId;
+use smithay::utils::{Logical, Point};
 
 use crate::state::SpatilState;
 
@@ -34,7 +36,8 @@ impl OutputInfo {
         }
     }
 
-    pub fn to_output(&self, display_handle: &DisplayHandle) -> Output {
+    /// The smithay `Output` and its `wl_output` global, at `position` in the layout.
+    pub fn to_output(&self, display_handle: &DisplayHandle, position: Point<i32, Logical>) -> (Output, GlobalId) {
         let output = Output::new(
             self.name.clone(),
             PhysicalProperties {
@@ -50,9 +53,9 @@ impl OutputInfo {
         if let Some(preferred) = self.preferred {
             output.set_preferred(preferred);
         }
-        output.change_current_state(Some(self.current), None, Some(Scale::Integer(1)), Some((0, 0).into()));
-        output.create_global::<SpatilState>(display_handle);
-        output
+        output.change_current_state(Some(self.current), None, Some(Scale::Integer(1)), Some(position));
+        let global = output.create_global::<SpatilState>(display_handle);
+        (output, global)
     }
 
     pub fn report(&self) -> serde_json::Value {
@@ -142,27 +145,27 @@ pub fn select_mode(modes: &[ModeCandidate], request: Option<(u16, u16, Option<u3
 impl SpatilState {
     /// The one path a mode change takes on both backends. A mode the output never listed
     /// (a nested window resize) replaces the list rather than growing it.
-    pub fn set_output_mode(&mut self, mode: Mode) {
-        if self.output_info.current == mode {
+    pub fn set_output_mode(&mut self, name: &str, mode: Mode) {
+        let Some(slot) = self.outputs.by_name_mut(name) else { return };
+        if slot.info.current == mode {
             return;
         }
-        if !self.output_info.modes.contains(&mode) {
-            for old in self.output_info.modes.drain(..) {
-                self.output.delete_mode(old);
+        if !slot.info.modes.contains(&mode) {
+            for old in slot.info.modes.drain(..) {
+                slot.output.delete_mode(old);
             }
-            self.output_info.modes.push(mode);
-            self.output_info.preferred = Some(mode);
-            self.output.set_preferred(mode);
+            slot.info.modes.push(mode);
+            slot.info.preferred = Some(mode);
+            slot.output.set_preferred(mode);
         }
-        self.output_info.current = mode;
-        self.output.change_current_state(Some(mode), None, None, None);
-        self.frame_stats.set_refresh_hz((mode.refresh as u32 + 500) / 1000);
+        slot.info.current = mode;
+        slot.output.change_current_state(Some(mode), None, None, None);
+        slot.frame_stats.set_refresh_hz((mode.refresh as u32 + 500) / 1000);
         self.rearrange_layers();
         self.refit_maximized_windows();
         self.configure_lock_surfaces();
         tracing::info!(
-            "output {} mode {}x{}@{:.3}Hz",
-            self.output_info.name,
+            "output {name} mode {}x{}@{:.3}Hz",
             mode.size.w,
             mode.size.h,
             mode.refresh as f64 / 1000.0

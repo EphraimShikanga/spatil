@@ -32,7 +32,7 @@ impl SpatilState {
             "target": light.target(),
             "current": light.current(),
             "settled": light.settled(),
-            "drawn": self.wgpu_state.last_frame.night_light,
+            "drawn": self.outputs.primary().is_some_and(|o| o.last_frame.night_light),
         })
     }
 }

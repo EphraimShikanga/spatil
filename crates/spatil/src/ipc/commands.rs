@@ -44,7 +44,7 @@ impl SpatilState {
                 }
             }
             "output_state" => {
-                self.broadcast_event(&SpatilEvent::with_data("output_state", self.output_info.report()));
+                self.broadcast_event(&SpatilEvent::with_data("output_state", self.outputs.primary().map(|o| o.info.report()).unwrap_or_default()));
             }
             "scene_state" => {
                 let event =
@@ -111,7 +111,7 @@ impl SpatilState {
             }
             "screenshot" => self.ipc_capture(crate::capture::Kind::Screenshot, cmd.text.as_deref()),
             "bug_bundle" => self.ipc_capture(crate::capture::Kind::BugBundle, cmd.text.as_deref()),
-            "frame_stats_reset" => self.frame_stats.reset(),
+            "frame_stats_reset" => self.reset_frame_stats(),
             "night_light" => self.set_night_light(cmd.args.first().is_some_and(|v| *v > 0.5)),
             "night_light_state" => {
                 let event = SpatilEvent::with_data("night_light_state", self.night_light_report());

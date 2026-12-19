@@ -8,19 +8,13 @@ use smithay::reexports::wayland_server::Resource;
 use smithay::reexports::wayland_server::backend::ObjectId;
 use smithay::reexports::wayland_server::protocol::wl_output::WlOutput;
 use smithay::reexports::wayland_server::protocol::wl_surface::WlSurface;
-use smithay::utils::SERIAL_COUNTER;
+use smithay::utils::{Logical, Point, SERIAL_COUNTER};
 use smithay::wayland::session_lock::{LockSurface, SessionLocker};
 
 use crate::handlers::compositor::tree_contains;
-use crate::renderer::LockView;
+use crate::outputs::LockSlot;
 use crate::state::SpatilState;
 use crate::state::lock_phase::{self, LockDecision, LockPhase};
-
-struct LockOutput {
-    output: Output,
-    surface: Option<LockSurface>,
-    presented: bool,
-}
 
 #[derive(Default)]
 pub struct SessionLock {
@@ -31,7 +25,6 @@ pub struct SessionLock {
     /// Every other lock object a client made (refused or replaced): an unlock_and_destroy on one
     /// of them reaches `unlock()` too, and only its death tells it apart from the owner's.
     others: Vec<ExtSessionLockV1>,
-    outputs: Vec<LockOutput>,
     pre_lock_focus: Option<WlSurface>,
     last_spawn: Option<Instant>,
     respawned: bool,
@@ -39,12 +32,6 @@ pub struct SessionLock {
     unlock_pending: bool,
     /// What `logind_lock_changed` was last told: the screen is secured (Locked or no locker).
     secured: bool,
-}
-
-impl SessionLock {
-    fn surfaces(&self) -> impl Iterator<Item = &LockSurface> {
-        self.outputs.iter().filter_map(|o| o.surface.as_ref())
-    }
 }
 
 impl SpatilState {
@@ -91,7 +78,7 @@ impl SpatilState {
 
     pub(crate) fn begin_lock(&mut self, locker: SessionLocker) {
         let lock = locker.ext_session_lock().clone();
-        let blank = self.drm.as_ref().is_some_and(|drm| !drm.is_active()) || self.screen_off();
+        let blank = !self.backend.active() || self.screen_off();
         let (phase, decision) = lock_phase::on_lock_request(self.session_lock.phase, blank);
         self.session_lock.others.retain(|l| l.is_alive());
         if decision == LockDecision::Refuse {
@@ -106,10 +93,15 @@ impl SpatilState {
         self.session_lock.last_spawn = None;
         if !was_locked {
             self.secure_input();
-            self.session_lock.outputs =
-                vec![LockOutput { output: self.output.clone(), surface: None, presented: false }];
+            for slot in self.outputs.iter_mut() {
+                slot.lock = LockSlot::default();
+            }
         }
-        self.session_lock.outputs.retain(|o| o.surface.as_ref().is_none_or(|s| s.alive()));
+        for slot in self.outputs.iter_mut() {
+            if slot.lock.surface.as_ref().is_some_and(|s| !s.alive()) {
+                slot.lock.surface = None;
+            }
+        }
         match decision {
             LockDecision::ConfirmNow => locker.lock(),
             _ => self.session_lock.locker = Some(locker),
@@ -151,21 +143,16 @@ impl SpatilState {
         };
         let size = lock_surface_size(&output);
         surface.with_pending_state(|state| state.size = Some(size.into()));
-        let slot = self.session_lock.outputs.iter_mut().find(|o| o.output == output);
-        match slot {
-            Some(slot) => {
-                if let Some(old) = slot.surface.replace(surface) {
-                    self.wgpu_state.remove_texture(&old.wl_surface().id());
-                }
-            }
-            None => self.session_lock.outputs.push(LockOutput { output, surface: Some(surface), presented: false }),
+        let Some(slot) = self.outputs.by_output_mut(&output) else { return };
+        if let Some(old) = slot.lock.surface.replace(surface) {
+            self.wgpu_state.remove_texture(&old.wl_surface().id());
         }
     }
 
     /// Re-sends each lock surface its output's size (after an output mode change).
     pub fn configure_lock_surfaces(&self) {
-        for slot in &self.session_lock.outputs {
-            if let Some(surface) = &slot.surface {
+        for slot in self.outputs.iter() {
+            if let Some(surface) = &slot.lock.surface {
                 let size = lock_surface_size(&slot.output);
                 surface.with_pending_state(|state| state.size = Some(size.into()));
                 surface.send_configure();
@@ -176,8 +163,7 @@ impl SpatilState {
     /// The root id to texture a commit under when `surface` belongs to a lock surface.
     pub fn lock_commit_target(&mut self, surface: &WlSurface) -> Option<ObjectId> {
         let root = self
-            .session_lock
-            .surfaces()
+            .lock_surface_list()
             .find(|s| tree_contains(s.wl_surface(), surface))?
             .wl_surface()
             .clone();
@@ -189,32 +175,45 @@ impl SpatilState {
         Some(root.id())
     }
 
+    fn lock_surface_list(&self) -> impl Iterator<Item = &LockSurface> {
+        self.outputs.iter().filter_map(|s| s.lock.surface.as_ref())
+    }
+
     pub fn is_lock_surface(&self, surface: &WlSurface) -> bool {
-        self.session_lock.surfaces().any(|s| s.wl_surface() == surface)
+        self.lock_surface_list().any(|s| s.wl_surface() == surface)
     }
 
     pub fn lock_surfaces(&self) -> Vec<WlSurface> {
-        self.session_lock.surfaces().map(|s| s.wl_surface().clone()).collect()
+        self.lock_surface_list().map(|s| s.wl_surface().clone()).collect()
     }
 
-    /// The lock surface under the pointer; every lock surface covers its whole output.
-    pub fn lock_surface_under_pointer(&self) -> Option<WlSurface> {
-        self.session_lock.surfaces().next().map(|s| s.wl_surface().clone())
+    /// The lock surface of the output under the pointer, with that output's origin: every lock
+    /// surface covers its whole output.
+    pub fn lock_surface_under_pointer(&self) -> Option<(WlSurface, Point<f64, Logical>)> {
+        self.lock_surface_at(self.pointer_location)
     }
 
-    /// A backend showed a frame drawn while locked.
-    pub fn lock_frame_presented(&mut self) {
-        if self.wgpu_state.last_frame.locked {
-            self.lock_shown();
+    pub fn lock_surface_at(&self, point: Point<f64, Logical>) -> Option<(WlSurface, Point<f64, Logical>)> {
+        let slot = self.outputs.at(point)?;
+        let surface = slot.lock.surface.as_ref()?;
+        Some((surface.wl_surface().clone(), slot.position.to_f64()))
+    }
+
+    /// Output `index` showed a frame; it counts if it was drawn locked.
+    pub fn lock_frame_presented(&mut self, index: usize) {
+        if self.outputs.get(index).is_some_and(|s| s.last_frame.locked) {
+            self.lock_shown(Some(index));
         }
     }
 
-    /// Every output shows the lock, or nothing at all.
-    pub fn lock_shown(&mut self) {
-        for slot in &mut self.session_lock.outputs {
-            slot.presented = true;
+    /// An output shows the lock (`None`: every output, as when nothing is on screen at all).
+    pub fn lock_shown(&mut self, index: Option<usize>) {
+        for (i, slot) in self.outputs.iter_mut().enumerate() {
+            if index.is_none_or(|index| index == i) {
+                slot.lock.presented = true;
+            }
         }
-        let all = self.session_lock.outputs.iter().all(|o| o.presented);
+        let all = self.outputs.iter().all(|s| s.lock.presented);
         let (phase, confirm) = lock_phase::on_presented(self.session_lock.phase, all);
         if confirm && let Some(locker) = self.session_lock.locker.take() {
             locker.lock();
@@ -247,9 +246,9 @@ impl SpatilState {
 
     pub fn tick_session_lock(&mut self) {
         let mut dead = Vec::new();
-        for slot in &mut self.session_lock.outputs {
-            if slot.surface.as_ref().is_some_and(|s| !s.alive()) {
-                dead.extend(slot.surface.take().map(|s| s.wl_surface().id()));
+        for slot in self.outputs.iter_mut() {
+            if slot.lock.surface.as_ref().is_some_and(|s| !s.alive()) {
+                dead.extend(slot.lock.surface.take().map(|s| s.wl_surface().id()));
             }
         }
         for id in dead {
@@ -273,9 +272,6 @@ impl SpatilState {
         {
             keyboard.set_focus(self, None, SERIAL_COUNTER.next_serial());
         }
-        self.wgpu_state.lock_view = self.session_locked().then(|| LockView {
-            surface: self.session_lock.surfaces().next().map(|s| s.wl_surface().id()),
-        });
     }
 
     fn set_lock_phase(&mut self, phase: LockPhase) {
@@ -301,10 +297,13 @@ impl SpatilState {
         others.extend(lock.lock.take());
         others.retain(|l| l.is_alive());
         self.session_lock.others = others;
-        for surface in lock.surfaces() {
-            self.wgpu_state.remove_texture(&surface.wl_surface().id());
+        let mut ended = Vec::new();
+        for slot in self.outputs.iter_mut() {
+            ended.extend(std::mem::take(&mut slot.lock).surface.map(|s| s.wl_surface().id()));
         }
-        self.wgpu_state.lock_view = None;
+        for id in ended {
+            self.wgpu_state.remove_texture(&id);
+        }
         let focus = lock
             .pre_lock_focus
             .filter(|s| s.is_alive())
@@ -318,21 +317,21 @@ impl SpatilState {
 
     pub fn session_lock_report(&self) -> serde_json::Value {
         let lock = &self.session_lock;
-        let outputs: Vec<_> = lock
+        let outputs: Vec<_> = self
             .outputs
             .iter()
             .map(|slot| {
                 let size = lock_surface_size(&slot.output);
-                let buffer = slot.surface.as_ref().is_some_and(|s| {
+                let buffer = slot.lock.surface.as_ref().is_some_and(|s| {
                     let id = s.wl_surface().id();
                     self.wgpu_state.quads.iter().any(|(qid, _)| *qid == id)
                 });
                 serde_json::json!({
                     "name": slot.output.name(),
                     "size": [size.0, size.1],
-                    "surface": slot.surface.is_some(),
+                    "surface": slot.lock.surface.is_some(),
                     "buffer": buffer,
-                    "presented": slot.presented,
+                    "presented": slot.lock.presented,
                 })
             })
             .collect();
@@ -350,7 +349,7 @@ impl SpatilState {
             "lock_command": self.config.session.lock_command,
             "outputs": outputs,
             "keyboard_focus": keyboard_focus,
-            "frame": self.wgpu_state.last_frame,
+            "frame": self.outputs.primary().map(|s| s.last_frame).unwrap_or_default(),
         })
     }
 }

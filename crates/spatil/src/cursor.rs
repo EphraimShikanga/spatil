@@ -406,7 +406,7 @@ impl SpatilState {
 
     /// Runs every tick on both backends: decides the cursor and puts it on the plane or in the HUD.
     pub fn update_cursor(&mut self) {
-        if self.wgpu_state.output_off {
+        if self.screen_off() {
             self.show_hw_cursor(None);
             self.wgpu_state.cursor_draw = None;
             self.wgpu_state.cursor_plane_draw = None;
