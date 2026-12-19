@@ -7,6 +7,7 @@ pub mod control;
 pub mod crown;
 pub mod frame;
 pub mod geom;
+pub mod idle;
 pub mod level;
 pub mod markup;
 pub mod menu;
@@ -72,6 +73,8 @@ pub struct Familiar {
     pub locked: bool,
     /// Something has the whole screen: the orb and all its HUD are away.
     pub stands_aside: bool,
+    /// The apps whose idle inhibitors count now, by name.
+    pub kept_by: Vec<String>,
     /// The scene's name on the World toggle and the Map.
     pub world: &'static str,
 
@@ -118,6 +121,7 @@ impl Familiar {
             pointer: Point::default(),
             locked: false,
             stands_aside: false,
+            kept_by: Vec::new(),
             world: "Strata",
             control: ControlData::default(),
             system: System::default(),

@@ -55,4 +55,14 @@ Volume, mute, mic mute, brightness and the media keys work with no modifier. Eac
 
 After <Key k="shell.idle_ms" value /> ms with no input, the orb goes ambient and your cursor becomes its second hand. The control centre's **Keep awake** toggle holds that off, and tells logind not to let the system idle or sleep while it's on.
 
+Apps can hold idle off too, as a video player or a browser playing a video does. Spatil honours that only while you can see the window:
+
+- it is mapped and not minimized
+- some of it is in the camera's view: turn away from a playing video and it stops holding; turn back and it holds again
+- no other app's window is fullscreen or presented over it
+
+While the screen is locked, no app holds it. Keep awake still does.
+
+While anything holds idle off, the orb's rim turns your accent colour. Hover the orb to see who: "Kept awake by Firefox", or "Kept awake by you" for Keep awake. `spatil msg scene_state` lists every app's hold under `idle_inhibitors`, with why it counts or not, and `spatil msg keep_awake 1` turns Keep awake on from a script.
+
 From the power panel you can lock, suspend, restart, power off or log out. A nested Spatil only logs these actions ([Try it nested](/docs/start/try-nested/#what-a-nested-spatil-leaves-alone)).

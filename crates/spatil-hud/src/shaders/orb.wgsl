@@ -402,9 +402,13 @@ fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
         let face_rgb = mix(mix(body, orb.face_hover.rgb, lift), orb.face_ambient.rgb, ambient);
         var f = vec4<f32>(face_rgb, face * orb.body_color.a);
 
-        let ring = fill(abs(d - 27.0 * UNIT) - 0.4 * UNIT, aa);
-        let ring_alpha = mix(mix(0.10, 0.14, lift), 0.07, ambient);
-        f = vec4<f32>(mix(f.rgb, veil(f.rgb, vec3<f32>(1.0), ring_alpha), ring), f.a);
+        // Kept awake: width 0.8 -> 1.4 and white 0.10 -> accent 0.7; hover doesn't brighten it.
+        let kept = orb.level.w;
+        let ring = fill(abs(d - 27.0 * UNIT) - mix(0.4, 0.7, kept) * UNIT, aa);
+        let ring_alpha = mix(mix(0.10, 0.14, lift * (1.0 - kept)), 0.07, ambient);
+        let quiet_ring = veil(f.rgb, vec3<f32>(1.0), ring_alpha);
+        let kept_ring = veil(f.rgb, accent, 0.7);
+        f = vec4<f32>(mix(f.rgb, mix(quiet_ring, kept_ring, kept), ring), f.a);
 
         // The twelve marks: hour indices at rest, voice bars from the rim while it listens or
         // speaks, twelve equal marks filling clockwise as Level.

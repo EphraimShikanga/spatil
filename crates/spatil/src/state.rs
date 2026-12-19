@@ -153,6 +153,8 @@ pub struct SpatilState {
     pub cursor_shape_state: smithay::wayland::cursor_shape::CursorShapeManagerState,
     pub session_lock_state: smithay::wayland::session_lock::SessionLockManagerState,
     pub idle_notifier_state: smithay::wayland::idle_notify::IdleNotifierState<SpatilState>,
+    pub idle_inhibit_manager_state: smithay::wayland::idle_inhibit::IdleInhibitManagerState,
+    pub idle_holds: crate::familiar::idle::IdleHolds,
     pub session_lock: lock::SessionLock,
     pub night_light: crate::familiar::night_light::NightLight,
     pub output_manager_state: OutputManagerState,
@@ -291,6 +293,8 @@ impl SpatilState {
             smithay::wayland::session_lock::SessionLockManagerState::new::<Self, _>(&display_handle, |_| true);
         let idle_notifier_state =
             smithay::wayland::idle_notify::IdleNotifierState::new(&display_handle, loop_handle.clone());
+        let idle_inhibit_manager_state =
+            smithay::wayland::idle_inhibit::IdleInhibitManagerState::new::<Self>(&display_handle);
 
         let output = output_info.to_output(&display_handle);
 
@@ -403,6 +407,8 @@ impl SpatilState {
             cursor_shape_state,
             session_lock_state,
             idle_notifier_state,
+            idle_inhibit_manager_state,
+            idle_holds: Default::default(),
             session_lock: Default::default(),
             night_light: crate::familiar::night_light::NightLight::new(
                 crate::familiar::services::live_services() && config.night_light.enabled,
@@ -633,6 +639,7 @@ impl SpatilState {
         self.tick_maximized();
         self.tick_session_lock();
         self.tick_night_light(dt_ms);
+        self.tick_idle_holds();
         self.tick_familiar(dt_ms);
         self.flush_resize();
         // Focus changes and moving windows both start or end constraints; never from inside

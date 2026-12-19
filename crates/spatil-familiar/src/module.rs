@@ -7,6 +7,8 @@ pub enum ModuleId {
     Battery,
     Audio,
     Tray(String),
+    /// The orb itself, as a tooltip target while something keeps the screen awake.
+    Orb,
 }
 
 impl ModuleId {
@@ -17,6 +19,7 @@ impl ModuleId {
             Self::Battery => "battery".to_string(),
             Self::Audio => "audio".to_string(),
             Self::Tray(key) => format!("tray:{key}"),
+            Self::Orb => "orb".to_string(),
         }
     }
 
@@ -27,6 +30,7 @@ impl ModuleId {
             Self::Audio => 2,
             Self::Battery => 3,
             Self::Tray(_) => 4,
+            Self::Orb => 5,
         }
     }
 }

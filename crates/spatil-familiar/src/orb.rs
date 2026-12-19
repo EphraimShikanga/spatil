@@ -85,6 +85,7 @@ pub struct OrbRuntime {
     pos_velocity: (f32, f32),
     frozen_clock: Option<f32>,
     talk_key: Option<TalkKey>,
+    kept: Eased,
 }
 
 fn corner_rect(
@@ -151,9 +152,9 @@ impl Familiar {
         }
         let params = &self.params;
 
-        // Keep awake (the control centre's toggle) holds off Spatil's own idle.
+        // Kept awake (the toggle or a counting inhibitor) holds off Spatil's own idle.
         // Locked, the idle flight would hide the real cursor over the locker.
-        let idle = !self.card.keep_awake
+        let idle = !self.kept_awake()
             && !self.locked
             && self.idle_for_ms >= params.idle_ms;
         let (stiffness, damping) = (
@@ -168,6 +169,7 @@ impl Familiar {
         let busy = self.agent.phase() != crate::agent::AgentPhase::Idle;
         let ambient_target = (idle && !hovered && !expanded && !busy) as u8 as f32;
         self.orb.ambient.tick(ambient_target, stiffness, damping, dt);
+        self.orb.kept.tick(self.kept_awake() as u8 as f32, stiffness, damping, dt);
         let mut look = self.agent.tick(dt_ms, stiffness, damping);
         self.tick_banner(dt_ms);
         let open = self.orb.open.value.clamp(0.0, 1.0);
@@ -213,6 +215,7 @@ impl Familiar {
             surface_alpha: 1.0,
             shadow: [0.0; 3],
             band: Default::default(),
+            kept: self.orb.kept.value.clamp(0.0, 1.0),
         });
 
         self.flight = flight.hide_real_cursor.then_some(flight);
@@ -409,7 +412,9 @@ impl Familiar {
             on_orb || self.level_contains(point) || module.is_some() || (self.menu_is_open() && self.menu_contains(point));
         // No hover tooltips on card items.
         let in_card = self.card_contains(point);
-        self.set_hovered_module(module.filter(|id| matches!(id, crate::module::ModuleId::Tray(_)) && !in_card));
+        let orb_tip = self.kept_awake() && !self.orb.expanded && self.orb_contains(point);
+        let tray_tip = module.filter(|id| matches!(id, crate::module::ModuleId::Tray(_)) && !in_card);
+        self.set_hovered_module(if orb_tip { Some(crate::module::ModuleId::Orb) } else { tray_tip });
         Hover { on_orb, over_hud }
     }
 
@@ -442,6 +447,9 @@ impl Familiar {
             "hovered": self.orb.hovered,
             "expanded": self.orb.expanded,
             "hover": self.orb.hover.value,
+            "kept_awake": self.kept_awake(),
+            "kept": self.orb.kept.value,
+            "kept_tooltip": self.kept_awake_tooltip(),
             "open": self.orb.open.value,
             "ambient": self.orb.ambient.value,
             "hand": self.frame.as_ref().map_or(0.0, |f| f.hand),

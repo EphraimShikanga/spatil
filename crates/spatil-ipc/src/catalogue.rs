@@ -216,6 +216,15 @@ pub const COMMANDS: &[CommandDoc] = &[
         )
     },
     CommandDoc {
+        args: "1 for on, 0 for off",
+        ..cmd(
+            "keep_awake",
+            "Familiar",
+            "Turns Keep awake on or off, as the control centre's toggle does.",
+            "keep_awake 1",
+        )
+    },
+    CommandDoc {
         text: "invoke <id> <key>, or clear",
         ..cmd(
             "familiar_notification",

@@ -530,6 +530,26 @@
         },
         {
           "aliases": [],
+          "args": "1 for on, 0 for off",
+          "example": "spatil msg keep_awake 1",
+          "json": {
+            "args": [
+              1.0
+            ],
+            "command": "keep_awake",
+            "lines": [],
+            "text": null,
+            "window_id": null
+          },
+          "lines": null,
+          "name": "keep_awake",
+          "reply": null,
+          "summary": "Turns Keep awake on or off, as the control centre's toggle does.",
+          "text": null,
+          "window": null
+        },
+        {
+          "aliases": [],
           "args": null,
           "example": "spatil msg familiar_notification clear",
           "json": {

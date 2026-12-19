@@ -148,7 +148,7 @@ fn candidates(id: &ModuleId) -> &'static [&'static str] {
         ],
         ModuleId::Audio => &["pwvucontrol", "pavucontrol", "gnome-control-center sound"],
         ModuleId::Battery => &["gnome-power-statistics"],
-        ModuleId::Tray(_) => &[],
+        ModuleId::Tray(_) | ModuleId::Orb => &[],
     }
 }
 
@@ -158,7 +158,7 @@ fn configured<'a>(id: &ModuleId, shell: &'a Shell) -> Option<&'a str> {
         ModuleId::Bluetooth => &shell.commands.bluetooth,
         ModuleId::Audio => &shell.commands.audio,
         ModuleId::Battery => &shell.commands.battery,
-        ModuleId::Tray(_) => return None,
+        ModuleId::Tray(_) | ModuleId::Orb => return None,
     };
     (!value.trim().is_empty()).then_some(value.as_str())
 }

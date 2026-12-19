@@ -146,6 +146,10 @@ impl SpatilState {
             "familiar_focus" => self.familiar.agent.focus = cmd.args.first().is_some_and(|v| *v > 0.5),
             "familiar_demo_alert" => self.familiar_do(|f| f.demo_alert()),
             "familiar_notification" => self.notification_command(cmd.text.as_deref().unwrap_or("")),
+            "keep_awake" => match cmd.args.first() {
+                Some(v) => self.set_keep_awake(*v > 0.5),
+                None => tracing::warn!("keep_awake needs args [1] (on) or [0] (off); got {cmd:?}"),
+            },
             "session_state" => {
                 let event = SpatilEvent::with_data("session_state", self.session_report());
                 self.broadcast_event(&event);

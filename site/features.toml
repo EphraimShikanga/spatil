@@ -1007,7 +1007,7 @@ source = "C2"
 summary = "Dim, then lock, then the screen off, then suspend, shorter on battery. A video you can see keeps it awake."
 demo = "preview"
 touch = "This page dims itself after a minute without input."
-needs = "Idle inhibit and Spatil's own stages (C2.2, C2.3); ext_idle_notify is in."
+needs = "Spatil's own stages (C2.3); ext_idle_notify and idle inhibit are in."
 
 [[feature]]
 slug = "kept-awake"
@@ -1016,10 +1016,11 @@ chapter = "laptop"
 status = "designed"
 phase = "C2"
 source = "C2"
-summary = "While something holds the screen on, the orb's rim turns blue. Hover it to see who."
+summary = "A video you can see keeps the screen on, and the orb's rim turns blue. Hover it to see who."
 demo = "preview"
 touch = "Play the video pane and the orb's rim lights."
-needs = "Idle inhibitors (C2). The design is done."
+docs = "configure/session"
+needs = "The rest of C2 (C2.3, the idle stages it holds off). The rim, the tooltip and the visibility rule are built."
 
 [[feature]]
 slug = "screen-off"

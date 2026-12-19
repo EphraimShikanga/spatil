@@ -10,7 +10,7 @@ use smithay::wayland::shell::xdg::{ToplevelSurface, XdgToplevelSurfaceData};
 
 use crate::state::SpatilState;
 
-fn title_and_app_id(surface: &WlSurface) -> (String, String) {
+pub(crate) fn title_and_app_id(surface: &WlSurface) -> (String, String) {
     with_states(surface, |states| {
         states
             .data_map

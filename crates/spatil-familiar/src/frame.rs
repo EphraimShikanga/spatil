@@ -28,6 +28,8 @@ pub struct OrbFrame {
     /// The surface's `box-shadow`: alpha, y offset px, blur px.
     pub shadow: [f32; 3],
     pub band: Band,
+    /// Something keeps the screen awake: the rim turns accent.
+    pub kept: f32,
 }
 
 /// `k` is the HUD scale: every logical pixel value is multiplied by it here.
@@ -81,6 +83,6 @@ pub fn uniform(frame: &OrbFrame, params: &OrbParams, screen: [f32; 2], k: f32) -
         band_style: [frame.band.alpha, 22.0 * k, 0.5, 0.0],
         band_fill: frame.band.fill,
         band_highlight: frame.band.highlight,
-        level: [frame.level.dial, frame.level.muted, frame.level.plain_strip, 0.0],
+        level: [frame.level.dial, frame.level.muted, frame.level.plain_strip, frame.kept],
     }
 }

@@ -7,6 +7,7 @@ pub mod backlight;
 pub mod bluetooth;
 pub mod calendar;
 pub mod host;
+pub mod idle;
 pub mod launch;
 pub mod module;
 pub mod mpris;

@@ -279,7 +279,7 @@ pub fn resolve_app(app_name: &str, app_icon: &str, desktop_entry: Option<&str>, 
     (app, key, icon)
 }
 
-fn load_desktop_entry(id: &str, locale: Option<&str>) -> Option<DesktopEntry> {
+pub fn load_desktop_entry(id: &str, locale: Option<&str>) -> Option<DesktopEntry> {
     let home = std::env::var_os("XDG_DATA_HOME")
         .map(PathBuf::from)
         .or_else(|| std::env::var_os("HOME").map(|h| PathBuf::from(h).join(".local/share")));
@@ -294,7 +294,7 @@ fn load_desktop_entry(id: &str, locale: Option<&str>) -> Option<DesktopEntry> {
         .map(|text| parse_desktop_entry(&text, locale))
 }
 
-fn locale() -> Option<String> {
+pub fn locale() -> Option<String> {
     ["LC_ALL", "LC_MESSAGES", "LANG"].iter().find_map(|k| std::env::var(k).ok().filter(|v| !v.is_empty()))
 }
 

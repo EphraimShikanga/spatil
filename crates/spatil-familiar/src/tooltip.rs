@@ -87,6 +87,9 @@ impl Familiar {
     }
 
     pub fn tick_tooltip(&mut self, dt_ms: f32) {
+        if !self.kept_awake() && self.tooltip.hovered.as_ref().is_some_and(|(id, _)| *id == ModuleId::Orb) {
+            self.tooltip.hovered = None;
+        }
         let dt = dt_ms / 1000.0;
         let font_size = self.theme.font_size;
         let due = self
@@ -102,6 +105,9 @@ impl Familiar {
             if let Some(id) = &due {
                 self.tooltip.text = self.module_tooltip(id);
             }
+        } else if due == Some(ModuleId::Orb) {
+            // The holders can change while it shows.
+            self.tooltip.text = self.module_tooltip(&ModuleId::Orb);
         }
 
         let target = if self.tooltip.text.is_empty() { 0.0 } else { 1.0 };
@@ -170,6 +176,9 @@ impl Familiar {
     }
 
     fn module_tooltip(&self, id: &ModuleId) -> String {
+        if *id == ModuleId::Orb {
+            return self.kept_awake_tooltip();
+        }
         self.module_names.iter().find(|(m, _)| m == id).map(|(_, text)| text.clone()).unwrap_or_default()
     }
 
@@ -183,6 +192,9 @@ impl Familiar {
     }
 
     pub fn module_rect(&self, id: &ModuleId) -> Option<[f32; 4]> {
+        if *id == ModuleId::Orb {
+            return self.orb_rect().map(|r| r.to_f32());
+        }
         self.module_slots
             .iter()
             .find(|(slot, _)| slot == id)

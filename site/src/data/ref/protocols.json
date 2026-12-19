@@ -116,6 +116,13 @@
       "group": "Shells"
     },
     {
+      "does": "A video you can see keeps the screen on; one you can't see doesn't.",
+      "globals": [
+        "zwp_idle_inhibit_manager_v1"
+      ],
+      "group": "Drawing"
+    },
+    {
       "does": "Scaling and cropping a buffer, as video players do.",
       "globals": [
         "wp_viewporter"
