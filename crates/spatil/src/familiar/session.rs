@@ -18,6 +18,8 @@ pub struct Logind {
     pub sleep_pending: bool,
     /// The confirm row's running-command sentence, read when the row opened.
     pub running: Option<String>,
+    /// When PrepareForSleep(true) arrived, for the time asleep.
+    pub asleep_since: Option<std::time::SystemTime>,
 }
 
 /// The logind action behind a command; Lock is local (`lock_command`), never LockSession.
@@ -52,6 +54,7 @@ pub fn init_logind(state: &mut SpatilState) {
         dry_run: state.logind.dry_run.dry_run,
         lock_before_sleep: state.config.session.lock_before_sleep,
         power_key: state.power_key_menu(&state.config),
+        lid_switch: crate::familiar::sleep::lid_inhibited(state.lid_close_mode()),
     };
     state.logind.requests = logind::spawn(config, tx);
 }
@@ -77,15 +80,21 @@ impl SpatilState {
             LogindEvent::Gates(gates) => self.logind.gates = Some(gates),
             LogindEvent::Lock => self.lock_session(),
             LogindEvent::Unlock => self.unlock_session(),
-            LogindEvent::PrepareForSleep(true) if self.config.session.lock_before_sleep => {
-                if self.session_locked() {
+            LogindEvent::PrepareForSleep(true) => {
+                self.going_to_sleep();
+                if !self.config.session.lock_before_sleep {
+                    self.logind.sleep_pending = false;
+                } else if self.session_locked() {
                     self.logind_send(LogindRequest::SleepLocked);
                 } else {
                     self.logind.sleep_pending = true;
                     self.lock_session();
                 }
             }
-            LogindEvent::PrepareForSleep(_) => self.logind.sleep_pending = false,
+            LogindEvent::PrepareForSleep(false) => {
+                self.logind.sleep_pending = false;
+                self.resume();
+            }
             // The toggle is the user's wish: Spatil's own idle hold works without logind's inhibitor.
             LogindEvent::KeepAwake(held) => {
                 if !held && self.familiar.card.keep_awake {
@@ -179,6 +188,7 @@ impl SpatilState {
             "keep_awake": self.familiar.card.keep_awake,
             "power_key": if self.power_key_menu(&self.config) { "menu" } else { "logind" },
             "lid_closed": self.lid_closed,
+            "lid_close": self.config.session.lid_close_mode().0.as_str(),
         })
     }
 

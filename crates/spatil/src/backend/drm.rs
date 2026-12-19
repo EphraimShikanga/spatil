@@ -477,6 +477,15 @@ impl SpatilState {
         self.render_drm_frame(0.0, true);
     }
 
+    /// After suspend the CRTC may have been reset under us: forget what smithay thinks it is.
+    pub fn drm_resume_reset(&mut self) {
+        let Some(drm) = self.drm.as_mut().filter(|d| d.active) else { return };
+        if let Err(err) = drm.surface.reset_state() {
+            tracing::warn!("resume: could not reset the display state: {err}");
+        }
+        drm.clear_pending = false;
+    }
+
     /// The screen off (the CRTC inactive, or DPMS off on a legacy device) or on again.
     pub fn drm_power(&mut self, on: bool) {
         let Some(drm) = self.drm.as_mut() else { return };

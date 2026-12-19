@@ -39,13 +39,27 @@ With <Key k="session.power_key" value />, the power key opens Familiar's session
 
 ## The lid
 
-<Key k="session.on_lid_close" /> and <Key k="session.on_lid_open" /> each take an action, written the same way as [a keybinding's](/docs/configure/keybindings/#actions): `"lock"`, `"exec <cmd>"` or `"hook <script>"`. Empty does nothing. logind still handles the lid itself (`HandleLidSwitch`), and scripts on the IPC socket get a `lid` event either way.
+<Key k="session.lid_close" value /> decides what closing the lid does:
+
+- `"suspend"`: logind handles the lid as it is set to (`HandleLidSwitch`, usually suspend), and with <Key k="session.lock_before_sleep" /> the screen locks first.
+- `"lock"`: the screen locks and turns off, and the laptop stays awake.
+- `"screen_off"`: the screen turns off, nothing more.
+- `"ignore"`: nothing happens.
+
+For the last three, Spatil asks logind to leave the lid to it while Spatil runs. Opening the lid always turns the screen back on. With an external monitor plugged in, logind's `HandleLidSwitchDocked` applies instead, which by default ignores the lid.
+
+<Key k="session.on_lid_close" /> and <Key k="session.on_lid_open" /> each take an action, written the same way as [a keybinding's](/docs/configure/keybindings/#actions): `"lock"`, `"exec <cmd>"` or `"hook <script>"`. Empty does nothing. They run whatever <Key k="session.lid_close" /> says, and scripts on the IPC socket get a `lid` event either way.
 
 ```toml
 [session]
 lock_command = "swaylock -f"
-on_lid_close = "lock"
+lid_close = "lock"
+on_lid_open = "exec notify-send 'Welcome back'"
 ```
+
+## Waking from sleep
+
+When the laptop wakes, the screen comes back on showing the lock screen, the brightness and the battery are read again, and the clock on the orb jumps straight to the right time. If a monitor was unplugged while it slept, Spatil carries on with the screens that are left. The log says how long it slept: `resumed after 1h 02m asleep`.
 
 ## Hardware keys
 

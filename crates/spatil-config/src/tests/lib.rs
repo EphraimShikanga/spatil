@@ -108,6 +108,19 @@ fn the_power_key_mode_parses_and_falls_back_to_the_menu() {
 }
 
 #[test]
+fn the_lid_close_mode_parses_and_falls_back_to_suspend() {
+    let mode = |v: &str| Session { lid_close: v.to_string(), ..Default::default() }.lid_close_mode();
+    assert_eq!(mode("suspend"), (LidClose::Suspend, None));
+    assert_eq!(mode("lock"), (LidClose::Lock, None));
+    assert_eq!(mode("screen_off"), (LidClose::ScreenOff, None));
+    assert_eq!(mode("ignore"), (LidClose::Ignore, None));
+    let (fallback, error) = mode("blank");
+    assert_eq!(fallback, LidClose::Suspend);
+    assert!(error.unwrap().contains("suspend | lock | screen_off | ignore"));
+    assert_eq!(Session::default().lid_close_mode().0, LidClose::Suspend);
+}
+
+#[test]
 fn keyboard_takes_variants_options_rules_and_numlock() {
     let cfg: SpatilConfig = toml::from_str(
         "[keyboard]\nxkb_layout = \"us,fr\"\nxkb_variant = \",azerty\"\n\

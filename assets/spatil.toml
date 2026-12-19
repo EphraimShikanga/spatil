@@ -313,10 +313,16 @@ power_key = "menu"          # menu: the power key opens Familiar's Session panel
                             #   Spatil holds logind's power-key inhibitor while it runs.
                             # logind: logind's HandlePowerKey applies (often power off).
                             # With familiar_enabled = false the key is always logind's.
+lid_close = "suspend"       # suspend: logind's HandleLidSwitch applies (usually suspend;
+                            #   lock_before_sleep locks first). The others hold logind's
+                            #   lid inhibitor while Spatil runs, so the system stays awake:
+                            # lock: lock, then turn the screen off.
+                            # screen_off: turn the screen off only.
+                            # ignore: nothing. Opening the lid always turns the screen on.
 on_lid_close = ""           # an action run when the lid closes, as in [keybindings]:
 on_lid_open = ""            #   "lock", "exec <cmd>", "hook <script>". Empty does nothing.
-                            # logind still handles the lid itself (HandleLidSwitch), and
-                            # the IPC socket emits a "lid" event either way.
+                            #   They run whatever lid_close says, and the IPC socket
+                            #   emits a "lid" event either way.
 
 # The environment of everything Spatil starts: autostart, keybinding `exec`s and hooks,
 # the locker, Settings and the apps Familiar opens. Spatil always sets WAYLAND_DISPLAY,
@@ -368,7 +374,8 @@ temperature = 4000
 # never opened. While Spatil's window has focus the touchpad and touchscreen are taken
 # from the host (it stops seeing them); focus elsewhere, quitting, a crash, or
 # Super+Alt+F6 gives them back. Switches and the power button are shared, never taken:
-# logind still suspends on the lid. With "power_button" and power_key = "menu", Spatil
+# logind still suspends on the lid (nested, lid_close's inhibitor is never taken, but the
+# lid still drives lid_close's lock or screen off). With "power_button" and power_key = "menu", Spatil
 # holds logind's power-key inhibitor while it runs. SPATIL_NESTED_DEVICES=touchpad,switches
 # overrides this for one run.
 #

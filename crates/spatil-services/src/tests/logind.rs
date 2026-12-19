@@ -140,6 +140,18 @@ fn the_inhibitors_are_as_specified() {
 }
 
 #[test]
+fn the_lid_inhibitor_blocks_the_lid_switch_and_is_never_taken_nested() {
+    let (what, _, _, mode) = Inhibitor::LidSwitch.args();
+    assert_eq!((what, mode), ("handle-lid-switch", "block"));
+    assert!(inhibit_dry_run(Inhibitor::LidSwitch, true, true), "even with the power button borrowed");
+    assert!(!inhibit_dry_run(Inhibitor::LidSwitch, false, false));
+    assert_eq!(
+        inhibit_step(Inhibitor::LidSwitch, true, false, true),
+        Step::DryRun("dry-run: Inhibit handle-lid-switch".into())
+    );
+}
+
+#[test]
 fn the_session_is_looked_up_by_id_then_pid_then_auto() {
     assert_eq!(lookups(Some("3"), 42), vec![Lookup::ById("3".into()), Lookup::ByPid(42), Lookup::Auto]);
     assert_eq!(lookups(None, 42), vec![Lookup::ByPid(42), Lookup::Auto]);

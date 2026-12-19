@@ -1028,12 +1028,14 @@ docs = "configure/session"
 slug = "screen-off"
 name = "Screen off and the lid"
 chapter = "laptop"
-status = "planned"
+status = "works"
+shipped = 2026-12-19
 phase = "C4"
 source = "C4"
-summary = "The screen turns off when idle, the lid can suspend or just blank, and resume lands on the lock screen."
+summary = "The screen really turns off when idle, the key that wakes it goes nowhere, the lid can suspend, lock or just turn the screen off, and waking lands on the lock screen."
 demo = "none"
-needs = "Output power management (C4)."
+docs = "configure/session"
+config = ["session.lid_close"]
 
 [[feature]]
 slug = "render-on-demand"

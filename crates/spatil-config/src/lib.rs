@@ -493,6 +493,8 @@ pub struct Session {
     pub lock_before_sleep: bool,
     /// "menu": the power key opens the Session panel; "logind": logind's HandlePowerKey.
     pub power_key: String,
+    /// "suspend" | "lock" | "screen_off" | "ignore"; all but "suspend" hold logind's lid inhibitor.
+    pub lid_close: String,
     /// Action strings run when the lid closes / opens; empty does nothing.
     pub on_lid_close: String,
     pub on_lid_open: String,
@@ -504,6 +506,7 @@ pub struct Session {
 impl Default for Session {
     fn default() -> Self {
         Self { lock_command: "hyprlock".to_string(), lock_before_sleep: true, power_key: "menu".to_string(),
+            lid_close: "suspend".to_string(),
             on_lid_close: String::new(),
             on_lid_open: String::new(),
             child_env: BTreeMap::new(),
@@ -517,6 +520,25 @@ pub enum PowerKey {
     Logind,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum LidClose {
+    Suspend,
+    Lock,
+    ScreenOff,
+    Ignore,
+}
+
+impl LidClose {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Suspend => "suspend",
+            Self::Lock => "lock",
+            Self::ScreenOff => "screen_off",
+            Self::Ignore => "ignore",
+        }
+    }
+}
+
 impl Session {
     /// The power key mode, with a message when the value is not one of the two.
     pub fn power_key_mode(&self) -> (PowerKey, Option<String>) {
@@ -524,6 +546,20 @@ impl Session {
             "menu" => (PowerKey::Menu, None),
             "logind" => (PowerKey::Logind, None),
             other => (PowerKey::Menu, Some(format!("[session] power_key = {other:?}: expected menu | logind; using menu"))),
+        }
+    }
+
+    /// What closing the lid does, with a message when the value is not one of the four.
+    pub fn lid_close_mode(&self) -> (LidClose, Option<String>) {
+        match self.lid_close.as_str() {
+            "suspend" => (LidClose::Suspend, None),
+            "lock" => (LidClose::Lock, None),
+            "screen_off" => (LidClose::ScreenOff, None),
+            "ignore" => (LidClose::Ignore, None),
+            other => (
+                LidClose::Suspend,
+                Some(format!("[session] lid_close = {other:?}: expected suspend | lock | screen_off | ignore; using suspend")),
+            ),
         }
     }
 

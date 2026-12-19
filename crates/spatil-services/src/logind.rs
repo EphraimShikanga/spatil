@@ -157,6 +157,8 @@ pub enum Inhibitor {
     SleepDelay,
     /// The power key opens the Session panel: "handle-power-key", block, for Spatil's life.
     PowerKey,
+    /// `lid_close` is not "suspend": "handle-lid-switch", block, while that holds.
+    LidSwitch,
 }
 
 impl Inhibitor {
@@ -165,6 +167,7 @@ impl Inhibitor {
             Self::KeepAwake => ("idle:sleep", "Spatil", "Keep awake", "block"),
             Self::SleepDelay => ("sleep", "Spatil", "Lock the screen before sleep", "delay"),
             Self::PowerKey => ("handle-power-key", "Spatil", "The power key opens the Session panel", "block"),
+            Self::LidSwitch => ("handle-lid-switch", "Spatil", "Spatil handles the lid", "block"),
         }
     }
 
@@ -173,6 +176,7 @@ impl Inhibitor {
             Self::KeepAwake => "Inhibit idle:sleep",
             Self::SleepDelay => "Inhibit sleep delay",
             Self::PowerKey => "Inhibit handle-power-key",
+            Self::LidSwitch => "Inhibit handle-lid-switch",
         }
     }
 }
@@ -230,6 +234,8 @@ pub struct Config {
     pub lock_before_sleep: bool,
     /// Hold the power-key inhibitor from the start.
     pub power_key: bool,
+    /// Hold the lid-switch inhibitor from the start.
+    pub lid_switch: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -251,6 +257,8 @@ pub enum LogindRequest {
     /// The real power button is borrowed by nested Spatil: the power-key inhibitor is taken for
     /// real even under dry-run, so the key reaches Spatil instead of powering off.
     PowerKeyLive(bool),
+    /// Take or drop the lid-switch inhibitor.
+    LidSwitch(bool),
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -302,6 +310,7 @@ fn run(config: Config, events: Sender<LogindEvent>, requests: Receiver<LogindReq
             keep_awake: None,
             sleep_delay: None,
             power_key: None,
+            lid_switch: None,
             power_key_wanted: config.power_key,
             power_key_live: false,
         };
@@ -476,6 +485,7 @@ struct Rpc {
     keep_awake: Option<OwnedFd>,
     sleep_delay: Option<OwnedFd>,
     power_key: Option<OwnedFd>,
+    lid_switch: Option<OwnedFd>,
     power_key_wanted: bool,
     power_key_live: bool,
 }
@@ -487,6 +497,9 @@ impl Rpc {
         }
         if self.config.power_key {
             pollster::block_on(self.inhibit(Inhibitor::PowerKey, true));
+        }
+        if self.config.lid_switch {
+            pollster::block_on(self.inhibit(Inhibitor::LidSwitch, true));
         }
         while let Ok(request) = requests.recv() {
             pollster::block_on(self.handle(request));
@@ -521,6 +534,7 @@ impl Rpc {
                 self.power_key = None;
                 self.inhibit(Inhibitor::PowerKey, self.power_key_wanted).await;
             }
+            LogindRequest::LidSwitch(on) => self.inhibit(Inhibitor::LidSwitch, on).await,
         }
     }
 
@@ -563,11 +577,13 @@ impl Rpc {
             Inhibitor::KeepAwake => self.keep_awake.is_some(),
             Inhibitor::SleepDelay => self.sleep_delay.is_some(),
             Inhibitor::PowerKey => self.power_key.is_some(),
+            Inhibitor::LidSwitch => self.lid_switch.is_some(),
         };
         let slot = match kind {
             Inhibitor::KeepAwake => &mut self.keep_awake,
             Inhibitor::SleepDelay => &mut self.sleep_delay,
             Inhibitor::PowerKey => &mut self.power_key,
+            Inhibitor::LidSwitch => &mut self.lid_switch,
         };
         match inhibit_step(kind, want, held, inhibit_dry_run(kind, self.config.dry_run, self.power_key_live)) {
             Step::Nothing => {}

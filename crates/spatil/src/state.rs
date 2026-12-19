@@ -499,6 +499,7 @@ impl SpatilState {
         state.load_gesture_config(&input.gestures, true);
         let config = state.config.clone();
         state.load_power_key(&config, true);
+        state.load_lid_close(&config, true);
         state.load_lid_actions(&config.session, true);
         state.init_keyboard();
         state.familiar.card.night_light = state.night_light.enabled;
@@ -832,6 +833,7 @@ impl SpatilState {
         self.load_gesture_config(&config.input.gestures, false);
         self.load_power_key(&config, false);
         self.reload_borrowed_devices(&config);
+        self.load_lid_close(&config, false);
         self.load_lid_actions(&config.session, false);
         self.request_output_mode(&config.output);
         self.reload_cursor_theme(&config.cursor);

@@ -16,6 +16,7 @@ pub mod night_light;
 pub mod nm;
 pub mod notify;
 pub mod output_power;
+pub mod sleep;
 pub mod power;
 pub mod privacy;
 pub mod services;

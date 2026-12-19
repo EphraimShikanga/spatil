@@ -156,14 +156,36 @@ fn run(tx: Sender<BatteryUpdate>) {
             .and_then(|b| b.path(DISPLAY_DEVICE))
             .map(|b| b.build());
         let Ok(rule) = rule else { return };
-        let Ok(mut changes) = MessageStream::for_match_rule(rule, &connection, Some(1024)).await else {
+        let Ok(changes) = MessageStream::for_match_rule(rule, &connection, Some(1024)).await else {
             tracing::warn!("cannot watch UPower; battery will not update");
             return;
         };
-        while changes.next().await.is_some() {
-            publish(&connection, &tx, &mut last).await;
+        // The battery may have drained while asleep, with no signal from UPower on waking.
+        let resumes = match sleep_rule() {
+            Some(rule) => MessageStream::for_match_rule(rule, &connection, Some(16)).await.ok(),
+            None => None,
+        };
+        let resumed = futures_util::stream::iter(resumes)
+            .flatten()
+            .map(|m| m.ok().and_then(|m| m.body().deserialize::<bool>().ok()) == Some(false));
+        let mut reads = futures_util::stream::select(changes.map(|_| true), resumed);
+        while let Some(read) = reads.next().await {
+            if read {
+                publish(&connection, &tx, &mut last).await;
+            }
         }
     });
+}
+
+fn sleep_rule() -> Option<MatchRule<'static>> {
+    MatchRule::builder()
+        .msg_type(MessageType::Signal)
+        .sender("org.freedesktop.login1")
+        .and_then(|b| b.path("/org/freedesktop/login1"))
+        .and_then(|b| b.interface("org.freedesktop.login1.Manager"))
+        .and_then(|b| b.member("PrepareForSleep"))
+        .map(|b| b.build())
+        .ok()
 }
 
 async fn publish(connection: &Connection, tx: &Sender<BatteryUpdate>, last: &mut Option<BatteryStatus>) {

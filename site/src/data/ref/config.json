@@ -1221,9 +1221,17 @@
         },
         {
           "description": [],
+          "name": "lid_close",
+          "optional": false,
+          "summary": "suspend: logind's HandleLidSwitch applies (usually suspend; lock_before_sleep locks first). The others hold logind's lid inhibitor while Spatil runs, so the system stays awake: lock: lock, then turn the screen off. screen_off: turn the screen off only. ignore: nothing. Opening the lid always turns the screen on.",
+          "type": "string",
+          "value": "\"suspend\""
+        },
+        {
+          "description": [],
           "name": "on_lid_close",
           "optional": false,
-          "summary": "an action run when the lid closes, as in [keybindings]: \"lock\", \"exec <cmd>\", \"hook <script>\". Empty does nothing. logind still handles the lid itself (HandleLidSwitch), and the IPC socket emits a \"lid\" event either way.",
+          "summary": "an action run when the lid closes, as in [keybindings]: \"lock\", \"exec <cmd>\", \"hook <script>\". Empty does nothing. They run whatever lid_close says, and the IPC socket emits a \"lid\" event either way.",
           "type": "string",
           "value": "\"\""
         },
@@ -1231,7 +1239,7 @@
           "description": [],
           "name": "on_lid_open",
           "optional": false,
-          "summary": "an action run when the lid closes, as in [keybindings]: \"lock\", \"exec <cmd>\", \"hook <script>\". Empty does nothing. logind still handles the lid itself (HandleLidSwitch), and the IPC socket emits a \"lid\" event either way.",
+          "summary": "an action run when the lid closes, as in [keybindings]: \"lock\", \"exec <cmd>\", \"hook <script>\". Empty does nothing. They run whatever lid_close says, and the IPC socket emits a \"lid\" event either way.",
           "type": "string",
           "value": "\"\""
         }
@@ -1375,7 +1383,7 @@
         },
         {
           "kind": "p",
-          "text": "nested_devices: real devices a nested Spatil (in a window under another compositor) opens itself, so touchpad gestures, libinput settings, the lid and touch can be tested in a window. Any of \"touchpad\", \"touchscreen\", \"switches\" (the lid), \"power_button\". Needs read/write access to /dev/input (be in the `input` group). Keyboards and mice are never opened. While Spatil's window has focus the touchpad and touchscreen are taken from the host (it stops seeing them); focus elsewhere, quitting, a crash, or Super+Alt+F6 gives them back. Switches and the power button are shared, never taken: logind still suspends on the lid. With \"power_button\" and power_key = \"menu\", Spatil holds logind's power-key inhibitor while it runs. SPATIL_NESTED_DEVICES=touchpad,switches overrides this for one run."
+          "text": "nested_devices: real devices a nested Spatil (in a window under another compositor) opens itself, so touchpad gestures, libinput settings, the lid and touch can be tested in a window. Any of \"touchpad\", \"touchscreen\", \"switches\" (the lid), \"power_button\". Needs read/write access to /dev/input (be in the `input` group). Keyboards and mice are never opened. While Spatil's window has focus the touchpad and touchscreen are taken from the host (it stops seeing them); focus elsewhere, quitting, a crash, or Super+Alt+F6 gives them back. Switches and the power button are shared, never taken: logind still suspends on the lid (nested, lid_close's inhibitor is never taken, but the lid still drives lid_close's lock or screen off). With \"power_button\" and power_key = \"menu\", Spatil holds logind's power-key inhibitor while it runs. SPATIL_NESTED_DEVICES=touchpad,switches overrides this for one run."
         },
         {
           "kind": "p",
