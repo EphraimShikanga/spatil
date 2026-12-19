@@ -109,6 +109,13 @@
       "group": "Shells"
     },
     {
+      "does": "Telling idle daemons such as swayidle and hypridle when you step away and come back.",
+      "globals": [
+        "ext_idle_notifier_v1"
+      ],
+      "group": "Shells"
+    },
+    {
       "does": "Scaling and cropping a buffer, as video players do.",
       "globals": [
         "wp_viewporter"

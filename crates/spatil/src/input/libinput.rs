@@ -12,6 +12,9 @@ use crate::state::SpatilState;
 
 impl SpatilState {
     pub fn process_input_event(&mut self, event: InputEvent<LibinputInputBackend>) {
+        if is_activity(&event) {
+            self.note_input();
+        }
         match event {
             InputEvent::Keyboard { event } => {
                 // key_code() is already the xkb keycode (evdev + 8).
@@ -93,4 +96,17 @@ fn axis_frame(
         }
     }
     frame
+}
+
+/// Every event is someone at the machine except devices coming and going, frame ends and the
+/// switches, whose lid opening counts in `dispatch_lid`.
+fn is_activity(event: &InputEvent<LibinputInputBackend>) -> bool {
+    !matches!(
+        event,
+        InputEvent::DeviceAdded { .. }
+            | InputEvent::DeviceRemoved { .. }
+            | InputEvent::TouchFrame { .. }
+            | InputEvent::SwitchToggle { .. }
+            | InputEvent::Special(_)
+    )
 }

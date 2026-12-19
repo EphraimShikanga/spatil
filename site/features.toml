@@ -1007,7 +1007,7 @@ source = "C2"
 summary = "Dim, then lock, then the screen off, then suspend, shorter on battery. A video you can see keeps it awake."
 demo = "preview"
 touch = "This page dims itself after a minute without input."
-needs = "ext_idle_notify and idle inhibit (C2)."
+needs = "Idle inhibit and Spatil's own stages (C2.2, C2.3); ext_idle_notify is in."
 
 [[feature]]
 slug = "kept-awake"

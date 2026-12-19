@@ -152,6 +152,7 @@ pub struct SpatilState {
     pub maximized_stack: Vec<hecs::Entity>,
     pub cursor_shape_state: smithay::wayland::cursor_shape::CursorShapeManagerState,
     pub session_lock_state: smithay::wayland::session_lock::SessionLockManagerState,
+    pub idle_notifier_state: smithay::wayland::idle_notify::IdleNotifierState<SpatilState>,
     pub session_lock: lock::SessionLock,
     pub night_light: crate::familiar::night_light::NightLight,
     pub output_manager_state: OutputManagerState,
@@ -288,6 +289,8 @@ impl SpatilState {
         let cursor_shape_state = smithay::wayland::cursor_shape::CursorShapeManagerState::new::<Self>(&display_handle);
         let session_lock_state =
             smithay::wayland::session_lock::SessionLockManagerState::new::<Self, _>(&display_handle, |_| true);
+        let idle_notifier_state =
+            smithay::wayland::idle_notify::IdleNotifierState::new(&display_handle, loop_handle.clone());
 
         let output = output_info.to_output(&display_handle);
 
@@ -399,6 +402,7 @@ impl SpatilState {
             maximized_stack: Vec::new(),
             cursor_shape_state,
             session_lock_state,
+            idle_notifier_state,
             session_lock: Default::default(),
             night_light: crate::familiar::night_light::NightLight::new(
                 crate::familiar::services::live_services() && config.night_light.enabled,

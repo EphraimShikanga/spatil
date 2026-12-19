@@ -170,6 +170,7 @@ const PROTOCOLS: &[(&str, &[&str], &str, &str)] = &[
     ("ForeignToplevelListState", &["ext_foreign_toplevel_list_v1"], "Windows", "A list of open windows, for docks and switchers."),
     ("WlrLayerShellState", &["zwlr_layer_shell_v1"], "Shells", "Bars, launchers, notifications and wallpapers."),
     ("SessionLockManagerState", &["ext_session_lock_manager_v1"], "Shells", "Lock screens such as hyprlock and swaylock."),
+    ("IdleNotifierState", &["ext_idle_notifier_v1"], "Shells", "Telling idle daemons such as swayidle and hypridle when you step away and come back."),
     ("ViewporterState", &["wp_viewporter"], "Drawing", "Scaling and cropping a buffer, as video players do."),
     ("SinglePixelBufferState", &["wp_single_pixel_buffer_manager_v1"], "Drawing", "Plain colour surfaces without a buffer to fill."),
     ("PresentationState", &["wp_presentation"], "Drawing", "When a frame reached the screen, for smooth video and games."),

@@ -8,4 +8,5 @@ pub mod xdg_shell;
 pub mod xdg_activation;
 pub mod xdg_decoration;
 pub mod foreign_toplevel_list;
+pub mod idle;
 pub mod xdg_foreign;

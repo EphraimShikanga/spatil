@@ -7,6 +7,9 @@ use crate::state::SpatilState;
 
 impl SpatilState {
     pub fn dispatch_lid(&mut self, closed: bool) {
+        if !closed {
+            self.note_input();
+        }
         self.lid_closed = closed;
         tracing::info!("lid {}", if closed { "closed" } else { "opened" });
         self.broadcast_event(&SpatilEvent::with_data("lid", serde_json::json!({ "closed": closed })));
