@@ -1,3 +1,4 @@
+use std::collections::BTreeMap;
 use std::os::unix::process::CommandExt;
 use std::path::Path;
 use std::process::Command;
@@ -7,18 +8,116 @@ use spatil_config::Shell;
 
 use crate::familiar::module::ModuleId;
 
-static CHILD_CURSOR: Mutex<Option<(String, u32)>> = Mutex::new(None);
+/// What everything Spatil starts is told, beyond what it inherits.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct ChildEnv {
+    /// The Wayland socket's name, `WAYLAND_DISPLAY`.
+    pub socket: Option<String>,
+    /// The IPC socket's name, `SPATIL_SOCKET`.
+    pub ipc: Option<String>,
+    pub cursor: Option<(String, u32)>,
+    /// `[session] child_env`: a value sets, an empty string removes.
+    pub overrides: BTreeMap<String, String>,
+}
 
-/// What children are told in `XCURSOR_THEME` / `XCURSOR_SIZE`. Spatil's own environment is
-/// left alone: setting variables with worker threads running is unsound.
+/// Toolkits that pick X11 or their own backend unless told Wayland is there.
+const WAYLAND_HINTS: [(&str, &str); 4] = [
+    ("ELECTRON_OZONE_PLATFORM_HINT", "wayland"),
+    ("QT_QPA_PLATFORM", "wayland"),
+    ("SDL_VIDEODRIVER", "wayland"),
+    ("MOZ_ENABLE_WAYLAND", "1"),
+];
+
+/// Every variable a child gets, in order: `Some` sets it, `None` removes it. A later entry
+/// for the same name wins.
+pub fn child_env(env: &ChildEnv) -> Vec<(String, Option<String>)> {
+    let mut out: Vec<(String, Option<String>)> = Vec::new();
+    let mut put = |k: &str, v: Option<String>| out.push((k.to_string(), v));
+    if let Some(socket) = &env.socket {
+        put("WAYLAND_DISPLAY", Some(socket.clone()));
+    }
+    if let Some(ipc) = &env.ipc {
+        put("SPATIL_SOCKET", Some(ipc.clone()));
+    }
+    put("XDG_CURRENT_DESKTOP", Some("spatil".into()));
+    put("XDG_SESSION_TYPE", Some("wayland".into()));
+    // Until Spatil has its own Xwayland; nested, an X11 app would otherwise open in the host.
+    put("DISPLAY", None);
+    put("NOTIFY_SOCKET", None);
+    for (k, v) in WAYLAND_HINTS {
+        put(k, Some(v.into()));
+    }
+    if let Some((theme, size)) = &env.cursor {
+        put("XCURSOR_THEME", Some(theme.clone()));
+        put("XCURSOR_SIZE", Some(size.to_string()));
+    }
+    for (k, v) in &env.overrides {
+        put(k, (!v.is_empty()).then(|| v.clone()));
+    }
+    out
+}
+
+/// `child_env` with each name once, at its last value, in first-seen order.
+pub fn resolved(env: &ChildEnv) -> Vec<(String, Option<String>)> {
+    let mut out: Vec<(String, Option<String>)> = Vec::new();
+    for (k, v) in child_env(env) {
+        match out.iter_mut().find(|(name, _)| *name == k) {
+            Some(slot) => slot.1 = v,
+            None => out.push((k, v)),
+        }
+    }
+    out
+}
+
+static CHILD_ENV: Mutex<Option<ChildEnv>> = Mutex::new(None);
+
+fn with_child_env(f: impl FnOnce(&mut ChildEnv)) {
+    f(CHILD_ENV.lock().unwrap().get_or_insert_with(ChildEnv::default));
+}
+
+/// Spatil's own environment is left alone: setting variables with worker threads running is
+/// unsound. Children are told instead.
 pub fn set_child_cursor(theme: &str, size: u32) {
-    *CHILD_CURSOR.lock().unwrap() = Some((theme.to_string(), size));
+    with_child_env(|env| env.cursor = Some((theme.to_string(), size)));
+}
+
+pub fn set_child_sockets(socket: &str, ipc: &str) {
+    with_child_env(|env| {
+        env.socket = Some(socket.to_string());
+        env.ipc = Some(ipc.to_string());
+    });
+}
+
+pub fn set_child_overrides(overrides: &BTreeMap<String, String>) {
+    with_child_env(|env| env.overrides = overrides.clone());
+}
+
+pub fn current_child_env() -> ChildEnv {
+    CHILD_ENV.lock().unwrap().clone().unwrap_or_default()
 }
 
 pub fn apply_child_env(cmd: &mut Command) {
-    if let Some((theme, size)) = CHILD_CURSOR.lock().unwrap().as_ref() {
-        cmd.env("XCURSOR_THEME", theme).env("XCURSOR_SIZE", size.to_string());
+    for (k, v) in child_env(&current_child_env()) {
+        match v {
+            Some(v) => cmd.env(k, v),
+            None => cmd.env_remove(k),
+        };
     }
+}
+
+/// The IPC `child_env` reply.
+pub fn child_env_report() -> serde_json::Value {
+    let mut set = serde_json::Map::new();
+    let mut unset = Vec::new();
+    for (k, v) in resolved(&current_child_env()) {
+        match v {
+            Some(v) => {
+                set.insert(k, v.into());
+            }
+            None => unset.push(serde_json::Value::from(k)),
+        }
+    }
+    serde_json::json!({ "set": set, "unset": unset })
 }
 
 pub fn shell_command(command: &str) -> Command {

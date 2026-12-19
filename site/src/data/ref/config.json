@@ -1239,6 +1239,34 @@
       "name": "session"
     },
     {
+      "commented": true,
+      "description": [
+        {
+          "kind": "p",
+          "text": "The environment of everything Spatil starts: autostart, keybinding `exec`s and hooks, the locker, Settings and the apps Familiar opens. Spatil always sets WAYLAND_DISPLAY, SPATIL_SOCKET, XDG_CURRENT_DESKTOP=spatil and XDG_SESSION_TYPE=wayland, tells Electron, Qt, SDL and Firefox to use Wayland, passes on your cursor theme, and removes DISPLAY (Spatil has no Xwayland yet, so an X11-only app fails instead of opening on another session's X server). Entries here are applied last: a value sets the variable, and \"\" removes it, including one Spatil sets. `spatil msg child_env` shows the result, and scripts/spatil-run starts a program from any terminal with the same environment."
+        }
+      ],
+      "keys": [
+        {
+          "description": [],
+          "name": "QT_QPA_PLATFORM",
+          "optional": true,
+          "summary": "",
+          "type": "string",
+          "value": "\"wayland;xcb\""
+        },
+        {
+          "description": [],
+          "name": "EDITOR",
+          "optional": true,
+          "summary": "",
+          "type": "string",
+          "value": "\"hx\""
+        }
+      ],
+      "name": "session.child_env"
+    },
+    {
       "commented": false,
       "description": [
         {

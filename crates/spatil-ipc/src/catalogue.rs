@@ -154,6 +154,10 @@ pub const COMMANDS: &[CommandDoc] = &[
         "Idle, lock and keep-awake, as the session sees them.",
     ),
     state(
+        "child_env",
+        "The environment every program Spatil starts gets: the variables it sets and the ones it removes.",
+    ),
+    state(
         "session_lock_state",
         "Whether the session is locked, and by what.",
     ),

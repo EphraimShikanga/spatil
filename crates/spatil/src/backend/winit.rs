@@ -44,7 +44,7 @@ impl ApplicationHandler for SpatilApp {
 
             let (wgpu_state, surface, surface_config) =
                 pollster::block_on(WgpuState::new_winit(window.clone(), &self.config));
-            backend::export_socket(&self.socket_name);
+            backend::export_socket(&self.socket_name, &self.config.general.socket_name);
             self.surface = Some(surface);
             self.surface_config = Some(surface_config);
 

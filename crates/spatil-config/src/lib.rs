@@ -14,7 +14,7 @@ pub use keybindings::{Action, Direction, KeyCombo, MediaCommand, Modifier};
 pub use scene_mode::SceneMode;
 pub use state::SessionState;
 
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap};
 use std::path::{Path, PathBuf};
 
 use serde::Deserialize;
@@ -462,6 +462,9 @@ pub struct Session {
     /// Action strings run when the lid closes / opens; empty does nothing.
     pub on_lid_close: String,
     pub on_lid_open: String,
+    /// Extra environment for everything Spatil starts, applied last: a value sets the
+    /// variable, an empty string removes it.
+    pub child_env: BTreeMap<String, String>,
 }
 
 impl Default for Session {
@@ -469,6 +472,7 @@ impl Default for Session {
         Self { lock_command: "hyprlock".to_string(), lock_before_sleep: true, power_key: "menu".to_string(),
             on_lid_close: String::new(),
             on_lid_open: String::new(),
+            child_env: BTreeMap::new(),
         }
     }
 }

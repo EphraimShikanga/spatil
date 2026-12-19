@@ -1,0 +1,109 @@
+#!/usr/bin/env bash
+# Runs a command inside a running Spatil, with the environment Spatil gives its own children.
+#
+#   scripts/spatil-run [--socket NAME] <command> [args...]
+#
+# The socket is --socket, else the one in the newest log (logs/latest.log), else spatil-0.
+# The environment is asked of Spatil over its IPC socket; if it doesn't answer, a built-in
+# copy is used and a warning says so.
+set -euo pipefail
+
+socket=""
+while (($#)); do
+    case $1 in
+        --socket) socket=${2:?--socket needs a name}; shift 2 ;;
+        --socket=*) socket=${1#*=}; shift ;;
+        -h|--help) sed -n '2,7s/^# \{0,1\}//p' "${BASH_SOURCE[0]}"; exit 0 ;;
+        --) shift; break ;;
+        *) break ;;
+    esac
+done
+if (($# == 0)); then
+    echo "usage: spatil-run [--socket NAME] <command> [args...]" >&2
+    exit 2
+fi
+
+runtime=${XDG_RUNTIME_DIR:-/tmp}
+log=${XDG_STATE_HOME:-$HOME/.local/state}/spatil/logs/latest.log
+ipc=""
+if [[ -z $socket && -r $log ]]; then
+    socket=$(sed -n 's/.*Listening on WAYLAND_DISPLAY=\([^ ]*\).*/\1/p' "$log" | tail -n1)
+    ipc=$(sed -n 's/.*IPC control socket listening at \(.*\)$/\1/p' "$log" | tail -n1)
+fi
+socket=${socket:-spatil-0}
+ipc=${ipc:-$runtime/$socket.sock}
+
+if [[ ! -S $runtime/$socket ]]; then
+    echo "spatil-run: no Wayland socket $runtime/$socket; is Spatil running?" >&2
+    exit 1
+fi
+
+# One `child_env` query: prints NAME=VALUE lines to set and -NAME lines to remove.
+env_lines=$(python3 -I - "$ipc" <<'EOF' 2>/dev/null || true
+import json, socket, sys
+s = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+s.settimeout(1.0)
+s.connect(sys.argv[1])
+s.sendall(b'{"command":"child_env"}\n')
+buf = b""
+while True:
+    chunk = s.recv(65536)
+    if not chunk:
+        sys.exit(1)
+    buf += chunk
+    while b"\n" in buf:
+        line, buf = buf.split(b"\n", 1)
+        try:
+            event = json.loads(line)
+        except ValueError:
+            continue
+        if event.get("event") == "child_env":
+            data = event.get("data") or {}
+            for k, v in (data.get("set") or {}).items():
+                print(f"{k}={v}")
+            for k in data.get("unset") or []:
+                print(f"-{k}")
+            sys.exit(0)
+EOF
+)
+
+if [[ -z $env_lines ]]; then
+    echo "spatil-run: Spatil did not answer on $ipc; using the built-in environment" \
+         "(no [session] child_env, no cursor theme)" >&2
+    env_lines=$(printf '%s\n' \
+        "WAYLAND_DISPLAY=$socket" "SPATIL_SOCKET=$socket" \
+        XDG_CURRENT_DESKTOP=spatil XDG_SESSION_TYPE=wayland -DISPLAY -NOTIFY_SOCKET \
+        ELECTRON_OZONE_PLATFORM_HINT=wayland QT_QPA_PLATFORM=wayland \
+        SDL_VIDEODRIVER=wayland MOZ_ENABLE_WAYLAND=1)
+fi
+
+# Apps that hand a new window to an instance already running elsewhere (here: in Hyprland).
+app=$(basename "$1")
+case $app in
+    firefox|firefox-*|zen-browser|zen)
+        hint="--no-remote --profile \"\$(mktemp -d)\" (or -P <profile>)" ;;
+    chromium|chromium-*|google-chrome*|brave*)
+        hint="--user-data-dir=\"\$(mktemp -d)\"" ;;
+    code|code-oss|codium|antigravity-ide|antigravity)
+        hint="--user-data-dir=\"\$(mktemp -d)\" (and --new-window)" ;;
+    dolphin)
+        hint="--new-window, and quit the dolphin already running (it also answers D-Bus)" ;;
+    *) hint="" ;;
+esac
+if [[ -n $hint ]]; then
+    echo "spatil-run: $app hands new windows to an instance that is already running," \
+         "which opens them where that one lives. For a separate one in Spatil, add $hint" >&2
+fi
+
+# env takes every -u before the first NAME=VALUE.
+unset_args=()
+set_args=()
+while IFS= read -r line; do
+    [[ -z $line ]] && continue
+    if [[ $line == -* ]]; then
+        unset_args+=(-u "${line#-}")
+    else
+        set_args+=("$line")
+    fi
+done <<<"$env_lines"
+exec env "${unset_args[@]}" "${set_args[@]}" "$@"

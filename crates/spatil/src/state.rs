@@ -356,6 +356,7 @@ impl SpatilState {
         let keybindings = config.compile_keybindings();
         let familiar = Familiar::new(&config);
         let cursor = crate::cursor::CursorRuntime::new(crate::cursor::CursorSettings::from_config(&config.cursor));
+        crate::familiar::launch::set_child_overrides(&config.session.child_env);
 
         let mut state = Self {
             display_handle,
@@ -782,6 +783,7 @@ impl SpatilState {
         self.load_lid_actions(&config.session, false);
         self.request_output_mode(&config.output);
         self.reload_cursor_theme(&config.cursor);
+        crate::familiar::launch::set_child_overrides(&config.session.child_env);
 
         let old_mode = self.wgpu_state.scene_mode;
         self.wgpu_state

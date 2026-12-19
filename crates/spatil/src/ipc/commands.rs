@@ -150,6 +150,10 @@ impl SpatilState {
                 let event = SpatilEvent::with_data("session_state", self.session_report());
                 self.broadcast_event(&event);
             }
+            "child_env" => {
+                let event = SpatilEvent::with_data("child_env", crate::familiar::launch::child_env_report());
+                self.broadcast_event(&event);
+            }
             "familiar_session" => match cmd.text.as_deref().and_then(crate::familiar::session::SessionCommand::parse) {
                 Some(command) => self.session_command(command),
                 None => tracing::warn!("familiar_session needs text: lock|sleep|logout|restart|shutdown; got {cmd:?}"),

@@ -70,10 +70,11 @@ pub struct Harness {
 /// Points this process (and every child it spawns) at our socket. Nested, this must wait until
 /// the renderer exists: Mesa's device_select Vulkan layer connects to `$WAYLAND_DISPLAY` while
 /// enumerating devices, and pointed at us it waits on a loop that is blocked waiting for it.
-pub fn export_socket(socket_name: &str) {
+pub fn export_socket(socket_name: &str, ipc_name: &str) {
     unsafe {
         std::env::set_var("WAYLAND_DISPLAY", socket_name);
     }
+    crate::familiar::launch::set_child_sockets(socket_name, ipc_name);
 }
 
 pub fn harness(config: &SpatilConfig) -> Harness {

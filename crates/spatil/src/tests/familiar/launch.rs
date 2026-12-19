@@ -44,3 +44,70 @@ fn the_missing_message_names_something_installable() {
     assert!(message.contains("blueman-manager"), "{message}");
     assert!(message.contains("shell.commands"), "{message}");
 }
+
+fn env(overrides: &[(&str, &str)]) -> ChildEnv {
+    ChildEnv {
+        socket: Some("spatil-0".into()),
+        ipc: Some("spatil-0".into()),
+        cursor: Some(("Bibata".into(), 24)),
+        overrides: overrides.iter().map(|(k, v)| (k.to_string(), v.to_string())).collect(),
+    }
+}
+
+fn value<'a>(list: &'a [(String, Option<String>)], key: &str) -> Option<&'a Option<String>> {
+    list.iter().find(|(k, _)| k == key).map(|(_, v)| v)
+}
+
+#[test]
+fn children_get_the_session_and_wayland_hints_and_never_x11() {
+    let list = resolved(&env(&[]));
+    let names: Vec<&str> = list.iter().map(|(k, _)| k.as_str()).collect();
+    assert_eq!(
+        names,
+        [
+            "WAYLAND_DISPLAY",
+            "SPATIL_SOCKET",
+            "XDG_CURRENT_DESKTOP",
+            "XDG_SESSION_TYPE",
+            "DISPLAY",
+            "NOTIFY_SOCKET",
+            "ELECTRON_OZONE_PLATFORM_HINT",
+            "QT_QPA_PLATFORM",
+            "SDL_VIDEODRIVER",
+            "MOZ_ENABLE_WAYLAND",
+            "XCURSOR_THEME",
+            "XCURSOR_SIZE",
+        ]
+    );
+    assert_eq!(value(&list, "WAYLAND_DISPLAY"), Some(&Some("spatil-0".into())));
+    assert_eq!(value(&list, "XDG_CURRENT_DESKTOP"), Some(&Some("spatil".into())));
+    assert_eq!(value(&list, "XDG_SESSION_TYPE"), Some(&Some("wayland".into())));
+    assert_eq!(value(&list, "DISPLAY"), Some(&None), "DISPLAY is removed");
+    assert_eq!(value(&list, "NOTIFY_SOCKET"), Some(&None));
+    assert_eq!(value(&list, "XCURSOR_SIZE"), Some(&Some("24".into())));
+}
+
+#[test]
+fn before_the_socket_exists_there_is_no_wayland_display_to_give() {
+    let list = resolved(&ChildEnv::default());
+    assert_eq!(value(&list, "WAYLAND_DISPLAY"), None);
+    assert_eq!(value(&list, "XCURSOR_THEME"), None);
+    assert_eq!(value(&list, "XDG_CURRENT_DESKTOP"), Some(&Some("spatil".into())));
+}
+
+#[test]
+fn child_env_is_merged_last_a_string_sets_and_an_empty_one_removes() {
+    let list = resolved(&env(&[("QT_QPA_PLATFORM", "wayland;xcb"), ("SDL_VIDEODRIVER", ""), ("EDITOR", "hx"), ("DISPLAY", ":7")]));
+    assert_eq!(value(&list, "QT_QPA_PLATFORM"), Some(&Some("wayland;xcb".into())), "overrides a built-in");
+    assert_eq!(value(&list, "SDL_VIDEODRIVER"), Some(&None), "an empty string removes a built-in");
+    assert_eq!(value(&list, "EDITOR"), Some(&Some("hx".into())), "adds a new one");
+    assert_eq!(value(&list, "DISPLAY"), Some(&Some(":7".into())), "even DISPLAY, if asked for");
+    assert_eq!(list.iter().filter(|(k, _)| k == "QT_QPA_PLATFORM").count(), 1);
+}
+
+#[test]
+fn applying_the_environment_follows_the_merge_order() {
+    let list = child_env(&env(&[("XDG_CURRENT_DESKTOP", "spatil:wlroots")]));
+    let last = list.iter().rev().find(|(k, _)| k == "XDG_CURRENT_DESKTOP").unwrap();
+    assert_eq!(last.1.as_deref(), Some("spatil:wlroots"), "the override comes after the built-in, so it wins");
+}

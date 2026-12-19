@@ -317,6 +317,18 @@ on_lid_open = ""            #   "lock", "exec <cmd>", "hook <script>". Empty doe
                             # logind still handles the lid itself (HandleLidSwitch), and
                             # the IPC socket emits a "lid" event either way.
 
+# The environment of everything Spatil starts: autostart, keybinding `exec`s and hooks,
+# the locker, Settings and the apps Familiar opens. Spatil always sets WAYLAND_DISPLAY,
+# SPATIL_SOCKET, XDG_CURRENT_DESKTOP=spatil and XDG_SESSION_TYPE=wayland, tells Electron,
+# Qt, SDL and Firefox to use Wayland, passes on your cursor theme, and removes DISPLAY
+# (Spatil has no Xwayland yet, so an X11-only app fails instead of opening on another
+# session's X server). Entries here are applied last: a value sets the variable, and ""
+# removes it, including one Spatil sets. `spatil msg child_env` shows the result, and
+# scripts/spatil-run starts a program from any terminal with the same environment.
+# [session.child_env]
+# QT_QPA_PLATFORM = "wayland;xcb"
+# EDITOR = "hx"
+
 # Night light warms every output: windows, HUD, cursor and the lock screen. The
 # colour is a blackbody at `temperature` Kelvin (6500 = neutral, 4000 = warm, 2700 =
 # candle-like), applied in linear light. The control centre's quick toggle turns it

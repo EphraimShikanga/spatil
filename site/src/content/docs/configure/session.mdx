@@ -1,9 +1,29 @@
 ---
 title: Session, idle and power
-lead: The lock screen, the power key, the lid, and the keys for volume, brightness and media.
+lead: The environment apps get, the lock screen, the power key, the lid, and the keys for volume, brightness and media.
 order: 6
 ---
 import Key from '../../../components/Key.astro';
+
+## The environment apps get
+
+Everything Spatil starts gets the same environment: autostart entries, keybinding `exec`s and hooks, the locker, the settings app and the apps the control centre opens.
+
+- `WAYLAND_DISPLAY` and `SPATIL_SOCKET` point at this Spatil.
+- `XDG_CURRENT_DESKTOP=spatil` and `XDG_SESSION_TYPE=wayland`.
+- Electron, Qt, SDL and Firefox are told to use Wayland (`ELECTRON_OZONE_PLATFORM_HINT`, `QT_QPA_PLATFORM`, `SDL_VIDEODRIVER`, `MOZ_ENABLE_WAYLAND`).
+- `XCURSOR_THEME` and `XCURSOR_SIZE` are your [cursor](/docs/configure/outputs/) settings.
+- `DISPLAY` is removed. Spatil has no Xwayland yet, so an app that only speaks X11 fails to start instead of opening on another session's X server.
+
+<Key k="session.child_env" /> changes it. Its entries are applied last: a value sets a variable, and `""` removes one, even one Spatil sets.
+
+```toml
+[session.child_env]
+QT_QPA_PLATFORM = "wayland;xcb"   # let Qt fall back to X11
+EDITOR = "hx"
+```
+
+`spatil msg child_env` prints what a program would get, and `scripts/spatil-run <command>` starts one from any terminal with that environment.
 
 ## The lock screen
 

@@ -323,6 +323,24 @@
         {
           "aliases": [],
           "args": null,
+          "example": "spatil msg child_env",
+          "json": {
+            "args": [],
+            "command": "child_env",
+            "lines": [],
+            "text": null,
+            "window_id": null
+          },
+          "lines": null,
+          "name": "child_env",
+          "reply": "child_env",
+          "summary": "The environment every program Spatil starts gets: the variables it sets and the ones it removes.",
+          "text": null,
+          "window": null
+        },
+        {
+          "aliases": [],
+          "args": null,
           "example": "spatil msg session_lock_state",
           "json": {
             "args": [],

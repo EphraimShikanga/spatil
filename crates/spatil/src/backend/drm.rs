@@ -198,7 +198,7 @@ fn try_run(config: SpatilConfig) -> Result<(), String> {
         socket_name,
     } = backend::harness(&config);
     let _config_watcher = config_watcher;
-    backend::export_socket(&socket_name);
+    backend::export_socket(&socket_name, &config.general.socket_name);
 
     let mut state = SpatilState::new(
         display_handle,
