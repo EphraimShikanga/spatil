@@ -108,14 +108,14 @@ pub const COMMANDS: &[CommandDoc] = &[
         ..cmd(
             "look_at",
             "Camera",
-            "Turns and moves the camera to look at a point in the world.",
+            "Turns and moves the camera to look at a point in the world. With [outputs] model = \"independent\", the camera of the screen under the pointer.",
             "look_at 0 1 -4",
         )
     },
     cmd(
         "reset_view",
         "Camera",
-        "Takes the camera back to where it starts.",
+        "Takes the camera back to where it starts. With [outputs] model = \"independent\", a screen other than the main one goes back to its slice of the main one's view.",
         "reset_view",
     ),
     state(
@@ -128,7 +128,7 @@ pub const COMMANDS: &[CommandDoc] = &[
     ),
     state(
         "outputs",
-        "Every output: its name, place and size in the layout, scale, power, which one is primary, which one Familiar is on, and how many layer surfaces it drew last frame.",
+        "Every output: its name, place and size in the layout, scale, power, which one is primary, which one Familiar is on, how many layer surfaces it drew last frame, and its camera's eye and target.",
     ),
     state(
         "frame_stats",

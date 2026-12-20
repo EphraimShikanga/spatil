@@ -36,7 +36,7 @@ impl SpatilState {
                     .camera_controller
                     .look_at(Vector3::new(x, y, z));
             }
-            "reset_view" => self.wgpu_state.camera_controller.reset(),
+            "reset_view" => self.reset_view(),
             "tray_activate" => {
                 let index = cmd.window_id.unwrap_or(0) as usize;
                 if !self.tray_activate_index(index) {

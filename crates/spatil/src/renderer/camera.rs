@@ -3,6 +3,7 @@ use spatil_config::SceneMode;
 
 use super::WgpuState;
 use super::pipeline::Camera;
+use crate::scene::camera_controller::CameraController;
 use crate::scene::mode::{self, AetherView};
 
 pub const IDLE_STEP_BACK: f32 = 0.04;
@@ -10,13 +11,24 @@ pub const IDLE_STEP_BACK: f32 = 0.04;
 impl WgpuState {
     pub(super) fn frame_for(&self, camera: &mut Camera, mode: SceneMode) {
         let parallax = if self.parallax_frozen { 0.0 } else { self.aether.parallax() };
-        // Idle: the world steps back 4% along the view, then returns to the exact pose.
-        let step_back = 1.0 + IDLE_STEP_BACK * self.idle_dim.clamp(0.0, 1.0);
-        self.frame_with(camera, mode, parallax, step_back);
+        self.frame_with(camera, mode, parallax, self.step_back(), &self.camera_controller);
     }
 
-    fn frame_with(&self, camera: &mut Camera, mode: SceneMode, parallax: f32, step_back: f32) {
-        let (yaw, pitch, pan, zoom) = self.camera_controller.smoothed();
+    /// Idle: the world steps back 4% along the view, then returns to the exact pose.
+    fn step_back(&self) -> f32 {
+        1.0 + IDLE_STEP_BACK * self.idle_dim.clamp(0.0, 1.0)
+    }
+
+    /// The eye `controller` poses this frame, without the pointer's parallax: another output's
+    /// own view in `independent`.
+    pub(crate) fn eye_of(&self, controller: &CameraController) -> Camera {
+        let mut camera = self.eye;
+        self.frame_with(&mut camera, self.scene_mode, 0.0, self.step_back(), controller);
+        camera
+    }
+
+    fn frame_with(&self, camera: &mut Camera, mode: SceneMode, parallax: f32, step_back: f32, controller: &CameraController) {
+        let (yaw, pitch, pan, zoom) = controller.smoothed();
         let zoom = zoom * step_back;
         match mode {
             SceneMode::Strata => {
@@ -42,8 +54,12 @@ impl WgpuState {
     }
 
     pub(crate) fn settled_camera(&self, mode: SceneMode) -> Camera {
+        self.settled_camera_with(mode, &self.camera_controller)
+    }
+
+    pub(crate) fn settled_camera_with(&self, mode: SceneMode, controller: &CameraController) -> Camera {
         let mut camera = self.eye;
-        self.frame_with(&mut camera, mode, 0.0, 1.0);
+        self.frame_with(&mut camera, mode, 0.0, 1.0, controller);
         camera
     }
 
@@ -53,14 +69,14 @@ impl WgpuState {
     }
 
     pub fn fit_placement(&self, mode: SceneMode, height: f32, fill: f32) -> Vector3<f32> {
-        self.fit_placement_through(mode, height, fill, [0.0, 0.0])
+        self.fit_placement_through(mode, height, fill, [0.0, 0.0], &self.camera_controller)
     }
 
     /// The same depth, on the ray through `centre` of the image plane at distance 1 (an
     /// output's slice centre), so the window faces the eye as one on the primary does.
-    pub fn fit_placement_through(&self, mode: SceneMode, height: f32, fill: f32, centre: [f32; 2]) -> Vector3<f32> {
+    pub fn fit_placement_through(&self, mode: SceneMode, height: f32, fill: f32, centre: [f32; 2], controller: &CameraController) -> Vector3<f32> {
         use cgmath::InnerSpace;
-        let camera = self.settled_camera(mode);
+        let camera = self.settled_camera_with(mode, controller);
         let distance = mode::fit_distance(camera.fovy, height, fill);
         let forward = camera.forward();
         let right = forward.cross(camera.up).normalize();

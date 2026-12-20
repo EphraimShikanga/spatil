@@ -19,6 +19,8 @@ use crate::frame_stats::FrameStats;
 use crate::output::OutputInfo;
 use crate::renderer::{FrameDraw, LockView, RenderTarget};
 use crate::renderer::pipeline::{Camera, lens_for};
+use crate::scene::animation::Physics;
+use crate::scene::camera_controller::CameraController;
 use spatil_config::OutputModel;
 use crate::state::SpatilState;
 
@@ -50,6 +52,8 @@ pub struct OutputSlot {
     /// The pixels it renders at.
     pub render_size: (u32, u32),
     pub camera: Camera,
+    /// Its own pan, orbit and zoom in `independent`, while the pointer is elsewhere.
+    pub view: CameraController,
     pub target: OutputTarget,
     pub depth: wgpu::TextureView,
     pub vblank: Vblank,
@@ -332,6 +336,11 @@ pub struct Outputs {
     pub lens_ease: Option<LensEase>,
     /// Layer surfaces whose client named an output: closed when it goes.
     pub bound_layers: HashMap<ObjectId, String>,
+    /// The output whose view is the live camera controller (`independent`: the one under the
+    /// pointer; otherwise the primary).
+    pub active: String,
+    /// Leaving `independent`: the other outputs' views are still springing to the primary's.
+    pub views_settling: bool,
 }
 
 impl Outputs {
@@ -512,6 +521,11 @@ impl SpatilState {
             w, h, position.x, position.y, info.make, info.model
         );
         let old_primary = self.primary_output();
+        // Its own view starts as its continuous slice: the primary's.
+        let view = match self.outputs.primary().map(|p| p.name().to_string()) {
+            Some(primary) => self.controller_of(&primary),
+            None => self.wgpu_state.camera_controller,
+        };
         self.outputs.insert(index, OutputSlot {
             output: output.clone(),
             global,
@@ -522,6 +536,7 @@ impl SpatilState {
             transform: Transform::Normal,
             render_size: (w, h),
             camera,
+            view,
             target,
             depth,
             vblank: Vblank::default(),
@@ -607,6 +622,14 @@ impl SpatilState {
         self.pointer_location = self.outputs.clamp(self.pointer_location);
         self.rearrange_layers();
         self.rescue_stranded(seen_by, &returned);
+        if self.outputs.active == name
+            && let Some(primary) = self.outputs.primary()
+        {
+            if self.independent() {
+                self.wgpu_state.camera_controller = primary.view;
+            }
+            self.outputs.active = primary.name().to_string();
+        }
         self.repose_raised();
         tracing::info!("output {name} removed");
         Ok(slot)
@@ -683,7 +706,9 @@ impl SpatilState {
 
     /// Each output's camera for this frame: the eye, through its own lens.
     pub(crate) fn derive_output_cameras(&mut self) {
+        self.sync_active_view();
         let eye = self.wgpu_state.eye;
+        let own_views = self.independent() || self.outputs.views_settling;
         let model = self.config.outputs.model_mode().0;
         let Some(primary) = self.outputs.primary().map(|p| p.rect()) else { return };
         let ease = self.outputs.lens_ease.as_ref().map(|e| {
@@ -692,7 +717,7 @@ impl SpatilState {
         });
         for (i, slot) in self.outputs.slots.iter_mut().enumerate() {
             let aspect = slot.render_size.0.max(1) as f32 / slot.render_size.1.max(1) as f32;
-            slot.camera = eye;
+            slot.camera = if own_views && slot.info.name != self.outputs.active { self.wgpu_state.eye_of(&slot.view) } else { eye };
             slot.camera.set_aspect(aspect);
             let lens = model_lens(model, eye.fovy, primary, slot.rect(), i == 0);
             slot.camera.lens = match ease.and_then(|(from, t)| from.get(slot.info.name.as_str()).map(|f| (*f, t))) {
@@ -731,8 +756,104 @@ impl SpatilState {
         self.repose_raised();
     }
 
+    pub(crate) fn independent(&self) -> bool {
+        self.config.outputs.model_mode().0 == OutputModel::Independent
+    }
+
+    /// The camera controller that poses output `name` now.
+    pub(crate) fn controller_of(&self, name: &str) -> CameraController {
+        let own = self.outputs.active != name && (self.independent() || self.outputs.views_settling);
+        match self.outputs.by_name(name) {
+            Some(slot) if own => slot.view,
+            _ => self.wgpu_state.camera_controller,
+        }
+    }
+
+    /// The live controller belongs to the output under the pointer in `independent`, else to the
+    /// primary. Swapped only between gestures, so a drag stays with the view it began on.
+    pub(crate) fn sync_active_view(&mut self) {
+        let Some(primary) = self.outputs.primary().map(|p| p.name().to_string()) else { return };
+        if !self.independent() {
+            if !self.outputs.views_settling {
+                self.outputs.active = primary;
+            }
+            return;
+        }
+        if self.drag.is_some() || self.navigate.is_some() {
+            return;
+        }
+        let want = self.outputs.at(self.pointer_location).map_or(primary, |s| s.name().to_string());
+        if want == self.outputs.active {
+            return;
+        }
+        let live = self.wgpu_state.camera_controller;
+        let old = std::mem::replace(&mut self.outputs.active, want.clone());
+        if let Some(slot) = self.outputs.by_name_mut(&old) {
+            slot.view = live;
+        }
+        if let Some(slot) = self.outputs.by_name(&want) {
+            self.wgpu_state.camera_controller = slot.view;
+        }
+    }
+
+    /// The other outputs' own views spring on; leaving `independent`, they spring to the
+    /// primary's view and then give way to it.
+    pub(crate) fn tick_output_views(&mut self, dt_ms: f32, physics: Physics) {
+        let independent = self.independent();
+        if !independent && !self.outputs.views_settling {
+            return;
+        }
+        let live = self.wgpu_state.camera_controller;
+        let active = self.outputs.active.clone();
+        let mut settled = true;
+        for slot in self.outputs.slots.iter_mut().filter(|s| s.info.name != active) {
+            if !independent {
+                slot.view.set_pose(live.pose());
+            }
+            slot.view.tick(dt_ms, physics);
+            let (a, b) = (slot.view.smoothed(), live.smoothed());
+            settled &= (a.0 - b.0).abs() < 1e-3 && (a.1 - b.1).abs() < 1e-3 && (a.2 - b.2).magnitude() < 1e-3 && (a.3 - b.3).abs() < 1e-3;
+        }
+        if !independent && settled {
+            self.outputs.views_settling = false;
+        }
+    }
+
+    /// Reset view: the primary goes home; another output in `independent` goes back to its
+    /// continuous slice, the primary's view.
+    pub fn reset_view(&mut self) {
+        let primary = self.outputs.primary().map(|p| p.name().to_string()).unwrap_or_default();
+        if self.independent() && self.outputs.active != primary {
+            let home = self.controller_of(&primary).pose();
+            self.wgpu_state.camera_controller.set_pose(home);
+        } else {
+            self.wgpu_state.camera_controller.reset();
+        }
+    }
+
     /// `[outputs] model` changed: every output eases from the lens it has now.
-    pub fn output_model_changed(&mut self) {
+    pub fn output_model_changed(&mut self, old: OutputModel) {
+        let new = self.config.outputs.model_mode().0;
+        let live = self.wgpu_state.camera_controller;
+        if new == OutputModel::Independent && old != OutputModel::Independent {
+            for slot in self.outputs.slots.iter_mut() {
+                slot.view = live;
+            }
+            self.outputs.views_settling = false;
+        } else if old == OutputModel::Independent && new != OutputModel::Independent {
+            // The live controller goes back to the primary; the others spring to it.
+            let primary = self.outputs.primary().map(|p| p.name().to_string()).unwrap_or_default();
+            if self.outputs.active != primary {
+                let active = std::mem::replace(&mut self.outputs.active, primary.clone());
+                if let Some(slot) = self.outputs.by_name_mut(&active) {
+                    slot.view = live;
+                }
+                if let Some(slot) = self.outputs.by_name(&primary) {
+                    self.wgpu_state.camera_controller = slot.view;
+                }
+            }
+            self.outputs.views_settling = true;
+        }
         let from = self
             .outputs
             .iter()

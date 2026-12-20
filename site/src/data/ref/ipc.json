@@ -141,7 +141,7 @@
           "lines": null,
           "name": "look_at",
           "reply": null,
-          "summary": "Turns and moves the camera to look at a point in the world.",
+          "summary": "Turns and moves the camera to look at a point in the world. With [outputs] model = \"independent\", the camera of the screen under the pointer.",
           "text": null,
           "window": null
         },
@@ -159,7 +159,7 @@
           "lines": null,
           "name": "reset_view",
           "reply": null,
-          "summary": "Takes the camera back to where it starts.",
+          "summary": "Takes the camera back to where it starts. With [outputs] model = \"independent\", a screen other than the main one goes back to its slice of the main one's view.",
           "text": null,
           "window": null
         }
@@ -218,7 +218,7 @@
           "lines": null,
           "name": "outputs",
           "reply": "outputs",
-          "summary": "Every output: its name, place and size in the layout, scale, power, which one is primary, which one Familiar is on, and how many layer surfaces it drew last frame.",
+          "summary": "Every output: its name, place and size in the layout, scale, power, which one is primary, which one Familiar is on, how many layer surfaces it drew last frame, and its camera's eye and target.",
           "text": null,
           "window": null
         },

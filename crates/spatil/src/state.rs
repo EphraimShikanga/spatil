@@ -605,6 +605,7 @@ impl SpatilState {
             self.wgpu_state.camera_controller.stop_glide();
         }
         self.wgpu_state.camera_controller.tick(dt_ms, physics);
+        self.tick_output_views(dt_ms, physics);
         self.wgpu_state.scene_transition.tick(dt_ms);
         self.tick_lens_ease(dt_ms);
         self.tick_backdrop(dt_ms);
@@ -903,7 +904,7 @@ impl SpatilState {
             if let Some(error) = self.config.outputs.model_mode().1 {
                 tracing::warn!("{error}");
             }
-            self.output_model_changed();
+            self.output_model_changed(old_outputs.model_mode().0);
         }
         if old_outputs.primary != self.config.outputs.primary {
             self.reorder_outputs();

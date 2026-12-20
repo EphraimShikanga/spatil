@@ -115,6 +115,8 @@ impl SpatilState {
                     "primary": i == 0,
                     "familiar": familiar.as_deref() == Some(o.name()),
                     "layers": o.last_frame.hud_layers,
+                    "eye": [o.camera.eye.x, o.camera.eye.y, o.camera.eye.z],
+                    "target": [o.camera.target.x, o.camera.target.y, o.camera.target.z],
                     "position": [rect.loc.x, rect.loc.y],
                     "size": [rect.size.w, rect.size.h],
                     "render_size": [o.render_size.0, o.render_size.1],

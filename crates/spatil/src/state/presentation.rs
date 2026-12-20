@@ -369,7 +369,7 @@ impl SpatilState {
         // a fill of the primary's scaled by the heights.
         let ((_, h), centre) = self.output_slice(output);
         let fill = fill * (h / self.primary_size().1.max(1.0)) as f32;
-        let translation = self.wgpu_state.fit_placement_through(mode, height, fill, centre);
+        let translation = self.wgpu_state.fit_placement_through(mode, height, fill, centre, &self.controller_of(output));
         let rotation = self.wgpu_state.facing_rotation(mode);
 
         let mut snapshot = self
