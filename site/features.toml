@@ -850,12 +850,14 @@ docs = "configure/outputs"
 slug = "output-config"
 name = "Output configuration"
 chapter = "screens"
-status = "planned"
+status = "designed"
 phase = "E5"
 source = "E5"
 summary = "Mode, position, scale and rotation per monitor, set in config, by kanshi or wdisplays, or in Familiar's Displays panel."
 demo = "none"
-needs = "Multiple monitors, and a design for the Displays panel (E5)."
+docs = "configure/outputs"
+config = ["output"]
+needs = "The config entries work. Still to come: the output-management protocol for kanshi and wdisplays, and the Displays panel (E5b to E5e)."
 
 [[feature]]
 slug = "hidpi"

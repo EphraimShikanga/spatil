@@ -144,7 +144,7 @@ fn headless_output(state: &mut SpatilState, logical: (u32, u32), render: (u32, u
     state.add_output(crate::outputs::NewOutput {
         info: crate::output::OutputInfo::nested(logical.0 as i32, logical.1 as i32, 60_000),
         target: crate::backend::OutputTarget::Headless,
-        render_size: render,
+        target_size: render,
     });
 }
 
@@ -698,7 +698,7 @@ pub fn run_design_fixture(out_dir: &Path, only: Option<&str>, frames: bool) {
 /// A fresh compositor state at the design viewport, as the fixture and the corner runs use it.
 fn design_state(scale: u32, out_dir: &Path) -> Result<(SpatilState, EventLoop<'static, SpatilState>, Snapshotter), String> {
     let mut config = SpatilConfig::load();
-    config.output.scale = scale as i32;
+    config.output = vec![spatil_config::OutputEntry { connector: "nested".into(), scale: scale as f64, ..Default::default() }];
     // The design's orb sits 24px from both edges, so the card lands 12px from them.
     config.shell.familiar_margin = 24.0;
     config.shell.familiar_size = 56.0;

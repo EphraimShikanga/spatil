@@ -241,7 +241,7 @@ fn try_run(config: SpatilConfig) -> Result<(), String> {
         state.add_output(NewOutput {
             info,
             target: OutputTarget::Drm(Box::new(target)),
-            render_size: (w as u32, h as u32),
+            target_size: (w as u32, h as u32),
         });
     }
 
@@ -550,15 +550,17 @@ impl SpatilState {
         self.restart_output(index);
     }
 
-    /// Hot reload: re-resolves `[output] mode` against the primary output's connector. A changed
-    /// connector needs a restart; nested, the window decides the mode and this does nothing.
-    pub fn request_output_mode(&mut self, cfg: &spatil_config::Output) {
-        let Some(slot) = self.outputs.primary_mut() else { return };
-        let Some(target) = slot.target.drm_mut() else { return };
-        let Some(mode) = choose_mode(&target.modes, &cfg.mode) else { return };
-        let current = target.pending_mode.unwrap_or_else(|| target.surface.pending_mode());
-        if mode != current {
-            target.pending_mode = Some(mode);
+    /// Hot reload: re-resolves each output's `[[output]] mode`; it changes at its next frame.
+    /// Nested, the window decides the mode and this does nothing.
+    pub fn request_output_modes(&mut self) {
+        let wanted: Vec<String> = self.outputs.iter().map(|s| self.applied(&s.info).mode).collect();
+        for (slot, spec) in self.outputs.iter_mut().zip(wanted) {
+            let Some(target) = slot.target.drm_mut() else { continue };
+            let Some(mode) = choose_mode(&target.modes, &spec) else { continue };
+            let current = target.pending_mode.unwrap_or_else(|| target.surface.pending_mode());
+            if mode != current {
+                target.pending_mode = Some(mode);
+            }
         }
     }
 
@@ -652,12 +654,20 @@ impl SpatilState {
             tracing::warn!("parked output {} disconnected", parked.info.name);
             self.outputs.parked = None;
         }
+        self.outputs.disabled.retain(|d| {
+            let gone = d.target.drm().is_some_and(|t| !is_plugged(t.connector));
+            if gone {
+                tracing::warn!("disabled output {} disconnected", d.info.name);
+            }
+            !gone
+        });
         let parked = self.outputs.parked.as_ref().and_then(|p| p.target.drm());
-        let held: Vec<&DrmTarget> = self.outputs.iter().filter_map(|s| s.target.drm()).chain(parked).collect();
+        let disabled = self.outputs.disabled.iter().filter_map(|p| p.target.drm());
+        let held: Vec<&DrmTarget> = self.outputs.iter().filter_map(|s| s.target.drm()).chain(parked).chain(disabled).collect();
         let owned: Vec<connector::Handle> = held.iter().map(|t| t.connector).collect();
         let used: Vec<crtc::Handle> = held.iter().map(|t| t.crtc).collect();
         let fresh: Vec<Plugged> = plugged.into_iter().filter(|p| !owned.contains(&p.conn.handle())).collect();
-        let picked = pick_outputs(&drm.device, fresh, &used, &self.config.output, self.config.primary_connector(), false);
+        let picked = pick_outputs(&drm.device, fresh, &used, &self.config, false);
 
         let device = self.wgpu_state.device.clone();
         for picked in picked {
@@ -675,7 +685,7 @@ impl SpatilState {
             let name = self.add_output(NewOutput {
                 info: picked.info,
                 target: OutputTarget::Drm(Box::new(target)),
-                render_size: (w as u32, h as u32),
+                target_size: (w as u32, h as u32),
             });
             let index = self.outputs.iter().position(|s| s.name() == name && s.target.drm().is_some());
             if let Some(index) = index {
@@ -778,9 +788,17 @@ impl SpatilState {
                 disarm(&drm.device, target.crtc, cursor);
             }
         }
+        // The plane is not turned with the frame: on a turned output the cursor is drawn in it.
+        let upright = self.outputs.get(index).is_some_and(|s| s.transform == Transform::Normal);
         let Some(target) = self.outputs.get_mut(index).and_then(|s| s.target.drm_mut()) else { return false };
         if !active || !target.powered {
             return true;
+        }
+        if !upright {
+            if let Some(cursor) = target.cursor.as_mut() {
+                disarm(&drm.device, target.crtc, cursor);
+            }
+            return false;
         }
         let crtc = target.crtc;
         let Some(cursor) = target.cursor.as_mut().filter(|c| !c.refused) else { return false };
@@ -977,39 +995,60 @@ fn connected_connectors(drm: &DrmDevice) -> Result<Vec<Plugged>, String> {
     Ok(connected)
 }
 
-/// Gives each of `plugged`, in order, a CRTC that neither an earlier one nor `used` has, and
-/// its mode: `[output] mode` for the one that is primary by rule, the preferred for the rest.
+/// Gives each of `plugged` that its `[[output]]` entry leaves enabled, in order, a CRTC that
+/// neither an earlier one nor `used` has, and its entry's mode. `keep_one`: when every one is
+/// disabled, the first runs anyway, so there is a screen.
 fn pick_outputs(
     drm: &DrmDevice,
     plugged: Vec<Plugged>,
     used: &[crtc::Handle],
-    cfg: &spatil_config::Output,
-    configured: Option<&str>,
-    first_is_primary: bool,
+    config: &SpatilConfig,
+    keep_one: bool,
 ) -> Vec<PickedOutput> {
+    let described: Vec<(Plugged, OutputInfo)> = plugged
+        .into_iter()
+        .map(|p| {
+            let info = describe_connector(drm, &p.conn, p.name.clone(), &p.modes, p.modes[0]);
+            (p, info)
+        })
+        .collect();
+    let enabled = |info: &OutputInfo| config.output_for(&crate::output_config::monitor_of(info)).is_none_or(|e| e.enabled);
+    let mut wanted: Vec<(Plugged, OutputInfo)> = Vec::new();
+    let mut first_off = None;
+    for (plugged, info) in described {
+        if enabled(&info) {
+            wanted.push((plugged, info));
+        } else {
+            tracing::info!("{} stays dark: [[output]] enabled = false", info.name);
+            first_off.get_or_insert((plugged, info));
+        }
+    }
+    if keep_one && wanted.is_empty() && let Some(first) = first_off {
+        tracing::warn!("every connected screen is disabled; {} runs anyway", first.1.name);
+        wanted.push(first);
+    }
     let possible: Vec<Vec<crtc::Handle>> =
-        plugged.iter().map(|p| p.crtcs.iter().copied().filter(|c| !used.contains(c)).collect()).collect();
+        wanted.iter().map(|(p, _)| p.crtcs.iter().copied().filter(|c| !used.contains(c)).collect()).collect();
     let assigned = crate::outputs::assign_crtcs(&possible);
     let mut picked = Vec::new();
-    for (i, (Plugged { conn, name, modes, .. }, crtc)) in plugged.into_iter().zip(assigned).enumerate() {
+    for ((Plugged { conn, name, modes, .. }, mut info), crtc) in wanted.into_iter().zip(assigned) {
         let Some(crtc) = crtc else {
             tracing::warn!("{name} is connected but every CRTC that can drive it is taken");
             continue;
         };
-        let primary = (first_is_primary && i == 0) || configured.is_some_and(|c| crate::outputs::primary_rank(&name, c) == 0);
-        let Some(mode) = choose_mode(&modes, if primary { &cfg.mode } else { "auto" }) else {
+        let spec = crate::output_config::Applied::of(config.output_for(&crate::output_config::monitor_of(&info))).mode;
+        let Some(mode) = choose_mode(&modes, &spec) else {
             continue;
         };
         tracing::info!("selected connector {name}");
-        let info = describe_connector(drm, &conn, name, &modes, mode);
+        info.current = OutputMode::from(mode);
         picked.push(PickedOutput { connector: conn.handle(), crtc, mode, modes, info });
     }
     picked
 }
 
-/// Every connected connector that can get a CRTC no earlier one took. First (the primary)
-/// is `[output] connector` when it names one, else the laptop's panel; `[output] mode` is
-/// the primary's, the others take their preferred mode.
+/// Every enabled connected connector that can get a CRTC no earlier one took. First (the
+/// primary) is `[outputs] primary` when it names one, else the laptop's panel.
 fn usable_outputs(drm: &DrmDevice, config: &SpatilConfig) -> Result<Vec<PickedOutput>, String> {
     let want = config.primary_connector();
     let mut connected = connected_connectors(drm)?;
@@ -1023,7 +1062,7 @@ fn usable_outputs(drm: &DrmDevice, config: &SpatilConfig) -> Result<Vec<PickedOu
             None => tracing::warn!("[outputs] primary {want:?} is not connected; the panel, else the first screen, is primary"),
         }
     }
-    let usable = pick_outputs(drm, connected, &[], &config.output, want, true);
+    let usable = pick_outputs(drm, connected, &[], config, true);
     if usable.is_empty() {
         return Err("no connected connector with a usable CRTC found".into());
     }
@@ -1049,7 +1088,7 @@ fn choose_mode(modes: &[Mode], spec: &str) -> Option<Mode> {
         .collect();
     let request = (spec != "auto").then(|| parse_mode_spec(spec)).flatten();
     if spec != "auto" && request.is_none() {
-        tracing::warn!("[output] mode {spec:?} is not \"auto\", \"WxH\" or \"WxH@Hz\"; using the preferred mode");
+        tracing::warn!("[[output]] mode {spec:?} is not \"auto\", \"WxH\" or \"WxH@Hz\"; using the preferred mode");
     }
     select_mode(&candidates, request).map(|i| modes[i])
 }
@@ -1136,7 +1175,7 @@ fn pick_adapter(instance: &wgpu::Instance, render_dev: Option<u64>) -> Result<wg
         "no Vulkan adapter drives this display: the KMS device's render node is {}, but the \
          only Vulkan adapters are [{available}]. Spatil renders and scans out on one GPU, so \
          install the Vulkan driver for the GPU that owns the display (Intel: `vulkan-intel`, \
-         AMD: `vulkan-radeon`), or point [output] at a connector on a GPU you can render on.",
+         AMD: `vulkan-radeon`), or plug the screen into a GPU you can render on.",
         fmt_dev_t(target)
     ))
 }

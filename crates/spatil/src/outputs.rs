@@ -19,6 +19,7 @@ use crate::frame_stats::FrameStats;
 use crate::output::OutputInfo;
 use crate::renderer::{FrameDraw, LockView, RenderTarget};
 use crate::renderer::pipeline::{Camera, lens_for};
+use crate::renderer::rotate::{Rotated, turned};
 use crate::scene::animation::Physics;
 use crate::scene::camera_controller::CameraController;
 use spatil_config::OutputModel;
@@ -49,8 +50,12 @@ pub struct OutputSlot {
     /// The scale a nested spec or the config asked for; applied from E6 on.
     pub requested_scale: f64,
     pub transform: Transform,
-    /// The pixels it renders at.
+    /// The pixels it renders at, upright: the target's, turned by `transform`.
     pub render_size: (u32, u32),
+    /// `[[output]] position`; None: right of the outputs that have one.
+    pub wanted_position: Option<Point<i32, Logical>>,
+    /// Its upright frame, when `transform` turns it onto the target.
+    pub rotated: Option<Rotated>,
     pub camera: Camera,
     /// Its own pan, orbit and zoom in `independent`, while the pointer is elsewhere.
     pub view: CameraController,
@@ -75,6 +80,11 @@ impl OutputSlot {
         let w = (self.render_size.0 as f64 / self.scale).round() as i32;
         let h = (self.render_size.1 as f64 / self.scale).round() as i32;
         Rectangle::new(self.position, (w.max(1), h.max(1)).into())
+    }
+
+    /// The target's pixels: `render_size` before the transform.
+    pub fn target_size(&self) -> (u32, u32) {
+        turned(self.render_size, self.transform)
     }
 
     /// A global point in this output's own coordinates.
@@ -321,7 +331,7 @@ pub struct OpenedOn(pub String);
 pub struct Parked {
     pub info: OutputInfo,
     pub target: OutputTarget,
-    pub render_size: (u32, u32),
+    pub target_size: (u32, u32),
 }
 
 #[derive(Default)]
@@ -330,6 +340,8 @@ pub struct Outputs {
     /// Waiting for the backend, which serves them after the loop's dispatch.
     pub requests: Vec<OutputRequest>,
     pub parked: Option<Parked>,
+    /// Out of the layout by `[[output]] enabled = false`, kept dark to come back.
+    pub disabled: Vec<Parked>,
     /// `docked()` when the outputs last settled: a change is a dock or an undock.
     pub was_docked: bool,
     /// `[outputs] model` changed: each output's lens when it did, eased away from.
@@ -437,19 +449,21 @@ impl Outputs {
 
     /// Whether `name` is in the layout or parked.
     pub fn known(&self, name: &str) -> bool {
-        self.by_name(name).is_some() || self.parked.as_ref().is_some_and(|p| p.info.name == name)
+        self.by_name(name).is_some()
+            || self.parked.as_ref().is_some_and(|p| p.info.name == name)
+            || self.disabled.iter().any(|p| p.info.name == name)
     }
 
     pub(crate) fn remove(&mut self, index: usize) -> OutputSlot {
         self.slots.remove(index)
     }
 
-    /// Lines the outputs up left to right, top-aligned, in slot order.
+    /// Outputs with a wanted position go there; the rest line up to their right, top-aligned,
+    /// in slot order.
     pub(crate) fn relayout(&mut self) {
-        let mut x = 0;
-        for slot in &mut self.slots {
-            let at: Point<i32, Logical> = (x, 0).into();
-            x += slot.rect().size.w;
+        let placed: Vec<Placing> =
+            self.slots.iter().map(|s| (s.wanted_position, (s.rect().size.w, s.rect().size.h))).collect();
+        for (slot, at) in self.slots.iter_mut().zip(layout(&placed)) {
             if slot.position != at {
                 slot.position = at;
                 slot.output.change_current_state(None, None, None, Some(at));
@@ -476,14 +490,35 @@ fn move_layers(from: &Output, to: &Output, bound: &HashMap<ObjectId, String>) {
     }
 }
 
+/// An output's wanted place, if any, and its size.
+pub type Placing = (Option<Point<i32, Logical>>, (i32, i32));
+
+/// Each output's place: its wanted one, else right of every output that has one, top-aligned.
+pub fn layout(outputs: &[Placing]) -> Vec<Point<i32, Logical>> {
+    let wanted: Vec<(Point<i32, Logical>, i32)> = outputs.iter().filter_map(|(at, (w, _))| at.map(|at| (at, *w))).collect();
+    let mut x = wanted.iter().map(|(at, w)| at.x + w).max().unwrap_or(0);
+    let y = wanted.iter().map(|(at, _)| at.y).min().unwrap_or(0);
+    outputs
+        .iter()
+        .map(|(at, (w, _))| {
+            at.unwrap_or_else(|| {
+                let here = (x, y).into();
+                x += w;
+                here
+            })
+        })
+        .collect()
+}
+
 /// What a backend hands over to add an output.
 pub struct NewOutput {
     pub info: OutputInfo,
     pub target: OutputTarget,
-    pub render_size: (u32, u32),
+    /// The target's pixels, before any `[[output]] transform`.
+    pub target_size: (u32, u32),
 }
 
-/// Where an output goes in slot order: `[output] connector`, then the panel, then the rest.
+/// Where an output goes in slot order: `[outputs] primary`, then the panel, then the rest.
 pub fn primary_rank(name: &str, configured: &str) -> u8 {
     if !configured.is_empty() && name.eq_ignore_ascii_case(configured) {
         0
@@ -498,13 +533,16 @@ impl SpatilState {
     /// The one way an output joins: its `wl_output` global, depth buffer, camera and state.
     /// It goes in after every output that ranks before it; at slot 0 it becomes the primary.
     pub fn add_output(&mut self, new: NewOutput) -> String {
-        let NewOutput { info, target, render_size } = new;
+        let NewOutput { info, target, target_size } = new;
         let configured = self.config.primary_connector().unwrap_or_default().to_string();
         let rank = primary_rank(&info.name, &configured);
         let index = self.outputs.iter().position(|s| primary_rank(s.name(), &configured) > rank).unwrap_or(self.outputs.len());
         let position = next_position(&self.outputs.rects()[..index]);
+        let entry = crate::output_config::Applied::of(self.output_entry(&info));
         let (output, global) = info.to_output(&self.display_handle, position);
-        let (w, h) = (render_size.0.max(1), render_size.1.max(1));
+        output.change_current_state(None, Some(entry.transform), None, None);
+        let (w, h) = turned((target_size.0.max(1), target_size.1.max(1)), entry.transform);
+        let rotated = self.rotated_target((w, h), entry.transform);
         let depth = spatil_hud::render::gpu::create_depth_view(&self.wgpu_state.device, w, h);
         let mut camera = self.wgpu_state.eye;
         camera.set_aspect(w as f32 / h as f32);
@@ -532,9 +570,11 @@ impl SpatilState {
             info,
             position,
             scale: 1.0,
-            requested_scale: 1.0,
-            transform: Transform::Normal,
+            requested_scale: entry.scale,
+            transform: entry.transform,
             render_size: (w, h),
+            wanted_position: entry.position,
+            rotated,
             camera,
             view,
             target,
@@ -660,9 +700,22 @@ impl SpatilState {
         self.broadcast_event(&event);
     }
 
-    /// Draws output `index`'s frame and keeps what it drew.
+    /// Draws output `index`'s frame and keeps what it drew; a turned output draws upright, then
+    /// turns onto `view`.
     pub fn render_output(&mut self, index: usize, view: &wgpu::TextureView) -> FrameDraw {
-        let frame = self.draw_output(index, view);
+        let upright = self.outputs.get_mut(index).and_then(|s| s.rotated.take());
+        let frame = match &upright {
+            Some(rotated) => {
+                let frame = self.draw_output(index, &rotated.view);
+                let gpu = &self.wgpu_state;
+                gpu.rotate_pipeline.draw(&gpu.device, &gpu.queue, rotated, view);
+                frame
+            }
+            None => self.draw_output(index, view),
+        };
+        if let Some(slot) = self.outputs.get_mut(index) {
+            slot.rotated = upright;
+        }
         if let Some(slot) = self.outputs.get_mut(index) {
             slot.last_frame = frame;
         }
@@ -690,18 +743,29 @@ impl SpatilState {
         self.wgpu_state.render(&self.world, &target)
     }
 
-    /// The output's render target changed size (a nested window resize, a mode change).
+    /// The output's render target changed size (a nested window resize, a mode change) or
+    /// its transform changed: `width` × `height` is the target's, before the transform.
     pub fn resize_output(&mut self, name: &str, width: u32, height: u32) {
         if width == 0 || height == 0 {
             return;
         }
         let device = self.wgpu_state.device.clone();
+        let Some(transform) = self.outputs.by_name(name).map(|s| s.transform) else { return };
+        let (width, height) = turned((width, height), transform);
+        let rotated = self.rotated_target((width, height), transform);
         let Some(slot) = self.outputs.by_name_mut(name) else { return };
         slot.render_size = (width, height);
+        slot.rotated = rotated;
         slot.depth = spatil_hud::render::gpu::create_depth_view(&device, width, height);
         slot.camera.set_aspect(width as f32 / height as f32);
         self.sync_hud();
         self.repose_raised();
+    }
+
+    /// The upright frame a turned output draws into first; None for an upright one.
+    pub(crate) fn rotated_target(&self, size: (u32, u32), transform: Transform) -> Option<Rotated> {
+        let gpu = &self.wgpu_state;
+        (transform != Transform::Normal).then(|| gpu.rotate_pipeline.target(&gpu.device, gpu.format, size, transform))
     }
 
     /// Each output's camera for this frame: the eye, through its own lens.
@@ -896,25 +960,45 @@ impl SpatilState {
             return spatil_familiar::geom::Point { x: -1.0e6, y: -1.0e6 };
         }
         let local = point - hud.position.to_f64();
-        spatil_familiar::geom::Point { x: local.x, y: local.y }
+        let k = self.familiar_divisor();
+        spatil_familiar::geom::Point { x: local.x / k, y: local.y / k }
     }
 
-    /// Sizes the HUD to its output and the eye to the primary's aspect, when either changed.
+    /// Sizes the HUD to its output, at that output's scale, and the eye to the primary's aspect,
+    /// when any of them changed.
     pub fn sync_hud(&mut self) {
         if let Some(primary) = self.outputs.primary() {
             let (w, h) = primary.render_size;
             self.wgpu_state.eye.set_aspect(w.max(1) as f32 / h.max(1) as f32);
         }
-        let Some(hud) = self.hud_slot().map(|s| (s.name().to_string(), s.render_size)) else { return };
-        if hud != self.hud_host {
+        let Some((hud, scale)) = self.hud_slot().map(|s| ((s.name().to_string(), s.render_size), s.requested_scale as f32)) else {
+            return;
+        };
+        let rescaled = (self.wgpu_state.hud.scale - scale).abs() > 1e-4;
+        if rescaled {
+            self.wgpu_state.hud.scale = scale;
+        }
+        if hud != self.hud_host || rescaled {
             let moved = hud.0 != self.hud_host.0;
             self.wgpu_state.set_hud_size(hud.1.0, hud.1.1);
             self.hud_host = hud;
             if moved {
                 tracing::info!("Familiar is on {}", self.hud_host.0);
+            }
+            if moved || rescaled {
                 self.familiar_facts();
             }
         }
+    }
+
+    /// Output units per Familiar unit on Familiar's output: its scale, over the pixels each
+    /// mode unit renders at (1 on a screen; the HUD fixture's mode is the design's size).
+    pub(crate) fn familiar_divisor(&self) -> f64 {
+        let k = self.wgpu_state.hud.scale.max(0.1) as f64;
+        let Some(slot) = self.hud_slot() else { return k };
+        let target = slot.target_size().0.max(1) as f64;
+        let mode = slot.output.current_mode().map_or(target, |m| m.size.w.max(1) as f64);
+        k * mode / target
     }
 
     /// The primary output's `wl_output`.

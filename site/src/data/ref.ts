@@ -17,6 +17,8 @@ export interface ConfigKey {
 }
 export interface ConfigSection {
   name: string;
+  /** `[[name]]`: one entry per item. */
+  array?: boolean;
   commented: boolean;
   description: Block[];
   keys: ConfigKey[];

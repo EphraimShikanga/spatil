@@ -89,6 +89,22 @@ fn outputs_line_up_left_to_right() {
 }
 
 #[test]
+fn without_positions_the_layout_is_left_to_right() {
+    let got = layout(&[(None, (1280, 800)), (None, (1920, 1080)), (None, (800, 600))]);
+    assert_eq!(got, vec![Point::from((0, 0)), Point::from((1280, 0)), Point::from((3200, 0))]);
+}
+
+#[test]
+fn wanted_positions_go_first_and_the_rest_line_up_after_them() {
+    let wanted = |x: i32, y: i32| Some(Point::from((x, y)));
+    // A portrait screen at the left, a wide one beside it lower down, the panel unplaced.
+    let got = layout(&[(None, (1920, 1200)), (wanted(0, 0), (1080, 1920)), (wanted(1080, 480), (3440, 1440))]);
+    assert_eq!(got, vec![Point::from((4520, 0)), Point::from((0, 0)), Point::from((1080, 480))]);
+    let got = layout(&[(wanted(-1920, 200), (1920, 1080)), (None, (1280, 800))]);
+    assert_eq!(got[1], Point::from((0, 200)));
+}
+
+#[test]
 fn nested_names_count_from_one() {
     assert_eq!(nested_name(1), "nested");
     assert_eq!(nested_name(2), "nested-2");

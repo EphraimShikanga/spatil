@@ -7,7 +7,7 @@ const sections = configRef.sections.filter((s) => s.name !== 'keybindings');
 ---
 
 <nav class="toc" aria-label="Sections">
-  {sections.map((s) => <a href={`#${anchor(s.name)}`}><code>{s.name ? `[${s.name}]` : 'top level'}</code></a>)}
+  {sections.map((s) => <a href={`#${anchor(s.name)}`}><code>{s.name ? (s.array ? `[[${s.name}]]` : `[${s.name}]`) : 'top level'}</code></a>)}
   <a href="/docs/configure/keybindings/"><code>[keybindings]</code></a>
 </nav>
 
@@ -15,7 +15,7 @@ const sections = configRef.sections.filter((s) => s.name !== 'keybindings');
   sections.map((s) => (
     <section class="ref-section">
       <h2 id={anchor(s.name)}>
-        <code>{s.name ? `[${s.name}]` : 'Top level'}</code>
+        <code>{s.name ? (s.array ? `[[${s.name}]]` : `[${s.name}]`) : 'Top level'}</code>
       </h2>
       {s.commented && <p class="aside">This table is not in the starter file. Write the header to use it.</p>}
       <Blocks blocks={s.description} />

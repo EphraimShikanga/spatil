@@ -31,6 +31,8 @@ pub struct Section {
     /// Empty for the keys above the first header.
     pub name: String,
     pub commented: bool,
+    /// `[[name]]`: an array of tables, one per entry.
+    pub array: bool,
     pub description: Vec<Block>,
     pub raw: Vec<String>,
     pub keys: Vec<Key>,
@@ -82,10 +84,11 @@ pub fn parse(text: &str) -> Result<Doc, String> {
                 continue;
             }
             cont.clear();
-            if let Some(name) = header(text.trim()) {
+            if let Some((name, array)) = header(text.trim()) {
                 let raw = std::mem::take(&mut pending);
                 doc.sections.push(Section {
                     name,
+                    array,
                     commented: true,
                     description: blocks(&raw),
                     raw,
@@ -120,10 +123,11 @@ pub fn parse(text: &str) -> Result<Doc, String> {
             continue;
         }
 
-        if let Some(name) = header(trimmed) {
+        if let Some((name, array)) = header(trimmed) {
             let raw = std::mem::take(&mut pending);
             doc.sections.push(Section {
                 name,
+                array,
                 description: blocks(&raw),
                 raw,
                 ..Section::default()
@@ -195,11 +199,15 @@ pub fn comment_text(line: &str) -> Option<&str> {
     Some(rest.strip_prefix(' ').unwrap_or(rest))
 }
 
-fn header(text: &str) -> Option<String> {
+/// `[name]`, or `[[name]]` (true).
+fn header(text: &str) -> Option<(String, bool)> {
     let name = text.strip_prefix('[')?.strip_suffix(']')?;
-    name.chars()
-        .all(|c| c.is_ascii_lowercase() || c == '_' || c == '.')
-        .then(|| name.to_string())
+    let (name, array) = match name.strip_prefix('[').and_then(|n| n.strip_suffix(']')) {
+        Some(inner) => (inner, true),
+        None => (name, false),
+    };
+    (!name.is_empty() && name.chars().all(|c| c.is_ascii_lowercase() || c == '_' || c == '.'))
+        .then(|| (name.to_string(), array))
 }
 
 /// `name = value  # comment`, when `name = value` is valid TOML.

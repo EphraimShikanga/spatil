@@ -11,6 +11,7 @@
   ],
   "sections": [
     {
+      "array": false,
       "commented": false,
       "description": [],
       "keys": [
@@ -31,6 +32,7 @@
       "name": ""
     },
     {
+      "array": false,
       "commented": false,
       "description": [],
       "keys": [
@@ -51,46 +53,106 @@
       "name": "general"
     },
     {
-      "commented": false,
+      "array": true,
+      "commented": true,
       "description": [
         {
           "kind": "p",
-          "text": "The screen. Clients are told its real name, make, model, size and refresh, read from the hardware. There is no [display] section any more; an old one is ignored."
+          "text": "One [[output]] entry per monitor you want to set; a monitor without one runs at its preferred mode, right of the others, upright and at scale 1. Clients are told each monitor's real name, make, model, size and refresh, read from the hardware."
+        },
+        {
+          "kind": "p",
+          "text": "An entry is for the monitor that fits every one of match, make, model and serial it names: by connector, or by what the monitor says it is, so it keeps its settings on any port. The first entry that fits wins; an entry that names none of the four is for no monitor. Reloading re-applies every entry live. Nested, each window is an output named nested, nested-2 and so on, and its size is the mode."
         }
       ],
       "keys": [
         {
-          "description": [
-            {
-              "kind": "p",
-              "text": "DRM (bare TTY) only. The nested backend uses its window's size and ignores it. A request for the primary screen: \"auto\" (the panel's preferred mode), \"1920x1080\" (preferred or fastest at that size) or \"1920x1080@60\" (nearest whole Hz). Reloading re-applies it live; a changed connector needs a restart."
-            }
-          ],
+          "description": [],
+          "name": "match",
+          "optional": true,
+          "summary": "The connector, as `spatil msg outputs` names it.",
+          "type": "string",
+          "value": "\"DP-1\""
+        },
+        {
+          "description": [],
+          "name": "make",
+          "optional": true,
+          "summary": "The make the monitor reports.",
+          "type": "string",
+          "value": "\"HP\""
+        },
+        {
+          "description": [],
+          "name": "model",
+          "optional": true,
+          "summary": "The model the monitor reports.",
+          "type": "string",
+          "value": "\"HP E243m\""
+        },
+        {
+          "description": [],
+          "name": "serial",
+          "optional": true,
+          "summary": "The serial the monitor reports.",
+          "type": "string",
+          "value": "\"CN12345678\""
+        },
+        {
+          "description": [],
           "name": "mode",
-          "optional": false,
-          "summary": "",
+          "optional": true,
+          "summary": "\"auto\" (the preferred mode), \"1920x1080\" (preferred or fastest at that size) or \"1920x1080@60\" (nearest whole Hz).",
           "type": "string",
           "value": "\"auto\""
         },
         {
           "description": [],
+          "name": "position",
+          "optional": true,
+          "summary": "Top-left in the layout. Entries with a position go first; the rest line up to their right, top-aligned.",
+          "type": "array",
+          "value": "[1920, 0]"
+        },
+        {
+          "description": [],
           "name": "scale",
-          "optional": false,
-          "summary": "HUD (Familiar) scale; clients still see scale 1",
+          "optional": true,
+          "summary": "Familiar's size while it is on this screen. Apps still see scale 1.",
           "type": "integer",
           "value": "1"
+        },
+        {
+          "description": [],
+          "name": "transform",
+          "optional": true,
+          "summary": "\"90\", \"180\" or \"270\" for a monitor turned clockwise; \"flipped\", \"flipped-90\" … to mirror it too.",
+          "type": "string",
+          "value": "\"normal\""
+        },
+        {
+          "description": [],
+          "name": "enabled",
+          "optional": true,
+          "summary": "false: the monitor stays dark and out of the layout.",
+          "type": "bool",
+          "value": "true"
+        },
+        {
+          "description": [],
+          "name": "vrr",
+          "optional": true,
+          "summary": "Variable refresh. Read but not used yet.",
+          "type": "bool",
+          "value": "false"
         }
       ],
       "name": "output"
     },
     {
+      "array": false,
       "commented": false,
-      "description": [
-        {
-          "kind": "p",
-          "text": "Several screens. [output] connector, which named the screen to use, is still read as primary, with a warning."
-        }
-      ],
+      "description": [],
       "keys": [
         {
           "description": [],
@@ -112,6 +174,7 @@
       "name": "outputs"
     },
     {
+      "array": false,
       "commented": false,
       "description": [
         {
@@ -140,6 +203,7 @@
       "name": "cursor"
     },
     {
+      "array": false,
       "commented": false,
       "description": [],
       "keys": [
@@ -231,6 +295,7 @@
       "name": "keyboard"
     },
     {
+      "array": false,
       "commented": false,
       "description": [],
       "keys": [
@@ -267,6 +332,7 @@
       "name": "windows"
     },
     {
+      "array": false,
       "commented": false,
       "description": [
         {
@@ -295,6 +361,7 @@
       "name": "scene_graph"
     },
     {
+      "array": false,
       "commented": false,
       "description": [
         {
@@ -435,6 +502,7 @@
       "name": "scene_graph.strata"
     },
     {
+      "array": false,
       "commented": false,
       "description": [
         {
@@ -575,6 +643,7 @@
       "name": "scene_graph.aether"
     },
     {
+      "array": false,
       "commented": false,
       "description": [
         {
@@ -669,6 +738,7 @@
       "name": "animation"
     },
     {
+      "array": false,
       "commented": false,
       "description": [
         {
@@ -809,6 +879,7 @@
       "name": "input"
     },
     {
+      "array": false,
       "commented": false,
       "description": [
         {
@@ -925,6 +996,7 @@
       "name": "input.touchpad"
     },
     {
+      "array": false,
       "commented": false,
       "description": [],
       "keys": [
@@ -972,6 +1044,7 @@
       "name": "input.mouse"
     },
     {
+      "array": false,
       "commented": false,
       "description": [
         {
@@ -1008,6 +1081,7 @@
       "name": "input.gestures"
     },
     {
+      "array": false,
       "commented": false,
       "description": [
         {
@@ -1138,6 +1212,7 @@
       "name": "shell"
     },
     {
+      "array": false,
       "commented": false,
       "description": [
         {
@@ -1182,6 +1257,7 @@
       "name": "shell.commands"
     },
     {
+      "array": false,
       "commented": false,
       "description": [
         {
@@ -1202,6 +1278,7 @@
       "name": "autostart"
     },
     {
+      "array": false,
       "commented": false,
       "description": [
         {
@@ -1270,6 +1347,7 @@
       "name": "session"
     },
     {
+      "array": false,
       "commented": false,
       "description": [
         {
@@ -1298,6 +1376,7 @@
       "name": "session.child_env"
     },
     {
+      "array": false,
       "commented": false,
       "description": [
         {
@@ -1370,6 +1449,7 @@
       "name": "idle"
     },
     {
+      "array": false,
       "commented": false,
       "description": [
         {
@@ -1398,6 +1478,7 @@
       "name": "night_light"
     },
     {
+      "array": false,
       "commented": true,
       "description": [
         {
@@ -1446,6 +1527,7 @@
       "name": "debug"
     },
     {
+      "array": false,
       "commented": false,
       "description": [
         {

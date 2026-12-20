@@ -137,7 +137,7 @@ pub fn select_mode(modes: &[ModeCandidate], request: Option<(u16, u16, Option<u3
         .max_by_key(|(_, m)| (m.preferred, m.refresh_mhz))
         .map(|(i, _)| i)
         .or_else(|| {
-            tracing::warn!("[output] mode {w}x{h} is not offered by this connector; using the preferred mode");
+            tracing::warn!("[[output]] mode {w}x{h} is not offered by this connector; using the preferred mode");
             Some(fallback())
         })
 }

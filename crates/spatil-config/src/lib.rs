@@ -24,7 +24,8 @@ use toml::Value;
 #[serde(default)]
 pub struct SpatilConfig {
     pub general: General,
-    pub output: Output,
+    /// `[[output]]`: one entry per monitor.
+    pub output: Vec<OutputEntry>,
     pub outputs: Outputs,
     pub cursor: Cursor,
     pub keyboard: Keyboard,
@@ -178,21 +179,133 @@ impl Input {
     }
 }
 
-#[derive(Debug, Clone, Deserialize)]
+/// One `[[output]]` entry: which monitor it is for and how that monitor runs.
+#[derive(Debug, Clone, PartialEq, Deserialize)]
 #[serde(default)]
-pub struct Output {
+pub struct OutputEntry {
+    /// A connector name ("DP-1"); empty: any connector.
+    #[serde(rename = "match")]
     pub connector: String,
+    /// EDID make, model and serial; each one empty matches any.
+    pub make: String,
+    pub model: String,
+    pub serial: String,
+    /// "auto", "WxH" or "WxH@Hz".
     pub mode: String,
-    pub scale: i32,
+    /// Top-left in the layout, logical pixels; absent: right of the others.
+    pub position: Option<[i32; 2]>,
+    pub scale: f64,
+    /// "normal", "90", "180", "270", "flipped", "flipped-90", "flipped-180", "flipped-270".
+    pub transform: String,
+    pub enabled: bool,
+    pub vrr: bool,
 }
 
-impl Default for Output {
+impl Default for OutputEntry {
     fn default() -> Self {
         Self {
-            connector: "auto".to_string(),
+            connector: String::new(),
+            make: String::new(),
+            model: String::new(),
+            serial: String::new(),
             mode: "auto".to_string(),
-            scale: 1,
+            position: None,
+            scale: 1.0,
+            transform: "normal".to_string(),
+            enabled: true,
+            vrr: false,
         }
+    }
+}
+
+/// What a monitor says it is, to find its `[[output]]` entry.
+#[derive(Debug, Clone, Copy, Default)]
+pub struct Monitor<'a> {
+    pub connector: &'a str,
+    pub make: &'a str,
+    pub model: &'a str,
+    pub serial: &'a str,
+}
+
+/// An output's rotation and mirroring, as `wl_output` names them.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum OutputTransform {
+    #[default]
+    Normal,
+    Rotate90,
+    Rotate180,
+    Rotate270,
+    Flipped,
+    Flipped90,
+    Flipped180,
+    Flipped270,
+}
+
+impl OutputTransform {
+    pub const ALL: [Self; 8] = [
+        Self::Normal,
+        Self::Rotate90,
+        Self::Rotate180,
+        Self::Rotate270,
+        Self::Flipped,
+        Self::Flipped90,
+        Self::Flipped180,
+        Self::Flipped270,
+    ];
+
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Normal => "normal",
+            Self::Rotate90 => "90",
+            Self::Rotate180 => "180",
+            Self::Rotate270 => "270",
+            Self::Flipped => "flipped",
+            Self::Flipped90 => "flipped-90",
+            Self::Flipped180 => "flipped-180",
+            Self::Flipped270 => "flipped-270",
+        }
+    }
+
+    pub fn parse(value: &str) -> Option<Self> {
+        Self::ALL.into_iter().find(|t| t.as_str().eq_ignore_ascii_case(value.trim()))
+    }
+
+    /// A quarter turn: width and height swap.
+    pub fn swaps_axes(self) -> bool {
+        matches!(self, Self::Rotate90 | Self::Rotate270 | Self::Flipped90 | Self::Flipped270)
+    }
+}
+
+impl OutputEntry {
+    /// Every criterion it names holds for `monitor`; an entry that names none matches nothing.
+    pub fn matches(&self, monitor: &Monitor) -> bool {
+        let criteria = [
+            (self.connector.trim(), monitor.connector),
+            (self.make.trim(), monitor.make),
+            (self.model.trim(), monitor.model),
+            (self.serial.trim(), monitor.serial),
+        ];
+        criteria.iter().any(|(want, _)| !want.is_empty())
+            && criteria.iter().all(|(want, have)| want.is_empty() || want.eq_ignore_ascii_case(have.trim()))
+    }
+
+    /// The transform, with a message when the value is not one of the eight.
+    pub fn transform_mode(&self) -> (OutputTransform, Option<String>) {
+        match OutputTransform::parse(&self.transform) {
+            Some(t) => (t, None),
+            None => (
+                OutputTransform::Normal,
+                Some(format!(
+                    "[[output]] transform = {:?}: expected normal | 90 | 180 | 270 | flipped | flipped-90 | flipped-180 | flipped-270; using normal",
+                    self.transform
+                )),
+            ),
+        }
+    }
+
+    /// The scale, kept to 0.5..=4.
+    pub fn clamped_scale(&self) -> f64 {
+        if self.scale.is_finite() { self.scale.clamp(0.5, 4.0) } else { 1.0 }
     }
 }
 
@@ -245,15 +358,15 @@ impl Outputs {
 }
 
 impl SpatilConfig {
-    /// The connector that holds Familiar, if one is named: `[outputs] primary`, else the
-    /// deprecated `[output] connector`.
+    /// The connector `[outputs] primary` names, if any.
     pub fn primary_connector(&self) -> Option<&str> {
         let primary = self.outputs.primary.trim();
-        if !primary.is_empty() {
-            return Some(primary);
-        }
-        let old = self.output.connector.trim();
-        (!old.is_empty() && old != "auto").then_some(old)
+        (!primary.is_empty()).then_some(primary)
+    }
+
+    /// The first `[[output]]` entry for `monitor`.
+    pub fn output_for(&self, monitor: &Monitor) -> Option<&OutputEntry> {
+        self.output.iter().find(|e| e.matches(monitor))
     }
 }
 
@@ -725,7 +838,7 @@ impl Default for SpatilConfig {
     fn default() -> Self {
         Self {
             general: General::default(),
-            output: Output::default(),
+            output: Vec::new(),
             outputs: Outputs::default(),
             cursor: Cursor::default(),
             keyboard: Keyboard::default(),
@@ -826,11 +939,8 @@ impl SpatilConfig {
         }
 
         let table = loader::load_with_includes(&path)?;
-        if table.get("output").and_then(|o| o.get("connector")).is_some() {
-            tracing::warn!("[output] connector is deprecated: name the screen that holds Familiar with [outputs] primary");
-        }
         if table.contains_key("display") {
-            tracing::warn!("[display] is no longer read: the output mode is the hardware's; choose a DRM mode with [output] mode");
+            tracing::warn!("[display] is no longer read: the output mode is the hardware's; choose a mode with [[output]] mode");
         }
         let config: SpatilConfig = Value::Table(table)
             .try_into()

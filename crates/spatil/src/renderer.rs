@@ -6,6 +6,7 @@ pub mod dmabuf;
 mod frame;
 mod lock;
 pub mod night_light;
+pub mod rotate;
 pub use spatil_hud::world::particles;
 pub mod scene_params;
 mod state;

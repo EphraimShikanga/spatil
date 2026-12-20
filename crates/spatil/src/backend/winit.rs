@@ -141,7 +141,7 @@ impl SpatilApp {
         state.add_output(NewOutput {
             info,
             target: OutputTarget::Nested(nested_target(window.clone(), surface, surface_config)),
-            render_size,
+            target_size: render_size,
         });
         note_scale(state, &name, spec);
         window.request_redraw();
@@ -212,7 +212,7 @@ impl ApplicationHandler for SpatilApp {
             state.add_output(NewOutput {
                 info,
                 target: OutputTarget::Nested(nested_target(window, surface, surface_config)),
-                render_size,
+                target_size: render_size,
             });
             if let Some(&spec) = specs.first() {
                 note_scale(&mut state, "nested", spec);
@@ -224,6 +224,7 @@ impl ApplicationHandler for SpatilApp {
                 self.add_window(event_loop, spec);
             }
             if let Some(state) = self.state.as_mut() {
+                state.apply_enabled();
                 state.outputs_settled();
             }
         }
@@ -324,7 +325,7 @@ impl ApplicationHandler for SpatilApp {
                         event_loop.exit();
                         return;
                     }
-                    if let Some(target) = state.outputs.get(index).and_then(|s| s.target.nested()) {
+                    if let Some(target) = state.nested_slot(id).and_then(|i| state.outputs.get(i)).and_then(|s| s.target.nested()) {
                         target.window.request_redraw();
                     }
                     return;
@@ -417,7 +418,8 @@ impl ApplicationHandler for SpatilApp {
                     return;
                 }
 
-                if let Some(target) = state.outputs.get(index).and_then(|s| s.target.nested()) {
+                // By window: the dispatch may have removed an output and moved the slots.
+                if let Some(target) = state.nested_slot(id).and_then(|i| state.outputs.get(i)).and_then(|s| s.target.nested()) {
                     target.window.request_redraw();
                 }
             }

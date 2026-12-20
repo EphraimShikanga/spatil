@@ -2,9 +2,10 @@ use super::*;
 
 #[test]
 fn partial_toml_fills_defaults() {
-    let cfg: SpatilConfig = toml::from_str("[output]\nmode = \"2560x1600\"\n").unwrap();
-    assert_eq!(cfg.output.mode, "2560x1600");
-    assert_eq!(cfg.output.connector, "auto");
+    let cfg: SpatilConfig = toml::from_str("[[output]]\nmatch = \"eDP-1\"\nmode = \"2560x1600\"\n").unwrap();
+    assert_eq!(cfg.output[0].mode, "2560x1600");
+    assert_eq!(cfg.output[0].scale, 1.0);
+    assert!(cfg.output[0].enabled);
     assert_eq!(cfg.keyboard.repeat_rate, 25);
     assert_eq!(cfg.general.socket_name, "spatil-0");
 }
@@ -12,7 +13,7 @@ fn partial_toml_fills_defaults() {
 #[test]
 fn an_old_display_table_still_loads() {
     let cfg: SpatilConfig = toml::from_str("[display]\nwidth = 1234\nheight = 567\n").unwrap();
-    assert_eq!(cfg.output.mode, "auto");
+    assert!(cfg.output.is_empty());
 }
 
 #[test]
@@ -272,11 +273,64 @@ fn the_output_model_parses_and_falls_back_to_continuous() {
 }
 
 #[test]
-fn outputs_primary_wins_over_the_old_connector_key() {
+fn the_primary_is_only_outputs_primary() {
     let mut config = SpatilConfig::default();
     assert_eq!(config.primary_connector(), None);
-    config.output.connector = "HDMI-A-1".to_string();
-    assert_eq!(config.primary_connector(), Some("HDMI-A-1"));
-    config.outputs.primary = "DP-1".to_string();
+    config.outputs.primary = " DP-1 ".to_string();
     assert_eq!(config.primary_connector(), Some("DP-1"));
+}
+
+#[test]
+fn an_old_output_table_is_refused() {
+    assert!(toml::from_str::<SpatilConfig>("[output]\nmode = \"auto\"\n").is_err());
+}
+
+#[test]
+fn output_entries_match_by_connector_or_edid() {
+    let cfg: SpatilConfig = toml::from_str(
+        "[[output]]\nmatch = \"DP-1\"\nposition = [1920, 0]\nscale = 1.25\n\
+         [[output]]\nmake = \"HP\"\nmodel = \"HP E243m\"\ntransform = \"90\"\nenabled = false\n\
+         [[output]]\nmode = \"1280x720\"\n",
+    )
+    .unwrap();
+    let dp = Monitor { connector: "DP-1", make: "Dell", model: "U2720Q", serial: "" };
+    let hp = Monitor { connector: "HDMI-A-1", make: "hp", model: "HP E243m", serial: "CN123" };
+    let other = Monitor { connector: "DP-2", make: "LG", model: "27GL", serial: "" };
+    let entry = cfg.output_for(&dp).unwrap();
+    assert_eq!(entry.position, Some([1920, 0]));
+    assert_eq!(entry.scale, 1.25);
+    let entry = cfg.output_for(&hp).unwrap();
+    assert_eq!(entry.transform_mode(), (OutputTransform::Rotate90, None));
+    assert!(!entry.enabled);
+    assert!(cfg.output_for(&other).is_none(), "an entry that names no monitor matches none");
+}
+
+#[test]
+fn the_first_matching_entry_wins() {
+    let cfg: SpatilConfig =
+        toml::from_str("[[output]]\nmatch = \"dp-1\"\nmode = \"a\"\n[[output]]\nmatch = \"DP-1\"\nmode = \"b\"\n").unwrap();
+    let dp = Monitor { connector: "DP-1", ..Monitor::default() };
+    assert_eq!(cfg.output_for(&dp).unwrap().mode, "a");
+}
+
+#[test]
+fn an_integer_scale_reads_as_a_number() {
+    let cfg: SpatilConfig = toml::from_str("[[output]]\nmatch = \"eDP-1\"\nscale = 2\n").unwrap();
+    assert_eq!(cfg.output[0].clamped_scale(), 2.0);
+    let wild = OutputEntry { scale: 40.0, ..OutputEntry::default() };
+    assert_eq!(wild.clamped_scale(), 4.0);
+}
+
+#[test]
+fn transforms_parse_and_say_which_swap_axes() {
+    for t in OutputTransform::ALL {
+        assert_eq!(OutputTransform::parse(t.as_str()), Some(t));
+    }
+    assert!(OutputTransform::Rotate90.swaps_axes());
+    assert!(OutputTransform::Flipped270.swaps_axes());
+    assert!(!OutputTransform::Rotate180.swaps_axes());
+    let bad = OutputEntry { transform: "sideways".into(), ..OutputEntry::default() };
+    let (fallback, error) = bad.transform_mode();
+    assert_eq!(fallback, OutputTransform::Normal);
+    assert!(error.unwrap().contains("flipped-270"));
 }

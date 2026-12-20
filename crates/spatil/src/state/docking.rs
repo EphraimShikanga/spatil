@@ -58,7 +58,7 @@ impl SpatilState {
         };
         let cleared = self.park_target(&mut slot.target);
         tracing::info!("output {name} parked: the lid is closed and another screen is on");
-        self.outputs.parked = Some(Parked { info: slot.info, target: slot.target, render_size: slot.render_size });
+        self.outputs.parked = Some(Parked { target_size: slot.target_size(), info: slot.info, target: slot.target });
         if !cleared {
             self.retry_parked_clear(30);
         }
@@ -86,8 +86,8 @@ impl SpatilState {
     /// The panel comes back as the primary.
     pub(crate) fn unpark_panel(&mut self) {
         let Some(parked) = self.outputs.parked.take() else { return };
-        let Parked { info, target, render_size } = parked;
-        let name = self.add_output(NewOutput { info, target, render_size });
+        let Parked { info, target, target_size } = parked;
+        let name = self.add_output(NewOutput { info, target, target_size });
         tracing::info!("output {name} is back in the layout");
         if let Some(index) = self.outputs.index_of(&name) {
             self.rejoin_output(index);

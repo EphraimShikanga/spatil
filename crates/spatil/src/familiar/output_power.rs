@@ -122,8 +122,10 @@ impl SpatilState {
                     "render_size": [o.render_size.0, o.render_size.1],
                     "scale": o.scale,
                     "requested_scale": o.requested_scale,
+                    "transform": crate::output_config::transform_name(o.transform),
                     "make": o.info.make,
                     "model": o.info.model,
+                    "serial": o.info.serial,
                 })
             })
             .collect();

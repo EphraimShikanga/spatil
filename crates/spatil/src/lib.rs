@@ -14,6 +14,7 @@ pub mod input;
 pub mod ipc;
 pub mod log_ring;
 pub mod output;
+pub mod output_config;
 pub mod outputs;
 pub mod renderer;
 pub mod scene;

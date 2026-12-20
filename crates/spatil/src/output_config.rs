@@ -1,0 +1,179 @@
+//! `[[output]]`: each monitor's entry, applied as it joins and again on reload.
+
+use smithay::reexports::calloop::timer::{TimeoutAction, Timer};
+use smithay::utils::{Logical, Point, Transform};
+use spatil_config::{Monitor, OutputEntry, OutputTransform};
+
+use crate::output::OutputInfo;
+use crate::outputs::{NewOutput, Parked};
+use crate::state::SpatilState;
+
+pub fn wl_transform(transform: OutputTransform) -> Transform {
+    match transform {
+        OutputTransform::Normal => Transform::Normal,
+        OutputTransform::Rotate90 => Transform::_90,
+        OutputTransform::Rotate180 => Transform::_180,
+        OutputTransform::Rotate270 => Transform::_270,
+        OutputTransform::Flipped => Transform::Flipped,
+        OutputTransform::Flipped90 => Transform::Flipped90,
+        OutputTransform::Flipped180 => Transform::Flipped180,
+        OutputTransform::Flipped270 => Transform::Flipped270,
+    }
+}
+
+pub fn transform_name(transform: Transform) -> &'static str {
+    OutputTransform::ALL
+        .into_iter()
+        .find(|t| wl_transform(*t) == transform)
+        .unwrap_or_default()
+        .as_str()
+}
+
+pub fn monitor_of(info: &OutputInfo) -> Monitor<'_> {
+    Monitor { connector: &info.name, make: &info.make, model: &info.model, serial: info.serial.as_deref().unwrap_or("") }
+}
+
+/// What an entry asks of its output; without one, the output runs as it always did.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Applied {
+    pub mode: String,
+    pub position: Option<Point<i32, Logical>>,
+    pub scale: f64,
+    pub transform: Transform,
+    pub enabled: bool,
+}
+
+impl Applied {
+    pub fn of(entry: Option<&OutputEntry>) -> Self {
+        match entry {
+            Some(entry) => Self {
+                mode: entry.mode.clone(),
+                position: entry.position.map(|[x, y]| (x, y).into()),
+                scale: entry.clamped_scale(),
+                transform: wl_transform(entry.transform_mode().0),
+                enabled: entry.enabled,
+            },
+            None => Self { mode: "auto".into(), position: None, scale: 1.0, transform: Transform::Normal, enabled: true },
+        }
+    }
+}
+
+impl SpatilState {
+    pub fn output_entry(&self, info: &OutputInfo) -> Option<&OutputEntry> {
+        self.config.output_for(&monitor_of(info))
+    }
+
+    pub fn applied(&self, info: &OutputInfo) -> Applied {
+        Applied::of(self.output_entry(info))
+    }
+
+    /// Reload: every output takes its entry again (transform, scale, position, enabled, mode).
+    pub fn apply_output_config(&mut self) {
+        for entry in &self.config.output {
+            if let Some(error) = entry.transform_mode().1 {
+                tracing::warn!("{error}");
+            }
+            if [&entry.connector, &entry.make, &entry.model, &entry.serial].iter().all(|c| c.trim().is_empty()) {
+                tracing::warn!("an [[output]] entry names no match, make, model or serial: it is for no monitor");
+            }
+        }
+        let names: Vec<String> = self.outputs.iter().map(|s| s.name().to_string()).collect();
+        let mut turned_any = false;
+        for name in names {
+            let Some(slot) = self.outputs.by_name(&name) else { continue };
+            let want = self.applied(&slot.info);
+            let (old, target) = (slot.transform, slot.target_size());
+            let Some(slot) = self.outputs.by_name_mut(&name) else { continue };
+            slot.requested_scale = want.scale;
+            slot.wanted_position = want.position;
+            if want.transform != old {
+                slot.transform = want.transform;
+                slot.output.change_current_state(None, Some(want.transform), None, None);
+                tracing::info!("output {name} transform {}", transform_name(want.transform));
+                self.resize_output(&name, target.0, target.1);
+                turned_any = true;
+            }
+        }
+        self.outputs.relayout();
+        self.sync_hud();
+        self.pointer_location = self.outputs.clamp(self.pointer_location);
+        if turned_any {
+            self.rearrange_layers();
+            self.refit_maximized_windows();
+            self.configure_lock_surfaces();
+        }
+        self.repose_raised();
+        self.apply_enabled();
+        self.request_output_modes();
+        self.broadcast_outputs();
+    }
+
+    /// Outputs their entry turns off leave the layout, kept dark; those turned back on return.
+    /// Never the last screen.
+    pub(crate) fn apply_enabled(&mut self) {
+        let off: Vec<String> = self
+            .outputs
+            .iter()
+            .filter(|s| !self.applied(&s.info).enabled)
+            .map(|s| s.name().to_string())
+            .collect();
+        for name in off {
+            if self.outputs.len() <= 1 {
+                tracing::warn!("[[output]] enabled = false for {name}, but it is the only screen on: it stays on");
+                break;
+            }
+            self.disable_output(&name);
+        }
+        let mut index = 0;
+        while index < self.outputs.disabled.len() {
+            if !self.applied(&self.outputs.disabled[index].info).enabled {
+                index += 1;
+                continue;
+            }
+            let Parked { info, target, target_size } = self.outputs.disabled.remove(index);
+            let name = self.add_output(NewOutput { info, target, target_size });
+            tracing::info!("output {name} is enabled again");
+            if let Some(index) = self.outputs.index_of(&name) {
+                self.rejoin_output(index);
+            }
+        }
+        if self.backend.native() {
+            self.handle_connector_hotplug();
+        }
+    }
+
+    fn disable_output(&mut self, name: &str) {
+        let mut slot = match self.detach_output(name) {
+            Ok(slot) => slot,
+            Err(err) => return tracing::warn!("cannot disable {name}: {err}"),
+        };
+        let cleared = self.park_target(&mut slot.target);
+        tracing::info!("output {name} disabled by [[output]] enabled = false");
+        self.outputs.disabled.push(Parked { target_size: slot.target_size(), info: slot.info, target: slot.target });
+        if !cleared {
+            self.retry_disabled_clear(name.to_string(), 30);
+        }
+    }
+
+    /// A flip was still in flight when the output was disabled: its CRTC goes off a moment later.
+    fn retry_disabled_clear(&mut self, name: String, tries: u32) {
+        let timer = Timer::from_duration(std::time::Duration::from_millis(16));
+        let inserted = self.loop_handle.insert_source(timer, move |_, _, state: &mut SpatilState| {
+            let Some(index) = state.outputs.disabled.iter().position(|p| p.info.name == name) else {
+                return TimeoutAction::Drop;
+            };
+            let mut parked = state.outputs.disabled.remove(index);
+            let cleared = state.park_target(&mut parked.target);
+            state.outputs.disabled.insert(index, parked);
+            if !cleared && tries > 1 {
+                state.retry_disabled_clear(name.clone(), tries - 1);
+            } else if !cleared {
+                tracing::warn!("disabled output {name}'s display could not be turned off");
+            }
+            TimeoutAction::Drop
+        });
+        if let Err(err) = inserted {
+            tracing::warn!("cannot retry turning a disabled output off: {err}");
+        }
+    }
+}

@@ -811,7 +811,6 @@ impl SpatilState {
         self.reload_borrowed_devices(&config);
         self.load_lid_close(&config, false);
         self.load_lid_actions(&config.session, false);
-        self.request_output_mode(&config.output);
         self.reload_cursor_theme(&config.cursor);
         crate::familiar::launch::set_child_overrides(&config.session.child_env);
 
@@ -899,7 +898,11 @@ impl SpatilState {
         let night_light = self.config.night_light.clone();
         self.apply_night_light_config(&night_light, &config.night_light);
         self.notify_config_changed(&config);
-        let old_outputs = std::mem::replace(&mut self.config, config).outputs;
+        let old = std::mem::replace(&mut self.config, config);
+        let old_outputs = old.outputs;
+        if old.output != self.config.output {
+            self.apply_output_config();
+        }
         if old_outputs.model != self.config.outputs.model {
             if let Some(error) = self.config.outputs.model_mode().1 {
                 tracing::warn!("{error}");

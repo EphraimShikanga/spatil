@@ -39,10 +39,6 @@ pub fn at(point: Point<f64, Logical>) -> geom::Point {
     geom::Point { x: point.x, y: point.y }
 }
 
-fn rect(r: Rectangle<i32, Logical>) -> geom::Rect {
-    geom::Rect::new(r.loc.x, r.loc.y, r.size.w, r.size.h)
-}
-
 fn seconds_of_day() -> f32 {
     let Ok(since_epoch) = SystemTime::now().duration_since(UNIX_EPOCH) else {
         return 0.0;
@@ -123,14 +119,25 @@ impl SpatilState {
         }
     }
 
-    /// Where the orb rests when shown, and its corner; also while a fullscreen window hides it.
+    /// The free zone in Familiar's own units.
+    pub(crate) fn familiar_zone(&self) -> geom::Rect {
+        let k = self.familiar_divisor();
+        let r = self.orb_zone();
+        let units = |v: i32| (v as f64 / k).round() as i32;
+        geom::Rect::new(units(r.loc.x), units(r.loc.y), units(r.size.w), units(r.size.h))
+    }
+
+    /// Where the orb rests when shown, and its corner, in output pixels; also while a
+    /// fullscreen window hides it.
     pub fn orb_home(&self) -> Option<(Rectangle<i32, Logical>, Corner)> {
-        let (r, corner) = self.familiar.orb_home_in(rect(self.orb_zone()))?;
-        Some((Rectangle::new((r.x, r.y).into(), (r.w, r.h).into()), corner))
+        let (r, corner) = self.familiar.orb_home_in(self.familiar_zone())?;
+        let k = self.familiar_divisor();
+        let px = |v: i32| (v as f64 * k).round() as i32;
+        Some((Rectangle::new((px(r.x), px(r.y)).into(), (px(r.w), px(r.h)).into()), corner))
     }
 
     pub(crate) fn familiar_facts(&mut self) {
-        let zone = rect(self.orb_zone());
+        let zone = self.familiar_zone();
         // A fullscreen window has the whole screen: the orb and all of Familiar's HUD stand aside.
         let home = self.hud_slot().map(|p| p.name().to_string()).unwrap_or_default();
         let stands_aside = matches!(self.modal_on(&home), Some((_, crate::scene::components::WindowState::Fullscreen)));

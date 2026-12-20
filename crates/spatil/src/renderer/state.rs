@@ -75,6 +75,7 @@ pub struct WgpuState {
     pub orb: OrbParams,
     pub orb_frame: Option<OrbFrame>,
     pub night_light_pipeline: NightLightPipeline,
+    pub rotate_pipeline: super::rotate::RotatePipeline,
     /// The linear-light multiplier the last pass applies; white skips it.
     pub night_light: [f32; 3],
     /// The cursor as a HUD quad, drawn last; `None` while the plane shows it, or nothing does.
@@ -170,7 +171,7 @@ impl WgpuState {
         let aether = AetherParams::from_config(&scene.aether);
         let interaction = InteractionParams::from_config(&config.input);
 
-        let hud = HudRenderer::new(&device, &queue, format, (width, height), config.output.scale.max(1) as f32, &config.shell);
+        let hud = HudRenderer::new(&device, &queue, format, (width, height), 1.0, &config.shell);
         let quad_pipeline = QuadPipeline::new(&device, format, &hud.quads);
         let shadow_pipeline = ShadowPipeline::new(&device);
         let shadow_map = ShadowMap::new(&device, scene.strata.shadow_map_size);
@@ -180,6 +181,7 @@ impl WgpuState {
         let idle_backdrop = BackdropPipeline::new(&device, format);
         let orb_pipeline = OrbPipeline::new(&device, &queue, format);
         let night_light_pipeline = NightLightPipeline::new(&device, format);
+        let rotate_pipeline = super::rotate::RotatePipeline::new(&device, format);
         let particle_positions = particles::generate_particles(
             aether.particle_count,
             aether.field[0],
@@ -223,6 +225,7 @@ impl WgpuState {
             orb: OrbParams::from_config(&config.shell),
             orb_frame: None,
             night_light_pipeline,
+            rotate_pipeline,
             night_light: [1.0; 3],
             cursor_draw: None,
             cursor_plane_draw: None,

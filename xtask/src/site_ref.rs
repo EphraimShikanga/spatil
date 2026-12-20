@@ -107,6 +107,7 @@ pub fn config_json(doc: &Doc) -> Value {
             };
             json!({
                 "name": s.name,
+                "array": s.array,
                 "commented": s.commented,
                 "description": description,
                 "keys": keys,
@@ -241,7 +242,8 @@ pub fn protocols_json(sources: &[String]) -> Result<Value, String> {
 fn validate_optional_keys(doc: &Doc) -> Result<(), String> {
     for section in &doc.sections {
         for key in section.keys.iter().filter(|k| k.optional && !section.name.is_empty()) {
-            let text = format!("[{}]\n{} = {}\n", section.name, key.name, key.value);
+            let open = if section.array { format!("[[{}]]", section.name) } else { format!("[{}]", section.name) };
+            let text = format!("{open}\n{} = {}\n", key.name, key.value);
             toml::from_str::<SpatilConfig>(&text)
                 .map_err(|err| format!("[{}] {} = {}: {err}", section.name, key.name, key.value))?;
         }

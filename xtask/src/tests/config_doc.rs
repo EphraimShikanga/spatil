@@ -85,3 +85,14 @@ fn hashes_inside_strings_are_not_comments() {
     assert_eq!(split_inline(r##"c = "#fff" # white"##), ("c = \"#fff\"", Some("white".into())));
     assert_eq!(split_inline(r#"c = 'a#b'"#), ("c = 'a#b'", None));
 }
+
+#[test]
+fn an_array_of_tables_is_a_section_marked_array() {
+    let doc = parse("# One per screen.\n# [[output]]\n# match = \"DP-1\"  # the connector\n\n[[thing]]\nsize = 3\n").unwrap();
+    let output = doc.sections.iter().find(|s| s.name == "output").unwrap();
+    assert!(output.array && output.commented);
+    assert_eq!(output.keys[0].name, "match");
+    let thing = doc.sections.iter().find(|s| s.name == "thing").unwrap();
+    assert!(thing.array && !thing.commented);
+    assert_eq!(thing.keys[0].name, "size");
+}
