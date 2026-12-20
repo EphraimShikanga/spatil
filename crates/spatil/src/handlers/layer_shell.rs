@@ -29,11 +29,13 @@ impl WlrLayerShellHandler for SpatilState {
             );
         }
 
-        if let Some(bound) = output.as_ref().and_then(smithay::output::Output::from_resource) {
+        let bound = output.as_ref().and_then(smithay::output::Output::from_resource).filter(|o| self.outputs.by_output(o).is_some());
+        if let Some(bound) = &bound {
             self.outputs.bound_layers.insert(surface.wl_surface().id(), bound.name());
         }
         let mapped = desktop::LayerSurface::new(surface, namespace);
-        let Some(output) = self.primary_output() else {
+        // One that named no output goes on the primary.
+        let Some(output) = bound.or_else(|| self.primary_output()) else {
             return;
         };
         let mut map = layer_map_for_output(&output);
@@ -46,7 +48,7 @@ impl WlrLayerShellHandler for SpatilState {
         let wl_surface = surface.wl_surface().clone();
         self.outputs.bound_layers.remove(&wl_surface.id());
         self.despawn_layer_popups(&wl_surface);
-        if let Some(output) = self.primary_output() {
+        for output in self.outputs.iter().map(|s| s.output.clone()).collect::<Vec<_>>() {
             let mut map = layer_map_for_output(&output);
             let mapped = map
                 .layers()

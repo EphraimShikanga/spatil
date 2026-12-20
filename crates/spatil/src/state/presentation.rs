@@ -81,7 +81,7 @@ impl SpatilState {
     }
 
     /// Output `name`'s size and the centre of its slice of the image plane at distance 1.
-    fn output_slice(&self, name: &str) -> ((f64, f64), [f32; 2]) {
+    pub(crate) fn output_slice(&self, name: &str) -> ((f64, f64), [f32; 2]) {
         let Some(slot) = self.outputs.by_name(name).or(self.outputs.primary()) else {
             return (self.primary_size(), [0.0, 0.0]);
         };

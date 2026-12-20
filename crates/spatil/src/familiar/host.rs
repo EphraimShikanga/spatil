@@ -115,10 +115,10 @@ impl SpatilState {
         out
     }
 
-    /// The HUD rect of layer-shell's free zone.
+    /// The HUD rect of layer-shell's free zone on Familiar's output.
     pub fn orb_zone(&self) -> Rectangle<i32, Logical> {
-        match self.primary_output() {
-            Some(output) => layer_map_for_output(&output).non_exclusive_zone(),
+        match self.hud_slot() {
+            Some(slot) => layer_map_for_output(&slot.output).non_exclusive_zone(),
             None => Rectangle::default(),
         }
     }
@@ -129,19 +129,20 @@ impl SpatilState {
         Some((Rectangle::new((r.x, r.y).into(), (r.w, r.h).into()), corner))
     }
 
-    fn familiar_facts(&mut self) {
+    pub(crate) fn familiar_facts(&mut self) {
         let zone = rect(self.orb_zone());
         // A fullscreen window has the whole screen: the orb and all of Familiar's HUD stand aside.
-        let primary = self.outputs.primary().map(|p| p.name().to_string()).unwrap_or_default();
-        let stands_aside = matches!(self.modal_on(&primary), Some((_, crate::scene::components::WindowState::Fullscreen)));
+        let home = self.hud_slot().map(|p| p.name().to_string()).unwrap_or_default();
+        let stands_aside = matches!(self.modal_on(&home), Some((_, crate::scene::components::WindowState::Fullscreen)));
         let locked = self.session_locked();
         let dimmed = self.idle_dimmed();
+        let pointer = self.hud_point(self.pointer_location);
         let familiar = &mut self.familiar;
         familiar.now_ms = self.start_time.elapsed().as_secs_f64() * 1000.0;
         familiar.seconds_of_day = seconds_of_day();
         familiar.idle_for_ms = self.last_input.elapsed().as_secs_f32() * 1000.0;
         familiar.zone = zone;
-        familiar.pointer = at(self.pointer_location);
+        familiar.pointer = pointer;
         familiar.locked = locked;
         familiar.stands_aside = stands_aside;
         familiar.dimmed = dimmed;
@@ -355,6 +356,7 @@ impl SpatilState {
             Request::SaveCorner(corner) => {
                 let mut state = SessionState::load();
                 state.shell.familiar_corner = Some(corner.as_str().to_string());
+                state.shell.familiar_output = self.hud_slot().map(|s| s.name().to_string());
                 state.save();
             }
             Request::MenuEvent { bus, path, id } => self.send_menu_event(bus, path, id),
@@ -510,6 +512,7 @@ impl SpatilState {
     }
 
     pub fn restore_orb_corner(&mut self, state: &SessionState) {
+        self.hud_output = state.shell.familiar_output.clone();
         let Some(name) = state.shell.familiar_corner.as_deref() else {
             return;
         };
@@ -523,7 +526,9 @@ impl SpatilState {
         if self.familiar.unpin_orb_corner() {
             let mut state = SessionState::load();
             state.shell.familiar_corner = None;
+            state.shell.familiar_output = None;
             state.save();
+            self.hud_output = None;
         }
     }
 
@@ -564,6 +569,7 @@ impl SpatilState {
     }
 
     pub fn tick_familiar(&mut self, dt_ms: f32) {
+        self.sync_hud();
         self.tick_notifications();
         let modules = self.shell_modules();
         self.familiar_facts();
@@ -596,6 +602,7 @@ impl SpatilState {
         report["seconds_of_day"] = seconds_of_day().into();
         report["notifications"] = self.notify_report();
         report["crown"]["now_playing"] = self.now_playing.as_ref().map(|n| n.report()).into();
+        report["output"] = self.hud_slot().map(|s| s.name().to_string()).into();
         report
     }
 

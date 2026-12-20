@@ -253,7 +253,7 @@ impl SpatilState {
                 None => Owner::Ignored,
             };
         }
-        if self.familiar.hud_at(crate::familiar::host::at(at)) {
+        if self.familiar.hud_at(self.hud_point(at)) {
             return if self.touch.hud.is_none() { Owner::Hud } else { Owner::Ignored };
         }
         if let Some((surface, local)) = self.layer_surface_under(at) {

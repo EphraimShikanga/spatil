@@ -128,7 +128,7 @@ pub const COMMANDS: &[CommandDoc] = &[
     ),
     state(
         "outputs",
-        "Every output: its name, place and size in the layout, scale, power, and which one is primary.",
+        "Every output: its name, place and size in the layout, scale, power, which one is primary, which one Familiar is on, and how many layer surfaces it drew last frame.",
     ),
     state(
         "frame_stats",

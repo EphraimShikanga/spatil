@@ -10,7 +10,6 @@ use spatil_services::tray::{TrayEvent, TrayItem, TrayRequest, TrayRole, TrayStat
 use spatil_hud::menu::{MenuNode, Toggle};
 
 use crate::input::drag::{BTN_MIDDLE, BTN_RIGHT};
-use crate::familiar::host::at;
 use crate::familiar::module::{self, ModuleAction, ModuleId, ModuleState};
 use crate::state::SpatilState;
 
@@ -270,7 +269,7 @@ impl SpatilState {
     }
 
     pub fn module_press(&mut self, point: Point<f64, Logical>, button: u32) -> bool {
-        let Some(id) = self.familiar.module_at(at(point)) else {
+        let Some(id) = self.familiar.module_at(self.hud_point(point)) else {
             return false;
         };
         let action = match button {
@@ -282,7 +281,7 @@ impl SpatilState {
     }
 
     pub fn module_scroll(&mut self, point: Point<f64, Logical>, delta: i32) -> bool {
-        let Some(id) = self.familiar.module_at(at(point)) else {
+        let Some(id) = self.familiar.module_at(self.hud_point(point)) else {
             return false;
         };
         let action = if delta < 0 { ModuleAction::ScrollUp } else { ModuleAction::ScrollDown };

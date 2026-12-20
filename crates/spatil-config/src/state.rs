@@ -13,6 +13,9 @@ pub struct SessionState {
 pub struct ShellState {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub familiar_corner: Option<String>,
+    /// The output the orb was left on.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub familiar_output: Option<String>,
 }
 
 impl SessionState {

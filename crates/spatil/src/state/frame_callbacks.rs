@@ -99,8 +99,10 @@ impl SpatilState {
             }
         }
         let primary = index == 0;
+        let here = crate::state::layers::layer_surfaces_on(&output);
         for surface in self.layer_surfaces() {
-            send_tree(&surface, &output, if primary && !locked { full } else { 0 }, time);
+            let shown = here.contains(&surface) && !locked;
+            send_tree(&surface, &output, if shown { full } else { 0 }, time);
         }
         if let Some(surface) = slot.lock.surface.as_ref().map(|l| l.wl_surface().clone()) {
             send_tree(&surface, &output, if locked { full } else { 0 }, time);

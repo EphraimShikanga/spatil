@@ -101,6 +101,7 @@ impl SpatilState {
     }
 
     pub fn outputs_report(&self) -> serde_json::Value {
+        let familiar = self.hud_slot().map(|s| s.name().to_string());
         let outputs: Vec<_> = self
             .outputs
             .iter()
@@ -112,6 +113,8 @@ impl SpatilState {
                     "power": if o.power.on { "on" } else { "off" },
                     "cause": o.power.cause.as_str(),
                     "primary": i == 0,
+                    "familiar": familiar.as_deref() == Some(o.name()),
+                    "layers": o.last_frame.hud_layers,
                     "position": [rect.loc.x, rect.loc.y],
                     "size": [rect.size.w, rect.size.h],
                     "render_size": [o.render_size.0, o.render_size.1],

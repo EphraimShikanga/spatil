@@ -833,7 +833,7 @@ source = "E1-E4"
 summary = "Each monitor is its own camera into one shared world."
 demo = "preview"
 touch = "The page splits into two views of one world. Drag a pane across the gap."
-needs = "N outputs, hotplug, docking and the continuous model are built (E1-E4a); next per-output Present, the per-output HUD and the independent model (E4b-E4d)."
+needs = "N outputs, hotplug, docking, the continuous model, Present and Fullscreen per output and the HUD per output are built (E1-E4c); next the independent model (E4d)."
 
 [[feature]]
 slug = "hotplug"

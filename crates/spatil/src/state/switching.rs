@@ -245,15 +245,31 @@ impl SpatilState {
 
     // A maximized window is 1:1 only under the pose it was maximized from.
     fn frame_candidate(&mut self, entity: Entity, minimized_at: Option<Vector3<f32>>) {
-        let controller = &mut self.wgpu_state.camera_controller;
         if let Ok(maximized) = self.world.get::<&Maximized>(entity) {
-            controller.set_pose(maximized.camera);
+            self.wgpu_state.camera_controller.set_pose(maximized.camera);
             return;
         }
         let centre = minimized_at.or_else(|| self.world.get::<&Transform>(entity).ok().map(|t| t.translation));
         if let Some(centre) = centre {
-            controller.look_at(centre);
+            let shift = self.pointer_slice_shift();
+            self.wgpu_state.camera_controller.look_at(centre - shift);
         }
+    }
+
+    /// How far the look-at point sits from what it frames so that it lands in the middle of
+    /// the pointer's output rather than the primary's.
+    fn pointer_slice_shift(&self) -> Vector3<f32> {
+        use cgmath::InnerSpace;
+        let Some(here) = self.outputs.at(self.pointer_location).map(|s| s.name().to_string()) else {
+            return Vector3::new(0.0, 0.0, 0.0);
+        };
+        let (_, [cx, cy]) = self.output_slice(&here);
+        let camera = self.wgpu_state.settled_camera(self.config.scene_graph.scene_mode());
+        let forward = camera.forward();
+        let right = forward.cross(camera.up).normalize();
+        let up = right.cross(forward);
+        let distance = (camera.target - camera.eye).magnitude();
+        (right * cx + up * cy) * distance
     }
 
     /// After every key: once the binding's modifiers are all up, a key-owned switch commits.

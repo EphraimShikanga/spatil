@@ -244,6 +244,10 @@ pub struct SpatilState {
     pub lid_closed: bool,
     /// logind's lid-switch inhibitor is held (asked for; nested, only logged).
     pub lid_inhibitor: bool,
+    /// The output Familiar asked to live on (the orb's), by name; the primary when absent.
+    pub hud_output: Option<String>,
+    /// The output and size the HUD was last sized for.
+    pub(crate) hud_host: (String, (u32, u32)),
     /// The effective xkb layout last seen, to notice a switch.
     pub keyboard_layout: Option<u32>,
     centred: CentredWindows,
@@ -490,6 +494,8 @@ impl SpatilState {
             device_settings: Default::default(),
             lid_closed: false,
             lid_inhibitor: false,
+            hud_output: None,
+            hud_host: (String::new(), (0, 0)),
             keyboard_layout: None,
             centred: CentredWindows::default(),
             window_id_counter: 1,

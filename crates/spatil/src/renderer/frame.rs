@@ -172,7 +172,7 @@ impl WgpuState {
         };
 
         let windows = self.prepare_windows(world, &matrices, &raised, world_hidden, presence);
-        let layers = if target.hud { self.prepare_layers(target.size) } else { Vec::new() };
+        let layers = self.prepare_layers(target);
         if target.hud {
             self.hud.shape();
             self.prepare_orb(target.size);
@@ -373,10 +373,10 @@ impl WgpuState {
     }
 
     /// Writes the layer-shell surfaces' uniforms; returns their quads, back to front.
-    fn prepare_layers(&self, size: (u32, u32)) -> Vec<usize> {
-        let (screen_w, screen_h) = (size.0.max(1) as f32, size.1.max(1) as f32);
+    fn prepare_layers(&self, target: &RenderTarget) -> Vec<usize> {
+        let (screen_w, screen_h) = (target.size.0.max(1) as f32, target.size.1.max(1) as f32);
         let mut hud_list: Vec<usize> = Vec::new();
-        for entry in &self.hud_layout {
+        for entry in self.hud_layout.iter().filter(|e| e.output == target.name) {
             let Some(idx) = self.quads.iter().position(|(qid, _)| *qid == entry.id) else {
                 continue;
             };

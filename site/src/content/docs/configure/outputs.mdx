@@ -41,6 +41,10 @@ Saving a new model eases the screens from one view to the other. A new window op
 
 Present and Fullscreen bring a window to the screen under the pointer, sized to that screen, and an app that asks to go fullscreen on a particular screen gets that one. Each screen can hold its own fullscreen window. Presenting a window dims the world only on its own screen, and the others carry on as before. In `mirror` they always use the main screen.
 
+Familiar lives on one screen: the main one, until you drag the orb to a corner of another. It remembers that screen, and its card, Level, banners and crown open there. While a fullscreen window covers that screen, the orb stands aside; a fullscreen window on another screen doesn't move it.
+
+Bars and panels go on the screen they ask for, each with its own exclusive zone, and the ones that ask for none go on the main screen. Window switching frames each window on the screen the pointer is on.
+
 `[output] connector`, which used to name the main screen, is still read as <Key k="outputs.primary" />, with a warning in the log.
 
 ## Plugging screens in and out
@@ -49,8 +53,8 @@ Plug a screen in and it lights up at its preferred mode, right of the others. Un
 
 - A window that only that screen showed glides back into view.
 - A fullscreen or presented window it showed goes back to its place in the world.
-- Bars and panels that asked for that screen close, as the protocol expects. Ones that didn't ask follow Familiar.
-- If it held Familiar, Familiar moves to the screen that is first now.
+- Bars and panels that asked for that screen close, as the protocol expects. Ones that didn't ask move to the main screen.
+- If it held Familiar, Familiar moves to the main screen. It goes back when that screen returns, if you had left it there.
 
 Unplugging your only screen leaves Spatil waiting, and a screen plugged in later takes over. Plugging a screen in while the session is locked shows only the lock screen on it; your locker's lock surface replaces that as soon as the locker draws one.
 

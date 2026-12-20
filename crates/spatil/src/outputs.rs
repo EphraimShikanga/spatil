@@ -452,8 +452,13 @@ impl Outputs {
 /// How long a removed output's global stays, disabled, before it is destroyed.
 const GLOBAL_LINGER: Duration = Duration::from_secs(10);
 
-fn move_layers(from: &Output, to: &Output) {
-    let layers: Vec<_> = smithay::desktop::layer_map_for_output(from).layers().cloned().collect();
+/// Moves the layer surfaces that named no output (`bound` lists those that did).
+fn move_layers(from: &Output, to: &Output, bound: &HashMap<ObjectId, String>) {
+    let layers: Vec<_> = smithay::desktop::layer_map_for_output(from)
+        .layers()
+        .filter(|l| !bound.contains_key(&l.wl_surface().id()))
+        .cloned()
+        .collect();
     for layer in layers {
         smithay::desktop::layer_map_for_output(from).unmap_layer(&layer);
         if let Err(err) = smithay::desktop::layer_map_for_output(to).map_layer(&layer) {
@@ -527,15 +532,15 @@ impl SpatilState {
             lock: LockSlot::default(),
             last_frame: FrameDraw::default(),
         });
-        if index == 0 {
-            self.wgpu_state.set_hud_size(w, h);
-            if let Some(old) = old_primary {
-                tracing::info!("output {name} is now the primary");
-                move_layers(&old, &output);
-                self.rearrange_layers();
-            }
+        if index == 0
+            && let Some(old) = old_primary
+        {
+            tracing::info!("output {name} is now the primary");
+            move_layers(&old, &output, &self.outputs.bound_layers);
+            self.rearrange_layers();
         }
         self.outputs.relayout();
+        self.sync_hud();
         self.repose_raised();
         name
     }
@@ -590,14 +595,15 @@ impl SpatilState {
             tracing::warn!("cannot schedule the removal of {name}'s global: {err}");
         }
         self.close_bound_layers(&name);
-        if was_primary && let Some(primary) = self.outputs.primary() {
-            let (w, h) = primary.render_size;
+        if let Some(primary) = self.outputs.primary() {
             let new = primary.output.clone();
-            self.wgpu_state.set_hud_size(w, h);
-            move_layers(&slot.output, &new);
-            tracing::info!("output {} is now the primary", new.name());
+            move_layers(&slot.output, &new, &HashMap::new());
+            if was_primary {
+                tracing::info!("output {} is now the primary", new.name());
+            }
         }
         self.outputs.relayout();
+        self.sync_hud();
         self.pointer_location = self.outputs.clamp(self.pointer_location);
         self.rearrange_layers();
         self.rescue_stranded(seen_by, &returned);
@@ -653,7 +659,7 @@ impl SpatilState {
             size: slot.render_size,
             origin: (slot.position.x as f32, slot.position.y as f32),
             camera: &slot.camera,
-            hud: index == 0,
+            hud: self.hud_slot().is_some_and(|h| h.name() == slot.name()),
             cursor: cursor_here,
             off: !slot.power.on,
             lock: lock.as_ref(),
@@ -666,15 +672,12 @@ impl SpatilState {
         if width == 0 || height == 0 {
             return;
         }
-        let primary = self.outputs.primary().is_some_and(|p| p.name() == name);
         let device = self.wgpu_state.device.clone();
         let Some(slot) = self.outputs.by_name_mut(name) else { return };
         slot.render_size = (width, height);
         slot.depth = spatil_hud::render::gpu::create_depth_view(&device, width, height);
         slot.camera.set_aspect(width as f32 / height as f32);
-        if primary {
-            self.wgpu_state.set_hud_size(width, height);
-        }
+        self.sync_hud();
         self.repose_raised();
     }
 
@@ -715,14 +718,13 @@ impl SpatilState {
         self.outputs.sort_by_rank(&configured);
         if let (Some(old), Some(primary)) = (old, self.outputs.primary()) {
             if primary.output != old {
-                let (w, h) = primary.render_size;
                 let new = primary.output.clone();
-                self.wgpu_state.set_hud_size(w, h);
-                move_layers(&old, &new);
+                move_layers(&old, &new, &self.outputs.bound_layers);
                 tracing::info!("output {} is now the primary", new.name());
             }
         }
         self.outputs.relayout();
+        self.sync_hud();
         self.pointer_location = self.outputs.clamp(self.pointer_location);
         self.rearrange_layers();
         self.broadcast_outputs();
@@ -758,6 +760,40 @@ impl SpatilState {
     /// The primary output's size in its own pixels: the HUD's space.
     pub fn primary_size(&self) -> (f64, f64) {
         self.outputs.primary().map_or((1.0, 1.0), OutputSlot::size)
+    }
+
+    /// The output Familiar, the orb and its HUD are on: the one it was left on, else the
+    /// primary.
+    pub fn hud_slot(&self) -> Option<&OutputSlot> {
+        self.hud_output.as_deref().and_then(|n| self.outputs.by_name(n)).or(self.outputs.primary())
+    }
+
+    /// A global point in the HUD's coordinates; far off when it is on another output.
+    pub fn hud_point(&self, point: Point<f64, Logical>) -> spatil_familiar::geom::Point {
+        let Some(hud) = self.hud_slot() else { return spatil_familiar::geom::Point { x: point.x, y: point.y } };
+        if self.outputs.at(point).is_some_and(|s| s.name() != hud.name()) {
+            return spatil_familiar::geom::Point { x: -1.0e6, y: -1.0e6 };
+        }
+        let local = point - hud.position.to_f64();
+        spatil_familiar::geom::Point { x: local.x, y: local.y }
+    }
+
+    /// Sizes the HUD to its output and the eye to the primary's aspect, when either changed.
+    pub fn sync_hud(&mut self) {
+        if let Some(primary) = self.outputs.primary() {
+            let (w, h) = primary.render_size;
+            self.wgpu_state.eye.set_aspect(w.max(1) as f32 / h.max(1) as f32);
+        }
+        let Some(hud) = self.hud_slot().map(|s| (s.name().to_string(), s.render_size)) else { return };
+        if hud != self.hud_host {
+            let moved = hud.0 != self.hud_host.0;
+            self.wgpu_state.set_hud_size(hud.1.0, hud.1.1);
+            self.hud_host = hud;
+            if moved {
+                tracing::info!("Familiar is on {}", self.hud_host.0);
+                self.familiar_facts();
+            }
+        }
     }
 
     /// The primary output's `wl_output`.

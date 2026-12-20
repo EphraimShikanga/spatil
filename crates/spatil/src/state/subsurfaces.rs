@@ -165,8 +165,8 @@ impl SpatilState {
                 Err(_) => Host::Window { root: entity, base: (0, 0), level: 0 },
             });
         }
-        let on_layer = self.primary_output().is_some_and(|output| {
-            layer_map_for_output(&output).layer_for_surface(carrier, WindowSurfaceType::TOPLEVEL).is_some()
+        let on_layer = self.outputs.iter().any(|slot| {
+            layer_map_for_output(&slot.output).layer_for_surface(carrier, WindowSurfaceType::TOPLEVEL).is_some()
         });
         // A popup with no scene entity hangs from a layer surface.
         (on_layer || self.popups.find_popup(carrier).is_some()).then_some(Host::Hud)

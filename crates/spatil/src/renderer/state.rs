@@ -28,6 +28,8 @@ use crate::scene::mode;
 
 /// A layer-shell surface in screen pixels.
 pub struct HudQuad {
+    /// The output it is drawn on.
+    pub output: String,
     pub id: ObjectId,
     pub rect: [f32; 4],
 }
@@ -295,11 +297,10 @@ impl WgpuState {
         }
     }
 
-    /// The HUD's space is the primary output: its size, and the eye's aspect.
+    /// The HUD's space is the output Familiar lives on.
     pub fn set_hud_size(&mut self, width: u32, height: u32) {
         if width > 0 && height > 0 {
             self.hud.resize(width, height);
-            self.eye.set_aspect(width as f32 / height as f32);
         }
     }
 }

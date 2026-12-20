@@ -7,7 +7,6 @@ use winit::event::{ElementState, MouseButton, MouseScrollDelta};
 use crate::input::drag::{BTN_LEFT, BTN_MIDDLE, BTN_RIGHT};
 use crate::input::raycast::{raycast_entity, raycast_surface};
 use crate::scene::components::WaylandSurface;
-use crate::familiar::host::at;
 use crate::state::SpatilState;
 
 impl SpatilState {
@@ -46,6 +45,14 @@ impl SpatilState {
             ((1.0 - y / h * 2.0) as f32).clamp(-1.0, 1.0),
         ];
         self.move_hw_cursor();
+        // A dragged orb carries Familiar onto the output the pointer crosses to.
+        if self.familiar.orb_dragging()
+            && let Some(here) = self.outputs.at(self.pointer_location).map(|s| s.name().to_string())
+            && self.hud_slot().is_some_and(|h| h.name() != here)
+        {
+            self.hud_output = Some(here);
+            self.sync_hud();
+        }
         if self.familiar_do(|f| f.orb_drag_motion(f.pointer)) {
             return;
         }
@@ -129,11 +136,11 @@ impl SpatilState {
         {
             return;
         }
-        if button_state == ButtonState::Released && self.familiar.crown_contains(at(self.pointer_location)) {
+        if button_state == ButtonState::Released && self.familiar.crown_contains(self.hud_point(self.pointer_location)) {
             return;
         }
         // Level's strip is not interactive, but it lies over the world: nothing reaches through.
-        if self.familiar.level_contains(at(self.pointer_location)) && !self.familiar.orb_contains(at(self.pointer_location)) {
+        if self.familiar.level_contains(self.hud_point(self.pointer_location)) && !self.familiar.orb_contains(self.hud_point(self.pointer_location)) {
             return;
         }
         if button_state == ButtonState::Pressed
@@ -144,13 +151,13 @@ impl SpatilState {
         if button_state == ButtonState::Pressed && self.familiar_do(|f| f.card_press(f.pointer)) {
             return;
         }
-        if button_state == ButtonState::Released && self.familiar.card_contains(at(self.pointer_location)) {
+        if button_state == ButtonState::Released && self.familiar.card_contains(self.hud_point(self.pointer_location)) {
             return;
         }
         if button_state == ButtonState::Pressed && self.familiar_do(|f| f.banner_press(f.pointer)) {
             return;
         }
-        if button_state == ButtonState::Released && self.familiar.banner_contains(at(self.pointer_location)) {
+        if button_state == ButtonState::Released && self.familiar.banner_contains(self.hud_point(self.pointer_location)) {
             return;
         }
         if button_state == ButtonState::Pressed
@@ -242,7 +249,7 @@ impl SpatilState {
         {
             return;
         }
-        if self.familiar.level_contains(at(self.pointer_location)) {
+        if self.familiar.level_contains(self.hud_point(self.pointer_location)) {
             return;
         }
         if let Some(steps) = wheel_steps(&frame)
