@@ -26,7 +26,37 @@ Spatil renders on the GPU your screen is connected to. On a hybrid laptop that i
 
 Every connected screen lights up, each with its own refresh rate. They sit side by side, left to right, tops aligned, and the pointer moves straight from one to the next. The laptop's own panel comes first and holds Familiar, unless <Key k="output.connector" /> names another screen. <Key k="output.mode" /> applies to that first screen; the others use their preferred mode.
 
-For now every screen shows the same view of the world. Making each screen its own window onto one shared world, and plugging screens in and out while Spatil runs, are on the way.
+For now every screen shows the same view of the world. Making each screen its own window onto one shared world is on the way.
+
+## Plugging screens in and out
+
+Plug a screen in and it lights up at its preferred mode, right of the others. Unplug it and Spatil carries on with the screens you still have:
+
+- A window that only that screen showed glides back into view.
+- A fullscreen or presented window it showed goes back to its place in the world.
+- Bars and panels that asked for that screen close, as the protocol expects. Ones that didn't ask follow Familiar.
+- If it held Familiar, Familiar moves to the screen that is first now.
+
+Unplugging your only screen leaves Spatil waiting, and a screen plugged in later takes over. Plugging a screen in while the session is locked shows only the lock screen on it; your locker's lock surface replaces that as soon as the locker draws one.
+
+## Docking
+
+While another screen is on, closing the laptop's lid doesn't use <Key k="session.lid_close" />. <Key k="session.lid_close_docked" value /> decides instead:
+
+- `"disable_panel"`: the panel goes dark and leaves the layout, so apps no longer see it. Work carries on on the other screens. Nothing else happens.
+- `"lock"`: the same, and the session locks.
+- `"suspend"`: the laptop sleeps.
+- `"ignore"`: nothing happens; the panel stays on.
+
+Opening the lid brings the panel back as the first screen, holding Familiar again. Unplug the last monitor while the lid is closed and the panel comes back, then <Key k="session.lid_close" /> applies as if you had just closed the lid. Plug a monitor into a closed laptop and the panel stays dark while the monitor lights up.
+
+While docked, Spatil holds logind's lid inhibitor whatever <Key k="session.lid_close" /> says, so closing the lid never suspends unless you ask for it. `spatil msg session_state` shows whether you are docked, which screen is parked and whether Spatil holds the lid.
+
+```toml
+[session]
+lid_close = "suspend"          # on the go: closing the lid sleeps
+lid_close_docked = "disable_panel"   # at the desk: it just turns the panel off
+```
 
 Apps see each screen as its own output, with its real name, make, model and modes, so tools like `wlr-randr` and `wayland-info` list them all. Ask Spatil with `spatil msg outputs`: each screen's place, size and power, and which one holds Familiar. A screenshot takes one screen: `spatil msg screenshot DP-1`, or the first screen when none is named. A bug bundle saves every screen.
 

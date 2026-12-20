@@ -319,6 +319,15 @@ lid_close = "suspend"       # suspend: logind's HandleLidSwitch applies (usually
                             # lock: lock, then turn the screen off.
                             # screen_off: turn the screen off only.
                             # ignore: nothing. Opening the lid always turns the screen on.
+                            # It applies only when no screen but the panel is on.
+lid_close_docked = "disable_panel" # With another screen on, lid_close is not used. Instead:
+                            # disable_panel: the panel goes dark and leaves the layout;
+                            #   work carries on on the other screens. Nothing else.
+                            # lock: the same, and the session locks.
+                            # suspend: the system sleeps.
+                            # ignore: nothing; the panel stays on.
+                            # Opening the lid brings the panel back as the main screen.
+                            # Spatil holds logind's lid inhibitor while docked.
 on_lid_close = ""           # an action run when the lid closes, as in [keybindings]:
 on_lid_open = ""            #   "lock", "exec <cmd>", "hook <script>". Empty does nothing.
                             #   They run whatever lid_close says, and the IPC socket

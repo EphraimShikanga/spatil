@@ -332,6 +332,7 @@ impl SpatilState {
                     "surface": slot.lock.surface.is_some(),
                     "buffer": buffer,
                     "presented": slot.lock.presented,
+                    "frame": slot.last_frame,
                 })
             })
             .collect();

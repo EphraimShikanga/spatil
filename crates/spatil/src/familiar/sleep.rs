@@ -3,7 +3,6 @@
 use std::time::{Duration, SystemTime};
 
 use spatil_config::LidClose;
-use spatil_services::logind::LogindRequest;
 
 use crate::familiar::output_power::PowerCause;
 use crate::state::SpatilState;
@@ -43,16 +42,19 @@ impl SpatilState {
         self.config.session.lid_close_mode().0
     }
 
-    /// Reports a bad mode when it is loaded, and takes or drops the inhibitor when it changes.
+    /// Reports a bad mode when it is loaded; the inhibitor follows once the config is in.
     pub fn load_lid_close(&mut self, config: &spatil_config::SpatilConfig, initial: bool) {
-        let (now, error) = config.session.lid_close_mode();
+        let (_, error) = config.session.lid_close_mode();
         if (initial || config.session.lid_close != self.config.session.lid_close)
             && let Some(error) = error
         {
             tracing::warn!("{error}");
         }
-        if !initial && lid_inhibited(now) != lid_inhibited(self.lid_close_mode()) {
-            self.logind_send(LogindRequest::LidSwitch(lid_inhibited(now)));
+        if let (true, Some(error)) = (
+            initial || config.session.lid_close_docked != self.config.session.lid_close_docked,
+            config.session.lid_close_docked_mode().1,
+        ) {
+            tracing::warn!("{error}");
         }
     }
 

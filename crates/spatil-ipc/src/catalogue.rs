@@ -120,7 +120,7 @@ pub const COMMANDS: &[CommandDoc] = &[
     ),
     state(
         "scene_state",
-        "Every window, with its id, place, size and state, and what is under the pointer.",
+        "Every window, with its id, place, size, state and the outputs that show it, and what is under the pointer.",
     ),
     state(
         "output_state",
@@ -155,7 +155,7 @@ pub const COMMANDS: &[CommandDoc] = &[
     state("input_devices", "The input devices Spatil has open."),
     state(
         "session_state",
-        "Idle, lock and keep-awake, as the session sees them.",
+        "Idle, lock and keep-awake, the lid, and whether another screen is on (docked), as the session sees them.",
     ),
     state(
         "idle_status",

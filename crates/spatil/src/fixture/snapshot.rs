@@ -145,7 +145,6 @@ fn headless_output(state: &mut SpatilState, logical: (u32, u32), render: (u32, u
         info: crate::output::OutputInfo::nested(logical.0 as i32, logical.1 as i32, 60_000),
         target: crate::backend::OutputTarget::Headless,
         render_size: render,
-        position: (0, 0).into(),
     });
 }
 

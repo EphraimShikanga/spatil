@@ -54,8 +54,9 @@ pub fn init_logind(state: &mut SpatilState) {
         dry_run: state.logind.dry_run.dry_run,
         lock_before_sleep: state.config.session.lock_before_sleep,
         power_key: state.power_key_menu(&state.config),
-        lid_switch: crate::familiar::sleep::lid_inhibited(state.lid_close_mode()),
+        lid_switch: state.lid_inhibitor_wanted(),
     };
+    state.lid_inhibitor = config.lid_switch;
     state.logind.requests = logind::spawn(config, tx);
 }
 
@@ -189,6 +190,10 @@ impl SpatilState {
             "power_key": if self.power_key_menu(&self.config) { "menu" } else { "logind" },
             "lid_closed": self.lid_closed,
             "lid_close": self.config.session.lid_close_mode().0.as_str(),
+            "lid_close_docked": self.lid_close_docked_mode().as_str(),
+            "lid_inhibited": self.lid_inhibitor,
+            "docked": self.outputs.docked(),
+            "parked": self.outputs.parked.as_ref().map(|p| p.info.name.clone()),
         })
     }
 

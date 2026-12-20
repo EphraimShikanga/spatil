@@ -2,11 +2,13 @@
 
 use std::time::Duration;
 
-use cgmath::{Matrix4, Vector4};
+use std::collections::HashMap;
+
+use cgmath::{EuclideanSpace, InnerSpace, Matrix4, Vector3, Vector4};
 
 use smithay::output::Output;
 use smithay::reexports::wayland_server::Resource;
-use smithay::reexports::wayland_server::backend::GlobalId;
+use smithay::reexports::wayland_server::backend::{GlobalId, ObjectId};
 use smithay::utils::{Logical, Point, Rectangle, Transform};
 use smithay::wayland::presentation::PresentationFeedbackCallback;
 use smithay::wayland::session_lock::LockSurface;
@@ -125,7 +127,7 @@ pub fn clamp_to(rects: &[Rectangle<i32, Logical>], point: Point<f64, Logical>) -
 /// clip-space planes (wgpu depth, 0..w). A quad crossing the near plane keeps its part in front.
 fn clip_quad(model: Matrix4<f32>, view_proj: Matrix4<f32>) -> Vec<Vector4<f32>> {
     let to_clip = view_proj * model;
-    let mut poly: Vec<Vector4<f32>> = [(-0.5, -0.5), (0.5, -0.5), (0.5, 0.5), (-0.5, 0.5)]
+    let mut poly: Vec<Vector4<f32>> = CORNERS
         .iter()
         .map(|&(x, y)| to_clip * Vector4::new(x, y, 0.0, 1.0))
         .collect();
@@ -155,6 +157,39 @@ fn clip_quad(model: Matrix4<f32>, view_proj: Matrix4<f32>) -> Vec<Vector4<f32>> 
         }
     }
     poly
+}
+
+const CORNERS: [(f32, f32); 4] = [(-0.5, -0.5), (0.5, -0.5), (0.5, 0.5), (-0.5, 0.5)];
+
+/// Whether all of the quad lands inside the view frustum.
+pub fn quad_wholly_in_view(model: Matrix4<f32>, view_proj: Matrix4<f32>) -> bool {
+    let to_clip = view_proj * model;
+    CORNERS.iter().all(|&(x, y)| {
+        let v = to_clip * Vector4::new(x, y, 0.0, 1.0);
+        v.w > f32::EPSILON && v.x.abs() <= v.w && v.y.abs() <= v.w && v.z >= 0.0 && v.z <= v.w
+    })
+}
+
+/// The first point on the way from `from` to `to` where the quad `model_at` places there is
+/// wholly in view; `to` when none is.
+pub fn pull_into_view(
+    from: Vector3<f32>,
+    to: Vector3<f32>,
+    view_proj: Matrix4<f32>,
+    model_at: impl Fn(Vector3<f32>) -> Matrix4<f32>,
+) -> Vector3<f32> {
+    const STEPS: u32 = 32;
+    (0..=STEPS)
+        .map(|i| from + (to - from) * (i as f32 / STEPS as f32))
+        .find(|&p| quad_wholly_in_view(model_at(p), view_proj))
+        .unwrap_or(to)
+}
+
+/// The point on the camera's line of sight as far ahead as `point` is.
+pub fn focus_at_depth(camera: &Camera, point: Vector3<f32>) -> Vector3<f32> {
+    let eye = camera.eye.to_vec();
+    let ahead = (camera.target - camera.eye).normalize();
+    eye + ahead * (point - eye).dot(ahead)
 }
 
 /// Whether any of the quad lands inside the view frustum.
@@ -229,6 +264,10 @@ pub fn nested_name(n: usize) -> String {
 }
 
 /// Whether a connector is the laptop's own panel.
+pub fn is_panel(name: &str) -> bool {
+    is_internal(name) || name == nested_name(1)
+}
+
 pub fn is_internal(connector: &str) -> bool {
     ["eDP", "LVDS", "DSI"].iter().any(|p| connector.starts_with(p))
 }
@@ -246,11 +285,24 @@ pub enum OutputRequest {
     Remove(String),
 }
 
+/// The panel while the lid is closed and another screen is on: out of the layout, kept to
+/// come back when the lid opens.
+pub struct Parked {
+    pub info: OutputInfo,
+    pub target: OutputTarget,
+    pub render_size: (u32, u32),
+}
+
 #[derive(Default)]
 pub struct Outputs {
     slots: Vec<OutputSlot>,
     /// Waiting for the backend, which serves them after the loop's dispatch.
     pub requests: Vec<OutputRequest>,
+    pub parked: Option<Parked>,
+    /// `docked()` when the outputs last settled: a change is a dock or an undock.
+    pub was_docked: bool,
+    /// Layer surfaces whose client named an output: closed when it goes.
+    pub bound_layers: HashMap<ObjectId, String>,
 }
 
 impl Outputs {
@@ -331,8 +383,18 @@ impl Outputs {
         clamp_to(&self.rects(), point)
     }
 
-    pub(crate) fn push(&mut self, slot: OutputSlot) {
-        self.slots.push(slot);
+    pub(crate) fn insert(&mut self, index: usize, slot: OutputSlot) {
+        self.slots.insert(index.min(self.slots.len()), slot);
+    }
+
+    /// Some enabled output is not the panel.
+    pub fn docked(&self) -> bool {
+        self.slots.iter().any(|s| !is_panel(s.name()))
+    }
+
+    /// Whether `name` is in the layout or parked.
+    pub fn known(&self, name: &str) -> bool {
+        self.by_name(name).is_some() || self.parked.as_ref().is_some_and(|p| p.info.name == name)
     }
 
     pub(crate) fn remove(&mut self, index: usize) -> OutputSlot {
@@ -371,13 +433,28 @@ pub struct NewOutput {
     pub info: OutputInfo,
     pub target: OutputTarget,
     pub render_size: (u32, u32),
-    pub position: Point<i32, Logical>,
+}
+
+/// Where an output goes in slot order: `[output] connector`, then the panel, then the rest.
+pub fn primary_rank(name: &str, configured: &str) -> u8 {
+    if configured != "auto" && name.eq_ignore_ascii_case(configured) {
+        0
+    } else if is_panel(name) {
+        1
+    } else {
+        2
+    }
 }
 
 impl SpatilState {
     /// The one way an output joins: its `wl_output` global, depth buffer, camera and state.
+    /// It goes in after every output that ranks before it; at slot 0 it becomes the primary.
     pub fn add_output(&mut self, new: NewOutput) -> String {
-        let NewOutput { info, target, render_size, position } = new;
+        let NewOutput { info, target, render_size } = new;
+        let configured = self.config.output.connector.clone();
+        let rank = primary_rank(&info.name, &configured);
+        let index = self.outputs.iter().position(|s| primary_rank(s.name(), &configured) > rank).unwrap_or(self.outputs.len());
+        let position = next_position(&self.outputs.rects()[..index]);
         let (output, global) = info.to_output(&self.display_handle, position);
         let (w, h) = (render_size.0.max(1), render_size.1.max(1));
         let depth = spatil_hud::render::gpu::create_depth_view(&self.wgpu_state.device, w, h);
@@ -386,15 +463,18 @@ impl SpatilState {
         let mut frame_stats = FrameStats::new(self.frame_stats_log);
         frame_stats.set_refresh_hz((info.current.refresh as u32 + 500) / 1000);
         let name = info.name.clone();
-        if self.outputs.is_empty() {
-            self.wgpu_state.set_hud_size(w, h);
-        }
+        // Screen off is every output: one that joins while it is off joins off.
+        let power = match self.outputs.primary() {
+            Some(primary) if self.screen_off() => primary.power,
+            _ => OutputPower { on: true, cause: PowerCause::Start },
+        };
         tracing::info!(
             "output {name}: {}x{} at {},{} ({} {})",
             w, h, position.x, position.y, info.make, info.model
         );
-        self.outputs.push(OutputSlot {
-            output,
+        let old_primary = self.primary_output();
+        self.outputs.insert(index, OutputSlot {
+            output: output.clone(),
             global,
             info,
             position,
@@ -408,23 +488,59 @@ impl SpatilState {
             vblank: Vblank::default(),
             frame_stats,
             presentation_in_flight: Vec::new(),
-            power: OutputPower { on: true, cause: PowerCause::Start },
+            power,
             idle_dimmed: false,
             lock: LockSlot::default(),
             last_frame: FrameDraw::default(),
         });
+        if index == 0 {
+            self.wgpu_state.set_hud_size(w, h);
+            if let Some(old) = old_primary {
+                tracing::info!("output {name} is now the primary");
+                move_layers(&old, &output);
+                self.rearrange_layers();
+            }
+        }
+        self.outputs.relayout();
         name
     }
 
     /// The one way an output leaves: its global goes (after clients have had time to see it
-    /// disabled), its layer surfaces move to the new primary, the pointer stays on screen.
-    /// Refused for the last output.
+    /// disabled), what only it showed comes back into view, its layer surfaces close or move to
+    /// the new primary, the pointer stays on screen. Refused for the last output.
     pub fn remove_output(&mut self, name: &str) -> Result<(), String> {
+        self.detach_output(name).map(drop)
+    }
+
+    /// `remove_output`, handing back the slot: its target is the backend's to keep or drop.
+    pub fn detach_output(&mut self, name: &str) -> Result<OutputSlot, String> {
         let index = self.outputs.index_of(name).ok_or_else(|| format!("no output called {name}"))?;
+        self.detach_output_at(index)
+    }
+
+    /// `detach_output` by slot: a monitor re-plugged has, for a moment, two slots of its name.
+    pub fn detach_output_at(&mut self, index: usize) -> Result<OutputSlot, String> {
+        // The last screen on goes while the lid is closed: the panel comes back to take over.
+        let index = match (self.outputs.len(), self.outputs.parked.is_some(), self.outputs.get(index)) {
+            (1, true, Some(leaving)) => {
+                let leaving = leaving.output.clone();
+                tracing::info!("the last screen but the parked panel is leaving: the panel comes back");
+                self.unpark_panel();
+                self.outputs.iter().position(|s| s.output == leaving).unwrap_or(index)
+            }
+            _ => index,
+        };
+        let (name, output, seen_by) = self
+            .outputs
+            .get(index)
+            .map(|s| (s.name().to_string(), s.output.clone(), s.camera.build_view_projection_matrix()))
+            .ok_or_else(|| format!("no output {index}"))?;
         if self.outputs.len() == 1 {
             return Err(format!("{name} is the only output"));
         }
         let was_primary = index == 0;
+        let returned = self.return_presented_from(&output);
+        self.forget_output(&output);
         let slot = self.outputs.remove(index);
         self.display_handle.disable_global::<SpatilState>(slot.global.clone());
         let global = slot.global.clone();
@@ -438,17 +554,20 @@ impl SpatilState {
         if let Err(err) = removed {
             tracing::warn!("cannot schedule the removal of {name}'s global: {err}");
         }
+        self.close_bound_layers(&name);
         if was_primary && let Some(primary) = self.outputs.primary() {
             let (w, h) = primary.render_size;
             let new = primary.output.clone();
             self.wgpu_state.set_hud_size(w, h);
             move_layers(&slot.output, &new);
+            tracing::info!("output {} is now the primary", new.name());
         }
         self.outputs.relayout();
         self.pointer_location = self.outputs.clamp(self.pointer_location);
         self.rearrange_layers();
+        self.rescue_stranded(seen_by, &returned);
         tracing::info!("output {name} removed");
-        Ok(())
+        Ok(slot)
     }
 
     /// IPC: opens one more nested window as an output. Nested only.

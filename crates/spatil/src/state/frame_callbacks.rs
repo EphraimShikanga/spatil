@@ -50,6 +50,21 @@ fn send_tree(surface: &WlSurface, output: &Output, area: usize, time: Duration) 
     send_frames_surface_tree(surface, output, time, Some(SLOW_FRAME_INTERVAL), surface_primary_scanout_output);
 }
 
+/// `surface`'s tree was not shown on `output`: if `output` was where it showed most, it is
+/// no longer.
+pub fn forget_output_on(surface: &WlSurface, output: &Output) {
+    let states = RenderElementStates::default();
+    with_surface_tree_downward(
+        surface,
+        (),
+        |_, _, _| TraversalAction::DoChildren(()),
+        |s, data, _| {
+            update_surface_primary_scanout_output(s, output, data, &states, default_primary_scanout_output_compare);
+        },
+        |_, _, _| true,
+    );
+}
+
 impl SpatilState {
     /// After output `index`'s frame. Nothing goes out while it is off.
     pub fn send_frame_callbacks(&self, index: usize) {

@@ -34,7 +34,7 @@ impl PowerCause {
     }
 }
 
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, Copy, PartialEq)]
 pub struct OutputPower {
     pub on: bool,
     pub cause: PowerCause,

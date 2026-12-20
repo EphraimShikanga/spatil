@@ -1223,9 +1223,17 @@
           "description": [],
           "name": "lid_close",
           "optional": false,
-          "summary": "suspend: logind's HandleLidSwitch applies (usually suspend; lock_before_sleep locks first). The others hold logind's lid inhibitor while Spatil runs, so the system stays awake: lock: lock, then turn the screen off. screen_off: turn the screen off only. ignore: nothing. Opening the lid always turns the screen on.",
+          "summary": "suspend: logind's HandleLidSwitch applies (usually suspend; lock_before_sleep locks first). The others hold logind's lid inhibitor while Spatil runs, so the system stays awake: lock: lock, then turn the screen off. screen_off: turn the screen off only. ignore: nothing. Opening the lid always turns the screen on. It applies only when no screen but the panel is on.",
           "type": "string",
           "value": "\"suspend\""
+        },
+        {
+          "description": [],
+          "name": "lid_close_docked",
+          "optional": false,
+          "summary": "With another screen on, lid_close is not used. Instead: disable_panel: the panel goes dark and leaves the layout; work carries on on the other screens. Nothing else. lock: the same, and the session locks. suspend: the system sleeps. ignore: nothing; the panel stays on. Opening the lid brings the panel back as the main screen. Spatil holds logind's lid inhibitor while docked.",
+          "type": "string",
+          "value": "\"disable_panel\""
         },
         {
           "description": [],

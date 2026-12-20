@@ -121,6 +121,19 @@ fn the_lid_close_mode_parses_and_falls_back_to_suspend() {
 }
 
 #[test]
+fn the_docked_lid_mode_parses_and_falls_back_to_disable_panel() {
+    let mode = |v: &str| Session { lid_close_docked: v.to_string(), ..Default::default() }.lid_close_docked_mode();
+    assert_eq!(mode("disable_panel"), (LidCloseDocked::DisablePanel, None));
+    assert_eq!(mode("lock"), (LidCloseDocked::Lock, None));
+    assert_eq!(mode("suspend"), (LidCloseDocked::Suspend, None));
+    assert_eq!(mode("ignore"), (LidCloseDocked::Ignore, None));
+    let (fallback, error) = mode("off");
+    assert_eq!(fallback, LidCloseDocked::DisablePanel);
+    assert!(error.unwrap().contains("disable_panel | lock | suspend | ignore"));
+    assert_eq!(Session::default().lid_close_docked_mode().0, LidCloseDocked::DisablePanel);
+}
+
+#[test]
 fn keyboard_takes_variants_options_rules_and_numlock() {
     let cfg: SpatilConfig = toml::from_str(
         "[keyboard]\nxkb_layout = \"us,fr\"\nxkb_variant = \",azerty\"\n\

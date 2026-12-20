@@ -8,6 +8,8 @@ pub mod presentation;
 pub mod presentation_time;
 pub mod dialogs;
 pub mod frame_callbacks;
+pub mod stranded;
+pub mod docking;
 pub mod switching;
 pub mod window_state;
 
@@ -240,6 +242,8 @@ pub struct SpatilState {
     pub borrowed: Option<crate::input::borrow::Borrowed>,
     pub device_settings: crate::input::devices::DeviceSettings,
     pub lid_closed: bool,
+    /// logind's lid-switch inhibitor is held (asked for; nested, only logged).
+    pub lid_inhibitor: bool,
     /// The effective xkb layout last seen, to notice a switch.
     pub keyboard_layout: Option<u32>,
     centred: CentredWindows,
@@ -485,6 +489,7 @@ impl SpatilState {
             borrowed: None,
             device_settings: Default::default(),
             lid_closed: false,
+            lid_inhibitor: false,
             keyboard_layout: None,
             centred: CentredWindows::default(),
             window_id_counter: 1,
@@ -884,6 +889,7 @@ impl SpatilState {
         self.apply_night_light_config(&night_light, &config.night_light);
         self.notify_config_changed(&config);
         self.config = config;
+        self.sync_lid_inhibitor();
         tracing::info!("configuration reloaded");
     }
 

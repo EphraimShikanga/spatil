@@ -17,7 +17,7 @@ impl WlrLayerShellHandler for SpatilState {
     fn new_layer_surface(
         &mut self,
         surface: LayerSurface,
-        _output: Option<WlOutput>,
+        output: Option<WlOutput>,
         layer: Layer,
         namespace: String,
     ) {
@@ -29,6 +29,9 @@ impl WlrLayerShellHandler for SpatilState {
             );
         }
 
+        if let Some(bound) = output.as_ref().and_then(smithay::output::Output::from_resource) {
+            self.outputs.bound_layers.insert(surface.wl_surface().id(), bound.name());
+        }
         let mapped = desktop::LayerSurface::new(surface, namespace);
         let Some(output) = self.primary_output() else {
             return;
@@ -41,6 +44,7 @@ impl WlrLayerShellHandler for SpatilState {
 
     fn layer_destroyed(&mut self, surface: LayerSurface) {
         let wl_surface = surface.wl_surface().clone();
+        self.outputs.bound_layers.remove(&wl_surface.id());
         self.despawn_layer_popups(&wl_surface);
         if let Some(output) = self.primary_output() {
             let mut map = layer_map_for_output(&output);

@@ -10,12 +10,18 @@ impl SpatilState {
         if !closed {
             self.note_input();
             self.set_output_power(true, crate::familiar::output_power::PowerCause::Lid);
+            self.unpark_panel();
         }
         self.lid_closed = closed;
         tracing::info!("lid {}", if closed { "closed" } else { "opened" });
         self.broadcast_event(&SpatilEvent::with_data("lid", serde_json::json!({ "closed": closed })));
-        if closed {
+        if closed && self.outputs.docked() {
+            self.lid_closed_docked();
+        } else if closed {
             self.lid_closed_acts();
+        }
+        if self.outputs.parked.is_some() || !closed {
+            self.broadcast_outputs();
         }
         let (key, value) = if closed {
             ("on_lid_close", self.config.session.on_lid_close.clone())

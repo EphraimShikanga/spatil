@@ -46,7 +46,7 @@ With <Key k="session.power_key" value />, the power key opens Familiar's session
 - `"screen_off"`: the screen turns off, nothing more.
 - `"ignore"`: nothing happens.
 
-For the last three, Spatil asks logind to leave the lid to it while Spatil runs. Opening the lid always turns the screen back on. With an external monitor plugged in, logind's `HandleLidSwitchDocked` applies instead, which by default ignores the lid.
+For the last three, Spatil asks logind to leave the lid to it while Spatil runs. Opening the lid always turns the screen back on. With another screen on, <Key k="session.lid_close_docked" /> applies instead: see [Docking](/docs/configure/outputs/#docking).
 
 <Key k="session.on_lid_close" /> and <Key k="session.on_lid_open" /> each take an action, written the same way as [a keybinding's](/docs/configure/keybindings/#actions): `"lock"`, `"exec <cmd>"` or `"hook <script>"`. Empty does nothing. They run whatever <Key k="session.lid_close" /> says, and scripts on the IPC socket get a `lid` event either way.
 

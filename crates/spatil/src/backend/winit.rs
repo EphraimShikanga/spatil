@@ -23,6 +23,9 @@ struct SpatilApp {
     gpu: Option<(wgpu::Instance, wgpu::Adapter)>,
     /// The windows the host pointer is over.
     hovered: std::collections::HashSet<WindowId>,
+    /// Removed outputs' windows, dropped once winit has finished this round of events: a
+    /// window dropped while a host configure for it is still queued panics inside winit.
+    retired: Vec<NestedTarget>,
     display_handle: DisplayHandle,
     calloop: CalloopEventLoop<'static, SpatilState>,
     config: SpatilConfig,
@@ -47,7 +50,7 @@ impl SpatilState {
 
     /// The lowest window number no output uses.
     fn next_nested_name(&self) -> String {
-        (1..).map(nested_name).find(|name| self.outputs.by_name(name).is_none()).unwrap()
+        (1..).map(nested_name).find(|name| !self.outputs.known(name)).unwrap()
     }
 }
 
@@ -78,6 +81,45 @@ fn open_window(event_loop: &ActiveEventLoop, name: &str, spec: Option<OutputSpec
     Ok(window)
 }
 
+impl NestedTarget {
+    /// One black frame: what a parked window shows.
+    pub fn show_black(&mut self, device: &wgpu::Device, queue: &wgpu::Queue) {
+        let frame = match self.surface.get_current_texture() {
+            wgpu::CurrentSurfaceTexture::Success(t) | wgpu::CurrentSurfaceTexture::Suboptimal(t) => t,
+            _ => return,
+        };
+        let view = frame.texture.create_view(&wgpu::TextureViewDescriptor::default());
+        let depth = spatil_hud::render::gpu::create_depth_view(device, self.surface_config.width, self.surface_config.height);
+        let mut encoder = device.create_command_encoder(&wgpu::CommandEncoderDescriptor { label: Some("parked") });
+        drop(spatil_hud::render::gpu::begin_pass(&mut encoder, "parked", &view, &depth, [0.0, 0.0, 0.0, 1.0]));
+        queue.submit([encoder.finish()]);
+        queue.present(frame);
+    }
+}
+
+impl SpatilState {
+    /// A nested output came back: the window may have been resized meanwhile.
+    pub(crate) fn nested_rejoin(&mut self, index: usize) {
+        let device = self.wgpu_state.device.clone();
+        let Some(slot) = self.outputs.get_mut(index) else { return };
+        let name = slot.info.name.clone();
+        let Some(target) = slot.target.nested_mut() else { return };
+        target.dark_shown = false;
+        let size = target.window.inner_size();
+        let resized = (size.width.max(1), size.height.max(1)) != (target.surface_config.width, target.surface_config.height);
+        if resized {
+            target.surface_config.width = size.width.max(1);
+            target.surface_config.height = size.height.max(1);
+            target.surface.configure(&device, &target.surface_config);
+        }
+        target.window.request_redraw();
+        if resized {
+            self.resize_output(&name, size.width, size.height);
+            self.outputs.relayout();
+        }
+    }
+}
+
 fn nested_target(window: Arc<Window>, surface: wgpu::Surface<'static>, surface_config: wgpu::SurfaceConfiguration) -> NestedTarget {
     NestedTarget { window, surface, surface_config, needs_reconfigure: false, dark_shown: false }
 }
@@ -96,15 +138,19 @@ impl SpatilApp {
         let mut info = nested_output(&window);
         info.name = name.clone();
         let render_size = (surface_config.width, surface_config.height);
-        let position = crate::outputs::next_position(&state.outputs.rects());
         state.add_output(NewOutput {
             info,
             target: OutputTarget::Nested(nested_target(window.clone(), surface, surface_config)),
             render_size,
-            position,
         });
         note_scale(state, &name, spec);
         window.request_redraw();
+    }
+
+    fn retire(&mut self, target: OutputTarget) {
+        if let OutputTarget::Nested(target) = target {
+            self.retired.push(target);
+        }
     }
 
     /// What IPC asked for since the last dispatch.
@@ -120,16 +166,16 @@ impl SpatilApp {
             match request {
                 OutputRequest::Add(spec) => self.add_window(event_loop, spec),
                 OutputRequest::Remove(name) => {
-                    if let Some(state) = self.state.as_mut()
-                        && let Err(err) = state.remove_output(&name)
-                    {
-                        tracing::warn!("debug_output_remove: {err}");
+                    let Some(state) = self.state.as_mut() else { continue };
+                    match state.detach_output(&name) {
+                        Ok(slot) => self.retire(slot.target),
+                        Err(err) => tracing::warn!("debug_output_remove: {err}"),
                     }
                 }
             }
         }
         if let Some(state) = self.state.as_mut() {
-            state.broadcast_outputs();
+            state.outputs_changed();
         }
     }
 }
@@ -167,7 +213,6 @@ impl ApplicationHandler for SpatilApp {
                 info,
                 target: OutputTarget::Nested(nested_target(window, surface, surface_config)),
                 render_size,
-                position: (0, 0).into(),
             });
             if let Some(&spec) = specs.first() {
                 note_scale(&mut state, "nested", spec);
@@ -178,7 +223,14 @@ impl ApplicationHandler for SpatilApp {
             for &spec in specs.iter().skip(1) {
                 self.add_window(event_loop, spec);
             }
+            if let Some(state) = self.state.as_mut() {
+                state.outputs_settled();
+            }
         }
+    }
+
+    fn about_to_wait(&mut self, _event_loop: &ActiveEventLoop) {
+        self.retired.clear();
     }
 
     fn device_event(&mut self, _event_loop: &ActiveEventLoop, _device: DeviceId, event: DeviceEvent) {
@@ -200,11 +252,17 @@ impl ApplicationHandler for SpatilApp {
 
         match event {
             WindowEvent::CloseRequested if state.outputs.len() > 1 => {
-                let name = state.outputs.get(index).map(|s| s.info.name.clone()).unwrap_or_default();
-                if let Err(err) = state.remove_output(&name) {
-                    tracing::warn!("closing {name}: {err}");
+                match state.detach_output_at(index) {
+                    Ok(slot) => {
+                        if let OutputTarget::Nested(target) = slot.target {
+                            self.retired.push(target);
+                        }
+                    }
+                    Err(err) => tracing::warn!("closing a window: {err}"),
                 }
-                state.broadcast_outputs();
+                if let Some(state) = self.state.as_mut() {
+                    state.outputs_changed();
+                }
             }
             WindowEvent::CloseRequested => {
                 event_loop.exit();
@@ -397,6 +455,7 @@ pub fn run(config: SpatilConfig) {
     let mut app = SpatilApp {
         state: None,
         gpu: None,
+        retired: Vec::new(),
         hovered: Default::default(),
         display_handle,
         calloop,

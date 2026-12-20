@@ -118,3 +118,57 @@ fn covered_share_of_the_screen() {
     // Filling the view and beyond is all of it.
     assert!((quad_view_fraction(Matrix4::from_scale(1000.0), vp) - 1.0).abs() < 1e-4);
 }
+
+fn looking_down_z() -> Camera {
+    use cgmath::{Point3, Vector3};
+    let mut camera = Camera::new(1.0);
+    camera.eye = Point3::new(0.0, 0.0, 10.0);
+    camera.target = Point3::new(0.0, 0.0, 0.0);
+    camera.up = Vector3::unit_y();
+    camera
+}
+
+#[test]
+fn wholly_in_view_needs_every_corner() {
+    let vp = looking_down_z().build_view_projection_matrix();
+    assert!(quad_wholly_in_view(Matrix4::from_scale(1.0), vp));
+    // Half off the right edge: in view, not wholly.
+    let edge = Matrix4::from_translation(Vector3::new(4.0, 0.0, 0.0)) * Matrix4::from_scale(2.0);
+    assert!(quad_in_view(edge, vp) && !quad_wholly_in_view(edge, vp));
+    assert!(!quad_wholly_in_view(Matrix4::from_scale(1000.0), vp));
+}
+
+#[test]
+fn a_stranded_quad_is_pulled_only_as_far_as_it_must() {
+    let camera = looking_down_z();
+    let vp = camera.build_view_projection_matrix();
+    let from = Vector3::new(30.0, 0.0, 0.0);
+    let to = focus_at_depth(&camera, from);
+    assert_eq!(to, Vector3::new(0.0, 0.0, 0.0));
+    let model = |p: Vector3<f32>| Matrix4::from_translation(p);
+    let at = pull_into_view(from, to, vp, model);
+    assert!(quad_wholly_in_view(model(at), vp), "it lands wholly in view");
+    assert!(at.x > 1.0, "it stops at the edge, not the centre ({at:?})");
+    assert!(!quad_wholly_in_view(model(at + Vector3::new(30.0 / 32.0, 0.0, 0.0)), vp), "one step less is not enough");
+    // Too big to ever fit: it goes to the focus.
+    let huge = |p: Vector3<f32>| Matrix4::from_translation(p) * Matrix4::from_scale(1000.0);
+    assert_eq!(pull_into_view(from, to, vp, huge), to);
+}
+
+#[test]
+fn the_focus_keeps_the_depth() {
+    let camera = looking_down_z();
+    assert_eq!(focus_at_depth(&camera, Vector3::new(7.0, -3.0, 4.0)), Vector3::new(0.0, 0.0, 4.0));
+}
+
+#[test]
+fn the_configured_connector_then_the_panel_go_first() {
+    assert_eq!(primary_rank("HDMI-A-1", "HDMI-A-1"), 0);
+    assert_eq!(primary_rank("hdmi-a-1", "HDMI-A-1"), 0);
+    assert_eq!(primary_rank("eDP-1", "auto"), 1);
+    assert_eq!(primary_rank("eDP-1", "DP-1"), 1);
+    assert_eq!(primary_rank("DP-1", "auto"), 2);
+    assert_eq!(primary_rank("nested", "auto"), 1);
+    assert_eq!(primary_rank("nested-2", "auto"), 2);
+    assert!(is_panel("nested") && is_panel("eDP-1") && !is_panel("nested-2") && !is_panel("DP-1"));
+}

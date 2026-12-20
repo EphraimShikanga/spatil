@@ -497,6 +497,8 @@ pub struct Session {
     pub power_key: String,
     /// "suspend" | "lock" | "screen_off" | "ignore"; all but "suspend" hold logind's lid inhibitor.
     pub lid_close: String,
+    /// With a screen other than the panel on: "disable_panel" | "lock" | "suspend" | "ignore".
+    pub lid_close_docked: String,
     /// Action strings run when the lid closes / opens; empty does nothing.
     pub on_lid_close: String,
     pub on_lid_open: String,
@@ -509,6 +511,7 @@ impl Default for Session {
     fn default() -> Self {
         Self { lock_command: "hyprlock".to_string(), lock_before_sleep: true, power_key: "menu".to_string(),
             lid_close: "suspend".to_string(),
+            lid_close_docked: "disable_panel".to_string(),
             on_lid_close: String::new(),
             on_lid_open: String::new(),
             child_env: BTreeMap::new(),
@@ -520,6 +523,25 @@ impl Default for Session {
 pub enum PowerKey {
     Menu,
     Logind,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum LidCloseDocked {
+    DisablePanel,
+    Lock,
+    Suspend,
+    Ignore,
+}
+
+impl LidCloseDocked {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::DisablePanel => "disable_panel",
+            Self::Lock => "lock",
+            Self::Suspend => "suspend",
+            Self::Ignore => "ignore",
+        }
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -561,6 +583,22 @@ impl Session {
             other => (
                 LidClose::Suspend,
                 Some(format!("[session] lid_close = {other:?}: expected suspend | lock | screen_off | ignore; using suspend")),
+            ),
+        }
+    }
+
+    /// What closing the lid does while docked, with a message when the value is not one of the four.
+    pub fn lid_close_docked_mode(&self) -> (LidCloseDocked, Option<String>) {
+        match self.lid_close_docked.as_str() {
+            "disable_panel" => (LidCloseDocked::DisablePanel, None),
+            "lock" => (LidCloseDocked::Lock, None),
+            "suspend" => (LidCloseDocked::Suspend, None),
+            "ignore" => (LidCloseDocked::Ignore, None),
+            other => (
+                LidCloseDocked::DisablePanel,
+                Some(format!(
+                    "[session] lid_close_docked = {other:?}: expected disable_panel | lock | suspend | ignore; using disable_panel"
+                )),
             ),
         }
     }

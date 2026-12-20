@@ -245,6 +245,10 @@ impl SpatilState {
                     "closing": surface.closing,
                     "size": [surface.size.0, surface.size.1],
                     "at": [transform.translation.x, transform.translation.y, transform.translation.z],
+                    "seen_by": self.outputs.iter()
+                        .filter(|o| crate::outputs::quad_in_view(transform.world_matrix, o.camera.build_view_projection_matrix()))
+                        .map(|o| o.name().to_string())
+                        .collect::<Vec<_>>(),
                     "subsurface": self.world.get::<&Popup>(entity).ok().and_then(|p| {
                         p.sub.as_ref().map(|sub| serde_json::json!({ "place": sub.place, "offset": [p.offset.0, p.offset.1] }))
                     }),

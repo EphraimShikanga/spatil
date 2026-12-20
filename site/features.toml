@@ -833,18 +833,18 @@ source = "E1-E4"
 summary = "Each monitor is its own camera into one shared world."
 demo = "preview"
 touch = "The page splits into two views of one world. Drag a pane across the gap."
-needs = "N outputs in the backend and renderer are built (E1, E2: every screen shows the same view); next the spatial model (E4)."
+needs = "N outputs, hotplug and docking are built (E1-E3: every screen shows the same view); next the spatial model (E4)."
 
 [[feature]]
 slug = "hotplug"
-name = "Hotplug"
+name = "Hotplug and docking"
 chapter = "screens"
-status = "planned"
+status = "works"
 phase = "E3"
 source = "E3"
-summary = "Plug a monitor in and it lights up; unplug it and its windows move to a screen you still have."
+summary = "Plug a monitor in and it lights up; unplug it and anything only it showed comes back into view. Close the lid with a monitor plugged in and work carries on there."
 demo = "none"
-needs = "Multiple monitors (E2)."
+docs = "configure/outputs"
 
 [[feature]]
 slug = "output-config"
