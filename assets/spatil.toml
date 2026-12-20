@@ -25,13 +25,24 @@ socket_name = "spatil-0"
 # The screen. Clients are told its real name, make, model, size and refresh, read
 # from the hardware. There is no [display] section any more; an old one is ignored.
 [output]
-# DRM (bare TTY) only. The nested backend uses its window's size and ignores both.
-connector = "auto"     # "auto" (first connected) or a name, e.g. "eDP-1", "HDMI-A-1"
-# A request: "auto" (the panel's preferred mode), "1920x1080" (preferred or fastest at
+# DRM (bare TTY) only. The nested backend uses its window's size and ignores it.
+# A request for the primary screen: "auto" (the panel's preferred mode), "1920x1080" (preferred or fastest at
 # that size) or "1920x1080@60" (nearest whole Hz). Reloading re-applies it live; a
 # changed connector needs a restart.
 mode = "auto"
 scale = 1              # HUD (Familiar) scale; clients still see scale 1
+
+# Several screens. [output] connector, which named the screen to use, is still read as
+# primary, with a warning.
+[outputs]
+model = "continuous"   # continuous: every screen is a pane of glass onto one world, seen from
+                       #   one eye; the main screen keeps its view, the others show the world
+                       #   carrying on past its edges, as they are placed side by side.
+                       # independent: the same to begin with, but each screen pans, orbits and
+                       #   zooms on its own, from the input over it.
+                       # mirror: every screen shows the main screen's view.
+primary = ""           # The screen that holds Familiar, by connector name, e.g. "DP-1".
+                       #   Empty: the laptop's panel, else the first other screen.
 
 # The pointer's xcursor theme and size, for Spatil and every app it starts (as
 # XCURSOR_THEME / XCURSOR_SIZE). Empty / 0 use those variables from the environment

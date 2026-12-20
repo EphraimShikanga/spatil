@@ -172,3 +172,86 @@ fn the_configured_connector_then_the_panel_go_first() {
     assert_eq!(primary_rank("nested-2", "auto"), 2);
     assert!(is_panel("nested") && is_panel("eDP-1") && !is_panel("nested-2") && !is_panel("DP-1"));
 }
+
+fn ray_dir(camera: &Camera, ndc_x: f32, ndc_y: f32) -> Vector3<f32> {
+    use cgmath::{InnerSpace, SquareMatrix};
+    let inv = camera.build_view_projection_matrix().invert().unwrap();
+    let at = |z: f32| {
+        let v = inv * Vector4::new(ndc_x, ndc_y, z, 1.0);
+        Vector3::new(v.x / v.w, v.y / v.w, v.z / v.w)
+    };
+    (at(1.0) - at(0.0)).normalize()
+}
+
+fn slice(primary: &Camera, primary_rect: Rectangle<i32, Logical>, rect: Rectangle<i32, Logical>) -> Camera {
+    let mut camera = *primary;
+    camera.set_aspect(rect.size.w as f32 / rect.size.h as f32);
+    camera.lens = model_lens(OutputModel::Continuous, primary.fovy, primary_rect, rect, false);
+    camera
+}
+
+#[test]
+fn the_primary_slice_is_the_symmetric_frustum() {
+    let mut camera = looking_down_z();
+    camera.set_aspect(1920.0 / 1080.0);
+    let lens = lens_for(camera.fovy, [0.0, 0.0, 1920.0, 1080.0], [0.0, 0.0, 1920.0, 1080.0]);
+    let sym = symmetric_lens(camera.fovy, camera.aspect);
+    assert!(lens.iter().zip(sym).all(|(a, b)| (a - b).abs() < 1e-6), "{lens:?} vs {sym:?}");
+    let plain = camera.build_view_projection_matrix();
+    camera.lens = Some(lens);
+    let sliced = camera.build_view_projection_matrix();
+    for c in 0..4 {
+        for r in 0..4 {
+            assert!((plain[c][r] - sliced[c][r]).abs() < 1e-4, "projection differs at [{c}][{r}]");
+        }
+    }
+}
+
+#[test]
+fn rays_carry_on_across_the_seam() {
+    let mut primary = looking_down_z();
+    primary.set_aspect(1920.0 / 1080.0);
+    let left = rect(0, 0, 1920, 1080);
+    let right = slice(&primary, left, rect(1920, 0, 1280, 720));
+    for y in [0.9_f32, 0.0, -0.3] {
+        // The primary's right edge at height y; the same row on the smaller screen, top-aligned.
+        let row = (1.0 - y) / 2.0 * 1080.0;
+        let ndc_y = 1.0 - row / 720.0 * 2.0;
+        if ndc_y < -1.0 {
+            continue;
+        }
+        let (a, b) = (ray_dir(&primary, 1.0, y), ray_dir(&right, -1.0, ndc_y));
+        assert!((a - b).magnitude() < 1e-4, "the seam jumps at y {y}: {a:?} vs {b:?}");
+    }
+}
+
+#[test]
+fn a_logical_pixel_is_the_same_angle_on_every_screen() {
+    let mut primary = looking_down_z();
+    primary.set_aspect(1920.0 / 1080.0);
+    let [l, r, ..] = model_lens(OutputModel::Continuous, primary.fovy, rect(0, 0, 1920, 1080), rect(1920, 0, 1280, 720), false).unwrap();
+    let [pl, pr, ..] = symmetric_lens(primary.fovy, primary.aspect);
+    assert!(((r - l) / 1280.0 - (pr - pl) / 1920.0).abs() < 1e-7);
+    assert!((l - pr).abs() < 1e-6, "the slice starts where the primary ends");
+}
+
+#[test]
+fn mirror_and_the_primary_get_no_lens() {
+    let (p, o) = (rect(0, 0, 1920, 1080), rect(1920, 0, 1920, 1080));
+    assert!(model_lens(OutputModel::Mirror, 45.0, p, o, false).is_none());
+    assert!(model_lens(OutputModel::Continuous, 45.0, p, p, true).is_none());
+    assert!(model_lens(OutputModel::Independent, 45.0, p, o, false).is_some());
+}
+
+#[test]
+fn the_focus_follows_an_off_axis_lens() {
+    let mut primary = looking_down_z();
+    primary.set_aspect(1.0);
+    let side = slice(&primary, rect(0, 0, 1000, 1000), rect(1000, 0, 1000, 1000));
+    let focus = focus_at_depth(&side, Vector3::new(0.0, 0.0, 0.0));
+    // The side screen's centre, ten units ahead, is one primary-width to the right.
+    let t = (45.0_f32.to_radians() / 2.0).tan();
+    assert!((focus - Vector3::new(2.0 * t * 10.0, 0.0, 0.0)).magnitude() < 1e-4, "{focus:?}");
+    let centre = ray_dir(&side, 0.0, 0.0);
+    assert!((centre - (focus - Vector3::new(0.0, 0.0, 10.0)).normalize()).magnitude() < 1e-4);
+}

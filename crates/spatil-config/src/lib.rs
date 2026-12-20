@@ -25,6 +25,7 @@ use toml::Value;
 pub struct SpatilConfig {
     pub general: General,
     pub output: Output,
+    pub outputs: Outputs,
     pub cursor: Cursor,
     pub keyboard: Keyboard,
     pub windows: Windows,
@@ -192,6 +193,67 @@ impl Default for Output {
             mode: "auto".to_string(),
             scale: 1,
         }
+    }
+}
+
+/// How several screens look into the world, and which one holds Familiar.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+#[serde(default)]
+pub struct Outputs {
+    /// "continuous" | "independent" | "mirror".
+    pub model: String,
+    /// A connector name; empty: the laptop panel, then the first external.
+    pub primary: String,
+}
+
+impl Default for Outputs {
+    fn default() -> Self {
+        Self { model: "continuous".to_string(), primary: String::new() }
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum OutputModel {
+    Continuous,
+    Independent,
+    Mirror,
+}
+
+impl OutputModel {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Continuous => "continuous",
+            Self::Independent => "independent",
+            Self::Mirror => "mirror",
+        }
+    }
+}
+
+impl Outputs {
+    /// The model, with a message when the value is not one of the three.
+    pub fn model_mode(&self) -> (OutputModel, Option<String>) {
+        match self.model.as_str() {
+            "continuous" => (OutputModel::Continuous, None),
+            "independent" => (OutputModel::Independent, None),
+            "mirror" => (OutputModel::Mirror, None),
+            other => (
+                OutputModel::Continuous,
+                Some(format!("[outputs] model = {other:?}: expected continuous | independent | mirror; using continuous")),
+            ),
+        }
+    }
+}
+
+impl SpatilConfig {
+    /// The connector that holds Familiar, if one is named: `[outputs] primary`, else the
+    /// deprecated `[output] connector`.
+    pub fn primary_connector(&self) -> Option<&str> {
+        let primary = self.outputs.primary.trim();
+        if !primary.is_empty() {
+            return Some(primary);
+        }
+        let old = self.output.connector.trim();
+        (!old.is_empty() && old != "auto").then_some(old)
     }
 }
 
@@ -664,6 +726,7 @@ impl Default for SpatilConfig {
         Self {
             general: General::default(),
             output: Output::default(),
+            outputs: Outputs::default(),
             cursor: Cursor::default(),
             keyboard: Keyboard::default(),
             windows: Windows::default(),
@@ -763,6 +826,9 @@ impl SpatilConfig {
         }
 
         let table = loader::load_with_includes(&path)?;
+        if table.get("output").and_then(|o| o.get("connector")).is_some() {
+            tracing::warn!("[output] connector is deprecated: name the screen that holds Familiar with [outputs] primary");
+        }
         if table.contains_key("display") {
             tracing::warn!("[display] is no longer read: the output mode is the hardware's; choose a DRM mode with [output] mode");
         }

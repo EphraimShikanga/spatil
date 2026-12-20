@@ -158,6 +158,11 @@ impl SpatilState {
             "outputs" => self.broadcast_event(&SpatilEvent::with_data("outputs", self.outputs_report())),
             "debug_output_add" => self.debug_output_add(cmd.text.as_deref().unwrap_or("")),
             "debug_output_remove" => self.debug_output_remove(cmd.text.as_deref().unwrap_or("").trim()),
+            "debug_pointer" => match cmd.args[..] {
+                [x, y] if !self.backend.native() => self.dispatch_constrained_motion((x as f64, y as f64).into()),
+                [_, _] => tracing::warn!("debug_pointer is nested only"),
+                _ => tracing::warn!("debug_pointer needs args [x, y]; got {cmd:?}"),
+            },
             "idle_status" => {
                 let event = SpatilEvent::with_data("idle_status", self.idle_report());
                 self.broadcast_event(&event);
@@ -198,16 +203,22 @@ impl SpatilState {
 
     /// Positions a window and reveals it (ends map-postponement).
     fn set_window_transform(&mut self, window_id: u32, translation: Vector3<f32>) -> bool {
-        for (_entity, (transform, surface)) in
+        let mut placed = None;
+        for (entity, (transform, surface)) in
             self.world.query_mut::<(&mut Transform, &mut WaylandSurface)>()
         {
             if surface.window_id == window_id {
                 transform.translation = translation;
                 surface.visible = true;
-                return true;
+                placed = Some(entity);
+                break;
             }
         }
-        false
+        // A script placed it: where it opened no longer decides.
+        if let Some(entity) = placed {
+            let _ = self.world.remove_one::<crate::outputs::OpenedOn>(entity);
+        }
+        placed.is_some()
     }
 
     fn reveal_window(&mut self, window_id: u32) -> bool {

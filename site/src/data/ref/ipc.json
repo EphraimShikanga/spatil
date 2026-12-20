@@ -530,6 +530,27 @@
         },
         {
           "aliases": [],
+          "args": "x, y: a point in the layout of every screen, in logical pixels",
+          "example": "spatil msg debug_pointer 1900 300",
+          "json": {
+            "args": [
+              1900.0,
+              300.0
+            ],
+            "command": "debug_pointer",
+            "lines": [],
+            "text": null,
+            "window_id": null
+          },
+          "lines": null,
+          "name": "debug_pointer",
+          "reply": null,
+          "summary": "Nested only: moves the pointer there, as if the mouse had.",
+          "text": null,
+          "window": null
+        },
+        {
+          "aliases": [],
           "args": null,
           "example": "spatil msg output_power off",
           "json": {

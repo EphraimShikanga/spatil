@@ -259,3 +259,24 @@ fn every_documented_action_and_modifier_actually_parses() {
     );
     assert_eq!(example.input.modifier(), Modifier::Logo);
 }
+
+#[test]
+fn the_output_model_parses_and_falls_back_to_continuous() {
+    let mode = |v: &str| Outputs { model: v.to_string(), ..Default::default() }.model_mode();
+    assert_eq!(mode("continuous"), (OutputModel::Continuous, None));
+    assert_eq!(mode("independent"), (OutputModel::Independent, None));
+    assert_eq!(mode("mirror"), (OutputModel::Mirror, None));
+    let (fallback, error) = mode("wall");
+    assert_eq!(fallback, OutputModel::Continuous);
+    assert!(error.unwrap().contains("continuous | independent | mirror"));
+}
+
+#[test]
+fn outputs_primary_wins_over_the_old_connector_key() {
+    let mut config = SpatilConfig::default();
+    assert_eq!(config.primary_connector(), None);
+    config.output.connector = "HDMI-A-1".to_string();
+    assert_eq!(config.primary_connector(), Some("HDMI-A-1"));
+    config.outputs.primary = "DP-1".to_string();
+    assert_eq!(config.primary_connector(), Some("DP-1"));
+}

@@ -56,6 +56,12 @@ pub struct WgpuState {
     pub grid_pipeline: GridPipeline,
     pub particle_pipeline: ParticlePipeline,
     pub particle_instances: wgpu::Buffer,
+    /// How many of `particle_instances` there are: the field's count times its spread.
+    pub particle_drawn: u32,
+    /// The union of every output, in logical pixels: what the shadow map must cover.
+    pub world_extent: (u32, u32),
+    /// How much wider and taller than the primary's view the particle field is spread.
+    pub field_spread: [f32; 2],
     pub shadow_pipeline: ShadowPipeline,
     pub shadow_map: ShadowMap,
     pub backdrop_pipeline: BackdropPipeline,
@@ -202,6 +208,9 @@ impl WgpuState {
             grid_pipeline,
             particle_pipeline,
             particle_instances,
+            particle_drawn: aether.particle_count,
+            world_extent: (width, height),
+            field_spread: [1.0, 1.0],
             shadow_pipeline,
             shadow_map,
             backdrop_pipeline,
@@ -252,20 +261,37 @@ impl WgpuState {
         // Regenerate the point cloud only when its shape changed, so unrelated
         // edits don't reshuffle the stars.
         let aether = AetherParams::from_config(&scene.aether);
-        if self.aether.particle_count != aether.particle_count || self.aether.field != aether.field {
-            let positions = particles::generate_particles(
-                aether.particle_count,
-                aether.field[0],
-                aether.field[1],
-                aether.field[2],
-            );
-            self.particle_instances = particles::instance_buffer(&self.device, &positions);
-        }
+        let regenerate = self.aether.particle_count != aether.particle_count || self.aether.field != aether.field;
         self.aether = aether;
+        if regenerate {
+            self.regenerate_particles();
+        }
 
         let mut camera = self.eye;
         self.frame_for(&mut camera, self.scene_mode);
         self.eye = camera;
+    }
+
+    /// The field over every output: as many stars per unit of sky as on one screen.
+    fn regenerate_particles(&mut self) {
+        let [sx, sy] = self.field_spread;
+        let count = (self.aether.particle_count as f32 * sx * sy).round() as u32;
+        let positions = particles::generate_particles(count, self.aether.field[0] * sx, self.aether.field[1] * sy, self.aether.field[2]);
+        self.particle_instances = particles::instance_buffer(&self.device, &positions);
+        self.particle_drawn = count;
+    }
+
+    /// The outputs' union and the primary, in logical pixels: shadows and the particle field
+    /// cover every screen, not only the primary's.
+    pub fn set_world_extent(&mut self, union: (u32, u32), primary: (u32, u32)) {
+        self.world_extent = union;
+        // Quarter steps, so a small resize doesn't reshuffle the stars.
+        let spread = |u: u32, p: u32| ((u as f32 / p.max(1) as f32).max(1.0) * 4.0).ceil() / 4.0;
+        let spread = [spread(union.0, primary.0), spread(union.1, primary.1)];
+        if spread != self.field_spread {
+            self.field_spread = spread;
+            self.regenerate_particles();
+        }
     }
 
     /// The HUD's space is the primary output: its size, and the eye's aspect.

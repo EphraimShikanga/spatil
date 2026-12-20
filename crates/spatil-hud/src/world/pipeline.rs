@@ -20,6 +20,21 @@ pub struct Camera {
     pub fovy: f32,
     pub znear: f32,
     pub zfar: f32,
+    /// An off-axis window onto the view: left, right, bottom, top on the plane one unit
+    /// ahead. `None` is the symmetric frustum of `fovy` and `aspect`.
+    pub lens: Option<[f32; 4]>,
+}
+
+/// The lens of a screen at `rect` (x, y, w, h in logical pixels, y down) when the screen at
+/// `primary` has the symmetric frustum of `fovy`: the same eye, the same image plane, the
+/// same angle per logical pixel.
+pub fn lens_for(fovy: f32, primary: [f32; 4], rect: [f32; 4]) -> [f32; 4] {
+    let t = (fovy.to_radians() / 2.0).tan();
+    let r = t * primary[2] / primary[3].max(1.0);
+    let k = 2.0 * t / primary[3].max(1.0);
+    let left = -r + (rect[0] - primary[0]) * k;
+    let top = t - (rect[1] - primary[1]) * k;
+    [left, left + rect[2] * k, top - rect[3] * k, top]
 }
 
 impl Camera {
@@ -32,6 +47,7 @@ impl Camera {
             fovy: 45.0,
             znear: 0.1,
             zfar: 100.0,
+            lens: None,
         }
     }
 
@@ -44,8 +60,17 @@ impl Camera {
     }
 
     pub fn build_view_projection_matrix(&self) -> Matrix4<f32> {
-        let proj = cgmath::perspective(Deg(self.fovy), self.aspect, self.znear, self.zfar);
-        OPENGL_TO_WGPU_MATRIX * proj * self.build_view_matrix()
+        OPENGL_TO_WGPU_MATRIX * self.projection() * self.build_view_matrix()
+    }
+
+    pub fn projection(&self) -> Matrix4<f32> {
+        match self.lens {
+            None => cgmath::perspective(Deg(self.fovy), self.aspect, self.znear, self.zfar),
+            Some([l, r, b, t]) => {
+                let n = self.znear;
+                cgmath::frustum(l * n, r * n, b * n, t * n, n, self.zfar)
+            }
+        }
     }
 
     pub fn forward(&self) -> Vector3<f32> {

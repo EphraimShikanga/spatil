@@ -402,6 +402,15 @@ pub const COMMANDS: &[CommandDoc] = &[
         )
     },
     CommandDoc {
+        args: "x, y: a point in the layout of every screen, in logical pixels",
+        ..cmd(
+            "debug_pointer",
+            "State",
+            "Nested only: moves the pointer there, as if the mouse had.",
+            "debug_pointer 1900 300",
+        )
+    },
+    CommandDoc {
         text: "on or off",
         ..cmd(
             "output_power",

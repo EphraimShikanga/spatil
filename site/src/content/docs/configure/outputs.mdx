@@ -11,12 +11,10 @@ Spatil tells apps about your screen as it really is: its name, make, model, size
 
 These apply on the real screen. A nested Spatil uses the size of its window.
 
-- <Key k="output.connector" value /> picks the first connected screen. Name one to choose it, such as `"eDP-1"` or `"HDMI-A-1"`. Changing it needs a restart.
 - <Key k="output.mode" value /> uses the panel's preferred mode. `"1920x1080"` picks that size at the preferred or fastest rate, and `"1920x1080@60"` the nearest whole refresh rate. Saving applies a new mode immediately.
 
 ```toml
 [output]
-connector = "HDMI-A-1"
 mode = "2560x1440@144"
 ```
 
@@ -24,9 +22,24 @@ Spatil renders on the GPU your screen is connected to. On a hybrid laptop that i
 
 ## Several screens
 
-Every connected screen lights up, each with its own refresh rate. They sit side by side, left to right, tops aligned, and the pointer moves straight from one to the next. The laptop's own panel comes first and holds Familiar, unless <Key k="output.connector" /> names another screen. <Key k="output.mode" /> applies to that first screen; the others use their preferred mode.
+Every connected screen lights up, each with its own refresh rate. They sit side by side, left to right, tops aligned, and the pointer moves straight from one to the next.
 
-For now every screen shows the same view of the world. Making each screen its own window onto one shared world is on the way.
+One screen is the main one. It holds Familiar, and <Key k="output.mode" /> applies to it; the others use their preferred mode. <Key k="outputs.primary" value /> picks the laptop's own panel, or the first other screen when there is none. Name a screen to choose it, such as `"DP-1"`. Saving moves Familiar to it straight away.
+
+<Key k="outputs.model" value /> decides what the screens show:
+
+- **`continuous`**: every screen is a pane of glass onto one world, looked through from one place. The main screen shows exactly what it would show alone. The screen to its right shows the world carrying on past its right edge, so a window dragged across the seam stays in one piece, and the floor lines up from one screen to the next.
+- **`mirror`**: every screen shows the main screen's view.
+
+```toml
+[outputs]
+model = "continuous"
+primary = "DP-1"
+```
+
+Saving a new model eases the screens from one view to the other. A new window opens on the screen under the pointer, at the pointer.
+
+`[output] connector`, which used to name the main screen, is still read as <Key k="outputs.primary" />, with a warning in the log.
 
 ## Plugging screens in and out
 

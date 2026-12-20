@@ -532,6 +532,9 @@ impl SpatilState {
         let timeout = Duration::from_millis(self.config.windows.map_timeout_ms);
         let has_ipc = !self.ipc_clients.is_empty();
         let revealed = update_map_visibility(&mut self.world, has_ipc, timeout);
+        for &entity in &revealed {
+            self.land_opened(entity);
+        }
         if revealed.is_empty() || !self.config.animation.enabled {
             return;
         }
@@ -597,6 +600,7 @@ impl SpatilState {
         }
         self.wgpu_state.camera_controller.tick(dt_ms, physics);
         self.wgpu_state.scene_transition.tick(dt_ms);
+        self.tick_lens_ease(dt_ms);
         self.tick_backdrop(dt_ms);
         self.tick_maximized();
         self.tick_session_lock();
@@ -888,7 +892,16 @@ impl SpatilState {
         let night_light = self.config.night_light.clone();
         self.apply_night_light_config(&night_light, &config.night_light);
         self.notify_config_changed(&config);
-        self.config = config;
+        let old_outputs = std::mem::replace(&mut self.config, config).outputs;
+        if old_outputs.model != self.config.outputs.model {
+            if let Some(error) = self.config.outputs.model_mode().1 {
+                tracing::warn!("{error}");
+            }
+            self.output_model_changed();
+        }
+        if old_outputs.primary != self.config.outputs.primary {
+            self.reorder_outputs();
+        }
         self.sync_lid_inhibitor();
         tracing::info!("configuration reloaded");
     }

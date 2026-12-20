@@ -64,6 +64,10 @@ impl XdgShellHandler for SpatilState {
         }
         if centred {
             let _ = self.world.insert(entity, (Spotlight, Transient));
+        } else if spawn.is_some()
+            && let Some(slot) = self.outputs.at(self.pointer_location)
+        {
+            let _ = self.world.insert_one(entity, crate::outputs::OpenedOn(slot.name().to_string()));
         }
 
         if !self.session_locked()

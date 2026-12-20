@@ -18,7 +18,8 @@ use crate::familiar::output_power::{OutputPower, PowerCause};
 use crate::frame_stats::FrameStats;
 use crate::output::OutputInfo;
 use crate::renderer::{FrameDraw, LockView, RenderTarget};
-use crate::renderer::pipeline::Camera;
+use crate::renderer::pipeline::{Camera, lens_for};
+use spatil_config::OutputModel;
 use crate::state::SpatilState;
 
 /// Scanout bookkeeping for one CRTC (unused nested).
@@ -185,11 +186,27 @@ pub fn pull_into_view(
         .unwrap_or(to)
 }
 
-/// The point on the camera's line of sight as far ahead as `point` is.
+/// The point at the centre of the camera's view (its lens's centre, off-axis) as far ahead
+/// as `point` is.
 pub fn focus_at_depth(camera: &Camera, point: Vector3<f32>) -> Vector3<f32> {
     let eye = camera.eye.to_vec();
-    let ahead = (camera.target - camera.eye).normalize();
-    eye + ahead * (point - eye).dot(ahead)
+    let ahead = camera.forward();
+    let (right, up) = camera.screen_axes();
+    let (cx, cy) = camera.lens.map_or((0.0, 0.0), |[l, r, b, t]| ((l + r) / 2.0, (b + t) / 2.0));
+    eye + (ahead + right * cx + up * cy) * (point - eye).dot(ahead)
+}
+
+/// The symmetric lens `fovy` and `aspect` give: what `lens: None` means.
+pub fn symmetric_lens(fovy: f32, aspect: f32) -> [f32; 4] {
+    let t = (fovy.to_radians() / 2.0).tan();
+    [-t * aspect, t * aspect, -t, t]
+}
+
+/// The lens output `rect` gets under `model`, the primary at `primary`: none for the primary
+/// and in mirror, else its slice of the primary's image plane.
+pub fn model_lens(model: OutputModel, fovy: f32, primary: Rectangle<i32, Logical>, rect: Rectangle<i32, Logical>, is_primary: bool) -> Option<[f32; 4]> {
+    let f = |r: Rectangle<i32, Logical>| [r.loc.x as f32, r.loc.y as f32, r.size.w as f32, r.size.h as f32];
+    (!is_primary && model != OutputModel::Mirror).then(|| lens_for(fovy, f(primary), f(rect)))
 }
 
 /// Whether any of the quad lands inside the view frustum.
@@ -285,6 +302,16 @@ pub enum OutputRequest {
     Remove(String),
 }
 
+pub struct LensEase {
+    pub from: HashMap<String, [f32; 4]>,
+    pub elapsed_ms: f32,
+    pub duration_ms: f32,
+}
+
+/// Where a window opened at the pointer: it is pulled wholly onto that output once its size
+/// is known.
+pub struct OpenedOn(pub String);
+
 /// The panel while the lid is closed and another screen is on: out of the layout, kept to
 /// come back when the lid opens.
 pub struct Parked {
@@ -301,6 +328,8 @@ pub struct Outputs {
     pub parked: Option<Parked>,
     /// `docked()` when the outputs last settled: a change is a dock or an undock.
     pub was_docked: bool,
+    /// `[outputs] model` changed: each output's lens when it did, eased away from.
+    pub lens_ease: Option<LensEase>,
     /// Layer surfaces whose client named an output: closed when it goes.
     pub bound_layers: HashMap<ObjectId, String>,
 }
@@ -383,6 +412,11 @@ impl Outputs {
         clamp_to(&self.rects(), point)
     }
 
+    /// Slot order by `primary_rank`, keeping the order within a rank.
+    pub(crate) fn sort_by_rank(&mut self, configured: &str) {
+        self.slots.sort_by_key(|s| primary_rank(s.name(), configured));
+    }
+
     pub(crate) fn insert(&mut self, index: usize, slot: OutputSlot) {
         self.slots.insert(index.min(self.slots.len()), slot);
     }
@@ -437,7 +471,7 @@ pub struct NewOutput {
 
 /// Where an output goes in slot order: `[output] connector`, then the panel, then the rest.
 pub fn primary_rank(name: &str, configured: &str) -> u8 {
-    if configured != "auto" && name.eq_ignore_ascii_case(configured) {
+    if !configured.is_empty() && name.eq_ignore_ascii_case(configured) {
         0
     } else if is_panel(name) {
         1
@@ -451,7 +485,7 @@ impl SpatilState {
     /// It goes in after every output that ranks before it; at slot 0 it becomes the primary.
     pub fn add_output(&mut self, new: NewOutput) -> String {
         let NewOutput { info, target, render_size } = new;
-        let configured = self.config.output.connector.clone();
+        let configured = self.config.primary_connector().unwrap_or_default().to_string();
         let rank = primary_rank(&info.name, &configured);
         let index = self.outputs.iter().position(|s| primary_rank(s.name(), &configured) > rank).unwrap_or(self.outputs.len());
         let position = next_position(&self.outputs.rects()[..index]);
@@ -640,13 +674,73 @@ impl SpatilState {
         }
     }
 
-    /// Each output's camera for this frame, from the eye.
+    /// Each output's camera for this frame: the eye, through its own lens.
     pub(crate) fn derive_output_cameras(&mut self) {
         let eye = self.wgpu_state.eye;
-        for slot in self.outputs.iter_mut() {
+        let model = self.config.outputs.model_mode().0;
+        let Some(primary) = self.outputs.primary().map(|p| p.rect()) else { return };
+        let ease = self.outputs.lens_ease.as_ref().map(|e| {
+            let t = crate::scene::animation::Easing::EaseInOutCubic.apply(e.elapsed_ms / e.duration_ms.max(1.0));
+            (&e.from, t)
+        });
+        for (i, slot) in self.outputs.slots.iter_mut().enumerate() {
             let aspect = slot.render_size.0.max(1) as f32 / slot.render_size.1.max(1) as f32;
             slot.camera = eye;
             slot.camera.set_aspect(aspect);
+            let lens = model_lens(model, eye.fovy, primary, slot.rect(), i == 0);
+            slot.camera.lens = match ease.and_then(|(from, t)| from.get(slot.info.name.as_str()).map(|f| (*f, t))) {
+                Some((from, t)) => {
+                    let to = lens.unwrap_or_else(|| symmetric_lens(eye.fovy, aspect));
+                    Some(std::array::from_fn(|k| from[k] + (to[k] - from[k]) * t))
+                }
+                None => lens,
+            };
+        }
+        let union = self.outputs.bounds();
+        self.wgpu_state.set_world_extent(
+            (union.size.w.max(1) as u32, union.size.h.max(1) as u32),
+            (primary.size.w.max(1) as u32, primary.size.h.max(1) as u32),
+        );
+    }
+
+    /// `[outputs] primary` changed: the slots re-rank, and a new primary takes the HUD and the
+    /// layers.
+    pub fn reorder_outputs(&mut self) {
+        let configured = self.config.primary_connector().unwrap_or_default().to_string();
+        let old = self.primary_output();
+        self.outputs.sort_by_rank(&configured);
+        if let (Some(old), Some(primary)) = (old, self.outputs.primary()) {
+            if primary.output != old {
+                let (w, h) = primary.render_size;
+                let new = primary.output.clone();
+                self.wgpu_state.set_hud_size(w, h);
+                move_layers(&old, &new);
+                tracing::info!("output {} is now the primary", new.name());
+            }
+        }
+        self.outputs.relayout();
+        self.pointer_location = self.outputs.clamp(self.pointer_location);
+        self.rearrange_layers();
+        self.broadcast_outputs();
+    }
+
+    /// `[outputs] model` changed: every output eases from the lens it has now.
+    pub fn output_model_changed(&mut self) {
+        let from = self
+            .outputs
+            .iter()
+            .map(|s| (s.info.name.clone(), s.camera.lens.unwrap_or_else(|| symmetric_lens(s.camera.fovy, s.camera.aspect))))
+            .collect();
+        let duration_ms = if self.config.animation.enabled { self.config.animation.switch_ms } else { 0.0 };
+        self.outputs.lens_ease = Some(LensEase { from, elapsed_ms: 0.0, duration_ms });
+    }
+
+    pub(crate) fn tick_lens_ease(&mut self, dt_ms: f32) {
+        if let Some(ease) = self.outputs.lens_ease.as_mut() {
+            ease.elapsed_ms += dt_ms;
+            if ease.elapsed_ms >= ease.duration_ms {
+                self.outputs.lens_ease = None;
+            }
         }
     }
 

@@ -142,7 +142,7 @@ fn try_run(config: SpatilConfig) -> Result<(), String> {
         DrmDevice::new(drm_fd.clone(), true).map_err(|e| display_busy("taking DRM master on", &path, &e))?;
     let gbm = GbmDevice::new(drm_fd.clone()).map_err(|e| format!("GbmDevice::new: {e}"))?;
 
-    let usable = usable_outputs(&drm, &config.output)?;
+    let usable = usable_outputs(&drm, &config)?;
     for picked in &usable {
         let (w, h) = picked.mode.size();
         tracing::info!(
@@ -554,11 +554,7 @@ impl SpatilState {
     /// connector needs a restart; nested, the window decides the mode and this does nothing.
     pub fn request_output_mode(&mut self, cfg: &spatil_config::Output) {
         let Some(slot) = self.outputs.primary_mut() else { return };
-        let name = slot.info.name.clone();
         let Some(target) = slot.target.drm_mut() else { return };
-        if cfg.connector != "auto" && !cfg.connector.eq_ignore_ascii_case(&name) {
-            tracing::warn!("[output] connector {:?} takes effect after a restart", cfg.connector);
-        }
         let Some(mode) = choose_mode(&target.modes, &cfg.mode) else { return };
         let current = target.pending_mode.unwrap_or_else(|| target.surface.pending_mode());
         if mode != current {
@@ -661,7 +657,7 @@ impl SpatilState {
         let owned: Vec<connector::Handle> = held.iter().map(|t| t.connector).collect();
         let used: Vec<crtc::Handle> = held.iter().map(|t| t.crtc).collect();
         let fresh: Vec<Plugged> = plugged.into_iter().filter(|p| !owned.contains(&p.conn.handle())).collect();
-        let picked = pick_outputs(&drm.device, fresh, &used, &self.config.output, false);
+        let picked = pick_outputs(&drm.device, fresh, &used, &self.config.output, self.config.primary_connector(), false);
 
         let device = self.wgpu_state.device.clone();
         for picked in picked {
@@ -983,7 +979,14 @@ fn connected_connectors(drm: &DrmDevice) -> Result<Vec<Plugged>, String> {
 
 /// Gives each of `plugged`, in order, a CRTC that neither an earlier one nor `used` has, and
 /// its mode: `[output] mode` for the one that is primary by rule, the preferred for the rest.
-fn pick_outputs(drm: &DrmDevice, plugged: Vec<Plugged>, used: &[crtc::Handle], cfg: &spatil_config::Output, first_is_primary: bool) -> Vec<PickedOutput> {
+fn pick_outputs(
+    drm: &DrmDevice,
+    plugged: Vec<Plugged>,
+    used: &[crtc::Handle],
+    cfg: &spatil_config::Output,
+    configured: Option<&str>,
+    first_is_primary: bool,
+) -> Vec<PickedOutput> {
     let possible: Vec<Vec<crtc::Handle>> =
         plugged.iter().map(|p| p.crtcs.iter().copied().filter(|c| !used.contains(c)).collect()).collect();
     let assigned = crate::outputs::assign_crtcs(&possible);
@@ -993,7 +996,7 @@ fn pick_outputs(drm: &DrmDevice, plugged: Vec<Plugged>, used: &[crtc::Handle], c
             tracing::warn!("{name} is connected but every CRTC that can drive it is taken");
             continue;
         };
-        let primary = (first_is_primary && i == 0) || crate::outputs::primary_rank(&name, &cfg.connector) == 0;
+        let primary = (first_is_primary && i == 0) || configured.is_some_and(|c| crate::outputs::primary_rank(&name, c) == 0);
         let Some(mode) = choose_mode(&modes, if primary { &cfg.mode } else { "auto" }) else {
             continue;
         };
@@ -1007,25 +1010,24 @@ fn pick_outputs(drm: &DrmDevice, plugged: Vec<Plugged>, used: &[crtc::Handle], c
 /// Every connected connector that can get a CRTC no earlier one took. First (the primary)
 /// is `[output] connector` when it names one, else the laptop's panel; `[output] mode` is
 /// the primary's, the others take their preferred mode.
-fn usable_outputs(drm: &DrmDevice, cfg: &spatil_config::Output) -> Result<Vec<PickedOutput>, String> {
-    let want_connector = (cfg.connector != "auto").then_some(cfg.connector.as_str());
+fn usable_outputs(drm: &DrmDevice, config: &SpatilConfig) -> Result<Vec<PickedOutput>, String> {
+    let want = config.primary_connector();
     let mut connected = connected_connectors(drm)?;
     connected.sort_by_key(|p| !crate::outputs::is_internal(&p.name));
-    if let Some(want) = want_connector {
+    if let Some(want) = want {
         match connected.iter().position(|p| p.name.eq_ignore_ascii_case(want)) {
             Some(i) => {
                 let wanted = connected.remove(i);
                 connected.insert(0, wanted);
             }
-            None => return Err(format!("configured connector {want:?} not connected / has no CRTC")),
+            None => tracing::warn!("[outputs] primary {want:?} is not connected; the panel, else the first screen, is primary"),
         }
     }
-    let usable = pick_outputs(drm, connected, &[], cfg, true);
-    match (usable.is_empty(), want_connector) {
-        (true, Some(want)) => Err(format!("configured connector {want:?} not connected / has no CRTC")),
-        (true, None) => Err("no connected connector with a usable CRTC found".into()),
-        _ => Ok(usable),
+    let usable = pick_outputs(drm, connected, &[], &config.output, want, true);
+    if usable.is_empty() {
+        return Err("no connected connector with a usable CRTC found".into());
     }
+    Ok(usable)
 }
 
 fn connector_name(conn: &connector::Info) -> String {

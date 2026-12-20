@@ -67,7 +67,7 @@ fn lerp4(a: [f32; 4], b: [f32; 4], t: f32) -> [f32; 4] {
     ]
 }
 
-/// The frustum covers a screen's worth of floor at `WORLD_SCALE`, plus a margin.
+/// The frustum covers every screen's worth of floor at `WORLD_SCALE`, plus a margin.
 fn light_view_projection(light_position: [f32; 3], screen: (u32, u32)) -> Matrix4<f32> {
     let radius = screen.0.max(screen.1) as f32 / crate::scene::WORLD_SCALE / 2.0 + 3.0;
     pipeline::light_view_projection(light_position, radius)
@@ -158,7 +158,7 @@ impl WgpuState {
             inv_view_proj: camera
                 .build_inverse_view_projection_matrix()
                 .unwrap_or_else(Matrix4::identity),
-            light_view_proj: light_view_projection(self.strata.light_position, target.size),
+            light_view_proj: light_view_projection(self.strata.light_position, self.world_extent),
             eye: camera.eye,
         };
 
@@ -488,7 +488,7 @@ impl WgpuState {
         pass.set_pipeline(&self.particle_pipeline.pipeline);
         pass.set_bind_group(0, &self.particle_pipeline.uniform_bind_group, &[]);
         pass.set_vertex_buffer(0, self.particle_instances.slice(..));
-        pass.draw(0..6, 0..self.aether.particle_count);
+        pass.draw(0..6, 0..self.particle_drawn);
     }
 
     fn draw_windows(&self, pass: &mut wgpu::RenderPass<'_>, windows: &[(usize, f32)]) {
