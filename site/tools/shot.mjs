@@ -79,8 +79,8 @@ const missed = [];
 for (let n = 1; n < slugs.length; n++) {
   await js(`scrollTo({ top: ${n + 1} * innerHeight, behavior: 'instant' })`);
   await until(`location.hash === '#${slugs[n]}'`, 3000);
-  const [hash, count] = await js("[location.hash, document.querySelector('[data-count]').textContent]");
-  if (hash !== `#${slugs[n]}` || !count.startsWith(String(n).padStart(2, '0'))) missed.push({ n, hash, count });
+  const [hash, count, title] = await js(`[location.hash, document.querySelector('[data-count-title]').textContent, document.querySelector('[data-about="${n}"] h2').textContent]`);
+  if (hash !== `#${slugs[n]}` || count !== title || /\d/.test(count)) missed.push({ n, hash, count });
 }
 check('scrolling reaches every chapter and sets the fragment', slugs.length > 10 && missed.length === 0, missed);
 

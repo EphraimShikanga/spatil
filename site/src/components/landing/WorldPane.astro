@@ -515,9 +515,7 @@ const LOG = [
     p.kind === 'chapter' && (
       <a class="chapter" href={`#${p.key}`}>
         <img src={`/posters/small/${p.key}.webp`} alt="" width="512" height="320" loading="lazy" decoding="async" draggable="false" />
-        <span class="name">
-          <span class="n">{pad(p.chapter)}</span> {p.title}
-        </span>
+        <span class="name">{p.title}</span>
       </a>
     )
   }
@@ -1560,13 +1558,7 @@ const LOG = [
   .on .chapter .name {
     color: var(--text);
   }
-  .chapter .n {
-    font-family: var(--mono);
-    font-size: 12px;
-    font-weight: 400;
-    color: var(--t2);
-  }
-  .here .chapter .n {
+  .here .chapter .name {
     color: var(--accent);
   }
   @media (max-width: 1280px) {
@@ -1583,9 +1575,6 @@ const LOG = [
       font-size: 12px;
       line-height: 1.2;
       white-space: normal;
-    }
-    .chapter .n {
-      font-size: 11px;
     }
   }
 </style>

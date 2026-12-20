@@ -9,7 +9,6 @@ import Lead from '../components/landing/Lead.astro';
 
 const world = buildWorld();
 const flat = chapters[0];
-const last = chapters.length - 1;
 /** How many of a chapter's features the overview names. */
 const ABOUT = 6;
 const MONITORS = [
@@ -91,13 +90,13 @@ const posterAlt = (slug: string) => {
     </div>
     <div class="night" data-night-veil aria-hidden="true"></div>
     <a class="wordmark" href="/">Spatil</a>
-    <button type="button" class="counter" data-overview-toggle aria-label="All chapters" aria-expanded="false"><span data-count>00 / {String(last).padStart(2, '0')}</span><span data-count-title>{flat.title}</span></button>
+    <button type="button" class="counter" data-overview-toggle aria-label="All chapters" aria-expanded="false"><span data-count></span><span data-count-title>{flat.title}</span></button>
     <div class="abouts" aria-live="polite">
       {chapters.map((ch) => {
         const names = features.filter((f) => f.chapter === ch.slug).map((f) => f.name);
         return (
           <div class="about" data-about={ch.n} hidden>
-            <p class="about-n">{String(ch.n).padStart(2, '0')}<span>You're here</span></p>
+            <p class="about-n"><span>You're here</span></p>
             <h2>{ch.title}</h2>
             <p class="about-line">{ch.line}</p>
             {names.length > 0 && (
@@ -239,6 +238,9 @@ const posterAlt = (slug: string) => {
     font-size: 12px;
     color: var(--t2);
   }
+  .counter span:empty {
+    display: none;
+  }
   .counter span:last-child {
     color: var(--text);
     text-decoration: underline transparent;
@@ -283,11 +285,11 @@ const posterAlt = (slug: string) => {
     color: var(--t2);
   }
   .about-n span {
-    display: none;
+    visibility: hidden;
     color: var(--accent);
   }
   .about.here .about-n span {
-    display: inline;
+    visibility: visible;
   }
   .about h2 {
     margin: 0 0 14px;

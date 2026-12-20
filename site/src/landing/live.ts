@@ -313,12 +313,11 @@ export class Landing {
     this.track.wall = this.wall!.pose;
   }
 
-  /** The corner's chapter number, which opens the overview and closes it. */
+  /** The corner's chapter name, which opens the overview and closes it. */
   private count(): void {
     const n = this.track.current();
     const on = this.track.overview;
-    const pad = (v: number) => String(v).padStart(2, '0');
-    this.root.querySelector('[data-count]')!.textContent = on ? 'Esc' : `${pad(n)} / ${pad(this.data.chapters.length - 1)}`;
+    this.root.querySelector('[data-count]')!.textContent = on ? 'Esc' : '';
     this.root.querySelector('[data-count-title]')!.textContent = on ? 'Close' : this.data.chapters[n].title;
     this.root.querySelector('[data-overview-toggle]')!.setAttribute('aria-expanded', String(on));
   }
