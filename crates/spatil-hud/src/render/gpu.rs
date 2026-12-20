@@ -22,6 +22,8 @@ pub async fn request_device(adapter: &wgpu::Adapter, required_features: wgpu::Fe
 
 /// A window's configured swapchain and the device behind it; the caller owns acquire/present.
 pub struct WindowGpu {
+    /// Kept for the surfaces of later windows on the same device.
+    pub instance: wgpu::Instance,
     pub adapter: wgpu::Adapter,
     pub device: wgpu::Device,
     pub queue: wgpu::Queue,
@@ -48,8 +50,18 @@ pub async fn open_window(
         .expect("no Vulkan adapter available -- hardware-accelerated dmabuf import requires Vulkan");
 
     let (device, queue) = request_device(&adapter, features(&adapter)).await;
+    let config = configure_surface(&surface, &adapter, &device, (width, height));
+    WindowGpu { instance, adapter, device, queue, surface, config }
+}
 
-    let caps = surface.get_capabilities(&adapter);
+/// Configures a window's surface for `device`: sRGB when offered, transparent when offered.
+pub fn configure_surface(
+    surface: &wgpu::Surface<'static>,
+    adapter: &wgpu::Adapter,
+    device: &wgpu::Device,
+    (width, height): (u32, u32),
+) -> wgpu::SurfaceConfiguration {
+    let caps = surface.get_capabilities(adapter);
     let format = caps.formats.iter().copied().find(|f| f.is_srgb()).unwrap_or(caps.formats[0]);
     if !format.is_srgb() {
         // Every blend (night light's multiply included) then runs on gamma-encoded values.
@@ -72,8 +84,8 @@ pub async fn open_window(
         view_formats: vec![],
         desired_maximum_frame_latency: 2,
     };
-    surface.configure(&device, &config);
-    WindowGpu { adapter, device, queue, surface, config }
+    surface.configure(device, &config);
+    config
 }
 
 /// An adapter and device with no surface, for snapshots.

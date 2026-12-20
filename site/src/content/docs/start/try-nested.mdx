@@ -57,4 +57,14 @@ A Spatil in a window is a guest, and it behaves like one:
 
 The window's Wayland app id is `spatil-nested`, so window rules in your compositor can match it.
 
+## More than one screen, in windows
+
+<Key k="debug.nested_outputs" /> opens one window per entry, and each window is a screen of its own, as if you had plugged in several monitors. `SPATIL_NESTED_OUTPUTS` does the same for one run:
+
+```sh
+SPATIL_NESTED_OUTPUTS="1280x800@1, 1024x768@1" scripts/run-nested.sh
+```
+
+The windows are called `nested`, `nested-2` and so on. The extra windows have the app id `spatil-nested-output`, so a window rule can float them. `spatil msg debug_output_add 800x600@1` opens another while Spatil runs, and `spatil msg debug_output_remove nested-2` (or closing the window) takes one away, like plugging a monitor in and out. The last one always stays. The number after `@` is the scale; it is kept for later, and every screen is drawn at scale 1 for now.
+
 When you want the real thing, [run it on the hardware](/docs/start/install/#on-the-real-screen).

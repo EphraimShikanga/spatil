@@ -1,6 +1,6 @@
 ---
 title: Outputs
-lead: Which screen Spatil drives, at what mode, and the cursor it draws there.
+lead: Which screens Spatil drives, at what mode, and the cursor it draws there.
 order: 4
 ---
 import Key from '../../../components/Key.astro';
@@ -21,6 +21,14 @@ mode = "2560x1440@144"
 ```
 
 Spatil renders on the GPU your screen is connected to. On a hybrid laptop that is the integrated GPU, so the copy between GPUs is never needed, and an integrated GPU draws a frame well within its budget.
+
+## Several screens
+
+Every connected screen lights up, each with its own refresh rate. They sit side by side, left to right, tops aligned, and the pointer moves straight from one to the next. The laptop's own panel comes first and holds Familiar, unless <Key k="output.connector" /> names another screen. <Key k="output.mode" /> applies to that first screen; the others use their preferred mode.
+
+For now every screen shows the same view of the world. Making each screen its own window onto one shared world, and plugging screens in and out while Spatil runs, are on the way.
+
+Apps see each screen as its own output, with its real name, make, model and modes, so tools like `wlr-randr` and `wayland-info` list them all. Ask Spatil with `spatil msg outputs`: each screen's place, size and power, and which one holds Familiar. A screenshot takes one screen: `spatil msg screenshot DP-1`, or the first screen when none is named. A bug bundle saves every screen.
 
 ## Scale
 

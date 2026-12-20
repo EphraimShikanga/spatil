@@ -3,7 +3,6 @@
 use std::collections::HashMap;
 use std::time::{Duration, Instant};
 
-use cgmath::{Matrix4, Vector4};
 use hecs::Entity;
 use smithay::desktop::{WindowSurfaceType, find_popup_root_surface, layer_map_for_output};
 use smithay::reexports::wayland_server::Resource;
@@ -13,6 +12,7 @@ use spatil_familiar::idle::IdleNext;
 use spatil_services::idle::{Act, Facts as StageFacts, Machine, Plan, Stage};
 
 use crate::familiar::output_power::PowerCause;
+use crate::outputs::quad_in_view;
 use crate::scene::components::{Popup, Presentation, Transform, WaylandSurface, WindowState};
 use crate::state::SpatilState;
 
@@ -72,43 +72,6 @@ pub fn verdict(facts: &Facts) -> Why {
     } else {
         Why::Visible
     }
-}
-
-/// Whether any of the unit quad `model` places (x, y in -0.5..0.5) lands inside the view
-/// frustum: the quad clipped against the six clip-space planes (wgpu depth, 0..w) leaves
-/// something. A quad crossing the near plane keeps its part in front.
-pub fn quad_in_view(model: Matrix4<f32>, view_proj: Matrix4<f32>) -> bool {
-    let to_clip = view_proj * model;
-    let mut poly: Vec<Vector4<f32>> = [(-0.5, -0.5), (0.5, -0.5), (0.5, 0.5), (-0.5, 0.5)]
-        .iter()
-        .map(|&(x, y)| to_clip * Vector4::new(x, y, 0.0, 1.0))
-        .collect();
-    let planes: [fn(&Vector4<f32>) -> f32; 6] = [
-        |v| v.w - v.x,
-        |v| v.w + v.x,
-        |v| v.w - v.y,
-        |v| v.w + v.y,
-        |v| v.z,
-        |v| v.w - v.z,
-    ];
-    for plane in planes {
-        let mut out = Vec::with_capacity(poly.len() + 2);
-        for (i, &a) in poly.iter().enumerate() {
-            let b = poly[(i + 1) % poly.len()];
-            let (da, db) = (plane(&a), plane(&b));
-            if da >= 0.0 {
-                out.push(a);
-            }
-            if (da >= 0.0) != (db >= 0.0) {
-                out.push(a + (b - a) * (da / (da - db)));
-            }
-        }
-        poly = out;
-        if poly.is_empty() {
-            return false;
-        }
-    }
-    true
 }
 
 #[derive(Debug, Clone)]

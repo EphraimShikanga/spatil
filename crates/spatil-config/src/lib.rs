@@ -453,6 +453,8 @@ pub struct DebugOptions {
     /// Run the idle stages in nested Spatil too (dim and countdown, lock, a simulated screen
     /// off, a logged suspend).
     pub nested_idle: bool,
+    /// Nested only: one window per entry, each an output, e.g. "1280x800@1, 1920x1080@1.5".
+    pub nested_outputs: String,
 }
 
 /// Seconds without input before each idle stage; 0 skips it.

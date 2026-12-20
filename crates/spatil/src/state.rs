@@ -7,6 +7,7 @@ pub mod subsurfaces;
 pub mod presentation;
 pub mod presentation_time;
 pub mod dialogs;
+pub mod frame_callbacks;
 pub mod switching;
 pub mod window_state;
 
@@ -63,7 +64,6 @@ fn component_ratio(target: Vector3<f32>, current: Vector3<f32>) -> Vector3<f32> 
 }
 
 const CENTRED_WINDOW_GRACE: Duration = Duration::from_secs(20);
-const MINIMIZED_FRAME_INTERVAL: Duration = Duration::from_millis(250);
 
 #[derive(Debug)]
 pub struct CentredWindows {
@@ -179,6 +179,8 @@ pub struct SpatilState {
     /// Autostart entries, hooks and the locker, ended on exit.
     pub children: crate::children::Children,
     pub last_frame: std::time::Instant,
+    /// The last vblank that ticked the animations, from whichever output (DRM).
+    pub vblank_clock: Option<Duration>,
     pub drag: Option<Drag>,
     pub resize: Option<crate::input::resize::Resize>,
     pub navigate: Option<Navigate>,
@@ -435,6 +437,7 @@ impl SpatilState {
             activation_env: None,
             children: Default::default(),
             last_frame: std::time::Instant::now(),
+            vblank_clock: None,
             drag: None,
             resize: None,
             navigate: None,
@@ -520,57 +523,6 @@ impl SpatilState {
     /// Resolves the pending `wl_surface.frame()` callbacks of what `index` shows, so clients
     /// draw their next frame. Called by both backends after an output presents a frame;
     /// without it real clients freeze after their first.
-    pub fn send_frame_callbacks(&self, index: usize) {
-        let Some(output) = self.outputs.get(index).map(|s| s.output.clone()) else { return };
-        let elapsed = self.start_time.elapsed();
-        let send = |surface: &smithay::reexports::wayland_server::protocol::wl_surface::WlSurface| {
-            smithay::desktop::utils::send_frames_surface_tree(
-                surface,
-                &output,
-                elapsed,
-                Some(Duration::ZERO),
-                |_, _| Some(output.clone()),
-            );
-        };
-        // Minimized windows keep drawing, slowly: never the primary output, overdue at 4 Hz.
-        let slow = |surface: &smithay::reexports::wayland_server::protocol::wl_surface::WlSurface| {
-            smithay::desktop::utils::send_frames_surface_tree(
-                surface,
-                &output,
-                elapsed,
-                Some(MINIMIZED_FRAME_INTERVAL),
-                |_, _| None,
-            );
-        };
-        let minimized: Vec<ObjectId> = self
-            .world
-            .query::<&WaylandSurface>()
-            .iter()
-            .filter(|(entity, _)| self.is_minimized(self.family_root(*entity)))
-            .map(|(_, s)| s.id.clone())
-            .collect();
-        for toplevel in &self.toplevels {
-            let root = toplevel.wl_surface();
-            let sunk = minimized.contains(&smithay::reexports::wayland_server::Resource::id(root));
-            let popups = PopupManager::popups_for_surface(root).map(|(popup, _)| popup.wl_surface().clone());
-            for surface in std::iter::once(root.clone()).chain(popups) {
-                if sunk { slow(&surface) } else { send(&surface) }
-            }
-        }
-        for surface in self.layer_surfaces() {
-            send(&surface);
-        }
-        for surface in self.lock_surfaces() {
-            send(&surface);
-        }
-        if let Some(surface) = self.client_cursor_surface() {
-            send(&surface);
-        }
-        if let Some(surface) = self.ime_popup_surface() {
-            send(&surface);
-        }
-    }
-
     pub fn reveal_pending(&mut self) {
         let timeout = Duration::from_millis(self.config.windows.map_timeout_ms);
         let has_ipc = !self.ipc_clients.is_empty();

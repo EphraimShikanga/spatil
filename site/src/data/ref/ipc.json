@@ -207,6 +207,24 @@
         {
           "aliases": [],
           "args": null,
+          "example": "spatil msg outputs",
+          "json": {
+            "args": [],
+            "command": "outputs",
+            "lines": [],
+            "text": null,
+            "window_id": null
+          },
+          "lines": null,
+          "name": "outputs",
+          "reply": "outputs",
+          "summary": "Every output: its name, place and size in the layout, scale, power, and which one is primary.",
+          "text": null,
+          "window": null
+        },
+        {
+          "aliases": [],
+          "args": null,
           "example": "spatil msg frame_stats",
           "json": {
             "args": [],
@@ -472,6 +490,42 @@
           "reply": "level_state",
           "summary": "What Level, the on-screen display, is showing.",
           "text": null,
+          "window": null
+        },
+        {
+          "aliases": [],
+          "args": null,
+          "example": "spatil msg debug_output_add 1280x800@1",
+          "json": {
+            "args": [],
+            "command": "debug_output_add",
+            "lines": [],
+            "text": "1280x800@1",
+            "window_id": null
+          },
+          "lines": null,
+          "name": "debug_output_add",
+          "reply": "outputs",
+          "summary": "Nested only: opens one more window as an output, as if a monitor were plugged in.",
+          "text": "a size and scale, `WIDTHxHEIGHT@SCALE`",
+          "window": null
+        },
+        {
+          "aliases": [],
+          "args": null,
+          "example": "spatil msg debug_output_remove nested-2",
+          "json": {
+            "args": [],
+            "command": "debug_output_remove",
+            "lines": [],
+            "text": "nested-2",
+            "window_id": null
+          },
+          "lines": null,
+          "name": "debug_output_remove",
+          "reply": "outputs",
+          "summary": "Nested only: closes an output's window, as if its monitor were unplugged. Never the last one.",
+          "text": "the output's name",
           "window": null
         },
         {
@@ -820,19 +874,19 @@
         {
           "aliases": [],
           "args": null,
-          "example": "spatil msg screenshot",
+          "example": "spatil msg screenshot DP-1",
           "json": {
             "args": [],
             "command": "screenshot",
             "lines": [],
-            "text": null,
+            "text": "DP-1",
             "window_id": null
           },
           "lines": null,
           "name": "screenshot",
           "reply": "screenshot",
-          "summary": "Saves a PNG of the screen, with the cursor.",
-          "text": "optional: a deadline, in Unix milliseconds, after which the request is dropped",
+          "summary": "Saves a PNG of one screen, with the cursor.",
+          "text": "optional, in any order: an output's name (else the primary), and a deadline in Unix milliseconds after which the request is dropped",
           "window": null
         },
         {
@@ -849,7 +903,7 @@
           "lines": null,
           "name": "bug_bundle",
           "reply": "bug_bundle",
-          "summary": "Saves a folder for a bug report: the screen, the scene and the recent log.",
+          "summary": "Saves a folder for a bug report: every screen, the scene and the recent log.",
           "text": "optional: a deadline, in Unix milliseconds, after which the request is dropped",
           "window": null
         }

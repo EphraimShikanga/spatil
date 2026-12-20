@@ -104,11 +104,21 @@ impl SpatilState {
         let outputs: Vec<_> = self
             .outputs
             .iter()
-            .map(|o| {
+            .enumerate()
+            .map(|(i, o)| {
+                let rect = o.rect();
                 serde_json::json!({
                     "name": o.name(),
                     "power": if o.power.on { "on" } else { "off" },
                     "cause": o.power.cause.as_str(),
+                    "primary": i == 0,
+                    "position": [rect.loc.x, rect.loc.y],
+                    "size": [rect.size.w, rect.size.h],
+                    "render_size": [o.render_size.0, o.render_size.1],
+                    "scale": o.scale,
+                    "requested_scale": o.requested_scale,
+                    "make": o.info.make,
+                    "model": o.info.model,
                 })
             })
             .collect();

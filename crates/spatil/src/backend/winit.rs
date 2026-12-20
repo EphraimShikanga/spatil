@@ -13,12 +13,16 @@ use spatil_config::SpatilConfig;
 use crate::backend::{self, OutputTarget};
 use crate::frame_stats::FrameSample;
 use crate::output::OutputInfo;
-use crate::outputs::NewOutput;
+use crate::outputs::{NewOutput, OutputRequest, OutputSpec, nested_name, parse_output_specs};
 use crate::renderer::WgpuState;
 use crate::state::SpatilState;
 
 struct SpatilApp {
     state: Option<SpatilState>,
+    /// The first window's instance and adapter, for later windows' swapchains.
+    gpu: Option<(wgpu::Instance, wgpu::Adapter)>,
+    /// The windows the host pointer is over.
+    hovered: std::collections::HashSet<WindowId>,
     display_handle: DisplayHandle,
     calloop: CalloopEventLoop<'static, SpatilState>,
     config: SpatilConfig,
@@ -40,22 +44,115 @@ impl SpatilState {
     fn nested_slot(&self, id: WindowId) -> Option<usize> {
         self.outputs.iter().position(|s| s.target.nested().is_some_and(|t| t.window.id() == id))
     }
+
+    /// The lowest window number no output uses.
+    fn next_nested_name(&self) -> String {
+        (1..).map(nested_name).find(|name| self.outputs.by_name(name).is_none()).unwrap()
+    }
+}
+
+/// `SPATIL_NESTED_OUTPUTS`, else `[debug] nested_outputs`.
+fn nested_specs(config: &SpatilConfig) -> Vec<OutputSpec> {
+    let list = std::env::var("SPATIL_NESTED_OUTPUTS").unwrap_or_else(|_| config.debug.nested_outputs.clone());
+    let (specs, errors) = parse_output_specs(&list);
+    for err in errors {
+        tracing::warn!("nested_outputs: {err}; skipped");
+    }
+    specs
+}
+
+fn open_window(event_loop: &ActiveEventLoop, name: &str, spec: Option<OutputSpec>) -> Result<Arc<Window>, String> {
+    // The app id lets the host compositor's window rules find the nested window; extra
+    // outputs get their own so a rule can float them instead of filling the screen.
+    let (app_id, title) = match name {
+        "nested" => ("spatil-nested", "Spatil Compositor".to_string()),
+        _ => ("spatil-nested-output", format!("Spatil ({name})")),
+    };
+    let mut attributes = WindowAttributesExtWayland::with_name(Window::default_attributes(), app_id, "").with_title(title);
+    if let Some(spec) = spec {
+        attributes = attributes.with_inner_size(winit::dpi::PhysicalSize::new(spec.width, spec.height));
+    }
+    let window = Arc::new(event_loop.create_window(attributes).map_err(|e| e.to_string())?);
+    // Spatil draws the cursor itself, so the host's must not show over it.
+    window.set_cursor_visible(false);
+    Ok(window)
+}
+
+fn nested_target(window: Arc<Window>, surface: wgpu::Surface<'static>, surface_config: wgpu::SurfaceConfiguration) -> NestedTarget {
+    NestedTarget { window, surface, surface_config, needs_reconfigure: false, dark_shown: false }
+}
+
+impl SpatilApp {
+    /// One more window as an output, right of the others.
+    fn add_window(&mut self, event_loop: &ActiveEventLoop, spec: OutputSpec) {
+        let (Some(state), Some((instance, adapter))) = (self.state.as_mut(), self.gpu.as_ref()) else { return };
+        let name = state.next_nested_name();
+        let made = open_window(event_loop, &name, Some(spec))
+            .and_then(|window| Ok((window.clone(), state.wgpu_state.nested_surface(instance, adapter, window)?)));
+        let (window, (surface, surface_config)) = match made {
+            Ok(made) => made,
+            Err(err) => return tracing::warn!("cannot open a window for {name}: {err}"),
+        };
+        let mut info = nested_output(&window);
+        info.name = name.clone();
+        let render_size = (surface_config.width, surface_config.height);
+        let position = crate::outputs::next_position(&state.outputs.rects());
+        state.add_output(NewOutput {
+            info,
+            target: OutputTarget::Nested(nested_target(window.clone(), surface, surface_config)),
+            render_size,
+            position,
+        });
+        note_scale(state, &name, spec);
+        window.request_redraw();
+    }
+
+    /// What IPC asked for since the last dispatch.
+    fn serve_output_requests(&mut self, event_loop: &ActiveEventLoop) {
+        let requests = match self.state.as_mut() {
+            Some(state) => std::mem::take(&mut state.outputs.requests),
+            None => return,
+        };
+        if requests.is_empty() {
+            return;
+        }
+        for request in requests {
+            match request {
+                OutputRequest::Add(spec) => self.add_window(event_loop, spec),
+                OutputRequest::Remove(name) => {
+                    if let Some(state) = self.state.as_mut()
+                        && let Err(err) = state.remove_output(&name)
+                    {
+                        tracing::warn!("debug_output_remove: {err}");
+                    }
+                }
+            }
+        }
+        if let Some(state) = self.state.as_mut() {
+            state.broadcast_outputs();
+        }
+    }
+}
+
+fn note_scale(state: &mut SpatilState, name: &str, spec: OutputSpec) {
+    if let Some(slot) = state.outputs.by_name_mut(name) {
+        slot.requested_scale = spec.scale;
+    }
+    if spec.scale != 1.0 {
+        tracing::info!("output {name}: scale {} is kept for later; it is drawn at scale 1 for now", spec.scale);
+    }
 }
 
 impl ApplicationHandler for SpatilApp {
     fn resumed(&mut self, event_loop: &ActiveEventLoop) {
         if self.state.is_none() {
-            // The app id lets the host compositor's window rules find the nested window.
-            let window_attributes =
-                WindowAttributesExtWayland::with_name(Window::default_attributes(), "spatil-nested", "")
-                    .with_title("Spatil Compositor");
-            let window = Arc::new(event_loop.create_window(window_attributes).unwrap());
-            // Spatil draws the cursor itself, so the host's must not show over it.
-            window.set_cursor_visible(false);
+            let specs = nested_specs(&self.config);
+            let window = open_window(event_loop, "nested", specs.first().copied()).unwrap();
 
-            let (wgpu_state, surface, surface_config) =
-                pollster::block_on(WgpuState::new_winit(window.clone(), &self.config));
+            let (wgpu_state, swapchain) = pollster::block_on(WgpuState::new_winit(window.clone(), &self.config));
             backend::export_socket(&self.socket_name);
+            let (surface, surface_config) = (swapchain.surface, swapchain.config);
+            self.gpu = Some((swapchain.instance, swapchain.adapter));
 
             let info = nested_output(&window);
             let render_size = (surface_config.width, surface_config.height);
@@ -68,19 +165,19 @@ impl ApplicationHandler for SpatilApp {
             );
             state.add_output(NewOutput {
                 info,
-                target: OutputTarget::Nested(NestedTarget {
-                    window,
-                    surface,
-                    surface_config,
-                    needs_reconfigure: false,
-                    dark_shown: false,
-                }),
+                target: OutputTarget::Nested(nested_target(window, surface, surface_config)),
                 render_size,
                 position: (0, 0).into(),
             });
+            if let Some(&spec) = specs.first() {
+                note_scale(&mut state, "nested", spec);
+            }
             state.begin_session();
             state.start_borrowing();
             self.state = Some(state);
+            for &spec in specs.iter().skip(1) {
+                self.add_window(event_loop, spec);
+            }
         }
     }
 
@@ -93,6 +190,7 @@ impl ApplicationHandler for SpatilApp {
     }
 
     fn window_event(&mut self, event_loop: &ActiveEventLoop, id: WindowId, event: WindowEvent) {
+        self.serve_output_requests(event_loop);
         let state = if let Some(state) = &mut self.state {
             state
         } else {
@@ -101,6 +199,13 @@ impl ApplicationHandler for SpatilApp {
         let Some(index) = state.nested_slot(id) else { return };
 
         match event {
+            WindowEvent::CloseRequested if state.outputs.len() > 1 => {
+                let name = state.outputs.get(index).map(|s| s.info.name.clone()).unwrap_or_default();
+                if let Err(err) = state.remove_output(&name) {
+                    tracing::warn!("closing {name}: {err}");
+                }
+                state.broadcast_outputs();
+            }
             WindowEvent::CloseRequested => {
                 event_loop.exit();
             }
@@ -115,6 +220,7 @@ impl ApplicationHandler for SpatilApp {
                 let mode = nested_output(&target.window).current;
                 state.resize_output(&name, size.width, size.height);
                 state.set_output_mode(&name, mode);
+                state.outputs.relayout();
             }
             WindowEvent::KeyboardInput { event, .. } => {
                 state.handle_keyboard(event);
@@ -123,8 +229,15 @@ impl ApplicationHandler for SpatilApp {
                     event_loop.exit();
                 }
             }
-            WindowEvent::CursorEntered { .. } => state.cursor.inside = true,
-            WindowEvent::CursorLeft { .. } => state.cursor.inside = false,
+            // Entering one window may come before leaving the other.
+            WindowEvent::CursorEntered { .. } => {
+                self.hovered.insert(id);
+                state.cursor.inside = true;
+            }
+            WindowEvent::CursorLeft { .. } => {
+                self.hovered.remove(&id);
+                state.cursor.inside = !self.hovered.is_empty();
+            }
             WindowEvent::CursorMoved { position, .. } => {
                 state.handle_pointer_motion(index, position);
             }
@@ -234,7 +347,7 @@ impl ApplicationHandler for SpatilApp {
                 } else if let Some(slot) = state.outputs.get_mut(index) {
                     slot.frame_stats.record_skipped();
                 }
-                state.render_capture(index);
+                state.render_capture();
                 state.poll_capture();
 
                 self.calloop
@@ -259,6 +372,8 @@ fn nested_output(window: &Window) -> OutputInfo {
     let size = window.inner_size();
     let refresh = window
         .current_monitor()
+        // Wayland hosts name the monitor only once the window is mapped.
+        .or_else(|| window.available_monitors().next())
         .and_then(|m| m.refresh_rate_millihertz())
         .unwrap_or(60_000);
     OutputInfo::nested(size.width as i32, size.height as i32, refresh as i32)
@@ -281,6 +396,8 @@ pub fn run(config: SpatilConfig) {
 
     let mut app = SpatilApp {
         state: None,
+        gpu: None,
+        hovered: Default::default(),
         display_handle,
         calloop,
         config,

@@ -2,6 +2,8 @@
 
 use std::time::Duration;
 
+use cgmath::{Matrix4, Vector4};
+
 use smithay::output::Output;
 use smithay::reexports::wayland_server::Resource;
 use smithay::reexports::wayland_server::backend::GlobalId;
@@ -39,6 +41,8 @@ pub struct OutputSlot {
     pub info: OutputInfo,
     pub position: Point<i32, Logical>,
     pub scale: f64,
+    /// The scale a nested spec or the config asked for; applied from E6 on.
+    pub requested_scale: f64,
     pub transform: Transform,
     /// The pixels it renders at.
     pub render_size: (u32, u32),
@@ -117,15 +121,136 @@ pub fn clamp_to(rects: &[Rectangle<i32, Logical>], point: Point<f64, Logical>) -
         .unwrap_or(point)
 }
 
+/// The unit quad `model` places (x, y in -0.5..0.5), in clip space, clipped against the six
+/// clip-space planes (wgpu depth, 0..w). A quad crossing the near plane keeps its part in front.
+fn clip_quad(model: Matrix4<f32>, view_proj: Matrix4<f32>) -> Vec<Vector4<f32>> {
+    let to_clip = view_proj * model;
+    let mut poly: Vec<Vector4<f32>> = [(-0.5, -0.5), (0.5, -0.5), (0.5, 0.5), (-0.5, 0.5)]
+        .iter()
+        .map(|&(x, y)| to_clip * Vector4::new(x, y, 0.0, 1.0))
+        .collect();
+    let planes: [fn(&Vector4<f32>) -> f32; 6] = [
+        |v| v.w - v.x,
+        |v| v.w + v.x,
+        |v| v.w - v.y,
+        |v| v.w + v.y,
+        |v| v.z,
+        |v| v.w - v.z,
+    ];
+    for plane in planes {
+        let mut out = Vec::with_capacity(poly.len() + 2);
+        for (i, &a) in poly.iter().enumerate() {
+            let b = poly[(i + 1) % poly.len()];
+            let (da, db) = (plane(&a), plane(&b));
+            if da >= 0.0 {
+                out.push(a);
+            }
+            if (da >= 0.0) != (db >= 0.0) {
+                out.push(a + (b - a) * (da / (da - db)));
+            }
+        }
+        poly = out;
+        if poly.is_empty() {
+            break;
+        }
+    }
+    poly
+}
+
+/// Whether any of the quad lands inside the view frustum.
+pub fn quad_in_view(model: Matrix4<f32>, view_proj: Matrix4<f32>) -> bool {
+    !clip_quad(model, view_proj).is_empty()
+}
+
+/// The share of the screen the quad covers, 0..1.
+pub fn quad_view_fraction(model: Matrix4<f32>, view_proj: Matrix4<f32>) -> f32 {
+    let poly = clip_quad(model, view_proj);
+    let ndc: Vec<(f32, f32)> = poly.iter().filter(|v| v.w > f32::EPSILON).map(|v| (v.x / v.w, v.y / v.w)).collect();
+    if ndc.len() < 3 {
+        return 0.0;
+    }
+    let twice: f32 = (0..ndc.len())
+        .map(|i| {
+            let (a, b) = (ndc[i], ndc[(i + 1) % ndc.len()]);
+            a.0 * b.1 - b.0 * a.1
+        })
+        .sum();
+    // NDC spans 2 x 2.
+    (twice.abs() / 2.0 / 4.0).clamp(0.0, 1.0)
+}
+
+/// One nested output asked for: its window's size and the scale it will have.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct OutputSpec {
+    pub width: u32,
+    pub height: u32,
+    pub scale: f64,
+}
+
+/// `WxH` or `WxH@scale`.
+pub fn parse_output_spec(entry: &str) -> Result<OutputSpec, String> {
+    let entry = entry.trim();
+    let (size, scale) = match entry.split_once('@') {
+        Some((size, scale)) => (size, scale.trim().parse::<f64>().map_err(|_| format!("bad scale in \"{entry}\""))?),
+        None => (entry, 1.0),
+    };
+    let (w, h) = size.trim().split_once(['x', 'X']).ok_or_else(|| format!("\"{entry}\" is not WIDTHxHEIGHT"))?;
+    let width = w.trim().parse::<u32>().map_err(|_| format!("bad width in \"{entry}\""))?;
+    let height = h.trim().parse::<u32>().map_err(|_| format!("bad height in \"{entry}\""))?;
+    if width == 0 || height == 0 || !(0.25..=8.0).contains(&scale) {
+        return Err(format!("\"{entry}\" is out of range"));
+    }
+    Ok(OutputSpec { width, height, scale })
+}
+
+/// A comma-separated list; bad entries come back as errors beside the good ones.
+pub fn parse_output_specs(list: &str) -> (Vec<OutputSpec>, Vec<String>) {
+    let mut specs = Vec::new();
+    let mut errors = Vec::new();
+    for entry in list.split(',').filter(|e| !e.trim().is_empty()) {
+        match parse_output_spec(entry) {
+            Ok(spec) => specs.push(spec),
+            Err(err) => errors.push(err),
+        }
+    }
+    (specs, errors)
+}
+
+/// Where the next output goes: right of every other, top-aligned.
+pub fn next_position(rects: &[Rectangle<i32, Logical>]) -> Point<i32, Logical> {
+    let x = rects.iter().map(|r| r.loc.x + r.size.w).max().unwrap_or(0);
+    let y = rects.iter().map(|r| r.loc.y).min().unwrap_or(0);
+    (x, y).into()
+}
+
+/// The nested output name for the `n`th window (1-based): `nested`, then `nested-2`…
+pub fn nested_name(n: usize) -> String {
+    if n <= 1 { "nested".into() } else { format!("nested-{n}") }
+}
+
+/// Whether a connector is the laptop's own panel.
+pub fn is_internal(connector: &str) -> bool {
+    ["eDP", "LVDS", "DSI"].iter().any(|p| connector.starts_with(p))
+}
+
 /// The smallest rectangle holding every output.
 pub fn union(rects: &[Rectangle<i32, Logical>]) -> Option<Rectangle<i32, Logical>> {
     let first = *rects.first()?;
     Some(rects[1..].iter().fold(first, |acc, r| acc.merge(*r)))
 }
 
+/// An output change only the backend can make (nested: opening or closing a window).
+#[derive(Debug, Clone, PartialEq)]
+pub enum OutputRequest {
+    Add(OutputSpec),
+    Remove(String),
+}
+
 #[derive(Default)]
 pub struct Outputs {
     slots: Vec<OutputSlot>,
+    /// Waiting for the backend, which serves them after the loop's dispatch.
+    pub requests: Vec<OutputRequest>,
 }
 
 impl Outputs {
@@ -187,7 +312,7 @@ impl Outputs {
         self.slots.iter_mut().find(|s| &s.output == output)
     }
 
-    fn rects(&self) -> Vec<Rectangle<i32, Logical>> {
+    pub fn rects(&self) -> Vec<Rectangle<i32, Logical>> {
         self.slots.iter().map(OutputSlot::rect).collect()
     }
 
@@ -208,6 +333,36 @@ impl Outputs {
 
     pub(crate) fn push(&mut self, slot: OutputSlot) {
         self.slots.push(slot);
+    }
+
+    pub(crate) fn remove(&mut self, index: usize) -> OutputSlot {
+        self.slots.remove(index)
+    }
+
+    /// Lines the outputs up left to right, top-aligned, in slot order.
+    pub(crate) fn relayout(&mut self) {
+        let mut x = 0;
+        for slot in &mut self.slots {
+            let at: Point<i32, Logical> = (x, 0).into();
+            x += slot.rect().size.w;
+            if slot.position != at {
+                slot.position = at;
+                slot.output.change_current_state(None, None, None, Some(at));
+            }
+        }
+    }
+}
+
+/// How long a removed output's global stays, disabled, before it is destroyed.
+const GLOBAL_LINGER: Duration = Duration::from_secs(10);
+
+fn move_layers(from: &Output, to: &Output) {
+    let layers: Vec<_> = smithay::desktop::layer_map_for_output(from).layers().cloned().collect();
+    for layer in layers {
+        smithay::desktop::layer_map_for_output(from).unmap_layer(&layer);
+        if let Err(err) = smithay::desktop::layer_map_for_output(to).map_layer(&layer) {
+            tracing::warn!("cannot move a layer surface to {}: {err}", to.name());
+        }
     }
 }
 
@@ -234,12 +389,17 @@ impl SpatilState {
         if self.outputs.is_empty() {
             self.wgpu_state.set_hud_size(w, h);
         }
+        tracing::info!(
+            "output {name}: {}x{} at {},{} ({} {})",
+            w, h, position.x, position.y, info.make, info.model
+        );
         self.outputs.push(OutputSlot {
             output,
             global,
             info,
             position,
             scale: 1.0,
+            requested_scale: 1.0,
             transform: Transform::Normal,
             render_size: (w, h),
             camera,
@@ -254,6 +414,66 @@ impl SpatilState {
             last_frame: FrameDraw::default(),
         });
         name
+    }
+
+    /// The one way an output leaves: its global goes (after clients have had time to see it
+    /// disabled), its layer surfaces move to the new primary, the pointer stays on screen.
+    /// Refused for the last output.
+    pub fn remove_output(&mut self, name: &str) -> Result<(), String> {
+        let index = self.outputs.index_of(name).ok_or_else(|| format!("no output called {name}"))?;
+        if self.outputs.len() == 1 {
+            return Err(format!("{name} is the only output"));
+        }
+        let was_primary = index == 0;
+        let slot = self.outputs.remove(index);
+        self.display_handle.disable_global::<SpatilState>(slot.global.clone());
+        let global = slot.global.clone();
+        let removed = self.loop_handle.insert_source(
+            smithay::reexports::calloop::timer::Timer::from_duration(GLOBAL_LINGER),
+            move |_, _, state: &mut SpatilState| {
+                state.display_handle.remove_global::<SpatilState>(global.clone());
+                smithay::reexports::calloop::timer::TimeoutAction::Drop
+            },
+        );
+        if let Err(err) = removed {
+            tracing::warn!("cannot schedule the removal of {name}'s global: {err}");
+        }
+        if was_primary && let Some(primary) = self.outputs.primary() {
+            let (w, h) = primary.render_size;
+            let new = primary.output.clone();
+            self.wgpu_state.set_hud_size(w, h);
+            move_layers(&slot.output, &new);
+        }
+        self.outputs.relayout();
+        self.pointer_location = self.outputs.clamp(self.pointer_location);
+        self.rearrange_layers();
+        tracing::info!("output {name} removed");
+        Ok(())
+    }
+
+    /// IPC: opens one more nested window as an output. Nested only.
+    pub fn debug_output_add(&mut self, spec: &str) {
+        if self.backend.native() {
+            return tracing::warn!("debug_output_add is nested only");
+        }
+        match parse_output_spec(spec) {
+            Ok(spec) => self.outputs.requests.push(OutputRequest::Add(spec)),
+            Err(err) => tracing::warn!("debug_output_add: {err}"),
+        }
+    }
+
+    /// IPC: closes a nested output's window. Nested only; never the last one.
+    pub fn debug_output_remove(&mut self, name: &str) {
+        if self.backend.native() {
+            return tracing::warn!("debug_output_remove is nested only");
+        }
+        self.outputs.requests.push(OutputRequest::Remove(name.to_string()));
+    }
+
+    /// After the backend served the requests: what the outputs are now.
+    pub fn broadcast_outputs(&mut self) {
+        let event = spatil_ipc::SpatilEvent::with_data("outputs", self.outputs_report());
+        self.broadcast_event(&event);
     }
 
     /// Draws output `index`'s frame and keeps what it drew.

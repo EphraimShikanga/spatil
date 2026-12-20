@@ -58,3 +58,63 @@ fn crtcs_go_first_come_first_served() {
     assert_eq!(assign_crtcs(&[vec![1], vec![1]]), vec![Some(1), None]);
     assert_eq!(assign_crtcs(&[vec![1, 2], vec![1], vec![3]]), vec![Some(1), None, Some(3)]);
 }
+
+#[test]
+fn specs_parse_size_and_scale() {
+    assert_eq!(parse_output_spec("1280x800@1"), Ok(OutputSpec { width: 1280, height: 800, scale: 1.0 }));
+    assert_eq!(parse_output_spec(" 1920x1080@1.5 "), Ok(OutputSpec { width: 1920, height: 1080, scale: 1.5 }));
+    assert_eq!(parse_output_spec("640X480"), Ok(OutputSpec { width: 640, height: 480, scale: 1.0 }));
+    assert!(parse_output_spec("1280").is_err());
+    assert!(parse_output_spec("0x800").is_err());
+    assert!(parse_output_spec("1280x800@0").is_err());
+    assert!(parse_output_spec("1280x800@big").is_err());
+}
+
+#[test]
+fn spec_lists_keep_the_good_entries() {
+    let (specs, errors) = parse_output_specs("1280x800@1, 1920x1080@1.5");
+    assert_eq!(specs.len(), 2);
+    assert!(errors.is_empty());
+    let (specs, errors) = parse_output_specs("800x600, nonsense, ");
+    assert_eq!(specs, vec![OutputSpec { width: 800, height: 600, scale: 1.0 }]);
+    assert_eq!(errors.len(), 1);
+    assert_eq!(parse_output_specs(""), (vec![], vec![]));
+}
+
+#[test]
+fn outputs_line_up_left_to_right() {
+    assert_eq!(next_position(&[]), Point::from((0, 0)));
+    assert_eq!(next_position(&[rect(0, 0, 1280, 800)]), Point::from((1280, 0)));
+    assert_eq!(next_position(&[rect(0, 0, 1280, 800), rect(1280, 0, 1920, 1080)]), Point::from((3200, 0)));
+}
+
+#[test]
+fn nested_names_count_from_one() {
+    assert_eq!(nested_name(1), "nested");
+    assert_eq!(nested_name(2), "nested-2");
+}
+
+#[test]
+fn the_laptop_panel_is_internal() {
+    assert!(is_internal("eDP-1"));
+    assert!(is_internal("LVDS-1"));
+    assert!(!is_internal("DP-1"));
+    assert!(!is_internal("HDMI-A-1"));
+}
+
+#[test]
+fn covered_share_of_the_screen() {
+    use cgmath::{Point3, Vector3};
+    let mut camera = Camera::new(1.0);
+    camera.eye = Point3::new(0.0, 0.0, 10.0);
+    camera.target = Point3::new(0.0, 0.0, 0.0);
+    camera.up = Vector3::unit_y();
+    let vp = camera.build_view_projection_matrix();
+    let small = Matrix4::from_scale(0.5);
+    let big = Matrix4::from_scale(1.0);
+    let (a, b) = (quad_view_fraction(small, vp), quad_view_fraction(big, vp));
+    assert!(a > 0.0 && (b / a - 4.0).abs() < 0.01, "a quad twice as wide covers four times as much ({a} vs {b})");
+    assert_eq!(quad_view_fraction(Matrix4::from_translation(Vector3::new(500.0, 0.0, 0.0)), vp), 0.0);
+    // Filling the view and beyond is all of it.
+    assert!((quad_view_fraction(Matrix4::from_scale(1000.0), vp) - 1.0).abs() < 1e-4);
+}

@@ -16,7 +16,7 @@ pub(crate) use dmabuf::query_render_node_dev_t;
 pub use frame::{FrameDraw, RenderTarget};
 pub use lock::LockView;
 pub(crate) use state::device_features;
-pub use state::{HudQuad, WgpuState};
+pub use state::{HudQuad, NestedSwapchain, WgpuState};
 pub use textures::SurfaceQuad;
 
 #[cfg(test)]

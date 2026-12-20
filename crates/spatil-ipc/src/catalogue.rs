@@ -127,6 +127,10 @@ pub const COMMANDS: &[CommandDoc] = &[
         "Each display: its name, mode, scale and place.",
     ),
     state(
+        "outputs",
+        "Every output: its name, place and size in the layout, scale, power, and which one is primary.",
+    ),
+    state(
         "frame_stats",
         "How long recent frames took to draw and present.",
     ),
@@ -326,13 +330,13 @@ pub const COMMANDS: &[CommandDoc] = &[
         )
     },
     CommandDoc {
-        text: "optional: a deadline, in Unix milliseconds, after which the request is dropped",
+        text: "optional, in any order: an output's name (else the primary), and a deadline in Unix milliseconds after which the request is dropped",
         reply: Some("screenshot"),
         ..cmd(
             "screenshot",
             "Capture",
-            "Saves a PNG of the screen, with the cursor.",
-            "screenshot",
+            "Saves a PNG of one screen, with the cursor.",
+            "screenshot DP-1",
         )
     },
     CommandDoc {
@@ -341,7 +345,7 @@ pub const COMMANDS: &[CommandDoc] = &[
         ..cmd(
             "bug_bundle",
             "Capture",
-            "Saves a folder for a bug report: the screen, the scene and the recent log.",
+            "Saves a folder for a bug report: every screen, the scene and the recent log.",
             "bug_bundle",
         )
     },
@@ -376,6 +380,26 @@ pub const COMMANDS: &[CommandDoc] = &[
     CommandDoc {
         args: "1 for closed, 0 for open",
         ..cmd("lid", "Input", "Plays the lid closing or opening.", "lid 1")
+    },
+    CommandDoc {
+        text: "a size and scale, `WIDTHxHEIGHT@SCALE`",
+        reply: Some("outputs"),
+        ..cmd(
+            "debug_output_add",
+            "State",
+            "Nested only: opens one more window as an output, as if a monitor were plugged in.",
+            "debug_output_add 1280x800@1",
+        )
+    },
+    CommandDoc {
+        text: "the output's name",
+        reply: Some("outputs"),
+        ..cmd(
+            "debug_output_remove",
+            "State",
+            "Nested only: closes an output's window, as if its monitor were unplugged. Never the last one.",
+            "debug_output_remove nested-2",
+        )
     },
     CommandDoc {
         text: "on or off",

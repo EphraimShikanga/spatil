@@ -143,22 +143,21 @@ fn try_run(config: SpatilConfig) -> Result<(), String> {
     let gbm = GbmDevice::new(drm_fd.clone()).map_err(|e| format!("GbmDevice::new: {e}"))?;
 
     let usable = usable_outputs(&drm, &config.output)?;
-    for other in usable.iter().skip(1) {
-        tracing::info!("output {} is connected too; one output is shown for now", other.info.name);
+    for picked in &usable {
+        let (w, h) = picked.mode.size();
+        tracing::info!(
+            "output: {} ({} {}, serial {:?}, {}x{} mm) mode {w}x{h}@{:.3}Hz crtc {:?}",
+            picked.info.name,
+            picked.info.make,
+            picked.info.model,
+            picked.info.serial,
+            picked.info.size_mm.0,
+            picked.info.size_mm.1,
+            picked.info.current.refresh as f64 / 1000.0,
+            picked.crtc,
+        );
     }
-    let picked = usable.into_iter().next().ok_or("no connected connector with a usable CRTC found")?;
-    let PickedOutput { connector, crtc, mode, .. } = picked;
-    let (mw, mh) = mode.size();
-    tracing::info!(
-        "output: {} ({} {}, serial {:?}, {}x{} mm) mode {mw}x{mh}@{:.3}Hz crtc {crtc:?}",
-        picked.info.name,
-        picked.info.make,
-        picked.info.model,
-        picked.info.serial,
-        picked.info.size_mm.0,
-        picked.info.size_mm.1,
-        picked.info.current.refresh as f64 / 1000.0,
-    );
+    let (mw, mh) = usable.first().ok_or("no connected connector with a usable CRTC found")?.mode.size();
 
     let instance = gpu::vulkan_instance();
     let adapter = pick_adapter(&instance, render_dev)?;
@@ -201,20 +200,15 @@ fn try_run(config: SpatilConfig) -> Result<(), String> {
 
     let mut allocator =
         GbmAllocator::new(gbm.clone(), GbmBufferFlags::SCANOUT | GbmBufferFlags::RENDERING);
-    let surface = drm
-        .create_surface(crtc, mode, &[connector])
-        .map_err(|e| format!("create_surface: {e}"))?;
-    let ring = build_ring(
-        &wgpu_state.device,
-        &drm_fd,
-        &mut allocator,
-        &render_mods,
-        mw,
-        mh,
-    )?;
-    tracing::info!("allocated {} scanout buffers", ring.len());
-
-    let cursor = init_cursor(&drm);
+    let mut targets = Vec::new();
+    for (i, picked) in usable.into_iter().enumerate() {
+        match scanout_target(&mut drm, &drm_fd, &mut allocator, &render_mods, &wgpu_state.device, &picked) {
+            Ok(target) => targets.push((picked.info, target)),
+            // Without the primary there is nothing to show; a second screen can stay dark.
+            Err(err) if i == 0 => return Err(err),
+            Err(err) => tracing::warn!("{} stays dark: {err}", picked.info.name),
+        }
+    }
 
     let backend::Harness {
         mut calloop,
@@ -242,25 +236,16 @@ fn try_run(config: SpatilConfig) -> Result<(), String> {
         render_mods,
         active: true,
     }));
-    state.add_output(NewOutput {
-        info: picked.info.clone(),
-        target: OutputTarget::Drm(Box::new(DrmTarget {
-            surface,
-            connector,
-            modes: picked.modes,
-            pending_mode: None,
-            crtc,
-            ring,
-            mode_size: (mw as i32, mh as i32),
-            connected: true,
-            powered: true,
-            clear_pending: false,
-            cursor,
-            locked_flip: false,
-        })),
-        render_size: (mw as u32, mh as u32),
-        position: (0, 0).into(),
-    });
+    for (info, target) in targets {
+        let (w, h) = target.mode_size;
+        let position = crate::outputs::next_position(&state.outputs.rects());
+        state.add_output(NewOutput {
+            info,
+            target: OutputTarget::Drm(Box::new(target)),
+            render_size: (w as u32, h as u32),
+            position,
+        });
+    }
 
     let mut libinput = Libinput::new_with_udev(LibinputSessionInterface::from(session.clone()));
     libinput
@@ -409,7 +394,7 @@ impl SpatilState {
         let frame = self.render_output(index, &view);
         let feedback = self.take_frame_feedback(index);
         let rendered = Instant::now();
-        self.render_capture(index);
+        self.render_capture();
 
         // Block until the GPU write completes before scanning out. A KMS in-fence
         // would avoid the CPU stall, but wgpu 30 exposes no exportable fence from
@@ -458,7 +443,7 @@ impl SpatilState {
         let flipped = match result {
             Ok(()) => {
                 if !vblank.first_flip_done {
-                    tracing::info!("initial modeset committed; display should be live");
+                    tracing::info!("{}: initial modeset committed; display should be live", slot.info.name);
                 }
                 vblank.front = idx;
                 vblank.first_flip_done = true;
@@ -512,6 +497,13 @@ impl SpatilState {
             vblank.last = None;
             target.locked_flip = false;
             target.rearm_cursor(&drm.device);
+        }
+        // Nothing else is flipping: the animation clock stopped with it, so its gap is no step.
+        let others_live = self.outputs.iter().enumerate().any(|(i, o)| {
+            i != index && o.vblank.first_flip_done && o.target.drm().is_some_and(|t| t.powered && t.connected)
+        });
+        if !others_live {
+            self.vblank_clock = None;
         }
         self.render_drm_frame(index, 0.0, true);
     }
@@ -606,23 +598,24 @@ impl SpatilState {
         Some(retired)
     }
 
+    /// Records output `index`'s vblank interval; returns the animation step, which is
+    /// shared by every output.
     pub fn vblank_dt_ms(&mut self, index: usize, now: Option<Duration>) -> f32 {
-        let Some(slot) = self.outputs.get_mut(index) else {
-            return 16.6;
-        };
-        match (now, slot.vblank.last) {
-            (Some(now), Some(last)) => {
-                slot.vblank.last = Some(now);
-                let interval = now.saturating_sub(last).as_secs_f32() * 1000.0;
-                slot.frame_stats.record_interval(interval);
-                interval
+        if let Some(slot) = self.outputs.get_mut(index)
+            && let Some(now) = now
+        {
+            if let Some(last) = slot.vblank.last {
+                slot.frame_stats.record_interval(now.saturating_sub(last).as_secs_f32() * 1000.0);
             }
-            (Some(now), None) => {
-                slot.vblank.last = Some(now);
-                0.0
-            }
-            (None, _) => 16.6,
+            slot.vblank.last = Some(now);
         }
+        let now = now.unwrap_or_else(|| Duration::from(smithay::utils::Clock::<smithay::utils::Monotonic>::new().now()));
+        let dt = match self.vblank_clock {
+            Some(last) => now.saturating_sub(last).as_secs_f32() * 1000.0,
+            None => 0.0,
+        };
+        self.vblank_clock = Some(now);
+        dt
     }
 
     pub fn handle_connector_hotplug(&mut self) {
@@ -636,11 +629,11 @@ impl SpatilState {
                 .unwrap_or(false);
             match (connected, target.connected) {
                 (false, true) => {
-                    tracing::warn!("output disconnected; pausing scanout");
+                    tracing::warn!("output {} disconnected; pausing its scanout", slot.info.name);
                     target.connected = false;
                 }
                 (true, false) => {
-                    tracing::info!("output reconnected; restart Spatil to re-initialize it");
+                    tracing::info!("output {} reconnected; restart Spatil to re-initialize it", slot.info.name);
                 }
                 _ => {}
             }
@@ -680,6 +673,17 @@ impl SpatilState {
         let active = self.backend.active();
         let Some(drm) = self.backend.drm() else { return false };
         let Some(index) = self.outputs.index_at(self.pointer_location) else { return false };
+        // One pointer: the plane follows it to the output it is on.
+        for (i, slot) in self.outputs.iter_mut().enumerate() {
+            if i == index || !active {
+                continue;
+            }
+            if let Some(target) = slot.target.drm_mut()
+                && let Some(cursor) = target.cursor.as_mut().filter(|c| c.armed)
+            {
+                disarm(&drm.device, target.crtc, cursor);
+            }
+        }
         let Some(target) = self.outputs.get_mut(index).and_then(|s| s.target.drm_mut()) else { return false };
         if !active || !target.powered {
             return true;
@@ -788,6 +792,37 @@ impl DrmTarget {
     }
 }
 
+/// A connector's surface on its CRTC, its scanout ring and its cursor plane's buffers.
+fn scanout_target(
+    drm: &mut DrmDevice,
+    drm_fd: &DrmDeviceFd,
+    allocator: &mut GbmAllocator<DrmDeviceFd>,
+    render_mods: &[Modifier],
+    device: &wgpu::Device,
+    picked: &PickedOutput,
+) -> Result<DrmTarget, String> {
+    let (w, h) = picked.mode.size();
+    let surface = drm
+        .create_surface(picked.crtc, picked.mode, &[picked.connector])
+        .map_err(|e| format!("create_surface: {e}"))?;
+    let ring = build_ring(device, drm_fd, allocator, render_mods, w, h)?;
+    tracing::info!("{}: allocated {} scanout buffers", picked.info.name, ring.len());
+    Ok(DrmTarget {
+        surface,
+        connector: picked.connector,
+        modes: picked.modes.clone(),
+        pending_mode: None,
+        crtc: picked.crtc,
+        ring,
+        mode_size: (w as i32, h as i32),
+        connected: true,
+        powered: true,
+        clear_pending: false,
+        cursor: init_cursor(drm),
+        locked_flip: false,
+    })
+}
+
 fn init_cursor(device: &DrmDevice) -> Option<HwCursor> {
     let size = device.cursor_size();
     let (w, h) = (size.w.max(1), size.h.max(1));
@@ -811,8 +846,9 @@ struct PickedOutput {
     info: OutputInfo,
 }
 
-/// Every connected connector that can get a CRTC no earlier one took, `[output] connector`
-/// first when it names one.
+/// Every connected connector that can get a CRTC no earlier one took. First (the primary)
+/// is `[output] connector` when it names one, else the laptop's panel; `[output] mode` is
+/// the primary's, the others take their preferred mode.
 fn usable_outputs(drm: &DrmDevice, cfg: &spatil_config::Output) -> Result<Vec<PickedOutput>, String> {
     let res = drm
         .resource_handles()
@@ -829,17 +865,18 @@ fn usable_outputs(drm: &DrmDevice, cfg: &spatil_config::Output) -> Result<Vec<Pi
         }
         let name = connector_name(&conn);
         let modes = conn.modes().to_vec();
-        let Some(mode) = choose_mode(&modes, &cfg.mode) else {
+        if modes.is_empty() {
             continue;
-        };
+        }
         let crtcs: Vec<crtc::Handle> = conn
             .encoders()
             .iter()
             .filter_map(|e| drm.get_encoder(*e).ok())
             .flat_map(|enc| res.filter_crtcs(enc.possible_crtcs()))
             .collect();
-        connected.push((conn, name, modes, mode, crtcs));
+        connected.push((conn, name, modes, crtcs));
     }
+    connected.sort_by_key(|(_, name, ..)| !crate::outputs::is_internal(name));
     if let Some(want) = want_connector {
         match connected.iter().position(|(_, name, ..)| name.eq_ignore_ascii_case(want)) {
             Some(i) => {
@@ -853,9 +890,12 @@ fn usable_outputs(drm: &DrmDevice, cfg: &spatil_config::Output) -> Result<Vec<Pi
     let possible: Vec<Vec<crtc::Handle>> = connected.iter().map(|(.., crtcs)| crtcs.clone()).collect();
     let assigned = crate::outputs::assign_crtcs(&possible);
     let mut usable = Vec::new();
-    for ((conn, name, modes, mode, _), crtc) in connected.into_iter().zip(assigned) {
+    for (i, ((conn, name, modes, _), crtc)) in connected.into_iter().zip(assigned).enumerate() {
         let Some(crtc) = crtc else {
             tracing::warn!("{name} is connected but every CRTC that can drive it is taken");
+            continue;
+        };
+        let Some(mode) = choose_mode(&modes, if i == 0 { &cfg.mode } else { "auto" }) else {
             continue;
         };
         tracing::info!("selected connector {name}");

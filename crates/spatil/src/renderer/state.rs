@@ -100,13 +100,18 @@ pub struct WgpuState {
     pub adapter_name: String,
 }
 
+/// The first nested window's swapchain, and what later windows need to make their own.
+pub struct NestedSwapchain {
+    pub instance: wgpu::Instance,
+    pub adapter: wgpu::Adapter,
+    pub surface: wgpu::Surface<'static>,
+    pub config: wgpu::SurfaceConfiguration,
+}
+
 impl WgpuState {
     /// Winit backend: builds the instance + swapchain surface and hands the
     /// configured `wgpu::Surface` back so the backend owns acquire/present.
-    pub async fn new_winit(
-        window: Arc<Window>,
-        config: &SpatilConfig,
-    ) -> (Self, wgpu::Surface<'static>, wgpu::SurfaceConfiguration) {
+    pub async fn new_winit(window: Arc<Window>, config: &SpatilConfig) -> (Self, NestedSwapchain) {
         let size = window.inner_size();
         let gpu = gpu::open_window(window, (size.width, size.height), device_features).await;
         let state = Self::from_device(
@@ -118,7 +123,25 @@ impl WgpuState {
             gpu.config.height,
             config,
         );
-        (state, gpu.surface, gpu.config)
+        let swapchain =
+            NestedSwapchain { instance: gpu.instance, adapter: gpu.adapter, surface: gpu.surface, config: gpu.config };
+        (state, swapchain)
+    }
+
+    /// A swapchain for one more nested window, on the same device.
+    pub fn nested_surface(
+        &self,
+        instance: &wgpu::Instance,
+        adapter: &wgpu::Adapter,
+        window: Arc<Window>,
+    ) -> Result<(wgpu::Surface<'static>, wgpu::SurfaceConfiguration), String> {
+        let size = window.inner_size();
+        let surface = instance.create_surface(window).map_err(|e| e.to_string())?;
+        let config = gpu::configure_surface(&surface, adapter, &self.device, (size.width, size.height));
+        if config.format != self.format {
+            return Err(format!("the window's surface is {:?}, not {:?}", config.format, self.format));
+        }
+        Ok((surface, config))
     }
 
     /// Shared render-state construction from an already-created device/queue

@@ -1388,6 +1388,10 @@
         {
           "kind": "p",
           "text": "nested_idle: run the [idle] stages nested too. The dim is the overlay only (the backlight is left alone), the screen off is a black frame, the lock runs `lock_command` in the window, and suspend is logged, not done. Off, `idle_status` says the policy is \"off (nested)\"; ext-idle-notify and idle inhibitors still work."
+        },
+        {
+          "kind": "p",
+          "text": "nested_outputs: open one window per entry, each its own output (its own wl_output), laid out left to right: \"WIDTHxHEIGHT@SCALE\", comma-separated. Empty is one window, as usual. The scale is kept for later; outputs are scale 1 for now. Ignored on DRM. SPATIL_NESTED_OUTPUTS=\"1280x800@1, 1920x1080@1.5\" overrides it for one run."
         }
       ],
       "keys": [
@@ -1406,6 +1410,14 @@
           "summary": "",
           "type": "bool",
           "value": "false"
+        },
+        {
+          "description": [],
+          "name": "nested_outputs",
+          "optional": true,
+          "summary": "",
+          "type": "string",
+          "value": "\"\""
         }
       ],
       "name": "debug"

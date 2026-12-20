@@ -833,7 +833,7 @@ source = "E1-E4"
 summary = "Each monitor is its own camera into one shared world."
 demo = "preview"
 touch = "The page splits into two views of one world. Drag a pane across the gap."
-needs = "N outputs in the backend and renderer (E1, E2), then the spatial model (E4)."
+needs = "N outputs in the backend and renderer are built (E1, E2: every screen shows the same view); next the spatial model (E4)."
 
 [[feature]]
 slug = "hotplug"
