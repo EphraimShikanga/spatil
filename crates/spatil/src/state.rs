@@ -908,7 +908,7 @@ impl SpatilState {
 
     pub fn apply_billboards(&mut self, mode: SceneMode) {
         let mut raised = self.spotlit_windows();
-        raised.extend(self.modal_window().map(|(entity, _)| entity));
+        raised.extend(self.modal_windows().into_iter().map(|(entity, ..)| entity));
         let entities: Vec<_> = self
             .world
             .query::<(&WaylandSurface, Option<&Popup>)>()

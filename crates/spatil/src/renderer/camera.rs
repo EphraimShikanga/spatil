@@ -53,9 +53,19 @@ impl WgpuState {
     }
 
     pub fn fit_placement(&self, mode: SceneMode, height: f32, fill: f32) -> Vector3<f32> {
+        self.fit_placement_through(mode, height, fill, [0.0, 0.0])
+    }
+
+    /// The same depth, on the ray through `centre` of the image plane at distance 1 (an
+    /// output's slice centre), so the window faces the eye as one on the primary does.
+    pub fn fit_placement_through(&self, mode: SceneMode, height: f32, fill: f32, centre: [f32; 2]) -> Vector3<f32> {
+        use cgmath::InnerSpace;
         let camera = self.settled_camera(mode);
         let distance = mode::fit_distance(camera.fovy, height, fill);
-        camera.eye.to_vec() + camera.forward() * distance
+        let forward = camera.forward();
+        let right = forward.cross(camera.up).normalize();
+        let up = right.cross(forward);
+        camera.eye.to_vec() + (forward + right * centre[0] + up * centre[1]) * distance
     }
 
     pub(super) fn scene_presence(&self) -> f32 {

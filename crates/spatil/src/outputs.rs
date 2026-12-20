@@ -536,6 +536,7 @@ impl SpatilState {
             }
         }
         self.outputs.relayout();
+        self.repose_raised();
         name
     }
 
@@ -600,6 +601,7 @@ impl SpatilState {
         self.pointer_location = self.outputs.clamp(self.pointer_location);
         self.rearrange_layers();
         self.rescue_stranded(seen_by, &returned);
+        self.repose_raised();
         tracing::info!("output {name} removed");
         Ok(slot)
     }
@@ -645,6 +647,7 @@ impl SpatilState {
         let Some(slot) = self.outputs.get(index) else { return FrameDraw::default() };
         let lock = locked.then(|| LockView { surface: slot.lock.surface.as_ref().map(|s| s.wl_surface().id()) });
         let target = RenderTarget {
+            name: slot.name(),
             view,
             depth: &slot.depth,
             size: slot.render_size,
@@ -672,6 +675,7 @@ impl SpatilState {
         if primary {
             self.wgpu_state.set_hud_size(width, height);
         }
+        self.repose_raised();
     }
 
     /// Each output's camera for this frame: the eye, through its own lens.
@@ -722,6 +726,7 @@ impl SpatilState {
         self.pointer_location = self.outputs.clamp(self.pointer_location);
         self.rearrange_layers();
         self.broadcast_outputs();
+        self.repose_raised();
     }
 
     /// `[outputs] model` changed: every output eases from the lens it has now.
@@ -733,6 +738,7 @@ impl SpatilState {
             .collect();
         let duration_ms = if self.config.animation.enabled { self.config.animation.switch_ms } else { 0.0 };
         self.outputs.lens_ease = Some(LensEase { from, elapsed_ms: 0.0, duration_ms });
+        self.repose_raised();
     }
 
     pub(crate) fn tick_lens_ease(&mut self, dt_ms: f32) {

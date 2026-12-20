@@ -21,19 +21,16 @@ fn pose_matrix(pose: &AnimSnapshot) -> Matrix4<f32> {
 }
 
 impl SpatilState {
-    /// Presented and Fullscreen windows are sized to the primary: when it goes they go back to
-    /// Ambient. Their poses.
+    /// Raised windows are sized to the output they are raised on: when it goes they go back
+    /// to Ambient. Their poses.
     pub(crate) fn return_presented_from(&mut self, output: &Output) -> Vec<(Entity, AnimSnapshot)> {
         let mut returned = Vec::new();
-        if self.primary_output().as_ref() != Some(output) {
-            return returned;
-        }
         for toplevel in self.toplevels.clone() {
             let surface = toplevel.wl_surface();
             let Some(entity) = self.entity_for_surface(&surface.id()) else { continue };
-            let Ok(presentation) = self.world.get::<&Presentation>(entity).map(|p| (p.state, p.ambient)) else { continue };
-            let (state, ambient) = presentation;
-            if matches!(state, WindowState::Presented | WindowState::Fullscreen) {
+            let Ok(presentation) = self.world.get::<&Presentation>(entity).map(|p| (p.state, p.ambient, p.output == output.name())) else { continue };
+            let (state, ambient, here) = presentation;
+            if here && state != WindowState::Ambient {
                 self.return_to_ambient(entity);
                 returned.push((entity, ambient));
             }

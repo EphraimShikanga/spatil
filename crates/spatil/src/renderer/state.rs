@@ -90,7 +90,8 @@ pub struct WgpuState {
     pub scene_transition: SceneTransition,
     pub pointer_ndc: [f32; 2],
     pub parallax_frozen: bool,
-    pub backdrop_dim: f32,
+    /// Per output, by name.
+    pub backdrop_dim: HashMap<String, f32>,
     /// The idle dim's weight, 0..1: the overlay and the camera's step back.
     pub idle_dim: f32,
     pub focused_surface: Option<ObjectId>,
@@ -232,7 +233,7 @@ impl WgpuState {
             scene_transition: SceneTransition::idle(),
             pointer_ndc: [0.0, 0.0],
             parallax_frozen: false,
-            backdrop_dim: 0.0,
+            backdrop_dim: HashMap::new(),
             idle_dim: 0.0,
             focused_surface: None,
             strata,

@@ -91,6 +91,8 @@ struct Windows {
 
 /// One output's frame: where it goes, which camera sees it, and what it shows.
 pub struct RenderTarget<'a> {
+    /// The output's name.
+    pub name: &'a str,
     pub view: &'a wgpu::TextureView,
     pub depth: &'a wgpu::TextureView,
     pub size: (u32, u32),
@@ -136,19 +138,26 @@ impl WgpuState {
 
         // A fullscreen window is the whole picture: the world behind is not dimmed,
         // it is not drawn.
-        let raised: HashMap<hecs::Entity, WindowState> = world
-            .query::<(&Presentation, &WaylandSurface)>()
-            .iter()
-            .filter(|(_, (p, s))| p.state != WindowState::Ambient && s.visible)
-            .map(|(entity, (p, _))| (entity, p.state))
-            .collect();
-        let world_hidden = raised.values().any(|s| *s == WindowState::Fullscreen);
+        // Only on its own output: the others keep showing the world.
+        let (raised, world_hidden) = {
+            let mut world_hidden = false;
+            let raised: HashMap<hecs::Entity, WindowState> = world
+                .query::<(&Presentation, &WaylandSurface)>()
+                .iter()
+                .filter(|(_, (p, s))| p.state != WindowState::Ambient && s.visible)
+                .map(|(entity, (p, _))| {
+                    world_hidden |= p.state == WindowState::Fullscreen && p.output == target.name;
+                    (entity, p.state)
+                })
+                .collect();
+            (raised, world_hidden)
+        };
         let field_alpha = if world_hidden { 0.0 } else { presence };
         let grid_alpha = if world_hidden { 0.0 } else { 1.0 - presence };
         let flat = self.flat_backdrop.is_some();
         let draw_particles = field_alpha > 0.001 && !flat;
         let draw_grid = grid_alpha > 0.001 && !flat;
-        let dim = self.backdrop_dim * self.interaction.backdrop_dim_color[3];
+        let dim = self.backdrop_dim.get(target.name).copied().unwrap_or(0.0) * self.interaction.backdrop_dim_color[3];
         let draw_backdrop = dim > 0.001 && !world_hidden;
         let clear = self
             .flat_backdrop

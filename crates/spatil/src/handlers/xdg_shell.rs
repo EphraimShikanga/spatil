@@ -6,6 +6,7 @@ use smithay::desktop::{
 use smithay::input::pointer::Focus;
 use smithay::reexports::wayland_protocols::xdg::shell::server::xdg_toplevel;
 use smithay::reexports::wayland_server::Resource;
+use smithay::output::Output;
 use smithay::reexports::wayland_server::protocol::wl_output::WlOutput;
 use smithay::reexports::wayland_server::protocol::wl_seat::WlSeat;
 use smithay::utils::{Logical, Point, Serial, SERIAL_COUNTER};
@@ -136,13 +137,16 @@ impl XdgShellHandler for SpatilState {
     }
 
     // Clients fullscreen themselves, so this path must work without our keybinding.
-    fn fullscreen_request(&mut self, surface: ToplevelSurface, _output: Option<WlOutput>) {
+    fn fullscreen_request(&mut self, surface: ToplevelSurface, output: Option<WlOutput>) {
         match self.entity_for_surface(&surface.wl_surface().id()) {
             // A tethered dialog's place is in front of its window.
             Some(entity) if self.is_dialog(entity) => {
                 surface.send_configure();
             }
-            Some(entity) => self.raise_window(entity, WindowState::Fullscreen),
+            Some(entity) => {
+                let named = output.as_ref().and_then(Output::from_resource).map(|o| o.name());
+                self.raise_window_on(entity, WindowState::Fullscreen, named);
+            }
             // No scene entity yet: the client is still owed a configure or it hangs.
             None => {
                 surface.send_configure();

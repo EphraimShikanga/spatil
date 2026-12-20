@@ -39,6 +39,8 @@ primary = "DP-1"
 
 Saving a new model eases the screens from one view to the other. A new window opens on the screen under the pointer, at the pointer.
 
+Present and Fullscreen bring a window to the screen under the pointer, sized to that screen, and an app that asks to go fullscreen on a particular screen gets that one. Each screen can hold its own fullscreen window. Presenting a window dims the world only on its own screen, and the others carry on as before. In `mirror` they always use the main screen.
+
 `[output] connector`, which used to name the main screen, is still read as <Key k="outputs.primary" />, with a warning in the log.
 
 ## Plugging screens in and out

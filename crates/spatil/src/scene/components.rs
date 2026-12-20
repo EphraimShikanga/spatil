@@ -90,6 +90,8 @@ pub struct Presentation {
     pub state: WindowState,
     pub ambient: AnimSnapshot,
     pub ambient_size: (i32, i32),
+    /// The output it is raised on.
+    pub output: String,
 }
 
 /// What unmaximize returns to, and where the maximized geometry is centred.

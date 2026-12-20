@@ -44,14 +44,51 @@ impl SpatilState {
         }
     }
 
-    pub fn modal_window(&self) -> Option<(Entity, WindowState)> {
+    /// Every Presented or Fullscreen window, with the output it is raised on.
+    pub fn modal_windows(&self) -> Vec<(Entity, WindowState, String)> {
         self.world
             .query::<(&Presentation, &WaylandSurface)>()
             .iter()
-            .find(|(_, (p, s))| {
-                matches!(p.state, WindowState::Presented | WindowState::Fullscreen) && !s.closing
-            })
-            .map(|(entity, (p, _))| (entity, p.state))
+            .filter(|(_, (p, s))| matches!(p.state, WindowState::Presented | WindowState::Fullscreen) && !s.closing)
+            .map(|(entity, (p, _))| (entity, p.state, p.output.clone()))
+            .collect()
+    }
+
+    pub fn modal_on(&self, output: &str) -> Option<(Entity, WindowState)> {
+        self.modal_windows().into_iter().find(|m| m.2 == output).map(|(e, s, _)| (e, s))
+    }
+
+    /// The modal window on the output under the pointer, else any.
+    pub fn modal_window(&self) -> Option<(Entity, WindowState)> {
+        let modal = self.modal_windows();
+        let here = self.outputs.at(self.pointer_location).map(|s| s.name().to_string());
+        modal.iter().find(|m| Some(&m.2) == here.as_ref()).or(modal.first()).map(|(e, s, _)| (*e, *s))
+    }
+
+    /// The output a window is raised on: the one it asked for, the one it is already raised
+    /// on, else the one under the pointer. In mirror every output shows the primary's view.
+    fn raise_output(&self, entity: Entity, requested: Option<String>) -> String {
+        let primary = || self.outputs.primary().map(|p| p.name().to_string()).unwrap_or_default();
+        if self.config.outputs.model_mode().0 == spatil_config::OutputModel::Mirror {
+            return primary();
+        }
+        let known = |name: &String| self.outputs.by_name(name).is_some();
+        requested
+            .filter(known)
+            .or_else(|| self.world.get::<&Presentation>(entity).ok().map(|p| p.output.clone()).filter(known))
+            .or_else(|| self.outputs.at(self.pointer_location).map(|s| s.name().to_string()))
+            .unwrap_or_else(primary)
+    }
+
+    /// Output `name`'s size and the centre of its slice of the image plane at distance 1.
+    fn output_slice(&self, name: &str) -> ((f64, f64), [f32; 2]) {
+        let Some(slot) = self.outputs.by_name(name).or(self.outputs.primary()) else {
+            return (self.primary_size(), [0.0, 0.0]);
+        };
+        let is_primary = self.outputs.primary().is_some_and(|p| p.name() == slot.name());
+        let primary = self.outputs.primary().map_or(slot.rect(), |p| p.rect());
+        let lens = crate::outputs::model_lens(self.config.outputs.model_mode().0, self.wgpu_state.eye.fovy, primary, slot.rect(), is_primary);
+        (slot.size(), lens.map_or([0.0, 0.0], |[l, r, b, t]| [(l + r) / 2.0, (b + t) / 2.0]))
     }
 
     pub fn spotlit_windows(&self) -> Vec<Entity> {
@@ -111,12 +148,17 @@ impl SpatilState {
     }
 
     pub fn raise_window(&mut self, entity: Entity, target: WindowState) {
+        self.raise_window_on(entity, target, None);
+    }
+
+    pub fn raise_window_on(&mut self, entity: Entity, target: WindowState, output: Option<String>) {
         let Some(surface) = self.toplevel_for(entity) else {
             return;
         };
+        let output = self.raise_output(entity, output);
         let spotlight = target == WindowState::Spotlit;
         if !spotlight
-            && let Some((other, _)) = self.modal_window()
+            && let Some((other, _)) = self.modal_on(&output)
             && other != entity
         {
             self.return_to_ambient(other);
@@ -136,7 +178,7 @@ impl SpatilState {
         let height = if spotlight {
             self.natural_height(entity)
         } else {
-            let (width, height) = self.raised_size(target);
+            let (width, height) = self.raised_size(target, &output);
             let fullscreen = target == WindowState::Fullscreen;
             surface.with_pending_state(|state| {
                 state.size = Some((width, height).into());
@@ -152,7 +194,7 @@ impl SpatilState {
 
         let _ = self.world.insert_one(
             entity,
-            Presentation { state: target, ambient, ambient_size },
+            Presentation { state: target, ambient, ambient_size, output: output.clone() },
         );
         if !spotlight {
             // The world behind is modal; further drags are refused by `world_is_modal`.
@@ -161,8 +203,22 @@ impl SpatilState {
         }
         self.focus_entity(entity);
 
-        let end = self.raised_snapshot(entity, target, height);
+        let end = self.raised_snapshot(entity, target, height, &output);
         self.tween_to(entity, end);
+    }
+
+    /// Re-poses every raised window after the outputs' layout or model changed.
+    pub(crate) fn repose_raised(&mut self) {
+        let raised: Vec<(Entity, WindowState, String)> = self
+            .world
+            .query::<(&Presentation, &WaylandSurface)>()
+            .iter()
+            .filter(|(_, (p, s))| p.state != WindowState::Ambient && !s.closing)
+            .map(|(entity, (p, _))| (entity, p.state, p.output.clone()))
+            .collect();
+        for (entity, state, output) in raised {
+            self.raise_window_on(entity, state, Some(output));
+        }
     }
 
     pub fn return_to_ambient(&mut self, entity: Entity) {
@@ -201,7 +257,8 @@ impl SpatilState {
                 false => self.return_to_ambient(entity),
             }
         }
-        let Some((raised, _)) = self.modal_window() else {
+        let here = self.outputs.at(self.pointer_location).map(|s| s.name().to_string()).unwrap_or_default();
+        let Some((raised, _)) = self.modal_on(&here) else {
             return false;
         };
         if window == Some(raised) {
@@ -246,7 +303,8 @@ impl SpatilState {
                     "size": [surface.size.0, surface.size.1],
                     "at": [transform.translation.x, transform.translation.y, transform.translation.z],
                     "seen_by": self.outputs.iter()
-                        .filter(|o| crate::outputs::quad_in_view(transform.world_matrix, o.camera.build_view_projection_matrix()))
+                        // A window edge on the seam touches both views with no area.
+                        .filter(|o| crate::outputs::quad_view_fraction(transform.world_matrix, o.camera.build_view_projection_matrix()) > 1e-4)
                         .map(|o| o.name().to_string())
                         .collect::<Vec<_>>(),
                     "subsurface": self.world.get::<&Popup>(entity).ok().and_then(|p| {
@@ -290,8 +348,8 @@ impl SpatilState {
             .max(1)
     }
 
-    fn raised_size(&self, target: WindowState) -> (i32, i32) {
-        let (w, h) = { let (w, h) = self.primary_size(); (w as f32, h as f32) };
+    fn raised_size(&self, target: WindowState, output: &str) -> (i32, i32) {
+        let (w, h) = { let ((w, h), _) = self.output_slice(output); (w as f32, h as f32) };
         let fill = match target {
             WindowState::Fullscreen => 1.0,
             _ => self.config.input.present_fill.clamp(0.1, 1.0),
@@ -299,7 +357,7 @@ impl SpatilState {
         (((w * fill) as i32).max(1), ((h * fill) as i32).max(1))
     }
 
-    fn raised_snapshot(&self, entity: Entity, target: WindowState, height_px: i32) -> AnimSnapshot {
+    fn raised_snapshot(&self, entity: Entity, target: WindowState, height_px: i32, output: &str) -> AnimSnapshot {
         let mode = self.config.scene_graph.scene_mode();
         let fill = match target {
             WindowState::Fullscreen => 1.0,
@@ -307,7 +365,11 @@ impl SpatilState {
             _ => self.config.input.present_fill.clamp(0.1, 1.0),
         };
         let height = height_px as f32 / WORLD_SCALE;
-        let translation = self.wgpu_state.fit_placement(mode, height, fill);
+        // Every output's logical pixel spans the same angle: a fill of this output's height is
+        // a fill of the primary's scaled by the heights.
+        let ((_, h), centre) = self.output_slice(output);
+        let fill = fill * (h / self.primary_size().1.max(1.0)) as f32;
+        let translation = self.wgpu_state.fit_placement_through(mode, height, fill, centre);
         let rotation = self.wgpu_state.facing_rotation(mode);
 
         let mut snapshot = self
@@ -409,20 +471,24 @@ impl SpatilState {
             ))
     }
 
+    /// A presented or spotlit window dims the world on its own output.
     pub fn tick_backdrop(&mut self, dt_ms: f32) {
-        let presented = matches!(self.modal_window(), Some((_, WindowState::Presented)));
-        let target = if presented || !self.spotlit_windows().is_empty() { 1.0 } else { 0.0 };
-        if !self.config.animation.enabled {
-            self.wgpu_state.backdrop_dim = target;
-            return;
+        let dimming: Vec<String> = self
+            .world
+            .query::<(&Presentation, &WaylandSurface)>()
+            .iter()
+            .filter(|(_, (p, s))| matches!(p.state, WindowState::Presented | WindowState::Spotlit) && !s.closing)
+            .map(|(_, (p, _))| p.output.clone())
+            .collect();
+        let step = if self.config.animation.enabled { dt_ms / self.config.animation.present_ms.max(1.0) } else { 1.0 };
+        let names: Vec<String> = self.outputs.iter().map(|s| s.name().to_string()).collect();
+        let dims = &mut self.wgpu_state.backdrop_dim;
+        dims.retain(|name, _| names.contains(name));
+        for name in names {
+            let target = if dimming.contains(&name) { 1.0 } else { 0.0 };
+            let current = dims.entry(name).or_insert(0.0);
+            *current = if *current < target { (*current + step).min(target) } else { (*current - step).max(target) };
         }
-        let step = dt_ms / self.config.animation.present_ms.max(1.0);
-        let current = self.wgpu_state.backdrop_dim;
-        self.wgpu_state.backdrop_dim = if current < target {
-            (current + step).min(target)
-        } else {
-            (current - step).max(target)
-        };
     }
 }
 
