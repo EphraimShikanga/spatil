@@ -165,7 +165,7 @@ A Spatil in a window never changes your monitors' brightness. To try DDC from a 
 
 ## The cursor
 
-<Key k="cursor.theme" /> and <Key k="cursor.size" /> choose the pointer's xcursor theme and size, for Spatil and for every app it starts. Left empty, they use `XCURSOR_THEME` and `XCURSOR_SIZE` from the environment Spatil started in, or else `default` at 24. Saving swaps the theme live. On a scaled screen the theme's images are loaded at the size times the scale, so the cursor stays sharp and the same size on every screen. On the real screen the cursor uses the hardware cursor plane, except on a turned screen, where it is drawn in the picture.
+<Key k="cursor.theme" /> and <Key k="cursor.size" /> choose the pointer's xcursor theme and size, for Spatil and for every app it starts. Left empty, they use `XCURSOR_THEME` and `XCURSOR_SIZE` from the environment Spatil started in, or else `default` at 24. Saving swaps the theme live. On a scaled screen the theme's images are loaded at the size times the scale, so the cursor stays sharp and the same size on every screen. On the real screen the cursor uses the hardware cursor plane, except on a turned screen, where it is drawn in the picture. It is also drawn in the picture while it lies on something at a slant, as <Key k="cursor.style" /> `world` does on the floor: the cursor plane only holds a flat image.
 
 ```toml
 [cursor]

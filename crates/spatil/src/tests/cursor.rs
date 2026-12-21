@@ -24,7 +24,7 @@ fn theme(names: &'static [&'static str]) -> CursorTheme {
 
 #[test]
 fn settings_prefer_config_then_environment_then_default() {
-    let set = Cursor { theme: "Bibata".into(), size: 48 };
+    let set = Cursor { theme: "Bibata".into(), size: 48, ..Default::default() };
     let unset = Cursor::default();
     assert_eq!(
         CursorSettings::resolve(&set, Some("Adwaita"), Some("32")),

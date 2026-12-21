@@ -269,6 +269,19 @@ docs = "start/strata-and-aether"
 config = ["scene_graph.strata.window_pitch", "scene_graph.strata.enable_shadows"]
 
 [[feature]]
+slug = "cursor-3d"
+name = "A pointer that knows where it is"
+chapter = "space"
+status = "works"
+shipped = 2026-12-21
+phase = ""
+source = "core"
+summary = "The pointer touches one thing: a window, the floor or the view's centre plane. New windows open there and zoom moves toward it. The cursor lies on what it touches, a little bigger near and smaller far."
+demo = "none"
+docs = "start/strata-and-aether"
+config = ["cursor.style"]
+
+[[feature]]
 slug = "throw"
 name = "Throw and glide"
 chapter = "space"

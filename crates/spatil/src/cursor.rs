@@ -468,13 +468,56 @@ impl SpatilState {
             Choice::Named(icon) => Some(self.theme_image(icon, scale)),
             Choice::ClientSurface => self.client_cursor_image(),
         };
-        let on_plane = self.show_hw_cursor(image.as_ref());
-        let draw = image.map(|image| {
-            let (size, hotspot) = image.logical();
-            CursorDraw::upright(image.source, (self.pointer_location.x as f32, self.pointer_location.y as f32), size, hotspot)
+        let world = image.as_ref().and_then(|i| {
+            let (size, hotspot) = i.logical();
+            self.world_cursor(size, hotspot)
+        });
+        let on_plane = match world {
+            // Leaned or resized: the flat plane can't show it.
+            Some((_, false)) => {
+                self.show_hw_cursor(None);
+                false
+            }
+            _ => self.show_hw_cursor(image.as_ref()),
+        };
+        let draw = image.map(|image| match world {
+            Some((corners, _)) => CursorDraw { source: image.source, corners, alpha: 1.0 },
+            None => {
+                let (size, hotspot) = image.logical();
+                CursorDraw::upright(image.source, (self.pointer_location.x as f32, self.pointer_location.y as f32), size, hotspot)
+            }
         });
         self.wgpu_state.cursor_draw = draw.clone().filter(|_| !on_plane && self.cursor.inside);
         self.wgpu_state.cursor_plane_draw = draw.filter(|_| on_plane);
+    }
+
+    /// The cursor laid on what the pointer's ray lands on, as global screen corners, and
+    /// whether it looks flat enough for the cursor plane. `None`: draw it flat.
+    fn world_cursor(&self, size: (f32, f32), hotspot: (f32, f32)) -> Option<([[f32; 2]; 4], bool)> {
+        use crate::renderer::cursor::{FLAT_LEAN_DEG, FLAT_SIZE, depth_factor, lean_basis, project, world_corners};
+        use cgmath::{EuclideanSpace, InnerSpace};
+        if self.config.cursor.style == spatil_config::CursorStyle::Flat || self.cursor.flight.is_some() {
+            return None;
+        }
+        let contact = self.pointer_contact().filter(|c| c.kind != crate::input::contact::ContactKind::Overlay)?;
+        let slot = self.outputs.at(self.pointer_location)?;
+        let camera = &slot.camera;
+        let (right, up) = camera.screen_axes();
+        let (r, u, lean) = lean_basis(contact.normal, -contact.ray.direction, up, right);
+        let forward = camera.forward();
+        let depth = (contact.point - camera.eye.to_vec()).dot(forward);
+        let focal = (camera.target - camera.eye).dot(forward);
+        let factor = depth_factor(depth, focal);
+        let (w, h) = slot.size();
+        let units = crate::input::gestures::units_per_pixel(depth, camera.fovy, h as f32) * factor;
+        let vp = camera.build_view_projection_matrix();
+        let origin = (slot.position.x as f32, slot.position.y as f32);
+        let mut corners = [[0.0; 2]; 4];
+        for (out, p) in corners.iter_mut().zip(world_corners(contact.point, r, u, size, hotspot, units)) {
+            let [x, y] = project(&vp, p, (w as f32, h as f32))?;
+            *out = [x + origin.0, y + origin.1];
+        }
+        Some((corners, lean < FLAT_LEAN_DEG && (factor - 1.0).abs() < FLAT_SIZE))
     }
 
     fn client_cursor_image(&mut self) -> Option<CursorImage> {

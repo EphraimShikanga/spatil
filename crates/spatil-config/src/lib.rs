@@ -382,6 +382,18 @@ impl SpatilConfig {
 pub struct Cursor {
     pub theme: String,
     pub size: u32,
+    pub style: CursorStyle,
+}
+
+/// How the pointer is drawn over the world.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum CursorStyle {
+    /// Lying on what it points at, leaning with it, a little bigger near and smaller far.
+    #[default]
+    World,
+    /// Flat on the screen, always the same size.
+    Flat,
 }
 
 #[derive(Debug, Clone, Deserialize)]

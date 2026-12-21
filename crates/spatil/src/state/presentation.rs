@@ -317,6 +317,8 @@ impl SpatilState {
         serde_json::json!({
             "pointer": [pointer.x, pointer.y],
             "contact": self.contact_at(pointer).map(|c| c.report()),
+            "cursor_corners": self.wgpu_state.cursor_draw.as_ref().or(self.wgpu_state.cursor_plane_draw.as_ref()).map(|d| d.corners),
+            "cursor_on_plane": self.wgpu_state.cursor_plane_draw.is_some(),
             "pointer_focus": focus,
             "under_cursor": hit.as_ref().map(|h| format!("{:?}", h.entity)),
             "under_cursor_local": hit.as_ref().map(|h| [h.local_point.x, h.local_point.y]),
