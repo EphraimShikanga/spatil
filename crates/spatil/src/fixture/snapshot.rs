@@ -140,11 +140,11 @@ fn capture_frame(shooter: &Snapshotter, state: &mut SpatilState, name: &str) -> 
 }
 
 /// The fixture's one output: no window, no scanout.
-fn headless_output(state: &mut SpatilState, logical: (u32, u32), render: (u32, u32)) {
+fn headless_output(state: &mut SpatilState, size: (u32, u32)) {
     state.add_output(crate::outputs::NewOutput {
-        info: crate::output::OutputInfo::nested(logical.0 as i32, logical.1 as i32, 60_000),
+        info: crate::output::OutputInfo::nested(size.0 as i32, size.1 as i32, 60_000),
         target: crate::backend::OutputTarget::Headless,
-        target_size: render,
+        target_size: size,
     });
 }
 
@@ -180,7 +180,7 @@ pub fn run(out_dir: &Path) {
         gpu,
         config,
     );
-    headless_output(&mut state, (WIDTH, HEIGHT), (WIDTH, HEIGHT));
+    headless_output(&mut state, (WIDTH, HEIGHT));
     state.familiar.preview_orb_corner(Corner::BottomRight);
     state.familiar.freeze_orb_clock(MOCKUP_TIME);
     state.rearrange_layers();
@@ -724,7 +724,7 @@ fn design_state(scale: u32, out_dir: &Path) -> Result<(SpatilState, EventLoop<'s
     let event_loop = EventLoop::<'static, SpatilState>::try_new().map_err(|e| e.to_string())?;
     let display = Display::<SpatilState>::new().map_err(|e| e.to_string())?;
     let mut state = SpatilState::new(display.handle(), event_loop.handle(), event_loop.get_signal(), gpu, config);
-    headless_output(&mut state, (DESIGN_W, DESIGN_H), (w, h));
+    headless_output(&mut state, (w, h));
     // The display must outlive the state's handle; the fixture is one short process.
     std::mem::forget(display);
     state.familiar.preview_orb_corner(Corner::BottomRight);

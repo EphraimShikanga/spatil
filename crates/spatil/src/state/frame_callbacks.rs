@@ -11,7 +11,9 @@ use smithay::desktop::utils::{send_frames_surface_tree, surface_primary_scanout_
 use smithay::output::Output;
 use smithay::reexports::wayland_server::Resource;
 use smithay::reexports::wayland_server::protocol::wl_surface::WlSurface;
-use smithay::wayland::compositor::{TraversalAction, with_surface_tree_downward};
+use smithay::utils::Transform as BufferTransform;
+use smithay::wayland::compositor::{SurfaceData, TraversalAction, send_surface_state, with_surface_tree_downward};
+use smithay::wayland::fractional_scale::with_fractional_scale;
 
 use crate::outputs::quad_view_fraction;
 use crate::scene::components::{Transform, WaylandSurface};
@@ -44,10 +46,37 @@ fn send_tree(surface: &WlSurface, output: &Output, area: usize, time: Duration) 
         |_, _, _| TraversalAction::DoChildren(()),
         |s, data, _| {
             update_surface_primary_scanout_output(s, output, data, &states, default_primary_scanout_output_compare);
+            if area > 0 {
+                output.enter(s);
+            } else {
+                output.leave(s);
+            }
+            if surface_primary_scanout_output(s, data).as_ref() == Some(output) {
+                prefer(s, data, output);
+            }
         },
         |_, _, _| true,
     );
     send_frames_surface_tree(surface, output, time, Some(SLOW_FRAME_INTERVAL), surface_primary_scanout_output);
+}
+
+/// The scale `output` asks `surface` to draw at: `preferred_buffer_scale` (rounded up) and
+/// `wp_fractional_scale_v1`'s. Both are sent only when they change.
+fn prefer(surface: &WlSurface, data: &SurfaceData, output: &Output) {
+    let scale = output.current_scale();
+    send_surface_state(surface, data, scale.integer_scale(), BufferTransform::Normal);
+    with_fractional_scale(data, |f| f.set_preferred_scale(scale.fractional_scale()));
+}
+
+/// `surface`'s tree is asked for `output`'s scale now, before it is shown anywhere.
+pub fn prefer_output(surface: &WlSurface, output: &Output) {
+    with_surface_tree_downward(
+        surface,
+        (),
+        |_, _, _| TraversalAction::DoChildren(()),
+        |s, data, _| prefer(s, data, output),
+        |_, _, _| true,
+    );
 }
 
 /// `surface`'s tree was not shown on `output`: if `output` was where it showed most, it is
@@ -60,6 +89,7 @@ pub fn forget_output_on(surface: &WlSurface, output: &Output) {
         |_, _, _| TraversalAction::DoChildren(()),
         |s, data, _| {
             update_surface_primary_scanout_output(s, output, data, &states, default_primary_scanout_output_compare);
+            output.leave(s);
         },
         |_, _, _| true,
     );

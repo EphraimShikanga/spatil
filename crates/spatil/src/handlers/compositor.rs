@@ -14,7 +14,7 @@ use smithay::wayland::dmabuf::get_dmabuf;
 use smithay::wayland::single_pixel_buffer::get_single_pixel_buffer;
 use smithay::wayland::viewporter::{ViewportCachedState, ensure_viewport_valid};
 use smithay::wayland::shm::{self, ShmHandler, ShmState};
-use smithay::{delegate_compositor, delegate_shm, delegate_single_pixel_buffer, delegate_viewporter};
+use smithay::{delegate_compositor, delegate_fractional_scale, delegate_shm, delegate_single_pixel_buffer, delegate_viewporter};
 
 use crate::state::SpatilState;
 use crate::state::client::ClientState;
@@ -154,16 +154,14 @@ impl SpatilState {
     /// Puts the surface's current buffer on `target`'s quad, then applies its size and crop.
     pub(crate) fn import_surface_buffer(&mut self, surface: &WlSurface, target_surface_id: &ObjectId) {
         let target_surface_id = target_surface_id.clone();
-        let buffer = with_states(surface, |states| {
-            match &states
-                .cached_state
-                .get::<SurfaceAttributes>()
-                .current()
-                .buffer
-            {
+        let (buffer, buffer_scale) = with_states(surface, |states| {
+            let mut attributes = states.cached_state.get::<SurfaceAttributes>();
+            let current = attributes.current();
+            let buffer = match &current.buffer {
                 Some(BufferAssignment::NewBuffer(buffer)) => Some(buffer.clone()),
                 _ => None,
-            }
+            };
+            (buffer, current.buffer_scale)
         });
         let Some(buffer) = buffer else {
             return;
@@ -171,14 +169,15 @@ impl SpatilState {
         let Some(buffer_size) = buffer_size(&buffer) else {
             return;
         };
+        let logical = logical_buffer(buffer_size, buffer_scale);
         let viewport = with_states(surface, |states| {
-            ensure_viewport_valid(states, (buffer_size.0 as i32, buffer_size.1 as i32).into())
+            ensure_viewport_valid(states, (logical.0 as i32, logical.1 as i32).into())
                 .then(|| *states.cached_state.get::<ViewportCachedState>().current())
         });
         let Some(viewport) = viewport else {
             return;
         };
-        let (crop, size) = surface_view(viewport.src, viewport.dst, buffer_size);
+        let (crop, size) = surface_view(viewport.src, viewport.dst, logical);
 
         if let Ok(pixel) = get_single_pixel_buffer(&buffer) {
             let [r, g, b, a] = pixel.rgba8888();
@@ -279,8 +278,14 @@ fn buffer_size(buffer: &WlBuffer) -> Option<(u32, u32)> {
     shm::with_buffer_contents(buffer, |_, _, data| (data.width as u32, data.height as u32)).ok()
 }
 
+/// The buffer's size in surface units: its pixels over `wl_surface.set_buffer_scale`.
+pub fn logical_buffer(buffer: (u32, u32), buffer_scale: i32) -> (u32, u32) {
+    let k = buffer_scale.max(1) as u32;
+    ((buffer.0 / k).max(1), (buffer.1 / k).max(1))
+}
+
 /// A viewport's source crop as a fraction of the buffer, and the surface's size: the
-/// destination, else the source's size, else the buffer's.
+/// destination, else the source's size, else the buffer's; all in surface units.
 pub fn surface_view(
     src: Option<Rectangle<f64, Logical>>,
     dst: Option<Size<i32, Logical>>,
@@ -327,6 +332,16 @@ impl OutputHandler for SpatilState {}
 smithay::delegate_output!(SpatilState);
 
 delegate_viewporter!(SpatilState);
+delegate_fractional_scale!(SpatilState);
+
+impl smithay::wayland::fractional_scale::FractionalScaleHandler for SpatilState {
+    fn new_fractional_scale(&mut self, surface: WlSurface) {
+        let shown = with_states(&surface, |data| smithay::desktop::utils::surface_primary_scanout_output(&surface, data));
+        if let Some(output) = shown.or_else(|| self.output_under_pointer()) {
+            crate::state::frame_callbacks::prefer_output(&surface, &output);
+        }
+    }
+}
 delegate_single_pixel_buffer!(SpatilState);
 smithay::delegate_presentation!(SpatilState);
 

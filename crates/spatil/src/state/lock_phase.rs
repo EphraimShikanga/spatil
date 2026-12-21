@@ -144,9 +144,10 @@ pub fn may_spawn_locker(phase: LockPhase, last_spawn: Option<Instant>, now: Inst
 }
 
 /// The configure size of a lock surface: the output's mode in logical pixels.
-pub fn lock_surface_size(mode: (i32, i32), scale: i32) -> (u32, u32) {
-    let scale = scale.max(1);
-    ((mode.0.max(1) / scale) as u32, (mode.1.max(1) / scale) as u32)
+pub fn lock_surface_size(mode: (i32, i32), scale: f64) -> (u32, u32) {
+    let scale = if scale > 0.0 { scale } else { 1.0 };
+    let side = |v: i32| ((v.max(1) as f64 / scale).round() as u32).max(1);
+    (side(mode.0), side(mode.1))
 }
 
 #[cfg(test)]

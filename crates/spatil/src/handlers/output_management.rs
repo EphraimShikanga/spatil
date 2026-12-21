@@ -316,13 +316,13 @@ impl SpatilState {
                 self.set_output_transform(name, transform);
             }
             let mode = change.mode.and_then(|want| self.resolve_head_mode(name, want));
-            if let Some(slot) = self.outputs.by_name_mut(name) {
-                if let Some((x, y)) = change.position {
-                    slot.wanted_position = Some((x, y).into());
-                }
-                if let Some(scale) = change.scale {
-                    slot.requested_scale = scale.clamp(0.5, 4.0);
-                }
+            if let Some(scale) = change.scale {
+                self.set_output_scale(name, scale);
+            }
+            if let Some(slot) = self.outputs.by_name_mut(name)
+                && let Some((x, y)) = change.position
+            {
+                slot.wanted_position = Some((x, y).into());
             }
             if let Some(mode) = mode {
                 self.request_mode_for(name, mode);

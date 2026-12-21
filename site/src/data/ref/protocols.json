@@ -144,6 +144,13 @@
       "group": "Drawing"
     },
     {
+      "does": "Apps drawing sharp at 125%, 150% and other fractional scales, told the scale of the screen they are on.",
+      "globals": [
+        "wp_fractional_scale_manager_v1"
+      ],
+      "group": "Drawing"
+    },
+    {
       "does": "Plain colour surfaces without a buffer to fill.",
       "globals": [
         "wp_single_pixel_buffer_manager_v1"

@@ -17,7 +17,7 @@ An entry is for the screen that fits everything it names. <Key k="output.match" 
 - <Key k="output.position" /> puts the screen's top-left corner at that place in the layout. Screens with a position go where they say, and the rest line up to their right, tops aligned.
 - <Key k="output.transform" value /> turns the picture for a monitor you have rotated: `"90"`, `"180"` or `"270"` for a monitor turned clockwise that far. `"flipped"` and `"flipped-90"`, `"flipped-180"` and `"flipped-270"` mirror it as well. Apps are told the turned size, so a portrait monitor is a tall screen to them.
 - <Key k="output.enabled" value />: `false` keeps the screen dark and out of the layout. Spatil never turns off the last screen that is on.
-- <Key k="output.scale" value /> is the size of Familiar while it is on that screen. Apps are still told scale 1.
+- <Key k="output.scale" value /> makes everything on that screen bigger: `2` for a HiDPI panel, `1.25` or `1.5` in between. See Scale below.
 - <Key k="output.vrr" value /> is read but not used yet.
 
 Saving applies every entry straight away: a new mode, a new place, a turn, a screen turned off or back on.
@@ -104,6 +104,20 @@ Familiar lives on one screen: the main one, until you drag the orb to a corner o
 
 Bars and panels go on the screen they ask for, each with its own exclusive zone, and the ones that ask for none go on the main screen. Window switching frames each window on the screen the pointer is on.
 
+## Scale
+
+A screen's <Key k="output.scale" /> sets how many of its pixels make one point. At `2`, a 2880x1800 panel is 1440x900 points, so windows, bars, Familiar and the cursor are as big as on a 1440x900 screen and twice as sharp. Screens line up by their size in points, so a 2x laptop panel and a 1x monitor beside it meet at the same height, and the pointer crosses between them without a jump.
+
+Apps are told the scale of the screen they are on, and are told again when they move to another one:
+
+- Apps that support fractional scaling draw at the exact scale, 1.25 or 1.5, and stay sharp.
+- Other apps draw at the scale rounded up, 2 for 1.25, and Spatil shrinks them to fit.
+- Apps that know nothing of scale draw at 1 and are stretched, so they look soft. They are still the right size.
+
+A window is the same size in the world at any scale, so dragging it from a 2x screen to a 1x one doesn't make it jump in size. A fullscreen or presented window from an app that supports fractional scaling lands at one of its pixels per screen pixel.
+
+The scale can change while Spatil runs: save the config, use a display tool or Familiar's Displays panel, or run `spatil msg output eDP-1 scale 1.5`. Apps on that screen are told the new scale straight away.
+
 ## Plugging screens in and out
 
 Plug a screen in and it lights up as its entry says, or else at its preferred mode, right of the others. Unplug it and Spatil carries on with the screens you still have:
@@ -151,7 +165,7 @@ A Spatil in a window never changes your monitors' brightness. To try DDC from a 
 
 ## The cursor
 
-<Key k="cursor.theme" /> and <Key k="cursor.size" /> choose the pointer's xcursor theme and size, for Spatil and for every app it starts. Left empty, they use `XCURSOR_THEME` and `XCURSOR_SIZE` from the environment Spatil started in, or else `default` at 24. Saving swaps the theme live. On the real screen the cursor uses the hardware cursor plane, except on a turned screen, where it is drawn in the picture.
+<Key k="cursor.theme" /> and <Key k="cursor.size" /> choose the pointer's xcursor theme and size, for Spatil and for every app it starts. Left empty, they use `XCURSOR_THEME` and `XCURSOR_SIZE` from the environment Spatil started in, or else `default` at 24. Saving swaps the theme live. On a scaled screen the theme's images are loaded at the size times the scale, so the cursor stays sharp and the same size on every screen. On the real screen the cursor uses the hardware cursor plane, except on a turned screen, where it is drawn in the picture.
 
 ```toml
 [cursor]

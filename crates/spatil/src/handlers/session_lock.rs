@@ -19,6 +19,9 @@ impl SessionLockHandler for SpatilState {
 
     // smithay sends the initial configure right after this returns, and only if a size was set.
     fn new_surface(&mut self, surface: LockSurface, output: WlOutput) {
+        if let Some(output) = smithay::output::Output::from_resource(&output) {
+            crate::state::frame_callbacks::prefer_output(surface.wl_surface(), &output);
+        }
         self.add_lock_surface(surface, output);
     }
 }

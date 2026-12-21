@@ -181,12 +181,8 @@ impl SpatilApp {
 }
 
 fn note_scale(state: &mut SpatilState, name: &str, spec: OutputSpec) {
-    if let Some(slot) = state.outputs.by_name_mut(name) {
-        slot.requested_scale = spec.scale;
-    }
-    if spec.scale != 1.0 {
-        tracing::info!("output {name}: scale {} is kept for later; it is drawn at scale 1 for now", spec.scale);
-    }
+    state.set_output_scale(name, spec.scale);
+    state.outputs_rearranged();
 }
 
 impl ApplicationHandler for SpatilApp {

@@ -176,6 +176,7 @@ const PROTOCOLS: &[(&str, &[&str], &str, &str)] = &[
     ("OutputPowerManagerState", &["zwlr_output_power_manager_v1"], "Shells", "Letting idle daemons such as swayidle turn the screen off and on. Refused while locked, except to turn it on."),
     ("OutputManagementState", &["zwlr_output_manager_v1"], "Shells", "Display tools such as wlr-randr, kanshi and wdisplays listing the monitors and changing their mode, place, rotation, scale and on/off, all at once or not at all."),
     ("ViewporterState", &["wp_viewporter"], "Drawing", "Scaling and cropping a buffer, as video players do."),
+    ("FractionalScaleManagerState", &["wp_fractional_scale_manager_v1"], "Drawing", "Apps drawing sharp at 125%, 150% and other fractional scales, told the scale of the screen they are on."),
     ("SinglePixelBufferState", &["wp_single_pixel_buffer_manager_v1"], "Drawing", "Plain colour surfaces without a buffer to fill."),
     ("PresentationState", &["wp_presentation"], "Drawing", "When a frame reached the screen, for smooth video and games."),
     ("CursorShapeManagerState", &["wp_cursor_shape_manager_v1"], "Input", "Apps name a cursor and Spatil draws it from your theme."),

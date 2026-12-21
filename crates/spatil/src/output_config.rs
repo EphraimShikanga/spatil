@@ -1,6 +1,6 @@
 //! `[[output]]`: each monitor's entry, applied as it joins and again on reload.
 
-use smithay::output::Mode;
+use smithay::output::{Mode, Scale};
 use smithay::reexports::calloop::timer::{TimeoutAction, Timer};
 use smithay::utils::{Logical, Point, Transform};
 use spatil_config::{Monitor, OutputEntry, OutputTransform};
@@ -108,8 +108,8 @@ impl SpatilState {
             let Some(slot) = self.outputs.by_name(&name) else { continue };
             let want = self.applied(&slot.info);
             self.set_output_transform(&name, want.transform);
+            self.set_output_scale(&name, want.scale);
             if let Some(slot) = self.outputs.by_name_mut(&name) {
-                slot.requested_scale = want.scale;
                 slot.wanted_position = want.position;
             }
         }
@@ -168,6 +168,20 @@ impl SpatilState {
         slot.output.change_current_state(None, Some(transform), None, None);
         tracing::info!("output {name} transform {}", transform_name(transform));
         self.resize_output(name, target.0, target.1);
+    }
+
+    /// The output's scale: its logical size, `wl_output`'s scale and Familiar's. The caller
+    /// rearranges.
+    pub(crate) fn set_output_scale(&mut self, name: &str, scale: f64) {
+        let scale = scale.clamp(0.5, 4.0);
+        let Some(slot) = self.outputs.by_name_mut(name) else { return };
+        slot.requested_scale = scale;
+        if (slot.scale - scale).abs() < 1e-6 {
+            return;
+        }
+        slot.scale = scale;
+        slot.output.change_current_state(None, None, Some(output_scale(scale)), None);
+        tracing::info!("output {name} scale {scale}");
     }
 
     /// After outputs moved, turned or came and went: the layout, Familiar, the pointer, layers,
@@ -300,6 +314,11 @@ impl SpatilState {
 fn enabled_change(config: &mut [(String, Option<HeadChange>)], index: usize) -> Result<&mut HeadChange, String> {
     let (name, change) = &mut config[index];
     change.as_mut().ok_or_else(|| format!("{name} is disabled; `output {name} enabled true` first"))
+}
+
+/// Integer scales stay integer, so `wl_output.scale` and xdg-output agree with older clients.
+pub(crate) fn output_scale(scale: f64) -> Scale {
+    if (scale - scale.round()).abs() < 1e-6 { Scale::Integer(scale.round() as i32) } else { Scale::Fractional(scale) }
 }
 
 #[cfg(test)]

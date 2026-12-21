@@ -271,3 +271,14 @@ fn the_focus_follows_an_off_axis_lens() {
     let centre = ray_dir(&side, 0.0, 0.0);
     assert!((centre - (focus - Vector3::new(0.0, 0.0, 10.0)).normalize()).magnitude() < 1e-4);
 }
+
+#[test]
+fn mixed_scales_line_up_in_logical_units() {
+    assert_eq!(logical_size((2880, 1800), 2.0), (1440, 900));
+    assert_eq!(logical_size((1920, 1080), 1.25), (1536, 864));
+    assert_eq!(logical_size((960, 720), 1.5), (640, 480));
+    assert_eq!(logical_size((800, 600), 1.0), (800, 600));
+    // A 2x panel and a 1x monitor: the monitor starts where the panel's logical width ends.
+    let got = layout(&[(None, logical_size((2880, 1800), 2.0)), (None, logical_size((1920, 1080), 1.0))]);
+    assert_eq!(got, vec![Point::from((0, 0)), Point::from((1440, 0))]);
+}

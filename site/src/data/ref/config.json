@@ -118,7 +118,7 @@
           "description": [],
           "name": "scale",
           "optional": true,
-          "summary": "Familiar's size while it is on this screen. Apps still see scale 1.",
+          "summary": "Pixels per point: 2 for a HiDPI panel, 1.25 or 1.5 between.",
           "type": "integer",
           "value": "1"
         },
@@ -1495,7 +1495,7 @@
         },
         {
           "kind": "p",
-          "text": "nested_outputs: open one window per entry, each its own output (its own wl_output), laid out left to right: \"WIDTHxHEIGHT@SCALE\", comma-separated. Empty is one window, as usual. The scale is kept for later; outputs are scale 1 for now. Ignored on DRM. SPATIL_NESTED_OUTPUTS=\"1280x800@1, 1920x1080@1.5\" overrides it for one run."
+          "text": "nested_outputs: open one window per entry, each its own output (its own wl_output), laid out left to right: \"WIDTHxHEIGHT@SCALE\", comma-separated. Empty is one window, as usual. Each window is an output at that scale. Ignored on DRM. SPATIL_NESTED_OUTPUTS=\"1280x800@1, 1920x1080@1.5\" overrides it for one run."
         },
         {
           "kind": "p",

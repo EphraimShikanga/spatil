@@ -91,7 +91,8 @@ fn the_locker_is_not_spawned_twice() {
 
 #[test]
 fn lock_surfaces_are_configured_at_the_logical_mode() {
-    assert_eq!(lock_surface_size((2560, 1440), 1), (2560, 1440));
-    assert_eq!(lock_surface_size((2560, 1440), 2), (1280, 720));
-    assert_eq!(lock_surface_size((0, 0), 0), (1, 1));
+    assert_eq!(lock_surface_size((2560, 1440), 1.0), (2560, 1440));
+    assert_eq!(lock_surface_size((2560, 1440), 2.0), (1280, 720));
+    assert_eq!(lock_surface_size((1920, 1080), 1.25), (1536, 864));
+    assert_eq!(lock_surface_size((0, 0), 0.0), (1, 1));
 }

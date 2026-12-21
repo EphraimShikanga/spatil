@@ -221,6 +221,11 @@ until = 2026-12-19
 title = "A session of its own"
 line = "Pick Spatil at the login screen: systemd, the environment apps expect, and nothing left behind on exit. Left alone, it dims, locks and sleeps, unless a video you can see is playing."
 
+[[step]]
+until = 2026-12-21
+title = "Every screen"
+line = "Plug in monitors and each looks into the same world, at its own mode, place, rotation and scale. Display tools, scripts and Familiar's Displays panel arrange them."
+
 
 # ── 1 Space ─────────────────────────────────────────────────────────────────────────
 
@@ -828,6 +833,7 @@ slug = "multiple-monitors"
 name = "Multiple monitors"
 chapter = "screens"
 status = "works"
+shipped = 2026-12-20
 docs = "configure/outputs"
 phase = "E1-E4"
 source = "E1-E4"
@@ -840,6 +846,7 @@ slug = "hotplug"
 name = "Hotplug and docking"
 chapter = "screens"
 status = "works"
+shipped = 2026-12-20
 phase = "E3"
 source = "E3"
 summary = "Plug a monitor in and it lights up; unplug it and anything only it showed comes back into view. Close the lid with a monitor plugged in and work carries on there."
@@ -851,6 +858,7 @@ slug = "output-config"
 name = "Output configuration"
 chapter = "screens"
 status = "works"
+shipped = 2026-12-21
 phase = "E5"
 source = "E5"
 summary = "Mode, position, scale, rotation and brightness per monitor, set in config, by kanshi or wdisplays, from a script, or in Familiar's Displays panel."
@@ -862,12 +870,14 @@ config = ["output"]
 slug = "hidpi"
 name = "HiDPI and fractional scaling"
 chapter = "screens"
-status = "planned"
+status = "works"
+shipped = 2026-12-21
 phase = "E6"
 source = "E6"
-summary = "Sharp text at any scale. Presented and fullscreen windows still land at exactly one buffer pixel per screen pixel."
+summary = "Each screen at its own scale, fractional too. Apps are told the scale of the screen they are on and stay sharp; fullscreen and presented windows from apps that support fractional scaling land at one pixel per screen pixel."
 demo = "none"
-needs = "Output configuration (E5)."
+docs = "configure/outputs"
+config = ["output"]
 
 [[feature]]
 slug = "cross-gpu"

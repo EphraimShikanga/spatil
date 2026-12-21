@@ -17,10 +17,10 @@ impl SpatilState {
         self.idle_input();
     }
 
-    /// Nested: `position` is in output `index`'s window.
+    /// Nested: `position` is in output `index`'s window, in its pixels.
     pub fn handle_pointer_motion(&mut self, index: usize, position: PhysicalPosition<f64>) {
-        let origin = self.outputs.get(index).map_or_else(Point::default, |o| o.position.to_f64());
-        self.dispatch_constrained_motion(origin + Point::from((position.x, position.y)));
+        let (origin, scale) = self.outputs.get(index).map_or((Point::default(), 1.0), |o| (o.position.to_f64(), o.scale));
+        self.dispatch_constrained_motion(origin + Point::from((position.x / scale, position.y / scale)));
     }
 
     pub fn dispatch_pointer_motion_absolute(&mut self, x: f64, y: f64) {

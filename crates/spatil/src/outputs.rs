@@ -77,9 +77,7 @@ impl OutputSlot {
 
     /// Its rectangle in the global layout space.
     pub fn rect(&self) -> Rectangle<i32, Logical> {
-        let w = (self.render_size.0 as f64 / self.scale).round() as i32;
-        let h = (self.render_size.1 as f64 / self.scale).round() as i32;
-        Rectangle::new(self.position, (w.max(1), h.max(1)).into())
+        Rectangle::new(self.position, logical_size(self.render_size, self.scale).into())
     }
 
     /// The target's pixels: `render_size` before the transform.
@@ -92,9 +90,17 @@ impl OutputSlot {
         point - self.position.to_f64()
     }
 
+    /// Its logical size: the layout's, the pointer's and the windows' units.
     pub fn size(&self) -> (f64, f64) {
-        (self.render_size.0.max(1) as f64, self.render_size.1.max(1) as f64)
+        let r = self.rect().size;
+        (r.w as f64, r.h as f64)
     }
+}
+
+/// `pixels` at `scale`, in logical units: what the layout, the pointer and windows use.
+pub fn logical_size(pixels: (u32, u32), scale: f64) -> (i32, i32) {
+    let side = |v: u32| ((v as f64 / scale.max(0.1)).round() as i32).max(1);
+    (side(pixels.0), side(pixels.1))
 }
 
 /// The slot whose rectangle holds `point`.
@@ -540,7 +546,7 @@ impl SpatilState {
         let position = next_position(&self.outputs.rects()[..index]);
         let entry = crate::output_config::Applied::of(self.output_entry(&info));
         let (output, global) = info.to_output(&self.display_handle, position);
-        output.change_current_state(None, Some(entry.transform), None, None);
+        output.change_current_state(None, Some(entry.transform), Some(crate::output_config::output_scale(entry.scale)), None);
         let (w, h) = turned((target_size.0.max(1), target_size.1.max(1)), entry.transform);
         let rotated = self.rotated_target((w, h), entry.transform);
         let depth = spatil_hud::render::gpu::create_depth_view(&self.wgpu_state.device, w, h);
@@ -569,7 +575,7 @@ impl SpatilState {
             global,
             info,
             position,
-            scale: 1.0,
+            scale: entry.scale,
             requested_scale: entry.scale,
             transform: entry.transform,
             render_size: (w, h),
@@ -737,6 +743,7 @@ impl SpatilState {
             view,
             depth: &slot.depth,
             size: slot.render_size,
+            scale: slot.scale,
             origin: (slot.position.x as f32, slot.position.y as f32),
             camera: &slot.camera,
             hud: self.hud_slot().is_some_and(|h| h.name() == slot.name()),
@@ -995,14 +1002,16 @@ impl SpatilState {
         }
     }
 
-    /// Output units per Familiar unit on Familiar's output: its scale, over the pixels each
-    /// mode unit renders at (1 on a screen; the HUD fixture's mode is the design's size).
+    /// Logical units per Familiar unit on Familiar's output: 1 whenever Familiar is drawn at its
+    /// screen's scale.
     pub(crate) fn familiar_divisor(&self) -> f64 {
         let k = self.wgpu_state.hud.scale.max(0.1) as f64;
-        let Some(slot) = self.hud_slot() else { return k };
-        let target = slot.target_size().0.max(1) as f64;
-        let mode = slot.output.current_mode().map_or(target, |m| m.size.w.max(1) as f64);
-        k * mode / target
+        self.hud_slot().map_or(k, |slot| k / slot.scale)
+    }
+
+    /// The `wl_output` the pointer is on, else the primary's: where a new window opens.
+    pub fn output_under_pointer(&self) -> Option<Output> {
+        self.outputs.at(self.pointer_location).or(self.outputs.primary()).map(|s| s.output.clone())
     }
 
     /// The primary output's `wl_output`.

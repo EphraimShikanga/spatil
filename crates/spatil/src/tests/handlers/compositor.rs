@@ -24,3 +24,12 @@ fn the_crop_sits_inside_a_padded_texture() {
     assert_eq!(offset, [0.1953125, 0.0]);
     assert_eq!(scale, [0.390625, 1.0]);
 }
+
+#[test]
+fn a_buffer_scale_divides_the_surface_size() {
+    assert_eq!(logical_buffer((1600, 1200), 2), (800, 600));
+    assert_eq!(logical_buffer((800, 600), 1), (800, 600));
+    // A scale-2 source crop is in surface units: half the scaled buffer.
+    let src = Rectangle::new((0.0, 0.0).into(), (400.0, 300.0).into());
+    assert_eq!(surface_view(Some(src), None, logical_buffer((1600, 1200), 2)), ([0.0, 0.0, 0.5, 0.5], (400, 300)));
+}

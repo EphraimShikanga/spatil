@@ -38,6 +38,7 @@ impl WlrLayerShellHandler for SpatilState {
         let Some(output) = bound.or_else(|| self.primary_output()) else {
             return;
         };
+        crate::state::frame_callbacks::prefer_output(mapped.wl_surface(), &output);
         let mut map = layer_map_for_output(&output);
         if let Err(err) = map.map_layer(&mapped) {
             tracing::warn!("failed to map layer surface: {err}");

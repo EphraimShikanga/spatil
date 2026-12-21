@@ -95,7 +95,10 @@ pub struct RenderTarget<'a> {
     pub name: &'a str,
     pub view: &'a wgpu::TextureView,
     pub depth: &'a wgpu::TextureView,
+    /// In pixels.
     pub size: (u32, u32),
+    /// Pixels per logical unit.
+    pub scale: f64,
     /// The output's place in the layout: the cursor's corners are global.
     pub origin: (f32, f32),
     pub camera: &'a Camera,
@@ -107,6 +110,14 @@ pub struct RenderTarget<'a> {
     pub off: bool,
     /// The session is locked: only this output's lock surface.
     pub lock: Option<&'a LockView>,
+}
+
+impl RenderTarget<'_> {
+    /// Its size in logical units: what layer rects and the cursor are placed in.
+    pub fn logical(&self) -> (f32, f32) {
+        let k = self.scale.max(0.1);
+        ((self.size.0.max(1) as f64 / k) as f32, (self.size.1.max(1) as f64 / k) as f32)
+    }
 }
 
 impl WgpuState {
@@ -374,7 +385,7 @@ impl WgpuState {
 
     /// Writes the layer-shell surfaces' uniforms; returns their quads, back to front.
     fn prepare_layers(&self, target: &RenderTarget) -> Vec<usize> {
-        let (screen_w, screen_h) = (target.size.0.max(1) as f32, target.size.1.max(1) as f32);
+        let (screen_w, screen_h) = target.logical();
         let mut hud_list: Vec<usize> = Vec::new();
         for entry in self.hud_layout.iter().filter(|e| e.output == target.name) {
             let Some(idx) = self.quads.iter().position(|(qid, _)| *qid == entry.id) else {
@@ -567,7 +578,8 @@ impl WgpuState {
         };
         let (ox, oy) = target.origin;
         let corners = draw.corners.map(|[x, y]| [x - ox, y - oy]);
-        let mvp = projected_mvp(corners, target.size.0.max(1) as f32, target.size.1.max(1) as f32);
+        let (w, h) = target.logical();
+        let mvp = projected_mvp(corners, w, h);
         self.queue.write_buffer(
             &quad.uniform_buffer,
             0,

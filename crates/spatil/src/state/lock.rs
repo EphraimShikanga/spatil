@@ -356,6 +356,7 @@ impl SpatilState {
 }
 
 fn lock_surface_size(output: &Output) -> (u32, u32) {
-    let mode = output.current_mode().map_or((1, 1), |m| (m.size.w, m.size.h));
-    lock_phase::lock_surface_size(mode, output.current_scale().integer_scale())
+    let mode = output.current_mode().map_or((1, 1).into(), |m| output.current_transform().transform_size(m.size));
+    let mode = (mode.w, mode.h);
+    lock_phase::lock_surface_size(mode, output.current_scale().fractional_scale())
 }

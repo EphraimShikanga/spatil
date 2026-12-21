@@ -9,7 +9,7 @@ use smithay::reexports::wayland_server::backend::ObjectId;
 use smithay::reexports::wayland_server::protocol::wl_buffer::WlBuffer;
 use smithay::reexports::wayland_server::protocol::wl_shm;
 use smithay::reexports::wayland_server::protocol::wl_surface::WlSurface;
-use smithay::utils::IsAlive;
+use smithay::utils::{IsAlive, Point};
 use smithay::wayland::compositor::{BufferAssignment, SurfaceAttributes, get_role, with_states};
 use smithay::wayland::dmabuf::get_dmabuf;
 use smithay::wayland::seat::CURSOR_IMAGE_ROLE;
@@ -179,28 +179,34 @@ impl CursorTheme {
         Self { settings, loader, cache: HashMap::new(), default: None }
     }
 
-    fn by_name(&mut self, name: &str) -> Option<Arc<XCursor>> {
-        let (loader, size) = (&self.loader, self.settings.size);
+    fn by_name(&mut self, name: &str, size: u32) -> Option<Arc<XCursor>> {
+        let loader = &self.loader;
         self.cache
-            .entry(name.to_string())
+            .entry(format!("{name}/{size}"))
             .or_insert_with(|| loader(name).and_then(|images| XCursor::from_images(images, size)).map(Arc::new))
             .clone()
     }
 
-    fn by_icon(&mut self, icon: CursorIcon) -> Option<(String, Arc<XCursor>)> {
+    fn by_icon(&mut self, icon: CursorIcon, size: u32) -> Option<(String, Arc<XCursor>)> {
         std::iter::once(icon.name())
             .chain(icon.alt_names().iter().copied())
-            .find_map(|name| self.by_name(name).map(|c| (name.to_string(), c)))
+            .find_map(|name| self.by_name(name, size).map(|c| (name.to_string(), c)))
     }
 
     /// The theme's cursor for `icon`, with its file name; "default" when the theme has none,
     /// and the built-in arrow when there is no theme at all.
     pub fn get(&mut self, icon: CursorIcon) -> (String, Arc<XCursor>) {
-        if let Some(found) = self.by_icon(icon) {
+        self.get_at(icon, 1.0)
+    }
+
+    /// As `get`, with the frames nearest the theme's size times `scale`.
+    pub fn get_at(&mut self, icon: CursorIcon, scale: f64) -> (String, Arc<XCursor>) {
+        let size = scaled_size(self.settings.size, scale);
+        if let Some(found) = self.by_icon(icon, size) {
             return found;
         }
         if icon != CursorIcon::Default
-            && let Some(found) = self.by_icon(CursorIcon::Default)
+            && let Some(found) = self.by_icon(CursorIcon::Default, size)
         {
             return found;
         }
@@ -210,6 +216,11 @@ impl CursorTheme {
         });
         ("builtin".into(), builtin.clone())
     }
+}
+
+/// The cursor's pixel size on an output of `scale`.
+pub fn scaled_size(size: u32, scale: f64) -> u32 {
+    ((size as f64 * scale.max(0.5)).round() as u32).max(1)
 }
 
 /// What the client asked for, as `choose` needs it.
@@ -303,9 +314,21 @@ pub struct CursorImage {
     pub source: CursorSource,
     /// Identifies the content, so the plane is only rewritten when it changes.
     pub key: String,
+    /// In pixels, as the plane takes them.
     pub size: (u32, u32),
     pub hotspot: (i32, i32),
+    /// Its pixels per logical unit: drawn in the HUD at `size / scale`.
+    pub scale: f64,
     pub pixels: Pixels,
+}
+
+impl CursorImage {
+    /// Its size and hotspot in logical units.
+    pub fn logical(&self) -> ((f32, f32), (f32, f32)) {
+        let k = self.scale.max(0.1) as f32;
+        let size = (self.size.0 as f32 / k, self.size.1 as f32 / k);
+        (size, (self.hotspot.0 as f32 / k, self.hotspot.1 as f32 / k))
+    }
 }
 
 pub struct CursorRuntime {
@@ -326,6 +349,7 @@ pub struct CursorRuntime {
 pub struct SurfaceCursor {
     pub id: ObjectId,
     pub size: (u32, u32),
+    pub buffer_scale: i32,
     pub pixels: Option<Arc<Vec<u8>>>,
     /// Bumped on every commit, so the plane re-uploads.
     pub serial: u64,
@@ -358,11 +382,16 @@ impl SpatilState {
         self.wgpu_state.cursor_images.clear();
     }
 
-    fn theme_image(&mut self, icon: CursorIcon) -> CursorImage {
-        let (name, cursor) = self.cursor.theme.get(icon);
+    /// The output scale the pointer is on.
+    fn pointer_scale(&self) -> f64 {
+        self.outputs.at(self.pointer_location).map_or(1.0, |s| s.scale)
+    }
+
+    fn theme_image(&mut self, icon: CursorIcon, scale: f64) -> CursorImage {
+        let (name, cursor) = self.cursor.theme.get_at(icon, scale);
         let (index, frame) = cursor.frame_at(self.start_time.elapsed().as_millis() as u64);
         let settings = &self.cursor.theme.settings;
-        let key = format!("{}/{}/{name}@{index}", settings.theme, settings.size);
+        let key = format!("{}/{}/{name}@{index}", settings.theme, scaled_size(settings.size, scale));
         if !self.wgpu_state.cursor_images.contains_key(&key) {
             self.wgpu_state.upload_cursor_image(key.clone(), frame.width, frame.height, &frame.pixels);
         }
@@ -371,6 +400,7 @@ impl SpatilState {
             key,
             size: (frame.width, frame.height),
             hotspot: frame.hotspot,
+            scale,
             pixels: Pixels::Theme(cursor.clone(), index),
         }
     }
@@ -415,14 +445,16 @@ impl SpatilState {
         if let Some(flight) = self.cursor.flight {
             self.show_hw_cursor(None);
             self.wgpu_state.cursor_plane_draw = None;
-            let image = self.theme_image(CursorIcon::Default);
-            let k = self.wgpu_state.hud.scale;
+            let hud = self.hud_slot().map_or((Point::default(), 1.0), |s| (s.position.to_f64(), s.scale));
+            let image = self.theme_image(CursorIcon::Default, hud.1);
+            let k = self.familiar_divisor() as f32;
+            let (size, hotspot) = image.logical();
             self.wgpu_state.cursor_draw = (flight.alpha > 0.002).then(|| {
                 CursorDraw::posed(
                     image.source,
-                    (flight.pos.0 * k, flight.pos.1 * k),
-                    (image.size.0 as f32, image.size.1 as f32),
-                    (image.hotspot.0 as f32, image.hotspot.1 as f32),
+                    (hud.0.x as f32 + flight.pos.0 * k, hud.0.y as f32 + flight.pos.1 * k),
+                    size,
+                    hotspot,
                     flight.angle,
                     flight.shrink,
                     flight.alpha,
@@ -430,19 +462,16 @@ impl SpatilState {
             });
             return;
         }
+        let scale = self.pointer_scale();
         let image = match choose(self.cursor_context()) {
             Choice::Hidden => None,
-            Choice::Named(icon) => Some(self.theme_image(icon)),
+            Choice::Named(icon) => Some(self.theme_image(icon, scale)),
             Choice::ClientSurface => self.client_cursor_image(),
         };
         let on_plane = self.show_hw_cursor(image.as_ref());
         let draw = image.map(|image| {
-            CursorDraw::upright(
-                image.source,
-                (self.pointer_location.x as f32, self.pointer_location.y as f32),
-                (image.size.0 as f32, image.size.1 as f32),
-                (image.hotspot.0 as f32, image.hotspot.1 as f32),
-            )
+            let (size, hotspot) = image.logical();
+            CursorDraw::upright(image.source, (self.pointer_location.x as f32, self.pointer_location.y as f32), size, hotspot)
         });
         self.wgpu_state.cursor_draw = draw.clone().filter(|_| !on_plane && self.cursor.inside);
         self.wgpu_state.cursor_plane_draw = draw.filter(|_| on_plane);
@@ -455,11 +484,13 @@ impl SpatilState {
             states.data_map.get::<CursorImageSurfaceData>().map(|a| a.lock().unwrap().hotspot)
         })
         .unwrap_or_default();
+        let k = cursor.buffer_scale.max(1);
         Some(CursorImage {
             source: CursorSource::Surface(cursor.id.clone()),
             key: format!("surface/{:?}/{}", cursor.id, cursor.serial),
             size: cursor.size,
-            hotspot: (hotspot.x, hotspot.y),
+            hotspot: (hotspot.x * k, hotspot.y * k),
+            scale: k as f64,
             pixels: cursor.pixels.clone().map_or(Pixels::None, Pixels::Shm),
         })
     }
@@ -478,7 +509,7 @@ impl SpatilState {
         if get_role(surface) != Some(CURSOR_IMAGE_ROLE) {
             return false;
         }
-        let buffer = with_states(surface, |states| {
+        let (buffer, buffer_scale) = with_states(surface, |states| {
             let mut attrs = states.cached_state.get::<SurfaceAttributes>();
             let attrs = attrs.current();
             if let Some(delta) = attrs.buffer_delta.take()
@@ -486,11 +517,12 @@ impl SpatilState {
             {
                 data.lock().unwrap().hotspot -= delta;
             }
-            match &attrs.buffer {
+            let buffer = match &attrs.buffer {
                 Some(BufferAssignment::NewBuffer(buffer)) => Some(Some(buffer.clone())),
                 Some(BufferAssignment::Removed) => Some(None),
                 None => None,
-            }
+            };
+            (buffer, attrs.buffer_scale)
         });
         let id = surface.id();
         let serial = self.cursor.surface.as_ref().map_or(0, |c| c.serial + 1);
@@ -502,7 +534,7 @@ impl SpatilState {
         if imported.is_none() {
             self.wgpu_state.remove_texture(&id);
         }
-        self.cursor.surface = imported.map(|(size, pixels)| SurfaceCursor { id, size, pixels, serial });
+        self.cursor.surface = imported.map(|(size, pixels)| SurfaceCursor { id, size, buffer_scale, pixels, serial });
         true
     }
 

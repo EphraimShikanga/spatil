@@ -148,3 +148,19 @@ fn a_pointer_lock_hides_the_cursor() {
     let session = CursorContext { locked: true, ..locked };
     assert_eq!(choose(session), Choice::Named(CursorIcon::Default), "the session lock decides first");
 }
+
+#[test]
+fn the_cursor_is_loaded_at_its_output_scale() {
+    assert_eq!(scaled_size(24, 1.0), 24);
+    assert_eq!(scaled_size(24, 2.0), 48);
+    assert_eq!(scaled_size(24, 1.25), 30);
+    let image = CursorImage {
+        source: crate::renderer::cursor::CursorSource::Theme("t".into()),
+        key: "t".into(),
+        size: (48, 48),
+        hotspot: (8, 4),
+        scale: 2.0,
+        pixels: Pixels::None,
+    };
+    assert_eq!(image.logical(), ((24.0, 24.0), (4.0, 2.0)));
+}

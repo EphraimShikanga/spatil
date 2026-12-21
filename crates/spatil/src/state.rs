@@ -125,6 +125,7 @@ pub struct SpatilState {
     pub foreign_toplevels: HashMap<ObjectId, smithay::wayland::foreign_toplevel_list::ForeignToplevelHandle>,
     pub xdg_foreign_state: smithay::wayland::xdg_foreign::XdgForeignState,
     pub viewporter_state: smithay::wayland::viewporter::ViewporterState,
+    pub fractional_scale_state: smithay::wayland::fractional_scale::FractionalScaleManagerState,
     pub single_pixel_buffer_state: smithay::wayland::single_pixel_buffer::SinglePixelBufferState,
     pub presentation_state: smithay::wayland::presentation::PresentationState,
     pub primary_selection_state: smithay::wayland::selection::primary_selection::PrimarySelectionState,
@@ -286,6 +287,8 @@ impl SpatilState {
         let xdg_decoration_state =
             smithay::wayland::shell::xdg::decoration::XdgDecorationState::new::<Self>(&display_handle);
         let viewporter_state = smithay::wayland::viewporter::ViewporterState::new::<Self>(&display_handle);
+        let fractional_scale_state =
+            smithay::wayland::fractional_scale::FractionalScaleManagerState::new::<Self>(&display_handle);
         let single_pixel_buffer_state =
             smithay::wayland::single_pixel_buffer::SinglePixelBufferState::new::<Self>(&display_handle);
         let primary_selection_state =
@@ -401,6 +404,7 @@ impl SpatilState {
             foreign_toplevels: HashMap::new(),
             xdg_foreign_state,
             viewporter_state,
+            fractional_scale_state,
             single_pixel_buffer_state,
             presentation_state,
             primary_selection_state,

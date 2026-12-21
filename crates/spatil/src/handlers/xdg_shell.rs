@@ -31,6 +31,9 @@ impl XdgShellHandler for SpatilState {
     }
 
     fn new_toplevel(&mut self, surface: ToplevelSurface) {
+        if let Some(output) = self.output_under_pointer() {
+            crate::state::frame_callbacks::prefer_output(surface.wl_surface(), &output);
+        }
         let default_size = (
             self.config.windows.default_width,
             self.config.windows.default_height,

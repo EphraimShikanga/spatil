@@ -33,13 +33,10 @@ pub struct SurfaceHit {
 /// `cursor_pos` is in the global layout space; the output under it casts the ray.
 pub fn cursor_ray(state: &SpatilState, cursor_pos: Point<f64, Logical>) -> Option<Ray> {
     let slot = state.outputs.at(cursor_pos)?;
-    let (width, height) = (slot.render_size.0 as f32, slot.render_size.1 as f32);
-    if width <= 0.0 || height <= 0.0 {
-        return None;
-    }
+    let (width, height) = (slot.size().0 as f32, slot.size().1 as f32);
     let local = slot.local(cursor_pos);
 
-    // Cursor pixels -> NDC. Screen Y grows downward, clip Y upward, so flip Y.
+    // Logical cursor -> NDC. Screen Y grows downward, clip Y upward, so flip Y.
     let ndc_x = (local.x as f32 / width) * 2.0 - 1.0;
     let ndc_y = 1.0 - (local.y as f32 / height) * 2.0;
 

@@ -38,7 +38,7 @@ socket_name = "spatil-0"
 # serial = "CN12345678"  # The serial the monitor reports.
 # mode = "auto"          # "auto" (the preferred mode), "1920x1080" (preferred or fastest at that size) or "1920x1080@60" (nearest whole Hz).
 # position = [1920, 0]   # Top-left in the layout. Entries with a position go first; the rest line up to their right, top-aligned.
-# scale = 1              # Familiar's size while it is on this screen. Apps still see scale 1.
+# scale = 1              # Pixels per point: 2 for a HiDPI panel, 1.25 or 1.5 between.
 # transform = "normal"   # "90", "180" or "270" for a monitor turned clockwise; "flipped", "flipped-90" … to mirror it too.
 # enabled = true         # false: the monitor stays dark and out of the layout.
 # vrr = false            # Variable refresh. Read but not used yet.
@@ -415,7 +415,7 @@ temperature = 4000
 #
 # nested_outputs: open one window per entry, each its own output (its own wl_output),
 # laid out left to right: "WIDTHxHEIGHT@SCALE", comma-separated. Empty is one window, as
-# usual. The scale is kept for later; outputs are scale 1 for now. Ignored on DRM.
+# usual. Each window is an output at that scale. Ignored on DRM.
 # SPATIL_NESTED_OUTPUTS="1280x800@1, 1920x1080@1.5" overrides it for one run.
 #
 # nested_ddc: let nested outputs set real monitors' brightness over DDC/CI, to try the

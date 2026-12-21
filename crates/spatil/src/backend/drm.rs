@@ -777,9 +777,10 @@ impl SpatilState {
             && let Some(cursor) = &target.cursor
             && cursor.armed
         {
+            // The plane is placed in the output's pixels; the pointer is logical.
             let local = slot.local(self.pointer_location);
-            let x = local.x as i32 - cursor.hotspot.0;
-            let y = local.y as i32 - cursor.hotspot.1;
+            let x = (local.x * slot.scale) as i32 - cursor.hotspot.0;
+            let y = (local.y * slot.scale) as i32 - cursor.hotspot.1;
             #[allow(deprecated)]
             let _ = drm.device.move_cursor(target.crtc, (x, y));
         }

@@ -15,7 +15,7 @@ pub struct LockView {
 impl WgpuState {
     /// A locked frame: the lock surface stretched over the output, or solid #0A0A0C; nothing else.
     pub(super) fn render_locked(&mut self, lock: &LockView, target: &RenderTarget) -> FrameDraw {
-        let (screen_w, screen_h) = (target.size.0.max(1) as f32, target.size.1.max(1) as f32);
+        let (screen_w, screen_h) = target.logical();
         let quad = lock
             .surface
             .as_ref()
