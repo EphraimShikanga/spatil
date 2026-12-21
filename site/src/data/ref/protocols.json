@@ -130,6 +130,13 @@
       "group": "Shells"
     },
     {
+      "does": "Display tools such as wlr-randr, kanshi and wdisplays listing the monitors and changing their mode, place, rotation, scale and on/off, all at once or not at all.",
+      "globals": [
+        "zwlr_output_manager_v1"
+      ],
+      "group": "Shells"
+    },
+    {
       "does": "Scaling and cropping a buffer, as video players do.",
       "globals": [
         "wp_viewporter"

@@ -597,6 +597,7 @@ impl SpatilState {
         self.outputs.relayout();
         self.sync_hud();
         self.repose_raised();
+        self.sync_output_heads();
         name
     }
 
@@ -696,6 +697,7 @@ impl SpatilState {
 
     /// After the backend served the requests: what the outputs are now.
     pub fn broadcast_outputs(&mut self) {
+        self.sync_output_heads();
         let event = spatil_ipc::SpatilEvent::with_data("outputs", self.outputs_report());
         self.broadcast_event(&event);
     }

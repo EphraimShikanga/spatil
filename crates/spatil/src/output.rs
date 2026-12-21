@@ -164,6 +164,7 @@ impl SpatilState {
         self.rearrange_layers();
         self.refit_maximized_windows();
         self.configure_lock_surfaces();
+        self.sync_output_heads();
         tracing::info!(
             "output {name} mode {}x{}@{:.3}Hz",
             mode.size.w,

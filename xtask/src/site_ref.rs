@@ -174,6 +174,7 @@ const PROTOCOLS: &[(&str, &[&str], &str, &str)] = &[
     ("IdleNotifierState", &["ext_idle_notifier_v1"], "Shells", "Telling idle daemons such as swayidle and hypridle when you step away and come back."),
     ("IdleInhibitManagerState", &["zwp_idle_inhibit_manager_v1"], "Drawing", "A video you can see keeps the screen on; one you can't see doesn't."),
     ("OutputPowerManagerState", &["zwlr_output_power_manager_v1"], "Shells", "Letting idle daemons such as swayidle turn the screen off and on. Refused while locked, except to turn it on."),
+    ("OutputManagementState", &["zwlr_output_manager_v1"], "Shells", "Display tools such as wlr-randr, kanshi and wdisplays listing the monitors and changing their mode, place, rotation, scale and on/off, all at once or not at all."),
     ("ViewporterState", &["wp_viewporter"], "Drawing", "Scaling and cropping a buffer, as video players do."),
     ("SinglePixelBufferState", &["wp_single_pixel_buffer_manager_v1"], "Drawing", "Plain colour surfaces without a buffer to fill."),
     ("PresentationState", &["wp_presentation"], "Drawing", "When a frame reached the screen, for smooth video and games."),

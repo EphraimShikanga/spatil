@@ -62,6 +62,7 @@ impl SpatilState {
         if !cleared {
             self.retry_parked_clear(30);
         }
+        self.sync_output_heads();
     }
 
     /// A flip was still in flight when the panel was parked: its CRTC goes off a moment later.

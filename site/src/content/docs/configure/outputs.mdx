@@ -41,6 +41,18 @@ enabled = false
 
 `spatil msg outputs` lists each screen's connector, make, model and serial, which is what an entry matches.
 
+### Display tools
+
+Tools that speak `wlr-output-management` work with Spatil: `wlr-randr` to list and change screens from a terminal, `kanshi` to switch layouts when you plug a monitor in, and `wdisplays` to drag screens around in a window. A tool's change applies to every screen at once, or not at all, and lasts until you save the config file, which puts your `[[output]]` entries back. To keep a layout, write it as entries.
+
+```sh
+wlr-randr                                  # every screen, its modes and where it is
+wlr-randr --output DP-1 --pos 1920,0 --transform 90
+wlr-randr --output eDP-1 --off
+```
+
+A nested Spatil's modes are its windows' sizes, so a tool can move, turn and switch off a nested screen but can't change its mode.
+
 Spatil renders on the GPU your screen is connected to. On a hybrid laptop that is the integrated GPU, so the copy between GPUs is never needed, and an integrated GPU draws a frame well within its budget.
 
 ## Several screens

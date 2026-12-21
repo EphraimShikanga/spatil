@@ -9,5 +9,6 @@ pub mod xdg_activation;
 pub mod xdg_decoration;
 pub mod foreign_toplevel_list;
 pub mod idle;
+pub mod output_management;
 pub mod output_power;
 pub mod xdg_foreign;

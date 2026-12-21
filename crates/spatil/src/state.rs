@@ -153,6 +153,7 @@ pub struct SpatilState {
     pub idle_notifier_state: smithay::wayland::idle_notify::IdleNotifierState<SpatilState>,
     pub idle_inhibit_manager_state: smithay::wayland::idle_inhibit::IdleInhibitManagerState,
     pub output_power_state: crate::handlers::output_power::OutputPowerManagerState,
+    pub output_management_state: crate::handlers::output_management::OutputManagementState,
     pub idle_holds: crate::familiar::idle::IdleHolds,
     pub idle_policy: crate::familiar::idle::IdlePolicy,
     pub wake_gate: crate::input::wake::WakeGate,
@@ -307,6 +308,7 @@ impl SpatilState {
         let idle_inhibit_manager_state =
             smithay::wayland::idle_inhibit::IdleInhibitManagerState::new::<Self>(&display_handle);
         let output_power_state = crate::handlers::output_power::OutputPowerManagerState::new(&display_handle);
+        let output_management_state = crate::handlers::output_management::OutputManagementState::new(&display_handle);
 
         // Only advertise zwp_linux_dmabuf_v1 if the device can actually import
         // dmabufs; advertising formats we can't back would break clients.
@@ -418,6 +420,7 @@ impl SpatilState {
             idle_notifier_state,
             idle_inhibit_manager_state,
             output_power_state,
+            output_management_state,
             idle_holds: Default::default(),
             idle_policy: Default::default(),
             wake_gate: Default::default(),

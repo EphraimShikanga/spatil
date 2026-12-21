@@ -78,31 +78,16 @@ impl SpatilState {
             }
         }
         let names: Vec<String> = self.outputs.iter().map(|s| s.name().to_string()).collect();
-        let mut turned_any = false;
         for name in names {
             let Some(slot) = self.outputs.by_name(&name) else { continue };
             let want = self.applied(&slot.info);
-            let (old, target) = (slot.transform, slot.target_size());
-            let Some(slot) = self.outputs.by_name_mut(&name) else { continue };
-            slot.requested_scale = want.scale;
-            slot.wanted_position = want.position;
-            if want.transform != old {
-                slot.transform = want.transform;
-                slot.output.change_current_state(None, Some(want.transform), None, None);
-                tracing::info!("output {name} transform {}", transform_name(want.transform));
-                self.resize_output(&name, target.0, target.1);
-                turned_any = true;
+            self.set_output_transform(&name, want.transform);
+            if let Some(slot) = self.outputs.by_name_mut(&name) {
+                slot.requested_scale = want.scale;
+                slot.wanted_position = want.position;
             }
         }
-        self.outputs.relayout();
-        self.sync_hud();
-        self.pointer_location = self.outputs.clamp(self.pointer_location);
-        if turned_any {
-            self.rearrange_layers();
-            self.refit_maximized_windows();
-            self.configure_lock_surfaces();
-        }
-        self.repose_raised();
+        self.outputs_rearranged();
         self.apply_enabled();
         self.request_output_modes();
         self.broadcast_outputs();
@@ -130,29 +115,67 @@ impl SpatilState {
                 index += 1;
                 continue;
             }
-            let Parked { info, target, target_size } = self.outputs.disabled.remove(index);
-            let name = self.add_output(NewOutput { info, target, target_size });
-            tracing::info!("output {name} is enabled again");
-            if let Some(index) = self.outputs.index_of(&name) {
-                self.rejoin_output(index);
-            }
-        }
-        if self.backend.native() {
-            self.handle_connector_hotplug();
+            let name = self.outputs.disabled[index].info.name.clone();
+            self.enable_output(&name);
         }
     }
 
-    fn disable_output(&mut self, name: &str) {
-        let mut slot = match self.detach_output(name) {
+    /// A disabled output comes back into the layout.
+    pub(crate) fn enable_output(&mut self, name: &str) {
+        let Some(index) = self.outputs.disabled.iter().position(|p| p.info.name == name) else { return };
+        let Parked { info, target, target_size } = self.outputs.disabled.remove(index);
+        let name = self.add_output(NewOutput { info, target, target_size });
+        tracing::info!("output {name} enabled");
+        if let Some(index) = self.outputs.index_of(&name) {
+            self.rejoin_output(index);
+        }
+    }
+
+    /// Turns an output's picture; the target keeps its size and the upright size follows.
+    pub(crate) fn set_output_transform(&mut self, name: &str, transform: Transform) {
+        let Some(slot) = self.outputs.by_name_mut(name) else { return };
+        if slot.transform == transform {
+            return;
+        }
+        let target = slot.target_size();
+        slot.transform = transform;
+        slot.output.change_current_state(None, Some(transform), None, None);
+        tracing::info!("output {name} transform {}", transform_name(transform));
+        self.resize_output(name, target.0, target.1);
+    }
+
+    /// After outputs moved, turned or came and went: the layout, Familiar, the pointer, layers,
+    /// maximized windows, lock surfaces and raised windows follow.
+    pub(crate) fn outputs_rearranged(&mut self) {
+        self.outputs.relayout();
+        self.sync_hud();
+        self.pointer_location = self.outputs.clamp(self.pointer_location);
+        self.rearrange_layers();
+        self.refit_maximized_windows();
+        self.configure_lock_surfaces();
+        self.repose_raised();
+    }
+
+    /// An output that joins disabled: kept dark, out of the layout, ready to turn on.
+    pub(crate) fn hold_disabled(&mut self, new: NewOutput) {
+        let NewOutput { info, mut target, target_size } = new;
+        let cleared = self.park_target(&mut target);
+        let name = info.name.clone();
+        self.outputs.disabled.push(Parked { info, target, target_size });
+        if !cleared {
+            self.retry_disabled_clear(name, 30);
+        }
+        self.sync_output_heads();
+    }
+
+    pub(crate) fn disable_output(&mut self, name: &str) {
+        let slot = match self.detach_output(name) {
             Ok(slot) => slot,
             Err(err) => return tracing::warn!("cannot disable {name}: {err}"),
         };
-        let cleared = self.park_target(&mut slot.target);
-        tracing::info!("output {name} disabled by [[output]] enabled = false");
-        self.outputs.disabled.push(Parked { target_size: slot.target_size(), info: slot.info, target: slot.target });
-        if !cleared {
-            self.retry_disabled_clear(name.to_string(), 30);
-        }
+        tracing::info!("output {name} disabled");
+        let target_size = slot.target_size();
+        self.hold_disabled(NewOutput { info: slot.info, target: slot.target, target_size });
     }
 
     /// A flip was still in flight when the output was disabled: its CRTC goes off a moment later.
