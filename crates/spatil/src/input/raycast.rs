@@ -124,6 +124,12 @@ pub fn surface_point(state: &SpatilState, entity: Entity, cursor_pos: Point<f64,
     plane_point(&transform.world_matrix, &ray, size).map(|(local, _, _)| local)
 }
 
+/// The size `entity`'s surface-local points are measured in.
+pub fn entity_size(state: &SpatilState, entity: Entity) -> Option<(u32, u32)> {
+    let mut query = state.world.query_one::<&WaylandSurface>(entity).ok()?;
+    surface_size(state, query.get()?)
+}
+
 pub fn raycast_surface(
     state: &SpatilState,
     cursor_pos: Point<f64, Logical>,

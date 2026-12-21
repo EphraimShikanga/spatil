@@ -171,6 +171,9 @@ impl SpatilState {
             "debug_output_add" => self.debug_output_add(cmd.text.as_deref().unwrap_or("")),
             "debug_output_remove" => self.debug_output_remove(cmd.text.as_deref().unwrap_or("").trim()),
             "debug_pointer" => match cmd.args[..] {
+                [dx, dy] if !self.backend.native() && cmd.text.as_deref() == Some("by") => {
+                    self.dispatch_pointer_motion_relative((dx as f64, dy as f64).into(), (dx as f64, dy as f64).into(), 0)
+                }
                 [x, y] if !self.backend.native() => self.dispatch_constrained_motion((x as f64, y as f64).into()),
                 [_, _] => tracing::warn!("debug_pointer is nested only"),
                 _ => tracing::warn!("debug_pointer needs args [x, y]; got {cmd:?}"),

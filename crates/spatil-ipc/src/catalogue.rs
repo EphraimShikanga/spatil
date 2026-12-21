@@ -413,7 +413,8 @@ pub const COMMANDS: &[CommandDoc] = &[
         )
     },
     CommandDoc {
-        args: "x, y: a point in the layout of every screen, in logical pixels",
+        text: "by: move by a mouse delta instead, as the real screen's mouse does",
+        args: "x, y: a point in the layout of every screen, in logical pixels; with by, a delta",
         ..cmd(
             "debug_pointer",
             "State",

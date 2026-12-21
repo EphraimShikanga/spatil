@@ -33,4 +33,6 @@ The pointer always touches one thing: the window under it, the Strata floor, or,
 
 The cursor is drawn lying on what it touches. On a window that faces you it looks like any cursor. On the floor it lies down with it, and it is a little bigger on things near you and a little smaller on things far away, so you can tell how deep the pointer is from the cursor alone. It always stays readable: it never leans more than 55°, and on screen it is never more than a quarter bigger or a fifth smaller. Set <Key k="cursor.style" value /> to `flat` to keep it flat on the screen.
 
+On the real screen, the mouse and touchpad move the pointer evenly over a window that leans away from you: the same move across and up covers the same distance in the window's own pixels, so selecting text on a reclined window feels like on a flat one, at the speed you are used to. The evening eases off on a window seen nearly edge-on and over the last few pixels of a window's edge, so leaving a window feels like nothing. A touchscreen, a tablet and Spatil in a window keep plain screen motion, because they give a position, not a move.
+
 Every key on this page changes as soon as you save, except the shadow map size, which needs a restart. The full list is in [the reference](/docs/configure/reference/#scene_graph.strata).

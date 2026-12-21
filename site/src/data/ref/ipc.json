@@ -551,7 +551,7 @@
         },
         {
           "aliases": [],
-          "args": "x, y: a point in the layout of every screen, in logical pixels",
+          "args": "x, y: a point in the layout of every screen, in logical pixels; with by, a delta",
           "example": "spatil msg debug_pointer 1900 300",
           "json": {
             "args": [
@@ -567,7 +567,7 @@
           "name": "debug_pointer",
           "reply": null,
           "summary": "Nested only: moves the pointer there, as if the mouse had.",
-          "text": null,
+          "text": "by: move by a mouse delta instead, as the real screen's mouse does",
           "window": null
         },
         {

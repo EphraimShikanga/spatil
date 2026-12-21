@@ -274,7 +274,7 @@ impl SpatilState {
         if self.wake_gate(crate::input::wake::WakeInput::Motion) {
             return;
         }
-        let target = self.outputs.clamp(self.pointer_location + delta);
+        let target = self.outputs.clamp(self.pointer_location + self.even_pointer_delta(delta));
         self.dispatch_constrained_motion(target);
         self.send_relative_motion(delta, delta_unaccel, utime);
     }
