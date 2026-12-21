@@ -7,10 +7,13 @@ use super::shadow::ShadowMap;
 pub struct GridUniform {
     pub inv_view_proj: [[f32; 4]; 4],
     pub light_view_proj: [[f32; 4]; 4],
+    pub view_proj: [[f32; 4]; 4],
     pub camera_eye: [f32; 4],
     pub grid_color: [f32; 4],
     pub void_color: [f32; 4],
     pub axis_color: [f32; 4],
+    /// A plumb line down to the floor: foot x, foot z, top y, and 1 to draw it.
+    pub plumb: [f32; 4],
     pub grid_extent: f32,
     pub grid_level: f32,
     pub grid_spacing: f32,

@@ -334,6 +334,7 @@ impl WgpuState {
                     .focused_surface
                     .as_ref()
                     .is_some_and(|id| *id == wayland_surface.id);
+                let rim = self.rim_surface.as_ref().is_some_and(|id| *id == wayland_surface.id);
                 let quad = &self.quads[idx].1.quad;
                 self.queue.write_buffer(
                     &quad.uniform_buffer,
@@ -358,7 +359,7 @@ impl WgpuState {
                         },
                         border_color: self.interaction.focus_border_color,
                         surface_alpha: if quad.has_alpha { 1.0 } else { 0.0 },
-                        _pad: 0.0,
+                        rim: if rim { 1.0 } else { 0.0 },
                         uv_offset: quad.uv().0,
                     }]),
                 );
@@ -448,10 +449,12 @@ impl WgpuState {
             bytemuck::cast_slice(&[GridUniform {
                 inv_view_proj: view.inv_view_proj.into(),
                 light_view_proj: view.light_view_proj.into(),
+                view_proj: view.view_proj.into(),
                 camera_eye: [view.eye.x, view.eye.y, view.eye.z, 1.0],
                 grid_color: self.strata.grid_color,
                 void_color: self.strata.void_color,
                 axis_color: self.strata.axis_color,
+                plumb: self.plumb.map_or([0.0; 4], |[x, z, top]| [x, z, top, 1.0]),
                 grid_extent: self.strata.grid_extent,
                 grid_level: self.strata.grid_level,
                 grid_spacing: self.strata.grid_spacing,

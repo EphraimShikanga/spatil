@@ -639,6 +639,7 @@ impl SpatilState {
         self.wgpu_state.parallax_frozen =
             self.drag.is_some() || self.navigate.is_some() || self.anything_raised();
         self.wgpu_state.pose_world(&mut self.world);
+        self.update_drag_cues();
         self.derive_output_cameras();
     }
 

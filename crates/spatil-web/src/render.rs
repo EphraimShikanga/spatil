@@ -138,7 +138,7 @@ impl Renderer {
                         tint: [0.0; 4],
                         border_color: [0.0; 4],
                         surface_alpha: 0.0,
-                        _pad: 0.0,
+                        rim: 0.0,
                         uv_offset: [0.0, 0.0],
                     };
                     self.queue.write_buffer(&self.casters[i].uniform, 0, bytemuck::cast_slice(&[uniform]));
@@ -153,10 +153,12 @@ impl Renderer {
             bytemuck::cast_slice(&[GridUniform {
                 inv_view_proj: inv_view_proj.into(),
                 light_view_proj: light.into(),
+                view_proj: view_proj.into(),
                 camera_eye: [eye.x, eye.y, eye.z, 1.0],
                 grid_color: parse_hex_color(&s.grid_color),
                 void_color: void,
                 axis_color: parse_hex_color(&s.axis_color),
+                plumb: [0.0; 4],
                 grid_extent: GRID_EXTENT,
                 grid_level: 0.0,
                 grid_spacing: s.grid_spacing.max(0.005),

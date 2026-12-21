@@ -11,6 +11,8 @@ use crate::scene::animation::{self, AnimSnapshot, Easing, OnComplete};
 use crate::scene::components::{Spring, Transform, Velocity};
 use crate::state::SpatilState;
 
+mod depth;
+
 pub const BTN_LEFT: u32 = 0x110;
 pub const BTN_RIGHT: u32 = 0x111;
 pub const BTN_MIDDLE: u32 = 0x112;
@@ -45,6 +47,16 @@ pub struct Drag {
     last_cursor: Point<f64, Logical>,
     last_move: Instant,
     velocity: Vector3<f32>,
+    /// Push gathered at a depth detent, while the window rests there.
+    held: Option<f32>,
+    /// The neighbour the window lines up with in depth.
+    aligned: Option<Entity>,
+}
+
+impl Drag {
+    pub fn aligned(&self) -> Option<Entity> {
+        self.aligned
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -174,6 +186,8 @@ impl SpatilState {
             last_cursor: self.pointer_location,
             last_move: Instant::now(),
             velocity: Vector3::zero(),
+            held: None,
+            aligned: None,
         });
         self.lift_dragged_window();
         self.focus_entity(target);
@@ -193,7 +207,7 @@ impl SpatilState {
         if drag.kind == DragKind::Depth {
             let dy = (cursor - drag.last_cursor).y as f32;
             let speed = self.config.input.drag_depth_speed;
-            self.push_drag_depth(-dy * speed);
+            self.push_drag_depth(-dy * speed, depth::DRAG_HOLD_PX * speed);
             if let Some(drag) = &mut self.drag {
                 drag.last_cursor = cursor;
             }
@@ -286,7 +300,7 @@ impl SpatilState {
         }
         if self.drag.is_some() {
             let speed = self.config.input.drag_depth_speed;
-            self.push_drag_depth(steps * invert * speed);
+            self.push_drag_depth(steps * invert * speed, depth::WHEEL_HOLD_NOTCHES * speed);
         } else {
             self.zoom_at_cursor(steps * invert);
         }
@@ -324,19 +338,6 @@ impl SpatilState {
 
     pub fn cursor_spawn_point(&self) -> Option<(Vector3<f32>, Option<crate::input::contact::StandsOn>)> {
         self.pointer_moved.then(|| self.contact_spawn_point()).flatten()
-    }
-
-    fn push_drag_depth(&mut self, amount: f32) {
-        let Some(drag) = &mut self.drag else {
-            return;
-        };
-        drag.depth += amount;
-        let target = drag.last_position + drag.plane_normal * amount;
-        drag.last_position = target;
-        let entity = drag.entity;
-        if let Ok(transform) = self.world.query_one_mut::<&mut Transform>(entity) {
-            transform.translation = target;
-        }
     }
 
     fn lift_dragged_window(&mut self) {

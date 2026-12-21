@@ -11,7 +11,7 @@ use crate::state::SpatilState;
 /// A new window in front of the one under the pointer, in world units toward the eye.
 const STACK_LIFT: f32 = 0.08;
 /// A window opened on the floor stands this far above it.
-const FLOOR_GAP: f32 = 0.04;
+pub const FLOOR_GAP: f32 = 0.04;
 /// A floor contact past this many focal depths opens on the focal plane instead.
 const FAR_FLOOR: f32 = 3.0;
 

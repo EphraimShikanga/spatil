@@ -15,7 +15,8 @@ pub struct QuadUniform {
     pub tint: [f32; 4],
     pub border_color: [f32; 4],
     pub surface_alpha: f32,
-    pub _pad: f32,
+    /// 0..1: the faint light rim of a window a dragged one lines up with.
+    pub rim: f32,
     pub uv_offset: [f32; 2],
 }
 
@@ -32,7 +33,7 @@ impl QuadUniform {
             tint: [0.0; 4],
             border_color: [0.0; 4],
             surface_alpha: if quad.has_alpha { 1.0 } else { 0.0 },
-            _pad: 0.0,
+            rim: 0.0,
             uv_offset,
         }
     }
