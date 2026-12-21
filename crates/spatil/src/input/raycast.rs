@@ -7,6 +7,7 @@ use crate::renderer::SurfaceQuad;
 use crate::scene::components::{Transform, WaylandSurface};
 use crate::state::SpatilState;
 
+#[derive(Debug, Clone, Copy)]
 pub struct Ray {
     pub origin: Vector3<f32>,
     pub direction: Vector3<f32>,

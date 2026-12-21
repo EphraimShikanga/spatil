@@ -1,5 +1,6 @@
 pub mod borrow;
 pub mod constraints;
+pub mod contact;
 pub mod devices;
 pub mod gestures;
 pub mod drag;

@@ -51,10 +51,10 @@ impl XdgShellHandler for SpatilState {
         let facing = self.wgpu_state.facing_rotation(mode);
         let mut transform = default_transform(mode, window_id, &self.config.scene_graph, facing);
         let centred = self.take_centred_window();
-        let spawn = if centred {
-            Some(self.centre_spawn_point())
+        let (spawn, stands) = if centred {
+            (Some(self.centre_spawn_point()), None)
         } else {
-            self.cursor_spawn_point()
+            self.cursor_spawn_point().map_or((None, None), |(p, s)| (Some(p), s))
         };
         if let Some(spawn) = spawn {
             // Facing the eye along the pointer's line of sight, so a window opened off-centre
@@ -67,6 +67,9 @@ impl XdgShellHandler for SpatilState {
             transform,
             WaylandSurface::new(surface.wl_surface().clone(), window_id),
         ));
+        if let Some(stands) = stands {
+            let _ = self.world.insert_one(entity, stands);
+        }
         if mode == SceneMode::Aether {
             let _ = self.world.insert_one(entity, Billboard);
         }

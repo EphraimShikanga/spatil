@@ -309,18 +309,7 @@ impl SpatilState {
     }
 
     fn cursor_pivot(&self) -> Vector3<f32> {
-        let camera = &self.wgpu_state.eye;
-        let fallback = camera.target.to_vec();
-        if let Some(hit) = raycast_entity(self, self.pointer_location) {
-            return hit.world_hit;
-        }
-        self.cursor_on_focal_plane().unwrap_or(fallback)
-    }
-
-    pub(crate) fn cursor_on_focal_plane(&self) -> Option<Vector3<f32>> {
-        let camera = &self.wgpu_state.eye;
-        raycast::cursor_ray(self, self.pointer_location)?
-            .plane_hit(camera.target.to_vec(), -camera.forward())
+        self.world_anchor(self.pointer_location)
     }
 
     fn fly_to_cursor(&mut self) {
@@ -333,8 +322,8 @@ impl SpatilState {
         camera.target.to_vec() - camera.forward() * CENTRE_LIFT
     }
 
-    pub fn cursor_spawn_point(&self) -> Option<Vector3<f32>> {
-        self.pointer_moved.then(|| self.cursor_on_focal_plane()).flatten()
+    pub fn cursor_spawn_point(&self) -> Option<(Vector3<f32>, Option<crate::input::contact::StandsOn>)> {
+        self.pointer_moved.then(|| self.contact_spawn_point()).flatten()
     }
 
     fn push_drag_depth(&mut self, amount: f32) {

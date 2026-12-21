@@ -7,9 +7,8 @@ use smithay::input::pointer::{
     GesturePinchUpdateEvent, GestureSwipeBeginEvent, GestureSwipeEndEvent, GestureSwipeUpdateEvent,
 };
 use smithay::utils::{Logical, Point, SERIAL_COUNTER};
-use spatil_config::SceneMode;
 
-use crate::input::raycast::{self, raycast_entity};
+use crate::input::raycast::raycast_entity;
 use crate::scene::components::Velocity;
 use crate::state::SpatilState;
 use crate::state::switching::Owner;
@@ -165,16 +164,7 @@ impl SpatilState {
     /// The world point a pan or pinch holds onto at `location`: the window there, else the
     /// Strata floor in front of the camera, else the focal plane.
     pub(crate) fn world_anchor(&self, location: Point<f64, Logical>) -> Vector3<f32> {
-        if let Some(hit) = raycast_entity(self, location) {
-            return hit.world_hit;
-        }
-        if self.wgpu_state.scene_mode == SceneMode::Strata {
-            let floor = Vector3::new(0.0, self.wgpu_state.strata.grid_level, 0.0);
-            if let Some(hit) = raycast::cursor_ray(self, location).and_then(|r| r.plane_hit(floor, Vector3::unit_y())) {
-                return hit;
-            }
-        }
-        self.cursor_on_focal_plane().unwrap_or_else(|| self.wgpu_state.eye.target.to_vec())
+        self.contact_at(location).map_or_else(|| self.wgpu_state.eye.target.to_vec(), |c| c.point)
     }
 
     /// World units per screen pixel at the depth of the anchor under `location`.

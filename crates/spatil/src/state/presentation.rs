@@ -316,6 +316,7 @@ impl SpatilState {
 
         serde_json::json!({
             "pointer": [pointer.x, pointer.y],
+            "contact": self.contact_at(pointer).map(|c| c.report()),
             "pointer_focus": focus,
             "under_cursor": hit.as_ref().map(|h| format!("{:?}", h.entity)),
             "under_cursor_local": hit.as_ref().map(|h| [h.local_point.x, h.local_point.y]),
