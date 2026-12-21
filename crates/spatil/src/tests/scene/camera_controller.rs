@@ -216,3 +216,14 @@ fn reset_eases_back_to_the_configured_framing() {
     assert!(pan.magnitude() < 0.01);
     assert!((zoom - 1.0).abs() < 0.01);
 }
+
+#[test]
+fn a_pitch_floor_stops_the_orbit_and_doesnt_wind_up() {
+    let mut c = CameraController::default();
+    c.hold_pitch_above(-10.0);
+    c.orbit(0.0, -50.0);
+    assert_eq!(c.orbit_pitch, -10.0);
+    // Turning back up starts moving at once: nothing was stored past the floor.
+    c.orbit(0.0, 5.0);
+    assert_eq!(c.orbit_pitch, -5.0);
+}

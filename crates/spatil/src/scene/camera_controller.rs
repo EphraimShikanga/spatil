@@ -25,6 +25,8 @@ pub struct CameraController {
     pub orbit_pitch: f32,
     pub pan: Vector3<f32>,
     pub zoom: f32,
+    /// The lowest pitch allowed now: in Strata, the one that keeps the eye above the floor.
+    pitch_floor: f32,
     /// The pan request's own velocity after a released gesture pan.
     glide: Vector3<f32>,
     current: View,
@@ -56,6 +58,7 @@ impl Default for CameraController {
             orbit_pitch: 0.0,
             pan: Vector3::zero(),
             zoom: 1.0,
+            pitch_floor: -PITCH_LIMIT,
             glide: Vector3::zero(),
             current: rest,
             velocity: View { zoom: 0.0, ..rest },
@@ -66,7 +69,13 @@ impl Default for CameraController {
 impl CameraController {
     pub fn orbit(&mut self, yaw_delta: f32, pitch_delta: f32) {
         self.orbit_yaw += yaw_delta;
-        self.orbit_pitch = (self.orbit_pitch + pitch_delta).clamp(-PITCH_LIMIT, PITCH_LIMIT);
+        self.orbit_pitch = (self.orbit_pitch + pitch_delta).clamp(self.pitch_floor, PITCH_LIMIT);
+    }
+
+    /// No pitch below `floor` (degrees), so a drag past it doesn't wind up out of sight.
+    pub fn hold_pitch_above(&mut self, floor: f32) {
+        self.pitch_floor = floor.clamp(-PITCH_LIMIT, PITCH_LIMIT);
+        self.orbit_pitch = self.orbit_pitch.max(self.pitch_floor);
     }
 
     pub fn pan_by(&mut self, delta: Vector3<f32>) {

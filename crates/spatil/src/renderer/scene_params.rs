@@ -24,6 +24,9 @@ impl InteractionParams {
     }
 }
 
+/// How far above the floor the eye always stays, in world units.
+pub const EYE_ABOVE_FLOOR: f32 = 0.15;
+
 pub struct StrataParams {
     pub grid_color: [f32; 4],
     pub void_color: [f32; 4],
@@ -63,6 +66,7 @@ impl StrataParams {
             elevation: self.camera_elevation,
             orbit: self.camera_orbit,
             target: cgmath::Vector3::zero(),
+            floor: Some(self.grid_level + EYE_ABOVE_FLOOR),
         }
     }
 }

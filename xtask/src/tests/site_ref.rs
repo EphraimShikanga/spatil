@@ -14,7 +14,7 @@ fn the_starter_config_generates() {
     let sections = config["sections"].as_array().unwrap();
     let strata = sections.iter().find(|s| s["name"] == "scene_graph.strata").unwrap();
     let pitch = strata["keys"].as_array().unwrap().iter().find(|k| k["name"] == "window_pitch").unwrap();
-    assert_eq!(pitch["value"], "45.0");
+    assert_eq!(pitch["value"], "0.0");
     assert!(!pitch["summary"].as_str().unwrap().is_empty());
 
     let keys: Value = serde_json::from_str(&files[1].1).unwrap();

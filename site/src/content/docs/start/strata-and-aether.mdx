@@ -9,12 +9,12 @@ import Key from '../../../components/Key.astro';
 
 ## Strata
 
-Windows recline above a grid floor that fades into fog, lit by one light, and cast real shadows on the floor.
+Windows stand above a grid floor that fades into fog, lit by one light, and cast real shadows on the floor. A new window opens upright, facing you, where the pointer is. The floor goes wherever you go, and the view never sinks below it: orbit stops just above the floor.
 
-- **How far windows lean:** <Key k="scene_graph.strata.window_pitch" value /> degrees. <kbd>Super</kbd>+<kbd>Page Up</kbd> and <kbd>Page Down</kbd> change it live.
+- **How far windows lean back:** <Key k="scene_graph.strata.window_pitch" value /> degrees (0 is upright). <kbd>Super</kbd>+<kbd>Page Up</kbd> and <kbd>Page Down</kbd> change it live.
 - **Shadows:** <Key k="scene_graph.strata.enable_shadows" value />, with a <Key k="scene_graph.strata.shadow_map_size" value /> pixel shadow map.
 - **The light:** <Key k="scene_graph.strata.light_position" value />.
-- **The floor:** <Key k="scene_graph.strata.grid_level" />, <Key k="scene_graph.strata.grid_extent" />, <Key k="scene_graph.strata.grid_spacing" /> and <Key k="scene_graph.strata.grid_color" />.
+- **The floor:** its height <Key k="scene_graph.strata.grid_level" />, how far it reaches around you <Key k="scene_graph.strata.grid_extent" /> (it fades out toward that edge), <Key k="scene_graph.strata.grid_spacing" /> and <Key k="scene_graph.strata.grid_color" />.
 - **The fog:** <Key k="scene_graph.strata.fog_density" />, fading the floor into <Key k="scene_graph.strata.void_color" />.
 - **The default view:** <Key k="scene_graph.strata.camera_distance" />, <Key k="scene_graph.strata.camera_elevation" /> and <Key k="scene_graph.strata.camera_orbit" />.
 

@@ -406,9 +406,9 @@
           "description": [],
           "name": "window_pitch",
           "optional": false,
-          "summary": "degrees each window reclines back toward the camera",
+          "summary": "degrees each window reclines back from you (0: upright, facing you)",
           "type": "float",
-          "value": "45.0"
+          "value": "0.0"
         },
         {
           "description": [],
@@ -470,9 +470,9 @@
           "description": [],
           "name": "grid_extent",
           "optional": false,
-          "summary": "grid half-size (square, centered at the origin)",
+          "summary": "how far the floor reaches around you; it fades out toward its edge",
           "type": "float",
-          "value": "5.0"
+          "value": "30.0"
         },
         {
           "description": [],

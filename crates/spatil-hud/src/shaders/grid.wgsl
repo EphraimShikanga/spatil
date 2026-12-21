@@ -82,7 +82,12 @@ fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
     let fog = exp(-grid.fog_density * cam_dist);
     color = mix(grid.void_color.rgb, color, fog);
 
-    // Behind the camera, or past the finite square grid (matches the reference's GridHelper).
-    let miss = parallel || t <= 0.0 || abs(hit.x) > grid.grid_extent || abs(hit.z) > grid.grid_extent;
+    // The floor goes wherever the eye goes: it reaches `grid_extent` around the eye and fades
+    // out over its last 40%, so it never ends in a hard edge.
+    let reach = length(hit.xz - origin.xz);
+    let edge = 1.0 - smoothstep(0.6 * grid.grid_extent, grid.grid_extent, reach);
+    color = mix(grid.void_color.rgb, color, edge);
+
+    let miss = parallel || t <= 0.0 || reach > grid.grid_extent;
     return vec4<f32>(select(color, grid.void_color.rgb, miss), grid.opacity);
 }

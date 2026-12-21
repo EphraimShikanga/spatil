@@ -16,13 +16,23 @@ pub struct CameraFraming {
     pub elevation: f32,
     pub orbit: f32,
     pub target: Vector3<f32>,
+    /// The height the eye stays above (Strata's floor plus a margin), if any.
+    pub floor: Option<f32>,
+}
+
+/// The lowest elevation (degrees) at which an eye `distance` from a target at `target_y`
+/// stays at or above `floor_y`.
+pub fn min_elevation(target_y: f32, distance: f32, floor_y: f32) -> f32 {
+    let sin = ((floor_y - target_y) / distance.max(1e-4)).clamp(-1.0, 0.996);
+    sin.asin().to_degrees()
 }
 
 pub fn frame_camera(mode: SceneMode, camera: &mut Camera, framing: &CameraFraming) {
     let target = Point3::from_vec(framing.target);
     match mode {
         SceneMode::Strata => {
-            let elev = framing.elevation.to_radians();
+            let lowest = framing.floor.map_or(-90.0, |f| min_elevation(framing.target.y, framing.distance, f));
+            let elev = framing.elevation.max(lowest).to_radians();
             let orbit = framing.orbit.to_radians();
             let d = framing.distance;
             camera.eye = target

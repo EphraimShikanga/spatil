@@ -8,7 +8,7 @@ fn camera() -> Camera {
 #[test]
 fn pan_moves_the_eye_and_the_look_at_target_together() {
     let mut c = camera();
-    let framing = |target| CameraFraming { distance: 3.0, elevation: 0.0, orbit: 0.0, target };
+    let framing = |target| CameraFraming { distance: 3.0, elevation: 0.0, orbit: 0.0, target, floor: None };
 
     frame_camera(SceneMode::Strata, &mut c, &framing(Vector3::zero()));
     let (eye, target) = (c.eye, c.target);
@@ -25,7 +25,7 @@ fn orbit_swings_the_eye_around_the_target_at_a_fixed_distance() {
     frame_camera(
         SceneMode::Strata,
         &mut c,
-        &CameraFraming { distance: 3.0, elevation: 0.0, orbit: 90.0, target: Vector3::zero() },
+        &CameraFraming { distance: 3.0, elevation: 0.0, orbit: 90.0, target: Vector3::zero(), floor: None },
     );
     // A quarter turn puts the camera on +X, still 3 units out.
     assert!((c.eye.x - 3.0).abs() < 1e-4, "eye.x {}", c.eye.x);
@@ -92,7 +92,7 @@ fn a_window_opens_facing_the_camera_from_any_angle() {
         frame_camera(
             SceneMode::Strata,
             &mut c,
-            &CameraFraming { distance: 3.0, elevation: 0.0, orbit, target: Vector3::zero() },
+            &CameraFraming { distance: 3.0, elevation: 0.0, orbit, target: Vector3::zero(), floor: None },
         );
         let facing = billboard_rotation(c.eye, c.target);
         let t = default_transform(SceneMode::Strata, 1, &scene, facing);
@@ -100,10 +100,10 @@ fn a_window_opens_facing_the_camera_from_any_angle() {
         // It reclines by window_pitch, so the angle to the view direction is
         // that pitch whatever the orbit -- never facing away.
         let normal = t.rotation * Vector3::unit_z();
-        let to_camera = (c.eye.to_vec() - t.translation).normalize();
-        let angle = normal.dot(to_camera).acos().to_degrees();
+        let to_camera = (c.eye - c.target).normalize();
+        let angle = normal.dot(to_camera).clamp(-1.0, 1.0).acos().to_degrees();
         assert!(
-            (angle - scene.strata.window_pitch).abs() < 15.0,
+            (angle - scene.strata.window_pitch).abs() < 0.1,
             "orbit {orbit}: window is {angle} deg off the camera, expected ~{}",
             scene.strata.window_pitch
         );
@@ -133,4 +133,20 @@ fn fit_distance_frames_the_requested_fraction_of_the_view() {
 
     // Half the fill needs twice the distance.
     assert!((fit_distance(fovy, height, 0.5) - 2.0 * d).abs() < 1e-4);
+}
+
+#[test]
+fn the_strata_eye_never_goes_under_the_floor() {
+    let mut c = camera();
+    let floor = -0.6 + 0.15;
+    for elevation in [-85.0, -40.0, -10.0, 0.0] {
+        let framing = CameraFraming { distance: 3.0, elevation, orbit: 30.0, target: Vector3::zero(), floor: Some(floor) };
+        frame_camera(SceneMode::Strata, &mut c, &framing);
+        assert!(c.eye.y >= floor - 1e-4, "elevation {elevation}: eye at {}", c.eye.y);
+    }
+    // Above the floor, the elevation is as asked.
+    let framing = CameraFraming { distance: 3.0, elevation: 20.0, orbit: 0.0, target: Vector3::zero(), floor: Some(floor) };
+    frame_camera(SceneMode::Strata, &mut c, &framing);
+    assert!((c.eye.y - 3.0 * 20f32.to_radians().sin()).abs() < 1e-4);
+    assert!((min_elevation(0.0, 3.0, -0.45) - (-0.15f32).asin().to_degrees()).abs() < 1e-4);
 }

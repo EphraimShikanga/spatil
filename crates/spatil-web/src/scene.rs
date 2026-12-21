@@ -18,6 +18,8 @@ pub use history::{Event, REPLAY_MS};
 use history::Memory;
 
 pub const SITE_SCALE: f32 = 0.36;
+/// The site shows Strata reclined, whatever the compositor's default lean.
+pub const SITE_REVEAL_PITCH: f32 = 45.0;
 /// Floats per pane in [`Scene::export`]: a CSS `matrix3d`, opacity, view depth, visible.
 pub const STRIDE: usize = 20;
 /// A CSS pixel of a pane, in units.
@@ -69,7 +71,7 @@ impl Status {
 pub struct RevealSpec {
     #[serde(default)]
     pub offset: [f32; 3],
-    /// Leans back to the config's `window_pitch`, as a Strata window does.
+    /// Leans back to `SITE_REVEAL_PITCH`, Strata's reclined look.
     #[serde(default)]
     pub recline: bool,
     #[serde(default)]
@@ -258,7 +260,7 @@ impl Look {
             present_fill: c.input.present_fill.clamp(0.1, 1.0) * 0.52,
             present_ms: c.animation.present_ms,
             switch_ms: c.animation.switch_ms,
-            reveal_pitch: c.scene_graph.strata.window_pitch,
+            reveal_pitch: SITE_REVEAL_PITCH,
             strata,
             aether,
         }

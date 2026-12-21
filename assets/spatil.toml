@@ -101,7 +101,7 @@ enable_shadows = true       # windows cast shadows onto the grid floor
 camera_distance = 3.0       # camera distance from the origin
 camera_elevation = 0.0      # degrees the camera is lifted above horizontal (0 = straight-on)
 camera_orbit = 0.0          # degrees the camera orbits around Y (0 = front)
-window_pitch = 45.0         # degrees each window reclines back toward the camera
+window_pitch = 0.0          # degrees each window reclines back from you (0: upright, facing you)
 window_base_y = -0.2        # Y the window cluster is centered at (above the grid)
 window_base_z = -0.5        # Z the window cluster is pushed back to
 light_position = [1.0, 2.0, 1.0]  # world-space (X, Y, Z) of the light
@@ -109,7 +109,7 @@ grid_color = "#2A2A30"      # grid-line color
 void_color = "#0A0A0C"      # empty-space / background color
 axis_color = "#2A2A30"      # unused center-axis color (kept = grid_color)
 grid_level = -0.6           # Y height of the grid floor plane
-grid_extent = 5.0           # grid half-size (square, centered at the origin)
+grid_extent = 30.0          # how far the floor reaches around you; it fades out toward its edge
 grid_spacing = 0.2          # world-space distance between grid lines
 fog_density = 0.15          # exponential fog: higher = grid fades nearer
 shadow_map_size = 2048      # shadow map resolution in px (square); restart to change

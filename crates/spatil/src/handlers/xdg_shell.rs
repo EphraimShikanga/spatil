@@ -57,6 +57,10 @@ impl XdgShellHandler for SpatilState {
             self.cursor_spawn_point()
         };
         if let Some(spawn) = spawn {
+            // Facing the eye along the pointer's line of sight, so a window opened off-centre
+            // isn't seen at an angle.
+            let facing = self.wgpu_state.facing_from(mode, spawn);
+            transform = default_transform(mode, window_id, &self.config.scene_graph, facing);
             transform.translation = spawn;
         }
         let entity = self.world.spawn((

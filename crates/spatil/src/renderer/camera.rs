@@ -53,6 +53,20 @@ impl WgpuState {
         }
     }
 
+    /// Strata: the live controller may not pitch the eye under the floor; nothing in Aether.
+    fn hold_eye_above_floor(&mut self) {
+        let floor = match self.scene_mode {
+            SceneMode::Strata => {
+                let framing = self.strata.camera_framing();
+                let c = &self.camera_controller;
+                let lowest = framing.floor.map_or(-90.0, |f| mode::min_elevation(c.pan.y, framing.distance * c.zoom, f));
+                lowest - framing.elevation
+            }
+            SceneMode::Aether => -90.0,
+        };
+        self.camera_controller.hold_pitch_above(floor);
+    }
+
     pub(crate) fn settled_camera(&self, mode: SceneMode) -> Camera {
         self.settled_camera_with(mode, &self.camera_controller)
     }
@@ -66,6 +80,12 @@ impl WgpuState {
     pub fn facing_rotation(&self, mode: SceneMode) -> cgmath::Quaternion<f32> {
         let camera = self.settled_camera(mode);
         mode::billboard_rotation(camera.eye, camera.target)
+    }
+
+    /// Facing the eye from `point`, upright: a window there looks straight at you.
+    pub fn facing_from(&self, mode: SceneMode, point: Vector3<f32>) -> cgmath::Quaternion<f32> {
+        let camera = self.settled_camera(mode);
+        mode::billboard_rotation(camera.eye, cgmath::Point3::from_vec(point))
     }
 
     pub fn fit_placement(&self, mode: SceneMode, height: f32, fill: f32) -> Vector3<f32> {
@@ -97,6 +117,7 @@ impl WgpuState {
 
     /// Poses the camera for this frame, between the two modes' while one gives way to the other.
     pub(super) fn pose_camera(&mut self) {
+        self.hold_eye_above_floor();
         if self.scene_transition.active {
             let p = self.scene_transition.eased();
             let (from, to) = (self.scene_transition.from, self.scene_transition.to);
