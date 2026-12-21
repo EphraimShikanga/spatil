@@ -325,8 +325,9 @@ impl Default for Outputs {
     }
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum OutputModel {
+    #[default]
     Continuous,
     Independent,
     Mirror,
@@ -367,6 +368,11 @@ impl SpatilConfig {
     /// The first `[[output]]` entry for `monitor`.
     pub fn output_for(&self, monitor: &Monitor) -> Option<&OutputEntry> {
         self.output.iter().find(|e| e.matches(monitor))
+    }
+
+    /// Which `[[output]]` entry, counted from the first, applies to `monitor`.
+    pub fn output_index(&self, monitor: &Monitor) -> Option<usize> {
+        self.output.iter().position(|e| e.matches(monitor))
     }
 }
 

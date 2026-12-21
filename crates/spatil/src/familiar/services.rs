@@ -125,6 +125,7 @@ impl SpatilState {
                 }
                 self.idle_brightness_changed();
             }
+            Slider::Display => {}
             Slider::App(i) => {
                 let Some(app) = self.sound.as_mut().and_then(|s| s.apps.get_mut(i)) else {
                     return;

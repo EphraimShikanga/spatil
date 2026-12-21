@@ -393,7 +393,7 @@ impl Familiar {
             Target::BluetoothText => self.card_push(Panel::Bluetooth),
             Target::Battery => self.card_push(Panel::Battery),
             Target::Output => self.card_push(Panel::Sound),
-            Target::Display => self.card_note("Displays"),
+            Target::Display => self.card_push(Panel::Displays),
             Target::Settings => self.ask(Request::Settings),
             Target::Power => self.card_push(Panel::Session),
             Target::Toggle(Toggle::Capture) => self.card_push(Panel::Capture),
@@ -459,6 +459,7 @@ impl Familiar {
             (false, Slider::Volume) => self.ask(Request::Volume(value)),
             (false, Slider::Brightness) => self.ask(Request::Brightness(value)),
             (false, Slider::App(i)) => self.ask(Request::AppVolume(i, value)),
+            (_, Slider::Display) => self.set_display_brightness(value),
         }
     }
 
@@ -485,6 +486,7 @@ impl Familiar {
             Slider::Volume => data.volume,
             Slider::Brightness => data.brightness.unwrap_or(0.0),
             Slider::App(i) => self.sound_app_volume(i),
+            Slider::Display => self.display_brightness(),
         };
         self.set_slider(slider, widgets::slider_scroll(value, notches));
     }

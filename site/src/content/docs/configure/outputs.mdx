@@ -53,6 +53,15 @@ wlr-randr --output eDP-1 --off
 
 A nested Spatil's modes are its windows' sizes, so a tool can move, turn and switch off a nested screen but can't change its mode.
 
+### In Familiar
+
+Open the card and click the link at the end of the brightness row to open **Displays**. It draws your screens as they are laid out:
+
+- **Drag a screen** to move it. It lands edge to edge beside the screen it is nearest, tops lined up when they are close, and the place is written to its `[[output]]` entry (a new entry, matched by connector, if it has none).
+- **Click a screen** to choose it. Below, it shows its name, mode, brightness and scale. Brightness is greyed out for a monitor that doesn't answer DDC/CI (see Brightness below). The scale, 100% to 200%, is written to the entry too.
+- **Drag the small dot** to another screen to move Familiar there.
+- **One world, Each its own, Mirror** set <Key k="outputs.model" />.
+
 ### From a script
 
 `spatil msg output` changes one setting of one screen, the same way a display tool does: it lasts until you save the config file.

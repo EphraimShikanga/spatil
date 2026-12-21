@@ -7,6 +7,7 @@ use crate::sample::{Alert, BtState, CalendarEvent, EarlierAlert, PrivacyRow, Ses
 /// Where each panel's data comes from; the panels without a backend are always Demo.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Sources {
+    pub displays: Source,
     pub wifi: Source,
     pub bluetooth: Source,
     pub sound: Source,
@@ -18,6 +19,7 @@ pub struct Sources {
 
 impl Sources {
     pub const DEMO: Self = Self {
+        displays: Source::Demo,
         wifi: Source::Demo,
         bluetooth: Source::Demo,
         sound: Source::Demo,
@@ -29,6 +31,7 @@ impl Sources {
 
     pub fn of(&self, panel: Panel) -> Source {
         match panel {
+            Panel::Displays => self.displays,
             Panel::Wifi => self.wifi,
             Panel::Bluetooth => self.bluetooth,
             Panel::Sound => self.sound,
@@ -133,8 +136,45 @@ pub struct NowPlaying {
     pub progress: f32,
 }
 
+/// One enabled monitor, as the Displays panel draws it.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Screen {
+    /// The connector, what a request names it by.
+    pub name: String,
+    /// "Built-in" for the laptop's panel, else the model.
+    pub label: String,
+    /// Its place and size in the layout, logical px.
+    pub rect: [i32; 4],
+    /// "1920 × 1080 · 60 Hz".
+    pub mode: String,
+    /// None when nothing can set it (a monitor that doesn't answer DDC).
+    pub brightness: Option<f32>,
+    pub scale: f64,
+    /// Familiar is on this one.
+    pub familiar: bool,
+}
+
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct Displays {
+    pub screens: Vec<Screen>,
+    /// Shown first: the screen Familiar is on.
+    pub selected: usize,
+    pub model: spatil_config::OutputModel,
+}
+
+/// What the Displays panel asks of its host, each naming a screen by its connector.
+#[derive(Debug, Clone, PartialEq)]
+pub enum DisplayRequest {
+    Move(String, [i32; 2]),
+    Brightness(String, f32),
+    Scale(String, f64),
+    Familiar(String),
+    Model(spatil_config::OutputModel),
+}
+
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct System {
+    pub displays: Displays,
     pub bluetooth: Bluetooth,
     pub sound: Sound,
     pub levels: Levels,
@@ -230,6 +270,7 @@ pub enum Request {
     BluetoothDevice(String),
     Volume(f32),
     Brightness(f32),
+    Display(DisplayRequest),
     AppVolume(usize, f32),
     SoundOutput(usize),
     PowerMode(usize),

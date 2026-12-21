@@ -596,6 +596,11 @@ fn windows(state: &mut SpatilState, event_loop: &mut EventLoop<'static, SpatilSt
     shot(state, "windows", None);
 }
 
+fn displays(state: &mut SpatilState, event_loop: &mut EventLoop<'static, SpatilState>, shot: &Shot<'_>) {
+    open_panel(state, event_loop, crate::familiar::card::Panel::Displays);
+    shot(state, "displays", None);
+}
+
 fn map(state: &mut SpatilState, event_loop: &mut EventLoop<'static, SpatilState>, shot: &Shot<'_>) {
     open_panel(state, event_loop, crate::familiar::card::Panel::Map);
     shot(state, "map", None);
@@ -677,6 +682,7 @@ pub const DESIGN_SCREENS: &[DesignScreen] = &[
     DesignScreen { name: "Calendar", run: calendar },
     DesignScreen { name: "Windows", run: windows },
     DesignScreen { name: "Map", run: map },
+    DesignScreen { name: "Displays", run: displays },
     DesignScreen { name: "AgentAsk", run: agent_ask },
     DesignScreen { name: "AgentPlan", run: agent_plan },
     DesignScreen { name: "AgentRun", run: agent_run },

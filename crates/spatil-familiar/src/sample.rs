@@ -357,6 +357,37 @@ pub struct Demo {
     pub run: Vec<Vec<Inline>>,
     pub run_pending: Vec<String>,
     pub voice_transcript: String,
+    pub displays: crate::system::Displays,
+}
+
+/// The design's two screens: the laptop on the left with Familiar, the HP on its right, chosen.
+/// The panel's size is the one that draws the design's 88x50 slab beside the HP's 92x52.
+fn displays() -> crate::system::Displays {
+    use crate::system::Screen;
+    crate::system::Displays {
+        screens: vec![
+            Screen {
+                name: s("eDP-1"),
+                label: s("Built-in"),
+                rect: [0, 84, 1836, 1044],
+                mode: s("1836 × 1044 · 60 Hz"),
+                brightness: Some(0.8),
+                scale: 1.0,
+                familiar: true,
+            },
+            Screen {
+                name: s("DP-1"),
+                label: s("HP E243m"),
+                rect: [1836, 0, 1920, 1080],
+                mode: s("1920 × 1080 · 60 Hz"),
+                brightness: Some(0.6),
+                scale: 1.0,
+                familiar: false,
+            },
+        ],
+        selected: 1,
+        model: spatil_config::OutputModel::Continuous,
+    }
 }
 
 fn s(v: &str) -> String {
@@ -579,6 +610,7 @@ impl Demo {
             ],
             run_pending: Vec::new(),
             voice_transcript: s("bring my editor in front of me"),
+            displays: displays(),
         };
         // Arrival's banner is the Messages card, its body cut short; the
         // others follow in turn.

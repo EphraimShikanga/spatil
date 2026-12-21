@@ -101,6 +101,9 @@ const ICONS: &[(&str, &str)] = &[
     ("idle-lock", svg!("idle-lock.svg")),
     ("idle-screen-off", svg!("idle-screen-off.svg")),
     ("idle-sleep", svg!("idle-sleep.svg")),
+    ("world-one", svg!("world-one.svg")),
+    ("world-each", svg!("world-each.svg")),
+    ("world-mirror", svg!("world-mirror.svg")),
 ];
 
 /// The World toggle's glyph, the design's CSS 3D plane projected (`tests/familiar_world_grid_svg.py`).

@@ -34,7 +34,6 @@ pub enum Panel {
     AgentAsk,
     AgentPlan,
     AgentRun,
-    /// Per-monitor brightness: routed but never pushed until that panel is built.
     Displays,
 }
 
@@ -82,6 +81,8 @@ pub enum Slider {
     Brightness,
     /// A per-app volume in the Sound panel (demo).
     App(usize),
+    /// The Displays panel's chosen screen.
+    Display,
 }
 
 /// Everything in the card the pointer can land on.
@@ -158,6 +159,11 @@ pub enum Target {
     CaptureCursor,
     CaptureClipboard,
     CapturePrimary,
+    DisplaySlab(usize),
+    /// Familiar's dot on its slab.
+    DisplayDot,
+    DisplayScale(usize),
+    DisplayModel(usize),
 }
 
 #[derive(Default)]
@@ -206,6 +212,7 @@ pub struct CardRuntime {
     pub voice: Eased,
     /// The power key opened the Session panel, so Escape there closes the card.
     pub power_opened: bool,
+    pub displays: crate::panels::displays::DisplaysUi,
 }
 
 impl Default for CardRuntime {
@@ -238,6 +245,7 @@ impl Default for CardRuntime {
             ask: Default::default(),
             voice: Eased::default(),
             power_opened: false,
+            displays: Default::default(),
         }
     }
 }
@@ -288,6 +296,7 @@ impl CardRuntime {
         self.wifi.input_focused = false;
         self.dragging = None;
         self.power_opened = false;
+        self.displays.drag = None;
     }
 }
 
@@ -377,6 +386,9 @@ impl Familiar {
         if panel == Panel::Calendar {
             self.card.calendar = None;
         }
+        if panel == Panel::Displays {
+            self.card.displays.selected = None;
+        }
         self.ask(Request::PanelOpened(panel));
         if panel == Panel::Alerts {
             // Opening Alerts clears the rim dot.
@@ -440,6 +452,9 @@ impl Familiar {
         if self.card.map_drag.is_some() {
             self.map_motion(point.x);
         }
+        if self.card.displays.drag.is_some() {
+            self.displays_motion(point);
+        }
     }
 
     /// A press inside the open card: targets answer, the rest is swallowed so the scene behind
@@ -464,6 +479,7 @@ impl Familiar {
             }
             Target::WifiText => self.card_push(Panel::Wifi),
             Target::MapWell => self.map_press(point),
+            Target::DisplaySlab(_) | Target::DisplayDot => self.displays_press(&target, point),
             other => self.card_activate_panel(other),
         }
         true
@@ -481,6 +497,7 @@ impl Familiar {
             Panel::Calendar => self.calendar_activate(target),
             Panel::Windows => self.windows_activate(target),
             Panel::Map => self.map_activate(target),
+            Panel::Displays => self.displays_activate(target),
             Panel::AgentAsk | Panel::AgentPlan | Panel::AgentRun => self.agent_activate(target),
             _ => self.card_activate(target),
         }
@@ -490,6 +507,9 @@ impl Familiar {
         if self.card.map_drag.is_some() {
             let p = self.pointer;
             self.map_release(p);
+            return true;
+        }
+        if self.displays_release() {
             return true;
         }
         self.card.dragging.take().is_some()
@@ -569,7 +589,7 @@ impl Familiar {
             Panel::Windows => self.windows_height(),
             Panel::Map => self.map_height(),
             Panel::AgentAsk | Panel::AgentPlan | Panel::AgentRun => self.agent_panel_height(panel),
-            Panel::Displays => crate::overview::height(&data, self.privacy_shown().len()),
+            Panel::Displays => self.displays_height(),
         }
     }
 
@@ -627,7 +647,7 @@ impl Familiar {
                     let shown = self.card.shown;
                     self.draw_agent_panel(&mut canvas, full, corner, shown)
                 }
-                Panel::Displays => {}
+                Panel::Displays => self.draw_displays(&mut canvas, full, corner),
             }
             if self.card.voice.value > 0.002 {
                 let amount = self.card.voice.value.clamp(0.0, 1.0);

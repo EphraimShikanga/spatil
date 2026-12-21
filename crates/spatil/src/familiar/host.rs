@@ -186,6 +186,7 @@ impl SpatilState {
             return;
         }
         self.familiar.sources = Sources {
+            displays: spatil_familiar::sample::Source::Live,
             wifi: source(self.net.wifi_available),
             bluetooth: source(self.bt.is_some()),
             sound: source(self.sound.as_ref().is_some_and(|s| !s.sinks.is_empty())),
@@ -208,6 +209,9 @@ impl SpatilState {
             running: self.logind.running.clone(),
         };
         self.familiar.system.privacy = self.privacy_shown();
+        if self.familiar.card.shows(Panel::Displays) {
+            self.familiar.system.displays = self.displays_shown();
+        }
         if self.familiar.card.shows(Panel::Bluetooth) {
             self.familiar.system.bluetooth = self.bluetooth_shown();
         }
@@ -345,6 +349,7 @@ impl SpatilState {
             Request::BluetoothDevice(path) => self.bluetooth_device_action(path),
             Request::Volume(value) => self.set_slider(Slider::Volume, value),
             Request::Brightness(value) => self.set_slider(Slider::Brightness, value),
+            Request::Display(request) => self.display_request(request),
             Request::AppVolume(i, value) => self.set_slider(Slider::App(i), value),
             Request::SoundOutput(i) => self.choose_sound_output(i),
             Request::PowerMode(i) => self.set_power_profile(i),

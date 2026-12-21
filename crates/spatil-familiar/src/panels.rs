@@ -5,6 +5,7 @@ pub mod agent;
 pub mod alerts;
 pub mod battery;
 pub mod calendar;
+pub mod displays;
 pub mod map;
 pub mod capture;
 pub mod session;
