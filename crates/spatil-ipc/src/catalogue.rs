@@ -128,8 +128,19 @@ pub const COMMANDS: &[CommandDoc] = &[
     ),
     state(
         "outputs",
-        "Every output: its name, place and size in the layout, scale, power, which one is primary, which one Familiar is on, how many layer surfaces it drew last frame, and its camera's eye and target.",
+        "Every output: its name, make, model and serial, place and size in the layout, mode and modes, transform, scale, power, which one is primary, which one Familiar is on, how many layer surfaces it drew last frame, and its camera's eye and target. Disabled outputs come last, with enabled false.",
     ),
+    CommandDoc {
+        text: "the output's name, a key (mode, position, scale, transform or enabled) and its value",
+        args: "the numbers of the value: x and y for position, the scale, or 90, 180 or 270 for transform",
+        reply: Some("output"),
+        ..cmd(
+            "output",
+            "State",
+            "Changes one output as display tools do, until the config is saved: a mode (\"auto\", \"1920x1080\" or \"1920x1080@60\"), a position, a scale, a transform, or enabled true or false. Answers whether it applied, why not, and the outputs.",
+            "output DP-1 position 1920 0",
+        )
+    },
     state(
         "frame_stats",
         "How long recent frames took to draw and present.",

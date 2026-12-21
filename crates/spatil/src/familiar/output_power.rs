@@ -123,12 +123,40 @@ impl SpatilState {
                     "scale": o.scale,
                     "requested_scale": o.requested_scale,
                     "transform": crate::output_config::transform_name(o.transform),
+                    "enabled": true,
+                    "vrr": self.output_entry(&o.info).is_some_and(|e| e.vrr),
                     "make": o.info.make,
                     "model": o.info.model,
                     "serial": o.info.serial,
+                    "mode": mode_report(&o.info.current),
+                    "modes": o.info.modes.iter().map(mode_report).collect::<Vec<_>>(),
                 })
             })
             .collect();
+        // Disabled outputs last: out of the layout, so no place, camera or power of their own.
+        let disabled = self.outputs.disabled.iter().map(|d| {
+            let applied = self.applied(&d.info);
+            serde_json::json!({
+                "name": d.info.name,
+                "enabled": false,
+                "primary": false,
+                "familiar": false,
+                "transform": crate::output_config::transform_name(applied.transform),
+                "requested_scale": applied.scale,
+                "vrr": self.output_entry(&d.info).is_some_and(|e| e.vrr),
+                "make": d.info.make,
+                "model": d.info.model,
+                "serial": d.info.serial,
+                "mode": mode_report(&d.info.current),
+                "modes": d.info.modes.iter().map(mode_report).collect::<Vec<_>>(),
+            })
+        });
+        let mut outputs = outputs;
+        outputs.extend(disabled);
         serde_json::json!(outputs)
     }
+}
+
+fn mode_report(mode: &smithay::output::Mode) -> serde_json::Value {
+    serde_json::json!({ "width": mode.size.w, "height": mode.size.h, "refresh_mhz": mode.refresh })
 }

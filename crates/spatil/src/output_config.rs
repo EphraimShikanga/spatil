@@ -1,10 +1,12 @@
 //! `[[output]]`: each monitor's entry, applied as it joins and again on reload.
 
+use smithay::output::Mode;
 use smithay::reexports::calloop::timer::{TimeoutAction, Timer};
 use smithay::utils::{Logical, Point, Transform};
 use spatil_config::{Monitor, OutputEntry, OutputTransform};
 
-use crate::output::OutputInfo;
+use crate::handlers::output_management::{HeadChange, WantedMode};
+use crate::output::{ModeCandidate, OutputInfo, parse_mode_spec, select_mode};
 use crate::outputs::{NewOutput, Parked};
 use crate::state::SpatilState;
 
@@ -31,6 +33,30 @@ pub fn transform_name(transform: Transform) -> &'static str {
 
 pub fn monitor_of(info: &OutputInfo) -> Monitor<'_> {
     Monitor { connector: &info.name, make: &info.make, model: &info.model, serial: info.serial.as_deref().unwrap_or("") }
+}
+
+/// The mode `spec` ("auto", "WxH", "WxH@Hz") picks from `modes`, as `[[output]] mode` does.
+pub fn mode_from_spec(modes: &[Mode], preferred: Option<Mode>, spec: &str) -> Option<Mode> {
+    let request = match spec.trim() {
+        "auto" => None,
+        other => Some(parse_mode_spec(other)?),
+    };
+    let candidates: Vec<ModeCandidate> = modes
+        .iter()
+        .map(|m| ModeCandidate {
+            width: m.size.w.clamp(0, u16::MAX as i32) as u16,
+            height: m.size.h.clamp(0, u16::MAX as i32) as u16,
+            refresh_mhz: m.refresh.max(0) as u32,
+            preferred: Some(*m) == preferred,
+        })
+        .collect();
+    let picked = select_mode(&candidates, request).map(|i| modes[i])?;
+    // `select_mode` falls back to the preferred mode for a size it doesn't have; a command
+    // asking for one gets an error instead.
+    match request {
+        Some((w, h, _)) if picked.size.w != w as i32 || picked.size.h != h as i32 => None,
+        _ => Some(picked),
+    }
 }
 
 /// What an entry asks of its output; without one, the output runs as it always did.
@@ -200,3 +226,75 @@ impl SpatilState {
         }
     }
 }
+
+impl SpatilState {
+    /// IPC `output <name> <key> <value>`: one change to one output, checked and applied as a
+    /// display tool's configuration is. Like a tool's, it lasts until the config is saved.
+    pub fn output_command(&mut self, text: &str, args: &[f32]) -> Result<(), String> {
+        let mut words = text.split_whitespace();
+        let (Some(name), Some(key)) = (words.next(), words.next()) else {
+            return Err("output needs <name> <key> <value>".into());
+        };
+        let value: Vec<&str> = words.collect();
+        self.sync_output_heads();
+        let heads = self.head_states();
+        let head = heads.iter().find(|h| h.name == name).ok_or_else(|| format!("no output called {name}"))?;
+        let mut config: Vec<(String, Option<HeadChange>)> =
+            heads.iter().map(|h| (h.name.clone(), h.enabled.then(HeadChange::default))).collect();
+        let index = config.iter().position(|(n, _)| n == name).unwrap_or_default();
+        let number = |i: usize| args.get(i).copied().ok_or_else(|| format!("output {name} {key} needs a number"));
+        match key {
+            "mode" => {
+                let spec = value.join(" ");
+                let mode = mode_from_spec(&head.modes, head.preferred, &spec)
+                    .ok_or_else(|| format!("{name} has no mode {spec:?}"))?;
+                enabled_change(&mut config, index)?.mode = Some(WantedMode::Listed(mode));
+            }
+            "position" => {
+                let (x, y) = (number(0)?, number(1)?);
+                enabled_change(&mut config, index)?.position = Some((x.round() as i32, y.round() as i32));
+            }
+            "scale" => {
+                let scale = number(0)? as f64;
+                if scale <= 0.0 {
+                    return Err("a scale is more than 0".into());
+                }
+                enabled_change(&mut config, index)?.scale = Some(scale);
+            }
+            "transform" => {
+                let spelled = match (value.first(), args.first()) {
+                    (Some(word), _) => word.to_string(),
+                    (None, Some(n)) => format!("{}", n.round() as i32),
+                    (None, None) => String::new(),
+                };
+                let transform = OutputTransform::parse(&spelled).ok_or_else(|| {
+                    format!("transform {spelled:?}: expected normal | 90 | 180 | 270 | flipped | flipped-90 | flipped-180 | flipped-270")
+                })?;
+                enabled_change(&mut config, index)?.transform = Some(wl_transform(transform));
+            }
+            "enabled" => {
+                let on = match value.first().copied().or_else(|| args.first().map(|n| if *n != 0.0 { "true" } else { "false" })) {
+                    Some("true" | "on" | "yes" | "1") => true,
+                    Some("false" | "off" | "no" | "0") => false,
+                    other => return Err(format!("enabled {other:?}: expected true or false")),
+                };
+                config[index].1 = on.then(HeadChange::default);
+            }
+            other => return Err(format!("output: unknown key {other:?}; expected mode, position, scale, transform or enabled")),
+        }
+        self.check_head_config(&config)?;
+        tracing::info!("output {name} {key}: applied from IPC");
+        self.apply_head_config(config);
+        Ok(())
+    }
+}
+
+/// The change for an output that stays on; an error for one that is off.
+fn enabled_change(config: &mut [(String, Option<HeadChange>)], index: usize) -> Result<&mut HeadChange, String> {
+    let (name, change) = &mut config[index];
+    change.as_mut().ok_or_else(|| format!("{name} is disabled; `output {name} enabled true` first"))
+}
+
+#[cfg(test)]
+#[path = "tests/output_config.rs"]
+mod tests;

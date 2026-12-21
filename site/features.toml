@@ -857,7 +857,7 @@ summary = "Mode, position, scale and rotation per monitor, set in config, by kan
 demo = "none"
 docs = "configure/outputs"
 config = ["output"]
-needs = "The config entries and kanshi, wlr-randr and wdisplays work. Still to come: `spatil msg output`, DDC brightness and the Displays panel (E5c to E5e)."
+needs = "The config entries and kanshi, wlr-randr and wdisplays work. `spatil msg output` changes one setting from a script. Still to come: DDC brightness and the Displays panel (E5d, E5e)."
 
 [[feature]]
 slug = "hidpi"

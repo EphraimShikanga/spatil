@@ -156,6 +156,18 @@ impl SpatilState {
             }
             "output_power" => self.output_power_command(cmd.text.as_deref().unwrap_or("")),
             "outputs" => self.broadcast_event(&SpatilEvent::with_data("outputs", self.outputs_report())),
+            "output" => {
+                let result = self.output_command(cmd.text.as_deref().unwrap_or(""), &cmd.args);
+                if let Err(err) = &result {
+                    tracing::warn!("output: {err}");
+                }
+                let data = serde_json::json!({
+                    "applied": result.is_ok(),
+                    "error": result.err(),
+                    "outputs": self.outputs_report(),
+                });
+                self.broadcast_event(&SpatilEvent::with_data("output", data));
+            }
             "debug_output_add" => self.debug_output_add(cmd.text.as_deref().unwrap_or("")),
             "debug_output_remove" => self.debug_output_remove(cmd.text.as_deref().unwrap_or("").trim()),
             "debug_pointer" => match cmd.args[..] {

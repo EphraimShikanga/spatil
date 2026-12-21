@@ -218,8 +218,29 @@
           "lines": null,
           "name": "outputs",
           "reply": "outputs",
-          "summary": "Every output: its name, place and size in the layout, scale, power, which one is primary, which one Familiar is on, how many layer surfaces it drew last frame, and its camera's eye and target.",
+          "summary": "Every output: its name, make, model and serial, place and size in the layout, mode and modes, transform, scale, power, which one is primary, which one Familiar is on, how many layer surfaces it drew last frame, and its camera's eye and target. Disabled outputs come last, with enabled false.",
           "text": null,
+          "window": null
+        },
+        {
+          "aliases": [],
+          "args": "the numbers of the value: x and y for position, the scale, or 90, 180 or 270 for transform",
+          "example": "spatil msg output DP-1 position 1920 0",
+          "json": {
+            "args": [
+              1920.0,
+              0.0
+            ],
+            "command": "output",
+            "lines": [],
+            "text": "DP-1 position",
+            "window_id": null
+          },
+          "lines": null,
+          "name": "output",
+          "reply": "output",
+          "summary": "Changes one output as display tools do, until the config is saved: a mode (\"auto\", \"1920x1080\" or \"1920x1080@60\"), a position, a scale, a transform, or enabled true or false. Answers whether it applied, why not, and the outputs.",
+          "text": "the output's name, a key (mode, position, scale, transform or enabled) and its value",
           "window": null
         },
         {

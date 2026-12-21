@@ -53,6 +53,20 @@ wlr-randr --output eDP-1 --off
 
 A nested Spatil's modes are its windows' sizes, so a tool can move, turn and switch off a nested screen but can't change its mode.
 
+### From a script
+
+`spatil msg output` changes one setting of one screen, the same way a display tool does: it lasts until you save the config file.
+
+```sh
+spatil msg output DP-1 position 1920 0
+spatil msg output DP-1 mode 2560x1440@144     # or a size alone, or auto
+spatil msg output DP-1 scale 1.5
+spatil msg output DP-1 transform 90           # normal, 90, 180, 270, flipped, flipped-90 …
+spatil msg output eDP-1 enabled false
+```
+
+The reply says whether it applied and, if not, why: a mode the screen doesn't have, an unknown screen, or switching off the last screen that is on. `spatil msg outputs` lists the screens that are switched off too, with `enabled` false and the modes each one has.
+
 Spatil renders on the GPU your screen is connected to. On a hybrid laptop that is the integrated GPU, so the copy between GPUs is never needed, and an integrated GPU draws a frame well within its budget.
 
 ## Several screens
