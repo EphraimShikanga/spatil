@@ -150,6 +150,21 @@ impl SpatilState {
         let stands = (contact.kind == ContactKind::Floor && point.y > contact.point.y).then_some(StandsOn { floor_y: contact.point.y });
         Some((point, stands))
     }
+
+    /// What an orbit started at `location` turns around: what the pointer is on, the view's
+    /// centre plane past a far floor, or `None` (the view's centre) over an overlay.
+    pub fn orbit_pivot(&self, location: Point<f64, Logical>) -> Option<Vector3<f32>> {
+        let contact = self.contact_at(location)?;
+        let camera = &self.wgpu_state.eye;
+        let focal_depth = (camera.target - camera.eye).magnitude();
+        match contact.kind {
+            ContactKind::Overlay => None,
+            ContactKind::Floor if contact.depth > FAR_FLOOR * focal_depth.max(0.1) => {
+                contact.ray.plane_hit(camera.target.to_vec(), -camera.forward())
+            }
+            _ => Some(contact.point),
+        }
+    }
 }
 
 #[cfg(test)]

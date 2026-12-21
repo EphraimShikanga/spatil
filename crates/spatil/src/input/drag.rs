@@ -67,14 +67,17 @@ pub enum NavKind {
 
 pub struct Navigate {
     kind: NavKind,
+    /// What an orbit turns around; `None` is the view's centre.
+    pivot: Option<Vector3<f32>>,
     last_cursor: Point<f64, Logical>,
     press_cursor: Point<f64, Logical>,
     fly_on_tap: bool,
 }
 
 impl Navigate {
-    fn new(kind: NavKind, cursor: Point<f64, Logical>, fly_on_tap: bool) -> Self {
-        Self { kind, last_cursor: cursor, press_cursor: cursor, fly_on_tap }
+    fn new(kind: NavKind, cursor: Point<f64, Logical>, fly_on_tap: bool, pivot: Option<Vector3<f32>>) -> Self {
+        let pivot = pivot.filter(|_| kind == NavKind::Orbit);
+        Self { kind, pivot, last_cursor: cursor, press_cursor: cursor, fly_on_tap }
     }
 
     fn was_tap(&self) -> bool {
@@ -119,7 +122,7 @@ impl SpatilState {
         };
 
         if button == BTN_MIDDLE {
-            self.navigate = Some(Navigate::new(nav_kind, cursor, false));
+            self.navigate = Some(Navigate::new(nav_kind, cursor, false, self.orbit_pivot(cursor)));
             return true;
         }
 
@@ -138,7 +141,7 @@ impl SpatilState {
         }
 
         if button == BTN_LEFT {
-            self.navigate = Some(Navigate::new(nav_kind, cursor, true));
+            self.navigate = Some(Navigate::new(nav_kind, cursor, true, self.orbit_pivot(cursor)));
             return true;
         }
         false
@@ -355,12 +358,26 @@ impl SpatilState {
             NavKind::Orbit => {
                 // Speeds are radians per pixel; the framing takes degrees.
                 let speed = self.config.input.orbit_speed.to_degrees();
-                self.wgpu_state.camera_controller.orbit(-dx * speed, dy * speed);
+                let pivot = self.navigate.as_ref().and_then(|n| n.pivot);
+                let base = self.base_orbit();
+                let controller = &mut self.wgpu_state.camera_controller;
+                match pivot {
+                    Some(pivot) => controller.orbit_about(pivot, -dx * speed, dy * speed, base),
+                    None => controller.orbit(-dx * speed, dy * speed),
+                }
             }
             NavKind::Pan => {
                 let speed = self.config.input.pan_speed;
                 self.pan_camera(-dx * speed, dy * speed);
             }
+        }
+    }
+
+    /// The framing's own orbit, which the controller's yaw adds to.
+    pub(crate) fn base_orbit(&self) -> f32 {
+        match self.wgpu_state.scene_mode {
+            spatil_config::SceneMode::Strata => self.wgpu_state.strata.camera_orbit,
+            spatil_config::SceneMode::Aether => 0.0,
         }
     }
 

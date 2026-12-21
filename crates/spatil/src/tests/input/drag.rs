@@ -17,7 +17,7 @@ fn a_shrinking_window_keeps_the_same_fraction_under_the_pointer() {
 }
 
 fn nav(press: (f64, f64), release: (f64, f64)) -> Navigate {
-    let mut n = Navigate::new(NavKind::Orbit, press.into(), true);
+    let mut n = Navigate::new(NavKind::Orbit, press.into(), true, None);
     n.last_cursor = release.into();
     n
 }

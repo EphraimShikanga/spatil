@@ -1,4 +1,4 @@
-use cgmath::{InnerSpace, Vector3, Zero};
+use cgmath::{Deg, InnerSpace, Quaternion, Rotation, Rotation3, Vector3, Zero};
 use spatil_hud::motion::spring_step;
 
 use crate::scene::animation::Physics;
@@ -70,6 +70,20 @@ impl CameraController {
     pub fn orbit(&mut self, yaw_delta: f32, pitch_delta: f32) {
         self.orbit_yaw += yaw_delta;
         self.orbit_pitch = (self.orbit_pitch + pitch_delta).clamp(self.pitch_floor, PITCH_LIMIT);
+    }
+
+    /// An orbit that turns the eye around `pivot` instead of the look-at: the pan turns with
+    /// it. `base_orbit` is the framing's own orbit (degrees), which the yaw adds to.
+    pub fn orbit_about(&mut self, pivot: Vector3<f32>, yaw_delta: f32, pitch_delta: f32, base_orbit: f32) {
+        let (yaw, pitch) = (self.orbit_yaw, self.orbit_pitch);
+        self.orbit(yaw_delta, pitch_delta);
+        let (turned, tilted) = (self.orbit_yaw - yaw, self.orbit_pitch - pitch);
+        let o = (base_orbit + self.orbit_yaw).to_radians();
+        // Raising the elevation turns the eye about the view's right axis the negative way.
+        let right = Vector3::new(o.cos(), 0.0, -o.sin());
+        let r = Quaternion::from_axis_angle(right, Deg(-tilted)) * Quaternion::from_angle_y(Deg(turned));
+        self.glide = Vector3::zero();
+        self.pan = pivot + r.rotate_vector(self.pan - pivot);
     }
 
     /// No pitch below `floor` (degrees), so a drag past it doesn't wind up out of sight.

@@ -342,12 +342,13 @@ impl SpatilState {
                 let steps = pinch_steps(*last_scale, scale, pinch_speed, zoom_speed);
                 *last_scale = scale;
                 let pivot = *pivot;
+                let base = self.base_orbit();
                 let controller = &mut self.wgpu_state.camera_controller;
                 if steps.is_finite() && steps != 0.0 {
                     controller.zoom_toward(pivot, steps, zoom_speed.clamp(0.01, 0.9));
                 }
-                // Clockwise fingers turn the world clockwise seen from above.
-                controller.orbit(rotation as f32, 0.0);
+                // Clockwise fingers turn the world clockwise seen from above, around them.
+                controller.orbit_about(pivot, rotation as f32, 0.0, base);
             }
             _ => {}
         }

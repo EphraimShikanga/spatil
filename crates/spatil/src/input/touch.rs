@@ -524,6 +524,7 @@ impl SpatilState {
         world.last_ms = now;
         let two = world.fingers.len() >= 2;
         let pivot = world.pivot;
+        let base = self.base_orbit();
         let controller = &mut self.wgpu_state.camera_controller;
         controller.pan_by(moved);
         if two {
@@ -532,7 +533,7 @@ impl SpatilState {
             if steps.is_finite() && steps != 0.0 {
                 controller.zoom_toward(pivot, steps, zoom_speed);
             }
-            controller.orbit(twist(last.angle, now_pair.angle) as f32, 0.0);
+            controller.orbit_about(pivot, twist(last.angle, now_pair.angle) as f32, 0.0, base);
         }
     }
 
