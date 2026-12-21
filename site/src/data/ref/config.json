@@ -1496,6 +1496,10 @@
         {
           "kind": "p",
           "text": "nested_outputs: open one window per entry, each its own output (its own wl_output), laid out left to right: \"WIDTHxHEIGHT@SCALE\", comma-separated. Empty is one window, as usual. The scale is kept for later; outputs are scale 1 for now. Ignored on DRM. SPATIL_NESTED_OUTPUTS=\"1280x800@1, 1920x1080@1.5\" overrides it for one run."
+        },
+        {
+          "kind": "p",
+          "text": "nested_ddc: let nested outputs set real monitors' brightness over DDC/CI, to try the brightness keys without leaving your session: the host connector for each output, the first for the first (e.g. [\"DP-7\"]). Empty, nested Spatil never touches the host."
         }
       ],
       "keys": [
@@ -1522,6 +1526,14 @@
           "summary": "",
           "type": "string",
           "value": "\"\""
+        },
+        {
+          "description": [],
+          "name": "nested_ddc",
+          "optional": true,
+          "summary": "",
+          "type": "array",
+          "value": "[]"
         }
       ],
       "name": "debug"

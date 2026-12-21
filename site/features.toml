@@ -853,11 +853,11 @@ chapter = "screens"
 status = "designed"
 phase = "E5"
 source = "E5"
-summary = "Mode, position, scale and rotation per monitor, set in config, by kanshi or wdisplays, or in Familiar's Displays panel."
+summary = "Mode, position, scale, rotation and brightness per monitor, set in config, by kanshi or wdisplays, from a script, or in Familiar's Displays panel."
 demo = "none"
 docs = "configure/outputs"
 config = ["output"]
-needs = "The config entries and kanshi, wlr-randr and wdisplays work. `spatil msg output` changes one setting from a script. Still to come: DDC brightness and the Displays panel (E5d, E5e)."
+needs = "The config entries and kanshi, wlr-randr and wdisplays work. `spatil msg output` changes one setting from a script, and the brightness keys reach a monitor over DDC/CI. Still to come: the Displays panel (E5e)."
 
 [[feature]]
 slug = "hidpi"

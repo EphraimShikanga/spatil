@@ -236,6 +236,13 @@ impl SpatilState {
             return Err("output needs <name> <key> <value>".into());
         };
         let value: Vec<&str> = words.collect();
+        if key == "brightness" {
+            let percent = args.first().copied().ok_or_else(|| format!("output {name} brightness needs a number"))?;
+            if !(0.0..=100.0).contains(&percent) {
+                return Err("brightness is 0 to 100".into());
+            }
+            return self.set_output_brightness(name, percent / 100.0);
+        }
         self.sync_output_heads();
         let heads = self.head_states();
         let head = heads.iter().find(|h| h.name == name).ok_or_else(|| format!("no output called {name}"))?;
@@ -280,7 +287,7 @@ impl SpatilState {
                 };
                 config[index].1 = on.then(HeadChange::default);
             }
-            other => return Err(format!("output: unknown key {other:?}; expected mode, position, scale, transform or enabled")),
+            other => return Err(format!("output: unknown key {other:?}; expected mode, position, scale, transform, enabled or brightness")),
         }
         self.check_head_config(&config)?;
         tracing::info!("output {name} {key}: applied from IPC");

@@ -221,6 +221,8 @@ pub struct SpatilState {
     /// Capture nodes Stop muted, hidden until PipeWire's graph catches up.
     pub privacy_stopped: Vec<(u32, std::time::Instant)>,
     pub backlight: Option<crate::familiar::services::Backlight>,
+    /// External monitors' brightness over DDC/CI; none nested unless `[debug] nested_ddc`.
+    pub ddc: Option<spatil_services::ddc::DdcMonitors>,
     pub net: spatil_services::nm::NetState,
     pub net_requests: Option<std::sync::mpsc::Sender<spatil_services::nm::NetRequest>>,
     /// Rescans every 15s while the Wi-Fi panel is open.
@@ -480,6 +482,7 @@ impl SpatilState {
             sound_local: Default::default(),
             privacy_stopped: Vec::new(),
             backlight: crate::familiar::services::Backlight::probe(),
+            ddc: None,
             net: Default::default(),
             net_requests: None,
             wifi_scan: None,
@@ -530,6 +533,7 @@ impl SpatilState {
                 crate::familiar::backlight::init_backlight(&loop_handle, backlight);
             }
             state.mpris_requests = crate::familiar::mpris::init_mpris(&state.loop_handle);
+            state.ddc = crate::familiar::ddc::init_ddc(&state);
         }
         state
     }

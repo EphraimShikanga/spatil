@@ -130,6 +130,8 @@ impl SpatilState {
                     "serial": o.info.serial,
                     "mode": mode_report(&o.info.current),
                     "modes": o.info.modes.iter().map(mode_report).collect::<Vec<_>>(),
+                    "brightness": self.output_brightness(o.name()),
+                    "brightness_control": self.brightness_control(o.name()).as_str(),
                 })
             })
             .collect();
@@ -149,6 +151,8 @@ impl SpatilState {
                 "serial": d.info.serial,
                 "mode": mode_report(&d.info.current),
                 "modes": d.info.modes.iter().map(mode_report).collect::<Vec<_>>(),
+                "brightness": null,
+                "brightness_control": "none",
             })
         });
         let mut outputs = outputs;

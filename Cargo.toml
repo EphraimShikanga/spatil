@@ -49,6 +49,8 @@ serde = { version = "1.0.228", features = ["derive"] }
 serde_json = "1.0.150"
 toml = "1.1.2"
 dirs = "6.0.0"
+ddc = "0.2"
+ddc-i2c = { version = "0.2", features = ["with-linux"] }
 notify = "8.2.0"
 zbus = "5"
 freedesktop-icons = "0.4"

@@ -6,6 +6,7 @@ pub mod audio;
 pub mod backlight;
 pub mod bluetooth;
 pub mod calendar;
+pub mod ddc;
 pub mod host;
 pub mod idle;
 pub mod launch;

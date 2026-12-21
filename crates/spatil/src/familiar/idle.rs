@@ -291,7 +291,7 @@ fn plan(config: &spatil_config::IdleConfig) -> Plan {
 }
 
 impl SpatilState {
-    fn nested(&self) -> bool {
+    pub(crate) fn nested(&self) -> bool {
         crate::backend::select() == crate::backend::Backend::Winit
     }
 

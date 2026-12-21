@@ -231,8 +231,9 @@ impl SpatilState {
                 self.show_level(LevelKind::Mic, None);
             }
             Action::Brightness(adjust) => {
-                self.brightness_step(adjust == Adjust::Increase);
-                self.show_level(LevelKind::Brightness, None);
+                if self.brightness_step(adjust == Adjust::Increase) {
+                    self.show_level(LevelKind::Brightness, None);
+                }
             }
             Action::Media(command) => self.media_key(command),
             Action::Lock => self.lock_session(),

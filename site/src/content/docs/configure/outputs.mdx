@@ -127,6 +127,19 @@ lid_close_docked = "disable_panel"   # at the desk: it just turns the panel off
 
 Apps see each screen as its own output, with its real name, make, model and modes, so tools like `wlr-randr` and `wayland-info` list them all. Ask Spatil with `spatil msg outputs`: each screen's place, size and power, and which one holds Familiar. A screenshot takes one screen: `spatil msg screenshot DP-1`, or the first screen when none is named. A bug bundle saves every screen.
 
+## Brightness
+
+The brightness keys and Familiar's Level change the screen the pointer is on: the laptop's panel through its backlight, a monitor through DDC/CI, the same channel its own buttons use. `spatil msg output DP-1 brightness 60` sets one from a script, from 0 to 100, and `spatil msg outputs` shows each screen's brightness and what controls it.
+
+For a monitor to answer:
+
+- DDC/CI is on in the monitor's own menu. Most have it on; some call it "DDC/CI" or "external control".
+- You can open `/dev/i2c-*`: be in the `i2c` group, with the `i2c-dev` module loaded (`sudo modprobe i2c-dev`, and list it in `/etc/modules-load.d/` to keep it).
+
+Spatil asks each monitor once when it appears. One that doesn't answer reports `none`, and the brightness keys do nothing on it. A monitor takes about 50 ms per change, so a quick drag sends only the newest value.
+
+A Spatil in a window never changes your monitors' brightness. To try DDC from a window anyway, name the host's connectors in <Key k="debug.nested_ddc" />, the first for the first window.
+
 ## The cursor
 
 <Key k="cursor.theme" /> and <Key k="cursor.size" /> choose the pointer's xcursor theme and size, for Spatil and for every app it starts. Left empty, they use `XCURSOR_THEME` and `XCURSOR_SIZE` from the environment Spatil started in, or else `default` at 24. Saving swaps the theme live. On the real screen the cursor uses the hardware cursor plane, except on a turned screen, where it is drawn in the picture.

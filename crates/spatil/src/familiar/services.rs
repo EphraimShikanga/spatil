@@ -2,6 +2,7 @@
 
 use crate::familiar::card::Slider;
 use crate::familiar::control::{ControlData, TrayEntry};
+use crate::familiar::ddc::BrightnessTarget;
 use crate::familiar::host::{date_line, wifi_network};
 use crate::familiar::module::{ModuleId, ModuleState};
 use crate::state::SpatilState;
@@ -148,19 +149,27 @@ impl SpatilState {
         }
     }
 
-    /// The brightness keys: one 5% step on the backlight (the fixture's value under the fixture).
-    pub fn brightness_step(&mut self, up: bool) {
+    /// The brightness keys: one 5% step on the screen under the pointer (the fixture's value
+    /// under the fixture); false for a monitor with no brightness control.
+    pub fn brightness_step(&mut self, up: bool) -> bool {
         if self.familiar.sampled {
             if let Some(level) = self.familiar.control.brightness.as_mut() {
                 let step = spatil_services::backlight::KEY_STEP * if up { 1.0 } else { -1.0 };
                 *level = (*level + step).clamp(0.01, 1.0);
             }
-            return;
+            return true;
         }
-        if let Some(backlight) = self.backlight.as_mut() {
-            backlight.step(up);
+        match self.brightness_target(self.pointer_output().as_deref()) {
+            BrightnessTarget::Panel => {
+                if let Some(backlight) = self.backlight.as_mut() {
+                    backlight.step(up);
+                }
+                self.idle_brightness_changed();
+                true
+            }
+            BrightnessTarget::Ddc(name) => self.ddc.as_mut().is_some_and(|d| d.step(&name, up)),
+            BrightnessTarget::Nothing => false,
         }
-        self.idle_brightness_changed();
     }
 
     /// The volume keys: 5% on the default sink, capped at 100%.

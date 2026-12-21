@@ -9,6 +9,8 @@ repository.workspace = true
 
 [dependencies]
 calloop.workspace = true
+ddc.workspace = true
+ddc-i2c.workspace = true
 dirs.workspace = true
 freedesktop-icons.workspace = true
 futures-util.workspace = true

@@ -630,6 +630,9 @@ pub struct DebugOptions {
     pub nested_idle: bool,
     /// Nested only: one window per entry, each an output, e.g. "1280x800@1, 1920x1080@1.5".
     pub nested_outputs: String,
+    /// Nested only: the host connectors whose brightness the nested outputs drive over
+    /// DDC/CI, the first for the first output. Empty keeps nested away from the host.
+    pub nested_ddc: Vec<String>,
 }
 
 /// Seconds without input before each idle stage; 0 skips it.

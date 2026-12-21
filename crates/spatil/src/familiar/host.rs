@@ -243,15 +243,24 @@ impl SpatilState {
             Some(m) => (m.volume, m.muted),
             None => self.audio_status.as_ref().map_or((0.0, false), |a| (a.volume, false)),
         };
+        let (brightness, display) = match self.brightness_target(self.pointer_output().as_deref()) {
+            crate::familiar::ddc::BrightnessTarget::Ddc(name) => {
+                (self.ddc.as_ref().and_then(|d| d.level(&name)).unwrap_or(0.0), self.monitor_label(&name))
+            }
+            _ => (
+                self.backlight.as_ref().map_or(0.0, |b| b.level()),
+                match self.backlight.as_ref() {
+                    Some(b) if !b.internal => "Display".to_string(),
+                    _ => "Built-in display".to_string(),
+                },
+            ),
+        };
         system::Levels {
             volume,
             muted,
             speakers: master.map_or_else(|| "Output".to_string(), |m| sanitize(&m.name)),
-            brightness: self.backlight.as_ref().map_or(0.0, |b| b.level()),
-            display: match self.backlight.as_ref() {
-                Some(b) if !b.internal => "Display".to_string(),
-                _ => "Built-in display".to_string(),
-            },
+            brightness,
+            display,
             mic_muted: input.is_some_and(|s| s.muted),
             mic: input.map_or_else(|| "Microphone".to_string(), |s| sanitize(&s.name)),
             layout: std::mem::take(&mut self.familiar.system.levels.layout),

@@ -417,10 +417,15 @@ temperature = 4000
 # laid out left to right: "WIDTHxHEIGHT@SCALE", comma-separated. Empty is one window, as
 # usual. The scale is kept for later; outputs are scale 1 for now. Ignored on DRM.
 # SPATIL_NESTED_OUTPUTS="1280x800@1, 1920x1080@1.5" overrides it for one run.
+#
+# nested_ddc: let nested outputs set real monitors' brightness over DDC/CI, to try the
+# brightness keys without leaving your session: the host connector for each output, the
+# first for the first (e.g. ["DP-7"]). Empty, nested Spatil never touches the host.
 # [debug]
 # nested_devices = []
 # nested_idle = false
 # nested_outputs = ""
+# nested_ddc = []
 
 # Keybindings: "Combo" = "action".
 #
