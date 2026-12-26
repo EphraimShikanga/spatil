@@ -93,38 +93,52 @@ pub fn open_device(
 impl FenceExporter {
     /// The fence of all work submitted so far. None: it had already finished.
     pub fn seal(&mut self) -> Result<Option<SealedFrame>, String> {
-        let semaphore = match self.idle.pop() {
-            Some(semaphore) => semaphore,
-            None => self.exportable_semaphore()?,
-        };
-        // SAFETY: the semaphore is ours, unsignalled, and has no signal pending.
-        unsafe {
-            let hal = self.queue.as_hal::<Vulkan>().ok_or("not a Vulkan queue")?;
-            hal.add_signal_semaphore(semaphore, None);
-        }
+        let semaphore = self.semaphore()?;
+        self.stage(semaphore)?;
         let sealed = Instant::now();
         // The hook attaches to whichever submit comes next, and wgpu chains submits in order,
         // so an empty one signals only after every submit of the frame.
         self.queue.submit([]);
-        // SAFETY: as above; removing a semaphore no submit took leaves it unsignalled.
+        // SAFETY: removing a semaphore no submit took leaves it unsignalled.
         let unused = unsafe {
             self.queue.as_hal::<Vulkan>().is_some_and(|hal| hal.remove_signal_semaphore(semaphore))
         };
         if unused {
-            self.idle.push(semaphore);
+            self.recycle(semaphore);
             return Err("the submit did not take the semaphore".into());
         }
-        let info = vk::SemaphoreGetFdInfoKHR::default().semaphore(semaphore).handle_type(SYNC_FD);
-        // SAFETY: the submit above queued this semaphore's signal, as exporting requires.
-        let fd = unsafe { self.external.get_semaphore_fd(&info) }.map_err(|e| format!("vkGetSemaphoreFdKHR: {e}"))?;
-        // Vulkan returns -1 for a payload that has already signalled.
-        if fd < 0 {
-            self.idle.push(semaphore);
+        let Some(fd) = self.export(semaphore)? else {
+            self.recycle(semaphore);
             return Ok(None);
-        }
-        // SAFETY: the export hands us a new fd that nothing else owns.
-        let fd = unsafe { OwnedFd::from_raw_fd(fd) };
+        };
         Ok(Some(SealedFrame { fd, semaphore, sealed }))
+    }
+
+    pub(super) fn semaphore(&mut self) -> Result<vk::Semaphore, String> {
+        match self.idle.pop() {
+            Some(semaphore) => Ok(semaphore),
+            None => self.exportable_semaphore(),
+        }
+    }
+
+    /// The next submit, whoever makes it, signals `semaphore`.
+    pub(super) fn stage(&self, semaphore: vk::Semaphore) -> Result<(), String> {
+        // SAFETY: the semaphore came from `semaphore`: ours, unsignalled, no signal pending.
+        unsafe {
+            let hal = self.queue.as_hal::<Vulkan>().ok_or("not a Vulkan queue")?;
+            hal.add_signal_semaphore(semaphore, None);
+        }
+        Ok(())
+    }
+
+    /// A staged semaphore, once submitted, as a `sync_file`. None: it has already signalled.
+    pub(super) fn export(&self, semaphore: vk::Semaphore) -> Result<Option<OwnedFd>, String> {
+        let info = vk::SemaphoreGetFdInfoKHR::default().semaphore(semaphore).handle_type(SYNC_FD);
+        // SAFETY: a submit has queued this semaphore's signal, as exporting requires.
+        let fd = unsafe { self.external.get_semaphore_fd(&info) }.map_err(|e| format!("vkGetSemaphoreFdKHR: {e}"))?;
+        // Vulkan returns -1 for a payload that has already signalled. SAFETY: any other value
+        // is a new fd that nothing else owns.
+        Ok((fd >= 0).then(|| unsafe { OwnedFd::from_raw_fd(fd) }))
     }
 
     /// `semaphore`'s fence has signalled. Exporting reset its payload, so it can signal again.
@@ -206,11 +220,24 @@ pub struct ScanoutFences {
     /// None: every frame waits on the CPU.
     pub exporter: Option<FenceExporter>,
     pub in_flight: InFlight<WlBuffer>,
+    /// Waiting on the CPU for now, to compare the two on one scene.
+    paused: bool,
 }
 
 impl SpatilState {
+    /// `debug_scanout_fence`: back to the CPU wait, or to the fence again.
+    pub fn debug_scanout_fence(&mut self, on: bool) {
+        if self.scanout_fences.exporter.is_none() {
+            return tracing::warn!("debug_scanout_fence needs the real screen, started with [debug] scanout_fence = true");
+        }
+        self.scanout_fences.paused = !on;
+    }
+
     /// The frame just submitted, as a fence for the display. None: wait on the CPU instead.
     pub(super) fn seal_frame(&mut self) -> Option<SealedFrame> {
+        if self.scanout_fences.paused {
+            return None;
+        }
         match self.scanout_fences.exporter.as_mut()?.seal() {
             Ok(sealed) => sealed,
             Err(err) => {

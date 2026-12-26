@@ -425,6 +425,15 @@ pub const COMMANDS: &[CommandDoc] = &[
     CommandDoc {
         text: "on or off",
         ..cmd(
+            "debug_scanout_fence",
+            "State",
+            "Real screen only, started with [debug] scanout_fence on: off waits for the GPU on the CPU for now, on goes back to the fence. For comparing the two.",
+            "debug_scanout_fence off",
+        )
+    },
+    CommandDoc {
+        text: "on or off",
+        ..cmd(
             "output_power",
             "State",
             "Turns the screen off or on. Off, any input turns it back on and goes nowhere else.",

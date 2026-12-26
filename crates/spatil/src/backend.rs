@@ -1,5 +1,7 @@
 pub mod drm;
 pub mod scanout_fence;
+#[cfg(feature = "fence-race")]
+pub mod fence_race;
 pub mod winit;
 
 use std::sync::Arc;

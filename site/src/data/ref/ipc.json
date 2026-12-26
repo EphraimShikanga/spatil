@@ -573,6 +573,24 @@
         {
           "aliases": [],
           "args": null,
+          "example": "spatil msg debug_scanout_fence off",
+          "json": {
+            "args": [],
+            "command": "debug_scanout_fence",
+            "lines": [],
+            "text": "off",
+            "window_id": null
+          },
+          "lines": null,
+          "name": "debug_scanout_fence",
+          "reply": null,
+          "summary": "Real screen only, started with [debug] scanout_fence on: off waits for the GPU on the CPU for now, on goes back to the fence. For comparing the two.",
+          "text": "on or off",
+          "window": null
+        },
+        {
+          "aliases": [],
+          "args": null,
           "example": "spatil msg output_power off",
           "json": {
             "args": [],

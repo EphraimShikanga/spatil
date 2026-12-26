@@ -168,6 +168,11 @@ impl SpatilState {
                 });
                 self.broadcast_event(&SpatilEvent::with_data("output", data));
             }
+            "debug_scanout_fence" => match cmd.text.as_deref().map(str::trim) {
+                Some("on") => self.debug_scanout_fence(true),
+                Some("off") => self.debug_scanout_fence(false),
+                _ => tracing::warn!("debug_scanout_fence needs text \"on\" or \"off\"; got {cmd:?}"),
+            },
             "debug_output_add" => self.debug_output_add(cmd.text.as_deref().unwrap_or("")),
             "debug_output_remove" => self.debug_output_remove(cmd.text.as_deref().unwrap_or("").trim()),
             "debug_pointer" => match cmd.args[..] {

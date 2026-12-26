@@ -11,6 +11,8 @@ repository.workspace = true
 default = ["design-fixture"]
 # `--hud-snapshot` and `--fixture design`, for the fidelity tests.
 design-fixture = ["spatil-hud/design-fixture", "spatil-familiar/design-fixture"]
+# Nested frames race another thread for a fence's semaphore; for tests only.
+fence-race = []
 
 [dependencies]
 spatil-config.workspace = true

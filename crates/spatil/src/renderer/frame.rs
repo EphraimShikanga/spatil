@@ -249,7 +249,7 @@ impl WgpuState {
             self.draw_night_light(&mut pass, night_light, target.size);
         }
 
-        self.queue.submit(std::iter::once(encoder.finish()));
+        self.submit_frame(encoder.finish());
         let hud = target.hud;
         FrameDraw {
             windows: windows.ambient.len() + windows.raised.len(),
@@ -464,6 +464,14 @@ impl WgpuState {
                 _pad: [0.0; 2],
             }]),
         );
+    }
+
+    fn submit_frame(&mut self, frame: wgpu::CommandBuffer) {
+        #[cfg(feature = "fence-race")]
+        if let Some(race) = self.fence_race.as_mut() {
+            return race.submit(&self.device, &self.queue, frame);
+        }
+        self.queue.submit([frame]);
     }
 
     /// The screen is off. Black, so a lock asked for meanwhile is safe to confirm.

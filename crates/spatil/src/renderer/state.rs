@@ -76,6 +76,8 @@ pub struct WgpuState {
     pub orb_frame: Option<OrbFrame>,
     pub night_light_pipeline: NightLightPipeline,
     pub rotate_pipeline: super::rotate::RotatePipeline,
+    #[cfg(feature = "fence-race")]
+    pub fence_race: Option<crate::backend::fence_race::FenceRace>,
     /// The linear-light multiplier the last pass applies; white skips it.
     pub night_light: [f32; 3],
     /// The cursor as a HUD quad, drawn last; `None` while the plane shows it, or nothing does.
@@ -122,13 +124,26 @@ pub struct NestedSwapchain {
     pub config: wgpu::SurfaceConfiguration,
 }
 
+/// `gpu` on a device that can also export semaphores.
+#[cfg(feature = "fence-race")]
+fn with_exporter(gpu: gpu::WindowGpu) -> (gpu::WindowGpu, crate::backend::scanout_fence::FenceExporter) {
+    let (device, queue, exporter) =
+        crate::backend::scanout_fence::open_device(&gpu.adapter, device_features(&gpu.adapter)).expect("fence race");
+    let size = (gpu.config.width, gpu.config.height);
+    let config = gpu::configure_surface(&gpu.surface, &gpu.adapter, &device, size);
+    (gpu::WindowGpu { device, queue, config, ..gpu }, exporter)
+}
+
 impl WgpuState {
     /// Winit backend: builds the instance + swapchain surface and hands the
     /// configured `wgpu::Surface` back so the backend owns acquire/present.
     pub async fn new_winit(window: Arc<Window>, config: &SpatilConfig) -> (Self, NestedSwapchain) {
         let size = window.inner_size();
         let gpu = gpu::open_window(window, (size.width, size.height), device_features).await;
-        let state = Self::from_device(
+        #[cfg(feature = "fence-race")]
+        let (gpu, exporter) = with_exporter(gpu);
+        #[cfg_attr(not(feature = "fence-race"), allow(unused_mut))]
+        let mut state = Self::from_device(
             gpu.device,
             gpu.queue,
             &gpu.adapter,
@@ -137,6 +152,11 @@ impl WgpuState {
             gpu.config.height,
             config,
         );
+        #[cfg(feature = "fence-race")]
+        {
+            use crate::backend::fence_race::FenceRace;
+            state.fence_race = Some(FenceRace::start(state.device.clone(), state.queue.clone(), exporter));
+        }
         let swapchain =
             NestedSwapchain { instance: gpu.instance, adapter: gpu.adapter, surface: gpu.surface, config: gpu.config };
         (state, swapchain)
@@ -230,6 +250,8 @@ impl WgpuState {
             orb_frame: None,
             night_light_pipeline,
             rotate_pipeline,
+            #[cfg(feature = "fence-race")]
+            fence_race: None,
             night_light: [1.0; 3],
             cursor_draw: None,
             cursor_plane_draw: None,
