@@ -470,14 +470,20 @@ impl SpatilState {
         } else {
             target.surface.commit([plane(None)], true)
         };
-        if let (Err(err), Some(_)) = (&result, &sealed) {
-            tracing::warn!("{}: flip with a fence failed ({err}); this output waits on the CPU now", slot.info.name);
-            target.fences = false;
-            if self.wgpu_state.device.poll(bounded_wait).is_ok() {
-                result = target.surface.page_flip([plane(None)], true);
+        let mut fenced = sealed.is_some();
+        if fenced && result.is_err() && self.wgpu_state.device.poll(bounded_wait).is_ok() {
+            // Only a flip that works without the fence was refused because of it: a VT switch
+            // away fails both, and must not turn fences off for good.
+            let retried = target.surface.page_flip([plane(None)], true);
+            if retried.is_ok()
+                && let Err(err) = &result
+            {
+                tracing::warn!("{}: flip with a fence failed ({err}); this output waits on the CPU now", slot.info.name);
+                fenced = false;
             }
+            result = retried;
         }
-        let fenced = sealed.is_some() && target.fences;
+        target.fences &= fenced || sealed.is_none();
         let flipped = match result {
             Ok(()) => {
                 if !vblank.first_flip_done {
