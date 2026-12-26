@@ -289,10 +289,10 @@ impl SpatilState {
     }
 
     /// After an output's frame: if a capture waits, draws every output it needs again,
-    /// offscreen, now. Drawing changes no state, so they show the same moment.
-    pub fn render_capture(&mut self) {
+    /// offscreen, now. Drawing changes no state, so they show the same moment. True: it did.
+    pub fn render_capture(&mut self) -> bool {
         if self.capture.pending.is_empty() || self.capture.in_flight.is_some() {
-            return;
+            return false;
         }
         let requests = std::mem::take(&mut self.capture.pending);
         let names: Vec<String> = self
@@ -317,6 +317,7 @@ impl SpatilState {
         }
         let scene = requests.iter().any(|r| r.kind == Kind::BugBundle).then(|| self.bundle_report());
         self.capture.in_flight = Some(InFlight { requests, shots, started: Instant::now(), stamp: stamp_now(), scene });
+        true
     }
 
     /// Draws one output into its offscreen target and starts its readback.

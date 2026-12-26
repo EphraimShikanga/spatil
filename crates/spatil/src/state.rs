@@ -4,6 +4,7 @@ pub mod lock;
 pub mod lock_phase;
 pub mod popups;
 pub mod subsurfaces;
+pub mod held_buffers;
 pub mod presentation;
 pub mod presentation_time;
 pub mod dialogs;
@@ -237,6 +238,9 @@ pub struct SpatilState {
     pub cursor_hidden: bool,
     pub cursor: crate::cursor::CursorRuntime,
     pub commit_stats: crate::frame_stats::CommitStats,
+    pub scanout_fences: crate::backend::scanout_fence::ScanoutFences,
+    /// `[debug] scanout_fence` at startup: Spatil, not Smithay, releases apps' dmabufs.
+    pub holds_buffers: bool,
     /// `SPATIL_FRAME_STATS`: each output's frame stats log a summary.
     pub frame_stats_log: bool,
     pub capture: crate::capture::Capture,
@@ -383,6 +387,7 @@ impl SpatilState {
 
         let keybindings = config.compile_keybindings();
         let familiar = Familiar::new(&config);
+        let holds_buffers = config.debug.scanout_fence;
         let cursor = crate::cursor::CursorRuntime::new(crate::cursor::CursorSettings::from_config(&config.cursor));
         crate::familiar::launch::set_child_overrides(&config.session.child_env);
 
@@ -497,6 +502,8 @@ impl SpatilState {
             cursor_hidden: false,
             cursor,
             commit_stats: Default::default(),
+            scanout_fences: Default::default(),
+            holds_buffers,
             frame_stats_log: env_flag("SPATIL_FRAME_STATS"),
             capture: crate::capture::Capture::default(),
             input_devices: Vec::new(),

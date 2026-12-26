@@ -651,6 +651,9 @@ pub struct DebugOptions {
     /// Nested only: the host connectors whose brightness the nested outputs drive over
     /// DDC/CI, the first for the first output. Empty keeps nested away from the host.
     pub nested_ddc: Vec<String>,
+    /// DRM: the display waits for each frame's GPU work itself, instead of the CPU. Read at
+    /// startup.
+    pub scanout_fence: bool,
 }
 
 /// Seconds without input before each idle stage; 0 skips it.

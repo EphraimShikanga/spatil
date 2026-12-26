@@ -17,6 +17,7 @@ use smithay::wayland::shm::with_buffer_contents;
 use xcursor::parser::Image;
 
 use crate::renderer::cursor::{CursorDraw, CursorSource};
+use crate::state::held_buffers::attached_buffer;
 use crate::state::SpatilState;
 
 pub const DEFAULT_THEME: &str = "default";
@@ -553,19 +554,18 @@ impl SpatilState {
             return false;
         }
         let (buffer, buffer_scale) = with_states(surface, |states| {
-            let mut attrs = states.cached_state.get::<SurfaceAttributes>();
-            let attrs = attrs.current();
+            let mut guard = states.cached_state.get::<SurfaceAttributes>();
+            let attrs = guard.current();
             if let Some(delta) = attrs.buffer_delta.take()
                 && let Some(data) = states.data_map.get::<CursorImageSurfaceData>()
             {
                 data.lock().unwrap().hotspot -= delta;
             }
-            let buffer = match &attrs.buffer {
-                Some(BufferAssignment::NewBuffer(buffer)) => Some(Some(buffer.clone())),
-                Some(BufferAssignment::Removed) => Some(None),
-                None => None,
-            };
-            (buffer, attrs.buffer_scale)
+            let removed = matches!(attrs.buffer, Some(BufferAssignment::Removed));
+            let buffer_scale = attrs.buffer_scale;
+            drop(guard);
+            let buffer = attached_buffer(states);
+            ((buffer.is_some() || removed).then_some(buffer), buffer_scale)
         });
         let id = surface.id();
         let serial = self.cursor.surface.as_ref().map_or(0, |c| c.serial + 1);

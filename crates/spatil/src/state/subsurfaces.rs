@@ -7,12 +7,13 @@ use smithay::reexports::wayland_server::Resource;
 use smithay::reexports::wayland_server::backend::ObjectId;
 use smithay::reexports::wayland_server::protocol::wl_surface::WlSurface;
 use smithay::wayland::compositor::{
-    BufferAssignment, SUBSURFACE_ROLE, SubsurfaceCachedState, SurfaceAttributes, SurfaceData, TraversalAction,
+    SUBSURFACE_ROLE, SubsurfaceCachedState, SurfaceData, TraversalAction,
     get_parent, get_role, with_states, with_surface_tree_upward,
 };
 
 use crate::scene::components::{POPUP_WINDOW_ID, Popup, Sublayer, Transform, WaylandSurface};
 use crate::state::SpatilState;
+use crate::state::held_buffers::attached_buffer;
 
 /// Set by a subsurface's commit, taken once a commit applies its state.
 struct Pending(AtomicBool);
@@ -61,13 +62,6 @@ pub fn note_subsurface_commit(surface: &WlSurface) {
     });
 }
 
-fn has_buffer(states: &SurfaceData) -> bool {
-    matches!(
-        states.cached_state.get::<SurfaceAttributes>().current().buffer,
-        Some(BufferAssignment::NewBuffer(_))
-    )
-}
-
 /// `root`'s surface tree bottom to top. `applied` is the surface whose commit just applied
 /// state; the pending marks of its subtree are taken.
 pub fn surface_stack(root: &WlSurface, applied: Option<&WlSurface>) -> Vec<Layered> {
@@ -83,7 +77,7 @@ pub fn surface_stack(root: &WlSurface, applied: Option<&WlSurface>) -> Vec<Layer
         };
         (
             (origin.0 + location.0, origin.1 + location.1),
-            mapped && has_buffer(states),
+            mapped && attached_buffer(states).is_some(),
             inside || applied.is_some_and(|a| a == surface),
         )
     };

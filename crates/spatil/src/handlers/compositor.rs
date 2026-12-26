@@ -4,7 +4,7 @@ use smithay::reexports::wayland_server::protocol::wl_surface::WlSurface;
 use smithay::reexports::wayland_server::{Client, Resource};
 use smithay::wayland::buffer::BufferHandler;
 use smithay::wayland::compositor::{
-    BufferAssignment, CompositorClientState, CompositorHandler, CompositorState, SurfaceAttributes,
+    CompositorClientState, CompositorHandler, CompositorState, SurfaceAttributes,
     TraversalAction, is_sync_subsurface, with_states, with_surface_tree_downward,
 };
 use smithay::backend::allocator::Buffer;
@@ -18,6 +18,7 @@ use smithay::{delegate_compositor, delegate_fractional_scale, delegate_shm, dele
 
 use crate::state::SpatilState;
 use crate::state::client::ClientState;
+use crate::state::held_buffers::attached_buffer;
 use crate::state::subsurfaces::{carrier_of, is_subsurface, note_subsurface_commit};
 
 pub fn tree_contains(root: &WlSurface, surface: &WlSurface) -> bool {
@@ -52,6 +53,7 @@ impl CompositorHandler for SpatilState {
     }
 
     fn destroyed(&mut self, surface: &WlSurface) {
+        self.drop_held_buffer(surface);
         self.cursor_surface_destroyed(surface);
         if is_subsurface(surface) {
             self.despawn_subsurface(&surface.id());
@@ -60,6 +62,7 @@ impl CompositorHandler for SpatilState {
 
     fn commit(&mut self, surface: &WlSurface) {
         self.popups.commit(surface);
+        self.hold_committed_buffers(surface);
         if self.commit_cursor_surface(surface) {
             return;
         }
@@ -112,12 +115,8 @@ impl SpatilState {
         };
 
         let has_buffer = with_states(surface, |states| {
-            states
-                .cached_state
-                .get::<SurfaceAttributes>()
-                .current()
-                .buffer
-                .is_some()
+            let assigned = states.cached_state.get::<SurfaceAttributes>().current().buffer.is_some();
+            assigned || attached_buffer(states).is_some()
         });
 
         // xdg-shell handshake enforcement: a toplevel client must not attach a
@@ -155,13 +154,8 @@ impl SpatilState {
     pub(crate) fn import_surface_buffer(&mut self, surface: &WlSurface, target_surface_id: &ObjectId) {
         let target_surface_id = target_surface_id.clone();
         let (buffer, buffer_scale) = with_states(surface, |states| {
-            let mut attributes = states.cached_state.get::<SurfaceAttributes>();
-            let current = attributes.current();
-            let buffer = match &current.buffer {
-                Some(BufferAssignment::NewBuffer(buffer)) => Some(buffer.clone()),
-                _ => None,
-            };
-            (buffer, current.buffer_scale)
+            let buffer = attached_buffer(states);
+            (buffer, states.cached_state.get::<SurfaceAttributes>().current().buffer_scale)
         });
         let Some(buffer) = buffer else {
             return;

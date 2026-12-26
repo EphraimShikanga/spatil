@@ -16,6 +16,12 @@ scripts/run-nested.sh --devices touchpad    # and borrow the real touchpad
 
 On a text console, `scripts/run-tty.sh` runs Spatil on the hardware.
 
+## Try the scanout fence
+
+Normally Spatil waits for the GPU to finish a frame before showing it. With <Key k="debug.scanout_fence" /> on, the display does the waiting, and Spatil can handle input and apps meanwhile. It is experimental, only affects the real screen, and is read once at startup. If your driver can't do it, Spatil says so in the log and waits as usual.
+
+To see whether frames use it, run `spatil msg frame_stats` and look at `fenced_frames`.
+
 ## Logs
 
 Each run writes a log to `~/.local/state/spatil/logs/`, and `latest.log` always points at the newest. Set `RUST_LOG` for more, for example `RUST_LOG=spatil=debug`.

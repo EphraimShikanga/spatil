@@ -377,6 +377,7 @@ impl ApplicationHandler for SpatilApp {
                         tick: ticked - started,
                         render_cpu: ticked.elapsed(),
                         gpu_wait: None,
+                        fenced: false,
                         total: started.elapsed(),
                     };
                     if let Some(slot) = state.outputs.get_mut(index) {

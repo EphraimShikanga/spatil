@@ -14,7 +14,7 @@ use smithay::backend::session::{Event as SessionEvent, Session};
 use smithay::backend::udev::{self, UdevBackend, UdevEvent};
 use smithay::reexports::drm::buffer::{Buffer as _, DrmFourcc};
 use smithay::reexports::drm::control::dumbbuffer::DumbBuffer;
-use smithay::reexports::drm::control::{Device as ControlDevice, Mode, ModeTypeFlags, connector, crtc};
+use smithay::reexports::drm::control::{Device as ControlDevice, Mode, ModeTypeFlags, connector, crtc, plane};
 use smithay::reexports::input::Libinput;
 use smithay::reexports::rustix::fs::OFlags;
 use smithay::output::{Mode as OutputMode, Subpixel};
@@ -23,6 +23,7 @@ use spatil_config::SpatilConfig;
 use spatil_hud::render::gpu;
 
 use crate::backend::{self, BackendState, OutputTarget};
+use crate::backend::scanout_fence;
 use crate::cursor::CursorImage;
 use crate::outputs::NewOutput;
 use crate::output::{EdidIdentity, ModeCandidate, OutputInfo, parse_mode_spec, select_mode};
@@ -35,7 +36,7 @@ const RING_LEN: usize = 3;
 
 /// Upper bound on waiting for a frame's GPU work. Generous for a ~16 ms frame; if it
 /// trips, the GPU is wedged and we must not block the event loop (see the wait below).
-const GPU_WAIT_TIMEOUT: Duration = Duration::from_secs(2);
+pub(super) const GPU_WAIT_TIMEOUT: Duration = Duration::from_secs(2);
 
 struct ScanoutBuffer {
     _bo: GbmBuffer, // owns the GBM allocation the view + fb alias
@@ -88,6 +89,8 @@ pub struct DrmTarget {
     cursor: Option<HwCursor>,
     /// A frame drawn while locked is queued for scanout; its vblank means it is on screen.
     locked_flip: bool,
+    /// The plane takes a fence, and has not refused one.
+    fences: bool,
 }
 
 pub fn run(config: SpatilConfig) {
@@ -168,7 +171,18 @@ fn try_run(config: SpatilConfig) -> Result<(), String> {
     {
         return Err("adapter lacks VULKAN_EXTERNAL_MEMORY_DMA_BUF -- cannot scan out".into());
     }
-    let (device, queue) = pollster::block_on(gpu::request_device(&adapter, renderer::device_features(&adapter)));
+    let features = renderer::device_features(&adapter);
+    let fenced = config.debug.scanout_fence.then(|| scanout_fence::open_device(&adapter, features));
+    let (device, queue, exporter) = match fenced {
+        Some(Ok((device, queue, exporter))) => (device, queue, Some(exporter)),
+        other => {
+            if let Some(Err(err)) = other {
+                tracing::warn!("no scanout fence ({err}); waiting for the GPU on the CPU");
+            }
+            let (device, queue) = pollster::block_on(gpu::request_device(&adapter, features));
+            (device, queue, None)
+        }
+    };
 
     // Only modifiers the driver says it can rasterize sRGB into. Never widen this set:
     // rendering into an unadvertised modifier (e.g. Linear on NVIDIA) hangs the GPU
@@ -227,6 +241,11 @@ fn try_run(config: SpatilConfig) -> Result<(), String> {
         config,
     );
     state.note_borrowing_ignored();
+    if exporter.is_some() {
+        tracing::info!("scanout fence on: the display waits for the GPU");
+        state.scanout_fences.exporter = exporter;
+        state.watch_for_hangs();
+    }
     state.backend = BackendState::Drm(Box::new(DrmBackend {
         session: session.clone(),
         device: drm,
@@ -395,17 +414,27 @@ impl SpatilState {
         let frame = self.render_output(index, &view);
         let feedback = self.take_frame_feedback(index);
         let rendered = Instant::now();
-        self.render_capture();
+        let captured = self.render_capture();
 
-        // Block until the GPU write completes before scanning out. A KMS in-fence
-        // would avoid the CPU stall, but wgpu 30 exposes no exportable fence from
-        // submit() to hand KMS. The wait is bounded: an unbounded one would freeze
-        // the event loop, and a frozen loop can't ack the session pause, which wedges
-        // VT switching and strands the user on a dead display with no way out.
-        let poll = self.wgpu_state.device.poll(wgpu::PollType::Wait {
-            submission_index: None,
-            timeout: Some(GPU_WAIT_TIMEOUT),
-        });
+        // The first flip is a modeset, a blocking commit that would wait for the fence inside
+        // the ioctl. A capture's GPU work reads apps' buffers after the fence, and a lock
+        // surface's buffers are released by Smithay, which knows of no fence.
+        let can_fence = !captured
+            && !frame.locked
+            && self.outputs.get(index).is_some_and(|slot| {
+                slot.vblank.first_flip_done && slot.target.drm().is_some_and(|t| t.fences)
+            });
+        let sealed = if can_fence { self.seal_frame() } else { None };
+
+        // Without a fence, block until the GPU write completes before scanning out. The wait is
+        // bounded: an unbounded one would freeze the event loop, and a frozen loop can't ack the
+        // session pause, which wedges VT switching and strands the user on a dead display.
+        let bounded_wait = wgpu::PollType::Wait { submission_index: None, timeout: Some(GPU_WAIT_TIMEOUT) };
+        let poll = match sealed {
+            // Never waiting, wgpu still needs a poll to free what finished frames used.
+            Some(_) => self.wgpu_state.device.poll(wgpu::PollType::Poll),
+            None => self.wgpu_state.device.poll(bounded_wait.clone()),
+        };
         let waited = Instant::now();
         if let Err(err) = poll {
             if let Some(slot) = self.outputs.get_mut(index) {
@@ -423,7 +452,7 @@ impl SpatilState {
         let vblank = &mut slot.vblank;
         let target = slot.target.drm_mut().unwrap();
         let (w, h) = target.mode_size;
-        let plane = PlaneState {
+        let plane = |fence| PlaneState {
             handle: target.surface.plane(),
             config: Some(PlaneConfig {
                 src: Rectangle::from_size(Size::from((w as f64, h as f64))),
@@ -432,15 +461,23 @@ impl SpatilState {
                 alpha: 1.0,
                 damage_clips: None,
                 fb,
-                fence: None,
+                fence,
             }),
         };
 
-        let result = if vblank.first_flip_done {
-            target.surface.page_flip([plane], true)
+        let mut result = if vblank.first_flip_done {
+            target.surface.page_flip([plane(sealed.as_ref().map(|s| s.fd()))], true)
         } else {
-            target.surface.commit([plane], true)
+            target.surface.commit([plane(None)], true)
         };
+        if let (Err(err), Some(_)) = (&result, &sealed) {
+            tracing::warn!("{}: flip with a fence failed ({err}); this output waits on the CPU now", slot.info.name);
+            target.fences = false;
+            if self.wgpu_state.device.poll(bounded_wait).is_ok() {
+                result = target.surface.page_flip([plane(None)], true);
+            }
+        }
+        let fenced = sealed.is_some() && target.fences;
         let flipped = match result {
             Ok(()) => {
                 if !vblank.first_flip_done {
@@ -464,10 +501,16 @@ impl SpatilState {
             tick: ticked - started,
             render_cpu: rendered - ticked,
             gpu_wait: Some(waited - rendered),
+            fenced,
             total: started.elapsed(),
         };
         if let Some(slot) = self.outputs.get_mut(index) {
             slot.frame_stats.record_frame(sample, &self.commit_stats);
+        }
+        if let Some(sealed) = sealed
+            && let Some(name) = self.outputs.get(index).map(|s| s.name().to_string())
+        {
+            self.watch_frame(name, sealed);
         }
         self.poll_capture();
 
@@ -933,6 +976,7 @@ fn scanout_target(
     let surface = drm
         .create_surface(picked.crtc, picked.mode, &[picked.connector])
         .map_err(|e| format!("create_surface: {e}"))?;
+    let fences = !surface.is_legacy() && takes_fence(drm, surface.plane());
     let ring = build_ring(device, drm_fd, allocator, render_mods, w, h)?;
     tracing::info!("{}: allocated {} scanout buffers", picked.info.name, ring.len());
     Ok(DrmTarget {
@@ -948,7 +992,14 @@ fn scanout_target(
         clear_pending: false,
         cursor: init_cursor(drm),
         locked_flip: false,
+        fences,
     })
+}
+
+fn takes_fence(drm: &DrmDevice, plane: plane::Handle) -> bool {
+    let Ok(props) = drm.get_properties(plane) else { return false };
+    let (ids, _) = props.as_props_and_values();
+    ids.iter().any(|id| drm.get_property(*id).is_ok_and(|p| p.name().to_str() == Ok("IN_FENCE_FD")))
 }
 
 fn init_cursor(device: &DrmDevice) -> Option<HwCursor> {

@@ -1,4 +1,5 @@
 pub mod drm;
+pub mod scanout_fence;
 pub mod winit;
 
 use std::sync::Arc;

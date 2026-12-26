@@ -50,6 +50,8 @@ pub struct FrameSample {
     pub tick: Duration,
     pub render_cpu: Duration,
     pub gpu_wait: Option<Duration>,
+    /// The display waits on a fence for this frame, not the CPU.
+    pub fenced: bool,
     pub total: Duration,
 }
 
@@ -57,9 +59,11 @@ pub struct FrameStats {
     tick: Series,
     render_cpu: Series,
     gpu_wait: Series,
+    gpu_done: Series,
     frame: Series,
     interval: Series,
     frames: u64,
+    fenced: u64,
     skipped: u64,
     late: u64,
     missed_refreshes: u64,
@@ -99,9 +103,11 @@ impl FrameStats {
             tick: Series::default(),
             render_cpu: Series::default(),
             gpu_wait: Series::default(),
+            gpu_done: Series::default(),
             frame: Series::default(),
             interval: Series::default(),
             frames: 0,
+            fenced: 0,
             skipped: 0,
             late: 0,
             missed_refreshes: 0,
@@ -118,6 +124,7 @@ impl FrameStats {
 
     pub fn record_frame(&mut self, sample: FrameSample, commits: &CommitStats) {
         self.frames += 1;
+        self.fenced += u64::from(sample.fenced);
         self.tick.push(ms(sample.tick));
         self.render_cpu.push(ms(sample.render_cpu));
         if let Some(wait) = sample.gpu_wait {
@@ -125,6 +132,11 @@ impl FrameStats {
         }
         self.frame.push(ms(sample.total));
         self.maybe_log(commits);
+    }
+
+    /// A fenced frame's GPU work finished, `took` after its last submit.
+    pub fn record_gpu_done(&mut self, took: Duration) {
+        self.gpu_done.push(ms(took));
     }
 
     pub fn record_interval(&mut self, interval_ms: f32) {
@@ -159,6 +171,7 @@ impl FrameStats {
             "seconds": round(self.since.elapsed().as_secs_f32()),
             "window": WINDOW,
             "frames": self.frames,
+            "fenced_frames": self.fenced,
             "skipped_frames": self.skipped,
             "late_frames": self.late,
             "missed_refreshes": self.missed_refreshes,
@@ -167,6 +180,7 @@ impl FrameStats {
             "tick_ms": self.tick.summary(),
             "render_cpu_ms": self.render_cpu.summary(),
             "gpu_wait_ms": self.gpu_wait.summary(),
+            "gpu_done_ms": self.gpu_done.summary(),
             "frame_ms": self.frame.summary(),
             "vblank_interval_ms": self.interval.summary(),
             "shm_upload_ms": commits.shm_upload.summary(),
