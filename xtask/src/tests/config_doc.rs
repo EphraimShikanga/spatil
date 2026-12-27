@@ -28,7 +28,7 @@ list = [
 "Super+q" = "close_window"
 # A lead.
 # "Super+h" = "minimize"
-"Super+Prior" = "tilt up"  # Page Up
+"Super+Prior" = "look up"  # Page Up
 "##;
 
 #[test]

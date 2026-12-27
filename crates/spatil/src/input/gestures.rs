@@ -1,6 +1,6 @@
 //! Touchpad gestures: routed once at begin to the world or the client under the pointer.
 
-use cgmath::{EuclideanSpace, InnerSpace, Vector3, Zero};
+use cgmath::{InnerSpace, Vector3, Zero};
 use smithay::delegate_pointer_gestures;
 use smithay::input::pointer::{
     GestureHoldBeginEvent, GestureHoldEndEvent, GesturePinchBeginEvent, GesturePinchEndEvent,
@@ -37,7 +37,7 @@ pub struct RouteInput {
 pub enum Route {
     Forward,
     Drop,
-    Pan,
+    Sidestep,
     FourFinger,
     Pinch,
     StopMomentum,
@@ -60,7 +60,7 @@ pub fn route(kind: GestureKind, i: &RouteInput) -> Route {
         return Route::Forward;
     }
     match (kind, i.fingers) {
-        (Swipe, 3) => Route::Pan,
+        (Swipe, 3) => Route::Sidestep,
         (Swipe, 4) => Route::FourFinger,
         (Pinch, 2) if i.over_window && !i.world_modifier => Route::Forward,
         (Pinch, 2) => Route::Pinch,
@@ -104,54 +104,20 @@ pub fn units_per_pixel(depth: f32, fovy_degrees: f32, screen_height: f32) -> f32
     2.0 * depth.max(0.05) * (fovy_degrees * 0.5).to_radians().tan() / screen_height.max(1.0)
 }
 
-/// The camera pan that keeps the world under fingers that moved `delta` screen pixels.
-pub fn pan_delta(
-    delta: (f64, f64),
-    right: Vector3<f32>,
-    up: Vector3<f32>,
-    units: f32,
-    speed: f32,
-) -> Vector3<f32> {
-    let (dx, dy) = (delta.0 as f32, delta.1 as f32);
-    // Screen y grows downward; the camera moves against the fingers.
-    -(right * dx - up * dy) * units * speed
-}
-
-/// One pan update: `(start ms, end ms, world delta)`.
-pub type PanSample = (u32, u32, Vector3<f32>);
-
-/// World units per second over the samples that lie within the window before `end_ms`.
-pub fn release_velocity(samples: &[PanSample], end_ms: u32) -> Vector3<f32> {
-    // By start time: a long update that only ends inside the window was mostly a pause.
-    let recent: Vec<&PanSample> =
-        samples.iter().filter(|s| s.0.saturating_add(RELEASE_WINDOW_MS) >= end_ms).collect();
-    let (Some(first), Some(last)) = (recent.first(), recent.last()) else {
-        return Vector3::zero();
-    };
-    let span = last.1.saturating_sub(first.0);
-    if span == 0 {
-        return Vector3::zero();
-    }
-    let moved: Vector3<f32> = recent.iter().map(|s| s.2).fold(Vector3::zero(), |a, b| a + b);
-    moved / (span as f32 / 1000.0)
-}
-
-/// Zoom notches (for `zoom_toward`) that scale the distance to the pivot by
-/// `(last_scale / scale)^pinch_speed`.
-pub fn pinch_steps(last_scale: f64, scale: f64, pinch_speed: f32, zoom_speed: f32) -> f32 {
+/// How far ahead, in world units, a spread from `last_scale` to `scale` steps from `depth` away:
+/// twice the gap halves what is left to walk.
+pub fn pinch_step(last_scale: f64, scale: f64, depth: f32) -> f32 {
     if last_scale <= 0.0 || scale <= 0.0 {
         return 0.0;
     }
-    let factor = ((last_scale / scale) as f32).powf(pinch_speed);
-    let per_step = (1.0 - zoom_speed.clamp(0.01, 0.9)).ln();
-    factor.ln() / per_step
+    (scale / last_scale).log2() as f32 * depth / 2.0
 }
 
 enum World {
     None,
-    Pan { units: f32, last_ms: u32, samples: Vec<PanSample> },
+    Sidestep { units: f32 },
     FourFinger { travel: (f64, f64), axis: Option<SwipeAxis>, done: i32, opened: bool },
-    Pinch { pivot: Vector3<f32>, last_scale: f64 },
+    Pinch { last_scale: f64 },
 }
 
 pub struct GestureSession {
@@ -161,17 +127,12 @@ pub struct GestureSession {
 }
 
 impl SpatilState {
-    /// The world point a pan or pinch holds onto at `location`: the window there, else the
-    /// Strata floor in front of the camera, else the focal plane.
-    pub(crate) fn world_anchor(&self, location: Point<f64, Logical>) -> Vector3<f32> {
-        self.contact_at(location).map_or_else(|| self.wgpu_state.eye.target.to_vec(), |c| c.point)
-    }
-
-    /// World units per screen pixel at the depth of the anchor under `location`.
+    /// World units per screen pixel at the depth of what is under `location`, up to a few
+    /// windows away: a swipe over a far floor still takes a sensible step.
     pub(crate) fn pan_units(&self, location: Point<f64, Logical>) -> f32 {
-        let camera = &self.wgpu_state.eye;
-        let depth = (self.world_anchor(location) - camera.eye.to_vec()).dot(camera.forward());
-        units_per_pixel(depth, camera.fovy, self.primary_size().1 as f32)
+        let reach = self.wgpu_state.working_distance();
+        let depth = self.contact_at(location).map_or(reach, |c| c.depth).min(3.0 * reach);
+        units_per_pixel(depth, self.wgpu_state.eye.fovy, self.primary_size().1 as f32)
     }
 
     /// The gesture in progress, for bug bundles.
@@ -179,7 +140,7 @@ impl SpatilState {
         let session = self.gesture.as_ref().map(|g| {
             let world = match &g.world {
                 World::None => "none",
-                World::Pan { .. } => "pan",
+                World::Sidestep { .. } => "sidestep",
                 World::FourFinger { .. } => "four_finger",
                 World::Pinch { .. } => "pinch",
             };
@@ -189,12 +150,10 @@ impl SpatilState {
     }
 
     pub(crate) fn momentum_in_flight(&self) -> bool {
-        self.wgpu_state.camera_controller.gliding()
-            || self.world.query::<&Velocity>().iter().any(|(_, v)| v.linear.magnitude2() > 0.0)
+        self.world.query::<&Velocity>().iter().any(|(_, v)| v.linear.magnitude2() > 0.0)
     }
 
     pub(crate) fn stop_momentum(&mut self) {
-        self.wgpu_state.camera_controller.stop_glide();
         for (_, velocity) in self.world.query_mut::<&mut Velocity>() {
             velocity.linear = Vector3::zero();
         }
@@ -214,7 +173,7 @@ impl SpatilState {
         self.config.input.gestures.speeds().0
     }
 
-    pub fn gesture_begin(&mut self, kind: GestureKind, fingers: u32, time_ms: u32) {
+    pub fn gesture_begin(&mut self, kind: GestureKind, fingers: u32) {
         if self.wake_gate(crate::input::wake::WakeInput::GestureBegin) {
             return;
         }
@@ -233,16 +192,13 @@ impl SpatilState {
         };
         let route = route(kind, &input);
         let world = match route {
-            Route::Pan => World::Pan { units: self.pan_units(location), last_ms: time_ms, samples: Vec::new() },
+            Route::Sidestep => World::Sidestep { units: self.pan_units(location) },
             Route::FourFinger => World::FourFinger { travel: (0.0, 0.0), axis: None, done: 0, opened: false },
-            Route::Pinch => World::Pinch { pivot: self.world_anchor(location), last_scale: 1.0 },
+            Route::Pinch => World::Pinch { last_scale: 1.0 },
             _ => World::None,
         };
         if route == Route::StopMomentum {
             self.stop_momentum();
-        }
-        if matches!(route, Route::Pan | Route::Pinch) {
-            self.wgpu_state.camera_controller.stop_glide();
         }
         self.gesture = Some(GestureSession { kind, route, world });
         if route != Route::Forward {
@@ -263,7 +219,7 @@ impl SpatilState {
         self.gesture.as_ref().filter(|g| g.kind == kind).map(|g| g.route)
     }
 
-    pub fn gesture_swipe_update(&mut self, delta: Point<f64, Logical>, time_ms: u32) {
+    pub fn gesture_swipe_update(&mut self, delta: Point<f64, Logical>) {
         if self.wake_gate(crate::input::wake::WakeInput::GestureMore { end: false }) {
             return;
         }
@@ -274,26 +230,19 @@ impl SpatilState {
                     pointer.gesture_swipe_update(self, &GestureSwipeUpdateEvent { time, delta });
                 }
             }
-            Some(Route::Pan) if !self.session_locked() => self.gesture_pan(delta, time_ms),
+            Some(Route::Sidestep) if !self.session_locked() => self.gesture_sidestep(delta),
             Some(Route::FourFinger) if !self.session_locked() => self.gesture_four_finger(delta),
             _ => {}
         }
     }
 
-    fn gesture_pan(&mut self, delta: Point<f64, Logical>, time_ms: u32) {
-        let (pan_speed, _) = self.gesture_speeds();
-        let (right, up) = self.wgpu_state.eye.screen_axes();
-        let Some(GestureSession { world: World::Pan { units, last_ms, samples }, .. }) = self.gesture.as_mut() else {
-            return;
-        };
-        let moved = pan_delta((delta.x, delta.y), right, up, *units, pan_speed);
-        samples.push((*last_ms, time_ms, moved));
-        // Only the last moments decide the release speed.
-        if samples.len() > 64 {
-            samples.drain(..32);
+    /// The world follows the fingers sideways.
+    fn gesture_sidestep(&mut self, delta: Point<f64, Logical>) {
+        let (speed, _) = self.gesture_speeds();
+        if let Some(GestureSession { world: World::Sidestep { units }, .. }) = &self.gesture {
+            let right = -delta.x as f32 * units * speed;
+            self.walk_by(0.0, right);
         }
-        *last_ms = time_ms;
-        self.wgpu_state.camera_controller.pan_by(moved);
     }
 
     fn gesture_four_finger(&mut self, delta: Point<f64, Logical>) {
@@ -335,34 +284,29 @@ impl SpatilState {
             }
             Some(Route::Pinch) if !self.session_locked() => {
                 let (_, pinch_speed) = self.gesture_speeds();
-                let zoom_speed = self.config.input.zoom_speed;
-                let Some(GestureSession { world: World::Pinch { pivot, last_scale }, .. }) = self.gesture.as_mut() else {
+                let depth = self.wgpu_state.working_distance();
+                let Some(GestureSession { world: World::Pinch { last_scale }, .. }) = self.gesture.as_mut() else {
                     return;
                 };
-                let steps = pinch_steps(*last_scale, scale, pinch_speed, zoom_speed);
+                let step = pinch_step(*last_scale, scale, depth) * pinch_speed;
                 *last_scale = scale;
-                let pivot = *pivot;
-                let base = self.base_orbit();
-                let controller = &mut self.wgpu_state.camera_controller;
-                if steps.is_finite() && steps != 0.0 {
-                    controller.zoom_toward(pivot, steps, zoom_speed.clamp(0.01, 0.9));
+                if step.is_finite() && step != 0.0 {
+                    self.walk_by(step, 0.0);
                 }
-                // Clockwise fingers turn the world clockwise seen from above, around them.
-                controller.orbit_about(pivot, rotation as f32, 0.0, base);
             }
             _ => {}
         }
     }
 
-    pub fn gesture_end(&mut self, kind: GestureKind, cancelled: bool, time_ms: u32) {
+    pub fn gesture_end(&mut self, kind: GestureKind, cancelled: bool) {
         if self.wake_gate(crate::input::wake::WakeInput::GestureMore { end: true }) {
             return;
         }
         let Some(session) = self.gesture.take_if(|g| g.kind == kind) else {
             return;
         };
-        match (session.route, session.world) {
-            (Route::Forward, _) => {
+        match session.route {
+            Route::Forward => {
                 let Some(pointer) = self.seat.get_pointer() else {
                     return;
                 };
@@ -377,13 +321,7 @@ impl SpatilState {
                     GestureKind::Hold => pointer.gesture_hold_end(self, &GestureHoldEndEvent { serial, time, cancelled }),
                 }
             }
-            (Route::Pan, World::Pan { samples, .. }) if !cancelled && !self.session_locked() => {
-                let velocity = release_velocity(&samples, time_ms);
-                if self.config.animation.enabled && velocity.magnitude2() > 0.0 {
-                    self.wgpu_state.camera_controller.glide(velocity);
-                }
-            }
-            (Route::FourFinger, _) => self.switch_gesture_ended(cancelled),
+            Route::FourFinger => self.switch_gesture_ended(cancelled),
             _ => {}
         }
     }

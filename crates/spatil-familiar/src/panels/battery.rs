@@ -59,7 +59,7 @@ impl Familiar {
 
     fn calm_lines(&self) -> usize {
         let font = self.theme.font.clone();
-        let text = "Pause parallax and particles, and render the world at 30 Hz while nothing moves.";
+        let text = "Pause particles, and render the world at 30 Hz while nothing moves.";
         spatil_hud::canvas::layout_flow(&[spatil_hud::canvas::Run::text(text, 400, [1.0; 4])], &font, 11.5, 276.0)
             .last()
             .map_or(1, |f| f.line + 1)
@@ -126,7 +126,7 @@ impl Familiar {
                 Section::Calm => {
                     c.plate("calm.plate", [x0 + 16.0, top, 348.0, h], 14.0, hex("#1D2128"));
                     c.text("calm.title", "Calm world on battery", x0 + 28.0, top + 12.0, 13.0, 500, 0.0, hex("#F2F4F8"));
-                    let text = "Pause parallax and particles, and render the world at 30 Hz while nothing moves.";
+                    let text = "Pause particles, and render the world at 30 Hz while nothing moves.";
                     c.paragraph("calm.detail", text, x0 + 28.0, top + 32.0, 276.0, 11.5, 400, 16.1, hex("#9AA3AF"), Align::Left);
                     let on = self.demo.calm_world;
                     self.switch_at(c, "calm.switch", "calm", [x0 + 316.0, top + (h - 20.0) * 0.5, 36.0, 20.0], on, Target::CalmSwitch);

@@ -1,6 +1,6 @@
 //! The order windows are switched in, and one switch from its first step to its end.
 
-use crate::camera_controller::CameraPose;
+use crate::body::Place;
 
 /// Windows by recency (never-focused ones after, by id), then the minimized ones.
 pub fn switch_order<T: Copy + PartialEq>(mru: &[T], windows: &[(T, u32, Option<u64>)]) -> Vec<T> {
@@ -64,7 +64,7 @@ pub struct Step<T> {
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum Ending<T> {
     Focus(T),
-    Return(CameraPose),
+    Return(Place),
 }
 
 #[derive(Debug, Clone)]
@@ -72,13 +72,13 @@ pub struct Switch<T> {
     candidates: Vec<T>,
     index: Option<usize>,
     stepped: bool,
-    start: CameraPose,
+    start: Place,
     pub owner: Owner,
 }
 
 impl<T: Copy + PartialEq> Switch<T> {
     /// `None` when there is nothing to switch to but the focused window.
-    pub fn begin(order: Vec<T>, focused: Option<T>, start: CameraPose, owner: Owner) -> Option<Self> {
+    pub fn begin(order: Vec<T>, focused: Option<T>, start: Place, owner: Owner) -> Option<Self> {
         if !order.iter().any(|w| Some(*w) != focused) {
             return None;
         }

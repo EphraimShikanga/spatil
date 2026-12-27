@@ -165,7 +165,7 @@ pub fn tether_dialogs(world: &mut World, dt_ms: f32, stiffness: Option<f32>, hel
     }
 }
 
-/// Turns and sizes each dialog from its parent's final pose; runs once billboards are turned
+/// Turns and sizes each dialog from its parent's final pose; runs once windows are posed
 /// and before popups are placed, so a dialog's menus ride it without a frame's lag.
 pub fn pose_dialogs(world: &mut World) {
     for (entity, parent, _) in dialogs_by_level(world) {

@@ -12,6 +12,18 @@ fn agent_text(text: &Option<String>) -> String {
 }
 
 impl SpatilState {
+    /// A key or mouse button by its evdev code, as if pressed on a device.
+    fn debug_key(&mut self, code: u32, down: bool) {
+        use smithay::backend::input::{ButtonState, KeyState};
+        const FIRST_BUTTON: u32 = 0x110;
+        const XKB_OFFSET: u32 = 8;
+        if code >= FIRST_BUTTON {
+            self.dispatch_pointer_button(code, if down { ButtonState::Pressed } else { ButtonState::Released });
+        } else {
+            self.dispatch_key((code + XKB_OFFSET).into(), if down { KeyState::Pressed } else { KeyState::Released });
+        }
+    }
+
     pub(super) fn apply_ipc_command(&mut self, cmd: SpatilCommand) {
         match cmd.command.as_str() {
             "move" | "move_cluster" => {
@@ -32,9 +44,25 @@ impl SpatilState {
                     tracing::warn!("look_at needs 3 args [x,y,z]; got {cmd:?}");
                     return;
                 };
-                self.wgpu_state
-                    .camera_controller
-                    .look_at(Vector3::new(x, y, z));
+                self.look_at_point(Vector3::new(x, y, z));
+            }
+            "land" => match cmd.window_id.and_then(|id| self.entity_for_window_id(id)) {
+                Some(entity) => self.go_to_window(entity),
+                None => tracing::warn!("land needs the window_id of an open window; got {cmd:?}"),
+            },
+            "look" => {
+                let [right, up] = cmd.args[..] else {
+                    tracing::warn!("look needs 2 args [right, up] in degrees; got {cmd:?}");
+                    return;
+                };
+                self.look_by(right.to_radians(), up.to_radians());
+            }
+            "walk" => {
+                let [forward, right] = cmd.args[..] else {
+                    tracing::warn!("walk needs 2 args [forward, right]; got {cmd:?}");
+                    return;
+                };
+                self.walk_by(forward, right);
             }
             "reset_view" => self.reset_view(),
             "tray_activate" => {
@@ -175,7 +203,15 @@ impl SpatilState {
             },
             "debug_output_add" => self.debug_output_add(cmd.text.as_deref().unwrap_or("")),
             "debug_output_remove" => self.debug_output_remove(cmd.text.as_deref().unwrap_or("").trim()),
+            "debug_key" => match (cmd.text.as_deref().map(str::trim), &cmd.args[..]) {
+                _ if self.backend.native() => tracing::warn!("debug_key is nested only"),
+                (Some(way @ ("down" | "up")), [code]) => self.debug_key(*code as u32, way == "down"),
+                _ => tracing::warn!("debug_key needs text down or up and args [code]; got {cmd:?}"),
+            },
             "debug_pointer" => match cmd.args[..] {
+                [x, y] if !self.backend.native() && cmd.text.as_deref().map(str::trim) == Some("wheel") => {
+                    self.handle_pointer_axis(winit::event::MouseScrollDelta::LineDelta(x, y))
+                }
                 [dx, dy] if !self.backend.native() && cmd.text.as_deref() == Some("by") => {
                     self.dispatch_pointer_motion_relative((dx as f64, dy as f64).into(), (dx as f64, dy as f64).into(), 0)
                 }

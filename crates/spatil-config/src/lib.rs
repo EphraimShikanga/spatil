@@ -5,6 +5,7 @@ mod corner;
 pub mod edit;
 pub mod keybindings;
 mod loader;
+mod removed;
 mod scene_mode;
 mod state;
 
@@ -93,12 +94,15 @@ impl Default for Shell {
 #[serde(default)]
 pub struct Input {
     pub world_modifier: String,
-    pub orbit_speed: f32,
-    pub pan_speed: f32,
-    pub zoom_speed: f32,
+    /// Radians per pixel the mouse moves.
+    pub look_speed: f32,
+    /// World units per second.
+    pub walk_speed: f32,
+    /// "fly" | "fade": how you get from one window to another.
+    pub travel: String,
     pub drag_depth_speed: f32,
     pub move_step: f32,
-    pub invert_scroll_zoom: bool,
+    pub invert_scroll: bool,
     pub focus_border_enabled: bool,
     pub focus_border_color: String,
     /// World units, not pixels.
@@ -148,12 +152,12 @@ impl Default for Input {
     fn default() -> Self {
         Self {
             world_modifier: "Super".to_string(),
-            orbit_speed: 0.005,
-            pan_speed: 0.002,
-            zoom_speed: 0.1,
+            look_speed: 0.0025,
+            walk_speed: 2.0,
+            travel: "fly".to_string(),
             drag_depth_speed: 0.05,
             move_step: 0.25,
-            invert_scroll_zoom: false,
+            invert_scroll: false,
             focus_border_enabled: true,
             focus_border_color: "#4A90E2".to_string(),
             focus_border_width: 0.004,
@@ -177,6 +181,22 @@ impl Input {
             Modifier::Logo
         })
     }
+
+    /// How trips are made, with a message when the value is not one of the two.
+    pub fn travel_mode(&self) -> (Travel, Option<String>) {
+        match self.travel.as_str() {
+            "fly" => (Travel::Fly, None),
+            "fade" => (Travel::Fade, None),
+            other => (Travel::Fly, Some(format!("[input] travel = {other:?}: expected fly | fade; using fly"))),
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum Travel {
+    #[default]
+    Fly,
+    Fade,
 }
 
 /// One `[[output]]` entry: which monitor it is for and how that monitor runs.
@@ -493,12 +513,6 @@ impl SceneGraph {
 #[serde(default)]
 pub struct Strata {
     pub enable_shadows: bool,
-    pub camera_distance: f32,
-    pub camera_elevation: f32,
-    pub camera_orbit: f32,
-    pub window_pitch: f32,
-    pub window_base_y: f32,
-    pub window_base_z: f32,
     pub light_position: [f32; 3],
     pub grid_color: String,
     pub void_color: String,
@@ -514,12 +528,6 @@ impl Default for Strata {
     fn default() -> Self {
         Self {
             enable_shadows: true,
-            camera_distance: 3.0,
-            camera_elevation: 0.0,
-            camera_orbit: 0.0,
-            window_pitch: 0.0,
-            window_base_y: -0.2,
-            window_base_z: -0.5,
             light_position: [1.0, 2.0, 1.0],
             grid_color: "#2A2A30".to_string(),
             void_color: "#0A0A0C".to_string(),
@@ -545,13 +553,9 @@ pub struct Aether {
     pub field_height: f32,
     pub field_depth: f32,
     pub fog_density: f32,
-    pub camera_distance: f32,
-    pub parallax_enabled: bool,
-    pub parallax_strength: f32,
     pub glass_alpha: f32,
     pub glass_tint: String,
     pub glass_tint_strength: f32,
-    pub z_layer_gap: f32,
 }
 
 impl Default for Aether {
@@ -566,13 +570,9 @@ impl Default for Aether {
             field_height: 3.0,
             field_depth: 8.0,
             fog_density: 0.15,
-            camera_distance: 2.5,
-            parallax_enabled: true,
-            parallax_strength: 0.25,
             glass_alpha: 0.95,
             glass_tint: "#12141A".to_string(),
             glass_tint_strength: 0.1,
-            z_layer_gap: 0.35,
         }
     }
 }
@@ -899,16 +899,10 @@ fn default_keybindings() -> HashMap<String, String> {
         ("Super+Shift+Down".to_string(), "move_window down".to_string()),
         ("Super+space".to_string(), "present".to_string()),
         ("Super+f".to_string(), "fullscreen".to_string()),
-        ("Super+Shift+h".to_string(), "pan left".to_string()),
-        ("Super+Shift+l".to_string(), "pan right".to_string()),
-        ("Super+Shift+k".to_string(), "pan up".to_string()),
-        ("Super+Shift+j".to_string(), "pan down".to_string()),
-        ("Super+bracketleft".to_string(), "orbit left".to_string()),
-        ("Super+bracketright".to_string(), "orbit right".to_string()),
-        ("Super+Prior".to_string(), "tilt up".to_string()),
-        ("Super+Next".to_string(), "tilt down".to_string()),
-        ("Super+equal".to_string(), "zoom in".to_string()),
-        ("Super+minus".to_string(), "zoom out".to_string()),
+        ("Super+Prior".to_string(), "look up".to_string()),
+        ("Super+Next".to_string(), "look down".to_string()),
+        ("Super+equal".to_string(), "step closer".to_string()),
+        ("Super+minus".to_string(), "step back".to_string()),
         ("Super+0".to_string(), "reset_view".to_string()),
         ("XF86AudioRaiseVolume".to_string(), "volume up".to_string()),
         ("XF86AudioLowerVolume".to_string(), "volume down".to_string()),
@@ -966,6 +960,9 @@ impl SpatilConfig {
         if table.contains_key("display") {
             tracing::warn!("[display] is no longer read: the output mode is the hardware's; choose a mode with [[output]] mode");
         }
+        for warning in removed::warnings(&table) {
+            tracing::warn!("{warning}");
+        }
         let config: SpatilConfig = Value::Table(table)
             .try_into()
             .map_err(|err| format!("invalid config: {err}"))?;
@@ -984,7 +981,10 @@ impl SpatilConfig {
                 continue;
             };
             let Some(action) = Action::parse(action_str) else {
-                tracing::warn!("ignoring keybinding {combo_str:?} with unknown action: {action_str:?}");
+                match removed::action(action_str) {
+                    Some(instead) => tracing::warn!("ignoring keybinding {combo_str:?}: the action {action_str:?} was removed; {instead}"),
+                    None => tracing::warn!("ignoring keybinding {combo_str:?} with unknown action: {action_str:?}"),
+                }
                 continue;
             };
             if action == Action::Lock && !self.shell.familiar_enabled {

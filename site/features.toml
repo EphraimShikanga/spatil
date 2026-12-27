@@ -243,17 +243,17 @@ docs = "start/first-session"
 
 [[feature]]
 slug = "camera"
-name = "The camera"
+name = "Walking around"
 chapter = "space"
 status = "works"
 shipped = 2026-07-16
 phase = ""
 source = "core"
-summary = "Pan, fly, orbit and zoom with the mouse, the touchpad, the keyboard or IPC. Together they reach any viewpoint."
+summary = "You stand in the world. Hold Super to look around and walk, then let go on a window to land squarely in front of it, its text sharp."
 demo = "real"
 touch = "Drag empty space to pan; scroll to zoom."
 docs = "start/first-session"
-config = ["input.orbit_speed", "input.zoom_speed"]
+config = ["input.look_speed", "input.walk_speed", "input.travel"]
 
 [[feature]]
 slug = "strata"
@@ -266,7 +266,7 @@ source = "core"
 summary = "Windows stand upright above a grid floor that goes wherever you go and fades into fog, lit by one light, casting real shadows."
 demo = "real"
 docs = "start/strata-and-aether"
-config = ["scene_graph.strata.window_pitch", "scene_graph.strata.enable_shadows"]
+config = ["scene_graph.strata.grid_level", "scene_graph.strata.enable_shadows"]
 
 [[feature]]
 slug = "cursor-3d"
@@ -276,7 +276,7 @@ status = "works"
 shipped = 2026-12-21
 phase = ""
 source = "core"
-summary = "The pointer touches one thing: a window, the floor or the view's centre plane. New windows open there, zoom moves toward it and orbit turns around it. The cursor lies on what it touches, a little bigger near and smaller far, and the mouse moves evenly over a window that leans away. A dragged window shows its depth and pauses where it lines up."
+summary = "The pointer touches one thing: a window, the floor or the view's centre plane. New windows open there. The cursor lies on what it touches, a little bigger near and smaller far, and the mouse moves evenly over a window that leans away. A dragged window shows its depth and pauses where it lines up."
 demo = "none"
 docs = "start/strata-and-aether"
 config = ["cursor.style"]
@@ -397,7 +397,7 @@ status = "works"
 shipped = 2026-12-15
 phase = "A6"
 source = "A6"
-summary = "Alt+Tab with no switcher panel: the camera frames each window in turn, most recent first. Minimized windows rise while they're chosen."
+summary = "Alt+Tab with no switcher panel: you land on each window in turn, most recent first. Minimized windows rise while they're chosen."
 demo = "real"
 touch = "Use the arrow keys: the camera frames each pane in turn."
 docs = "start/first-session"
@@ -436,11 +436,11 @@ status = "works"
 shipped = 2026-07-13
 phase = ""
 source = "core"
-summary = "Weightless glass panes in a field of particles, with a camera that leans with your cursor. Switching from Strata crossfades in half a second."
+summary = "Weightless glass panes in a field of particles, all around you. You fly where you look. Switching from Strata crossfades in half a second."
 demo = "real"
 touch = "The Strata / Aether switch."
 docs = "start/strata-and-aether"
-config = ["scene_graph.mode", "scene_graph.aether.parallax_enabled", "animation.switch_ms"]
+config = ["scene_graph.mode", "scene_graph.aether.glass_alpha", "animation.switch_ms"]
 
 [[feature]]
 slug = "curved-walls"
@@ -913,7 +913,7 @@ status = "works"
 shipped = 2026-12-16
 phase = "B2"
 source = "B2"
-summary = "Three fingers pan the world, four switch windows, and a pinch zooms or orbits. Apps get their own gestures too."
+summary = "Three fingers sidestep, four switch windows, and a pinch steps closer or back. Apps get their own gestures too."
 demo = "real"
 touch = "Pinch and swipe on the scene."
 docs = "configure/input"
@@ -927,7 +927,7 @@ status = "works"
 shipped = 2026-12-16
 phase = "B6"
 source = "B6"
-summary = "Touch lands on tilted windows too. On empty world, one finger pans and two pinch and twist."
+summary = "Touch lands on tilted windows too. On empty world, one finger looks around and two walk."
 demo = "real"
 docs = "configure/input"
 
@@ -1265,7 +1265,7 @@ status = "works"
 shipped = 2026-07-13
 phase = ""
 source = "core"
-summary = "JSON in, JSON out: move the camera, place a window in three dimensions, switch scenes, and listen for events."
+summary = "JSON in, JSON out: walk and look, land on a window, place a window in three dimensions, switch scenes, and listen for events."
 demo = "real"
 touch = "Type a command in the console, and the scene on this page obeys."
 docs = "build/scripting"

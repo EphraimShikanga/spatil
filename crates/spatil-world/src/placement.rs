@@ -1,31 +1,6 @@
-//! Where new windows stand, and which window lies in a direction.
+//! Which window lies in a direction.
 
-use cgmath::Vector3;
 use spatil_config::Direction;
-
-pub fn strata_window_placement(window_id: u32) -> Vector3<f32> {
-    const COLS: u32 = 3;
-    const SPACING_X: f32 = 0.9;
-    const ROW_UP: f32 = 0.5;
-    const ROW_BACK: f32 = 0.6;
-    let index = window_id.saturating_sub(1);
-    let col = (index % COLS) as f32;
-    let row = (index / COLS) as f32;
-    let x = (col - (COLS as f32 - 1.0) / 2.0) * SPACING_X;
-    Vector3::new(x, row * ROW_UP, -row * ROW_BACK)
-}
-
-pub fn aether_window_placement(window_id: u32, z_layer_gap: f32) -> Vector3<f32> {
-    const COLS: u32 = 3;
-    const SPACING: f32 = 0.9;
-    let index = window_id.saturating_sub(1);
-    let col = (index % COLS) as f32;
-    let row = (index / COLS) as f32;
-    let x = (col - (COLS as f32 - 1.0) / 2.0) * SPACING;
-    let y = -row * SPACING;
-    let z = -(index as f32) * z_layer_gap;
-    Vector3::new(x, y, z)
-}
 
 /// The candidate nearest `origin` in `direction` on the view plane, or the furthest the other
 /// way when nothing lies there.

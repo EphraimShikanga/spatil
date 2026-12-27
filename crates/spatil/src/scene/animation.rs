@@ -154,10 +154,10 @@ pub fn open_start(mode: SceneMode, resting: &AnimSnapshot) -> AnimSnapshot {
     match mode {
         SceneMode::Aether => {
             s.scale = resting.scale * 0.8;
-            s.translation.z -= 0.4;
+            s.translation -= facing(resting) * 0.4;
         }
         SceneMode::Strata => {
-            s.rotation = flat_on_floor();
+            s.rotation = laid_back(resting);
         }
     }
     s
@@ -169,19 +169,24 @@ pub fn close_end(mode: SceneMode, resting: &AnimSnapshot) -> AnimSnapshot {
     match mode {
         SceneMode::Aether => {
             s.scale = resting.scale * 0.85;
-            s.translation.z -= 0.6;
+            s.translation -= facing(resting) * 0.6;
         }
         SceneMode::Strata => {
             s.scale = resting.scale * 0.9;
-            s.rotation = flat_on_floor();
+            s.rotation = laid_back(resting);
         }
     }
     s
 }
 
-fn flat_on_floor() -> Quaternion<f32> {
+fn facing(pose: &AnimSnapshot) -> Vector3<f32> {
+    pose.rotation * Vector3::unit_z()
+}
+
+/// Tipped onto its back.
+fn laid_back(pose: &AnimSnapshot) -> Quaternion<f32> {
     use cgmath::{Deg, Rotation3};
-    Quaternion::from_angle_x(Deg(-90.0))
+    pose.rotation * Quaternion::from_angle_x(Deg(-90.0))
 }
 
 pub struct SceneTransition {

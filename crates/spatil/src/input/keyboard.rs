@@ -10,9 +10,8 @@ use crate::familiar::level::LevelKind;
 use crate::state::SpatilState;
 use crate::state::lock_phase::{self, KeyRoute, LockedKey};
 
-/// A keyboard nudge is one step of the equivalent drag, in that gesture's own units.
-const ORBIT_STEP_PIXELS: f32 = 30.0;
-const TILT_STEP_DEGREES: f32 = 5.0;
+/// One `look` key's turn, in radians.
+const LOOK_STEP: f32 = 10.0 * std::f32::consts::PI / 180.0;
 
 enum Handled {
     Act(Action),
@@ -197,7 +196,6 @@ impl SpatilState {
             // Run from `dispatch_key`, which knows the modifiers that keep the switch open.
             Action::FocusNext | Action::FocusPrev => {}
             Action::MoveWindow(direction) => self.move_focused_window(direction),
-            Action::Pan(direction) => self.pan_view(direction),
             Action::Present => self.toggle_present(),
             Action::Dismiss => {
                 self.dismiss_modal();
@@ -208,14 +206,9 @@ impl SpatilState {
                     self.minimize_window(entity);
                 }
             }
-            Action::Zoom(adjust) => self.zoom_centered(adjust.sign()),
+            Action::Step(adjust) => self.walk_by(adjust.sign() * self.step_length(), 0.0),
+            Action::Look(adjust) => self.wgpu_state.body.look_step(0.0, adjust.sign() * LOOK_STEP),
             Action::ResetView => self.reset_view(),
-            Action::Orbit(direction) => {
-                let step = self.config.input.orbit_speed.to_degrees() * ORBIT_STEP_PIXELS;
-                let (sx, sy) = direction.screen_step();
-                self.wgpu_state.camera_controller.orbit(-sx * step, -sy * step);
-            }
-            Action::Tilt(adjust) => self.tilt_windows(adjust.sign() * TILT_STEP_DEGREES),
             Action::OrbCorner(corner) => self.familiar_do(|f| f.set_orb_corner(corner)),
             Action::Familiar => {}
             Action::Volume(adjust) => {

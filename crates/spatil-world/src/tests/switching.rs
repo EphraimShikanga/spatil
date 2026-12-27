@@ -1,8 +1,9 @@
 use super::*;
+use crate::body::Pose;
 use cgmath::{Vector3, Zero};
 
-fn pose(pan: f32) -> CameraPose {
-    CameraPose { yaw: 0.0, pitch: 0.0, pan: Vector3::new(pan, 0.0, 0.0), zoom: 1.0 }
+fn pose(pan: f32) -> Place {
+    Place { pose: Pose::new(Vector3::new(pan, 0.0, 0.0), 0.0, 0.0), at_window: false }
 }
 
 const ALT: Owner = Owner::Keys(Held { ctrl: false, alt: true, logo: false });
@@ -70,7 +71,7 @@ fn commit_focuses_the_candidate_and_cancel_returns_the_camera() {
     assert_eq!(switch.clone().end(false, |_| true), Ending::Return(start));
     // A candidate that closed under the switch cannot take focus.
     assert_eq!(switch.end(true, |w| w != 2), Ending::Return(start));
-    assert!(start.pan != Vector3::zero());
+    assert!(start.pose.position != Vector3::zero());
 }
 
 #[test]

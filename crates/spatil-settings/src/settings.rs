@@ -26,8 +26,6 @@ const CORNERS: [&str; 4] = ["top_left", "top_right", "bottom_left", "bottom_righ
 const MODELS: [&str; 2] = ["Fast", "Thorough"];
 const VOICES: [&str; 2] = ["Calm voice", "Bright voice"];
 const IDLE_MS: [u64; 4] = [3000, 5000, 10000, 30000];
-/// Window recline's slider end, in degrees: the design puts 45° at 56%.
-const RECLINE_MAX: f32 = 45.0 / 0.56;
 /// The agent section is taller than the window: its main column scrolls.
 const AGENT_CONTENT: f32 = 770.0 - 30.0;
 
@@ -42,7 +40,6 @@ pub enum Section {
 pub enum Hit {
     Nav(usize),
     Style(usize),
-    Slider(&'static str),
     Switch(&'static str),
     Corner(usize),
     Face(usize),
@@ -70,8 +67,6 @@ pub struct AgentValues {
 #[derive(Debug, Clone, PartialEq)]
 pub struct Values {
     pub aether: bool,
-    pub camera: f32,
-    pub recline: f32,
     pub dof: bool,
     pub shadows: bool,
     pub floor: String,
@@ -90,8 +85,6 @@ impl Values {
     pub fn design() -> Self {
         Self {
             aether: false,
-            camera: 0.3,
-            recline: 45.0,
             dof: true,
             shadows: true,
             floor: "#2A2A30".into(),
@@ -118,7 +111,6 @@ impl Values {
         let mut v = Self::design();
         let shell = &config.shell;
         v.aether = config.scene_graph.mode.eq_ignore_ascii_case("aether");
-        v.recline = config.scene_graph.strata.window_pitch;
         v.shadows = config.scene_graph.strata.enable_shadows;
         v.floor = config.scene_graph.strata.grid_color.clone();
         v.space = config.scene_graph.strata.void_color.clone();
@@ -139,7 +131,6 @@ pub struct Settings {
     pub menu: MenuRuntime,
     pub switches: Switches,
     pub scroll: f32,
-    dragging: Option<(&'static str, [f32; 4])>,
     /// Where edits go; none in the snapshot.
     pub config_path: Option<std::path::PathBuf>,
     pub font: String,
@@ -155,7 +146,6 @@ impl Settings {
             menu: MenuRuntime::default(),
             switches: Switches::default(),
             scroll: 0.0,
-            dragging: None,
             config_path,
             font: font.to_string(),
         }
@@ -254,11 +244,6 @@ impl Settings {
         self.hits.push(Hit::Switch(key), r);
     }
 
-    fn slider(&mut self, c: &mut Canvas, id: &str, key: &'static str, track: [f32; 4], value: f32) {
-        widgets::slider(c, id, track, value);
-        self.hits.push(Hit::Slider(key), [track[0] - 8.0, track[1] - 12.0, track[2] + 16.0, 30.0]);
-    }
-
     #[allow(clippy::too_many_arguments)]
     fn row_text(&self, c: &mut Canvas, id: &str, x: f32, y: f32, title: &str, detail: Option<&str>) {
         c.text(&format!("{id}.title"), title, x, y, 13.0, 400, 0.0, hex("#F2F4F8"));
@@ -300,34 +285,24 @@ impl Settings {
             c.text(&format!("style.{i}.detail"), detail, card[0] + 14.0, card[1] + 183.0, 12.0, 400, 0.0, hex("#9AA3AF"));
             self.hits.push(Hit::Style(i), card);
         }
-        self.group(c, "rows.group", 330.0, &[55.0, 55.0, 55.0, 55.0, 54.0]);
-        self.row_text(c, "distance", 276.0, 340.5, "Camera distance", Some("How far back you stand from your windows"));
-        let camera = self.values.camera;
-        self.slider(c, "distance", "camera", [692.0, 354.0, 220.0, 6.0], camera);
-        c.icon("recline.icon", "recline", 276.0, 398.0);
-        self.row_text(c, "recline", 320.0, 395.5, "Window recline", Some("Tilt windows back toward you, like a screen on a stand"));
-        let deg = format!("{}°", self.values.recline.round() as i32);
-        let w = c.measure(&deg, 12.0, 400, 0.0);
-        c.text("recline.value", &deg, 676.0 - w, 403.5, 12.0, 400, 0.0, hex("#9AA3AF"));
-        let recline = self.values.recline / RECLINE_MAX;
-        self.slider(c, "recline", "recline", [692.0, 409.0, 220.0, 6.0], recline);
-        self.row_text(c, "dof", 276.0, 450.5, "Depth of field", Some("Soften windows that are far from the one you are using"));
+        self.group(c, "rows.group", 330.0, &[55.0, 55.0, 54.0]);
+        self.row_text(c, "dof", 276.0, 340.5, "Depth of field", Some("Soften windows that are far from the one you are using"));
         let (dof, shadows) = (self.values.dof, self.values.shadows);
-        self.switch(c, "dof.switch", "dof", 876.0, 457.0, dof);
-        self.row_text(c, "shadows", 276.0, 505.5, "Shadows on the floor", Some("Windows cast soft shadows onto the grid"));
-        self.switch(c, "shadows.switch", "shadows", 876.0, 512.0, shadows);
-        c.text("colours.title", "Colours", 276.0, 568.0, 13.0, 400, 0.0, hex("#F2F4F8"));
+        self.switch(c, "dof.switch", "dof", 876.0, 347.0, dof);
+        self.row_text(c, "shadows", 276.0, 395.5, "Shadows on the floor", Some("Windows cast soft shadows onto the grid"));
+        self.switch(c, "shadows.switch", "shadows", 876.0, 402.0, shadows);
+        c.text("colours.title", "Colours", 276.0, 458.0, 13.0, 400, 0.0, hex("#F2F4F8"));
         let (floor, space) = (self.values.floor.clone(), self.values.space.clone());
         let space_w = c.measure("Space", 12.0, 400, 0.0);
         let space_x = 890.0 - 8.0 - space_w;
-        c.text("colours.space.label", "Space", space_x, 568.5, 12.0, 400, 0.0, hex("#9AA3AF"));
-        widgets::colour_well(c, "colours.space", [890.0, 566.0, 22.0, 22.0], 6.0, &space);
+        c.text("colours.space.label", "Space", space_x, 458.5, 12.0, 400, 0.0, hex("#9AA3AF"));
+        widgets::colour_well(c, "colours.space", [890.0, 456.0, 22.0, 22.0], 6.0, &space);
         let floor_x = space_x - 16.0 - 22.0;
         let floor_w = c.measure("Floor", 12.0, 400, 0.0);
-        c.text("colours.floor.label", "Floor", floor_x - 8.0 - floor_w, 568.5, 12.0, 400, 0.0, hex("#9AA3AF"));
-        widgets::colour_well(c, "colours.floor", [floor_x, 566.0, 22.0, 22.0], 6.0, &floor);
-        self.hits.push(Hit::Swatch("floor"), [floor_x, 566.0, 22.0, 22.0]);
-        self.hits.push(Hit::Swatch("space"), [890.0, 566.0, 22.0, 22.0]);
+        c.text("colours.floor.label", "Floor", floor_x - 8.0 - floor_w, 458.5, 12.0, 400, 0.0, hex("#9AA3AF"));
+        widgets::colour_well(c, "colours.floor", [floor_x, 456.0, 22.0, 22.0], 6.0, &floor);
+        self.hits.push(Hit::Swatch("floor"), [floor_x, 456.0, 22.0, 22.0]);
+        self.hits.push(Hit::Swatch("space"), [890.0, 456.0, 22.0, 22.0]);
     }
 
     /// The Strata card's picture: a floor tipped `rotateX(66deg)` under `perspective: 380px`
@@ -538,10 +513,6 @@ impl Settings {
             self.menu.highlight(row);
         }
         self.hovered = self.hits.at(p);
-        if let Some((key, track)) = self.dragging {
-            let v = widgets::slider_value_at(track, p.0 as f32);
-            self.set_slider(key, v);
-        }
     }
 
     pub fn scroll_by(&mut self, notches: f32) {
@@ -573,13 +544,6 @@ impl Settings {
                 self.values.aether = i == 1;
                 self.write(&["scene_graph", "mode"], (if i == 1 { "aether" } else { "strata" }).into());
             }
-            Hit::Slider(key) => {
-                if let Some(r) = self.hits.rect_of(|h| *h == Hit::Slider(key)) {
-                    let track = [r[0] + 8.0, r[1], r[2] - 16.0, r[3]];
-                    self.dragging = Some((key, track));
-                    self.set_slider(key, widgets::slider_value_at(track, p.0 as f32));
-                }
-            }
             Hit::Switch(key) => self.toggle(key),
             Hit::Corner(i) => {
                 self.values.corner = i;
@@ -600,25 +564,6 @@ impl Settings {
             Hit::Dropdown(key) => self.open_dropdown(key),
             Hit::Swatch(key) => self.not_wired(&format!("colours.{key}")),
             Hit::Replace => self.not_wired("agent API key (never written here)"),
-        }
-    }
-
-    pub fn release(&mut self) {
-        self.dragging = None;
-    }
-
-    fn set_slider(&mut self, key: &str, v: f32) {
-        match key {
-            "camera" => {
-                self.values.camera = v;
-                self.not_wired("scene_graph.strata.camera_distance (no range defined)");
-            }
-            "recline" => {
-                let deg = (v * RECLINE_MAX).round();
-                self.values.recline = deg;
-                self.write(&["scene_graph", "strata", "window_pitch"], (deg as f64).into());
-            }
-            _ => {}
         }
     }
 

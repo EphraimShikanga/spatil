@@ -3,10 +3,10 @@
 use cgmath::{EuclideanSpace, InnerSpace, Vector3, Vector4};
 use hecs::Entity;
 use spatil_config::SceneMode;
+use spatil_world::body::FLOOR_GAP;
 use spatil_world::detents::{DETENT_EPS, through_detents};
 
 use super::HOVER_LIFT;
-use crate::input::contact::FLOOR_GAP;
 use crate::scene::components::{Popup, Transform, WaylandSurface};
 use crate::state::SpatilState;
 

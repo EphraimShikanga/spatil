@@ -13,9 +13,9 @@ fn the_starter_config_generates() {
     let config: Value = serde_json::from_str(&files[0].1).unwrap();
     let sections = config["sections"].as_array().unwrap();
     let strata = sections.iter().find(|s| s["name"] == "scene_graph.strata").unwrap();
-    let pitch = strata["keys"].as_array().unwrap().iter().find(|k| k["name"] == "window_pitch").unwrap();
-    assert_eq!(pitch["value"], "0.0");
-    assert!(!pitch["summary"].as_str().unwrap().is_empty());
+    let fog = strata["keys"].as_array().unwrap().iter().find(|k| k["name"] == "fog_density").unwrap();
+    assert_eq!(fog["value"], "0.15");
+    assert!(!fog["summary"].as_str().unwrap().is_empty());
 
     let keys: Value = serde_json::from_str(&files[1].1).unwrap();
     let actions = keys["actions"].as_array().unwrap();

@@ -9,6 +9,7 @@ pub mod presentation;
 pub mod presentation_time;
 pub mod dialogs;
 pub mod frame_callbacks;
+pub mod landing;
 pub mod stranded;
 pub mod docking;
 pub mod switching;
@@ -20,12 +21,13 @@ use std::time::Instant;
 
 use std::time::Duration;
 
-use cgmath::Vector3;
+use cgmath::{Quaternion, Vector3};
 use spatil_config::{Action, KeyCombo, SceneMode, SessionState, SpatilConfig};
 use spatil_familiar::Familiar;
 use spatil_world::animation::{Easing, Physics};
+use spatil_world::body::{FLOOR_GAP, Pose, Walk};
 
-use crate::input::drag::{Drag, Navigate};
+use crate::input::drag::Drag;
 use crate::renderer::WgpuState;
 use crate::familiar::module::ModuleState;
 use crate::familiar::bluetooth::init_bluetooth;
@@ -34,8 +36,7 @@ use crate::familiar::power::init_power;
 use crate::familiar::tray::{Tray, init_tray};
 use crate::scene::WORLD_SCALE;
 use crate::scene::animation::{self, AnimSnapshot, OnComplete, Tween};
-use crate::scene::components::{Billboard, Placement, Popup, Spotlight, Tethered, Transform, WaylandSurface, WindowState};
-use crate::scene::mode::default_transform;
+use crate::scene::components::{Placement, Popup, Spotlight, Tethered, Transform, WaylandSurface, WindowState};
 use crate::scene::systems::update_map_visibility;
 use smithay::backend::allocator::{Format, Fourcc};
 use smithay::input::{Seat, SeatState};
@@ -189,7 +190,6 @@ pub struct SpatilState {
     pub vblank_clock: Option<Duration>,
     pub drag: Option<Drag>,
     pub resize: Option<crate::input::resize::Resize>,
-    pub navigate: Option<Navigate>,
     pub pointer_moved: bool,
     pub last_input: Instant,
     /// The orb, the control centre and the on-screen displays (familiar/host.rs feeds it).
@@ -463,7 +463,6 @@ impl SpatilState {
             vblank_clock: None,
             drag: None,
             resize: None,
-            navigate: None,
             pointer_moved: false,
             last_input: Instant::now(),
             familiar,
@@ -522,6 +521,9 @@ impl SpatilState {
         let input = state.config.input.clone();
         state.load_device_settings(&input, true);
         state.load_gesture_config(&input.gestures, true);
+        if let Some(error) = input.travel_mode().1 {
+            tracing::warn!("{error}");
+        }
         let config = state.config.clone();
         state.load_power_key(&config, true);
         state.load_lid_close(&config, true);
@@ -620,11 +622,9 @@ impl SpatilState {
         animation::integrate(&mut self.world, dt_ms, physics);
         self.tick_dialogs(dt_ms);
         self.tick_switching(dt_ms);
-        if self.session_locked() {
-            self.wgpu_state.camera_controller.stop_glide();
-        }
-        self.wgpu_state.camera_controller.tick(dt_ms, physics);
-        self.tick_output_views(dt_ms, physics);
+        let family = self.wgpu_state.family();
+        self.wgpu_state.body.tick(dt_ms / 1000.0, Walk::default(), family);
+        self.tick_output_views(dt_ms);
         self.wgpu_state.scene_transition.tick(dt_ms);
         self.tick_lens_ease(dt_ms);
         self.tick_backdrop(dt_ms);
@@ -642,10 +642,6 @@ impl SpatilState {
         self.sync_input_method();
         self.update_cursor();
         self.familiar.publish_hud_text(&mut self.wgpu_state.hud);
-        // Derived, not latched: a Presented window that is *closed* rather than
-        // dismissed would otherwise leave the parallax frozen for good.
-        self.wgpu_state.parallax_frozen =
-            self.drag.is_some() || self.navigate.is_some() || self.anything_raised();
         self.wgpu_state.pose_world(&mut self.world);
         self.update_drag_cues();
         self.derive_output_cameras();
@@ -819,18 +815,6 @@ impl SpatilState {
         self.apply_config(config);
     }
 
-    /// Routed through `apply_config`, i.e. the same path a same-mode reload takes.
-    pub fn tilt_windows(&mut self, degrees: f32) {
-        if self.config.scene_graph.scene_mode() != SceneMode::Strata {
-            tracing::info!("tilt only applies in strata; aether panes billboard");
-            return;
-        }
-        let mut config = self.config.clone();
-        let pitch = (config.scene_graph.strata.window_pitch + degrees).clamp(0.0, 89.0);
-        config.scene_graph.strata.window_pitch = pitch;
-        self.apply_config(config);
-    }
-
     pub fn apply_config(&mut self, config: SpatilConfig) {
         self.keybindings = config.compile_keybindings();
         if config.shell.familiar_corner != self.config.shell.familiar_corner {
@@ -866,10 +850,8 @@ impl SpatilState {
             }
         }
 
-        let facing = self.wgpu_state.facing_rotation(new_mode);
-
         // A window hand-placed in the target mode goes back exactly where the user
-        // left it; only one that has never been there gets laid out.
+        // left it; one that has never been there stays, on its feet where there is a floor.
         let mut plans = Vec::new();
         for (entity, (transform, surface, placement, popup)) in self
             .world
@@ -886,16 +868,11 @@ impl SpatilState {
                     end.translation = remembered.translation;
                     end.rotation = remembered.rotation;
                 }
-                None => {
-                    let target =
-                        default_transform(new_mode, surface.window_id, &config.scene_graph, facing);
-                    end.rotation = target.rotation;
-                    // A same-mode reload keeps translation so IPC-set and
-                    // hand-placed positions survive a live pitch or colour edit.
-                    if mode_changed {
-                        end.translation = target.translation;
-                    }
+                None if mode_changed && new_mode == SceneMode::Strata => {
+                    let (translation, rotation) = stood_up(&start, config.scene_graph.strata.grid_level);
+                    (end.translation, end.rotation) = (translation, rotation);
                 }
+                None => {}
             }
             plans.push((entity, start, end));
         }
@@ -927,7 +904,13 @@ impl SpatilState {
         }
 
         if mode_changed {
-            self.apply_billboards(new_mode);
+            let family = self.wgpu_state.family();
+            self.wgpu_state.body.start_settling(family);
+        }
+        if config.input.travel != self.config.input.travel
+            && let Some(error) = config.input.travel_mode().1
+        {
+            tracing::warn!("{error}");
         }
 
         let night_light = self.config.night_light.clone();
@@ -949,26 +932,6 @@ impl SpatilState {
         }
         self.sync_lid_inhibitor();
         tracing::info!("configuration reloaded");
-    }
-
-    pub fn apply_billboards(&mut self, mode: SceneMode) {
-        let mut raised = self.spotlit_windows();
-        raised.extend(self.modal_windows().into_iter().map(|(entity, ..)| entity));
-        let entities: Vec<_> = self
-            .world
-            .query::<(&WaylandSurface, Option<&Popup>)>()
-            .without::<&Tethered>()
-            .iter()
-            .filter(|(_, (_, popup))| popup.is_none())
-            .map(|(entity, _)| entity)
-            .collect();
-        for entity in entities {
-            if mode == SceneMode::Aether && !raised.contains(&entity) {
-                let _ = self.world.insert_one(entity, Billboard);
-            } else {
-                let _ = self.world.remove_one::<Billboard>(entity);
-            }
-        }
     }
 
     fn placeable_entities(&self) -> Vec<hecs::Entity> {
@@ -996,6 +959,14 @@ impl SpatilState {
         placement.set(mode, snapshot);
         let _ = self.world.insert_one(entity, placement);
     }
+}
+
+/// Upright, turned the way it was, its foot on the floor.
+fn stood_up(pose: &AnimSnapshot, floor: f32) -> (Vector3<f32>, Quaternion<f32>) {
+    let normal = pose.rotation * Vector3::unit_z();
+    let facing = Pose::facing(-Vector3::new(normal.x, 0.0, normal.z + 1e-6), Vector3::unit_y());
+    let y = floor + FLOOR_GAP + pose.scale.y / 2.0;
+    (Vector3::new(pose.translation.x, y, pose.translation.z), facing.rotation())
 }
 
 #[cfg(test)]

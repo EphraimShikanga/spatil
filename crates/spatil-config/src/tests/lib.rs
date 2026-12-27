@@ -74,13 +74,13 @@ fn scene_mode_parses_case_insensitively_and_degrades() {
 fn nested_scene_graph_selects_mode_and_fills_defaults() {
     let cfg: SpatilConfig = toml::from_str(
         "[scene_graph]\nmode = \"aether\"\n\
-         [scene_graph.aether]\nz_layer_gap = 1.0\n",
+         [scene_graph.aether]\nfield_depth = 1.0\n",
     )
     .unwrap();
     assert_eq!(cfg.scene_graph.scene_mode(), SceneMode::Aether);
-    assert_eq!(cfg.scene_graph.aether.z_layer_gap, 1.0);
+    assert_eq!(cfg.scene_graph.aether.field_depth, 1.0);
     // Untouched sub-table keeps its defaults.
-    assert_eq!(cfg.scene_graph.strata.camera_distance, 3.0);
+    assert_eq!(cfg.scene_graph.strata.grid_level, -0.6);
     assert_eq!(cfg.scene_graph.minimize_depth, 6.0);
     assert_eq!(cfg.scene_graph.aether.void_color, "#0F0F11");
 }
@@ -197,9 +197,10 @@ fn the_shipped_example_config_matches_the_built_in_defaults() {
     let defaults = SpatilConfig::default();
 
     assert_eq!(example.input.world_modifier, defaults.input.world_modifier);
-    assert_eq!(example.input.orbit_speed, defaults.input.orbit_speed);
-    assert_eq!(example.input.pan_speed, defaults.input.pan_speed);
-    assert_eq!(example.input.zoom_speed, defaults.input.zoom_speed);
+    assert_eq!(example.input.look_speed, defaults.input.look_speed);
+    assert_eq!(example.input.walk_speed, defaults.input.walk_speed);
+    assert_eq!(example.input.travel, defaults.input.travel);
+    assert_eq!(example.input.invert_scroll, defaults.input.invert_scroll);
     assert_eq!(example.input.drag_depth_speed, defaults.input.drag_depth_speed);
     assert_eq!(example.input.move_step, defaults.input.move_step);
     assert_eq!(example.input.focus_border_color, defaults.input.focus_border_color);

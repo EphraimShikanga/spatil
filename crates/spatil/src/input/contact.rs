@@ -4,14 +4,13 @@ use cgmath::{EuclideanSpace, InnerSpace, Vector3};
 use hecs::Entity;
 use smithay::utils::{Logical, Point};
 use spatil_config::SceneMode;
+use spatil_world::body::FLOOR_GAP;
 
 use crate::input::raycast::{self, Ray};
 use crate::state::SpatilState;
 
 /// A new window in front of the one under the pointer, in world units toward the eye.
 const STACK_LIFT: f32 = 0.08;
-/// A window opened on the floor stands this far above it.
-pub const FLOOR_GAP: f32 = 0.04;
 /// A floor contact past this many focal depths opens on the focal plane instead.
 const FAR_FLOOR: f32 = 3.0;
 
@@ -34,7 +33,7 @@ pub enum ContactKind {
     Surface(Entity),
     /// The Strata floor.
     Floor,
-    /// Nothing hit: the focal plane through the look-at.
+    /// Nothing hit: the focal plane, at working distance.
     Focal,
     /// A layer surface, Familiar's HUD or a lock surface: flat on the screen.
     Overlay,
@@ -149,21 +148,6 @@ impl SpatilState {
         let point = spawn_point(&contact, focal, focal_depth, half_height);
         let stands = (contact.kind == ContactKind::Floor && point.y > contact.point.y).then_some(StandsOn { floor_y: contact.point.y });
         Some((point, stands))
-    }
-
-    /// What an orbit started at `location` turns around: what the pointer is on, the view's
-    /// centre plane past a far floor, or `None` (the view's centre) over an overlay.
-    pub fn orbit_pivot(&self, location: Point<f64, Logical>) -> Option<Vector3<f32>> {
-        let contact = self.contact_at(location)?;
-        let camera = &self.wgpu_state.eye;
-        let focal_depth = (camera.target - camera.eye).magnitude();
-        match contact.kind {
-            ContactKind::Overlay => None,
-            ContactKind::Floor if contact.depth > FAR_FLOOR * focal_depth.max(0.1) => {
-                contact.ray.plane_hit(camera.target.to_vec(), -camera.forward())
-            }
-            _ => Some(contact.point),
-        }
     }
 }
 

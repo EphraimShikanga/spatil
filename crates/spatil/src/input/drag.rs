@@ -18,7 +18,7 @@ pub const BTN_LEFT: u32 = 0x110;
 pub const BTN_RIGHT: u32 = 0x111;
 pub const BTN_MIDDLE: u32 = 0x112;
 
-/// How far toward the camera a grabbed window lifts, in world units.
+/// How far toward you a grabbed window lifts, in world units.
 const HOVER_LIFT: f32 = 0.06;
 
 const CENTRE_LIFT: f32 = 0.2;
@@ -26,7 +26,7 @@ const CENTRE_LIFT: f32 = 0.2;
 /// Anything faster is a stalled frame, not intent.
 const MAX_THROW_SPEED: f32 = 12.0;
 
-/// Pointer travel (host px) under which a world grab is a click, not a drag.
+/// Pointer travel (host px) under which a press is still a tap.
 pub const TAP_SLOP: f64 = 6.0;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -60,33 +60,6 @@ impl Drag {
     }
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum NavKind {
-    Orbit,
-    Pan,
-}
-
-pub struct Navigate {
-    kind: NavKind,
-    /// What an orbit turns around; `None` is the view's centre.
-    pivot: Option<Vector3<f32>>,
-    last_cursor: Point<f64, Logical>,
-    press_cursor: Point<f64, Logical>,
-    fly_on_tap: bool,
-}
-
-impl Navigate {
-    fn new(kind: NavKind, cursor: Point<f64, Logical>, fly_on_tap: bool, pivot: Option<Vector3<f32>>) -> Self {
-        let pivot = pivot.filter(|_| kind == NavKind::Orbit);
-        Self { kind, pivot, last_cursor: cursor, press_cursor: cursor, fly_on_tap }
-    }
-
-    fn was_tap(&self) -> bool {
-        let (dx, dy) = (self.last_cursor.x - self.press_cursor.x, self.last_cursor.y - self.press_cursor.y);
-        (dx * dx + dy * dy) <= TAP_SLOP * TAP_SLOP
-    }
-}
-
 fn held(modifier: Modifier, mods: &ModifiersState) -> bool {
     match modifier {
         Modifier::Ctrl => mods.ctrl,
@@ -116,17 +89,6 @@ impl SpatilState {
         if !self.world_modifier_held() || self.world_is_modal() {
             return false;
         }
-        let nav_kind = if self.modifier_held(Modifier::Shift) {
-            NavKind::Pan
-        } else {
-            NavKind::Orbit
-        };
-
-        if button == BTN_MIDDLE {
-            self.navigate = Some(Navigate::new(nav_kind, cursor, false, self.orbit_pivot(cursor)));
-            return true;
-        }
-
         let drag_kind = match button {
             BTN_LEFT => DragKind::Plane,
             BTN_RIGHT => DragKind::Depth,
@@ -138,11 +100,6 @@ impl SpatilState {
         {
             let (target, hit) = hit;
             self.start_drag(drag_kind, target, position, hit.world_hit, false);
-            return true;
-        }
-
-        if button == BTN_LEFT {
-            self.navigate = Some(Navigate::new(nav_kind, cursor, true, self.orbit_pivot(cursor)));
             return true;
         }
         false
@@ -198,13 +155,6 @@ impl SpatilState {
     }
 
     pub fn update_drag(&mut self, cursor: Point<f64, Logical>) -> bool {
-        if let Some(nav) = &mut self.navigate {
-            let (kind, delta) = (nav.kind, cursor - nav.last_cursor);
-            nav.last_cursor = cursor;
-            self.navigate_by(kind, delta.x as f32, delta.y as f32);
-            return true;
-        }
-
         let Some(drag) = &self.drag else {
             return false;
         };
@@ -247,12 +197,6 @@ impl SpatilState {
     }
 
     pub fn end_drag(&mut self) -> bool {
-        if let Some(nav) = self.navigate.take() {
-            if nav.fly_on_tap && nav.was_tap() {
-                self.fly_to_cursor();
-            }
-            return true;
-        }
         let Some(drag) = self.drag.take() else {
             return false;
         };
@@ -295,49 +239,34 @@ impl SpatilState {
         true
     }
 
-    /// Signed wheel notches: depth during a drag, zoom otherwise.
-    pub fn wheel_depth_or_zoom(&mut self, steps: f32) -> bool {
-        let invert = if self.config.input.invert_scroll_zoom { -1.0 } else { 1.0 };
+    /// Signed wheel notches: depth during a drag, steps otherwise.
+    pub fn wheel_depth_or_walk(&mut self, steps: f32) -> bool {
+        let steps = if self.config.input.invert_scroll { -steps } else { steps };
         let client_move = self.drag.as_ref().is_some_and(|drag| drag.client);
         if !client_move && (!self.world_modifier_held() || self.world_is_modal()) {
             return false;
         }
         if self.drag.is_some() {
             let speed = self.config.input.drag_depth_speed;
-            self.push_drag_depth(steps * invert * speed, depth::WHEEL_HOLD_NOTCHES * speed);
+            self.push_drag_depth(steps * speed, depth::WHEEL_HOLD_NOTCHES * speed);
         } else {
-            self.zoom_at_cursor(steps * invert);
+            self.walk_by(steps * self.step_length(), 0.0);
         }
         true
-    }
-
-    pub fn zoom_at_cursor(&mut self, steps: f32) {
-        let pivot = self.cursor_pivot();
-        let speed = self.config.input.zoom_speed;
-        self.wgpu_state.camera_controller.zoom_toward(pivot, steps, speed);
-    }
-
-    /// Keyboard zoom: no cursor, so it aims straight ahead.
-    pub fn zoom_centered(&mut self, steps: f32) {
-        let camera = &self.wgpu_state.eye;
-        let distance = (camera.eye - camera.target).magnitude();
-        let pivot = camera.target.to_vec() + camera.forward() * distance;
-        let speed = self.config.input.zoom_speed;
-        self.wgpu_state.camera_controller.zoom_toward(pivot, steps, speed);
-    }
-
-    fn cursor_pivot(&self) -> Vector3<f32> {
-        self.world_anchor(self.pointer_location)
-    }
-
-    fn fly_to_cursor(&mut self) {
-        let point = self.cursor_pivot();
-        self.wgpu_state.camera_controller.look_at(point);
     }
 
     pub fn centre_spawn_point(&self) -> Vector3<f32> {
         let camera = &self.wgpu_state.eye;
         camera.target.to_vec() - camera.forward() * CENTRE_LIFT
+    }
+
+    /// Until the pointer has moved, new windows stand in rows in front of you.
+    pub fn row_spawn_point(&self, count: usize) -> Vector3<f32> {
+        const COLUMNS: usize = 3;
+        let (right, _) = self.wgpu_state.eye.screen_axes();
+        let forward = self.wgpu_state.eye.forward();
+        let column = (count % COLUMNS) as f32 - (COLUMNS as f32 - 1.0) / 2.0;
+        self.centre_spawn_point() + right * column * 0.9 + forward * (count / COLUMNS) as f32 * 0.6
     }
 
     pub fn cursor_spawn_point(&self) -> Option<(Vector3<f32>, Option<crate::input::contact::StandsOn>)> {
@@ -352,46 +281,6 @@ impl SpatilState {
         if let Ok(transform) = self.world.query_one_mut::<&mut Transform>(entity) {
             transform.translation += lift;
         }
-    }
-
-    fn navigate_by(&mut self, kind: NavKind, dx: f32, dy: f32) {
-        match kind {
-            NavKind::Orbit => {
-                // Speeds are radians per pixel; the framing takes degrees.
-                let speed = self.config.input.orbit_speed.to_degrees();
-                let pivot = self.navigate.as_ref().and_then(|n| n.pivot);
-                let base = self.base_orbit();
-                let controller = &mut self.wgpu_state.camera_controller;
-                match pivot {
-                    Some(pivot) => controller.orbit_about(pivot, -dx * speed, dy * speed, base),
-                    None => controller.orbit(-dx * speed, dy * speed),
-                }
-            }
-            NavKind::Pan => {
-                let speed = self.config.input.pan_speed;
-                self.pan_camera(-dx * speed, dy * speed);
-            }
-        }
-    }
-
-    /// The framing's own orbit, which the controller's yaw adds to.
-    pub(crate) fn base_orbit(&self) -> f32 {
-        match self.wgpu_state.scene_mode {
-            spatil_config::SceneMode::Strata => self.wgpu_state.strata.camera_orbit,
-            spatil_config::SceneMode::Aether => 0.0,
-        }
-    }
-
-    fn pan_camera(&mut self, right_amount: f32, up_amount: f32) {
-        let (right, up) = self.wgpu_state.eye.screen_axes();
-        let delta = right * right_amount + up * up_amount;
-        self.wgpu_state.camera_controller.pan_by(delta);
-    }
-
-    pub fn pan_view(&mut self, direction: Direction) {
-        let (sx, sy) = direction.screen_step();
-        let step = self.config.input.move_step;
-        self.pan_camera(sx * step, sy * step);
     }
 
     pub fn move_focused_window(&mut self, direction: Direction) {

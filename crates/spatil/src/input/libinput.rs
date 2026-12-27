@@ -32,16 +32,16 @@ impl SpatilState {
                 self.dispatch_pointer_axis(frame);
             }
 
-            InputEvent::GestureSwipeBegin { event } => self.gesture_begin(GestureKind::Swipe, event.fingers(), event.time_msec()),
-            InputEvent::GestureSwipeUpdate { event } => self.gesture_swipe_update(event.delta(), event.time_msec()),
-            InputEvent::GestureSwipeEnd { event } => self.gesture_end(GestureKind::Swipe, event.cancelled(), event.time_msec()),
-            InputEvent::GesturePinchBegin { event } => self.gesture_begin(GestureKind::Pinch, event.fingers(), event.time_msec()),
+            InputEvent::GestureSwipeBegin { event } => self.gesture_begin(GestureKind::Swipe, event.fingers()),
+            InputEvent::GestureSwipeUpdate { event } => self.gesture_swipe_update(event.delta()),
+            InputEvent::GestureSwipeEnd { event } => self.gesture_end(GestureKind::Swipe, event.cancelled()),
+            InputEvent::GesturePinchBegin { event } => self.gesture_begin(GestureKind::Pinch, event.fingers()),
             InputEvent::GesturePinchUpdate { event } => {
                 self.gesture_pinch_update(event.delta(), event.scale(), event.rotation())
             }
-            InputEvent::GesturePinchEnd { event } => self.gesture_end(GestureKind::Pinch, event.cancelled(), event.time_msec()),
-            InputEvent::GestureHoldBegin { event } => self.gesture_begin(GestureKind::Hold, event.fingers(), event.time_msec()),
-            InputEvent::GestureHoldEnd { event } => self.gesture_end(GestureKind::Hold, event.cancelled(), event.time_msec()),
+            InputEvent::GesturePinchEnd { event } => self.gesture_end(GestureKind::Pinch, event.cancelled()),
+            InputEvent::GestureHoldBegin { event } => self.gesture_begin(GestureKind::Hold, event.fingers()),
+            InputEvent::GestureHoldEnd { event } => self.gesture_end(GestureKind::Hold, event.cancelled()),
             InputEvent::SwitchToggle { event } => {
                 // The libinput event's inherent `switch()` returns the raw libinput enum.
                 let on = SwitchToggleEvent::<LibinputInputBackend>::state(&event) == SwitchState::On;

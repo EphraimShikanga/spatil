@@ -1,5 +1,4 @@
 use super::*;
-use spatil_world::camera_controller::CameraController;
 use GestureKind::*;
 
 fn free(fingers: u32) -> RouteInput {
@@ -8,7 +7,7 @@ fn free(fingers: u32) -> RouteInput {
 
 #[test]
 fn the_world_gestures_on_open_ground() {
-    assert_eq!(route(Swipe, &free(3)), Route::Pan);
+    assert_eq!(route(Swipe, &free(3)), Route::Sidestep);
     assert_eq!(route(Swipe, &free(4)), Route::FourFinger);
     assert_eq!(route(Pinch, &free(2)), Route::Pinch);
     assert_eq!(route(Hold, &free(3)), Route::Forward, "nothing moving: a hold is the client's");
@@ -57,7 +56,7 @@ fn a_pinch_over_a_window_is_the_apps_unless_the_world_modifier_is_held() {
     let over = RouteInput { over_window: true, ..free(2) };
     assert_eq!(route(Pinch, &over), Route::Forward);
     assert_eq!(route(Pinch, &RouteInput { world_modifier: true, ..over }), Route::Pinch);
-    assert_eq!(route(Swipe, &RouteInput { fingers: 3, ..over }), Route::Pan, "three fingers always pan");
+    assert_eq!(route(Swipe, &RouteInput { fingers: 3, ..over }), Route::Sidestep, "three fingers always sidestep");
 }
 
 #[test]
@@ -80,32 +79,11 @@ fn swiping_left_steps_forward_every_160_after_40() {
 }
 
 #[test]
-fn the_release_speed_is_the_last_50ms() {
-    let x = |v: f32| Vector3::new(v, 0.0, 0.0);
-    // Slow at first, then 0.1 per 10 ms for the last 40 ms: 10 units/s.
-    let samples = [(0, 100, x(5.0)), (100, 110, x(0.1)), (110, 120, x(0.1)), (120, 130, x(0.1)), (130, 140, x(0.1))];
-    let v = release_velocity(&samples, 145);
-    assert!((v.x - 10.0).abs() < 1e-3, "{v:?}");
-    assert_eq!(release_velocity(&samples, 300), Vector3::zero(), "fingers that stopped don't throw");
-    assert_eq!(release_velocity(&[], 10), Vector3::zero());
-}
-
-#[test]
-fn a_pinch_to_twice_the_size_halves_the_distance_to_the_pivot() {
-    let pivot = Vector3::new(1.0, 0.5, 0.0);
-    let mut c = CameraController::default();
-    let eye = |c: &CameraController| c.pan + Vector3::new(0.0, 0.0, 3.0) * c.zoom;
-    let before = (eye(&c) - pivot).magnitude();
-    // Scale grows 1.0 -> 1.5 -> 2.0 over two updates.
-    for (last, now) in [(1.0, 1.5), (1.5, 2.0)] {
-        c.zoom_toward(pivot, pinch_steps(last, now, 1.0, 0.1), 0.1);
-    }
-    let after = (eye(&c) - pivot).magnitude();
-    assert!((after / before - 0.5).abs() < 1e-4, "{after} vs {before}");
-    // pinch_speed scales the exponent.
-    let doubled = pinch_steps(1.0, 2.0, 2.0, 0.1);
-    assert!((doubled - 2.0 * pinch_steps(1.0, 2.0, 1.0, 0.1)).abs() < 1e-4);
-    assert!(pinch_steps(1.0, 0.5, 1.0, 0.1) < 0.0, "pinching in zooms out");
+fn a_pinch_to_twice_the_size_walks_half_of_the_way() {
+    let step = pinch_step(1.0, 1.5, 2.0) + pinch_step(1.5, 2.0, 2.0);
+    assert!((step - 1.0).abs() < 1e-5, "{step}");
+    assert!(pinch_step(1.0, 0.5, 2.0) < 0.0, "pinching in steps back");
+    assert_eq!(pinch_step(0.0, 1.0, 2.0), 0.0);
 }
 
 #[test]
@@ -114,13 +92,4 @@ fn a_pixel_spans_more_world_further_away() {
     assert!((units_per_pixel(2.0, 45.0, 1000.0) - 2.0 * near).abs() < 1e-7);
     // The whole screen height at depth d is 2 d tan(fovy/2).
     assert!((near * 1000.0 - 2.0 * (22.5f32).to_radians().tan()).abs() < 1e-5);
-}
-
-#[test]
-fn the_world_follows_the_fingers() {
-    let (right, up) = (Vector3::unit_x(), Vector3::unit_y());
-    // Fingers right and down: the camera goes left and up, so the world moves right and down.
-    let d = pan_delta((10.0, 5.0), right, up, 0.01, 1.0);
-    assert!((d - Vector3::new(-0.1, 0.05, 0.0)).magnitude() < 1e-6, "{d:?}");
-    assert!((pan_delta((10.0, 0.0), right, up, 0.01, 2.0).x + 0.2).abs() < 1e-6);
 }

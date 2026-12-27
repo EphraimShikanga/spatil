@@ -141,7 +141,67 @@
           "lines": null,
           "name": "look_at",
           "reply": null,
-          "summary": "Turns and moves the camera to look at a point in the world. With [outputs] model = \"independent\", the camera of the screen under the pointer.",
+          "summary": "Turns you to face a point in the world, without moving you. With [outputs] model = \"independent\", on the screen under the pointer.",
+          "text": null,
+          "window": null
+        },
+        {
+          "aliases": [],
+          "args": null,
+          "example": "spatil msg land 3",
+          "json": {
+            "args": [],
+            "command": "land",
+            "lines": [],
+            "text": null,
+            "window_id": 3
+          },
+          "lines": null,
+          "name": "land",
+          "reply": null,
+          "summary": "Takes you squarely in front of a window, on the screen under the pointer, and focuses it.",
+          "text": null,
+          "window": "the window to go to"
+        },
+        {
+          "aliases": [],
+          "args": "yaw, pitch: degrees to the right and up",
+          "example": "spatil msg look 30 -10",
+          "json": {
+            "args": [
+              30.0,
+              -10.0
+            ],
+            "command": "look",
+            "lines": [],
+            "text": null,
+            "window_id": null
+          },
+          "lines": null,
+          "name": "look",
+          "reply": null,
+          "summary": "Turns your view, as moving the mouse does while you hold the world modifier.",
+          "text": null,
+          "window": null
+        },
+        {
+          "aliases": [],
+          "args": "forward, right: world units",
+          "example": "spatil msg walk 1.5 0",
+          "json": {
+            "args": [
+              1.5,
+              0.0
+            ],
+            "command": "walk",
+            "lines": [],
+            "text": null,
+            "window_id": null
+          },
+          "lines": null,
+          "name": "walk",
+          "reply": null,
+          "summary": "Walks you forward and to the right; negative goes back and left.",
           "text": null,
           "window": null
         },
@@ -159,12 +219,12 @@
           "lines": null,
           "name": "reset_view",
           "reply": null,
-          "summary": "Takes the camera back to where it starts. With [outputs] model = \"independent\", a screen other than the main one goes back to its slice of the main one's view.",
+          "summary": "Looks straight ahead, level, at eye height. With [outputs] model = \"independent\", a screen other than the main one goes back to its slice of the main one's view.",
           "text": null,
           "window": null
         }
       ],
-      "name": "Camera"
+      "name": "Movement"
     },
     {
       "commands": [
@@ -218,7 +278,7 @@
           "lines": null,
           "name": "outputs",
           "reply": "outputs",
-          "summary": "Every output: its name, make, model and serial, place and size in the layout, mode and modes, transform, scale, power, brightness and what controls it (backlight, ddc, probing or none), which one is primary, which one Familiar is on, how many layer surfaces it drew last frame, and its camera's eye and target. Disabled outputs come last, with enabled false.",
+          "summary": "Every output: its name, make, model and serial, place and size in the layout, mode and modes, transform, scale, power, brightness and what controls it (backlight, ddc, probing or none), which one is primary, which one Familiar is on, how many layer surfaces it drew last frame, and where you see it from (eye and target). Disabled outputs come last, with enabled false.",
           "text": null,
           "window": null
         },
@@ -551,7 +611,27 @@
         },
         {
           "aliases": [],
-          "args": "x, y: a point in the layout of every screen, in logical pixels; with by, a delta",
+          "args": "code: an evdev key or button code; 125 is the left Super key, 272 the left mouse button",
+          "example": "spatil msg debug_key down 125",
+          "json": {
+            "args": [
+              125.0
+            ],
+            "command": "debug_key",
+            "lines": [],
+            "text": "down",
+            "window_id": null
+          },
+          "lines": null,
+          "name": "debug_key",
+          "reply": null,
+          "summary": "Nested only: presses or lets go of a key or a mouse button, as if a device had.",
+          "text": "down or up",
+          "window": null
+        },
+        {
+          "aliases": [],
+          "args": "x, y: a point in the layout of every screen, in logical pixels; with by, a delta; with wheel, notches right and up",
           "example": "spatil msg debug_pointer 1900 300",
           "json": {
             "args": [
@@ -567,7 +647,7 @@
           "name": "debug_pointer",
           "reply": null,
           "summary": "Nested only: moves the pointer there, as if the mouse had.",
-          "text": "by: move by a mouse delta instead, as the real screen's mouse does",
+          "text": "by: move by a mouse delta instead, as the real screen's mouse does; wheel: turn the wheel instead",
           "window": null
         },
         {

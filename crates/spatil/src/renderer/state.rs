@@ -1,6 +1,7 @@
 use std::collections::HashMap;
 use std::sync::Arc;
 
+use cgmath::Vector3;
 use wgpu::{Device, Queue};
 use winit::window::Window;
 
@@ -9,8 +10,8 @@ use smithay::reexports::wayland_server::backend::ObjectId;
 use spatil_config::{Input, SceneGraph, SceneMode, Shell, SpatilConfig};
 use spatil_hud::render::texture::TexturedQuad;
 use spatil_hud::render::{HudRenderer, gpu};
+use spatil_world::body::{Body, Family, Pose};
 use spatil_world::camera::Camera;
-use spatil_world::camera_controller::CameraController;
 use spatil_world::mode;
 
 use super::backdrop::BackdropPipeline;
@@ -25,6 +26,7 @@ use super::pipeline::QuadPipeline;
 use super::scene_params::{AetherParams, InteractionParams, StrataParams};
 use super::shadow::{ShadowMap, ShadowPipeline};
 use super::textures::SurfaceQuad;
+use crate::scene::WORLD_SCALE;
 use crate::scene::animation::SceneTransition;
 
 /// A layer-shell surface in screen pixels.
@@ -59,17 +61,19 @@ pub struct WgpuState {
     pub grid_pipeline: GridPipeline,
     pub particle_pipeline: ParticlePipeline,
     pub particle_instances: wgpu::Buffer,
-    /// How many of `particle_instances` there are: the field's count times its spread.
+    /// How many of `particle_instances` there are.
     pub particle_drawn: u32,
     /// The union of every output, in logical pixels: what the shadow map must cover.
     pub world_extent: (u32, u32),
-    /// How much wider and taller than the primary's view the particle field is spread.
-    pub field_spread: [f32; 2],
+    /// The primary's height in world units: a window as tall as this fills it.
+    pub primary_height: f32,
     pub shadow_pipeline: ShadowPipeline,
     pub shadow_map: ShadowMap,
     pub backdrop_pipeline: BackdropPipeline,
     /// The idle dim's own copy, so it can draw in the same pass as a modal's dim.
     pub idle_backdrop: BackdropPipeline,
+    /// What a fade covers the world with.
+    pub veil: BackdropPipeline,
     /// Layer-shell surfaces in screen pixels, back-to-front.
     pub hud_layout: Vec<HudQuad>,
     pub orb_pipeline: OrbPipeline,
@@ -91,14 +95,13 @@ pub struct WgpuState {
     pub hud: HudRenderer,
     /// The one eye: the primary output's camera; every other output's is derived from it.
     pub eye: Camera,
-    pub camera_controller: CameraController,
+    /// Where you are; `eye` is posed from it every frame.
+    pub body: Body,
     pub scene_mode: SceneMode,
     pub scene_transition: SceneTransition,
-    pub pointer_ndc: [f32; 2],
-    pub parallax_frozen: bool,
     /// Per output, by name.
     pub backdrop_dim: HashMap<String, f32>,
-    /// The idle dim's weight, 0..1: the overlay and the camera's step back.
+    /// The idle dim's weight, 0..1: the overlay and the eye's step back.
     pub idle_dim: f32,
     pub focused_surface: Option<ObjectId>,
     /// Under a window dragged in Strata: the foot's x and z, and its top's y.
@@ -115,6 +118,14 @@ pub struct WgpuState {
     /// The colour format every pipeline renders into.
     pub format: wgpu::TextureFormat,
     pub adapter_name: String,
+}
+
+/// How you get about in `mode`.
+pub(super) fn family_of(mode: SceneMode, floor: f32, primary_height: f32) -> Family {
+    match mode {
+        SceneMode::Strata => Family::ground(floor, primary_height),
+        SceneMode::Aether => Family::Open,
+    }
 }
 
 /// The first nested window's swapchain, and what later windows need to make their own.
@@ -204,10 +215,11 @@ impl WgpuState {
         let particle_pipeline = ParticlePipeline::new(&device, format);
         let backdrop_pipeline = BackdropPipeline::new(&device, format);
         let idle_backdrop = BackdropPipeline::new(&device, format);
+        let veil = BackdropPipeline::new(&device, format);
         let orb_pipeline = OrbPipeline::new(&device, &queue, format);
         let night_light_pipeline = NightLightPipeline::new(&device, format);
         let rotate_pipeline = super::rotate::RotatePipeline::new(&device, format);
-        let particle_positions = particles::generate_particles(
+        let particle_positions = particles::generate_surrounding(
             aether.particle_count,
             aether.field[0],
             aether.field[1],
@@ -215,7 +227,11 @@ impl WgpuState {
         );
         let particle_instances = particles::instance_buffer(&device, &particle_positions);
         let mut camera = Camera::new(width as f32 / height as f32);
-        mode::frame_camera(scene_mode, &mut camera, &strata.camera_framing());
+        let primary_height = height as f32 / WORLD_SCALE;
+        let working_distance = mode::fit_distance(camera.fovy, primary_height, 1.0);
+        let eye_height = family_of(scene_mode, strata.grid_level, primary_height).eye_height();
+        let body = Body::new(Pose::new(Vector3::new(0.0, eye_height, working_distance), 0.0, 0.0));
+        body.pose().aim(&mut camera, working_distance);
 
         let main_device_id = query_render_node_dev_t(adapter);
         let dmabuf_modifiers = query_dmabuf_modifiers(adapter);
@@ -238,13 +254,14 @@ impl WgpuState {
             grid_pipeline,
             particle_pipeline,
             particle_instances,
-            particle_drawn: aether.particle_count,
+            particle_drawn: particle_positions.len() as u32,
             world_extent: (width, height),
-            field_spread: [1.0, 1.0],
+            primary_height,
             shadow_pipeline,
             shadow_map,
             backdrop_pipeline,
             idle_backdrop,
+            veil,
             hud_layout: Vec::new(),
             orb_pipeline,
             orb: OrbParams::from_config(&config.shell),
@@ -260,11 +277,9 @@ impl WgpuState {
             flat_backdrop: None,
             hud,
             eye: camera,
-            camera_controller: CameraController::default(),
+            body,
             scene_mode,
             scene_transition: SceneTransition::idle(),
-            pointer_ndc: [0.0, 0.0],
-            parallax_frozen: false,
             backdrop_dim: HashMap::new(),
             idle_dim: 0.0,
             focused_surface: None,
@@ -301,31 +316,23 @@ impl WgpuState {
         if regenerate {
             self.regenerate_particles();
         }
-
-        let mut camera = self.eye;
-        self.frame_for(&mut camera, self.scene_mode);
-        self.eye = camera;
     }
 
-    /// The field over every output: as many stars per unit of sky as on one screen.
     fn regenerate_particles(&mut self) {
-        let [sx, sy] = self.field_spread;
-        let count = (self.aether.particle_count as f32 * sx * sy).round() as u32;
-        let positions = particles::generate_particles(count, self.aether.field[0] * sx, self.aether.field[1] * sy, self.aether.field[2]);
+        let [w, h, d] = self.aether.field;
+        let positions = particles::generate_surrounding(self.aether.particle_count, w, h, d);
         self.particle_instances = particles::instance_buffer(&self.device, &positions);
-        self.particle_drawn = count;
+        self.particle_drawn = positions.len() as u32;
     }
 
-    /// The outputs' union and the primary, in logical pixels: shadows and the particle field
-    /// cover every screen, not only the primary's.
+    /// The outputs' union and the primary, in logical pixels: shadows cover every screen, and
+    /// the primary's height sets yours.
     pub fn set_world_extent(&mut self, union: (u32, u32), primary: (u32, u32)) {
         self.world_extent = union;
-        // Quarter steps, so a small resize doesn't reshuffle the stars.
-        let spread = |u: u32, p: u32| ((u as f32 / p.max(1) as f32).max(1.0) * 4.0).ceil() / 4.0;
-        let spread = [spread(union.0, primary.0), spread(union.1, primary.1)];
-        if spread != self.field_spread {
-            self.field_spread = spread;
-            self.regenerate_particles();
+        let height = primary.1.max(1) as f32 / WORLD_SCALE;
+        if height != self.primary_height {
+            self.primary_height = height;
+            self.body.start_settling(self.family());
         }
     }
 

@@ -47,8 +47,8 @@ socket_name = "spatil-0"
 model = "continuous"   # continuous: every screen is a pane of glass onto one world, seen from
                        #   one eye; the main screen keeps its view, the others show the world
                        #   carrying on past its edges, as they are placed side by side.
-                       # independent: the same to begin with, but each screen pans, orbits and
-                       #   zooms on its own, from the input over it.
+                       # independent: the same to begin with, but each screen looks and walks
+                       #   on its own, from the input over it.
                        # mirror: every screen shows the main screen's view.
 primary = ""           # The screen that holds Familiar, by connector name, e.g. "DP-1".
                        #   Empty: the laptop's panel, else the first other screen.
@@ -87,7 +87,7 @@ default_height = 600
 map_timeout_ms = 80
 
 # The 3D environment. `mode` selects the scene: "strata" (windows floating above
-# a bounded grid floor) or "aether" (weightless billboard panes in a dark void).
+# a bounded grid floor) or "aether" (weightless panes in a dark void).
 # Each mode has its own sub-table below; only the active one is used, but both
 # hot-reload on save so you can switch live. Colors are #RRGGBB or #RRGGBBAA
 # (sRGB, as a color picker reports them).
@@ -95,17 +95,10 @@ map_timeout_ms = 80
 mode = "strata"             # "strata" | "aether"
 minimize_depth = 6.0        # how far (world units, along the view) a minimized window sinks
 
-# Strata: windows recline above a bounded grid floor, lit by one directional
-# light, viewed by a fixed camera looking at the origin (the reference model).
-# Colors, camera/window angles, grid, fog and the light position hot-reload.
+# Strata: windows stand above a grid floor, lit by one directional light. You walk on
+# the floor, at eye height. Colors, grid, fog and the light position hot-reload.
 [scene_graph.strata]
 enable_shadows = true       # windows cast shadows onto the grid floor
-camera_distance = 3.0       # camera distance from the origin
-camera_elevation = 0.0      # degrees the camera is lifted above horizontal (0 = straight-on)
-camera_orbit = 0.0          # degrees the camera orbits around Y (0 = front)
-window_pitch = 0.0          # degrees each window reclines back from you (0: upright, facing you)
-window_base_y = -0.2        # Y the window cluster is centered at (above the grid)
-window_base_z = -0.5        # Z the window cluster is pushed back to
 light_position = [1.0, 2.0, 1.0]  # world-space (X, Y, Z) of the light
 grid_color = "#2A2A30"      # grid-line color
 void_color = "#0A0A0C"      # empty-space / background color
@@ -116,26 +109,21 @@ grid_spacing = 0.2          # world-space distance between grid lines
 fog_density = 0.15          # exponential fog: higher = grid fades nearer
 shadow_map_size = 2048      # shadow map resolution in px (square); restart to change
 
-# Aether: flat billboard windows floating in a dark void among a real 3D field
-# of scattered particles (points with size-attenuation), viewed by a camera that
-# orbits with the cursor so near particles parallax faster than far ones.
+# Aether: windows floating in a dark void among a real 3D field of scattered
+# particles (points with size-attenuation) that surrounds you wherever you fly.
 [scene_graph.aether]
 void_color = "#0F0F11"      # deep-space backdrop / clear color
 particle_color = "#D1D1D6"  # particle (star) color
-particle_count = 2000       # number of particles in the field
+particle_count = 2000       # number of particles in one field; fields repeat all around you
 particle_size = 0.005       # particle world-space size (grows nearer via perspective)
 particle_opacity = 0.8      # particle alpha
-field_width = 5.0           # half-extent of the particle volume in X
-field_height = 3.0          # half-extent of the particle volume in Y
-field_depth = 8.0           # depth of the particle volume behind the origin (−Z)
+field_width = 5.0           # half-extent of one field in X
+field_height = 3.0          # half-extent of one field in Y
+field_depth = 8.0           # depth of one field, and how far away you still see particles
 fog_density = 0.15          # exponential fog: higher = particles fade nearer
-camera_distance = 2.5       # camera distance from the origin on +Z
-parallax_enabled = true     # orbit the camera with the cursor
-parallax_strength = 0.25    # max camera shift (world units) from the cursor
 glass_alpha = 0.95          # window opacity (lower = more see-through)
 glass_tint = "#12141A"      # tint blended under the surface
 glass_tint_strength = 0.1   # 0 = pure surface, 1 = full tint
-z_layer_gap = 0.35          # Z distance between successive window layers
 
 # Animations. The Strata⇄Aether switch is a fluid camera + geometry + environment
 # crossfade (never a snap); windows emerge/unfold on open and dissipate/collapse
@@ -146,9 +134,9 @@ switch_ms = 500     # scene-switch choreography (ms)
 open_ms = 250       # window open animation (ms)
 close_ms = 220      # window close animation (ms)
 present_ms = 280    # present/dismiss/fullscreen animation, and the backdrop dim (ms)
-# Physics for thrown windows and the smoothed camera. `damping` is the fraction of
+# Physics for thrown windows. `damping` is the fraction of
 # a throw's speed left after one second: lower stops it sooner (0.02 = brisk).
-# The spring settles the grab-lift on release and smooths camera moves; stiffness
+# The spring settles the grab-lift on release; stiffness
 # is how hard it pulls, damping how much it resists overshoot. Roughly, damping
 # near 2*sqrt(stiffness) settles without a bounce, below it bounces.
 damping = 0.02
@@ -158,32 +146,30 @@ spring_damping = 22.0
 # without a bounce): higher trails less. 0 pins them rigidly to the window.
 tether_stiffness = 160.0
 
-# World interaction: how you drag windows around the 3D world and move the camera.
+# World interaction: how you move through the world, and how you move windows.
 #
-# Nothing here happens unless `world_modifier` is held -- without it every pointer
-# event goes to the application untouched, so apps keep working normally.
+# You stand in the world. Without `world_modifier` every click, scroll and key goes to the
+# app under the pointer, and moving the pointer never moves you.
 #
-# The Left button is a universal grab, and what is under it decides what you grab:
+# Hold <mod> and the pointer becomes a small dot in the middle of its screen: where you look.
+#
+#   <mod> + move the mouse           look around
+#   <mod> + scroll, or W A S D       walk; in Strata you stay on the ground, in Aether you
+#                                    fly where you look
+#   <mod> + click                    go to the window under the dot
+#   let go of <mod>                  go to the window under the dot; over anything else you
+#                                    stay where you are
+#
+# Going to a window puts you squarely in front of it, at the distance where its text is
+# sharp. Holding <mod> does nothing until you move the mouse, scroll or press a walking key,
+# so shortcuts never start a trip. A walking key you have bound with <mod> in [keybindings]
+# runs its binding, unless you are already moving.
+#
+# To move a window, point at it first:
 #
 #   <mod> + Left-drag ON A WINDOW    move it on the plane parallel to your screen
-#                                    (left/right, up/down, every diagonal)
 #   <mod> + Right-drag ON A WINDOW   push it away / pull it closer
-#   <mod> + Left-drag ON THE WORLD   orbit the world around what you are looking at
-#   <mod> + Shift + Left-drag        pan: slide what you are looking at
-#   <mod> + Left-CLICK THE WORLD     fly there: the camera travels to that point
-#   <mod> + scroll                   push/pull the window during a drag; otherwise
-#                                    zoom toward the cursor, and once zoomed in all
-#                                    the way KEEP SCROLLING to walk into the world --
-#                                    point at a far/deep window and scroll to fly to
-#                                    it, however deep it is (there is no zoom wall)
-#
-# Middle-drag orbits (Shift+Middle pans) too, if you have a middle button.
-#
-# Orbit, pan, fly and zoom all work in BOTH scenes. Together they reach any
-# viewpoint: pan/fly put you over the thing you care about, orbit swings around it
-# (so you can see its back), zoom closes the distance. `look_at` over the IPC
-# socket jumps the camera to an explicit coordinate. New windows open under the
-# cursor at the depth you are focused on, so they appear where you are looking.
+#   scroll during a drag             push it away / pull it closer
 #
 # Windows stay exactly where you put them -- there is no snapping and no layout
 # grid. Placement is remembered per scene, so flipping strata⇄aether and back
@@ -191,12 +177,12 @@ tether_stiffness = 160.0
 # to throw a window; it glides on and damps to rest where it lands.
 [input]
 world_modifier = "Super"      # Super | Ctrl | Alt | Shift (aliases as in [keybindings])
-orbit_speed = 0.005           # radians of orbit per pixel dragged
-pan_speed = 0.002             # world units panned per pixel dragged
-zoom_speed = 0.1              # fraction of the camera distance per scroll notch
+look_speed = 0.0025           # radians you turn per pixel the mouse moves
+walk_speed = 2.0              # world units per second with W A S D; steps and scrolling follow it
+travel = "fly"                # fly | fade: how you get to a window (fade also when animations are off)
 drag_depth_speed = 0.05       # world units of push/pull per scroll notch or pixel
 move_step = 0.25              # world units the "move_window <dir>" action shoves
-invert_scroll_zoom = false    # flip the scroll direction for zoom and depth
+invert_scroll = false         # flip the scroll direction for walking and depth
 focus_border_enabled = true   # outline the keyboard-focused window
 focus_border_color = "#4A90E2"
 focus_border_width = 0.004    # world units (not pixels), so it stays even on both axes
@@ -231,16 +217,15 @@ tap = true
 # middle_emulation = false
 # left_handed = false
 
-# Touchpad gestures (native session only). Three fingers drag the world like a map and it
-# glides to a stop when you lift; resting fingers on the pad stops the glide. Four fingers
-# left and right walk through your windows (Alt+Tab); lifting picks the one in view. Two
-# fingers pinch to zoom and twist to orbit over empty space; over a window the pinch is the
-# app's (hold the world modifier to zoom the world anyway). While a window is presented or
+# Touchpad gestures (native session only). Three fingers sideways step you to the side. Four
+# fingers left and right go through your windows (Alt+Tab); lifting picks the one in view.
+# Two fingers pinch to step closer or back over empty space; over a window the pinch is the
+# app's (hold the world modifier to step anyway). While a window is presented or
 # fullscreen, or a game holds the pointer, gestures go to the app.
 [input.gestures]
 enabled = true    # false: every gesture goes to the app under the pointer
 pan_speed = 1.0   # 1.0 keeps the world exactly under your fingers
-pinch_speed = 1.0
+pinch_speed = 1.0 # how far a pinch steps
 
 # Familiar: the native orb that replaces a taskbar/status bar. It is the system
 # clock, and after `idle_ms` of stillness your mouse cursor glides onto the orb and
@@ -453,7 +438,6 @@ temperature = 4000
 #   "set_scene <strata|aether>" — switch to that scene explicitly.
 #   "focus <left|right|up|down>" — focus the nearest window that way, as seen.
 #   "move_window <left|right|up|down>" — shove the focused window a step that way.
-#   "pan <left|right|up|down>" — slide the camera across the view plane.
 #   "present"        — bring the focused window forward at a comfortable working
 #                      size and dim the world behind it; press again to dismiss.
 #                      The window is re-configured at the larger size (not just
@@ -468,12 +452,12 @@ temperature = 4000
 #                      over IPC brings it back. Unbound by default.
 #   "focus_next" / "focus_prev" — switch windows, most recent first. Hold the
 #                      binding's modifier (Alt) and press again (Tab) to step; the
-#                      camera frames each window in turn and lifts it. Letting go
-#                      focuses it (restoring it if minimized); Escape cancels.
+#                      you go to each window in turn. Letting go focuses it
+#                      (restoring it if minimized); Escape takes you back.
 #                      Taken by an app holding a shortcuts inhibitor.
-#   "zoom <in|out>" / "reset_view" — move the camera / ease it back to default.
-#   "orbit <left|right|up|down>" — nudge the camera around the world.
-#   "tilt <up|down>" — recline the windows more or less (strata only; live).
+#   "step <closer|back>" — walk one step forward or back.
+#   "look <up|down>" — tilt your view one step.
+#   "reset_view"     — look straight ahead, level, at eye height.
 #   "familiar"       — talk to Familiar: hold to talk, let go to send; a tap is
 #                      for typing (not built yet). The design gives it Super+space,
 #                      which is "present" here: rebind one of them to use it.
@@ -513,7 +497,7 @@ temperature = 4000
 [keybindings]
 "Super+Return" = "exec kitty"
 "Super+e" = "exec dolphin"
-"Super+w" = "exec zen-browser"
+"Super+b" = "exec zen-browser"
 "Super+z" = "exec zeditor"
 "Super+t" = "exec antigravity-ide"
 "Super+q" = "close_window"
@@ -529,12 +513,8 @@ temperature = 4000
 "Super+Shift+Down" = "move_window down"
 "Super+space" = "present"
 "Super+f" = "fullscreen"
-"Super+Shift+h" = "pan left"
-"Super+Shift+l" = "pan right"
-"Super+Shift+k" = "pan up"
-"Super+Shift+j" = "pan down"
-"Super+equal" = "zoom in"
-"Super+minus" = "zoom out"
+"Super+equal" = "step closer"
+"Super+minus" = "step back"
 "Super+0" = "reset_view"
 # "Super+h" = "minimize"
 "Alt+Tab" = "focus_next"
@@ -544,10 +524,8 @@ temperature = 4000
 # "Super+Shift+2" = "orb top_right"
 # "Super+Shift+3" = "orb bottom_left"
 # "Super+Shift+4" = "orb bottom_right"
-"Super+bracketleft" = "orbit left"
-"Super+bracketright" = "orbit right"
-"Super+Prior" = "tilt up"      # Page Up
-"Super+Next" = "tilt down"     # Page Down
+"Super+Prior" = "look up"      # Page Up
+"Super+Next" = "look down"     # Page Down
 # Escape is deliberately NOT bound to "dismiss": presenting vim and pressing Escape
 # should change vim's mode, not throw the window back. Dismiss with Super+space
 # again, or by clicking the dimmed world behind it.

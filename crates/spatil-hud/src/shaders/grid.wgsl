@@ -50,8 +50,10 @@ fn floor_shadow(world_pos: vec3<f32>) -> f32 {
     let uv = vec2<f32>(proj.x * 0.5 + 0.5, proj.y * -0.5 + 0.5);
     // 0.002 bias against self-shadow acne.
     let lit = textureSampleCompareLevel(shadow_map, shadow_sampler, uv, proj.z - 0.002);
-    let outside = uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0 || proj.z > 1.0;
-    return select(lit, 1.0, outside || grid.enable_shadows < 0.5);
+    // The map follows the eye: shadows fade in at its edge instead of popping.
+    let border = max(abs(proj.x), abs(proj.y));
+    let faded = mix(lit, 1.0, smoothstep(0.8, 1.0, border));
+    return select(faded, 1.0, border >= 1.0 || proj.z > 1.0 || grid.enable_shadows < 0.5);
 }
 
 struct FragmentOutput {

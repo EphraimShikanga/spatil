@@ -13,7 +13,7 @@ use smithay::wayland::shell::xdg::{SurfaceCachedState, ToplevelSurface};
 
 use crate::input::raycast::{self, Ray};
 use crate::scene::animation::Tween;
-use crate::scene::components::{Billboard, Spring, Transform, Velocity, WaylandSurface};
+use crate::scene::components::{Spring, Transform, Velocity, WaylandSurface};
 use crate::state::SpatilState;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -168,7 +168,6 @@ pub struct Resize {
     sent: (i32, i32),
     unacked: Option<Serial>,
     pub released: bool,
-    billboard: bool,
 }
 
 impl SpatilState {
@@ -203,8 +202,6 @@ impl SpatilState {
 
         self.world.remove_one::<Velocity>(entity).ok();
         self.world.remove_one::<Spring>(entity).ok();
-        // The plane is fixed for the grab; a billboard would turn it under the anchor.
-        let billboard = self.world.remove_one::<Billboard>(entity).is_ok();
         self.resize = Some(Resize {
             entity,
             surface_id: toplevel.wl_surface().id(),
@@ -219,7 +216,6 @@ impl SpatilState {
             sent: start_size,
             unacked: None,
             released: false,
-            billboard,
         });
         self.focus_entity(entity);
         true
@@ -302,12 +298,8 @@ impl SpatilState {
             }
         }
         let done = resize.released && resize.unacked.is_none();
-        let billboard = resize.billboard;
         if done {
             self.resize = None;
-            if billboard {
-                let _ = self.world.insert_one(entity, Billboard);
-            }
             self.repin_dialog(entity);
             self.remember_placement(entity);
         }

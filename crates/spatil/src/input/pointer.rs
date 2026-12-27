@@ -36,14 +36,6 @@ impl SpatilState {
         }
         let hover = self.familiar_do(|f| f.pointer_hover(f.pointer));
         self.cursor.hud_hover = hover.over_hud;
-        // NDC cursor for the Aether parallax camera (y up), in output pixel space.
-        let (w, h) = self.primary_size();
-        // Measured on the primary and held to its edges: a pointer far out on another screen
-        // doesn't swing the one eye.
-        self.wgpu_state.pointer_ndc = [
-            ((x / w * 2.0 - 1.0) as f32).clamp(-1.0, 1.0),
-            ((1.0 - y / h * 2.0) as f32).clamp(-1.0, 1.0),
-        ];
         self.move_hw_cursor();
         // A dragged orb carries Familiar onto the output the pointer crosses to.
         if self.familiar.orb_dragging()
@@ -265,7 +257,7 @@ impl SpatilState {
         // Vertical scroll under the world modifier is ours; horizontal and
         // unmodified scroll is the client's.
         if let Some(steps) = wheel_steps(&frame)
-            && self.wheel_depth_or_zoom(steps)
+            && self.wheel_depth_or_walk(steps)
         {
             return;
         }
@@ -306,10 +298,7 @@ impl SpatilState {
 
     /// Every lock surface covers its output from the origin, so surface-local is screen space.
     fn locked_pointer_motion(&mut self) {
-        let (w, h) = self.primary_size();
         let location = self.pointer_location;
-        self.wgpu_state.pointer_ndc =
-            [((location.x / w * 2.0 - 1.0) as f32).clamp(-1.0, 1.0), ((1.0 - location.y / h * 2.0) as f32).clamp(-1.0, 1.0)];
         self.move_hw_cursor();
         let Some(pointer) = self.seat.get_pointer() else {
             return;

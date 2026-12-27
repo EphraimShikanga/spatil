@@ -6,7 +6,7 @@ use smithay::reexports::wayland_server::Resource;
 use smithay::reexports::wayland_server::backend::ObjectId;
 use smithay::reexports::wayland_server::protocol::wl_surface::WlSurface;
 use spatil_config::SceneMode;
-use spatil_world::camera_controller::CameraPose;
+use spatil_world::body::Place;
 
 use crate::scene::animation::AnimSnapshot;
 
@@ -47,8 +47,6 @@ pub struct Spring {
     pub stiffness: f32,
     pub damping: f32,
 }
-
-pub struct Billboard;
 
 #[derive(Default)]
 pub struct Placement {
@@ -98,11 +96,12 @@ pub struct Presentation {
 pub struct Maximized {
     pub size: (i32, i32),
     pub pose: AnimSnapshot,
-    pub camera: CameraPose,
+    /// Where you stood; the window is fitted to the view from there.
+    pub from: Place,
     /// The front of the stack: the geometry's centre for the most recent maximized window.
     pub centre: Vector3<f32>,
     pub rotation: Quaternion<f32>,
-    /// Away from the camera it was fitted for; older maximized windows step back along it.
+    /// Away from the eye it was fitted for; older maximized windows step back along it.
     pub back: Vector3<f32>,
 }
 

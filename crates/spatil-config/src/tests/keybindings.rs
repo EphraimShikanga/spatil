@@ -58,9 +58,10 @@ fn world_interaction_actions_parse() {
         Action::parse("move_window down"),
         Some(Action::MoveWindow(Direction::Down))
     );
-    assert_eq!(Action::parse("orbit right"), Some(Action::Orbit(Direction::Right)));
-    assert_eq!(Action::parse("zoom in"), Some(Action::Zoom(Adjust::Increase)));
-    assert_eq!(Action::parse("tilt down"), Some(Action::Tilt(Adjust::Decrease)));
+    assert_eq!(Action::parse("step closer"), Some(Action::Step(Adjust::Increase)));
+    assert_eq!(Action::parse("step back"), Some(Action::Step(Adjust::Decrease)));
+    assert_eq!(Action::parse("look up"), Some(Action::Look(Adjust::Increase)));
+    assert_eq!(Action::parse("look down"), Some(Action::Look(Adjust::Decrease)));
     assert_eq!(Action::parse("present"), Some(Action::Present));
     assert_eq!(Action::parse("familiar"), Some(Action::Familiar));
     assert_eq!(Action::parse("dismiss"), Some(Action::Dismiss));
@@ -72,7 +73,7 @@ fn world_interaction_actions_parse() {
     );
     // Unknown arguments are rejected rather than silently defaulted.
     assert_eq!(Action::parse("focus sideways"), None);
-    assert_eq!(Action::parse("zoom sideways"), None);
+    assert_eq!(Action::parse("step sideways"), None);
     assert_eq!(Action::parse("set_scene nope"), None);
 }
 
@@ -125,7 +126,7 @@ fn xf86_media_keysyms_parse() {
     }
     let lock = KeyCombo::parse("Super+L").unwrap();
     assert_eq!((lock.sym, lock.logo, lock.shift), (keysyms::KEY_l, true, false));
-    assert_ne!(lock, KeyCombo::parse("Super+Shift+l").unwrap(), "pan right keeps its chord");
+    assert_ne!(lock, KeyCombo::parse("Super+Shift+l").unwrap(), "Shift makes it another chord");
 }
 
 #[test]

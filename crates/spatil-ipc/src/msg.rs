@@ -4,6 +4,7 @@ use crate::SpatilCommand;
 
 /// The commands whose first whole number is the window they act on.
 pub const WINDOW_COMMANDS: &[&str] = &[
+    "land",
     "move",
     "move_cluster",
     "show",

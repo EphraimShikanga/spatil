@@ -1,4 +1,4 @@
-//! Alt+Tab-style switching: the camera frames each candidate in turn.
+//! Alt+Tab-style switching: you land on each candidate in turn.
 
 use cgmath::Vector3;
 use hecs::Entity;
@@ -8,7 +8,7 @@ use smithay::reexports::wayland_server::protocol::wl_surface::WlSurface;
 use spatil_world::spring::critical_spring_step_scalar;
 use spatil_world::switching::{Ending, Held, Owner, Switch, switch_order};
 
-use crate::scene::components::{Lift, Maximized, Minimized, Popup, Spring, Tethered, Transform, WaylandSurface};
+use crate::scene::components::{Lift, Minimized, Popup, Spring, Tethered, Transform, WaylandSurface};
 use crate::state::SpatilState;
 
 /// As far toward the viewer as a dragged window lifts.
@@ -86,9 +86,9 @@ impl SpatilState {
             return;
         }
         if self.switching.is_none() {
-            let pose = self.wgpu_state.camera_controller.pose();
+            let place = self.wgpu_state.body.place();
             let focused = self.focused_entity();
-            let Some(session) = Switch::begin(self.window_order(), focused, pose, owner) else {
+            let Some(session) = Switch::begin(self.window_order(), focused, place, owner) else {
                 return;
             };
             self.switching = Some(Switching { session, risen: None });
@@ -119,7 +119,7 @@ impl SpatilState {
             }
             self.spring_to(entity, pose);
         }
-        self.frame_candidate(entity, saved);
+        self.land_on(entity);
     }
 
     fn pass_candidate(&mut self, switching: &mut Switching, entity: Entity) {
@@ -132,35 +132,6 @@ impl SpatilState {
                 self.spring_to(entity, sunk);
             }
         }
-    }
-
-    // A maximized window is 1:1 only under the pose it was maximized from.
-    fn frame_candidate(&mut self, entity: Entity, minimized_at: Option<Vector3<f32>>) {
-        if let Ok(maximized) = self.world.get::<&Maximized>(entity) {
-            self.wgpu_state.camera_controller.set_pose(maximized.camera);
-            return;
-        }
-        let centre = minimized_at.or_else(|| self.world.get::<&Transform>(entity).ok().map(|t| t.translation));
-        if let Some(centre) = centre {
-            let shift = self.pointer_slice_shift();
-            self.wgpu_state.camera_controller.look_at(centre - shift);
-        }
-    }
-
-    /// How far the look-at point sits from what it frames so that it lands in the middle of
-    /// the pointer's output rather than the primary's.
-    fn pointer_slice_shift(&self) -> Vector3<f32> {
-        use cgmath::InnerSpace;
-        let Some(here) = self.outputs.at(self.pointer_location).map(|s| s.name().to_string()) else {
-            return Vector3::new(0.0, 0.0, 0.0);
-        };
-        let (_, [cx, cy]) = self.output_slice(&here);
-        let camera = self.wgpu_state.settled_camera(self.config.scene_graph.scene_mode());
-        let forward = camera.forward();
-        let right = forward.cross(camera.up).normalize();
-        let up = right.cross(forward);
-        let distance = (camera.target - camera.eye).magnitude();
-        (right * cx + up * cy) * distance
     }
 
     /// After every key: once the binding's modifiers are all up, a key-owned switch commits.
@@ -196,13 +167,13 @@ impl SpatilState {
                     self.focus_entity(window);
                 }
             }
-            Ending::Return(pose) => {
+            Ending::Return(place) => {
                 if let Some((risen, sunk)) = switching.risen.take()
                     && self.is_minimized(risen)
                 {
                     self.spring_to(risen, sunk);
                 }
-                self.wgpu_state.camera_controller.set_pose(pose);
+                self.go_to_place(place);
             }
         }
     }

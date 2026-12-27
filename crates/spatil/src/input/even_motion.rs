@@ -11,7 +11,7 @@ use crate::state::SpatilState;
 impl SpatilState {
     /// `delta` (screen pixels, as libinput gave it) made even on the window under the pointer.
     pub fn even_pointer_delta(&self, delta: Point<f64, Logical>) -> Point<f64, Logical> {
-        if self.drag.is_some() || self.navigate.is_some() {
+        if self.drag.is_some() {
             return delta;
         }
         let Some(contact) = self.pointer_contact() else { return delta };

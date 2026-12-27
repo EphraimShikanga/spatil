@@ -193,7 +193,7 @@ impl Renderer {
                     size: a.particle_size * PARTICLE_SCALE,
                     fog_density: a.fog_density,
                     field_alpha,
-                    _pad: 0.0,
+                    reach: 0.0,
                 }]),
             );
         }

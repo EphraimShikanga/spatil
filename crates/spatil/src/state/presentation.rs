@@ -9,7 +9,7 @@ use spatil_world::animation::Easing;
 use crate::scene::WORLD_SCALE;
 use crate::scene::animation::{self, AnimSnapshot, OnComplete};
 use crate::scene::components::{
-    Billboard, Maximized, Minimized, Modal, ModalDim, Popup, Presentation, Tethered, Transform, Transient, WaylandSurface,
+    Maximized, Minimized, Modal, ModalDim, Popup, Presentation, Tethered, Transform, Transient, WaylandSurface,
     WindowState,
 };
 use crate::state::SpatilState;
@@ -200,7 +200,6 @@ impl SpatilState {
         if !spotlight {
             // The world behind is modal; further drags are refused by `world_is_modal`.
             self.drag = None;
-            self.navigate = None;
         }
         self.focus_entity(entity);
 
@@ -331,10 +330,7 @@ impl SpatilState {
             "lid_closed": self.lid_closed,
             "idle_inhibitors": self.idle_inhibitors_report(),
             "outputs": self.outputs_report(),
-            "camera": {
-                "eye": [self.wgpu_state.eye.eye.x, self.wgpu_state.eye.eye.y, self.wgpu_state.eye.eye.z],
-                "target": [self.wgpu_state.eye.target.x, self.wgpu_state.eye.target.y, self.wgpu_state.eye.target.z],
-            },
+            "body": self.body_report(),
             "switch_candidate": self.switching.as_ref().and_then(|s| s.session.candidate())
                 .and_then(|e| self.world.get::<&WaylandSurface>(e).ok().map(|s| s.window_id)),
             "focused": self.focused_window()
@@ -364,7 +360,6 @@ impl SpatilState {
     }
 
     fn raised_snapshot(&self, entity: Entity, target: WindowState, height_px: i32, output: &str) -> AnimSnapshot {
-        let mode = self.config.scene_graph.scene_mode();
         let fill = match target {
             WindowState::Fullscreen => 1.0,
             WindowState::Spotlit => self.config.shell.spotlight_fill.clamp(0.1, 1.0),
@@ -374,9 +369,10 @@ impl SpatilState {
         // Every output's logical pixel spans the same angle: a fill of this output's height is
         // a fill of the primary's scaled by the heights.
         let ((_, h), centre) = self.output_slice(output);
+        let body = self.body_of(output);
         let fill = fill * (h / self.primary_size().1.max(1.0)) as f32;
-        let translation = self.wgpu_state.fit_placement_through(mode, height, fill, centre, &self.controller_of(output));
-        let rotation = self.wgpu_state.facing_rotation(mode);
+        let translation = self.wgpu_state.fit_placement(height, fill, centre, &body);
+        let rotation = body.place().pose.rotation();
 
         let mut snapshot = self
             .world
@@ -395,8 +391,6 @@ impl SpatilState {
     }
 
     pub(crate) fn tween_to(&mut self, entity: Entity, end: AnimSnapshot) {
-        // A raised window is posed by us, not by the billboard system.
-        let _ = self.world.remove_one::<Billboard>(entity);
         let Ok(start) = self.world.get::<&Transform>(entity).map(|t| AnimSnapshot::of(&t)) else {
             return;
         };
@@ -404,7 +398,6 @@ impl SpatilState {
             if let Ok(transform) = self.world.query_one_mut::<&mut Transform>(entity) {
                 end.apply_to(transform);
             }
-            self.restore_billboard(entity);
             return;
         }
         let duration = self.config.animation.present_ms;
@@ -417,22 +410,6 @@ impl SpatilState {
             Easing::EaseOutCubic,
             OnComplete::Remove,
         );
-        self.restore_billboard(entity);
-    }
-
-    pub(crate) fn restore_billboard(&mut self, entity: Entity) {
-        if self.is_dialog(entity) {
-            return;
-        }
-        let ambient = self
-            .world
-            .get::<&Presentation>(entity)
-            .map(|p| p.state == WindowState::Ambient)
-            .unwrap_or(true)
-            && !self.world.satisfies::<&Maximized>(entity).unwrap_or(false);
-        if ambient && self.config.scene_graph.scene_mode() == spatil_config::SceneMode::Aether {
-            let _ = self.world.insert_one(entity, Billboard);
-        }
     }
 
     /// Asks the client to close; the window leaves when it destroys its toplevel.

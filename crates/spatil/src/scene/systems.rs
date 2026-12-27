@@ -5,12 +5,10 @@ use cgmath::{Matrix4, Quaternion, Vector3};
 use hecs::{Entity, World};
 use spatil_config::Direction;
 use spatil_world::camera::Camera;
-use spatil_world::mode::billboard_rotation;
 use spatil_world::placement::pick_in_direction;
 
 use crate::scene::WORLD_SCALE;
-use crate::scene::animation::Tween;
-use crate::scene::components::{Billboard, Lift, Minimized, Parent, Popup, Tethered, Transform, WaylandSurface};
+use crate::scene::components::{Lift, Minimized, Parent, Popup, Tethered, Transform, WaylandSurface};
 
 pub const POPUP_LIFT: f32 = 0.02;
 
@@ -154,16 +152,9 @@ fn pose_popups(world: &mut World) {
     }
 }
 
-pub fn update_world_matrices(world: &mut World, camera: &Camera) {
-    let facing = billboard_rotation(camera.eye, camera.target);
-
+pub fn update_world_matrices(world: &mut World) {
     // First pass: Compute local matrices
-    for (_entity, (transform, billboard, tween, lift)) in
-        world.query_mut::<(&mut Transform, Option<&Billboard>, Option<&Tween>, Option<&Lift>)>()
-    {
-        if billboard.is_some() && tween.is_none() {
-            transform.rotation = facing;
-        }
+    for (_entity, (transform, lift)) in world.query_mut::<(&mut Transform, Option<&Lift>)>() {
         let mut matrix = local_matrix(transform);
         if let Some(lift) = lift {
             let normal = transform.rotation * Vector3::unit_z();

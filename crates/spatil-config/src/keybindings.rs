@@ -93,15 +93,15 @@ pub enum Action {
     FocusNext,
     FocusPrev,
     MoveWindow(Direction),
-    Pan(Direction),
     Present,
     Dismiss,
     Fullscreen,
     Minimize,
-    Zoom(Adjust),
+    /// Walks one step forward or back.
+    Step(Adjust),
+    /// Looks one step up or down.
+    Look(Adjust),
     ResetView,
-    Orbit(Direction),
-    Tilt(Adjust),
     OrbCorner(Corner),
     /// Familiar's talk key: hold to talk, tap to type.
     Familiar,
@@ -142,12 +142,10 @@ impl Action {
                 "set_scene" => arg.parse().ok().map(Action::SetScene),
                 "focus" => arg.parse().ok().map(Action::Focus),
                 "move_window" => arg.parse().ok().map(Action::MoveWindow),
-                "pan" => arg.parse().ok().map(Action::Pan),
-                "orbit" => arg.parse().ok().map(Action::Orbit),
                 "orb" => Corner::parse(arg).map(Action::OrbCorner),
-                "zoom" => match arg {
-                    "in" => Some(Action::Zoom(Adjust::Increase)),
-                    "out" => Some(Action::Zoom(Adjust::Decrease)),
+                "step" => match arg {
+                    "closer" => Some(Action::Step(Adjust::Increase)),
+                    "back" => Some(Action::Step(Adjust::Decrease)),
                     _ => None,
                 },
                 "volume" => match arg {
@@ -168,9 +166,9 @@ impl Action {
                     "prev" | "previous" => Some(Action::Layout(LayoutStep::Prev)),
                     _ => None,
                 },
-                "tilt" => match arg {
-                    "up" => Some(Action::Tilt(Adjust::Increase)),
-                    "down" => Some(Action::Tilt(Adjust::Decrease)),
+                "look" => match arg {
+                    "up" => Some(Action::Look(Adjust::Increase)),
+                    "down" => Some(Action::Look(Adjust::Decrease)),
                     _ => None,
                 },
                 _ => None,

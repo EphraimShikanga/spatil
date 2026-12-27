@@ -1,6 +1,7 @@
 //! You, standing in the world: where you are, which way you look, and how you walk.
 
-use cgmath::{InnerSpace, Matrix3, Point3, EuclideanSpace, Rad, Vector3, Zero};
+use cgmath::{EuclideanSpace, InnerSpace, Matrix3, Point3, Quaternion, Rad, Vector3, Zero};
+pub use spatil_config::Travel;
 
 use crate::camera::Camera;
 use crate::landing::Window;
@@ -67,6 +68,11 @@ impl Pose {
         Matrix3::from_angle_y(Rad(self.heading)) * Matrix3::from_angle_x(Rad(self.pitch))
     }
 
+    /// The rotation of a window that looks straight back at you.
+    pub fn rotation(&self) -> Quaternion<f32> {
+        self.axes().into()
+    }
+
     pub fn forward(&self) -> Vector3<f32> {
         -self.axes().z
     }
@@ -98,7 +104,7 @@ impl Pose {
         camera.up = Vector3::unit_y();
     }
 
-    fn close_to(&self, other: &Self) -> bool {
+    pub fn close_to(&self, other: &Self) -> bool {
         (self.position - other.position).magnitude() < SAME_PLACE
             && wrap(self.heading - other.heading).abs() < SAME_PLACE
             && (self.pitch - other.pitch).abs() < SAME_PLACE
@@ -133,13 +139,6 @@ impl State {
 pub struct Place {
     pub pose: Pose,
     pub at_window: bool,
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
-pub enum Travel {
-    #[default]
-    Fly,
-    Fade,
 }
 
 /// How far, or how fast, to walk. Forward is through `ahead` on the plane one unit ahead.

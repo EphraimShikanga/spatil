@@ -31,7 +31,7 @@ pub struct EventDoc {
 }
 
 pub const GROUPS: &[&str] = &[
-    "Windows", "Camera", "State", "Familiar", "Agent", "Capture", "Input",
+    "Windows", "Movement", "State", "Familiar", "Agent", "Capture", "Input",
 ];
 
 const fn cmd(
@@ -107,15 +107,32 @@ pub const COMMANDS: &[CommandDoc] = &[
         args: "x, y, z: the point to look at",
         ..cmd(
             "look_at",
-            "Camera",
-            "Turns and moves the camera to look at a point in the world. With [outputs] model = \"independent\", the camera of the screen under the pointer.",
+            "Movement",
+            "Turns you to face a point in the world, without moving you. With [outputs] model = \"independent\", on the screen under the pointer.",
             "look_at 0 1 -4",
         )
     },
+    CommandDoc {
+        window: "the window to go to",
+        ..cmd(
+            "land",
+            "Movement",
+            "Takes you squarely in front of a window, on the screen under the pointer, and focuses it.",
+            "land 3",
+        )
+    },
+    CommandDoc {
+        args: "yaw, pitch: degrees to the right and up",
+        ..cmd("look", "Movement", "Turns your view, as moving the mouse does while you hold the world modifier.", "look 30 -10")
+    },
+    CommandDoc {
+        args: "forward, right: world units",
+        ..cmd("walk", "Movement", "Walks you forward and to the right; negative goes back and left.", "walk 1.5 0")
+    },
     cmd(
         "reset_view",
-        "Camera",
-        "Takes the camera back to where it starts. With [outputs] model = \"independent\", a screen other than the main one goes back to its slice of the main one's view.",
+        "Movement",
+        "Looks straight ahead, level, at eye height. With [outputs] model = \"independent\", a screen other than the main one goes back to its slice of the main one's view.",
         "reset_view",
     ),
     state(
@@ -128,7 +145,7 @@ pub const COMMANDS: &[CommandDoc] = &[
     ),
     state(
         "outputs",
-        "Every output: its name, make, model and serial, place and size in the layout, mode and modes, transform, scale, power, brightness and what controls it (backlight, ddc, probing or none), which one is primary, which one Familiar is on, how many layer surfaces it drew last frame, and its camera's eye and target. Disabled outputs come last, with enabled false.",
+        "Every output: its name, make, model and serial, place and size in the layout, mode and modes, transform, scale, power, brightness and what controls it (backlight, ddc, probing or none), which one is primary, which one Familiar is on, how many layer surfaces it drew last frame, and where you see it from (eye and target). Disabled outputs come last, with enabled false.",
     ),
     CommandDoc {
         text: "the output's name, a key (mode, position, scale, transform, enabled or brightness) and its value",
@@ -413,8 +430,18 @@ pub const COMMANDS: &[CommandDoc] = &[
         )
     },
     CommandDoc {
-        text: "by: move by a mouse delta instead, as the real screen's mouse does",
-        args: "x, y: a point in the layout of every screen, in logical pixels; with by, a delta",
+        text: "down or up",
+        args: "code: an evdev key or button code; 125 is the left Super key, 272 the left mouse button",
+        ..cmd(
+            "debug_key",
+            "State",
+            "Nested only: presses or lets go of a key or a mouse button, as if a device had.",
+            "debug_key down 125",
+        )
+    },
+    CommandDoc {
+        text: "by: move by a mouse delta instead, as the real screen's mouse does; wheel: turn the wheel instead",
+        args: "x, y: a point in the layout of every screen, in logical pixels; with by, a delta; with wheel, notches right and up",
         ..cmd(
             "debug_pointer",
             "State",

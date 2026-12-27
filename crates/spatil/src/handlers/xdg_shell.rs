@@ -14,7 +14,6 @@ use smithay::reexports::wayland_server::protocol::wl_surface::WlSurface;
 use smithay::wayland::shell::xdg::{
     Configure, PopupSurface, PositionerState, ToplevelSurface, XdgShellHandler, XdgShellState,
 };
-use spatil_config::SceneMode;
 use spatil_world::animation::Easing;
 
 use crate::input::resize::Edges;
@@ -22,9 +21,8 @@ use crate::input::resize::Edges;
 use crate::state::SpatilState;
 use crate::scene::animation::{self, AnimSnapshot, OnComplete};
 use crate::scene::components::{
-    Billboard, Spotlight, Transform, Transient, WaylandSurface, WindowState,
+    Spotlight, Transform, Transient, WaylandSurface, WindowState,
 };
-use crate::scene::mode::default_transform;
 
 impl XdgShellHandler for SpatilState {
     fn xdg_shell_state(&mut self) -> &mut XdgShellState {
@@ -48,22 +46,18 @@ impl XdgShellHandler for SpatilState {
         self.toplevels.push(surface.clone());
 
         let window_id = self.next_window_id();
-        let mode = self.config.scene_graph.scene_mode();
-        let facing = self.wgpu_state.facing_rotation(mode);
-        let mut transform = default_transform(mode, window_id, &self.config.scene_graph, facing);
         let centred = self.take_centred_window();
-        let (spawn, stands) = if centred {
-            (Some(self.centre_spawn_point()), None)
-        } else {
-            self.cursor_spawn_point().map_or((None, None), |(p, s)| (Some(p), s))
+        let at_pointer = if centred { None } else { self.cursor_spawn_point() };
+        let opened_at_pointer = at_pointer.is_some();
+        let (spawn, stands) = at_pointer.unwrap_or_else(|| {
+            let open = self.window_order().len();
+            (if centred { self.centre_spawn_point() } else { self.row_spawn_point(open) }, None)
+        });
+        let transform = Transform {
+            translation: spawn,
+            rotation: if opened_at_pointer { self.wgpu_state.facing_from(spawn) } else { self.wgpu_state.facing_rotation() },
+            ..Transform::default()
         };
-        if let Some(spawn) = spawn {
-            // Facing the eye along the pointer's line of sight, so a window opened off-centre
-            // isn't seen at an angle.
-            let facing = self.wgpu_state.facing_from(mode, spawn);
-            transform = default_transform(mode, window_id, &self.config.scene_graph, facing);
-            transform.translation = spawn;
-        }
         let entity = self.world.spawn((
             transform,
             WaylandSurface::new(surface.wl_surface().clone(), window_id),
@@ -71,12 +65,9 @@ impl XdgShellHandler for SpatilState {
         if let Some(stands) = stands {
             let _ = self.world.insert_one(entity, stands);
         }
-        if mode == SceneMode::Aether {
-            let _ = self.world.insert_one(entity, Billboard);
-        }
         if centred {
             let _ = self.world.insert(entity, (Spotlight, Transient));
-        } else if spawn.is_some()
+        } else if opened_at_pointer
             && let Some(slot) = self.outputs.at(self.pointer_location)
         {
             let _ = self.world.insert_one(entity, crate::outputs::OpenedOn(slot.name().to_string()));

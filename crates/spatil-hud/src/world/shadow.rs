@@ -13,6 +13,8 @@ pub struct LightUniform {
 pub struct ShadowMap {
     pub view: wgpu::TextureView,
     pub sampler: wgpu::Sampler,
+    /// Texels along a side.
+    pub size: u32,
 }
 
 impl ShadowMap {
@@ -48,7 +50,7 @@ impl ShadowMap {
             compare: Some(wgpu::CompareFunction::LessEqual),
             ..Default::default()
         });
-        Self { view, sampler }
+        Self { view, sampler, size }
     }
 }
 

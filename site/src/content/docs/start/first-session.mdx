@@ -1,11 +1,11 @@
 ---
 title: Your first session
-lead: How to move windows, move the camera, and bring one window forward to work in it. Everything here works with the default config.
+lead: How to move windows, walk around the world, and bring one window forward to work in it. Everything here works with the default config.
 order: 4
 ---
 import Key from '../../../components/Key.astro';
 
-Spatil puts every window into one world, and the screen is a camera on that world. A new window opens under the pointer, at the depth you're looking at, so it appears where your attention already is.
+Spatil puts every window into one world, and you stand in it. At a window, it faces you and its text is sharp, and moving the mouse never moves you. A new window opens under the pointer, so it appears where your attention already is.
 
 Nothing on this page happens without the **world modifier**, <kbd>Super</kbd> by default (<Key k="input.world_modifier" />). Without it, the mouse belongs to your apps as usual.
 
@@ -20,25 +20,31 @@ Nothing on this page happens without the **world modifier**, <kbd>Super</kbd> by
 
 A grabbed window lifts slightly on a spring. When you throw one, <Key k="animation.damping" /> sets how much of its speed is left after a second. Windows never snap to a grid. They stay where you leave them, and each scene remembers its own arrangement.
 
-## Move the camera
+## Walk around
 
-| Do this | And the camera |
+Hold <kbd>Super</kbd>. Nothing happens until you move the mouse, turn the wheel or press a walking key. Then a small dot replaces the cursor, in the middle of the screen it was on, and you are travelling:
+
+| While you hold Super | You |
 | --- | --- |
-| <kbd>Super</kbd> + left-drag empty space | orbits around the point under the pointer |
-| <kbd>Super</kbd> + <kbd>Shift</kbd> + left-drag | pans, sliding what you're looking at |
-| <kbd>Super</kbd> + click empty space | flies to that point |
-| <kbd>Super</kbd> + scroll | zooms toward the pointer, and keeps going into the world, however deep the window you're pointing at is |
-| Middle-drag, <kbd>Shift</kbd> + middle-drag | orbits, pans |
+| Move the mouse | look around |
+| Turn the wheel | walk forward and back |
+| Hold <kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> | walk, by where the keys are, on any keyboard layout |
+| Click | land on the window under the dot |
+| Let go | land on the window under the dot, or stay where you are if there is none |
 
-From the keyboard: <kbd>Super</kbd>+<kbd>Shift</kbd> with <kbd>h</kbd> <kbd>j</kbd> <kbd>k</kbd> <kbd>l</kbd> pans, <kbd>Super</kbd>+<kbd>[</kbd> and <kbd>]</kbd> orbit, <kbd>Super</kbd>+<kbd>=</kbd> and <kbd>-</kbd> zoom, and <kbd>Super</kbd>+<kbd>0</kbd> eases back to the default view. On a touchpad, three fingers drag the world like a map and two fingers pinch to zoom ([gestures](/docs/configure/input/#gestures)).
+**Landing** brings you straight in front of a window, at the distance where its text is sharp, on the screen you were using. From behind, it carries you around to the front. In Strata, a window high up lifts you to it, and walking brings you back down.
 
-An orbit with the mouse turns around whatever the pointer is on when you press: a window, a spot on the floor, or the empty space at the view's depth. That point stays under the pointer while the world turns, so you never lose what you were looking at. The keyboard orbits around the centre of the view. Together these reach any viewpoint, including the back of a window. <Key k="input.orbit_speed" />, <Key k="input.pan_speed" /> and <Key k="input.zoom_speed" /> set how fast each one goes.
+If you stay in the open, no window has the keyboard until you land on one or click one.
+
+From the keyboard, <kbd>Super</kbd>+<kbd>=</kbd> and <kbd>-</kbd> take a step closer or back, <kbd>Super</kbd>+<kbd>Page Up</kbd> and <kbd>Page Down</kbd> look up and down, and <kbd>Super</kbd>+<kbd>0</kbd> levels your view at eye height. On a touchpad, three fingers sidestep and a pinch over empty space steps closer or back ([gestures](/docs/configure/input/#gestures)).
+
+<Key k="input.look_speed" /> and <Key k="input.walk_speed" /> set how fast you turn and walk. If flying between places makes you queasy, set <Key k="input.travel" value /> to `fade`: a short fade replaces every flight.
 
 ## Focus and switch
 
 Click a window to focus it. A thin outline in the accent colour marks it (<Key k="input.focus_border_enabled" />). <kbd>Super</kbd> with an arrow key focuses the nearest window in that direction, as you see it.
 
-<kbd>Alt</kbd>+<kbd>Tab</kbd> has no switcher panel. The camera frames each window in turn, most recent first, and lifts it. Keep <kbd>Alt</kbd> held and press <kbd>Tab</kbd> again to step on. Let go to focus the window in view, or press <kbd>Esc</kbd> to go back to where you were.
+<kbd>Alt</kbd>+<kbd>Tab</kbd> has no switcher panel. You land on each window in turn, most recent first, and it lifts slightly. Keep <kbd>Alt</kbd> held and press <kbd>Tab</kbd> again to step on. Let go to focus the window in view, or press <kbd>Esc</kbd> to go back to where you stood.
 
 ## Four ways a window can be
 

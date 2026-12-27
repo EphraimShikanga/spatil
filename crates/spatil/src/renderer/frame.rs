@@ -1,6 +1,6 @@
 use std::collections::HashMap;
 
-use cgmath::{InnerSpace, Matrix4, SquareMatrix};
+use cgmath::{EuclideanSpace, InnerSpace, Matrix4, SquareMatrix, Vector3};
 use spatil_hud::render::gpu::begin_pass;
 use spatil_hud::render::quad::{QuadUniform, hud_mvp, projected_mvp};
 use spatil_hud::render::texture::TexturedQuad;
@@ -67,10 +67,19 @@ fn lerp4(a: [f32; 4], b: [f32; 4], t: f32) -> [f32; 4] {
     ]
 }
 
-/// The frustum covers every screen's worth of floor at `WORLD_SCALE`, plus a margin.
-fn light_view_projection(light_position: [f32; 3], screen: (u32, u32)) -> Matrix4<f32> {
+/// The frustum covers every screen's worth of floor at `WORLD_SCALE` plus a margin, around a
+/// point a little ahead of the eye.
+fn light_view_projection(light_position: [f32; 3], screen: (u32, u32), camera: &Camera, floor: f32, texels: u32) -> Matrix4<f32> {
     let radius = screen.0.max(screen.1) as f32 / crate::scene::WORLD_SCALE / 2.0 + 3.0;
-    pipeline::light_view_projection(light_position, radius)
+    let forward = camera.forward();
+    let ahead = Vector3::new(forward.x, 0.0, forward.z) * radius * 0.5;
+    let centre = Vector3::new(camera.eye.x, floor, camera.eye.z) + ahead;
+    let mut light = pipeline::light_view_projection(light_position, radius) * Matrix4::from_translation(-centre);
+    // The world's origin stays on a whole texel, so the shadows' edges don't crawl as you move.
+    let half = texels.max(1) as f32 / 2.0;
+    let snap = |v: f32| (v * half).round() / half;
+    (light.w.x, light.w.y) = (snap(light.w.x), snap(light.w.y));
+    light
 }
 
 /// The matrices a frame's passes share.
@@ -79,6 +88,14 @@ struct View {
     inv_view_proj: Matrix4<f32>,
     light_view_proj: Matrix4<f32>,
     eye: cgmath::Point3<f32>,
+    forward: Vector3<f32>,
+}
+
+impl View {
+    /// Grows towards the viewer: what is behind sorts first.
+    fn nearness(&self, model: &Matrix4<f32>) -> f32 {
+        (self.eye.to_vec() - model.w.truncate()).dot(self.forward)
+    }
 }
 
 /// Visible surfaces as (index into `quads`, sort key), back to front.
@@ -102,6 +119,8 @@ pub struct RenderTarget<'a> {
     /// The output's place in the layout: the cursor's corners are global.
     pub origin: (f32, f32),
     pub camera: &'a Camera,
+    /// How much of the world a fade covers, 0 to 1.
+    pub veil: f32,
     /// Layer surfaces, the orb and Familiar's panels.
     pub hud: bool,
     /// The cursor quad.
@@ -124,8 +143,7 @@ impl WgpuState {
     /// Poses the eye for this frame and every window's world matrix, once for all outputs.
     pub fn pose_world(&mut self, world: &mut hecs::World) {
         self.pose_camera();
-        // After the camera, because billboards are turned to face it.
-        update_world_matrices(world, &self.eye);
+        update_world_matrices(world);
     }
 
     /// Draws one output's frame into `target.view` (a winit swapchain image or a DRM scanout
@@ -178,8 +196,15 @@ impl WgpuState {
             inv_view_proj: camera
                 .build_inverse_view_projection_matrix()
                 .unwrap_or_else(Matrix4::identity),
-            light_view_proj: light_view_projection(self.strata.light_position, self.world_extent),
+            light_view_proj: light_view_projection(
+                self.strata.light_position,
+                self.world_extent,
+                camera,
+                self.strata.grid_level,
+                self.shadow_map.size,
+            ),
             eye: camera.eye,
+            forward: camera.forward(),
         };
 
         let windows = self.prepare_windows(world, &matrices, &raised, world_hidden, presence);
@@ -206,6 +231,14 @@ impl WgpuState {
         if draw_particles {
             self.prepare_particles(&matrices, camera, field_alpha);
         }
+        let veil = target.veil.clamp(0.0, 1.0);
+        if veil > 0.001 {
+            self.queue.write_buffer(
+                &self.veil.uniform_buffer,
+                0,
+                bytemuck::cast_slice(&[BackdropUniform { color: [clear[0], clear[1], clear[2], veil] }]),
+            );
+        }
         let idle_dim = self.idle_dim.clamp(0.0, 1.0) * IDLE_DIM;
         if idle_dim > 0.001 {
             self.queue.write_buffer(
@@ -224,6 +257,11 @@ impl WgpuState {
             self.draw_windows(&mut pass, &windows.ambient);
             if draw_grid {
                 self.draw_grid(&mut pass);
+            }
+            if veil > 0.001 {
+                pass.set_pipeline(&self.veil.pipeline);
+                pass.set_bind_group(0, &self.veil.uniform_bind_group, &[]);
+                pass.draw(0..3, 0..1);
             }
             // The world is complete; darken all of it, then the modal window draws
             // on top undimmed.
@@ -276,7 +314,7 @@ impl WgpuState {
         let depth_key: HashMap<hecs::Entity, f32> = world
             .query::<&Transform>()
             .iter()
-            .map(|(entity, transform)| (entity, transform.world_matrix.w.z))
+            .map(|(entity, transform)| (entity, view.nearness(&transform.world_matrix)))
             .collect();
         let window_alpha = 1.0 + (self.aether.glass_alpha - 1.0) * presence;
         let window_tint = lerp4([0.0; 4], self.aether.glass_tint, presence);
@@ -365,10 +403,10 @@ impl WgpuState {
                 );
                 let key = match popup {
                     Some(popup) => {
-                        let root = depth_key.get(&popup.root).copied().unwrap_or(model.w.z);
+                        let root = depth_key.get(&popup.root).copied().unwrap_or_else(|| view.nearness(&model));
                         sort_key(popup.root, root) + popup.layer() * POPUP_SORT_EPSILON
                     }
-                    None => sort_key(entity, depth_key.get(&entity).copied().unwrap_or(model.w.z)),
+                    None => sort_key(entity, depth_key.get(&entity).copied().unwrap_or_else(|| view.nearness(&model))),
                 };
                 if modal {
                     modal_list.push((idx, key));
@@ -510,7 +548,7 @@ impl WgpuState {
                 size: self.aether.particle_size,
                 fog_density: self.aether.fog_density,
                 field_alpha,
-                _pad: 0.0,
+                reach: self.aether.field[2],
             }]),
         );
     }

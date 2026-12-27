@@ -49,12 +49,6 @@
       ]
     },
     {
-      "description": "slide the camera across the view plane.",
-      "names": [
-        "pan <left|right|up|down>"
-      ]
-    },
-    {
       "description": "bring the focused window forward at a comfortable working size and dim the world behind it; press again to dismiss. The window is re-configured at the larger size (not just magnified), so text stays sharp. Click the dimmed world to dismiss too.",
       "names": [
         "present"
@@ -79,29 +73,28 @@
       ]
     },
     {
-      "description": "switch windows, most recent first. Hold the binding's modifier (Alt) and press again (Tab) to step; the camera frames each window in turn and lifts it. Letting go focuses it (restoring it if minimized); Escape cancels. Taken by an app holding a shortcuts inhibitor.",
+      "description": "switch windows, most recent first. Hold the binding's modifier (Alt) and press again (Tab) to step; the you go to each window in turn. Letting go focuses it (restoring it if minimized); Escape takes you back. Taken by an app holding a shortcuts inhibitor.",
       "names": [
         "focus_next",
         "focus_prev"
       ]
     },
     {
-      "description": "move the camera / ease it back to default.",
+      "description": "walk one step forward or back.",
       "names": [
-        "zoom <in|out>",
+        "step <closer|back>"
+      ]
+    },
+    {
+      "description": "tilt your view one step.",
+      "names": [
+        "look <up|down>"
+      ]
+    },
+    {
+      "description": "look straight ahead, level, at eye height.",
+      "names": [
         "reset_view"
-      ]
-    },
-    {
-      "description": "nudge the camera around the world.",
-      "names": [
-        "orbit <left|right|up|down>"
-      ]
-    },
-    {
-      "description": "recline the windows more or less (strata only; live).",
-      "names": [
-        "tilt <up|down>"
       ]
     },
     {
@@ -187,7 +180,7 @@
     {
       "action": "exec zen-browser",
       "builtin": false,
-      "combo": "Super+w",
+      "combo": "Super+b",
       "commented": false,
       "lead": [],
       "note": ""
@@ -313,39 +306,7 @@
       "note": ""
     },
     {
-      "action": "pan left",
-      "builtin": true,
-      "combo": "Super+Shift+h",
-      "commented": false,
-      "lead": [],
-      "note": ""
-    },
-    {
-      "action": "pan right",
-      "builtin": true,
-      "combo": "Super+Shift+l",
-      "commented": false,
-      "lead": [],
-      "note": ""
-    },
-    {
-      "action": "pan up",
-      "builtin": true,
-      "combo": "Super+Shift+k",
-      "commented": false,
-      "lead": [],
-      "note": ""
-    },
-    {
-      "action": "pan down",
-      "builtin": true,
-      "combo": "Super+Shift+j",
-      "commented": false,
-      "lead": [],
-      "note": ""
-    },
-    {
-      "action": "zoom in",
+      "action": "step closer",
       "builtin": true,
       "combo": "Super+equal",
       "commented": false,
@@ -353,7 +314,7 @@
       "note": ""
     },
     {
-      "action": "zoom out",
+      "action": "step back",
       "builtin": true,
       "combo": "Super+minus",
       "commented": false,
@@ -430,23 +391,7 @@
       "note": ""
     },
     {
-      "action": "orbit left",
-      "builtin": true,
-      "combo": "Super+bracketleft",
-      "commented": false,
-      "lead": [],
-      "note": ""
-    },
-    {
-      "action": "orbit right",
-      "builtin": true,
-      "combo": "Super+bracketright",
-      "commented": false,
-      "lead": [],
-      "note": ""
-    },
-    {
-      "action": "tilt up",
+      "action": "look up",
       "builtin": true,
       "combo": "Super+Prior",
       "commented": false,
@@ -454,7 +399,7 @@
       "note": "Page Up"
     },
     {
-      "action": "tilt down",
+      "action": "look down",
       "builtin": true,
       "combo": "Super+Next",
       "commented": false,

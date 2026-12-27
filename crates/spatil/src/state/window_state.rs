@@ -13,7 +13,7 @@ use crate::input::resize::{WindowPlane, window_geometry};
 use crate::scene::WORLD_SCALE;
 use crate::scene::animation::{self, AnimSnapshot, Tween};
 use crate::scene::components::{
-    Billboard, Maximized, Minimized, Presentation, Spring, Transform, Velocity, WaylandSurface,
+    Maximized, Minimized, Presentation, Spring, Transform, Velocity, WaylandSurface,
     WindowState,
 };
 use crate::state::SpatilState;
@@ -72,7 +72,7 @@ impl SpatilState {
         self.world.satisfies::<&Maximized>(entity).unwrap_or(false)
     }
 
-    fn is_raised(&self, entity: Entity) -> bool {
+    pub(crate) fn is_raised(&self, entity: Entity) -> bool {
         self.world
             .get::<&Presentation>(entity)
             .is_ok_and(|p| p.state != WindowState::Ambient)
@@ -101,13 +101,13 @@ impl SpatilState {
                 return;
             };
             let size = self.geometry_size(entity, &toplevel);
-            let camera = self.wgpu_state.camera_controller.pose();
+            let from = self.wgpu_state.body.place();
             let _ = self.world.insert_one(
                 entity,
                 Maximized {
                     size,
                     pose,
-                    camera,
+                    from,
                     centre: pose.translation,
                     rotation: pose.rotation,
                     back: Vector3::zero(),
@@ -133,20 +133,22 @@ impl SpatilState {
         });
         toplevel.send_configure();
 
-        let mode = self.config.scene_graph.scene_mode();
+        let Some(from) = self.world.get::<&Maximized>(entity).ok().map(|m| m.from.pose) else {
+            return;
+        };
         let screen = { let (w, h) = self.primary_size(); (w as f32, h as f32) };
         // One buffer pixel per screen pixel: the view is exactly the screen's height deep;
         // at that depth a screen pixel is a buffer pixel, so the area's offset moves it there.
-        let camera = self.wgpu_state.settled_camera(mode);
-        let (right, up) = camera.screen_axes();
+        let axes = from.axes();
         let (dx, dy) = area_offset(area, screen);
-        let centre = self.wgpu_state.fit_placement(mode, screen.1 / WORLD_SCALE, 1.0)
-            + (right * dx - up * dy) / WORLD_SCALE;
-        let rotation = self.wgpu_state.facing_rotation(mode);
+        let centre = from.position
+            + from.forward() * self.wgpu_state.working_distance()
+            + (axes.x * dx - axes.y * dy) / WORLD_SCALE;
+        let rotation = from.rotation();
         if let Ok(mut maximized) = self.world.get::<&mut Maximized>(entity) {
             maximized.centre = centre;
             maximized.rotation = rotation;
-            maximized.back = camera.forward().normalize();
+            maximized.back = from.forward();
         }
         let Ok(mut end) = self.world.get::<&Transform>(entity).map(|t| AnimSnapshot::of(&t)) else {
             return;
@@ -165,12 +167,10 @@ impl SpatilState {
             self.tween_to(entity, end);
             return;
         }
-        let _ = self.world.remove_one::<Billboard>(entity);
         let _ = self.world.remove_one::<Tween>(entity);
         if let Ok(transform) = self.world.query_one_mut::<&mut Transform>(entity) {
             end.apply_to(transform);
         }
-        self.restore_billboard(entity);
     }
 
     fn maximized_translation(&self, entity: Entity) -> Option<Vector3<f32>> {
@@ -271,11 +271,11 @@ impl SpatilState {
         });
         toplevel.send_configure();
         self.pose_window(entity, saved.pose);
-        self.wgpu_state.camera_controller.set_pose(saved.camera);
+        self.go_to_place(saved.from);
     }
 
     /// A grabbed maximized window comes back to its own size where it is, turned back to its
-    /// old angle; the camera stays. Returns restored ÷ maximized size, per axis.
+    /// old angle; you stay. Returns restored ÷ maximized size, per axis.
     pub fn unmaximize_for_drag(&mut self, entity: Entity) -> Option<(f32, f32)> {
         if !self.is_maximized(entity) {
             return None;
@@ -292,7 +292,6 @@ impl SpatilState {
         if let Ok(transform) = self.world.query_one_mut::<&mut Transform>(entity) {
             transform.rotation = saved.pose.rotation;
         }
-        self.restore_billboard(entity);
         Some((
             saved.size.0 as f32 / maximized.0.max(1) as f32,
             saved.size.1 as f32 / maximized.1.max(1) as f32,

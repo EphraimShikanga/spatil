@@ -13,7 +13,8 @@ pub struct ParticleUniform {
     pub size: f32,
     pub fog_density: f32,
     pub field_alpha: f32,
-    pub _pad: f32,
+    /// The cloud follows the eye and shows this far; 0 leaves it where it is.
+    pub reach: f32,
 }
 
 /// Deterministic point cloud filling `[+-half_w, +-half_h] x [0, -depth]`. A fixed
@@ -35,6 +36,19 @@ pub fn generate_particles(count: u32, half_w: f32, half_h: f32, depth: f32) -> V
             ]
         })
         .collect()
+}
+
+/// As many stars per unit of space as `generate_particles` gives, in a cube that can repeat
+/// every `2 * depth` around the eye.
+pub fn generate_surrounding(count: u32, half_w: f32, half_h: f32, depth: f32) -> Vec<[f32; 3]> {
+    const MOST: f32 = 60_000.0;
+    let (own, cube) = (4.0 * half_w * half_h * depth, (2.0 * depth).powi(3));
+    let count = (count as f32 * cube / own.max(1e-3)).min(MOST) as u32;
+    let mut stars = generate_particles(count, depth, depth, 2.0 * depth);
+    for star in &mut stars {
+        star[2] += depth;
+    }
+    stars
 }
 
 pub struct ParticlePipeline {

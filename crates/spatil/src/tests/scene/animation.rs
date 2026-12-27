@@ -96,7 +96,7 @@ fn a_spring_settles_on_its_anchor() {
 
 #[test]
 fn an_axis_spring_leaves_the_perpendicular_throw_alone() {
-    // The drag-release case: settle the camera-forward lift (Z) without
+    // The drag-release case: settle the lift toward you (Z) without
     // cancelling the in-plane throw (X).
     let mut world = World::new();
     let e = world.spawn((Transform {
@@ -152,4 +152,18 @@ fn snapshot_lerp_interpolates_linearly() {
     let m = a.lerp(&b, 0.5);
     assert_eq!(m.translation, Vector3::new(1.0, 2.0, 3.0));
     assert!((m.opacity - 0.5).abs() < 1e-6);
+}
+
+#[test]
+fn a_window_opens_and_closes_along_the_way_it_faces() {
+    use cgmath::{Deg, Rotation3};
+    let mut resting = pose_at(1.0);
+    resting.rotation = Quaternion::from_angle_y(Deg(90.0));
+    // Its front is +X, so it comes from, and goes to, -X.
+    for away in [open_start(SceneMode::Aether, &resting), close_end(SceneMode::Aether, &resting)] {
+        assert!(away.translation.x < 0.7 && away.translation.z.abs() < 1e-5, "{:?}", away.translation);
+    }
+    // Laid on its back on the floor, whichever way it faced: its front is up.
+    let front = open_start(SceneMode::Strata, &resting).rotation * Vector3::unit_z();
+    assert!((front - Vector3::unit_y()).magnitude() < 1e-5, "{front:?}");
 }

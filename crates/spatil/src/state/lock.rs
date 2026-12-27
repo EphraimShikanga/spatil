@@ -127,7 +127,6 @@ impl SpatilState {
             pointer.frame(self);
         }
         self.drag = None;
-        self.navigate = None;
         self.familiar.close_menu();
         self.familiar.cancel_listening();
     }

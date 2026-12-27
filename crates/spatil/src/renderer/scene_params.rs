@@ -1,7 +1,4 @@
-use cgmath::Zero;
 use spatil_config::{Aether, Input, Strata, parse_hex_color};
-use spatil_world::mode::CameraFraming;
-
 
 pub struct InteractionParams {
     pub focus_border_color: [f32; 4],
@@ -24,9 +21,6 @@ impl InteractionParams {
     }
 }
 
-/// How far above the floor the eye always stays, in world units.
-pub const EYE_ABOVE_FLOOR: f32 = 0.15;
-
 pub struct StrataParams {
     pub grid_color: [f32; 4],
     pub void_color: [f32; 4],
@@ -36,9 +30,6 @@ pub struct StrataParams {
     pub grid_extent: f32,
     pub grid_level: f32,
     pub fog_density: f32,
-    pub camera_distance: f32,
-    pub camera_elevation: f32,
-    pub camera_orbit: f32,
     pub enable_shadows: bool,
 }
 
@@ -53,20 +44,7 @@ impl StrataParams {
             grid_extent: strata.grid_extent,
             grid_level: strata.grid_level,
             fog_density: strata.fog_density,
-            camera_distance: strata.camera_distance,
-            camera_elevation: strata.camera_elevation,
-            camera_orbit: strata.camera_orbit,
             enable_shadows: strata.enable_shadows,
-        }
-    }
-
-    pub fn camera_framing(&self) -> CameraFraming {
-        CameraFraming {
-            distance: self.camera_distance,
-            elevation: self.camera_elevation,
-            orbit: self.camera_orbit,
-            target: cgmath::Vector3::zero(),
-            floor: Some(self.grid_level + EYE_ABOVE_FLOOR),
         }
     }
 }
@@ -78,11 +56,8 @@ pub struct AetherParams {
     pub glass_alpha: f32,
     pub particle_size: f32,
     pub fog_density: f32,
-    pub camera_distance: f32,
     pub field: [f32; 3],
     pub particle_count: u32,
-    pub parallax_enabled: bool,
-    pub parallax_strength: f32,
 }
 
 impl AetherParams {
@@ -94,19 +69,8 @@ impl AetherParams {
             glass_alpha: aether.glass_alpha,
             particle_size: aether.particle_size,
             fog_density: aether.fog_density,
-            camera_distance: aether.camera_distance,
             field: [aether.field_width, aether.field_height, aether.field_depth],
             particle_count: aether.particle_count,
-            parallax_enabled: aether.parallax_enabled,
-            parallax_strength: aether.parallax_strength,
-        }
-    }
-
-    pub fn parallax(&self) -> f32 {
-        if self.parallax_enabled {
-            self.parallax_strength
-        } else {
-            0.0
         }
     }
 }

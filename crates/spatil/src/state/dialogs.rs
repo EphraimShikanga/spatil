@@ -7,7 +7,7 @@ use smithay::wayland::shell::xdg::ToplevelSurface;
 
 use crate::scene::WORLD_SCALE;
 use crate::scene::components::{
-    Billboard, Modal, ModalDim, Placement, Spotlight, Spring, Tethered, Transform, Velocity, WaylandSurface,
+    Modal, ModalDim, Placement, Spotlight, Spring, Tethered, Transform, Velocity, WaylandSurface,
 };
 use crate::scene::animation::Tween;
 use crate::scene::tether;
@@ -80,7 +80,7 @@ impl SpatilState {
     }
 
     fn become_dialog(&mut self, entity: Entity, parent: Entity, toplevel: &ToplevelSurface) {
-        let _ = self.world.remove::<(Billboard, Velocity, Spring, Placement, Spotlight)>(entity);
+        let _ = self.world.remove::<(Velocity, Spring, Placement, Spotlight)>(entity);
         let mapped = self.world.get::<&WaylandSurface>(entity).is_ok_and(|s| s.committed_at.is_some());
         let tween_running = self.world.remove_one::<Tween>(entity).is_ok();
         let _ = self.world.insert_one(
@@ -117,7 +117,6 @@ impl SpatilState {
                 transform.scale = Vector3::new(size.0 as f32 / WORLD_SCALE, size.1 as f32 / WORLD_SCALE, 1.0);
             }
         }
-        self.restore_billboard(entity);
         self.remember_placement(entity);
     }
 
