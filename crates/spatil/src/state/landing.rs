@@ -11,7 +11,7 @@ use crate::outputs::{model_lens, symmetric_lens};
 use crate::scene::WORLD_SCALE;
 use crate::scene::animation::{self, AnimSnapshot};
 use crate::scene::components::{
-    Maximized, Minimized, Popup, Presentation, Spotlight, Tethered, Transform, Unplaced, WaylandSurface, WindowState,
+    Asked, Maximized, Minimized, Popup, Presentation, Spotlight, Tethered, Transform, Unplaced, WaylandSurface, WindowState,
 };
 use crate::state::SpatilState;
 
@@ -164,16 +164,59 @@ impl SpatilState {
         self.place_opening(entity);
         if self.world.remove_one::<Unplaced>(entity).is_err()
             || self.world.satisfies::<&Spotlight>(entity).unwrap_or(false)
-            || self.is_dialog(entity)
-            || !self.may_be_moved()
         {
             return;
         }
-        self.land_on(entity);
+        let raised = self.raised_here();
+        if self.is_dialog(entity) {
+            if raised.is_some_and(|(window, _)| window == self.family_root(entity)) {
+                self.focus_entity(entity);
+            }
+            return;
+        }
+        if let Some((window, _)) = raised {
+            if window == entity || !self.asked_for(entity, window) {
+                return;
+            }
+            self.step_out(window);
+        }
+        if self.may_be_moved() {
+            self.land_on(entity);
+            self.focus_entity(entity);
+        }
     }
 
+    /// Nothing else has you: not a trip, not a window in your hands. One raised on another
+    /// output is no reason to stay.
     fn may_be_moved(&self) -> bool {
-        !self.travel.going() && !self.busy_with_a_window() && !self.seat.get_pointer().is_some_and(|p| p.is_grabbed())
+        !self.travel.going()
+            && !self.handling_a_window()
+            && self.raised_here().is_none()
+            && !self.seat.get_pointer().is_some_and(|p| p.is_grabbed())
+    }
+
+    /// A window asks for you through an activation token. `asked`: you did something to bring it.
+    pub(crate) fn window_asks_for_you(&mut self, entity: Entity, asked: bool, launched: bool) {
+        let entity = self.family_root(entity);
+        if self.world.satisfies::<&Unplaced>(entity).unwrap_or(false) {
+            // Not shown yet: `land_opened` decides.
+            if asked {
+                let _ = self.world.insert_one(entity, Asked);
+            }
+            return;
+        }
+        let raised = self.raised_here().map(|(window, _)| window).filter(|window| *window != entity);
+        match raised {
+            Some(_) if !asked => {
+                tracing::debug!("a window you didn't ask for stays behind the raised one");
+            }
+            Some(window) => {
+                self.step_out(window);
+                self.go_to_window(entity);
+            }
+            None if launched => self.go_to_window(entity),
+            None => self.activate_window(entity),
+        }
     }
 
     /// Lands on a window and gives it the keyboard, or its open dialog.

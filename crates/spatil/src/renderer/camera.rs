@@ -1,6 +1,6 @@
 use cgmath::Vector3;
 use spatil_config::SceneMode;
-use spatil_world::body::{Body, Family};
+use spatil_world::body::{Body, Family, Pose};
 use spatil_world::camera::Camera;
 use spatil_world::mode::fit_distance;
 
@@ -35,8 +35,7 @@ impl WgpuState {
 
     /// Where something `height` tall fills `fill` of the primary's height, on the ray through
     /// `centre` of the image plane at distance 1 (an output's slice centre).
-    pub fn fit_placement(&self, height: f32, fill: f32, centre: [f32; 2], body: &Body) -> Vector3<f32> {
-        let pose = body.place().pose;
+    pub fn fit_placement(&self, height: f32, fill: f32, centre: [f32; 2], pose: &Pose) -> Vector3<f32> {
         pose.position + pose.through(centre) * fit_distance(self.eye.fovy, height, fill)
     }
 

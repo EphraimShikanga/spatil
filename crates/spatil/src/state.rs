@@ -1,3 +1,4 @@
+pub mod asked;
 pub mod client;
 pub mod layers;
 pub mod lock;
@@ -194,6 +195,7 @@ pub struct SpatilState {
     pub window_backs: window_back::WindowBacks,
     pub resize: Option<crate::input::resize::Resize>,
     pub last_input: Instant,
+    pub asking: asked::Asking,
     /// The orb, the control centre and the on-screen displays (familiar/host.rs feeds it).
     pub familiar: Familiar,
     pub tray: Tray,
@@ -468,6 +470,7 @@ impl SpatilState {
             window_backs: Default::default(),
             resize: None,
             last_input: Instant::now(),
+            asking: Default::default(),
             familiar,
             tray: Tray::default(),
             pending_menu: None,
@@ -634,6 +637,7 @@ impl SpatilState {
             self.point_again();
         }
         self.tick_output_views(dt_ms);
+        self.carry_raised();
         self.wgpu_state.scene_transition.tick(dt_ms);
         self.tick_lens_ease(dt_ms);
         self.tick_backdrop(dt_ms);

@@ -8,7 +8,7 @@ use smithay::reexports::wayland_server::protocol::wl_surface::WlSurface;
 use spatil_world::spring::critical_spring_step_scalar;
 use spatil_world::switching::{Ending, Held, Owner, Switch, switch_order};
 
-use crate::scene::components::{Lift, Minimized, Popup, Spring, Tethered, Transform, WaylandSurface};
+use crate::scene::components::{Lift, Minimized, Popup, Spring, SteppedOut, Tethered, Transform, WaylandSurface, WindowState};
 use crate::state::SpatilState;
 
 /// As far toward the viewer as a dragged window lifts.
@@ -23,6 +23,8 @@ fn held(mods: &ModifiersState) -> Held {
 pub struct Switching {
     pub session: Switch<Entity>,
     pub risen: Option<(Entity, Vector3<f32>)>,
+    /// The raised window you left to look around; Esc brings it back.
+    left: Option<(Entity, WindowState)>,
 }
 
 impl SpatilState {
@@ -37,6 +39,7 @@ impl SpatilState {
         let world = &self.world;
         self.mru.retain(|e| *e != window && world.contains(*e));
         self.mru.insert(0, window);
+        let _ = self.world.remove_one::<SteppedOut>(window);
     }
 
     /// Toplevels in switching order.
@@ -91,7 +94,7 @@ impl SpatilState {
             let Some(session) = Switch::begin(self.window_order(), focused, place, owner) else {
                 return;
             };
-            self.switching = Some(Switching { session, risen: None });
+            self.switching = Some(Switching { session, risen: None, left: None });
         }
         let Some(mut switching) = self.switching.take() else {
             return;
@@ -100,6 +103,11 @@ impl SpatilState {
         if let Some(step) = step {
             if let Some(left) = step.left.filter(|l| *l != step.entered) {
                 self.pass_candidate(&mut switching, left);
+            }
+            // It would hide the windows you're choosing from.
+            if let Some((raised, state)) = self.raised_here() {
+                self.step_out(raised);
+                switching.left = Some((raised, state));
             }
             self.enter_candidate(&mut switching, step.entered);
         }
@@ -158,12 +166,11 @@ impl SpatilState {
         let ending = switching.session.end(commit, |e| self.switch_candidate_alive(e));
         match ending {
             Ending::Focus(window) => {
-                if let Some((other, _)) = self.modal_window()
-                    && other != window
-                {
-                    self.return_to_ambient(other);
-                }
-                if !self.restore_window(window) {
+                let was = switching.left.filter(|(left, _)| *left == window).map(|(_, state)| state);
+                let was = was.or_else(|| self.world.satisfies::<&SteppedOut>(window).unwrap_or(false).then_some(WindowState::Fullscreen));
+                if let Some(state) = was {
+                    self.raise_window(window, state);
+                } else if !self.restore_window(window) {
                     self.focus_entity(window);
                 }
             }
@@ -174,6 +181,11 @@ impl SpatilState {
                     self.spring_to(risen, sunk);
                 }
                 self.go_to_place(place);
+                if let Some((left, state)) = switching.left
+                    && self.switch_candidate_alive(left)
+                {
+                    self.raise_window(left, state);
+                }
             }
         }
     }

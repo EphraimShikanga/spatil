@@ -5,11 +5,12 @@ use smithay::reexports::wayland_server::Resource;
 use smithay::utils::SERIAL_COUNTER;
 use smithay::wayland::shell::xdg::ToplevelSurface;
 use spatil_world::animation::Easing;
+use spatil_world::body::Pose;
 
 use crate::scene::WORLD_SCALE;
-use crate::scene::animation::{self, AnimSnapshot, OnComplete};
+use crate::scene::animation::{self, AnimSnapshot, OnComplete, Tween};
 use crate::scene::components::{
-    Maximized, Minimized, Modal, ModalDim, Popup, Presentation, Tethered, Transform, Transient, WaylandSurface,
+    Maximized, Minimized, Modal, ModalDim, Popup, Presentation, SteppedOut, Tethered, Transform, Transient, WaylandSurface,
     WindowState,
 };
 use crate::state::SpatilState;
@@ -114,6 +115,50 @@ impl SpatilState {
             .collect()
     }
 
+    /// The window that hides the world, or dims it, where you are: on the pointer's output.
+    pub(crate) fn raised_here(&self) -> Option<(Entity, WindowState)> {
+        match self.config.outputs.model_mode().0 {
+            spatil_config::OutputModel::Mirror => self.modal_window(),
+            _ => self.modal_on(self.outputs.at(self.pointer_location).or(self.outputs.primary())?.name()),
+        }
+    }
+
+    /// Whether `entity`, going fullscreen by itself, would cover a raised window you're using.
+    pub(crate) fn would_cover_unasked(&mut self, entity: Entity, output: Option<String>) -> bool {
+        let output = self.raise_output(entity, output);
+        match self.modal_on(&output) {
+            Some((raised, _)) if raised != entity && self.focused_entity() != Some(entity) => !self.asked_for(entity, raised),
+            _ => false,
+        }
+    }
+
+    /// Puts a raised window back in the world because you're going to another one.
+    pub(crate) fn step_out(&mut self, entity: Entity) {
+        let fullscreen = self.world.get::<&Presentation>(entity).is_ok_and(|p| p.state == WindowState::Fullscreen);
+        self.return_to_ambient(entity);
+        if fullscreen {
+            let _ = self.world.insert_one(entity, SteppedOut);
+        }
+    }
+
+    /// Keeps raised windows filling their outputs while you move.
+    pub(crate) fn carry_raised(&mut self) {
+        for (entity, state, output) in self.modal_windows() {
+            let body = self.body_of(&output);
+            if !body.moving() {
+                continue;
+            }
+            let height = self.raised_size(state, &output).1;
+            let carried = self.raised_snapshot(entity, state, height, &output, body.pose());
+            if let Ok((transform, tween)) = self.world.query_one_mut::<(&mut Transform, Option<&mut Tween>)>(entity) {
+                match tween {
+                    Some(tween) => (tween.end.translation, tween.end.rotation) = (carried.translation, carried.rotation),
+                    None => (transform.translation, transform.rotation) = (carried.translation, carried.rotation),
+                }
+            }
+        }
+    }
+
     pub fn anything_raised(&self) -> bool {
         self.modal_window().is_some() || !self.spotlit_windows().is_empty()
     }
@@ -175,7 +220,7 @@ impl SpatilState {
             && let Some((other, _)) = self.modal_on(&output)
             && other != entity
         {
-            self.return_to_ambient(other);
+            self.step_out(other);
         }
 
         let saved = self.world.get::<&Presentation>(entity).ok().map(|p| (p.ambient, p.ambient_size));
@@ -216,7 +261,7 @@ impl SpatilState {
         }
         self.focus_entity(entity);
 
-        let end = self.raised_snapshot(entity, target, height, &output);
+        let end = self.raised_snapshot(entity, target, height, &output, &self.body_of(&output).place().pose);
         self.tween_to(entity, end);
     }
 
@@ -370,7 +415,7 @@ impl SpatilState {
         (((w * fill) as i32).max(1), ((h * fill) as i32).max(1))
     }
 
-    fn raised_snapshot(&self, entity: Entity, target: WindowState, height_px: i32, output: &str) -> AnimSnapshot {
+    fn raised_snapshot(&self, entity: Entity, target: WindowState, height_px: i32, output: &str, pose: &Pose) -> AnimSnapshot {
         let fill = match target {
             WindowState::Fullscreen => 1.0,
             WindowState::Spotlit => self.config.shell.spotlight_fill.clamp(0.1, 1.0),
@@ -380,10 +425,9 @@ impl SpatilState {
         // Every output's logical pixel spans the same angle: a fill of this output's height is
         // a fill of the primary's scaled by the heights.
         let ((_, h), centre) = self.output_slice(output);
-        let body = self.body_of(output);
         let fill = fill * (h / self.primary_size().1.max(1.0)) as f32;
-        let translation = self.wgpu_state.fit_placement(height, fill, centre, &body);
-        let rotation = body.place().pose.rotation();
+        let translation = self.wgpu_state.fit_placement(height, fill, centre, pose);
+        let rotation = pose.rotation();
 
         let mut snapshot = self
             .world

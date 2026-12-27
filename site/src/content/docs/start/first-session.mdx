@@ -11,7 +11,7 @@ Nothing on this page happens without the **world modifier**, <kbd>Super</kbd> by
 
 ## Open a window
 
-A new window opens to the right of the one you're at, in line with it and past any window already there. If you're out in the open, it opens in front of you. Either way you go to it, and it has the keyboard. If you're travelling when it opens, you stay where you are.
+A new window opens to the right of the one you're at, in line with it and past any window already there. If you're out in the open, it opens in front of you. Either way you go to it, and it has the keyboard. If you're travelling when it opens, you stay where you are. If a window is fullscreen, it depends on [who opened the new one](#a-window-opens-while-another-is-fullscreen).
 
 ## Move a window
 
@@ -62,6 +62,14 @@ Click a window in front of you to focus it. A thin outline in the accent colour 
 - **Spotlit.** A window launched from Familiar opens in the middle of the view at its own size, covering about <Key k="shell.spotlight_fill" value /> of it, with the world dimmed behind it.
 - **Presented.** <kbd>Super</kbd>+<kbd>Space</kbd> brings the focused window forward and resizes it to <Key k="input.present_fill" value /> of the screen, so its text stays sharp. The world dims behind it (<Key k="input.backdrop_dim" />). Press the keys again, or click the dimmed world, to send it back. <kbd>Esc</kbd> is left to your app.
 - **Fullscreen.** <kbd>Super</kbd>+<kbd>f</kbd>, or when the app asks for it.
+
+### A window opens while another is fullscreen
+
+- **You opened it**, with a shortcut, a link or a command: you step out of fullscreen and land on it. <kbd>Alt</kbd>+<kbd>Tab</kbd> back to the window you left makes it fullscreen again. A video inside a web page is the exception: the browser comes back fullscreen, and you make the video fullscreen again yourself.
+- **It opened by itself:** fullscreen stays and keeps the keyboard. The new window waits in the world, and <kbd>Alt</kbd>+<kbd>Tab</kbd> takes you to it.
+- **It's a dialog of the fullscreen app:** it opens on top.
+
+Fullscreen on another screen isn't touched. If Spatil can't tell who opened a window, fullscreen stays.
 
 ## Minimize into depth
 

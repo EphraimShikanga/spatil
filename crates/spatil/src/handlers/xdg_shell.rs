@@ -37,9 +37,13 @@ impl XdgShellHandler for SpatilState {
             self.config.windows.default_width,
             self.config.windows.default_height,
         );
+        // Behind a raised window it can't be seen: whether it gets the keyboard waits until it shows.
+        let focused = !self.session_locked() && self.raised_here().is_none();
         surface.with_pending_state(|state| {
             state.size = Some(default_size.into());
-            state.states.set(xdg_toplevel::State::Activated);
+            if focused {
+                state.states.set(xdg_toplevel::State::Activated);
+            }
         });
         surface.send_configure();
 
@@ -57,7 +61,7 @@ impl XdgShellHandler for SpatilState {
             let _ = self.world.insert(entity, (Spotlight, Transient));
         }
 
-        if !self.session_locked()
+        if focused
             && let Some(keyboard) = self.seat.get_keyboard()
         {
             let serial = SERIAL_COUNTER.next_serial();
@@ -131,6 +135,10 @@ impl XdgShellHandler for SpatilState {
             }
             Some(entity) => {
                 let named = output.as_ref().and_then(Output::from_resource).map(|o| o.name());
+                if self.would_cover_unasked(entity, named.clone()) {
+                    surface.send_configure();
+                    return;
+                }
                 self.raise_window_on(entity, WindowState::Fullscreen, named);
             }
             // No scene entity yet: the client is still owed a configure or it hangs.

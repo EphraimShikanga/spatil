@@ -99,6 +99,9 @@ impl SpatilState {
             return;
         }
         self.note_input();
+        if button_state == ButtonState::Pressed {
+            self.asking.note_press(std::time::Instant::now());
+        }
         if self.session_locked() {
             self.locked_pointer_button(button_code, button_state);
             return;

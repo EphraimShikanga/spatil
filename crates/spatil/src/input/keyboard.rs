@@ -93,6 +93,9 @@ impl SpatilState {
             return;
         }
         self.note_input();
+        if key_state == KeyState::Pressed {
+            self.asking.note_press(std::time::Instant::now());
+        }
         let Some(keyboard) = self.seat.get_keyboard() else {
             return;
         };
@@ -219,11 +222,7 @@ impl SpatilState {
 
     pub(crate) fn run_action(&mut self, action: Action) {
         match action {
-            Action::Exec(cmd) => {
-                if let Err(err) = crate::familiar::launch::shell_command(&cmd).spawn() {
-                    tracing::warn!("failed to exec {cmd:?}: {err}");
-                }
-            }
+            Action::Exec(cmd) => self.launch(&cmd),
             Action::Hook(spec) => self.run_hook(&spec),
             Action::CloseWindow => self.close_focused_window(),
             Action::Quit => self.should_quit = true,

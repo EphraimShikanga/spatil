@@ -83,6 +83,12 @@ pub struct Spotlight;
 /// Not shown yet: each new size places it again. A script that moves it takes this away.
 pub struct Unplaced;
 
+/// You asked for this window: an app you started, or were using, vouched for it.
+pub struct Asked;
+
+/// You left this window while it was fullscreen: switching back to it makes it fullscreen again.
+pub struct SteppedOut;
+
 /// A control application the orb opened: dismissing it closes it instead of
 /// returning it to the world.
 pub struct Transient;

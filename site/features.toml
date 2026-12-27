@@ -293,7 +293,7 @@ status = "works"
 shipped = 2026-12-27
 phase = ""
 source = "world"
-summary = "A new window opens right of the one you're at, in line with it, or in front of you in the open. You go to it, and it has the keyboard."
+summary = "A new window opens right of the one you're at, in line with it, or in front of you in the open. You go to it, and it has the keyboard. One that opens by itself never takes you out of fullscreen."
 demo = "none"
 docs = "start/first-session"
 

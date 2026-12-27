@@ -271,6 +271,7 @@ impl SpatilState {
             return;
         }
         self.note_input();
+        self.asking.note_press(std::time::Instant::now());
         self.cursor.touched = true;
         let serial = SERIAL_COUNTER.next_serial();
         if !self.session_locked() && self.momentum_in_flight() {
