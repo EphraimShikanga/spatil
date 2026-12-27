@@ -21,7 +21,7 @@
 # `body` the two sentences under it.
 
 schema = 1
-as_of = "2026-12-19"
+as_of = "2026-12-27"
 
 [[chapter]]
 n = 0
@@ -35,7 +35,7 @@ n = 1
 slug = "space"
 title = "Space"
 line = "Every window is an object: a position, a size, a rotation. The screen is your view of it."
-body = "Spatil keeps every window in one 3D scene, and you stand in it. Throw a window and it glides, then settles where it lands."
+body = "Spatil keeps every window in one 3D scene, and you stand in it. Pick a window up and carry it, or throw it: it settles in the next free place that way."
 
 [[chapter]]
 n = 2
@@ -49,7 +49,7 @@ n = 3
 slug = "find"
 title = "Find anything"
 line = "However many windows you have, they're in one place, and you can always see the whole of it."
-body = "Alt+Tab doesn't open a list. You fly to each window in turn, most recent first. Step back and you see the world around it."
+body = "Alt+Tab doesn't open a list. You fly to each window in turn, most recent first. Super+Tab takes you to another village, where the windows for something else are."
 
 [[chapter]]
 n = 4
@@ -230,7 +230,7 @@ line = "Plug in monitors and each looks into the same world, at its own mode, pl
 [[step]]
 until = 2026-12-27
 title = "Inside the world"
-line = "You stand in it: hold Super to look around and walk, let go on a window to land in front of it."
+line = "You stand in it: hold Super to look around and walk, let go on a window to land in front of it. Windows stand in villages, one for each thing you're doing, and keep their places."
 
 # ── 1 Space ─────────────────────────────────────────────────────────────────────────
 
@@ -293,9 +293,9 @@ status = "works"
 shipped = 2026-12-27
 phase = ""
 source = "world"
-summary = "A new window opens right of the one you're at, in line with it, or in front of you in the open. You go to it, and it has the keyboard. One that opens by itself never takes you out of fullscreen."
+summary = "A new window takes the next free place in the village you're in, or starts one in the open. You go to it, and it has the keyboard. One that opens by itself never takes you out of fullscreen."
 demo = "none"
-docs = "start/first-session"
+docs = "start/villages"
 
 [[feature]]
 slug = "window-backs"
@@ -311,13 +311,13 @@ docs = "start/first-session"
 
 [[feature]]
 slug = "throw"
-name = "Throw and glide"
+name = "Carry and throw"
 chapter = "space"
 status = "works"
 shipped = 2026-07-15
 phase = ""
 source = "world-interaction"
-summary = "A grabbed window lifts on a spring. Let go while moving and it glides, then settles."
+summary = "Pick a window up and walk with it. The place it would land on lights up, and another window there swaps with it. Let go with a flick and it settles in the next free place that way."
 demo = "real"
 touch = "Drag a pane and throw it."
 docs = "start/first-session"
@@ -425,10 +425,22 @@ status = "works"
 shipped = 2026-12-15
 phase = "A6"
 source = "A6"
-summary = "Alt+Tab with no switcher panel: you land on each window in turn, most recent first. Minimized windows rise while they're chosen."
+summary = "Alt+Tab with no switcher panel: you land on each window of the village in turn, most recent first. Super with an arrow goes to the window beside this one, or the floor above or below."
 demo = "real"
 touch = "Use the arrow keys: the camera frames each pane in turn."
 docs = "start/first-session"
+
+[[feature]]
+slug = "village-switching"
+name = "Village switching"
+chapter = "find"
+status = "works"
+shipped = 2026-12-27
+phase = ""
+source = "world"
+summary = "Super+Tab takes you to the village you were last in. Hold Super and a row of their names shows, and you travel when you let go. Super+1 to 9 go to one by its number."
+demo = "none"
+docs = "start/villages"
 
 [[feature]]
 slug = "overview"
@@ -483,16 +495,16 @@ touch = "A slider bends the row of panes into an arc."
 needs = "A layout that turns each window toward the viewer. Not yet in a roadmap phase."
 
 [[feature]]
-slug = "constellations"
-name = "Constellations"
+slug = "villages"
+name = "Villages"
 chapter = "shape"
-status = "planned"
-phase = "I3"
-source = "I3"
-summary = "Windows grouped into a cluster that moves as one. Park a cluster away and bring it back whole."
-demo = "preview"
-touch = "Lasso three panes, then drag them together."
-needs = "A park action, restore state and group nodes (I3)."
+status = "works"
+shipped = 2026-12-27
+phase = ""
+source = "world"
+summary = "Windows stand in small groups, one for each thing you're doing: three side by side, up to three floors, and another building next door. Each has a name, and in Aether a constellation of its own."
+demo = "none"
+docs = "start/villages"
 
 # ── 5 Familiar ──────────────────────────────────────────────────────────────────────
 
@@ -845,7 +857,7 @@ needs = "World undo, and a decision on keeping history on disk."
 
 [[feature]]
 slug = "places"
-name = "Places"
+name = "Saved layouts"
 chapter = "time"
 status = "idea"
 phase = ""
@@ -1193,7 +1205,7 @@ chapter = "others"
 status = "idea"
 phase = ""
 source = "Ideas #12"
-summary = "Share a window, a constellation or the view. Your accent and dark mode reach GTK and Qt apps."
+summary = "Share a window, a village or the view. Your accent and dark mode reach GTK and Qt apps."
 demo = "preview"
 touch = "The share picker."
 needs = "Screen sharing (F2) first."
@@ -1293,7 +1305,7 @@ status = "works"
 shipped = 2026-07-13
 phase = ""
 source = "core"
-summary = "JSON in, JSON out: walk and look, land on a window, place a window in three dimensions, switch scenes, and listen for events."
+summary = "JSON in, JSON out: walk and look, land on a window, place a window in a village, switch scenes, and listen for events."
 demo = "real"
 touch = "Type a command in the console, and the scene on this page obeys."
 docs = "build/scripting"

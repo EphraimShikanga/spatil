@@ -1,0 +1,55 @@
+---
+title: Villages
+lead: Windows stand in small groups called villages, one for each thing you're doing. Every window has a place in one, and stays there until you move it.
+order: 5
+---
+A village fills up in the same order every time:
+
+- **A floor** holds three windows side by side, in a gentle curve. The first takes the middle, the next the right, then the left.
+- **A building** is up to three floors, one above the other.
+- **A village** has as many buildings as it needs. Four stand around a square, facing in, and you stand between them.
+
+Three or four windows, one task, usually fit on a floor and the start of the next building.
+
+## Where a new window opens
+
+In the village you're in, at the next free place. When a building has no room, the window starts the next one. If you're out in the open, it starts a new village where you stand.
+
+With one screen, new windows open on the ground floor and you put windows upstairs yourself. With one screen above another, the upper one shows the floor above: point at it, and a new window opens up there.
+
+A window bigger than your main screen is drawn smaller, so it fits its place.
+
+## Closing a window
+
+Its place stays empty until a new window takes it. The others don't move, so what you left on the right is still on the right.
+
+A village goes away with its last window. One you have [named](#names) stays, empty, until you come back to it.
+
+## Moving between them
+
+- <kbd>Super</kbd>+<kbd>Tab</kbd> takes you to the village you were last in. Press it again to come back.
+- <kbd>Super</kbd>+<kbd>1</kbd> to <kbd>9</kbd> go to a village by its number.
+- Or walk: hold <kbd>Super</kbd> and turn the wheel. It takes a few seconds to the next one.
+
+You arrive in front of the window you last used there. To take a window with you, [pick it up](/docs/start/first-session/#move-a-window) and walk.
+
+When a key can't do anything, a small line on the screen says why, such as "There is no village 7".
+
+## Names
+
+A village is called by its number until you name it:
+
+```sh
+spatil msg rename_village Work 2     # village 2 is now "Work"
+spatil msg rename_village "" 2       # and by its number again
+```
+
+In Strata the name lies on the floor in front of the windows and turns to face you. From outside the village, it also stands above it. In Aether every village has a faint constellation of its own as well.
+
+## Several screens
+
+<kbd>Super</kbd>+<kbd>o</kbd> turns you until the window you're at is on the next screen. The window keeps its place. So does every window when you unplug a screen: you walk or look to it instead.
+
+## From a script
+
+`spatil msg place 3 2` puts window 3 in village 2. [Scripting](/docs/build/scripting/#placing-windows-as-they-open) shows how to decide where windows go as they open.

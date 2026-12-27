@@ -11,18 +11,27 @@ Nothing on this page happens without the **world modifier**, <kbd>Super</kbd> by
 
 ## Open a window
 
-A new window opens to the right of the one you're at, in line with it and past any window already there. If you're out in the open, it opens in front of you. Either way you go to it, and it has the keyboard. If you're travelling when it opens, you stay where you are. If a window is fullscreen, it depends on [who opened the new one](#a-window-opens-while-another-is-fullscreen).
+A new window takes the next free place in the [village](/docs/start/villages/) you're in: a small group of windows, up to three side by side. If you're out in the open, it starts a village there. Either way you go to it, and it has the keyboard. If you're travelling when it opens, you stay where you are. If a window is fullscreen, it depends on [who opened the new one](#a-window-opens-while-another-is-fullscreen).
 
 ## Move a window
 
-| Do this | And |
-| --- | --- |
-| <kbd>Super</kbd> + left-drag a window | It moves across the plane facing you, in any direction. |
-| <kbd>Super</kbd> + right-drag a window | It moves away from you or toward you. |
-| Scroll while dragging | It moves in depth too. |
-| Let go while it's moving | It glides on, slows down and settles where it lands. |
+Hold <kbd>Super</kbd>, press the left button on a window and move the mouse. You've picked it up, and the place it would land on lights up.
 
-A grabbed window lifts slightly on a spring. When you throw one, <Key k="animation.damping" /> sets how much of its speed is left after a second. Windows never snap to a grid. They stay where you leave them, and each scene remembers its own arrangement.
+| While you hold it | And |
+| --- | --- |
+| Move the mouse | It follows the pointer. |
+| <kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> | You walk with it, as far as you like. |
+| Push it against a side of the screen | You turn that way. |
+| Hold it against the top or bottom | You go up or down a floor. |
+| Scroll | It moves away from you or toward you. A <kbd>Super</kbd> + right-drag does the same. |
+| Let go | It settles in the lit place. A window already there takes the place yours had. |
+| Let go with a flick | You throw it: it settles in the next free place that way. |
+
+Let go in empty land and it starts a new village there. An app's own title bar moves its window too, without <kbd>Super</kbd>.
+
+From the keyboard, <kbd>Super</kbd>+<kbd>Shift</kbd> with an arrow moves the window you're at one place along, or one floor up or down.
+
+Nothing else ever moves a window. Closing one leaves the others where they are.
 
 ## Walk around
 
@@ -52,13 +61,23 @@ The back of a window is a plain panel with the app's icon and name on it, so you
 
 ## Focus and switch
 
-Click a window in front of you to focus it. A thin outline in the accent colour marks it (<Key k="input.focus_border_enabled" />). <kbd>Super</kbd> with an arrow key focuses the nearest window in that direction, as you see it.
+Click a window in front of you to focus it. A thin outline in the accent colour marks it (<Key k="input.focus_border_enabled" />).
+
+| Keys | Take you to |
+| --- | --- |
+| <kbd>Super</kbd>+<kbd>←</kbd> <kbd>→</kbd> | the window beside this one, on into the next building |
+| <kbd>Super</kbd>+<kbd>↑</kbd> <kbd>↓</kbd> | the floor above or below |
+| <kbd>Alt</kbd>+<kbd>Tab</kbd> | the window you last used in this village, or anywhere if you're out in the open |
+| <kbd>Super</kbd>+<kbd>Tab</kbd> | the village you were last in |
+| <kbd>Super</kbd>+<kbd>1</kbd> to <kbd>9</kbd> | a village by its number |
 
 <kbd>Alt</kbd>+<kbd>Tab</kbd> has no switcher panel. You land on each window in turn, most recent first, and it lifts slightly. Keep <kbd>Alt</kbd> held and press <kbd>Tab</kbd> again to step on. Let go to focus the window in view, or press <kbd>Esc</kbd> to go back to where you stood.
 
+<kbd>Super</kbd>+<kbd>Tab</kbd> takes you straight across. Keep <kbd>Super</kbd> held and a row of village names shows instead: press <kbd>Tab</kbd> to step along it, and let go to travel. You don't move until then.
+
 ## Four ways a window can be
 
-- **Ambient.** Out in the world, where you put it. This is where windows normally live.
+- **Ambient.** In its place in the world. This is where windows normally live.
 - **Spotlit.** A window launched from Familiar opens in the middle of the view at its own size, covering about <Key k="shell.spotlight_fill" value /> of it, with the world dimmed behind it.
 - **Presented.** <kbd>Super</kbd>+<kbd>Space</kbd> brings the focused window forward and resizes it to <Key k="input.present_fill" value /> of the screen, so its text stays sharp. The world dims behind it (<Key k="input.backdrop_dim" />). Press the keys again, or click the dimmed world, to send it back. <kbd>Esc</kbd> is left to your app.
 - **Fullscreen.** <kbd>Super</kbd>+<kbd>f</kbd>, or when the app asks for it.

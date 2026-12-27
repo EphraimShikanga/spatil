@@ -86,7 +86,7 @@ One screen is the main one, and it holds Familiar. <Key k="outputs.primary" valu
 
 <Key k="outputs.model" value /> decides what the screens show:
 
-- **`continuous`**: every screen is a pane of glass onto one world, looked through from one place. The main screen shows exactly what it would show alone. The screen to its right shows the world carrying on past its right edge, so a window dragged across the seam stays in one piece, and the floor lines up from one screen to the next.
+- **`continuous`**: every screen is a pane of glass onto one world, looked through from one place. The main screen shows exactly what it would show alone. The screen to its right shows the world carrying on past its right edge, so a window carried across the seam stays in one piece, and the floor lines up from one screen to the next.
 - **`independent`**: the same picture to begin with, but you stand somewhere of your own on each screen. Walking, looking and landing with the pointer on a screen moves you on that screen only. Reset view on a screen other than the main one takes it back to carrying on from the main one.
 - **`mirror`**: every screen shows the main screen's view.
 
@@ -96,7 +96,9 @@ model = "continuous"
 primary = "DP-1"
 ```
 
-Saving a new model eases the screens from one view to the other; leaving `independent`, each screen springs back to carrying on from the main one. A new window opens beside the window you're at, and you land on it on the screen under the pointer. In Strata, a screen that hangs too high to see a window on the floor squarely leaves it to the lowest screen.
+Saving a new model eases the screens from one view to the other; leaving `independent`, each screen springs back to carrying on from the main one. You land on a new window on the screen under the pointer. A screen hung above another shows the floor above, so a window you open with the pointer up there opens [upstairs](/docs/start/villages/#where-a-new-window-opens). The space between floors follows your tallest screen.
+
+<kbd>Super</kbd>+<kbd>o</kbd> turns you until the window you're at is on the next screen. In Strata you stand on the floor, so a window can stand too low for a screen that hangs high. Spatil says so and leaves it where it is.
 
 Present and Fullscreen bring a window to the screen under the pointer, sized to that screen, and an app that asks to go fullscreen on a particular screen gets that one. Each screen can hold its own fullscreen window. Presenting a window dims the world only on its own screen, and the others carry on as before. In `mirror` they always use the main screen.
 
@@ -122,7 +124,7 @@ The scale can change while Spatil runs: save the config, use a display tool or F
 
 Plug a screen in and it lights up as its entry says, or else at its preferred mode, right of the others. Unplug it and Spatil carries on with the screens you still have:
 
-- A window that only that screen showed glides back into view.
+- Every window keeps its place. One that only that screen showed is still beside the others: turn or walk to it, or use <kbd>Super</kbd> with an arrow.
 - A fullscreen or presented window it showed goes back to its place in the world.
 - Bars and panels that asked for that screen close, as the protocol expects. Ones that didn't ask move to the main screen.
 - If it held Familiar, Familiar moves to the main screen. It goes back when that screen returns, if you had left it there.

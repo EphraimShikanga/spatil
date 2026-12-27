@@ -272,17 +272,12 @@ fn a_drift_is_slower_than_a_spring_and_a_grab_stops_it() {
 }
 
 #[test]
-fn a_group_follows_the_pane_it_is_tethered_to_and_stays_put_when_let_go() {
+fn a_pane_follows_the_one_it_is_tethered_to() {
     let mut s = scene(vec![spec(0.0, 0.0, Status::Works), spec(0.4, -0.3, Status::Works)]);
     s.tether(1, 0);
     s.pose_pane(0, Vector3::new(0.2, 0.0, 0.0), 0.0);
     settle(&mut s);
     assert!((s.panes[1].pos.value() - Vector3::new(0.6, 0.0, -0.3)).magnitude() < 1e-3, "it kept its offset");
-    s.untether(1);
-    s.pose_pane(0, Vector3::new(-0.4, 0.0, 0.0), 0.0);
-    settle(&mut s);
-    assert!((s.panes[1].pos.value() - Vector3::new(0.6, 0.0, -0.3)).magnitude() < 1e-3, "let go, it stays");
-    assert!((s.home_of(1).unwrap().0 - Vector3::new(0.6, 0.0, -0.3)).magnitude() < 1e-3);
 }
 
 #[test]

@@ -46,7 +46,6 @@ export interface Spatil {
   presented(): number;
   dim(): number;
   tether(child: number, parent: number): void;
-  untether(i: number): void;
   bend(panes: Uint32Array, amount: number): void;
   tidy(i: number, back: boolean): void;
   frame_pane(i: number): void;
@@ -96,7 +95,6 @@ export interface Module {
   blur(gap: number): number;
   pull_focus(current: number, target: number, dt: number): number;
   see_through(distance: number, farthest: number): boolean;
-  in_lasso(outline: Float32Array, x: number, y: number): boolean;
   command_json(line: string): string;
   idle_flight(ambient: number, px: number, py: number, cx: number, cy: number, radius: number, secondAngle: number): Float32Array;
 }

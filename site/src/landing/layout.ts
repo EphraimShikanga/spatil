@@ -161,7 +161,6 @@ export const PREVIEW: Record<string, 'try' | 'hold' | 'map' | 'bend' | 'overview
   overview: 'overview',
   minimap: 'map',
   'curved-walls': 'bend',
-  constellations: 'try',
   'world-undo': 'try',
   timeline: 'try',
   places: 'places',

@@ -1,5 +1,5 @@
 // Drives the landing's previews in headless Chrome on WebGL2: depth of field, X-ray, the tidy
-// desk, the minimap, curved walls and constellations, each from its chapter card.
+// desk, the minimap and curved walls, each from its chapter card.
 // node tools/previews.mjs BASE_URL [screenshot_dir]
 import path from 'node:path';
 import { chrome, sleep } from './cdp.mjs';
@@ -104,29 +104,6 @@ await chip('curved-walls');
 await sleep(1200);
 const unbent = await settle('aether');
 check('bend turns the panes into an arc, and back', (await pressed('curved-walls')) === 'false' && Math.abs(bent.w - flat.w) + Math.abs(bent.x - flat.x) > 8 && Math.abs(unbent.x - flat.x) < 2 && Math.abs(unbent.w - flat.w) < 2, { flat, bent, unbent });
-
-// ── constellations ──
-await chip('constellations');
-const lasso = await js(`getComputedStyle(document.querySelector('.lasso')).display !== 'none'`);
-const [a, b] = [await rect('aether'), await rect('constellations')];
-const box = [Math.min(a.l, b.l) - 30, Math.min(a.t, b.t) - 30, Math.max(a.r, b.r) + 30, Math.max(a.b, b.b) + 30];
-const ring = [[box[0], box[1]], [box[2], box[1]], [box[2], box[3]], [box[0], box[3]], [box[0], box[1] + 4]];
-const startLasso = t0();
-await mouse('mouseMoved', ring[0][0], ring[0][1], { buttons: 0, timestamp: startLasso });
-await mouse('mousePressed', ring[0][0], ring[0][1], { timestamp: startLasso });
-for (let k = 1; k < ring.length; k++) await mouse('mouseMoved', ring[k][0], ring[k][1], { timestamp: startLasso + k * 0.02 });
-await mouse('mouseReleased', ring[0][0], ring[0][1], { timestamp: startLasso + 0.2 });
-await sleep(400);
-const grouped = await js(`document.querySelectorAll('[data-world] > .pane.grouped').length`);
-await shot('lasso');
-const before = await rect('constellations');
-const lead = await rect('aether');
-await drag([lead.x, lead.y + 20], [lead.x - 160, lead.y + 20], 8, 16);
-const after = await settle('constellations');
-check('a lasso joins panes, and dragging one moves the rest', lasso && grouped >= 2 && Math.abs(after.x - before.x) > 40, { lasso, grouped, before: before.x, after: after.x });
-await c.key('Escape');
-await sleep(300);
-check('Esc lets the group go', (await js(`document.querySelectorAll('[data-world] > .pane.grouped').length`)) === 0 && !(await js("document.querySelector('[data-landing]').hasAttribute('data-overview')")));
 
 check('no console errors', errors.length === 0);
 await c.close();

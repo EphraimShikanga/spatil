@@ -779,15 +779,6 @@ impl Scene {
         self.panes[child].tether = Some((parent, offset));
     }
 
-    /// Lets a tethered pane go; it rests where the tether had brought it.
-    pub fn untether(&mut self, i: usize) {
-        let Some(p) = self.panes.get_mut(i) else { return };
-        if p.tether.take().is_some() {
-            p.home = p.pos.goal();
-            p.pos.set_goal(p.home);
-        }
-    }
-
     /// Sends pane `i` to a new home and yaw (degrees), both on their springs.
     pub fn pose_pane(&mut self, i: usize, home: Vector3<f32>, yaw: f32) {
         let Some(p) = self.panes.get_mut(i) else { return };

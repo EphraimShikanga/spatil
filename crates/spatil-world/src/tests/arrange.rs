@@ -32,15 +32,3 @@ fn the_tidy_desk_leaves_what_was_touched_lately_presented_or_minimized() {
     assert!(!drifts(TIDY_AFTER_S * 2.0, true, false));
     assert!(!drifts(TIDY_AFTER_S * 2.0, false, true));
 }
-
-#[test]
-fn a_lasso_holds_what_it_encloses_even_when_it_bends_inward() {
-    let square = [[0.0, 0.0], [10.0, 0.0], [10.0, 10.0], [0.0, 10.0]];
-    assert!(in_lasso([5.0, 5.0], &square));
-    assert!(!in_lasso([15.0, 5.0], &square));
-    // A U shape: the notch between its arms is outside.
-    let u = [[0.0, 0.0], [3.0, 0.0], [3.0, 7.0], [7.0, 7.0], [7.0, 0.0], [10.0, 0.0], [10.0, 10.0], [0.0, 10.0]];
-    assert!(!in_lasso([5.0, 3.0], &u));
-    assert!(in_lasso([1.5, 3.0], &u) && in_lasso([5.0, 8.5], &u));
-    assert!(!in_lasso([1.0, 1.0], &[]) && !in_lasso([1.0, 1.0], &[[1.0, 1.0]]));
-}

@@ -320,11 +320,6 @@ impl Spatil {
         self.dirty = true;
     }
 
-    pub fn untether(&mut self, i: usize) {
-        self.scene.untether(i);
-        self.dirty = true;
-    }
-
     pub fn bend(&mut self, panes: &[u32], amount: f32) {
         let panes: Vec<usize> = panes.iter().map(|&i| i as usize).collect();
         self.scene.bend(&panes, amount);
@@ -556,13 +551,6 @@ pub fn pull_focus(current: f32, target: f32, dt: f32) -> f32 {
 #[wasm_bindgen]
 pub fn see_through(distance: f32, farthest: f32) -> bool {
     focus::see_through(distance / SITE_SCALE, farthest / SITE_SCALE)
-}
-
-/// Whether screen point (`x`, `y`) is inside the lasso `outline`, given as x, y pairs.
-#[wasm_bindgen]
-pub fn in_lasso(outline: &[f32], x: f32, y: f32) -> bool {
-    let outline: Vec<[f32; 2]> = outline.as_chunks::<2>().0.to_vec();
-    arrange::in_lasso([x, y], &outline)
 }
 
 /// The JSON a console line sends: itself if it is JSON, else its `spatil msg` words parsed.

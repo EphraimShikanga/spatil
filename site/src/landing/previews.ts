@@ -1,5 +1,5 @@
 // Previews of features that aren't built yet, each on its own pane: depth of field, X-ray peek,
-// the tidy desk, the minimap, curved walls and constellations.
+// the tidy desk, the minimap and curved walls.
 import { DISTANCE, STRIDE, type Landing } from './live';
 
 const html = document.documentElement;
@@ -208,110 +208,6 @@ export function wirePreviews(l: Landing): void {
       bend.value = '0';
       bend.dispatchEvent(new Event('input'));
     });
-  }
-
-  // ── constellations: lasso panes, and they move as one ──
-  const stars = bySlug('constellations');
-  if (stars >= 0) {
-    const b = button(stars, '[data-try]')!;
-    const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
-    svg.classList.add('lasso');
-    svg.setAttribute('aria-hidden', 'true');
-    svg.style.display = 'none';
-    const line = document.createElementNS('http://www.w3.org/2000/svg', 'polygon');
-    svg.append(line);
-    l.root.append(svg);
-    signal.addEventListener('abort', () => svg.remove());
-    let state: 'off' | 'drawing' | 'grouped' = 'off';
-    let group: number[] = [];
-    let points: [number, number][] = [];
-    let drawing = false;
-    const end = () => {
-      for (const i of group) {
-        s.untether(i);
-        els[i].classList.remove('grouped');
-      }
-      group = [];
-      state = 'off';
-      svg.style.display = 'none';
-      label(b, 'Try it', false);
-      kick();
-    };
-    b.addEventListener(
-      'click',
-      () => {
-        if (state !== 'off') return end();
-        state = 'drawing';
-        svg.style.display = '';
-        line.setAttribute('points', '');
-        label(b, 'Draw around some panes', true);
-      },
-      { signal },
-    );
-    svg.addEventListener(
-      'pointerdown',
-      (e) => {
-        drawing = true;
-        points = [[e.clientX, e.clientY]];
-        svg.setPointerCapture(e.pointerId);
-      },
-      { signal },
-    );
-    svg.addEventListener(
-      'pointermove',
-      (e) => {
-        if (!drawing) return;
-        points.push([e.clientX, e.clientY]);
-        line.setAttribute('points', points.map((p) => p.join(',')).join(' '));
-      },
-      { signal },
-    );
-    svg.addEventListener(
-      'pointerup',
-      () => {
-        drawing = false;
-        const n = l.track.current();
-        const outline = Float32Array.from(points.flat());
-        const picked = windowsOf(n)
-          .filter(({ el }) => el.style.visibility !== 'hidden' && !el.hidden)
-          .filter(({ el }) => {
-            const r = el.getBoundingClientRect();
-            return m.in_lasso(outline, r.left + r.width / 2, r.top + r.height / 2);
-          })
-          .map(({ i }) => i);
-        line.setAttribute('points', '');
-        if (picked.length < 2) return;
-        group = picked;
-        for (const i of group) els[i].classList.add('grouped');
-        for (const i of group.slice(1)) s.tether(i, group[0]);
-        state = 'grouped';
-        svg.style.display = 'none';
-        label(b, 'Let them go', true);
-        kick();
-      },
-      { signal },
-    );
-    // The pane you grab leads; the rest keep their places around it.
-    world.addEventListener(
-      'pointerdown',
-      (e) => {
-        const i = paneOf(e.target);
-        if (state !== 'grouped' || !group.includes(i) || (e.target as HTMLElement).closest('button, input')) return;
-        for (const g of group) s.untether(g);
-        for (const g of group) if (g !== i) s.tether(g, i);
-      },
-      { signal, capture: true },
-    );
-    document.addEventListener(
-      'keydown',
-      (e) => {
-        if (e.key !== 'Escape' || state === 'off') return;
-        e.preventDefault();
-        end();
-      },
-      { signal, capture: true },
-    );
-    ends.push(() => state !== 'off' && end());
   }
 }
 

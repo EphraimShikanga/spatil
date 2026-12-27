@@ -2,7 +2,7 @@
 
 Spatil is a 3D spatial Wayland compositor built from the ground up in Rust using the Smithay toolkit.
 
-Instead of treating the screen as a flat 2D plane for tiling or stacking windows, Spatil conceptualizes the user environment as an infinite 3D canvas with explicit $X$, $Y$, and $Z$ axes. By abandoning traditional desktop limitations, it maps application surfaces as textures onto 3D quads inside a global scene graph, allowing windows to be navigated, scaled, rotated, and clustered natively in three-dimensional space.
+Instead of treating the screen as a flat 2D plane for tiling or stacking windows, Spatil conceptualizes the user environment as an infinite 3D canvas with explicit $X$, $Y$, and $Z$ axes. By abandoning traditional desktop limitations, it maps application surfaces as textures onto 3D quads inside a global scene graph, so windows stand somewhere, in small groups, and you walk between them.
 
 ---
 
@@ -22,7 +22,9 @@ You stand in the world, and each monitor shows what you see from there.
 
 * **Looking & Walking:** Hold Super: the mouse looks around, and the wheel, two fingers or W A S D walk. In Strata you stay on the floor at eye height; in Aether you fly where you look.
 * **Landing:** Let go of Super, or click, on a window and you land squarely in front of it, at the distance where one of its pixels is one screen pixel.
-* **Opening:** A new window opens beside the one you're at, and you land on it.
+* **Villages:** Windows stand in small groups, one for each thing you're doing: three side by side in a gentle curve, up to three floors, and another building next door. A new window takes the next free place where you are, and you land on it. Opening or closing a window never moves another.
+* **Carrying:** Hold Super and pick a window up, then walk, turn or change floors with it. The place it would land on lights up. Let go and it settles there; throw it and it takes the next free place that way.
+* **Switching:** Alt+Tab goes round the windows of a village, Super+Tab goes between villages, and Super with an arrow goes to the window beside or the floor above.
 * **Depth Optimization (Z-Translation):** Minimizing an application does not destroy its buffer or toggle its visibility flag; it programmatically translates its $Z$-coordinate deep into the background, scaling it down dynamically while keeping it alive.
 
 ### 3. Spatial Audio Mapping
@@ -57,8 +59,8 @@ lock anyone in. Set `familiar_enabled = false` to hand the screen entirely to yo
 own shell, or leave Familiar on and run both: the orb keeps out of any exclusive
 zone a panel reserves, and the tray specification permits many consumers, so a
 third-party tray and Familiar's can show the same icons side by side. Anything a
-Wayland protocol cannot express — where you stand, the scene mode, a window's position
-in three dimensions — is available over Spatil's JSON IPC socket instead.
+Wayland protocol cannot express — where you stand, the scene mode, a window's place
+in the world — is available over Spatil's JSON IPC socket instead.
 
 ### 2. Spatial Minimap & System Diagnostics
 
@@ -79,7 +81,7 @@ Spatil incorporates a local orchestration engine powered by Gemini. By utilizing
 ## Features & Tech Stack
 
 * **Smithay-Backed Infrastructure:** Leverages Rust's compile-time memory safety to guarantee stable state management, abstracting kernel-mode setting (KMS), hardware allocation, and core Wayland protocol parsing.
-* **3D Constellations:** Windows can be grouped together into localized clusters within the 3D space. Pushing a parent node moves its entire cluster, allowing complex, multi-window workspace setups to be manipulated as unified 3D assemblies.
+* **Places, not coordinates:** Every window has an address (village, building, floor, place), and its position in the world is worked out from it. Both scenes share one arrangement, and unplugging a monitor moves nothing.
 * **Depth of Field Rendering:** Integrated shaders dynamically manage blurring and focus algorithms based on a window’s proximity to the active camera viewport plane.
 * **Raycast Input Resolution:** Mouse interactions map from 2D screen coordinate space into the 3D coordinate frame via ray-surface intersection algorithms to pinpoint target surfaces accurately.
 

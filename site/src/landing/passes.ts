@@ -50,13 +50,13 @@ export function wirePasses(l: Landing): void {
     const own = l.els.filter((el) => el.dataset.kind === 'feature' && el.dataset.chapter === picker.dataset.chapter && el.classList.contains('s-works'));
     const choose = (what: string) => {
       for (const b of choices) b.setAttribute('aria-pressed', String(b.dataset.share === what));
-      own.forEach((el, k) => el.classList.toggle('grouped', what === 'window' ? k === 0 : what === 'constellation' ? k < 3 : false));
+      own.forEach((el, k) => el.classList.toggle('grouped', what === 'window' ? k === 0 : what === 'village' ? k < 3 : false));
       l.root.toggleAttribute('data-share-view', what === 'view');
     };
     const to = toggle('spatil-portal', (on) => {
       picker.hidden = !on;
       s.set_hidden(i, !on);
-      choose(on ? 'constellation' : '');
+      choose(on ? 'village' : '');
     });
     for (const b of choices) b.addEventListener('click', () => choose(b.dataset.share!), { signal });
     picker.querySelector('[data-share-cancel]')!.addEventListener('click', () => to(false), { signal });

@@ -1,4 +1,4 @@
-//! How windows arrange themselves: curved walls, the tidy desk, and constellations.
+//! How windows arrange themselves: curved walls and the tidy desk.
 
 use cgmath::Vector3;
 
@@ -22,21 +22,6 @@ pub fn bend(home: Vector3<f32>, yaw: f32, centre: [f32; 2], amount: f32) -> (Vec
 /// The tidy desk: whether a window untouched for `untouched_s` seconds drifts back now.
 pub fn drifts(untouched_s: f32, presented: bool, minimized: bool) -> bool {
     untouched_s >= TIDY_AFTER_S && !presented && !minimized
-}
-
-/// Constellations: whether `point` lies inside the lasso drawn through `outline` (even-odd).
-pub fn in_lasso(point: [f32; 2], outline: &[[f32; 2]]) -> bool {
-    let [x, y] = point;
-    let mut inside = false;
-    let mut j = outline.len().wrapping_sub(1);
-    for (i, &[xi, yi]) in outline.iter().enumerate() {
-        let [xj, yj] = outline[j];
-        if (yi > y) != (yj > y) && x < (xj - xi) * (y - yi) / (yj - yi) + xi {
-            inside = !inside;
-        }
-        j = i;
-    }
-    inside
 }
 
 #[cfg(test)]
