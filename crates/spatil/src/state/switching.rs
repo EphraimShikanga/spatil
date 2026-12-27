@@ -15,7 +15,7 @@ use crate::state::SpatilState;
 pub const CANDIDATE_LIFT: f32 = 0.06;
 const LIFT_STIFFNESS: f32 = 300.0;
 
-fn held(mods: &ModifiersState) -> Held {
+pub(crate) fn held(mods: &ModifiersState) -> Held {
     Held { ctrl: mods.ctrl, alt: mods.alt, logo: mods.logo }
 }
 
@@ -40,6 +40,9 @@ impl SpatilState {
         self.mru.retain(|e| *e != window && world.contains(*e));
         self.mru.insert(0, window);
         let _ = self.world.remove_one::<SteppedOut>(window);
+        if let Some(address) = self.villages.address_of(window) {
+            self.villages.visit(address.village);
+        }
     }
 
     /// Toplevels in switching order.
@@ -60,8 +63,9 @@ impl SpatilState {
         self.world.get::<&WaylandSurface>(entity).is_ok_and(|s| !s.closing)
     }
 
+    /// Between windows or between villages.
     pub fn switching(&self) -> bool {
-        self.switching.is_some()
+        self.switching.is_some() || self.village_switch.is_some()
     }
 
     /// The open switch, for bug bundles: who owns it, the order and the candidate.
@@ -83,16 +87,41 @@ impl SpatilState {
         self.switch_step(forward, Owner::Keys(held(mods)));
     }
 
+    /// The windows of the village you are in, with any that has no place in the world; all of them
+    /// where there is no village.
+    fn windows_to_choose_from(&self, here: Option<u32>) -> Vec<Entity> {
+        let mut order = self.window_order();
+        if let Some(here) = here {
+            order.retain(|window| self.villages.address_of(*window).is_none_or(|a| a.village == here));
+        }
+        order
+    }
+
+    /// The keys bound to `action`, for a hint.
+    fn keys_for(&self, action: &str) -> Option<&str> {
+        self.config.keybindings.iter().filter(|(_, bound)| bound.trim() == action).map(|(keys, _)| keys.as_str()).min()
+    }
+
+    fn hint_other_villages(&mut self) {
+        let others = self.villages.villages().len() > 1;
+        if let Some(keys) = self.keys_for("next_village").filter(|_| others) {
+            let hint = format!("{keys} for other villages");
+            self.familiar.show_hint(&hint);
+        }
+    }
+
     /// Steps the open switch, whoever owns it, or opens one owned by `owner`.
     pub fn switch_step(&mut self, forward: bool, owner: Owner) {
-        if self.session_locked() {
+        if self.session_locked() || self.village_switch.is_some() {
             return;
         }
         if self.switching.is_none() {
             let place = self.wgpu_state.body.place();
-            let focused = self.focused_entity();
-            let Some(session) = Switch::begin(self.window_order(), focused, place, owner) else {
-                return;
+            let here = self.village_here();
+            // Out in the open, the last window you used is the one to go back to.
+            let focused = here.and_then(|_| self.focused_entity()).map(|e| self.family_root(e));
+            let Some(session) = Switch::begin(self.windows_to_choose_from(here), focused, place, owner) else {
+                return self.hint_other_villages();
             };
             self.switching = Some(Switching { session, risen: None, left: None });
         }
@@ -147,6 +176,7 @@ impl SpatilState {
         if self.switching.as_ref().is_some_and(|s| s.session.owner.ends_on_keys(&held(mods))) {
             self.finish_switch(true);
         }
+        self.village_keys_released(mods);
     }
 
     /// The fingers lifted (commit) or the gesture was cancelled: ends a gesture-owned switch.
@@ -167,12 +197,7 @@ impl SpatilState {
         match ending {
             Ending::Focus(window) => {
                 let was = switching.left.filter(|(left, _)| *left == window).map(|(_, state)| state);
-                let was = was.or_else(|| self.world.satisfies::<&SteppedOut>(window).unwrap_or(false).then_some(WindowState::Fullscreen));
-                if let Some(state) = was {
-                    self.raise_window(window, state);
-                } else if !self.restore_window(window) {
-                    self.focus_entity(window);
-                }
+                self.take_up(window, was);
             }
             Ending::Return(place) => {
                 if let Some((risen, sunk)) = switching.risen.take()

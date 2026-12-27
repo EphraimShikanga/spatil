@@ -1,4 +1,4 @@
-//! The tooltip beside a tray icon or module, and the HUD's overlay layer it shares with menus.
+//! The tooltip beside a tray icon or module, and the HUD's overlay layer it shares with menus and choices.
 
 use crate::geom::{Point, Rect};
 use spatil_hud::motion::spring_step;
@@ -201,7 +201,7 @@ impl Familiar {
             .map(|(_, rect)| *rect)
     }
 
-    /// Rebuilds the overlay layer (tooltip, menus) and adds the clock digits to the base layer.
+    /// Rebuilds the overlay layer (tooltip, menus, choices) and adds the clock digits to the base layer.
     pub fn publish_hud_text(&mut self, hud: &mut HudRenderer) {
         if let Some(run) = self.clock_digits() {
             hud.text_runs.push(run);
@@ -215,6 +215,7 @@ impl Familiar {
             runs.push(run);
         }
         self.menu_draw(&mut panels, &mut runs);
+        self.chooser_draw(&mut panels, &mut runs);
         hud.overlay_panels = panels;
         hud.overlay_runs = runs;
     }

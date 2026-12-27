@@ -25,18 +25,6 @@ impl FromStr for Direction {
     }
 }
 
-impl Direction {
-    /// X grows right, Y grows up.
-    pub fn screen_step(self) -> (f32, f32) {
-        match self {
-            Self::Left => (-1.0, 0.0),
-            Self::Right => (1.0, 0.0),
-            Self::Up => (0.0, 1.0),
-            Self::Down => (0.0, -1.0),
-        }
-    }
-}
-
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Adjust {
     Increase,
@@ -92,6 +80,12 @@ pub enum Action {
     /// Alt+Tab-style switching, most recent first; Alt's release commits.
     FocusNext,
     FocusPrev,
+    /// The last village, or a choice of them while the modifier is held.
+    NextVillage,
+    PrevVillage,
+    Village(u32),
+    /// Turns you until this window is on the next monitor.
+    NextMonitor,
     MoveWindow(Direction),
     Present,
     Dismiss,
@@ -142,6 +136,7 @@ impl Action {
                 "set_scene" => arg.parse().ok().map(Action::SetScene),
                 "focus" => arg.parse().ok().map(Action::Focus),
                 "move_window" => arg.parse().ok().map(Action::MoveWindow),
+                "village" => arg.parse().ok().filter(|n| *n > 0).map(Action::Village),
                 "orb" => Corner::parse(arg).map(Action::OrbCorner),
                 "step" => match arg {
                     "closer" => Some(Action::Step(Adjust::Increase)),
@@ -184,6 +179,9 @@ impl Action {
             "minimize" => Some(Action::Minimize),
             "focus_next" => Some(Action::FocusNext),
             "focus_prev" => Some(Action::FocusPrev),
+            "next_village" => Some(Action::NextVillage),
+            "prev_village" => Some(Action::PrevVillage),
+            "next_monitor" => Some(Action::NextMonitor),
             "reset_view" => Some(Action::ResetView),
             "familiar" => Some(Action::Familiar),
             "lock" => Some(Action::Lock),

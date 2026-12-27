@@ -292,13 +292,14 @@ pub fn actions(raw: &[String]) -> Result<(Vec<Block>, Vec<ActionDoc>, Vec<Block>
     Ok((syntax, list, config_doc::blocks(&notes)))
 }
 
-/// `focus <left|right>` becomes `focus left` and `focus right`; `exec <command>` becomes `exec x`.
+/// `focus <left|right>` becomes `focus left` and `focus right`; `exec <command>` becomes `exec x`,
+/// `village <number>` becomes `village 1`.
 pub fn expand(name: &str) -> Vec<String> {
     let (Some(open), Some(close)) = (name.find('<'), name.find('>')) else {
         return vec![name.to_string()];
     };
     let inner = &name[open + 1..close];
-    let options: Vec<&str> = if inner.contains('|') { inner.split('|').collect() } else { vec!["x"] };
+    let options: Vec<&str> = if inner.contains('|') { inner.split('|').collect() } else { vec![if inner == "number" { "1" } else { "x" }] };
     options
         .into_iter()
         .flat_map(|o| expand(&format!("{}{}{}", &name[..open], o, &name[close + 1..])))

@@ -101,7 +101,6 @@ pub struct Input {
     /// "fly" | "fade": how you get from one window to another.
     pub travel: String,
     pub drag_depth_speed: f32,
-    pub move_step: f32,
     pub invert_scroll: bool,
     pub focus_border_enabled: bool,
     pub focus_border_color: String,
@@ -156,7 +155,6 @@ impl Default for Input {
             walk_speed: 2.0,
             travel: "fly".to_string(),
             drag_depth_speed: 0.05,
-            move_step: 0.25,
             invert_scroll: false,
             focus_border_enabled: true,
             focus_border_color: "#4A90E2".to_string(),
@@ -870,11 +868,13 @@ impl Default for SpatilConfig {
 }
 
 fn default_keybindings() -> HashMap<String, String> {
-    HashMap::from([
+    let villages = (1..=9).map(|n| (format!("Super+{n}"), format!("village {n}")));
+    let keys = [
         ("Super+Return".to_string(), "exec kitty".to_string()),
         ("Super+q".to_string(), "close_window".to_string()),
         ("Super+Shift+q".to_string(), "quit".to_string()),
-        ("Super+Tab".to_string(), "toggle_scene".to_string()),
+        ("Super+Tab".to_string(), "next_village".to_string()),
+        ("Super+Shift+Tab".to_string(), "prev_village".to_string()),
         ("Super+Left".to_string(), "focus left".to_string()),
         ("Super+Right".to_string(), "focus right".to_string()),
         ("Super+Up".to_string(), "focus up".to_string()),
@@ -885,6 +885,7 @@ fn default_keybindings() -> HashMap<String, String> {
         ("Super+Shift+Right".to_string(), "move_window right".to_string()),
         ("Super+Shift+Up".to_string(), "move_window up".to_string()),
         ("Super+Shift+Down".to_string(), "move_window down".to_string()),
+        ("Super+o".to_string(), "next_monitor".to_string()),
         ("Super+space".to_string(), "present".to_string()),
         ("Super+f".to_string(), "fullscreen".to_string()),
         ("Super+Prior".to_string(), "look up".to_string()),
@@ -906,7 +907,8 @@ fn default_keybindings() -> HashMap<String, String> {
         ("Super+L".to_string(), "lock".to_string()),
         ("Print".to_string(), "screenshot".to_string()),
         ("Super+Print".to_string(), "bug_bundle".to_string()),
-    ])
+    ];
+    keys.into_iter().chain(villages).collect()
 }
 
 impl SpatilConfig {

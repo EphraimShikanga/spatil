@@ -54,9 +54,52 @@
           "lines": null,
           "name": "move_cluster",
           "reply": null,
-          "summary": "Places a window in the world and shows it. A window held back for scripts appears there, already in place.",
+          "summary": "Gives a window the free place nearest a point, and shows it. A window held back for scripts appears there, already in place.",
           "text": null,
           "window": "the window to place"
+        },
+        {
+          "aliases": [],
+          "args": "village, and optionally building, floor and place in it: villages and buildings count from 1, floors and places from 0",
+          "example": "spatil msg place 3 1 2 0 1",
+          "json": {
+            "args": [
+              1.0,
+              2.0,
+              0.0,
+              1.0
+            ],
+            "command": "place",
+            "lines": [],
+            "text": null,
+            "window_id": 3
+          },
+          "lines": null,
+          "name": "place",
+          "reply": null,
+          "summary": "Puts a window at an address, as `scene_state` gives them, and shows it. A window already there takes its old place. With only a village, it gets the next free place there; a village that doesn't exist yet starts near you.",
+          "text": null,
+          "window": "the window to place"
+        },
+        {
+          "aliases": [],
+          "args": "number: the village's, from 1",
+          "example": "spatil msg rename_village Work 2",
+          "json": {
+            "args": [
+              2.0
+            ],
+            "command": "rename_village",
+            "lines": [],
+            "text": "Work",
+            "window_id": null
+          },
+          "lines": null,
+          "name": "rename_village",
+          "reply": null,
+          "summary": "Names a village. One with a name stays when its last window closes.",
+          "text": "its new name; without one it is called by its number again",
+          "window": null
         },
         {
           "aliases": [
@@ -165,6 +208,26 @@
         },
         {
           "aliases": [],
+          "args": "number: the village's, from 1",
+          "example": "spatil msg village 2",
+          "json": {
+            "args": [
+              2.0
+            ],
+            "command": "village",
+            "lines": [],
+            "text": null,
+            "window_id": null
+          },
+          "lines": null,
+          "name": "village",
+          "reply": null,
+          "summary": "Takes you to a village, in front of the window you last used there.",
+          "text": null,
+          "window": null
+        },
+        {
+          "aliases": [],
           "args": "yaw, pitch: degrees to the right and up",
           "example": "spatil msg look 30 -10",
           "json": {
@@ -242,7 +305,7 @@
           "lines": null,
           "name": "scene_state",
           "reply": "scene_state",
-          "summary": "Every window, with its id, place, size, state and the outputs that show it, and what is under the pointer.",
+          "summary": "Every window, with its id, address, position, size, state and the outputs that show it; every village; where you are; and what is under the pointer.",
           "text": null,
           "window": null
         },
@@ -1075,12 +1138,12 @@
         {
           "aliases": [],
           "args": null,
-          "example": "spatil msg action toggle_scene",
+          "example": "spatil msg action next_village",
           "json": {
             "args": [],
             "command": "action",
             "lines": [],
-            "text": "toggle_scene",
+            "text": "next_village",
             "window_id": null
           },
           "lines": null,

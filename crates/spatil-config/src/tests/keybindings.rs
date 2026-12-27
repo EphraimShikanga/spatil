@@ -43,8 +43,8 @@ fn action_parsing() {
     assert_eq!(Action::parse("change_vt 2"), Some(Action::ChangeVt(2)));
     assert_eq!(Action::parse("change_vt x"), None);
     assert_eq!(
-        Action::parse("hook place_next.py --cols 4"),
-        Some(Action::Hook("place_next.py --cols 4".to_string()))
+        Action::parse("hook place_next.py 2"),
+        Some(Action::Hook("place_next.py 2".to_string()))
     );
     assert_eq!(Action::parse("exec   "), None);
     assert_eq!(Action::parse("hook  "), None);
@@ -71,7 +71,14 @@ fn world_interaction_actions_parse() {
         Action::parse("set_scene aether"),
         Some(Action::SetScene(SceneMode::Aether))
     );
+    assert_eq!(Action::parse("next_village"), Some(Action::NextVillage));
+    assert_eq!(Action::parse("prev_village"), Some(Action::PrevVillage));
+    assert_eq!(Action::parse("village 3"), Some(Action::Village(3)));
+    assert_eq!(Action::parse("next_monitor"), Some(Action::NextMonitor));
     // Unknown arguments are rejected rather than silently defaulted.
+    assert_eq!(Action::parse("village"), None);
+    assert_eq!(Action::parse("village 0"), None);
+    assert_eq!(Action::parse("village home"), None);
     assert_eq!(Action::parse("focus sideways"), None);
     assert_eq!(Action::parse("step sideways"), None);
     assert_eq!(Action::parse("set_scene nope"), None);

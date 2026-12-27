@@ -16,6 +16,7 @@ pub mod scenery;
 pub mod stranded;
 pub mod docking;
 pub mod switching;
+pub mod village_switch;
 pub mod window_back;
 pub mod window_state;
 
@@ -147,6 +148,7 @@ pub struct SpatilState {
     /// Windows by when they last had keyboard focus, most recent first.
     pub mru: Vec<hecs::Entity>,
     pub switching: Option<switching::Switching>,
+    pub village_switch: Option<village_switch::VillageSwitch>,
     /// Which place every window has.
     pub villages: spatil_world::village::Villages<hecs::Entity>,
     /// What the places were last worked out for.
@@ -434,6 +436,7 @@ impl SpatilState {
             escaped: None,
             mru: Vec::new(),
             switching: None,
+            village_switch: None,
             villages: Default::default(),
             laid_out: None,
             standings: scenery::Standings::default(),
@@ -639,6 +642,7 @@ impl SpatilState {
         animation::integrate(&mut self.world, dt_ms, physics);
         self.tick_dialogs(dt_ms);
         self.tick_switching(dt_ms);
+        self.tick_village_switch(dt_ms);
         self.follow_layout();
         let family = self.wgpu_state.family();
         let pace = self.travel_pace();

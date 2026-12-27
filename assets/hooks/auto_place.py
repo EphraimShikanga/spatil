@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""Auto-place hook: lay new windows out on a 3D grid so they never overlap.
+"""Auto-place hook: keep villages small, a few windows in each.
 
-A ready-to-run example of a Spatil automation script. Every window that opens
-gets positioned by this script before it is ever drawn, so it appears already in
-place (no flicker from the origin).
+A ready-to-run example of a Spatil automation script. Spatil gives every window a
+place by itself; this one decides which village, and starts the next one when the
+others are full.
 
 To have Spatil launch it for you, add it to the [autostart] table in
 spatil.toml (it lives in ~/.config/spatil/hooks/ after first-run bootstrap):
@@ -24,57 +24,64 @@ import json
 import os
 import socket
 import sys
+from collections import Counter
 
-COLUMNS = 3          # windows per row before wrapping to the next row
-SPACING = 2.5        # world-units between window centers
+WINDOWS = 3          # windows in a village before the next one starts
 
 SOCKET_NAME = os.environ.get("SPATIL_SOCKET", "spatil-0")
 
 
-def socket_path(name):
+def connect():
     base = os.environ.get("XDG_RUNTIME_DIR") or "/tmp"
-    return os.path.join(base, f"{name}.sock")
+    path = os.path.join(base, f"{SOCKET_NAME}.sock")
+    if not os.path.exists(path):
+        sys.exit(f"{path} not found — is Spatil running?")
+    sock = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+    sock.connect(path)
+    return sock
 
 
-def grid_position(index):
-    row, col = divmod(index, COLUMNS)
-    x = (col - (COLUMNS - 1) / 2) * SPACING
-    y = -row * SPACING
-    return [x, y, 0.0]
+def send(sock, command):
+    sock.sendall((json.dumps(command) + "\n").encode())
+
+
+def addresses():
+    """Where every window is: window id -> village number."""
+    with connect() as sock:
+        send(sock, {"command": "scene_state"})
+        for line in sock.makefile():
+            answer = json.loads(line)
+            if answer.get("event") == "scene_state":
+                windows = answer["data"]["windows"]
+                return {w["window_id"]: w["address"]["village"] for w in windows if w["address"]}
+    return {}
+
+
+def village_for(window_id):
+    """The village to move a window to, or None if it can stay."""
+    where = addresses()
+    mine = where.pop(window_id, None)
+    windows = Counter(where.values())
+    if mine and windows[mine] < WINDOWS:
+        return None
+    village = 1
+    while windows[village] >= WINDOWS:
+        village += 1
+    return village
 
 
 def main():
-    path = socket_path(SOCKET_NAME)
-    if not os.path.exists(path):
-        sys.exit(f"{path} not found — is Spatil running?")
-
-    sock = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
-    sock.connect(path)
-    print(f"auto_place connected to {path}")
-
-    placed = 0
-    buf = b""
-    while True:
-        chunk = sock.recv(4096)
-        if not chunk:
-            break
-        buf += chunk
-        while b"\n" in buf:
-            line, buf = buf.split(b"\n", 1)
-            if not line.strip():
-                continue
-            event = json.loads(line)
-            if event.get("event") != "window_committed":
-                continue
-            args = grid_position(placed)
-            placed += 1
-            command = {
-                "command": "move_cluster",
-                "window_id": event["window_id"],
-                "args": args,
-            }
-            sock.sendall((json.dumps(command) + "\n").encode())
-            print(f"placed window {event['window_id']} at {args}")
+    sock = connect()
+    print(f"auto_place connected to {SOCKET_NAME}")
+    for line in sock.makefile():
+        event = json.loads(line)
+        if event.get("event") != "window_committed":
+            continue
+        window = event["window_id"]
+        village = village_for(window)
+        if village is not None:
+            send(sock, {"command": "place", "window_id": window, "args": [village]})
+            print(f"window {window} goes to village {village}")
 
 
 if __name__ == "__main__":

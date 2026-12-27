@@ -612,6 +612,7 @@ impl SpatilState {
         self.familiar.draw(hud, warn);
         self.wgpu_state.orb_frame = self.familiar.frame.clone();
         self.familiar.tick_tooltip(dt_ms);
+        self.familiar.tick_chooser(dt_ms);
         self.familiar.tick_menu(dt_ms);
         self.run_familiar_requests();
     }

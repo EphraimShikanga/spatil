@@ -4,6 +4,7 @@ use super::*;
 fn placeholders_expand_to_concrete_actions() {
     assert_eq!(expand("focus <left|right>"), ["focus left", "focus right"]);
     assert_eq!(expand("exec <command>"), ["exec x"]);
+    assert_eq!(expand("village <number>"), ["village 1"]);
     assert_eq!(expand("quit"), ["quit"]);
 }
 

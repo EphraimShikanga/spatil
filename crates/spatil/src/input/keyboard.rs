@@ -3,9 +3,8 @@ use smithay::input::keyboard::{FilterResult, Keycode, Keysym, ModifiersState, ke
 use smithay::utils::SERIAL_COUNTER;
 use winit::event::{ElementState, KeyEvent};
 use winit::platform::scancode::PhysicalKeyExtScancode;
-use spatil_config::{Action, Direction, KeyCombo, SpatilConfig, keybindings::Adjust};
+use spatil_config::{Action, KeyCombo, SpatilConfig, keybindings::Adjust};
 
-use crate::scene::systems;
 use crate::familiar::level::LevelKind;
 use crate::state::SpatilState;
 use crate::state::lock_phase::{self, KeyRoute, LockedKey};
@@ -34,7 +33,7 @@ fn reserved_action(bound: Option<&Action>, vt: Option<i32>, switching: bool) -> 
     match (vt, bound) {
         (Some(vt), _) => Some(Action::ChangeVt(vt)),
         (None, Some(Action::Lock)) => Some(Action::Lock),
-        (None, Some(action @ (Action::FocusNext | Action::FocusPrev))) if switching => Some(action.clone()),
+        (None, Some(action @ (Action::FocusNext | Action::FocusPrev | Action::NextVillage | Action::PrevVillage))) if switching => Some(action.clone()),
         _ => None,
     }
 }
@@ -130,12 +129,12 @@ impl SpatilState {
             if sym.raw() == keysyms::KEY_XF86PowerOff && data.power_key_menu(&data.config) {
                 return FilterResult::Intercept(Handled::PowerKey);
             }
+            if data.switching() && sym.raw() == keysyms::KEY_Escape {
+                return FilterResult::Intercept(Handled::CancelSwitch);
+            }
             // Fixed, not configurable: the way out must not depend on the config being sane.
             if mods.logo && sym.raw() == keysyms::KEY_Escape && data.escapable() {
                 return FilterResult::Intercept(Handled::Escape);
-            }
-            if data.switching() && sym.raw() == keysyms::KEY_Escape {
-                return FilterResult::Intercept(Handled::CancelSwitch);
             }
             // An open menu grabs the keyboard outright, so arrow keys drive it
             // instead of reaching whichever client still holds focus underneath.
@@ -198,7 +197,12 @@ impl SpatilState {
             Some(Handled::Act(Action::Familiar)) => self.familiar_do(|f| f.talk_key_down(keycode.raw())),
             Some(Handled::Act(Action::FocusNext)) => self.switch_windows(true, &mods),
             Some(Handled::Act(Action::FocusPrev)) => self.switch_windows(false, &mods),
-            Some(Handled::CancelSwitch) => self.finish_switch(false),
+            Some(Handled::Act(Action::NextVillage)) => self.switch_villages(true, &mods),
+            Some(Handled::Act(Action::PrevVillage)) => self.switch_villages(false, &mods),
+            Some(Handled::CancelSwitch) => {
+                self.finish_switch(false);
+                self.finish_village_switch(false);
+            }
             Some(Handled::Act(action)) => self.run_action(action),
             Some(Handled::CancelListening) => {
                 self.familiar.cancel_listening();
@@ -232,6 +236,12 @@ impl SpatilState {
             Action::Focus(direction) => self.focus_in_direction(direction),
             // Run from `dispatch_key`, which knows the modifiers that keep the switch open.
             Action::FocusNext | Action::FocusPrev => {}
+            Action::NextVillage | Action::PrevVillage => {
+                self.switch_villages(action == Action::NextVillage, &ModifiersState::default());
+                self.finish_village_switch(true);
+            }
+            Action::Village(number) => self.go_to_village(number),
+            Action::NextMonitor => self.turn_to_next_monitor(),
             Action::MoveWindow(direction) => self.move_focused_window(direction),
             Action::Present => self.toggle_present(),
             Action::Dismiss => {
@@ -332,21 +342,6 @@ impl SpatilState {
                 }
             }
         }
-    }
-
-    fn focus_in_direction(&mut self, direction: Direction) {
-        if self.world_is_modal() {
-            return;
-        }
-        let Some(from) = self.focused_entity() else {
-            return;
-        };
-        let Some(next) =
-            systems::focus_in_direction(&self.world, &self.wgpu_state.eye, from, direction)
-        else {
-            return;
-        };
-        self.focus_entity(next);
     }
 
     /// the script must be executable.

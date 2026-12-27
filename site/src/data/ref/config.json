@@ -741,14 +741,6 @@
         },
         {
           "description": [],
-          "name": "move_step",
-          "optional": false,
-          "summary": "world units the \"move_window <dir>\" action shoves",
-          "type": "float",
-          "value": "0.25"
-        },
-        {
-          "description": [],
           "name": "invert_scroll",
           "optional": false,
           "summary": "flip the scroll direction for walking and depth",

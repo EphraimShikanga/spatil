@@ -37,15 +37,34 @@
       ]
     },
     {
-      "description": "focus the nearest window that way, as seen.",
+      "description": "go to the window on that side, in the next building too, or on the floor above or below.",
       "names": [
         "focus <left|right|up|down>"
       ]
     },
     {
-      "description": "shove the focused window a step that way.",
+      "description": "move the focused window one place along, or one floor up or down. A window already there takes its old place.",
       "names": [
         "move_window <left|right|up|down>"
+      ]
+    },
+    {
+      "description": "go to the last village you were in. Hold the binding's modifier (Super) and press again (Tab) to choose from a row of names; let go to travel, or press Escape to stay.",
+      "names": [
+        "next_village",
+        "prev_village"
+      ]
+    },
+    {
+      "description": "go to that village, to the window you last used there.",
+      "names": [
+        "village <number>"
+      ]
+    },
+    {
+      "description": "turn until the focused window is on the next monitor.",
+      "names": [
+        "next_monitor"
       ]
     },
     {
@@ -73,7 +92,7 @@
       ]
     },
     {
-      "description": "switch windows, most recent first. Hold the binding's modifier (Alt) and press again (Tab) to step; the you go to each window in turn. Letting go focuses it (restoring it if minimized); Escape takes you back. Taken by an app holding a shortcuts inhibitor.",
+      "description": "switch between this village's windows, most recent first; outside every village, between all windows. Hold the binding's modifier (Alt) and press again (Tab) to step: you go to each window in turn. Letting go focuses it (restoring it if minimized); Escape takes you back. Taken by an app holding a shortcuts inhibitor.",
       "names": [
         "focus_next",
         "focus_prev"
@@ -218,9 +237,97 @@
       "note": ""
     },
     {
-      "action": "toggle_scene",
+      "action": "next_village",
       "builtin": true,
       "combo": "Super+Tab",
+      "commented": false,
+      "lead": [],
+      "note": ""
+    },
+    {
+      "action": "prev_village",
+      "builtin": true,
+      "combo": "Super+Shift+Tab",
+      "commented": false,
+      "lead": [],
+      "note": ""
+    },
+    {
+      "action": "village 1",
+      "builtin": true,
+      "combo": "Super+1",
+      "commented": false,
+      "lead": [],
+      "note": ""
+    },
+    {
+      "action": "village 2",
+      "builtin": true,
+      "combo": "Super+2",
+      "commented": false,
+      "lead": [],
+      "note": ""
+    },
+    {
+      "action": "village 3",
+      "builtin": true,
+      "combo": "Super+3",
+      "commented": false,
+      "lead": [],
+      "note": ""
+    },
+    {
+      "action": "village 4",
+      "builtin": true,
+      "combo": "Super+4",
+      "commented": false,
+      "lead": [],
+      "note": ""
+    },
+    {
+      "action": "village 5",
+      "builtin": true,
+      "combo": "Super+5",
+      "commented": false,
+      "lead": [],
+      "note": ""
+    },
+    {
+      "action": "village 6",
+      "builtin": true,
+      "combo": "Super+6",
+      "commented": false,
+      "lead": [],
+      "note": ""
+    },
+    {
+      "action": "village 7",
+      "builtin": true,
+      "combo": "Super+7",
+      "commented": false,
+      "lead": [],
+      "note": ""
+    },
+    {
+      "action": "village 8",
+      "builtin": true,
+      "combo": "Super+8",
+      "commented": false,
+      "lead": [],
+      "note": ""
+    },
+    {
+      "action": "village 9",
+      "builtin": true,
+      "combo": "Super+9",
+      "commented": false,
+      "lead": [],
+      "note": ""
+    },
+    {
+      "action": "next_monitor",
+      "builtin": true,
+      "combo": "Super+o",
       "commented": false,
       "lead": [],
       "note": ""
@@ -407,7 +514,7 @@
       "note": "Page Down"
     },
     {
-      "action": "hook place_next.py",
+      "action": "hook place_next.py 2",
       "builtin": false,
       "combo": "Super+g",
       "commented": true,
@@ -417,7 +524,7 @@
           "text": "Escape is deliberately NOT bound to \"dismiss\": presenting vim and pressing Escape should change vim's mode, not throw the window back. Dismiss with Super+space again, or by clicking the dimmed world behind it."
         }
       ],
-      "note": "snap the next window you open to center"
+      "note": "the next window you open goes to village 2"
     },
     {
       "action": "volume up",

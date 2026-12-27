@@ -3,6 +3,7 @@
 pub mod agent;
 pub mod banner;
 pub mod card;
+pub mod chooser;
 pub mod control;
 pub mod crown;
 pub mod frame;
@@ -37,6 +38,7 @@ use module::ModuleId;
 use orb::OrbRuntime;
 use sample::{Demo, Source};
 use system::{Request, Sources, System};
+use chooser::Chooser;
 use tooltip::TooltipRuntime;
 
 /// The config Familiar draws and moves by.
@@ -101,6 +103,7 @@ pub struct Familiar {
     pub level: LevelRuntime,
     pub menu: MenuRuntime,
     pub tooltip: TooltipRuntime,
+    chooser: Chooser,
     /// The modules drawn this frame, for clicks.
     pub module_slots: Vec<(ModuleId, [f32; 4])>,
 
@@ -143,6 +146,7 @@ impl Familiar {
             level: LevelRuntime::default(),
             menu: MenuRuntime::default(),
             tooltip: TooltipRuntime::default(),
+            chooser: Chooser::default(),
             module_slots: Vec::new(),
             frame: None,
             flight: None,

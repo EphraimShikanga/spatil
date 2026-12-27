@@ -4,7 +4,7 @@ use toml::{Table, Value};
 
 const WALK: &str = "you now look around and walk: see look_speed and walk_speed in [input]";
 const BODY: &str = "you stand in the world and walk to where you want to be";
-const OPENED: &str = "windows stand upright and open beside the one you're at";
+const OPENED: &str = "every window stands upright in a place of its own";
 
 /// Table path, key, and what replaced it.
 const SETTINGS: &[(&[&str], &str, &str)] = &[
@@ -12,6 +12,7 @@ const SETTINGS: &[(&[&str], &str, &str)] = &[
     (&["input"], "pan_speed", WALK),
     (&["input"], "zoom_speed", WALK),
     (&["input"], "invert_scroll_zoom", "it is now called invert_scroll"),
+    (&["input"], "move_step", "a window moves by a whole place: see \"move_window\" in [keybindings]"),
     (&["cursor"], "style", "the cursor is always drawn flat"),
     (&["scene_graph", "strata"], "camera_distance", BODY),
     (&["scene_graph", "strata"], "camera_elevation", BODY),

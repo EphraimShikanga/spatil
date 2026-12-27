@@ -3,12 +3,9 @@ use std::time::Duration;
 
 use cgmath::{Matrix4, Quaternion, Vector3};
 use hecs::{Entity, World};
-use spatil_config::Direction;
-use spatil_world::camera::Camera;
-use spatil_world::placement::pick_in_direction;
 
 use crate::scene::WORLD_SCALE;
-use crate::scene::components::{Lift, Minimized, Parent, Popup, Tethered, Transform, WaylandSurface};
+use crate::scene::components::{Lift, Parent, Popup, Transform, WaylandSurface};
 
 pub const POPUP_LIFT: f32 = 0.02;
 
@@ -31,35 +28,6 @@ pub fn update_map_visibility(
         }
     }
     revealed
-}
-
-/// The visible window nearest `from` in `direction`, judged on the view plane.
-pub fn focus_in_direction(
-    world: &World,
-    camera: &Camera,
-    from: Entity,
-    direction: Direction,
-) -> Option<Entity> {
-    let Ok(origin) = world.get::<&Transform>(from).map(|t| t.translation) else {
-        return None;
-    };
-    let view = camera.build_view_matrix();
-    let project = |p: Vector3<f32>| {
-        let v = view * p.extend(1.0);
-        (v.x, v.y)
-    };
-
-    let candidates: Vec<_> = world
-        .query::<(&Transform, &WaylandSurface, Option<&Popup>, Option<&Minimized>)>()
-        .without::<&Tethered>()
-        .iter()
-        .filter(|(entity, (_, surface, popup, minimized))| {
-            *entity != from && surface.visible && !surface.closing && popup.is_none() && minimized.is_none()
-        })
-        .map(|(entity, (transform, ..))| (entity, project(transform.translation)))
-        .collect();
-
-    pick_in_direction(project(origin), &candidates, direction)
 }
 
 pub(crate) fn local_matrix(transform: &Transform) -> Matrix4<f32> {

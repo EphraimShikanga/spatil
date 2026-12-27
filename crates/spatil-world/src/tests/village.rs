@@ -197,7 +197,7 @@ fn a_step_goes_along_the_floor_and_round_the_square() {
 #[test]
 fn neighbours() {
     let mut town = opened(6, &[0]);
-    let to = |town: &Town, w: u32, d: Direction| town.neighbour(town.address_of(w).unwrap(), d);
+    let to = |town: &Town, w: u32, d: Direction| town.neighbour(town.address_of(w).unwrap(), d, |_| true);
     assert_eq!(to(&town, 1, Direction::Right), Some(2));
     assert_eq!(to(&town, 1, Direction::Left), Some(3));
     assert_eq!(to(&town, 2, Direction::Right), Some(6), "the next building's left place");
@@ -219,8 +219,8 @@ fn neighbours_reach_another_square() {
     let town = opened(13, &[0]);
     let corner = town.at(at(1, 4, 0, 2)).unwrap();
     let beyond = town.at(at(1, 5, 0, 1)).unwrap();
-    assert_eq!(town.neighbour(town.address_of(corner).unwrap(), Direction::Right), Some(beyond));
-    assert_eq!(town.neighbour(town.address_of(beyond).unwrap(), Direction::Left), Some(corner));
+    assert_eq!(town.neighbour(town.address_of(corner).unwrap(), Direction::Right, |_| true), Some(beyond));
+    assert_eq!(town.neighbour(town.address_of(beyond).unwrap(), Direction::Left, |_| true), Some(corner));
 }
 
 #[test]

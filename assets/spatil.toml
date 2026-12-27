@@ -184,7 +184,6 @@ look_speed = 0.0025           # radians you turn per pixel the mouse moves
 walk_speed = 2.0              # world units per second with W A S D; steps and scrolling follow it
 travel = "fly"                # fly | fade: how you get to a window (fade also when animations are off)
 drag_depth_speed = 0.05       # world units of push/pull per scroll notch or pixel
-move_step = 0.25              # world units the "move_window <dir>" action shoves
 invert_scroll = false         # flip the scroll direction for walking and depth
 focus_border_enabled = true   # outline the keyboard-focused window
 focus_border_color = "#4A90E2"
@@ -439,8 +438,15 @@ temperature = 4000
 #   "quit"           — exit the compositor.
 #   "toggle_scene"   — switch between the Strata and Aether scene graphs.
 #   "set_scene <strata|aether>" — switch to that scene explicitly.
-#   "focus <left|right|up|down>" — focus the nearest window that way, as seen.
-#   "move_window <left|right|up|down>" — shove the focused window a step that way.
+#   "focus <left|right|up|down>" — go to the window on that side, in the next building
+#                      too, or on the floor above or below.
+#   "move_window <left|right|up|down>" — move the focused window one place along, or one
+#                      floor up or down. A window already there takes its old place.
+#   "next_village" / "prev_village" — go to the last village you were in. Hold the
+#                      binding's modifier (Super) and press again (Tab) to choose from a
+#                      row of names; let go to travel, or press Escape to stay.
+#   "village <number>" — go to that village, to the window you last used there.
+#   "next_monitor"   — turn until the focused window is on the next monitor.
 #   "present"        — bring the focused window forward at a comfortable working
 #                      size and dim the world behind it; press again to dismiss.
 #                      The window is re-configured at the larger size (not just
@@ -453,8 +459,9 @@ temperature = 4000
 #   "minimize"       — sink the focused window far back into the world, still alive.
 #                      A click on it, an app activating it or `restore_window <id>`
 #                      over IPC brings it back. Unbound by default.
-#   "focus_next" / "focus_prev" — switch windows, most recent first. Hold the
-#                      binding's modifier (Alt) and press again (Tab) to step; the
+#   "focus_next" / "focus_prev" — switch between this village's windows, most
+#                      recent first; outside every village, between all windows. Hold
+#                      the binding's modifier (Alt) and press again (Tab) to step:
 #                      you go to each window in turn. Letting go focuses it
 #                      (restoring it if minimized); Escape takes you back.
 #                      Taken by an app holding a shortcuts inhibitor.
@@ -505,7 +512,18 @@ temperature = 4000
 "Super+t" = "exec antigravity-ide"
 "Super+q" = "close_window"
 "Super+Shift+q" = "quit"
-"Super+Tab" = "toggle_scene"
+"Super+Tab" = "next_village"
+"Super+Shift+Tab" = "prev_village"
+"Super+1" = "village 1"
+"Super+2" = "village 2"
+"Super+3" = "village 3"
+"Super+4" = "village 4"
+"Super+5" = "village 5"
+"Super+6" = "village 6"
+"Super+7" = "village 7"
+"Super+8" = "village 8"
+"Super+9" = "village 9"
+"Super+o" = "next_monitor"
 "Super+Left" = "focus left"
 "Super+Right" = "focus right"
 "Super+Up" = "focus up"
@@ -532,7 +550,7 @@ temperature = 4000
 # Escape is deliberately NOT bound to "dismiss": presenting vim and pressing Escape
 # should change vim's mode, not throw the window back. Dismiss with Super+space
 # again, or by clicking the dimmed world behind it.
-# "Super+g" = "hook place_next.py"   # snap the next window you open to center
+# "Super+g" = "hook place_next.py 2"   # the next window you open goes to village 2
 # Media keys and lock. No on-screen display: the control centre, if open, updates.
 "XF86AudioRaiseVolume" = "volume up"
 "XF86AudioLowerVolume" = "volume down"

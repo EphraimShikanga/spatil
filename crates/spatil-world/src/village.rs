@@ -263,29 +263,29 @@ impl<W: Copy + PartialEq> Villages<W> {
         }
     }
 
-    /// The window you'd turn to: the nearest on this floor, then on any. Never more than half way
-    /// round a square.
-    pub fn neighbour(&self, from: Address, direction: Direction) -> Option<W> {
+    /// The window you'd turn to, of those that `count`: the nearest on this floor, then on any.
+    /// Never more than half way round a square.
+    pub fn neighbour(&self, from: Address, direction: Direction, count: impl Fn(W) -> bool) -> Option<W> {
+        let at = |address: Address| self.at(address).filter(|window| count(*window));
+        let nearest_on = |floor: u8| {
+            let mut places: Vec<u8> = (0..PLACES).collect();
+            places.sort_by_key(|p| p.abs_diff(from.place));
+            places.into_iter().find_map(|place| at(Address { floor, place, ..from }))
+        };
         match direction {
-            Direction::Up => (from.floor + 1..FLOORS).find_map(|floor| self.nearest_on(Address { floor, ..from })),
-            Direction::Down => (0..from.floor).rev().find_map(|floor| self.nearest_on(Address { floor, ..from })),
+            Direction::Up => (from.floor + 1..FLOORS).find_map(nearest_on),
+            Direction::Down => (0..from.floor).rev().find_map(nearest_on),
             Direction::Left | Direction::Right => {
                 let columns = self.columns(from, direction);
-                columns.iter().find_map(|a| self.at(*a)).or_else(|| {
+                columns.iter().find_map(|a| at(*a)).or_else(|| {
                     columns.iter().find_map(|a| {
                         let mut floors: Vec<u8> = (0..FLOORS).filter(|f| *f != from.floor).collect();
                         floors.sort_by_key(|f| f.abs_diff(from.floor));
-                        floors.into_iter().find_map(|floor| self.at(Address { floor, ..*a }))
+                        floors.into_iter().find_map(|floor| at(Address { floor, ..*a }))
                     })
                 })
             }
         }
-    }
-
-    fn nearest_on(&self, wanted: Address) -> Option<W> {
-        let mut places: Vec<u8> = (0..PLACES).collect();
-        places.sort_by_key(|p| p.abs_diff(wanted.place));
-        places.into_iter().find_map(|place| self.at(Address { place, ..wanted }))
     }
 
     fn columns(&self, from: Address, direction: Direction) -> Vec<Address> {

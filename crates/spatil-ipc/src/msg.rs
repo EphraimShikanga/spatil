@@ -7,6 +7,7 @@ pub const WINDOW_COMMANDS: &[&str] = &[
     "land",
     "move",
     "move_cluster",
+    "place",
     "show",
     "map",
     "restore",

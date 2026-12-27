@@ -202,7 +202,6 @@ fn the_shipped_example_config_matches_the_built_in_defaults() {
     assert_eq!(example.input.travel, defaults.input.travel);
     assert_eq!(example.input.invert_scroll, defaults.input.invert_scroll);
     assert_eq!(example.input.drag_depth_speed, defaults.input.drag_depth_speed);
-    assert_eq!(example.input.move_step, defaults.input.move_step);
     assert_eq!(example.input.focus_border_color, defaults.input.focus_border_color);
     assert_eq!(example.input.focus_border_width, defaults.input.focus_border_width);
     assert_eq!(example.input.backdrop_dim, defaults.input.backdrop_dim);

@@ -126,16 +126,38 @@ impl SpatilState {
             return;
         }
         self.sync_active_view();
-        let Some((landing, window)) = self.landing_before(entity) else {
+        if let Some((landing, window)) = self.landing_before(entity) {
+            self.go_and_land(entity, landing, &window);
+        }
+    }
+
+    /// Turns until the focused window is on the monitor after the one it is on.
+    pub(crate) fn turn_to_next_monitor(&mut self) {
+        let Some(entity) = self.focused_entity().map(|e| self.family_root(e)) else { return };
+        let screens = self.screens();
+        if screens.len() < 2 || self.busy_with_a_window() || self.is_maximized(entity) || self.is_minimized(entity) {
             return;
-        };
+        }
+        let id = self.world.get::<&WaylandSurface>(entity).ok().map(|s| s.window_id);
+        let at_it = self.wgpu_state.body.place().window == id;
+        let landed = self.landed_on.as_deref().filter(|_| at_it).and_then(|name| self.outputs.index_of(name));
+        let on = landed.or_else(|| self.outputs.index_at(self.pointer_location)).unwrap_or(0);
+        let Some(window) = self.landing_window(entity) else { return };
+        let landing = landing::land(&window, &screens, (on + 1) % screens.len(), self.wgpu_state.family());
+        if landing.screen == on {
+            return self.familiar.show_hint("This window stands too low for the next monitor");
+        }
+        self.go_and_land(entity, landing, &window);
+    }
+
+    fn go_and_land(&mut self, entity: Entity, landing: Landing, window: &Window) {
         let travel = self.travel();
         let Ok(id) = self.world.get::<&WaylandSurface>(entity).map(|s| s.window_id) else {
             return;
         };
         self.landed_on = self.outputs.get(landing.screen).map(|s| s.name().to_string());
         if let Some(body) = self.body_on(landing.screen) {
-            body.land(landing.pose, &window, id, travel);
+            body.land(landing.pose, window, id, travel);
         }
     }
 
