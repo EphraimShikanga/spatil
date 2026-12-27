@@ -64,6 +64,30 @@ impl SpatilState {
         self.dispatch_key(Keycode::new(scancode + 8), key_state);
     }
 
+    /// Nested: lets go of the modifiers the host no longer holds.
+    pub fn follow_host_modifiers(&mut self, host: winit::keyboard::ModifiersState) {
+        self.release_keys(|sym| match sym.raw() {
+            keysyms::KEY_Super_L | keysyms::KEY_Super_R => !host.super_key(),
+            keysyms::KEY_Control_L | keysyms::KEY_Control_R => !host.control_key(),
+            keysyms::KEY_Alt_L | keysyms::KEY_Alt_R => !host.alt_key(),
+            keysyms::KEY_Shift_L | keysyms::KEY_Shift_R => !host.shift_key(),
+            _ => false,
+        });
+    }
+
+    /// Lets go of the held keys whose symbol passes `lost`.
+    pub fn release_keys(&mut self, lost: impl Fn(Keysym) -> bool) {
+        let Some(keyboard) = self.seat.get_keyboard() else {
+            return;
+        };
+        let codes: Vec<Keycode> = keyboard.with_pressed_keysyms(|keys| {
+            keys.iter().filter(|key| key.raw_syms().iter().any(|sym| lost(*sym))).map(|key| key.raw_code()).collect()
+        });
+        for code in codes {
+            self.dispatch_key(code, KeyState::Released);
+        }
+    }
+
     pub fn dispatch_key(&mut self, keycode: Keycode, key_state: KeyState) {
         if self.wake_gate(crate::input::wake::WakeInput::Key { code: keycode.raw(), pressed: key_state == KeyState::Pressed }) {
             return;

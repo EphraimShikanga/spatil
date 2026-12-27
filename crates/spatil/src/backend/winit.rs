@@ -288,6 +288,8 @@ impl ApplicationHandler for SpatilApp {
                     event_loop.exit();
                 }
             }
+            // The host's own shortcuts can keep a modifier's release from us.
+            WindowEvent::ModifiersChanged(mods) => state.follow_host_modifiers(mods.state()),
             // Entering one window may come before leaving the other.
             WindowEvent::CursorEntered { .. } => {
                 self.hovered.insert(id);
@@ -314,6 +316,7 @@ impl ApplicationHandler for SpatilApp {
             WindowEvent::Focused(focused) => {
                 if !focused {
                     state.stop_travelling();
+                    state.release_keys(|_| true);
                 }
                 state.borrow_focus(focused);
             }
