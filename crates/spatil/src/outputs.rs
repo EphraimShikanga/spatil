@@ -15,6 +15,7 @@ use smithay::wayland::session_lock::LockSurface;
 use spatil_world::animation::Easing;
 use spatil_world::body::{Body, Walk};
 use spatil_world::camera::{Camera, lens_for};
+use spatil_world::landing::Screen;
 
 use crate::backend::OutputTarget;
 use crate::familiar::output_power::{OutputPower, PowerCause};
@@ -88,6 +89,12 @@ impl OutputSlot {
     /// A global point in this output's own coordinates.
     pub fn local(&self, point: Point<f64, Logical>) -> Point<f64, Logical> {
         point - self.position.to_f64()
+    }
+
+    /// As its camera sees through it now.
+    pub fn screen(&self) -> Screen {
+        let lens = self.camera.lens.unwrap_or_else(|| symmetric_lens(self.camera.fovy, self.camera.aspect));
+        Screen::new(lens, self.size().1 as f32)
     }
 
     /// Its logical size: the layout's, the pointer's and the windows' units.
@@ -746,6 +753,7 @@ impl SpatilState {
             scale: slot.scale,
             origin: (slot.position.x as f32, slot.position.y as f32),
             camera: &slot.camera,
+            screen: slot.screen(),
             veil: self.body_of(slot.name()).veil(),
             hud: self.hud_slot().is_some_and(|h| h.name() == slot.name()),
             cursor: cursor_here,

@@ -78,7 +78,7 @@ pub fn plane_point(
 }
 
 /// The surface's size, not its texture's: a viewport may scale one to the other.
-fn surface_size(state: &SpatilState, surface: &WaylandSurface) -> Option<(u32, u32)> {
+pub(crate) fn surface_size(state: &SpatilState, surface: &WaylandSurface) -> Option<(u32, u32)> {
     let (_, SurfaceQuad { quad, .. }) = state.wgpu_state.quads.iter().find(|(id, _)| *id == surface.id)?;
     Some(match surface.size {
         (0, _) | (_, 0) => (quad.width, quad.height),
@@ -101,6 +101,9 @@ pub fn raycast_entity(state: &SpatilState, cursor_pos: Point<f64, Logical>) -> O
         let Some((local_point, world_hit, true)) = plane_point(&transform.world_matrix, &ray, size) else {
             continue;
         };
+        if !state.in_the_way(entity, cursor_pos) {
+            continue;
+        }
         // Front-most window wins.
         let distance = (world_hit - ray.origin).magnitude();
         if best.as_ref().is_some_and(|(d, _)| *d <= distance) {
@@ -124,11 +127,14 @@ pub fn surface_point(state: &SpatilState, entity: Entity, cursor_pos: Point<f64,
     plane_point(&transform.world_matrix, &ray, size).map(|(local, _, _)| local)
 }
 
+/// The app surface that hears the pointer at `cursor_pos`. The back of a window hears nothing.
 pub fn raycast_surface(
     state: &SpatilState,
     cursor_pos: Point<f64, Logical>,
 ) -> Option<(WlSurface, Point<f64, Logical>)> {
-    raycast_entity(state, cursor_pos).map(|hit| (hit.surface, hit.local_point))
+    raycast_entity(state, cursor_pos)
+        .filter(|hit| !state.shows_its_back(hit.entity, cursor_pos))
+        .map(|hit| (hit.surface, hit.local_point))
 }
 
 fn unproject(inv_vp: &Matrix4<f32>, x: f32, y: f32, z: f32) -> Option<Vector3<f32>> {

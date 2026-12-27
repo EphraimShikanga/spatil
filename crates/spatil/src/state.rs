@@ -13,6 +13,7 @@ pub mod landing;
 pub mod stranded;
 pub mod docking;
 pub mod switching;
+pub mod window_back;
 pub mod window_state;
 
 use std::collections::HashMap;
@@ -190,6 +191,7 @@ pub struct SpatilState {
     pub vblank_clock: Option<Duration>,
     pub drag: Option<Drag>,
     pub travel: crate::input::travel::Travelling,
+    pub window_backs: window_back::WindowBacks,
     pub resize: Option<crate::input::resize::Resize>,
     pub pointer_moved: bool,
     pub last_input: Instant,
@@ -464,6 +466,7 @@ impl SpatilState {
             vblank_clock: None,
             drag: None,
             travel: Default::default(),
+            window_backs: Default::default(),
             resize: None,
             pointer_moved: false,
             last_input: Instant::now(),
@@ -652,6 +655,7 @@ impl SpatilState {
         self.familiar.publish_hud_text(&mut self.wgpu_state.hud);
         self.wgpu_state.pose_world(&mut self.world);
         self.derive_output_cameras();
+        self.tick_window_backs();
     }
 
     fn physics(&self) -> Physics {

@@ -127,3 +127,40 @@ fn a_window_under_60_percent_or_from_behind_is_not_readable() {
     let behind = Pose::new(-near.position, std::f32::consts::PI, 0.0);
     assert!((w.drawn_scale(&behind, &s) - 1.0).abs() < 1e-4 && !w.readable(&behind, &s));
 }
+
+#[test]
+fn a_window_is_solid_where_you_read_it_and_gone_where_you_walk_through_it() {
+    let s = screen(MAIN);
+    for px in [[320.0, 240.0], [800.0, 600.0], [4000.0, 3000.0]] {
+        let w = window([1.0, 0.0, -1.0], 30.0, px);
+        let sharp = w.pixel / s.pixel;
+        let at = |k: f32| w.solidity(w.centre + w.normal() * sharp * k, &s);
+        assert_eq!(at(1.0), 1.0);
+        assert_eq!(at(0.51), 1.0);
+        assert!(at(0.4) < 1.0 && at(0.4) > at(0.3), "it goes gradually");
+        assert_eq!(at(0.1), 0.0);
+        assert_eq!(at(-0.1), 0.0, "and from the other side");
+        assert_eq!(at(-1.0), 1.0);
+        let corner = w.centre + w.right() * (w.size[0] / 2.0) + w.normal() * sharp * 0.1;
+        assert_eq!(w.solidity(corner, &s), 0.0, "the nearest part of it counts");
+        assert_eq!(w.solidity(corner + w.right() * sharp, &s), 1.0, "beside it, it stays");
+    }
+}
+
+#[test]
+fn a_smaller_monitor_reads_from_closer_and_still_sees_it_solid() {
+    let small = Screen::new(crate::camera::lens_for(FOVY, [0.0, 0.0, 800.0, 400.0], [0.0, 0.0, 800.0, 400.0]), 400.0);
+    let w = window([0.0; 3], 0.0, [600.0, 300.0]);
+    let landing = land(&w, &[small], 0, Family::Open);
+    assert_eq!(w.solidity(landing.pose.position, &small), 1.0);
+}
+
+#[test]
+fn a_drawn_quad_is_the_window_it_draws() {
+    let w = window([1.0, 2.0, 3.0], -50.0, [800.0, 600.0]);
+    let model = Matrix4::from_translation(w.centre) * Matrix4::from(w.rotation) * Matrix4::from_nonuniform_scale(w.size[0], w.size[1], 1.0);
+    let drawn = Window::drawn(&model, 800);
+    assert!((drawn.normal() - w.normal()).magnitude() < 1e-5 && (drawn.right() - w.right()).magnitude() < 1e-5);
+    assert!((drawn.size[0] - w.size[0]).abs() < 1e-5 && (drawn.size[1] - w.size[1]).abs() < 1e-5);
+    assert!((drawn.pixel - UNIT).abs() < 1e-8);
+}

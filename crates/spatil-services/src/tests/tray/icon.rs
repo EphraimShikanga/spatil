@@ -104,3 +104,12 @@ fn symbolic_icons_are_recognised_and_recoloured() {
     tint(&mut pixmap, [0x4A, 0x90, 0xE2]);
     assert_eq!(pixmap.bgra, vec![0xE2, 0x90, 0x4A, 0x99], "alpha survives the tint");
 }
+
+#[test]
+fn an_icon_is_fitted_with_its_shape_kept() {
+    let icon = TrayPixmap { width: 512, height: 256, bgra: vec![255; 512 * 256 * 4] };
+    let out = fitted(&icon, 64).expect("fits");
+    assert_eq!((out.width, out.height), (64, 64));
+    let alpha = |x: usize, y: usize| out.bgra[(y * 64 + x) * 4 + 3];
+    assert_eq!((alpha(32, 32), alpha(32, 4), alpha(32, 60)), (255, 0, 0));
+}

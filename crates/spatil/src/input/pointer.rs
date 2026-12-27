@@ -184,6 +184,12 @@ impl SpatilState {
             if self.begin_drag(button_code, self.pointer_location) {
                 return;
             }
+            if let Some(hit) = hit.filter(|hit| self.is_somewhere_to_go(*hit, self.pointer_location)) {
+                self.travel.keep_button(button_code);
+                self.go_to_window(self.window_entity(hit));
+                self.point_if_still();
+                return;
+            }
         }
 
         let Some(pointer) = self.seat.get_pointer() else {

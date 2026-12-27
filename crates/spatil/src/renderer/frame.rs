@@ -5,8 +5,10 @@ use spatil_hud::render::gpu::begin_pass;
 use spatil_hud::render::quad::{QuadUniform, hud_mvp, projected_mvp};
 use spatil_hud::render::texture::TexturedQuad;
 use spatil_world::camera::Camera;
+use spatil_world::landing::{Screen, Window};
 
 use super::WgpuState;
+use smithay::reexports::wayland_server::backend::ObjectId;
 use super::LockView;
 use super::backdrop::BackdropUniform;
 use super::cursor::CursorSource;
@@ -16,7 +18,8 @@ use super::particles::ParticleUniform;
 use super::pipeline;
 use super::shadow::LightUniform;
 use crate::scene::components::{ModalDim, Popup, Presentation, Tethered, Transform, WaylandSurface, WindowState};
-use crate::scene::systems::update_world_matrices;
+use crate::scene::systems::{POPUP_LIFT, update_world_matrices};
+use crate::state::window_back::LABEL_SCALE;
 
 const POPUP_SORT_EPSILON: f32 = 1e-3;
 /// A dialog sorts this far in front of its parent: past any stack of the parent's menus.
@@ -25,6 +28,11 @@ const DIALOG_SORT_STEP: f32 = 64.0 * POPUP_SORT_EPSILON;
 const MODAL_PARENT_DIM: f32 = 0.35;
 /// Parent chains are cut here; smithay refuses loops, this is a backstop.
 const MAX_DIALOG_CHAIN: u32 = 16;
+
+/// The back of a window next to Familiar's body colour, as its card is.
+const BACK_LIFT: f32 = 1.3;
+/// The share of a window's back its label may take.
+const LABEL_ROOM: f32 = 0.7;
 
 /// What the last frame drew, for the session-lock report.
 #[derive(Debug, Clone, Copy, Default, serde::Serialize)]
@@ -56,6 +64,10 @@ fn dim_tint(tint: [f32; 4], dim: [f32; 3], amount: f32) -> [f32; 4] {
     }
     let mix = |g: f32, d: f32| (g * a * (1.0 - amount) + d * amount) / total;
     [mix(tint[0], dim[0]), mix(tint[1], dim[1]), mix(tint[2], dim[2]), total]
+}
+
+fn faded([r, g, b, a]: [f32; 4], solidity: f32) -> [f32; 4] {
+    [r, g, b, a * solidity]
 }
 
 fn lerp4(a: [f32; 4], b: [f32; 4], t: f32) -> [f32; 4] {
@@ -98,12 +110,31 @@ impl View {
     }
 }
 
-/// Visible surfaces as (index into `quads`, sort key), back to front.
+/// A window's quad, or the label on its back.
+#[derive(Clone, Copy)]
+enum Drawn {
+    /// An index into `quads`.
+    Surface(usize),
+    /// An index into `backs`.
+    Label(usize),
+}
+
+/// Visible surfaces with their sort keys, back to front.
+#[derive(Default)]
 struct Windows {
     /// In the world.
-    ambient: Vec<(usize, f32)>,
+    ambient: Vec<(Drawn, f32)>,
+    /// In the world, and near enough to see through.
+    fading: Vec<(Drawn, f32)>,
     /// Raised over it.
-    raised: Vec<(usize, f32)>,
+    raised: Vec<(Drawn, f32)>,
+}
+
+/// How a window in the world looks from the eye.
+struct Look {
+    window: Window,
+    solidity: f32,
+    behind: bool,
 }
 
 /// One output's frame: where it goes, which camera sees it, and what it shows.
@@ -119,6 +150,8 @@ pub struct RenderTarget<'a> {
     /// The output's place in the layout: the cursor's corners are global.
     pub origin: (f32, f32),
     pub camera: &'a Camera,
+    /// What `camera` sees it through.
+    pub screen: Screen,
     /// How much of the world a fade covers, 0 to 1.
     pub veil: f32,
     /// Layer surfaces, the orb and Familiar's panels.
@@ -207,7 +240,7 @@ impl WgpuState {
             forward: camera.forward(),
         };
 
-        let windows = self.prepare_windows(world, &matrices, &raised, world_hidden, presence);
+        let windows = self.prepare_windows(world, &matrices, &target.screen, &raised, world_hidden, presence);
         let layers = self.prepare_layers(target);
         if target.hud {
             self.hud.shape();
@@ -220,7 +253,7 @@ impl WgpuState {
         // Runs even with no windows, so the map is cleared to 1.0 (unoccluded)
         // every frame rather than sampled stale by the grid.
         if draw_grid && self.strata.enable_shadows {
-            self.draw_shadows(&mut encoder, &matrices, &windows.ambient);
+            self.draw_shadows(&mut encoder, &matrices, &windows);
         }
         if draw_grid {
             self.prepare_grid(&matrices, grid_alpha);
@@ -254,10 +287,11 @@ impl WgpuState {
             if draw_particles {
                 self.draw_particles(&mut pass);
             }
-            self.draw_windows(&mut pass, &windows.ambient);
+            self.draw_windows(&mut pass, &self.quad_pipeline.pipeline, &windows.ambient);
             if draw_grid {
                 self.draw_grid(&mut pass);
             }
+            self.draw_windows(&mut pass, &self.quad_pipeline.fading, &windows.fading);
             if veil > 0.001 {
                 pass.set_pipeline(&self.veil.pipeline);
                 pass.set_bind_group(0, &self.veil.uniform_bind_group, &[]);
@@ -268,7 +302,8 @@ impl WgpuState {
             if draw_backdrop {
                 self.draw_backdrop(&mut pass);
             }
-            self.draw_raised(&mut pass, &windows.raised);
+            // A window at the raised window's depth (a maximized one) must not punch through it.
+            self.draw_windows(&mut pass, &self.quad_pipeline.over, &windows.raised);
             self.draw_layers(&mut pass, &layers);
             // Idle: every window and layer darkens, even fullscreen; the orb and its strip stay
             // bright, and Familiar shows nothing else while dimmed.
@@ -290,7 +325,10 @@ impl WgpuState {
         self.submit_frame(encoder.finish());
         let hud = target.hud;
         FrameDraw {
-            windows: windows.ambient.len() + windows.raised.len(),
+            windows: [&windows.ambient, &windows.fading, &windows.raised]
+                .iter()
+                .map(|list| list.iter().filter(|(drawn, _)| matches!(drawn, Drawn::Surface(_))).count())
+                .sum(),
             hud_layers: layers.len(),
             tray: if hud { self.hud.icon_count() } else { 0 },
             panels: if hud { self.hud.panel_count() } else { 0 },
@@ -307,6 +345,7 @@ impl WgpuState {
         &self,
         world: &hecs::World,
         view: &View,
+        screen: &Screen,
         raised: &HashMap<hecs::Entity, WindowState>,
         world_hidden: bool,
         presence: f32,
@@ -340,8 +379,20 @@ impl WgpuState {
             (root, levels) => depth_key.get(&root).copied().unwrap_or(own) + levels as f32 * DIALOG_SORT_STEP,
         };
         let dim_colour = self.interaction.backdrop_dim_color;
-        let mut draw_list: Vec<(usize, f32)> = Vec::new();
-        let mut modal_list: Vec<(usize, f32)> = Vec::new();
+        let is_raised = |window: hecs::Entity| raised.contains_key(&family(window).0);
+        let looks: HashMap<hecs::Entity, Look> = world
+            .query::<(&Transform, &WaylandSurface)>()
+            .without::<&Popup>()
+            .iter()
+            .filter(|(entity, (_, surface))| surface.visible && !is_raised(*entity))
+            .map(|(entity, (transform, surface))| {
+                let window = Window::drawn(&transform.world_matrix, surface.size.0);
+                let eye = view.eye.to_vec();
+                (entity, Look { window, solidity: window.solidity(eye, screen), behind: window.seen_from_behind(eye) })
+            })
+            .collect();
+        let back_colour = [self.orb.body_color[0] * BACK_LIFT, self.orb.body_color[1] * BACK_LIFT, self.orb.body_color[2] * BACK_LIFT, 1.0];
+        let mut windows = Windows::default();
         for (entity, (transform, wayland_surface, popup, modal_dim)) in world
             .query::<(
                 &Transform,
@@ -358,6 +409,12 @@ impl WgpuState {
             let state = raised.get(&family(window).0).copied().unwrap_or(WindowState::Ambient);
             let modal = state != WindowState::Ambient;
             if world_hidden && !modal {
+                continue;
+            }
+            let look = looks.get(&window);
+            let behind = look.is_some_and(|l| l.behind);
+            let solidity = look.map_or(1.0, |l| l.solidity);
+            if behind && popup.is_some_and(Popup::is_menu) {
                 continue;
             }
             // Aether's glass would let the clear colour bleed through the pane.
@@ -380,13 +437,14 @@ impl WgpuState {
                         mvp: (view.view_proj * model).into(),
                         model: model.into(),
                         uv_scale: quad.uv().1,
-                        alpha: alpha * transform.opacity,
+                        alpha: alpha * transform.opacity * solidity,
                         border_width: if focused {
                             self.interaction.focus_border_width
                         } else {
                             0.0
                         },
                         tint: match modal_dim {
+                            _ if behind => back_colour,
                             Some(dim) if dim.0 > 0.0 => dim_tint(
                                 window_tint,
                                 [dim_colour[0], dim_colour[1], dim_colour[2]],
@@ -394,7 +452,7 @@ impl WgpuState {
                             ),
                             _ => window_tint,
                         },
-                        border_color: self.interaction.focus_border_color,
+                        border_color: faded(self.interaction.focus_border_color, solidity),
                         surface_alpha: if quad.has_alpha { 1.0 } else { 0.0 },
                         _pad: 0.0,
                         uv_offset: quad.uv().0,
@@ -407,18 +465,41 @@ impl WgpuState {
                     }
                     None => sort_key(entity, depth_key.get(&entity).copied().unwrap_or_else(|| view.nearness(&model))),
                 };
-                if modal {
-                    modal_list.push((idx, key));
-                } else {
-                    draw_list.push((idx, key));
+                let list = match (modal, solidity < 1.0) {
+                    (true, _) => &mut windows.raised,
+                    (false, true) => &mut windows.fading,
+                    (false, false) => &mut windows.ambient,
+                };
+                list.push((Drawn::Surface(idx), key));
+                if let Some(look) = look.filter(|l| l.behind && popup.is_none())
+                    && let Some(label) = self.prepare_back_label(&wayland_surface.id, view, look, alpha * transform.opacity * solidity)
+                {
+                    list.push((label, key + POPUP_SORT_EPSILON));
                 }
             }
         }
         let back_to_front =
-            |a: &(usize, f32), b: &(usize, f32)| a.1.partial_cmp(&b.1).unwrap_or(std::cmp::Ordering::Equal);
-        draw_list.sort_by(back_to_front);
-        modal_list.sort_by(back_to_front);
-        Windows { ambient: draw_list, raised: modal_list }
+            |a: &(Drawn, f32), b: &(Drawn, f32)| a.1.partial_cmp(&b.1).unwrap_or(std::cmp::Ordering::Equal);
+        windows.ambient.sort_by(back_to_front);
+        windows.fading.sort_by(back_to_front);
+        windows.raised.sort_by(back_to_front);
+        windows
+    }
+
+    /// Places the app's icon and name on a window's back, no larger than the window leaves room for.
+    fn prepare_back_label(&self, id: &ObjectId, view: &View, look: &Look, alpha: f32) -> Option<Drawn> {
+        let index = self.backs.iter().position(|(qid, _)| qid == id)?;
+        let quad = &self.backs[index].1;
+        let window = &look.window;
+        let size = [quad.width, quad.height].map(|px| px as f32 / LABEL_SCALE as f32 * window.pixel);
+        let fit = (window.size[0] * LABEL_ROOM / size[0]).min(window.size[1] * LABEL_ROOM / size[1]).min(1.0);
+        let model = Matrix4::from_translation(window.centre - window.normal() * POPUP_LIFT)
+            * Matrix4::from(window.rotation)
+            * Matrix4::from_angle_y(cgmath::Deg(180.0))
+            * Matrix4::from_nonuniform_scale(size[0] * fit, size[1] * fit, 1.0);
+        let uniform = QuadUniform { model: model.into(), ..QuadUniform::flat(view.view_proj * model, quad, alpha) };
+        self.queue.write_buffer(&quad.uniform_buffer, 0, bytemuck::cast_slice(&[uniform]));
+        Some(Drawn::Label(index))
     }
 
     /// Writes the layer-shell surfaces' uniforms; returns their quads, back to front.
@@ -447,7 +528,7 @@ impl WgpuState {
         );
     }
 
-    fn draw_shadows(&self, encoder: &mut wgpu::CommandEncoder, view: &View, windows: &[(usize, f32)]) {
+    fn draw_shadows(&self, encoder: &mut wgpu::CommandEncoder, view: &View, windows: &Windows) {
         self.queue.write_buffer(
             &self.shadow_pipeline.light_uniform_buffer,
             0,
@@ -474,8 +555,10 @@ impl WgpuState {
         shadow_pass.set_pipeline(&self.shadow_pipeline.pipeline);
         shadow_pass.set_bind_group(0, &self.shadow_pipeline.light_bind_group, &[]);
         self.hud.quads.bind(&mut shadow_pass);
-        for &(idx, _) in windows {
-            self.hud.quads.draw(&mut shadow_pass, 1, &self.quads[idx].1.shadow_bind_group);
+        for (drawn, _) in windows.ambient.iter().chain(&windows.fading) {
+            if let Drawn::Surface(idx) = drawn {
+                self.hud.quads.draw(&mut shadow_pass, 1, &self.quads[*idx].1.shadow_bind_group);
+            }
         }
     }
 
@@ -557,11 +640,18 @@ impl WgpuState {
         pass.draw(0..6, 0..self.particle_drawn);
     }
 
-    fn draw_windows(&self, pass: &mut wgpu::RenderPass<'_>, windows: &[(usize, f32)]) {
-        pass.set_pipeline(&self.quad_pipeline.pipeline);
+    fn draw_windows(&self, pass: &mut wgpu::RenderPass<'_>, pipeline: &wgpu::RenderPipeline, windows: &[(Drawn, f32)]) {
+        if windows.is_empty() {
+            return;
+        }
+        pass.set_pipeline(pipeline);
         self.hud.quads.bind(pass);
-        for &(idx, _) in windows {
-            self.hud.quads.draw(pass, 0, &self.quads[idx].1.quad.bind_group);
+        for &(drawn, _) in windows {
+            let bind_group = match drawn {
+                Drawn::Surface(idx) => &self.quads[idx].1.quad.bind_group,
+                Drawn::Label(idx) => &self.backs[idx].1.bind_group,
+            };
+            self.hud.quads.draw(pass, 0, bind_group);
         }
     }
 
@@ -576,18 +666,6 @@ impl WgpuState {
         pass.set_pipeline(&self.backdrop_pipeline.pipeline);
         pass.set_bind_group(0, &self.backdrop_pipeline.uniform_bind_group, &[]);
         pass.draw(0..3, 0..1);
-    }
-
-    /// A window at the raised window's depth (a maximized one) must not punch through it.
-    fn draw_raised(&self, pass: &mut wgpu::RenderPass<'_>, windows: &[(usize, f32)]) {
-        if windows.is_empty() {
-            return;
-        }
-        pass.set_pipeline(&self.quad_pipeline.over);
-        self.hud.quads.bind(pass);
-        for &(idx, _) in windows {
-            self.hud.quads.draw(pass, 0, &self.quads[idx].1.quad.bind_group);
-        }
     }
 
     fn draw_layers(&self, pass: &mut wgpu::RenderPass<'_>, layers: &[usize]) {

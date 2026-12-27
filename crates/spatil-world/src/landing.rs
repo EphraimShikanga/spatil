@@ -1,6 +1,6 @@
 //! Where you end up in front of a window, on the screen it should land on.
 
-use cgmath::{InnerSpace, Quaternion, Rotation, Vector3};
+use cgmath::{InnerSpace, Matrix3, Matrix4, Quaternion, Rotation, Vector3};
 
 use crate::body::{Family, Pose};
 
@@ -8,6 +8,10 @@ use crate::body::{Family, Pose};
 const EYE_CLEARANCE: f32 = 0.05;
 /// Drawn smaller than this fraction of its real size, a window is too far to read.
 pub const READABLE_SCALE: f32 = 0.6;
+/// Nearer than these fractions of the distance you read it from, a window starts to turn
+/// see-through, and is gone.
+const SOLID_FROM: f32 = 0.5;
+const GONE_AT: f32 = 0.2;
 
 /// A screen as the body sees through it, on the plane one unit ahead (x right, y up).
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -41,6 +45,19 @@ pub struct Window {
 }
 
 impl Window {
+    /// From where a unit quad `width_px` pixels wide is drawn.
+    pub fn drawn(model: &Matrix4<f32>, width_px: u32) -> Self {
+        let (x, y) = (model.x.truncate(), model.y.truncate());
+        let (w, h) = (x.magnitude().max(1e-6), y.magnitude().max(1e-6));
+        let (right, up) = (x / w, y / h);
+        Self {
+            centre: model.w.truncate(),
+            rotation: Matrix3::from_cols(right, up, right.cross(up)).into(),
+            size: [w, h],
+            pixel: w / width_px.max(1) as f32,
+        }
+    }
+
     pub fn normal(&self) -> Vector3<f32> {
         self.rotation.rotate_vector(Vector3::unit_z())
     }
@@ -51,6 +68,16 @@ impl Window {
 
     pub fn seen_from_behind(&self, eye: Vector3<f32>) -> bool {
         (eye - self.centre).dot(self.normal()) < 0.0
+    }
+
+    /// How solid it is for an eye at `eye`: 1, down to 0 as you walk through it.
+    pub fn solidity(&self, eye: Vector3<f32>, screen: &Screen) -> f32 {
+        let to = eye - self.centre;
+        let aside = (to.dot(self.right()).abs() - self.size[0] / 2.0).max(0.0);
+        let above = (to.dot(self.rotation.rotate_vector(Vector3::unit_y())).abs() - self.size[1] / 2.0).max(0.0);
+        let distance = Vector3::new(aside, above, to.dot(self.normal())).magnitude();
+        let near = distance * screen.pixel / self.pixel;
+        ((near - GONE_AT) / (SOLID_FROM - GONE_AT)).clamp(0.0, 1.0)
     }
 
     /// Its drawn size over its real size, for someone standing at `pose`.

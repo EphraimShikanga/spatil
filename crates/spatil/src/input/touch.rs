@@ -256,6 +256,10 @@ impl SpatilState {
             if self.restore_window(self.window_entity(hit.entity)) {
                 return Owner::Ignored;
             }
+            // Too far to use: fingers look around on it, and a tap goes there.
+            if self.is_somewhere_to_go(hit.entity, at) {
+                return Owner::World;
+            }
             self.focus_at(at, serial);
             return Owner::Client { surface: hit.surface, origin: at - hit.local_point, plane: Some(hit.entity) };
         }

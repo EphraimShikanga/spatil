@@ -90,6 +90,11 @@ impl Travelling {
         self.keys.contains(&code)
     }
 
+    /// No app may see this button come up.
+    pub fn keep_button(&mut self, code: u32) {
+        self.buttons.push(code);
+    }
+
     /// Two fingers walked: until they lift, their scroll is nobody else's.
     pub fn scroll_began(&mut self, frame: &AxisFrame) {
         self.scrolling = frame.source == Some(AxisSource::Finger) && !lifts(frame);
@@ -289,7 +294,7 @@ impl SpatilState {
     }
 
     /// On a trip, what's under the pointer is settled on arrival.
-    fn point_if_still(&mut self) {
+    pub(crate) fn point_if_still(&mut self) {
         if !self.wgpu_state.body.moving() {
             self.point_again();
         }

@@ -1,0 +1,169 @@
+//! The backs of windows: each app's icon and name, drawn once, off the main thread.
+
+use std::collections::HashMap;
+
+use smithay::reexports::calloop::channel::{Event, Sender, channel};
+use smithay::reexports::wayland_server::Resource;
+use spatil_hud::text;
+use spatil_services::notifications::{DesktopEntry, load_desktop_entry, locale};
+use spatil_services::running::app_label;
+use spatil_services::tray::{TrayPixmap, icon};
+
+use crate::handlers::foreign_toplevel_list::title_and_app_id;
+use crate::scene::components::{Popup, Tethered, Transform, WaylandSurface};
+use crate::state::SpatilState;
+
+/// Label pixels per window pixel, so it stays sharp when you stand close.
+pub const LABEL_SCALE: u32 = 2;
+
+const ICON: u32 = 96 * LABEL_SCALE;
+const GAP: u32 = 18 * LABEL_SCALE;
+const TEXT_SIZE: f32 = 26.0 * LABEL_SCALE as f32;
+const TEXT_WIDTH: f32 = 460.0 * LABEL_SCALE as f32;
+const WEIGHT: u16 = 500;
+/// sRGB, blue first.
+const INK: [u8; 3] = [0xF8, 0xF4, 0xF2];
+const NO_ICON: &str = "application-x-executable";
+
+/// What a label is drawn for. A window that names no app goes by its title.
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+struct App {
+    id: String,
+    title: String,
+}
+
+#[derive(Default)]
+pub struct WindowBacks {
+    /// By app; None while it is being drawn.
+    labels: HashMap<App, Option<TrayPixmap>>,
+    done: Option<Sender<(App, TrayPixmap)>>,
+}
+
+impl SpatilState {
+    /// Every frame: a label for each window newly seen from behind.
+    pub(crate) fn tick_window_backs(&mut self) {
+        let eyes: Vec<_> = self.outputs.iter().map(|s| cgmath::EuclideanSpace::to_vec(s.camera.eye)).collect();
+        let turned: Vec<_> = self
+            .world
+            .query::<(&Transform, &WaylandSurface)>()
+            .without::<&Popup>()
+            .without::<&Tethered>()
+            .iter()
+            .filter(|(entity, (_, surface))| surface.visible && !self.is_raised(*entity) && !self.wgpu_state.has_back(&surface.id))
+            .filter(|(_, (transform, _))| {
+                let window = spatil_world::landing::Window::drawn(&transform.world_matrix, 1);
+                eyes.iter().any(|eye| window.seen_from_behind(*eye))
+            })
+            .map(|(_, (_, surface))| surface.surface.clone())
+            .collect();
+        for surface in turned {
+            let (title, app_id) = title_and_app_id(&surface);
+            let app = App { id: app_id.clone(), title: if app_id.is_empty() { title } else { String::new() } };
+            match self.window_backs.labels.get(&app) {
+                Some(Some(label)) => self.wgpu_state.set_back(surface.id(), label),
+                Some(None) => {}
+                None => self.draw_back_label(app),
+            }
+        }
+    }
+
+    fn draw_back_label(&mut self, app: App) {
+        self.window_backs.labels.insert(app.clone(), None);
+        let Some(done) = self.back_labels_done() else { return };
+        let font = self.config.shell.font.clone();
+        let spawned = std::thread::Builder::new().name("spatil-window-back".into()).spawn(move || {
+            let label = label(&app, &font);
+            let _ = done.send((app, label));
+        });
+        if let Err(err) = spawned {
+            tracing::warn!("no thread to draw a window's back: {err}");
+        }
+    }
+
+    fn back_labels_done(&mut self) -> Option<Sender<(App, TrayPixmap)>> {
+        if self.window_backs.done.is_none() {
+            let (tx, rx) = channel();
+            let inserted = self.loop_handle.insert_source(rx, |event, _, state: &mut SpatilState| {
+                if let Event::Msg((app, label)) = event {
+                    state.window_backs.labels.insert(app, Some(label));
+                }
+            });
+            if let Err(err) = inserted {
+                tracing::warn!("window backs stay plain: {err}");
+                return None;
+            }
+            self.window_backs.done = Some(tx);
+        }
+        self.window_backs.done.clone()
+    }
+}
+
+impl App {
+    fn name(&self, entry: Option<&DesktopEntry>) -> String {
+        match (entry.and_then(|e| e.name.clone()), self.id.as_str(), self.title.as_str()) {
+            (Some(name), ..) => name,
+            (None, "", "") => "A window".to_string(),
+            (None, "", title) => title.to_string(),
+            (None, id, _) => app_label(Some(id)),
+        }
+    }
+}
+
+fn label(app: &App, font: &str) -> TrayPixmap {
+    let entry = (!app.id.is_empty()).then(|| load_desktop_entry(&app.id, locale().as_deref())).flatten();
+    let name = app.name(entry.as_ref());
+    let icon = entry
+        .and_then(|e| e.icon)
+        .and_then(|name| icon::icon_fitted(&name, ICON))
+        .or_else(|| icon::icon_fitted(&app.id, ICON))
+        .or_else(|| icon::icon_fitted(NO_ICON, ICON));
+    text::ensure_fonts();
+    let (name, _) = text::fit(&name, font, TEXT_SIZE, WEIGHT, TEXT_WIDTH);
+    let text_height = text::css_box(font, TEXT_SIZE, WEIGHT).0;
+    compose(icon.as_ref(), &text::shape(&name, font, TEXT_SIZE, WEIGHT), text_height.ceil() as u32)
+}
+
+/// The icon with the name centred under it, as premultiplied BGRA.
+fn compose(icon: Option<&TrayPixmap>, name: &text::ShapedText, text_h: u32) -> TrayPixmap {
+    let icon_size = icon.map_or((0, 0), |i| (i.width, i.height + GAP));
+    let text_w = name.width.ceil() as u32;
+    let (width, height) = (icon_size.0.max(text_w).max(1), icon_size.1 + text_h);
+    let mut out = TrayPixmap { width, height, bgra: vec![0; (width * height * 4) as usize] };
+    if let Some(icon) = icon {
+        let left = (width - icon.width) as i32 / 2;
+        for (i, px) in icon.bgra.as_chunks::<4>().0.iter().enumerate() {
+            let (x, y) = (i as u32 % icon.width, i as u32 / icon.width);
+            over(&mut out, left + x as i32, y as i32, [px[0], px[1], px[2], px[3]]);
+        }
+    }
+    let (left, baseline) = ((width - text_w) as i32 / 2, icon_size.1 as i32 + name.ascent.round() as i32);
+    for glyph in &name.glyphs {
+        let Some(image) = text::rasterize(glyph.key) else { continue };
+        for (i, px) in image.rgba.as_chunks::<4>().0.iter().enumerate() {
+            let (x, y) = (i as u32 % image.width, i as u32 / image.width);
+            let [b, g, r] = if image.color { [px[2], px[1], px[0]] } else { INK };
+            let premultiplied = |c: u8| (c as u16 * px[3] as u16 / 255) as u8;
+            over(
+                &mut out,
+                left + glyph.x + image.left + x as i32,
+                baseline + glyph.y - image.top + y as i32,
+                [premultiplied(b), premultiplied(g), premultiplied(r), px[3]],
+            );
+        }
+    }
+    out
+}
+
+fn over(out: &mut TrayPixmap, x: i32, y: i32, px: [u8; 4]) {
+    if x < 0 || y < 0 || x >= out.width as i32 || y >= out.height as i32 {
+        return;
+    }
+    let at = ((y as u32 * out.width + x as u32) * 4) as usize;
+    for (under, top) in out.bgra[at..at + 4].iter_mut().zip(px) {
+        *under = top.saturating_add((*under as u16 * (255 - px[3] as u16) / 255) as u8);
+    }
+}
+
+#[cfg(test)]
+#[path = "../tests/state/window_back.rs"]
+mod tests;

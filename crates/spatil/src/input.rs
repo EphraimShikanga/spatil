@@ -9,6 +9,7 @@ mod keyboard;
 mod libinput;
 mod pointer;
 pub mod raycast;
+mod reach;
 pub mod resize;
 pub mod shortcuts_inhibit;
 mod switches;

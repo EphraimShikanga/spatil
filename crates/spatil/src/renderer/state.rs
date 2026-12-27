@@ -108,6 +108,8 @@ pub struct WgpuState {
     pub aether: AetherParams,
     pub interaction: InteractionParams,
     pub quads: Vec<(ObjectId, SurfaceQuad)>,
+    /// The label on the back of each window that has been seen from behind.
+    pub backs: Vec<(ObjectId, TexturedQuad)>,
     pub dmabuf_textures: HashMap<ObjectId, (wgpu::Texture, u32, u32, [f32; 2], bool)>,
     pub main_device_id: Option<u64>,
     pub dmabuf_modifiers: Vec<Modifier>,
@@ -283,6 +285,7 @@ impl WgpuState {
             aether,
             interaction,
             quads: Vec::new(),
+            backs: Vec::new(),
             dmabuf_textures: HashMap::new(),
             main_device_id,
             dmabuf_modifiers,

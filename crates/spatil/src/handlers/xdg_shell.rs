@@ -249,6 +249,7 @@ impl XdgShellHandler for SpatilState {
     }
 
     fn app_id_changed(&mut self, surface: ToplevelSurface) {
+        self.wgpu_state.remove_back(&surface.wl_surface().id());
         self.relist_toplevel(&surface);
     }
 

@@ -61,6 +61,20 @@ impl WgpuState {
 
     pub fn remove_texture(&mut self, id: &ObjectId) {
         self.quads.retain(|(qid, _)| qid != id);
+        self.remove_back(id);
+    }
+
+    pub fn has_back(&self, id: &ObjectId) -> bool {
+        self.backs.iter().any(|(qid, _)| qid == id)
+    }
+
+    pub fn set_back(&mut self, id: ObjectId, label: &TrayPixmap) {
+        let quad = self.hud.quads.texture(&self.device, &self.queue, label.width, label.height, label.width * 4, &label.bgra, true);
+        self.backs.push((id, quad));
+    }
+
+    pub fn remove_back(&mut self, id: &ObjectId) {
+        self.backs.retain(|(qid, _)| qid != id);
     }
 
     fn set_quad(&mut self, id: ObjectId, quad: TexturedQuad) {

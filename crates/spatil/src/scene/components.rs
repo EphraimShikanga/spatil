@@ -166,6 +166,11 @@ pub struct Sublayer {
 pub const SUBLAYER_STEPS: i32 = 8;
 
 impl Popup {
+    /// A menu, or part of one, rather than a part of the window itself.
+    pub fn is_menu(&self) -> bool {
+        self.sub.as_ref().is_none_or(|sub| sub.level > 0)
+    }
+
     /// Height above the root window's plane, in popup levels.
     pub fn layer(&self) -> f32 {
         match &self.sub {

@@ -8,6 +8,8 @@ pub struct QuadPipeline {
     pub pipeline: wgpu::RenderPipeline,
     /// For raised windows: drawn back to front over the finished world, which never hides them.
     pub over: wgpu::RenderPipeline,
+    /// For windows you can see through: drawn after the floor, which must show behind them.
+    pub fading: wgpu::RenderPipeline,
 }
 
 impl QuadPipeline {
@@ -20,7 +22,7 @@ impl QuadPipeline {
             immediate_size: 0,
         });
 
-        let build = |label: &str, depth_compare: wgpu::CompareFunction| device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+        let build = |label: &str, depth_compare: wgpu::CompareFunction, depth_write: bool| device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
             label: Some(label),
             layout: Some(&pipeline_layout),
             vertex: wgpu::VertexState {
@@ -42,7 +44,7 @@ impl QuadPipeline {
             primitive: wgpu::PrimitiveState::default(),
             depth_stencil: Some(wgpu::DepthStencilState {
                 format: wgpu::TextureFormat::Depth32Float,
-                depth_write_enabled: Some(true),
+                depth_write_enabled: Some(depth_write),
                 depth_compare: Some(depth_compare),
                 stencil: wgpu::StencilState::default(),
                 bias: wgpu::DepthBiasState::default(),
@@ -51,10 +53,11 @@ impl QuadPipeline {
             multiview_mask: None,
             cache: None,
         });
-        let pipeline = build("quad pipeline", wgpu::CompareFunction::Less);
-        let over = build("raised quad pipeline", wgpu::CompareFunction::Always);
+        let pipeline = build("quad pipeline", wgpu::CompareFunction::Less, true);
+        let over = build("raised quad pipeline", wgpu::CompareFunction::Always, true);
+        let fading = build("fading quad pipeline", wgpu::CompareFunction::Less, false);
 
-        Self { pipeline, over }
+        Self { pipeline, over, fading }
     }
 }
 
