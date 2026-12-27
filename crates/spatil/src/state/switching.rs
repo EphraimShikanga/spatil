@@ -5,9 +5,9 @@ use hecs::Entity;
 use smithay::input::keyboard::ModifiersState;
 use smithay::reexports::wayland_server::Resource;
 use smithay::reexports::wayland_server::protocol::wl_surface::WlSurface;
+use spatil_world::camera_controller::CameraPose;
 use spatil_world::spring::critical_spring_step_scalar;
 
-use crate::scene::camera_controller::CameraPose;
 use crate::scene::components::{Lift, Maximized, Minimized, Popup, Spring, Tethered, Transform, WaylandSurface};
 use crate::state::SpatilState;
 use crate::state::window_state::minimized_last;

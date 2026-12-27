@@ -15,11 +15,12 @@ use smithay::wayland::shell::xdg::{
     Configure, PopupSurface, PositionerState, ToplevelSurface, XdgShellHandler, XdgShellState,
 };
 use spatil_config::SceneMode;
+use spatil_world::animation::Easing;
 
 use crate::input::resize::Edges;
 
 use crate::state::SpatilState;
-use crate::scene::animation::{self, AnimSnapshot, Easing, OnComplete};
+use crate::scene::animation::{self, AnimSnapshot, OnComplete};
 use crate::scene::components::{
     Billboard, Spotlight, Transform, Transient, WaylandSurface, WindowState,
 };

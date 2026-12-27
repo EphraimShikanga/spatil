@@ -5,9 +5,10 @@ use hecs::Entity;
 use smithay::input::keyboard::ModifiersState;
 use smithay::utils::{Logical, Point};
 use spatil_config::{Direction, Modifier};
+use spatil_world::animation::Easing;
 
 use crate::input::raycast::{self, raycast_entity};
-use crate::scene::animation::{self, AnimSnapshot, Easing, OnComplete};
+use crate::scene::animation::{self, AnimSnapshot, OnComplete};
 use crate::scene::components::{Spring, Transform, Velocity};
 use crate::state::SpatilState;
 

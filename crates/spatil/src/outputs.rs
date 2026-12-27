@@ -12,7 +12,9 @@ use smithay::reexports::wayland_server::backend::{GlobalId, ObjectId};
 use smithay::utils::{Logical, Point, Rectangle, Transform};
 use smithay::wayland::presentation::PresentationFeedbackCallback;
 use smithay::wayland::session_lock::LockSurface;
+use spatil_world::animation::{Easing, Physics};
 use spatil_world::camera::{Camera, lens_for};
+use spatil_world::camera_controller::CameraController;
 
 use crate::backend::OutputTarget;
 use crate::familiar::output_power::{OutputPower, PowerCause};
@@ -20,8 +22,6 @@ use crate::frame_stats::FrameStats;
 use crate::output::OutputInfo;
 use crate::renderer::{FrameDraw, LockView, RenderTarget};
 use crate::renderer::rotate::{Rotated, turned};
-use crate::scene::animation::Physics;
-use crate::scene::camera_controller::CameraController;
 use spatil_config::OutputModel;
 use crate::state::SpatilState;
 
@@ -787,7 +787,7 @@ impl SpatilState {
         let model = self.config.outputs.model_mode().0;
         let Some(primary) = self.outputs.primary().map(|p| p.rect()) else { return };
         let ease = self.outputs.lens_ease.as_ref().map(|e| {
-            let t = crate::scene::animation::Easing::EaseInOutCubic.apply(e.elapsed_ms / e.duration_ms.max(1.0));
+            let t = Easing::EaseInOutCubic.apply(e.elapsed_ms / e.duration_ms.max(1.0));
             (&e.from, t)
         });
         for (i, slot) in self.outputs.slots.iter_mut().enumerate() {

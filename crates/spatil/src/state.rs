@@ -23,6 +23,7 @@ use std::time::Duration;
 use cgmath::Vector3;
 use spatil_config::{Action, KeyCombo, SceneMode, SessionState, SpatilConfig};
 use spatil_familiar::Familiar;
+use spatil_world::animation::{Easing, Physics};
 
 use crate::input::drag::{Drag, Navigate};
 use crate::renderer::WgpuState;
@@ -32,7 +33,7 @@ use crate::familiar::network::init_network;
 use crate::familiar::power::init_power;
 use crate::familiar::tray::{Tray, init_tray};
 use crate::scene::WORLD_SCALE;
-use crate::scene::animation::{self, AnimSnapshot, Easing, OnComplete, Physics, Tween};
+use crate::scene::animation::{self, AnimSnapshot, OnComplete, Tween};
 use crate::scene::components::{Billboard, Placement, Popup, Spotlight, Tethered, Transform, WaylandSurface, WindowState};
 use crate::scene::mode::default_transform;
 use crate::scene::systems::update_map_visibility;

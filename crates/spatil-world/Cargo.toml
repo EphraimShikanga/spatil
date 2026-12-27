@@ -8,4 +8,5 @@ authors.workspace = true
 repository.workspace = true
 
 [dependencies]
+spatil-config.workspace = true
 cgmath.workspace = true

@@ -10,6 +10,8 @@ use spatil_config::{Input, SceneGraph, SceneMode, Shell, SpatilConfig};
 use spatil_hud::render::texture::TexturedQuad;
 use spatil_hud::render::{HudRenderer, gpu};
 use spatil_world::camera::Camera;
+use spatil_world::camera_controller::CameraController;
+use spatil_world::mode;
 
 use super::backdrop::BackdropPipeline;
 use super::cursor::CursorDraw;
@@ -24,8 +26,6 @@ use super::scene_params::{AetherParams, InteractionParams, StrataParams};
 use super::shadow::{ShadowMap, ShadowPipeline};
 use super::textures::SurfaceQuad;
 use crate::scene::animation::SceneTransition;
-use crate::scene::camera_controller::CameraController;
-use crate::scene::mode;
 
 /// A layer-shell surface in screen pixels.
 pub struct HudQuad {

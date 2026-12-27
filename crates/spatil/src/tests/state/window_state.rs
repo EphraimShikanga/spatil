@@ -18,7 +18,7 @@ fn a_minimized_window_sinks_along_the_view() {
 use cgmath::{Deg, InnerSpace, One, Rotation3};
 use smithay::utils::Rectangle;
 
-use crate::scene::mode::fit_distance;
+use spatil_world::mode::fit_distance;
 
 #[test]
 fn the_maximized_distance_shows_one_buffer_pixel_per_screen_pixel() {

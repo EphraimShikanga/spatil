@@ -1,7 +1,7 @@
 use cgmath::Zero;
 use spatil_config::{Aether, Input, Strata, parse_hex_color};
+use spatil_world::mode::CameraFraming;
 
-use crate::scene::mode::CameraFraming;
 
 pub struct InteractionParams {
     pub focus_border_color: [f32; 4],

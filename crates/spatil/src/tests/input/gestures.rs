@@ -1,5 +1,5 @@
 use super::*;
-use crate::scene::camera_controller::CameraController;
+use spatil_world::camera_controller::CameraController;
 use GestureKind::*;
 
 fn free(fingers: u32) -> RouteInput {

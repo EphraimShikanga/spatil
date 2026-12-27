@@ -1,7 +1,9 @@
-use cgmath::{Deg, InnerSpace, Quaternion, Rotation, Rotation3, Vector3, Zero};
-use spatil_world::spring::spring_step;
+//! The view the user asked for, sprung toward each frame.
 
-use crate::scene::animation::Physics;
+use cgmath::{Deg, InnerSpace, Quaternion, Rotation, Rotation3, Vector3, Zero};
+
+use crate::animation::Physics;
+use crate::spring::spring_step;
 
 const ZOOM_MIN: f32 = 0.25;
 const ZOOM_MAX: f32 = 4.0;
@@ -193,5 +195,5 @@ impl CameraController {
 }
 
 #[cfg(test)]
-#[path = "../tests/scene/camera_controller.rs"]
+#[path = "tests/camera_controller.rs"]
 mod tests;

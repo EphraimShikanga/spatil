@@ -4,9 +4,10 @@ use smithay::reexports::wayland_protocols::xdg::shell::server::xdg_toplevel;
 use smithay::reexports::wayland_server::Resource;
 use smithay::utils::SERIAL_COUNTER;
 use smithay::wayland::shell::xdg::ToplevelSurface;
+use spatil_world::animation::Easing;
 
 use crate::scene::WORLD_SCALE;
-use crate::scene::animation::{self, AnimSnapshot, Easing, OnComplete};
+use crate::scene::animation::{self, AnimSnapshot, OnComplete};
 use crate::scene::components::{
     Billboard, Maximized, Minimized, Modal, ModalDim, Popup, Presentation, Tethered, Transform, Transient, WaylandSurface,
     WindowState,

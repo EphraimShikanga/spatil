@@ -6,10 +6,11 @@ use smithay::desktop::PopupManager;
 use smithay::output::Output;
 use smithay::reexports::wayland_server::Resource;
 use smithay::reexports::wayland_server::protocol::wl_surface::WlSurface;
+use spatil_world::animation::Easing;
 
 use crate::outputs::{OpenedOn, focus_at_depth, pull_into_view, quad_in_view, quad_wholly_in_view};
 use crate::scene::systems::local_matrix;
-use crate::scene::animation::{self, AnimSnapshot, Easing, OnComplete};
+use crate::scene::animation::{self, AnimSnapshot, OnComplete};
 use crate::scene::components::{Presentation, Transform, WaylandSurface, WindowState};
 use crate::state::SpatilState;
 use crate::state::frame_callbacks::forget_output_on;

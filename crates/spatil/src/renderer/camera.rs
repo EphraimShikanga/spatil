@@ -1,10 +1,10 @@
 use cgmath::{EuclideanSpace, Vector3};
 use spatil_config::SceneMode;
 use spatil_world::camera::Camera;
+use spatil_world::camera_controller::CameraController;
+use spatil_world::mode::{self, AetherView};
 
 use super::WgpuState;
-use crate::scene::camera_controller::CameraController;
-use crate::scene::mode::{self, AetherView};
 
 pub const IDLE_STEP_BACK: f32 = 0.04;
 

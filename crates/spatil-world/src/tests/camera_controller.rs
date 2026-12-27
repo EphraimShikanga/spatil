@@ -66,7 +66,7 @@ fn walking_in_reaches_a_pivot_deep_in_the_scene() {
 }
 
 /// Where the eye ends up for a given controller state, mirroring how
-/// `scene::mode::frame_camera` builds it: target + direction × distance × zoom.
+/// `mode::frame_camera` builds it: target + direction × distance × zoom.
 fn eye(c: &CameraController, base_distance: f32, direction: Vector3<f32>) -> Vector3<f32> {
     c.pan + direction * (base_distance * c.zoom)
 }
@@ -230,8 +230,8 @@ fn a_pitch_floor_stops_the_orbit_and_doesnt_wind_up() {
 
 /// Where `p` sits in the camera's own frame (right, up, forward), for a Strata framing.
 fn in_view(c: &CameraController, base_orbit: f32, base_elev: f32, p: Vector3<f32>) -> Vector3<f32> {
-    use spatil_world::camera::Camera;
-    use crate::scene::mode::{CameraFraming, frame_camera};
+    use crate::camera::Camera;
+    use crate::mode::{CameraFraming, frame_camera};
     use cgmath::EuclideanSpace;
     let mut camera = Camera::new(16.0 / 9.0);
     let framing = CameraFraming { distance: 3.0, elevation: base_elev + c.orbit_pitch, orbit: base_orbit + c.orbit_yaw, target: c.pan, floor: None };
