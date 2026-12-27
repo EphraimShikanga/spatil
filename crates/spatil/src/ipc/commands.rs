@@ -1,9 +1,10 @@
 use cgmath::Vector3;
+use hecs::Entity;
 use smithay::reexports::wayland_server::Resource;
 use smithay::reexports::wayland_server::backend::ObjectId;
 use spatil_ipc::{SpatilCommand, SpatilEvent};
 
-use crate::scene::components::{Transform, WaylandSurface};
+use crate::scene::components::WaylandSurface;
 use crate::state::SpatilState;
 
 /// Text an agent sends, as the HUD shows it.
@@ -268,24 +269,26 @@ impl SpatilState {
         }
     }
 
-    /// Positions a window and reveals it (ends map-postponement).
+    /// Puts a window in the free place nearest a point and reveals it (ends map-postponement).
     fn set_window_transform(&mut self, window_id: u32, translation: Vector3<f32>) -> bool {
-        let mut placed = None;
-        for (entity, (transform, surface)) in
-            self.world.query_mut::<(&mut Transform, &mut WaylandSurface)>()
-        {
-            if surface.window_id == window_id {
-                transform.translation = translation;
-                surface.visible = true;
-                placed = Some(entity);
-                break;
-            }
+        let Some(entity) = self.entity_for_window_id(window_id) else {
+            return false;
+        };
+        if self.is_dialog(entity) {
+            return true;
         }
-        // A script placed it: it stays there, and you stay where you are.
-        if let Some(entity) = placed {
-            let _ = self.world.remove_one::<crate::scene::components::Unplaced>(entity);
+        self.settle_near(entity, translation);
+        self.show_placed(entity);
+        true
+    }
+
+    /// A script gave it a place: it goes there, and you stay where you are.
+    fn show_placed(&mut self, entity: Entity) {
+        self.go_home(entity, self.config.animation.open_ms);
+        let _ = self.world.remove_one::<crate::scene::components::Unplaced>(entity);
+        if let Ok(surface) = self.world.query_one_mut::<&mut WaylandSurface>(entity) {
+            surface.visible = true;
         }
-        placed.is_some()
     }
 
     fn reveal_window(&mut self, window_id: u32) -> bool {

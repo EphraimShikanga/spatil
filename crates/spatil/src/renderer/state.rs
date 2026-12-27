@@ -327,10 +327,7 @@ impl WgpuState {
     pub fn set_world_extent(&mut self, union: (u32, u32), primary: (u32, u32)) {
         self.world_extent = union;
         let height = primary.1.max(1) as f32 / WORLD_SCALE;
-        if height != self.primary_height {
-            self.primary_height = height;
-            self.body.start_settling(self.family());
-        }
+        self.primary_height = height;
     }
 
     /// The HUD's space is the output Familiar lives on.

@@ -227,7 +227,7 @@ impl SpatilState {
         let (ambient, ambient_size) = match saved {
             Some(saved) => saved,
             None => {
-                let Some(resting) = animation::resting_pose(&self.world, entity) else {
+                let Some(resting) = self.resting(entity) else {
                     return;
                 };
                 (resting, self.configured_size(&surface))
@@ -301,7 +301,7 @@ impl SpatilState {
         }
 
         let _ = self.world.remove_one::<Presentation>(entity);
-        self.tween_to(entity, ambient);
+        self.tween_to(entity, self.back_from(entity, ambient));
     }
 
     pub fn dismiss_on_backdrop(&mut self, hit: Option<Entity>) -> bool {
@@ -349,6 +349,7 @@ impl SpatilState {
                     "entity": format!("{entity:?}"),
                     "window_id": surface.window_id,
                     "state": state,
+                    "address": self.address_report(entity),
                     "maximized": self.world.satisfies::<&Maximized>(entity).unwrap_or(false),
                     "minimized": self.world.satisfies::<&Minimized>(entity).unwrap_or(false),
                     "parent": self.world.get::<&Tethered>(entity).ok()
@@ -387,6 +388,8 @@ impl SpatilState {
             "idle_inhibitors": self.idle_inhibitors_report(),
             "outputs": self.outputs_report(),
             "body": self.body_report(),
+            "village": self.village_here(),
+            "villages": self.villages_report(),
             "switch_candidate": self.switching.as_ref().and_then(|s| s.session.candidate())
                 .and_then(|e| self.world.get::<&WaylandSurface>(e).ok().map(|s| s.window_id)),
             "focused": self.focused_window()
@@ -441,6 +444,7 @@ impl SpatilState {
             });
         snapshot.translation = translation;
         snapshot.rotation = rotation;
+        snapshot.scale = self.natural_scale(entity).unwrap_or(snapshot.scale);
         snapshot.opacity = 1.0;
         snapshot
     }

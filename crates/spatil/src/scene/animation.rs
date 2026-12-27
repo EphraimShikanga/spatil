@@ -9,6 +9,8 @@ use crate::scene::components::{Spring, Transform, Velocity, WaylandSurface};
 /// Below these a throw has visually stopped.
 const REST_SPEED: f32 = 1e-3;
 const REST_OFFSET: f32 = 1e-3;
+/// How fast a window turns to face the way it should, per second.
+const TURN_RATE: f32 = 12.0;
 
 #[derive(Debug, Clone, Copy)]
 pub struct AnimSnapshot {
@@ -108,19 +110,22 @@ pub fn integrate(world: &mut World, dt_ms: f32, physics: Physics) {
     {
         let mut settled = true;
         if let Some(spring) = spring {
-            let mut offset = spring.anchor - transform.translation;
-            let mut vel_along = velocity.linear;
-            if let Some(axis) = spring.axis {
-                offset = axis * offset.dot(axis);
-                vel_along = axis * velocity.linear.dot(axis);
-            }
-            velocity.linear += (offset * spring.stiffness - vel_along * spring.damping) * dt;
+            let offset = spring.anchor - transform.translation;
+            velocity.linear += (offset * spring.stiffness - velocity.linear * spring.damping) * dt;
             settled = offset.magnitude() < REST_OFFSET;
+            if let Some(facing) = spring.facing {
+                transform.rotation = transform.rotation.slerp(facing, 1.0 - (-TURN_RATE * dt).exp());
+                settled &= transform.rotation.dot(facing).abs() > 1.0 - 1e-6;
+            }
         }
 
         transform.translation += velocity.linear * dt;
         velocity.linear *= decay;
         if settled && velocity.linear.magnitude() < REST_SPEED {
+            if let Some(spring) = spring {
+                transform.translation = spring.anchor;
+                transform.rotation = spring.facing.unwrap_or(transform.rotation);
+            }
             at_rest.push(entity);
         }
     }
@@ -140,10 +145,8 @@ pub fn resting_pose(world: &World, entity: Entity) -> Option<AnimSnapshot> {
     }
     let mut pose = AnimSnapshot::of(&*world.get::<&Transform>(entity).ok()?);
     if let Ok(spring) = world.get::<&Spring>(entity) {
-        pose.translation = match spring.axis {
-            Some(axis) => pose.translation + axis * (spring.anchor - pose.translation).dot(axis),
-            None => spring.anchor,
-        };
+        pose.translation = spring.anchor;
+        pose.rotation = spring.facing.unwrap_or(pose.rotation);
     }
     Some(pose)
 }

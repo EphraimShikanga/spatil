@@ -227,8 +227,8 @@ fn neighbours_reach_another_square() {
 fn you_are_in_the_nearest_village_within_reach() {
     let mut town = opened(1, &[0]);
     town.settle(2, land(far(4.0)));
-    assert_eq!(town.standing_in([1.9, 0.0]), Some((1, 1)));
-    assert_eq!(town.standing_in([2.1, 0.0]), Some((2, 1)));
+    assert_eq!(town.standing_in([1.9, 0.0]), Some(1));
+    assert_eq!(town.standing_in([2.1, 0.0]), Some(2));
     assert_eq!(town.standing_in([-REACH - 0.01, 0.0]), None);
 }
 

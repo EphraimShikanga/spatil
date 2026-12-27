@@ -7,7 +7,7 @@ use smithay::wayland::shell::xdg::ToplevelSurface;
 
 use crate::scene::WORLD_SCALE;
 use crate::scene::components::{
-    Modal, ModalDim, Placement, Spotlight, Spring, Tethered, Transform, Velocity, WaylandSurface,
+    Modal, ModalDim, Spotlight, Spring, Tethered, Transform, Velocity, WaylandSurface,
 };
 use crate::scene::animation::Tween;
 use crate::scene::tether;
@@ -80,7 +80,8 @@ impl SpatilState {
     }
 
     fn become_dialog(&mut self, entity: Entity, parent: Entity, toplevel: &ToplevelSurface) {
-        let _ = self.world.remove::<(Velocity, Spring, Placement, Spotlight)>(entity);
+        self.villages.close(entity);
+        let _ = self.world.remove::<(Velocity, Spring, Spotlight)>(entity);
         let mapped = self.world.get::<&WaylandSurface>(entity).is_ok_and(|s| s.committed_at.is_some());
         let tween_running = self.world.remove_one::<Tween>(entity).is_ok();
         let _ = self.world.insert_one(
@@ -105,7 +106,7 @@ impl SpatilState {
         }
     }
 
-    /// Back to a free window, exactly where it is.
+    /// Back to a free window, in the free place nearest to where it is.
     pub fn detach_dialog(&mut self, entity: Entity) {
         if self.world.remove_one::<Tethered>(entity).is_err() {
             return;
@@ -117,7 +118,11 @@ impl SpatilState {
                 transform.scale = Vector3::new(size.0 as f32 / WORLD_SCALE, size.1 as f32 / WORLD_SCALE, 1.0);
             }
         }
-        self.remember_placement(entity);
+        let Ok(at) = self.world.get::<&Transform>(entity).map(|t| t.translation) else {
+            return;
+        };
+        self.settle_near(entity, at);
+        self.go_home(entity, self.config.animation.open_ms);
     }
 
     /// `closing`'s dialogs move up to its own parent from where they are, or go free.

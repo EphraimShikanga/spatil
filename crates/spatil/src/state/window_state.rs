@@ -78,6 +78,19 @@ impl SpatilState {
             .is_ok_and(|p| p.state != WindowState::Ambient)
     }
 
+    /// Where it rests, or is on the way to.
+    pub(crate) fn resting(&self, entity: Entity) -> Option<AnimSnapshot> {
+        let maximized = self.is_maximized(entity);
+        let home = if maximized { None } else { self.home(entity) };
+        home.or_else(|| animation::resting_pose(&self.world, entity))
+    }
+
+    /// One unit a thousand of its buffer's pixels. None before its first.
+    pub(crate) fn natural_scale(&self, entity: Entity) -> Option<Vector3<f32>> {
+        let (w, h) = self.world.get::<&WaylandSurface>(entity).ok()?.size;
+        (w > 0 && h > 0).then(|| Vector3::new(w as f32 / WORLD_SCALE, h as f32 / WORLD_SCALE, 1.0))
+    }
+
     fn geometry_size(&self, entity: Entity, toplevel: &ToplevelSurface) -> (i32, i32) {
         let buffer = self.world.get::<&WaylandSurface>(entity).map(|s| s.size).unwrap_or((0, 0));
         if buffer.0 == 0 || buffer.1 == 0 {
@@ -97,7 +110,7 @@ impl SpatilState {
             return;
         }
         if !self.is_maximized(entity) {
-            let Some(pose) = animation::resting_pose(&self.world, entity) else {
+            let Some(pose) = self.resting(entity) else {
                 return;
             };
             let size = self.geometry_size(entity, &toplevel);
@@ -155,6 +168,7 @@ impl SpatilState {
         };
         end.translation = self.maximized_translation(entity).unwrap_or(centre);
         end.rotation = rotation;
+        end.scale = self.natural_scale(entity).unwrap_or(end.scale);
         end.opacity = 1.0;
         self.pose_window(entity, end);
     }
@@ -270,7 +284,7 @@ impl SpatilState {
             state.states.unset(xdg_toplevel::State::Maximized);
         });
         toplevel.send_configure();
-        self.pose_window(entity, saved.pose);
+        self.pose_window(entity, self.back_from(entity, saved.pose));
         self.go_to_place(saved.from);
     }
 
@@ -289,8 +303,9 @@ impl SpatilState {
         });
         toplevel.send_configure();
         let _ = self.world.remove_one::<Tween>(entity);
+        let facing = self.back_from(entity, saved.pose).rotation;
         if let Ok(transform) = self.world.query_one_mut::<&mut Transform>(entity) {
-            transform.rotation = saved.pose.rotation;
+            transform.rotation = facing;
         }
         Some((
             saved.size.0 as f32 / maximized.0.max(1) as f32,
@@ -347,10 +362,9 @@ impl SpatilState {
             self.drag = None;
         }
         self.drop_resize_of(entity);
-        let Some(current) = animation::resting_pose(&self.world, entity) else {
+        let Some(pose) = ambient.map(|pose| self.back_from(entity, pose)).or_else(|| self.resting(entity)) else {
             return;
         };
-        let pose = ambient.unwrap_or(current);
         let order = self
             .world
             .query::<&Minimized>()
@@ -379,7 +393,7 @@ impl SpatilState {
         };
         match self.toplevel_for(entity) {
             Some(toplevel) if self.is_maximized(entity) => self.fit_maximized(entity, &toplevel),
-            _ => self.spring_to(entity, saved.pose.translation),
+            _ => self.spring_to(entity, self.back_from(entity, saved.pose).translation),
         }
         self.focus_entity(entity);
         true
@@ -397,7 +411,7 @@ impl SpatilState {
         }
         let spring = Spring {
             anchor: target,
-            axis: None,
+            facing: None,
             stiffness: self.config.animation.spring_stiffness,
             damping: self.config.animation.spring_damping,
         };

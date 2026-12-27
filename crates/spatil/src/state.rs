@@ -11,6 +11,7 @@ pub mod presentation_time;
 pub mod dialogs;
 pub mod frame_callbacks;
 pub mod landing;
+pub mod places;
 pub mod stranded;
 pub mod docking;
 pub mod switching;
@@ -23,11 +24,10 @@ use std::time::Instant;
 
 use std::time::Duration;
 
-use cgmath::{Quaternion, Vector3};
+use cgmath::Vector3;
 use spatil_config::{Action, KeyCombo, SceneMode, SessionState, SpatilConfig};
 use spatil_familiar::Familiar;
 use spatil_world::animation::{Easing, Physics};
-use spatil_world::body::{FLOOR_GAP, Pose};
 
 use crate::input::drag::Drag;
 use crate::renderer::WgpuState;
@@ -36,9 +36,8 @@ use crate::familiar::bluetooth::init_bluetooth;
 use crate::familiar::network::init_network;
 use crate::familiar::power::init_power;
 use crate::familiar::tray::{Tray, init_tray};
-use crate::scene::WORLD_SCALE;
 use crate::scene::animation::{self, AnimSnapshot, OnComplete, Tween};
-use crate::scene::components::{Placement, Popup, Spotlight, Tethered, Transform, WaylandSurface, WindowState};
+use crate::scene::components::{Popup, Spotlight, Transform, WaylandSurface, WindowState};
 use crate::scene::systems::update_map_visibility;
 use smithay::backend::allocator::{Format, Fourcc};
 use smithay::input::{Seat, SeatState};
@@ -147,6 +146,12 @@ pub struct SpatilState {
     /// Windows by when they last had keyboard focus, most recent first.
     pub mru: Vec<hecs::Entity>,
     pub switching: Option<switching::Switching>,
+    /// Which place every window has.
+    pub villages: spatil_world::village::Villages<hecs::Entity>,
+    /// What the places were last worked out for.
+    pub laid_out: Option<spatil_world::layout::Layout>,
+    /// The output the window you last landed on was brought to.
+    pub landed_on: Option<String>,
     /// The touchpad gesture in progress and where it was routed at begin.
     pub gesture: Option<crate::input::gestures::GestureSession>,
     pub touch: crate::input::touch::TouchRuntime,
@@ -427,6 +432,9 @@ impl SpatilState {
             escaped: None,
             mru: Vec::new(),
             switching: None,
+            villages: Default::default(),
+            laid_out: None,
+            landed_on: None,
             gesture: None,
             touch: Default::default(),
             maximized_area: None,
@@ -628,6 +636,7 @@ impl SpatilState {
         animation::integrate(&mut self.world, dt_ms, physics);
         self.tick_dialogs(dt_ms);
         self.tick_switching(dt_ms);
+        self.follow_layout();
         let family = self.wgpu_state.family();
         let pace = self.travel_pace();
         let was_moving = self.wgpu_state.body.moving();
@@ -766,11 +775,10 @@ impl SpatilState {
     /// Scale follows the committed buffer, never the config; an in-flight tween has
     /// its endpoints rescaled rather than clobbering it
     pub fn set_window_size(&mut self, surface_id: &ObjectId, width: u32, height: u32) {
-        let scale = Vector3::new(
-            width as f32 / WORLD_SCALE,
-            height as f32 / WORLD_SCALE,
-            1.0,
-        );
+        let Some(entity) = self.entity_for_surface(surface_id) else {
+            return;
+        };
+        let scale = self.drawn_size(entity, (width, height));
         let mut sized = None;
         for (entity, (transform, surface, popup, tween)) in self.world.query_mut::<(
             &mut Transform,
@@ -796,8 +804,14 @@ impl SpatilState {
             break;
         }
         match sized {
-            Some((entity, true)) => self.land_opened(entity),
-            Some((entity, false)) => self.place_opening(entity),
+            Some((entity, true)) => {
+                self.keep_at_home(entity);
+                self.land_opened(entity);
+            }
+            Some((entity, false)) => {
+                self.place_opening(entity);
+                self.keep_at_home(entity);
+            }
             None => {}
         }
     }
@@ -847,70 +861,10 @@ impl SpatilState {
             );
         self.familiar.configure(&config);
         let new_mode = config.scene_graph.scene_mode();
-        let mode_changed = old_mode != new_mode;
-
-        if mode_changed {
-            for entity in self.placeable_entities() {
-                self.remember_placement_in(entity, old_mode);
-            }
-        }
-
-        // A window hand-placed in the target mode goes back exactly where the user
-        // left it; one that has never been there stays, on its feet where there is a floor.
-        let mut plans = Vec::new();
-        for (entity, (transform, surface, placement, popup)) in self
-            .world
-            .query::<(&Transform, &WaylandSurface, Option<&Placement>, Option<&Popup>)>()
-            .iter()
-        {
-            if surface.closing || popup.is_some() || self.world.satisfies::<&Tethered>(entity).unwrap_or(false) {
-                continue;
-            }
-            let start = AnimSnapshot::of(transform);
-            let mut end = start;
-            match placement.and_then(|p| p.get(new_mode)) {
-                Some(remembered) => {
-                    end.translation = remembered.translation;
-                    end.rotation = remembered.rotation;
-                }
-                None if mode_changed && new_mode == SceneMode::Strata => {
-                    let (translation, rotation) = stood_up(&start, config.scene_graph.strata.grid_level);
-                    (end.translation, end.rotation) = (translation, rotation);
-                }
-                None => {}
-            }
-            plans.push((entity, start, end));
-        }
-
-        if mode_changed && config.animation.enabled {
+        if old_mode != new_mode && config.animation.enabled {
             self.wgpu_state
                 .scene_transition
                 .start(old_mode, new_mode, config.animation.switch_ms);
-            let switch_ms = config.animation.switch_ms;
-            for (entity, start, end) in plans {
-                animation::tween_entity(
-                    &mut self.world,
-                    entity,
-                    start,
-                    end,
-                    switch_ms,
-                    Easing::EaseOutExpo,
-                    OnComplete::Remove,
-                );
-            }
-        } else {
-            for (entity, _, end) in plans {
-                if let Ok(transform) = self.world.query_one_mut::<&mut Transform>(entity) {
-                    // Scale is the committed buffer's, never the config's.
-                    transform.translation = end.translation;
-                    transform.rotation = end.rotation;
-                }
-            }
-        }
-
-        if mode_changed {
-            let family = self.wgpu_state.family();
-            self.wgpu_state.body.start_settling(family);
         }
         if config.input.travel != self.config.input.travel
             && let Some(error) = config.input.travel_mode().1
@@ -938,40 +892,6 @@ impl SpatilState {
         self.sync_lid_inhibitor();
         tracing::info!("configuration reloaded");
     }
-
-    fn placeable_entities(&self) -> Vec<hecs::Entity> {
-        self.world
-            .query::<(&WaylandSurface, Option<&Popup>)>()
-            .without::<&Tethered>()
-            .iter()
-            .filter(|(_, (s, popup))| !s.closing && popup.is_none())
-            .map(|(entity, _)| entity)
-            .collect()
-    }
-
-    pub fn remember_placement_in(&mut self, entity: hecs::Entity, mode: SceneMode) {
-        if self.is_dialog(entity) {
-            return;
-        }
-        let Ok(snapshot) = self.world.get::<&Transform>(entity).map(|t| AnimSnapshot::of(&t)) else {
-            return;
-        };
-        if let Ok(mut placement) = self.world.get::<&mut Placement>(entity) {
-            placement.set(mode, snapshot);
-            return;
-        }
-        let mut placement = Placement::default();
-        placement.set(mode, snapshot);
-        let _ = self.world.insert_one(entity, placement);
-    }
-}
-
-/// Upright, turned the way it was, its foot on the floor.
-fn stood_up(pose: &AnimSnapshot, floor: f32) -> (Vector3<f32>, Quaternion<f32>) {
-    let normal = pose.rotation * Vector3::unit_z();
-    let facing = Pose::facing(-Vector3::new(normal.x, 0.0, normal.z + 1e-6), Vector3::unit_y());
-    let y = floor + FLOOR_GAP + pose.scale.y / 2.0;
-    (Vector3::new(pose.translation.x, y, pose.translation.z), facing.rotation())
 }
 
 #[cfg(test)]

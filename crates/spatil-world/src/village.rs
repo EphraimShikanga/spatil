@@ -18,7 +18,7 @@ const FILL_ORDER: [u8; PLACES as usize] = [1, 2, 0];
 const SIDE_ORDER: [u32; SIDES as usize] = [0, 1, 3, 2];
 
 /// Villages and buildings count from 1; floors from the ground up and places from the left, from 0.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
 pub struct Address {
     pub village: u32,
     pub building: u32,
@@ -123,14 +123,14 @@ impl<W: Copy + PartialEq> Villages<W> {
         buildings
     }
 
-    /// The village `at` is in, and the first building of the square it is nearest to.
-    pub fn standing_in(&self, at: [f32; 2]) -> Option<(u32, u32)> {
+    /// The village `at` is in.
+    pub fn standing_in(&self, at: [f32; 2]) -> Option<u32> {
         self.villages
             .iter()
-            .flat_map(|v| v.squares.iter().enumerate().map(|(i, s)| (s.distance(at), v.number, i as u32 * SIDES + 1)))
-            .filter(|(distance, ..)| *distance <= REACH)
+            .flat_map(|v| v.squares.iter().map(|s| (s.distance(at), v.number)))
+            .filter(|(distance, _)| *distance <= REACH)
             .min_by(|a, b| a.0.total_cmp(&b.0))
-            .map(|(_, number, building)| (number, building))
+            .map(|(_, number)| number)
     }
 
     /// Whether a window can go there: the village exists, and the building is on one of its

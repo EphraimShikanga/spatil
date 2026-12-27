@@ -5,8 +5,8 @@ use std::f32::consts::FRAC_PI_2;
 use cgmath::{InnerSpace, Vector3, Zero};
 
 use crate::body::{FLOOR_GAP, Family, Pose};
-use crate::landing::Window;
-use crate::village::{Address, Destination, FLOORS, REACH, Square, Villages};
+use crate::landing::{Screen, Window};
+use crate::village::{Address, Destination, FLOORS, Square, Villages};
 
 /// Between two neighbours on a floor.
 pub const TURN: f32 = 25.0 * std::f32::consts::PI / 180.0;
@@ -117,6 +117,43 @@ impl Layout {
         (height - self.foot(0)) / self.storey.max(1e-3)
     }
 
+    /// The floors these screens show someone whose eye is at `height`, the one on `on` first.
+    /// Only the ground, unless one is above another.
+    pub fn floors_shown(&self, screens: &[Screen], on: usize, height: f32) -> Vec<u8> {
+        let level = |s: &Screen| (s.centre[1] * self.distance / self.storey.max(1e-3)).round() as i32;
+        let levels: Vec<i32> = screens.get(on).into_iter().chain(screens).map(level).collect();
+        if levels.iter().all(|l| *l == levels[0]) {
+            return vec![0];
+        }
+        let mut floors: Vec<u8> = Vec::new();
+        for level in levels {
+            let floor = (self.floor_at(height) as i32 + level).clamp(0, FLOORS as i32 - 1) as u8;
+            if !floors.contains(&floor) {
+                floors.push(floor);
+            }
+        }
+        floors
+    }
+
+    /// The place of `village` on this floor nearest `point`.
+    pub fn nearest_in<W: Copy + PartialEq>(
+        &self,
+        villages: &Villages<W>,
+        village: u32,
+        point: Vector3<f32>,
+        floor: u8,
+    ) -> Option<Address> {
+        villages
+            .places()
+            .filter(|a| a.village == village && a.floor == floor)
+            .filter_map(|a| {
+                let foot = self.site(&villages.square_of(a)?, a).foot;
+                Some((a, (foot.x - point.x).hypot(foot.z - point.z)))
+            })
+            .min_by(|a, b| a.1.total_cmp(&b.1))
+            .map(|(a, _)| a)
+    }
+
     /// The square whose first building has its middle place at `point`, facing someone who looks
     /// along `heading`.
     pub fn square_facing(&self, point: Vector3<f32>, heading: f32) -> Square {
@@ -131,14 +168,9 @@ impl Layout {
         floor: u8,
         heading: f32,
     ) -> Destination {
-        let at = self.on_land(point);
-        let near = villages.places().filter(|a| a.floor == floor).filter_map(|a| {
-            let square = villages.square_of(a)?;
-            let foot = self.site(&square, a).foot;
-            (square.distance(at) <= REACH).then_some((a, (foot.x - point.x).hypot(foot.z - point.z)))
-        });
-        match near.min_by(|a, b| a.1.total_cmp(&b.1)) {
-            Some((address, _)) => Destination::Place(address),
+        let village = villages.standing_in(self.on_land(point));
+        match village.and_then(|number| self.nearest_in(villages, number, point, floor)) {
+            Some(address) => Destination::Place(address),
             None => Destination::Land { square: self.square_facing(point, heading), floor, number: None },
         }
     }

@@ -2,7 +2,7 @@
 
 use cgmath::{InnerSpace, Matrix3, Matrix4, Quaternion, Rotation, Vector3};
 
-use crate::body::{Family, Pose};
+use crate::body::{FLOOR_GAP, Family, Pose};
 
 /// How close to the floor the eye may land.
 const EYE_CLEARANCE: f32 = 0.05;
@@ -90,9 +90,39 @@ impl Window {
         if depth <= 0.0 { 0.0 } else { self.pixel / (depth * screen.pixel) }
     }
 
+    /// Whether all of it is on `screen` at its real size, flat on the glass.
+    pub fn fills_its_part(&self, pose: &Pose, screen: &Screen) -> bool {
+        const NEAR: f32 = 0.01;
+        let axes = pose.axes();
+        let to = self.centre - pose.position;
+        let depth = to.dot(pose.forward());
+        let whole = |axis: Vector3<f32>, i: usize| {
+            (to.dot(axis) / depth - screen.centre[i]).abs() + self.size[i] / 2.0 / depth <= screen.half[i] + NEAR
+        };
+        (self.drawn_scale(pose, screen) - 1.0).abs() < NEAR
+            && self.normal().dot(-pose.forward()) > 1.0 - 1e-4
+            && whole(axes.x, 0)
+            && whole(axes.y, 1)
+    }
+
     pub fn readable(&self, pose: &Pose, screen: &Screen) -> bool {
         !self.seen_from_behind(pose.position) && self.drawn_scale(pose, screen) >= READABLE_SCALE
     }
+}
+
+/// A window of this size in front of someone at `pose`, on `screen`; on its feet where there is a
+/// floor.
+pub fn ahead_of(pose: &Pose, size: [f32; 2], pixel: f32, screen: &Screen, family: Family) -> Window {
+    let pose = match family {
+        Family::Ground { .. } => Pose { pitch: 0.0, ..*pose },
+        Family::Open => *pose,
+    };
+    let mut window = Window { centre: pose.position, rotation: pose.rotation(), size, pixel };
+    window.centre += pose.through(screen.centre) * landing_distance(&window, screen);
+    if let Family::Ground { floor, .. } = family {
+        window.centre.y = floor + FLOOR_GAP + size[1] / 2.0;
+    }
+    window
 }
 
 #[derive(Debug, Clone, Copy, PartialEq)]

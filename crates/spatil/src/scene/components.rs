@@ -5,7 +5,6 @@ use hecs::Entity;
 use smithay::reexports::wayland_server::Resource;
 use smithay::reexports::wayland_server::backend::ObjectId;
 use smithay::reexports::wayland_server::protocol::wl_surface::WlSurface;
-use spatil_config::SceneMode;
 use spatil_world::body::Place;
 
 use crate::scene::animation::AnimSnapshot;
@@ -43,31 +42,10 @@ impl Velocity {
 
 pub struct Spring {
     pub anchor: Vector3<f32>,
-    pub axis: Option<Vector3<f32>>,
+    /// The way it turns to face on the way there.
+    pub facing: Option<Quaternion<f32>>,
     pub stiffness: f32,
     pub damping: f32,
-}
-
-#[derive(Default)]
-pub struct Placement {
-    pub strata: Option<AnimSnapshot>,
-    pub aether: Option<AnimSnapshot>,
-}
-
-impl Placement {
-    pub fn get(&self, mode: SceneMode) -> Option<&AnimSnapshot> {
-        match mode {
-            SceneMode::Strata => self.strata.as_ref(),
-            SceneMode::Aether => self.aether.as_ref(),
-        }
-    }
-
-    pub fn set(&mut self, mode: SceneMode, snapshot: AnimSnapshot) {
-        match mode {
-            SceneMode::Strata => self.strata = Some(snapshot),
-            SceneMode::Aether => self.aether = Some(snapshot),
-        }
-    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -80,7 +58,7 @@ pub enum WindowState {
 
 pub struct Spotlight;
 
-/// Not shown yet: each new size places it again. A script that moves it takes this away.
+/// Not shown yet. A script that moves it takes this away.
 pub struct Unplaced;
 
 /// You asked for this window: an app you started, or were using, vouched for it.

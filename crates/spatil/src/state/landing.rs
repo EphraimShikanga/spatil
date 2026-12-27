@@ -4,14 +4,14 @@ use cgmath::Vector3;
 use hecs::Entity;
 use smithay::utils::{Logical, Point};
 use spatil_world::body::{Body, Place, Travel, Walk};
-use spatil_world::landing::{self, Screen, Window};
-use spatil_world::opening::Opening;
+use spatil_world::landing::{self, Landing, Screen, Window};
+use spatil_world::village::Destination;
 
 use crate::outputs::{model_lens, symmetric_lens};
 use crate::scene::WORLD_SCALE;
-use crate::scene::animation::{self, AnimSnapshot};
+use crate::scene::animation::AnimSnapshot;
 use crate::scene::components::{
-    Asked, Maximized, Minimized, Popup, Presentation, Spotlight, Tethered, Transform, Unplaced, WaylandSurface, WindowState,
+    Asked, Maximized, Minimized, Presentation, Spotlight, Transform, Unplaced, WaylandSurface, WindowState,
 };
 use crate::state::SpatilState;
 
@@ -27,7 +27,7 @@ impl SpatilState {
     }
 
     /// Every output as the body sees through it, in slot order.
-    fn screens(&self) -> Vec<Screen> {
+    pub(crate) fn screens(&self) -> Vec<Screen> {
         let model = self.config.outputs.model_mode().0;
         let fovy = self.wgpu_state.eye.fovy;
         let primary = self.outputs.primary().map(|p| p.rect());
@@ -69,8 +69,8 @@ impl SpatilState {
         let raised = self.world.get::<&Presentation>(entity).ok().filter(|p| p.state != WindowState::Ambient);
         let raised = raised.map(|p| (p.ambient, p.ambient_size.0.max(0) as u32));
         let AnimSnapshot { translation, rotation, scale, .. } = match saved.or(raised.map(|(pose, _)| pose)) {
-            Some(pose) => pose,
-            None => animation::resting_pose(&self.world, entity)?,
+            Some(pose) => self.back_from(entity, pose),
+            None => self.resting(entity)?,
         };
         let width = match raised {
             Some((_, width)) => width,
@@ -80,6 +80,44 @@ impl SpatilState {
         Some(Window { centre: translation, rotation, size: [scale.x, scale.y], pixel })
     }
 
+    /// Where landing on `entity` puts you, and on which output's glass it ends up: where you
+    /// are if another output already shows it whole, else in front of it on the pointer's.
+    fn landing_before(&self, entity: Entity) -> Option<(Landing, Window)> {
+        let window = self.landing_window(entity)?;
+        let screens = self.screens();
+        let here = self.wgpu_state.body.place();
+        let at_another = here.window.is_some_and(|id| self.entity_for_window_id(id) != Some(entity));
+        if at_another
+            && !self.independent()
+            && !self.is_maximized(entity)
+            && let Some(screen) = screens.iter().position(|screen| window.fills_its_part(&here.pose, screen))
+        {
+            return Some((Landing { pose: here.pose, screen }, window));
+        }
+        let on = match self.is_maximized(entity) {
+            true => 0,
+            false => self.outputs.index_at(self.pointer_location).unwrap_or(0),
+        };
+        let landing = (!screens.is_empty()).then(|| landing::land(&window, &screens, on, self.wgpu_state.family()))?;
+        Some((landing, window))
+    }
+
+    /// The place in front of a window with an address, on the output you last landed on.
+    pub(crate) fn place_before(&self, entity: Entity) -> Option<Place> {
+        let screens = self.screens();
+        let on = self.landed_on.as_deref().and_then(|name| self.outputs.index_of(name)).unwrap_or(0);
+        let home = self.back_from(entity, self.resting(entity)?);
+        let (width, id) = self.world.get::<&WaylandSurface>(entity).ok().map(|s| (s.size.0, s.window_id))?;
+        let window = Window {
+            centre: home.translation,
+            rotation: home.rotation,
+            size: [home.scale.x, home.scale.y],
+            pixel: home.scale.x / width.max(1) as f32,
+        };
+        let screens = screens.get(on).is_some().then_some(screens)?;
+        Some(Place { pose: landing::land(&window, &screens, on, self.wgpu_state.family()).pose, window: Some(id) })
+    }
+
     /// Travels to the front of `entity`, on the pointer's output where that can be.
     pub(crate) fn land_on(&mut self, entity: Entity) {
         let entity = self.family_root(entity);
@@ -87,32 +125,27 @@ impl SpatilState {
         if self.is_raised(entity) {
             return;
         }
-        let Some(window) = self.landing_window(entity) else {
-            return;
-        };
         self.sync_active_view();
-        let screens = self.screens();
-        let on = match self.is_maximized(entity) {
-            true => 0,
-            false => self.outputs.index_at(self.pointer_location).unwrap_or(0),
-        };
-        if screens.is_empty() {
+        let Some((landing, window)) = self.landing_before(entity) else {
             return;
-        }
-        let landing = landing::land(&window, &screens, on, self.wgpu_state.family());
+        };
         let travel = self.travel();
         let Ok(id) = self.world.get::<&WaylandSurface>(entity).map(|s| s.window_id) else {
             return;
         };
+        self.landed_on = self.outputs.get(landing.screen).map(|s| s.name().to_string());
         if let Some(body) = self.body_on(landing.screen) {
             body.land(landing.pose, &window, id, travel);
         }
     }
 
-    /// Gives a window not shown yet its place, now that it has a size: right of the window
-    /// you're at, else in front of you, on the pointer's output.
+    /// Gives a window not shown yet its place, now that it has a size: the next free one where
+    /// you are, on the floor the pointer's output shows, or a new village in front of you.
     pub(crate) fn place_opening(&mut self, entity: Entity) {
-        if !self.world.satisfies::<&Unplaced>(entity).unwrap_or(false) || self.is_dialog(entity) {
+        if !self.world.satisfies::<&Unplaced>(entity).unwrap_or(false)
+            || self.is_dialog(entity)
+            || self.villages.address_of(entity).is_some()
+        {
             return;
         }
         let Ok((w, h)) = self.world.get::<&WaylandSurface>(entity).map(|s| s.size) else {
@@ -123,44 +156,27 @@ impl SpatilState {
         let (Some(screen), Some(slot)) = (screens.get(on), self.outputs.get(on)) else {
             return;
         };
-        let opening = Opening { size: [w as f32 / WORLD_SCALE, h as f32 / WORLD_SCALE], pixel: 1.0 / WORLD_SCALE };
-        let (place, family) = (self.body_of(slot.name()).place(), self.wgpu_state.family());
+        let place = self.body_of(slot.name()).place();
         // An app's settings come to you rather than taking a place in the world.
-        let passing = self.world.satisfies::<&Spotlight>(entity).unwrap_or(false);
-        let others: Vec<Window> = match passing {
-            true => Vec::new(),
-            false => self.standing_windows(entity).into_iter().filter_map(|e| self.landing_window(e)).collect(),
-        };
-        let at = place
-            .window
-            .filter(|_| !passing)
-            .and_then(|id| self.entity_for_window_id(id))
-            .and_then(|at| self.landing_window(at));
-        let window = match at {
-            Some(at) => opening.beside(&at, &others, screen, family),
-            None => opening.in_front(&place.pose, &others, screen, family),
-        };
-        if let Ok(transform) = self.world.query_one_mut::<&mut Transform>(entity) {
-            (transform.translation, transform.rotation) = (window.centre, window.rotation);
+        if self.world.satisfies::<&Spotlight>(entity).unwrap_or(false) {
+            let size = [w as f32 / WORLD_SCALE, h as f32 / WORLD_SCALE];
+            let window = landing::ahead_of(&place.pose, size, 1.0 / WORLD_SCALE, screen, self.wgpu_state.family());
+            if let Ok(transform) = self.world.query_one_mut::<&mut Transform>(entity) {
+                (transform.translation, transform.rotation) = (window.centre, window.rotation);
+            }
+            return;
         }
-    }
-
-    /// Every window with a place of its own, but `except`.
-    fn standing_windows(&self, except: Entity) -> Vec<Entity> {
-        self.world
-            .query::<&WaylandSurface>()
-            .without::<&Popup>()
-            .without::<&Tethered>()
-            .without::<&Unplaced>()
-            .iter()
-            .filter(|(entity, surface)| *entity != except && !surface.closing)
-            .map(|(entity, _)| entity)
-            .collect()
+        let floors = self.layout().floors_shown(&screens, on, place.pose.position.y);
+        let to = match self.whereabouts(&place, screen.centre) {
+            Destination::Place(near) => Destination::Place(self.villages.next_free(near, &floors)),
+            Destination::Land { square, number, .. } => Destination::Land { square, floor: floors[0], number },
+        };
+        self.settle_at(entity, to);
+        self.go_home(entity, 0.0);
     }
 
     /// A new window shows: you go to it, unless you're in the middle of something.
     pub(crate) fn land_opened(&mut self, entity: Entity) {
-        // Again: another may have opened since it got its size.
         self.place_opening(entity);
         if self.world.remove_one::<Unplaced>(entity).is_err()
             || self.world.satisfies::<&Spotlight>(entity).unwrap_or(false)

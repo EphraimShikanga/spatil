@@ -30,12 +30,9 @@ fn presenting_again_mid_return_does_not_creep() {
 fn a_settling_window_rests_at_its_spring_anchor() {
     let mut world = World::new();
     let window = spawn_at(&mut world, 1.0);
-    let spring = Spring { anchor: Vector3::new(2.0, 0.0, 5.0), axis: None, stiffness: 1.0, damping: 1.0 };
+    let spring = Spring { anchor: Vector3::new(2.0, 0.0, 5.0), facing: None, stiffness: 1.0, damping: 1.0 };
     world.insert(window, (Velocity::linear(Vector3::new(1.0, 0.0, 0.0)), spring)).unwrap();
     assert_eq!(resting_pose(&world, window).unwrap().translation, Vector3::new(2.0, 0.0, 5.0));
-    let axis = Spring { anchor: Vector3::new(9.0, 0.0, 5.0), axis: Some(Vector3::unit_z()), stiffness: 1.0, damping: 1.0 };
-    world.insert_one(window, axis).unwrap();
-    assert_eq!(resting_pose(&world, window).unwrap().translation, Vector3::new(1.0, 0.0, 5.0));
 }
 
 fn physics() -> Physics {
@@ -79,7 +76,7 @@ fn a_spring_settles_on_its_anchor() {
             e,
             Spring {
                 anchor: Vector3::new(0.0, 0.0, 0.0),
-                axis: None,
+                facing: None,
                 stiffness: 220.0,
                 damping: 22.0,
             },
@@ -95,34 +92,22 @@ fn a_spring_settles_on_its_anchor() {
 }
 
 #[test]
-fn an_axis_spring_leaves_the_perpendicular_throw_alone() {
-    // The drag-release case: settle the lift toward you (Z) without
-    // cancelling the in-plane throw (X).
+fn a_thrown_window_overshoots_then_settles_and_faces_the_way_it_should() {
+    use cgmath::{Deg, Rotation3};
     let mut world = World::new();
-    let e = world.spawn((Transform {
-        translation: Vector3::new(0.0, 0.0, 0.5),
-        ..Transform::default()
-    },));
-    world.insert_one(e, Velocity::linear(Vector3::new(2.0, 0.0, 0.0))).unwrap();
-    world
-        .insert_one(
-            e,
-            Spring {
-                anchor: Vector3::new(0.0, 0.0, 0.0),
-                axis: Some(Vector3::new(0.0, 0.0, 1.0)),
-                stiffness: 220.0,
-                damping: 22.0,
-            },
-        )
-        .unwrap();
-
+    let e = spawn_at(&mut world, 0.0);
+    let facing = Quaternion::from_angle_y(Deg(25.0));
+    let spring = Spring { anchor: Vector3::new(1.0, 0.0, 0.0), facing: Some(facing), stiffness: 220.0, damping: 22.0 };
+    world.insert(e, (Velocity::linear(Vector3::new(12.0, 0.0, 0.0)), spring)).unwrap();
+    let mut furthest = 0.0f32;
     for _ in 0..600 {
         integrate(&mut world, 16.0, physics());
+        furthest = furthest.max(world.get::<&Transform>(e).unwrap().translation.x);
     }
-
     let t = world.get::<&Transform>(e).unwrap();
-    assert!(t.translation.z.abs() < 0.01, "lift should settle, z = {}", t.translation.z);
-    assert!(t.translation.x > 0.4, "throw should survive, x = {}", t.translation.x);
+    assert!(furthest > 1.0, "it carries on past where it settles");
+    assert_eq!((t.translation, t.rotation), (Vector3::new(1.0, 0.0, 0.0), facing));
+    assert!(world.get::<&Spring>(e).is_err());
 }
 
 #[test]

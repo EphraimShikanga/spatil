@@ -170,6 +170,12 @@ pub struct Resize {
     pub released: bool,
 }
 
+impl Resize {
+    pub(crate) fn units_per_px(&self) -> (f32, f32) {
+        self.plane.units_per_px
+    }
+}
+
 impl SpatilState {
     pub fn begin_client_resize(
         &mut self,
@@ -301,7 +307,7 @@ impl SpatilState {
         if done {
             self.resize = None;
             self.repin_dialog(entity);
-            self.remember_placement(entity);
+            self.go_home(entity, self.config.animation.open_ms);
         }
     }
 

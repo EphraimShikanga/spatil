@@ -88,7 +88,8 @@ impl SpatilState {
         }
         let switch_ms = self.config.animation.switch_ms;
         for entity in roots {
-            if self.is_minimized(entity) || !self.world.get::<&WaylandSurface>(entity).is_ok_and(|s| s.visible) {
+            // A window with an address keeps it.
+            if self.villages.address_of(entity).is_some() || self.is_minimized(entity) || !self.world.get::<&WaylandSurface>(entity).is_ok_and(|s| s.visible) {
                 continue;
             }
             let heading = returned.iter().find(|(e, _)| *e == entity).map(|(_, pose)| *pose);

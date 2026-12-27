@@ -20,7 +20,12 @@ impl WgpuState {
 
     /// Where a window's pixels are the primary's own: one screen's height in front of you.
     pub(crate) fn working_distance(&self) -> f32 {
-        fit_distance(self.eye.fovy, self.primary_height, 1.0)
+        self.reading_distance(self.primary_height)
+    }
+
+    /// The same for a main monitor `height` units tall.
+    pub(crate) fn reading_distance(&self, height: f32) -> f32 {
+        fit_distance(self.eye.fovy, height, 1.0)
     }
 
     /// The eye `body` sees through this frame. Idle, the world steps back 4% along the view,

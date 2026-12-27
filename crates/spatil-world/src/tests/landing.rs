@@ -164,3 +164,26 @@ fn a_drawn_quad_is_the_window_it_draws() {
     assert!((drawn.size[0] - w.size[0]).abs() < 1e-5 && (drawn.size[1] - w.size[1]).abs() < 1e-5);
     assert!((drawn.pixel - UNIT).abs() < 1e-8);
 }
+
+#[test]
+fn a_window_already_whole_on_a_screen_is_known_there_and_only_there() {
+    let screens = [screen(MAIN), screen([0.0, -1080.0, 1920.0, 1080.0])];
+    let w = window([3.0, 0.5, -2.0], 30.0, [800.0, 600.0]);
+    for on in 0..2 {
+        let pose = land(&w, &screens, on, Family::Open).pose;
+        assert!(w.fills_its_part(&pose, &screens[on]));
+        assert!(!w.fills_its_part(&pose, &screens[1 - on]));
+        assert!(!w.fills_its_part(&Pose { heading: pose.heading + 0.1, ..pose }, &screens[on]));
+    }
+}
+
+#[test]
+fn a_window_brought_to_you_is_sharp_and_in_front() {
+    let s = screen(MAIN);
+    let pose = Pose::new(Vector3::new(1.0, 0.0, 2.0), 0.6, 0.0);
+    for family in [Family::Open, Family::ground(-0.6, 1.08)] {
+        let w = ahead_of(&pose, [0.8, 0.6], UNIT, &s, family);
+        assert!((w.drawn_scale(&pose, &s) - 1.0).abs() < 1e-4);
+        assert!((w.normal() + pose.forward()).magnitude() < 1e-4);
+    }
+}

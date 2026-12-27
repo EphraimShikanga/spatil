@@ -3,7 +3,7 @@ use cgmath::Rotation;
 
 use crate::camera::lens_for;
 use crate::landing::{Screen, land};
-use crate::village::PLACES;
+use crate::village::{PLACES, REACH};
 
 const FOVY: f32 = 45.0;
 const UNIT: f32 = 1.0 / 1000.0;
@@ -151,6 +151,27 @@ fn the_line_between_floors_is_sticky() {
         assert_eq!((layout.floor_from(line + 0.1, 0), layout.floor_from(line - 0.1, 1)), (1, 0));
         assert_eq!(layout.floor_from(line + 1.5, 0), 2);
         assert_eq!((layout.floor_at(-50.0), layout.floor_at(50.0)), (0, 2));
+    }
+}
+
+#[test]
+fn a_screen_above_another_shows_upstairs() {
+    let screens = |monitors: &[[f32; 4]]| -> Vec<Screen> {
+        monitors.iter().map(|m| Screen::new(lens_for(FOVY, monitors[0], *m), m[3])).collect()
+    };
+    for monitors in [ONE, BESIDE, WIDE, TALL] {
+        for layout in worlds(monitors) {
+            for on in 0..monitors.len() {
+                assert_eq!(layout.floors_shown(&screens(monitors), on, layout.foot(1) + 0.5), [0]);
+            }
+        }
+    }
+    for layout in worlds(ABOVE) {
+        let (screens, eye) = (screens(ABOVE), |floor| layout.foot(floor) + 0.54);
+        assert_eq!(layout.floors_shown(&screens, 0, eye(0)), [0, 1]);
+        assert_eq!(layout.floors_shown(&screens, 1, eye(0)), [1, 0]);
+        assert_eq!(layout.floors_shown(&screens, 1, eye(1)), [2, 1]);
+        assert_eq!(layout.floors_shown(&screens, 1, eye(2)), [2]);
     }
 }
 

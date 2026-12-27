@@ -5,11 +5,10 @@ use hecs::Entity;
 use smithay::input::keyboard::ModifiersState;
 use smithay::utils::{Logical, Point};
 use spatil_config::{Direction, Modifier, SceneMode};
-use spatil_world::animation::Easing;
 use spatil_world::body::FLOOR_GAP;
+use spatil_world::village::Destination;
 
 use crate::input::raycast::{self, raycast_entity};
-use crate::scene::animation::{self, AnimSnapshot, OnComplete};
 use crate::scene::components::{Spring, Transform, Velocity};
 use crate::state::SpatilState;
 
@@ -22,6 +21,8 @@ const HOVER_LIFT: f32 = 0.06;
 
 /// Anything faster is a stalled frame, not intent.
 const MAX_THROW_SPEED: f32 = 12.0;
+/// Slower than this when let go, in world units per second, is put down rather than thrown.
+const THROWN: f32 = 1.5;
 
 /// Pointer travel (host px) under which a press is still a tap.
 pub const TAP_SLOP: f64 = 6.0;
@@ -199,28 +200,38 @@ impl SpatilState {
         } else {
             drag.velocity
         };
-        // The axis lock is what stops the spring cancelling the throw
-        let _ = self.world.insert(
-            drag.entity,
-            (
-                Velocity::linear(throw),
-                Spring {
-                    anchor,
-                    axis: Some(drag.plane_normal),
-                    stiffness: self.config.animation.spring_stiffness,
-                    damping: self.config.animation.spring_damping,
-                },
-            ),
-        );
-        if !self.config.animation.enabled {
-            let _ = self.world.remove_one::<Velocity>(drag.entity);
-            let _ = self.world.remove_one::<Spring>(drag.entity);
-            if let Ok(transform) = self.world.query_one_mut::<&mut Transform>(drag.entity) {
-                transform.translation = anchor;
-            }
-        }
-        self.remember_placement(drag.entity);
+        self.put_down(drag.entity, anchor, throw);
         true
+    }
+
+    /// Lets a window go at `point`: it settles in the place there, or the next free one the way
+    /// it was thrown.
+    fn put_down(&mut self, entity: Entity, point: Vector3<f32>, throw: Vector3<f32>) {
+        let layout = self.layout();
+        let was = self.villages.address_of(entity);
+        let size = self.world.get::<&Transform>(entity).map_or([0.0; 2], |t| [t.scale.x, t.scale.y]);
+        let thrown = (throw.magnitude() > THROWN)
+            .then(|| layout.nearest_free(&self.villages, point, size, Some(entity), Some(throw)))
+            .flatten();
+        let to = match thrown {
+            Some(address) => Destination::Place(address),
+            None => {
+                let floor = was.map_or(layout.floor_at(point.y), |was| layout.floor_from(point.y, was.floor));
+                let heading = self.wgpu_state.body.place().pose.heading;
+                layout.put_down(&self.villages, point, floor, heading)
+            }
+        };
+        self.settle_at(entity, to);
+        let Some(home) = self.home(entity).filter(|_| self.config.animation.enabled) else {
+            return self.go_home(entity, 0.0);
+        };
+        let spring = Spring {
+            anchor: home.translation,
+            facing: Some(home.rotation),
+            stiffness: self.config.animation.spring_stiffness,
+            damping: self.config.animation.spring_damping,
+        };
+        let _ = self.world.insert(entity, (Velocity::linear(throw), spring));
     }
 
     /// Signed wheel notches push a dragged window; false without a drag.
@@ -286,36 +297,14 @@ impl SpatilState {
             return;
         };
         self.unmaximize_for_drag(entity);
-        let (right, up) = self.wgpu_state.eye.screen_axes();
-        let (sx, sy) = direction.screen_step();
-        let step = (right * sx + up * sy) * self.config.input.move_step;
-
-        let Ok(start) = self.world.get::<&Transform>(entity).map(|t| AnimSnapshot::of(&t)) else {
+        let to = self.villages.address_of(entity).and_then(|from| self.villages.step(from, direction));
+        let Some(to) = to else {
             return;
         };
-        let mut end = start;
-        end.translation = start.translation + step;
-
-        if self.config.animation.enabled {
-            let duration = self.config.animation.open_ms;
-            animation::tween_entity(
-                &mut self.world,
-                entity,
-                start,
-                end,
-                duration,
-                Easing::EaseOutCubic,
-                OnComplete::Remove,
-            );
-        } else if let Ok(transform) = self.world.query_one_mut::<&mut Transform>(entity) {
-            end.apply_to(transform);
+        if self.settle_at(entity, Destination::Place(to)) {
+            self.go_home(entity, self.config.animation.open_ms);
+            self.land_on(entity);
         }
-        self.remember_placement(entity);
-    }
-
-    pub(crate) fn remember_placement(&mut self, entity: Entity) {
-        let mode = self.config.scene_graph.scene_mode();
-        self.remember_placement_in(entity, mode);
     }
 }
 
