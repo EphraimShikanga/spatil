@@ -1,0 +1,115 @@
+//! Where you end up in front of a window, on the screen it should land on.
+
+use cgmath::{InnerSpace, Quaternion, Rotation, Vector3};
+
+use crate::body::{Family, Pose};
+
+/// How close to the floor the eye may land.
+const EYE_CLEARANCE: f32 = 0.05;
+/// Drawn smaller than this fraction of its real size, a window is too far to read.
+pub const READABLE_SCALE: f32 = 0.6;
+
+/// A screen as the body sees through it, on the plane one unit ahead (x right, y up).
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Screen {
+    pub centre: [f32; 2],
+    pub half: [f32; 2],
+    /// What one logical pixel covers on that plane.
+    pub pixel: f32,
+}
+
+impl Screen {
+    /// `lens` is left, right, bottom, top, as in `Camera::lens`.
+    pub fn new(lens: [f32; 4], height_px: f32) -> Self {
+        let [l, r, b, t] = lens;
+        Self {
+            centre: [(l + r) / 2.0, (b + t) / 2.0],
+            half: [(r - l) / 2.0, (t - b) / 2.0],
+            pixel: (t - b) / height_px.max(1.0),
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Window {
+    pub centre: Vector3<f32>,
+    pub rotation: Quaternion<f32>,
+    /// World units.
+    pub size: [f32; 2],
+    /// World units one of its pixels covers.
+    pub pixel: f32,
+}
+
+impl Window {
+    pub fn normal(&self) -> Vector3<f32> {
+        self.rotation.rotate_vector(Vector3::unit_z())
+    }
+
+    pub fn right(&self) -> Vector3<f32> {
+        self.rotation.rotate_vector(Vector3::unit_x())
+    }
+
+    pub fn seen_from_behind(&self, eye: Vector3<f32>) -> bool {
+        (eye - self.centre).dot(self.normal()) < 0.0
+    }
+
+    /// Its drawn size over its real size, for someone standing at `pose`.
+    pub fn drawn_scale(&self, pose: &Pose, screen: &Screen) -> f32 {
+        let depth = (self.centre - pose.position).dot(pose.forward());
+        if depth <= 0.0 { 0.0 } else { self.pixel / (depth * screen.pixel) }
+    }
+
+    pub fn readable(&self, pose: &Pose, screen: &Screen) -> bool {
+        !self.seen_from_behind(pose.position) && self.drawn_scale(pose, screen) >= READABLE_SCALE
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Landing {
+    pub pose: Pose,
+    /// The screen the window ends up on, which isn't always the one asked for.
+    pub screen: usize,
+}
+
+/// The end pose in front of `window` on `screens[on]`.
+pub fn land(window: &Window, screens: &[Screen], on: usize, family: Family) -> Landing {
+    let pose = in_front_of(window, &screens[on]);
+    let Family::Ground { floor, .. } = family else {
+        return Landing { pose, screen: on };
+    };
+    let lowest_eye = floor + EYE_CLEARANCE;
+    if pose.position.y >= lowest_eye {
+        return Landing { pose, screen: on };
+    }
+    let screen = lowest(screens, on);
+    let mut pose = in_front_of(window, &screens[screen]);
+    pose.position.y = pose.position.y.max(lowest_eye);
+    Landing { pose, screen }
+}
+
+/// The distance at which one window pixel is one screen pixel, or further if it won't fit.
+pub fn landing_distance(window: &Window, screen: &Screen) -> f32 {
+    (window.pixel / screen.pixel)
+        .max(window.size[0] / (2.0 * screen.half[0]))
+        .max(window.size[1] / (2.0 * screen.half[1]))
+}
+
+fn in_front_of(window: &Window, screen: &Screen) -> Pose {
+    let mut pose = Pose::facing(-window.normal(), window.rotation.rotate_vector(Vector3::unit_y()));
+    pose.position = window.centre - pose.through(screen.centre) * landing_distance(window, screen);
+    pose
+}
+
+fn lowest(screens: &[Screen], on: usize) -> usize {
+    let aside = |i: usize| (screens[i].centre[0] - screens[on].centre[0]).abs();
+    (0..screens.len())
+        .min_by(|&a, &b| {
+            let (ya, yb) = (screens[a].centre[1], screens[b].centre[1]);
+            if (ya - yb).abs() > 1e-3 { ya.total_cmp(&yb) } else { aside(a).total_cmp(&aside(b)) }
+        })
+        .unwrap_or(on)
+}
+
+#[cfg(test)]
+#[path = "tests/landing.rs"]
+mod tests;
