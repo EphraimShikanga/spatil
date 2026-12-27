@@ -193,7 +193,6 @@ pub struct SpatilState {
     pub travel: crate::input::travel::Travelling,
     pub window_backs: window_back::WindowBacks,
     pub resize: Option<crate::input::resize::Resize>,
-    pub pointer_moved: bool,
     pub last_input: Instant,
     /// The orb, the control centre and the on-screen displays (familiar/host.rs feeds it).
     pub familiar: Familiar,
@@ -468,7 +467,6 @@ impl SpatilState {
             travel: Default::default(),
             window_backs: Default::default(),
             resize: None,
-            pointer_moved: false,
             last_input: Instant::now(),
             familiar,
             tray: Tray::default(),
@@ -769,13 +767,12 @@ impl SpatilState {
             height as f32 / WORLD_SCALE,
             1.0,
         );
-        let mut stood = None;
-        for (entity, (transform, surface, popup, tween, stands)) in self.world.query_mut::<(
+        let mut sized = None;
+        for (entity, (transform, surface, popup, tween)) in self.world.query_mut::<(
             &mut Transform,
             &mut WaylandSurface,
             Option<&Popup>,
             Option<&mut Tween>,
-            Option<&crate::input::contact::StandsOn>,
         )>() {
             if &surface.id != surface_id {
                 continue;
@@ -784,27 +781,18 @@ impl SpatilState {
             if popup.is_some() {
                 return;
             }
-            // Opened on the floor: its real height puts its foot on the floor.
-            let lift = stands.map(|s| s.centre_y(scale.y) - transform.translation.y);
             if let Some(tween) = tween {
                 let ratio = component_ratio(scale, tween.end.scale);
                 tween.start.scale = component_mul(tween.start.scale, ratio);
                 tween.end.scale = component_mul(tween.end.scale, ratio);
-                if let Some(lift) = lift {
-                    tween.start.translation.y += lift;
-                    tween.end.translation.y += lift;
-                }
-            }
-            if let Some(lift) = lift {
-                transform.translation.y += lift;
-                stood = Some(entity);
             }
             transform.scale.x = scale.x;
             transform.scale.y = scale.y;
+            sized = Some(entity);
             break;
         }
-        if let Some(entity) = stood {
-            let _ = self.world.remove_one::<crate::input::contact::StandsOn>(entity);
+        if let Some(entity) = sized {
+            self.place_opening(entity);
         }
     }
 

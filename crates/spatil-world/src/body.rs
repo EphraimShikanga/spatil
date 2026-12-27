@@ -138,7 +138,8 @@ impl State {
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Place {
     pub pose: Pose,
-    pub at_window: bool,
+    /// The window it is the front of.
+    pub window: Option<u32>,
 }
 
 /// How far, or how fast, to walk. Forward is through `ahead` on the plane one unit ahead.
@@ -153,7 +154,10 @@ pub struct Walk {
 pub struct Body {
     pose: Pose,
     state: State,
-    trip: Option<(Trip, bool)>,
+    /// The window you stand at.
+    at: Option<u32>,
+    /// On the way, and to which window.
+    trip: Option<(Trip, Option<u32>)>,
     /// Steps taken but not yet walked.
     stride: Vector3<f32>,
     /// Turns asked for in one go but not yet made: heading and pitch.
@@ -168,6 +172,7 @@ impl Body {
         Self {
             pose,
             state: State::Standing,
+            at: None,
             trip: None,
             stride: Vector3::zero(),
             turning: [0.0; 2],
@@ -187,8 +192,8 @@ impl Body {
     /// Where you are, or where you're on the way to.
     pub fn place(&self) -> Place {
         match &self.trip {
-            Some((trip, at_window)) => Place { pose: *trip.to(), at_window: *at_window },
-            None => Place { pose: self.pose, at_window: self.state == State::Arrived },
+            Some((trip, window)) => Place { pose: *trip.to(), window: *window },
+            None => Place { pose: self.pose, window: self.at },
         }
     }
 
@@ -201,9 +206,9 @@ impl Body {
         self.trip.as_ref().map_or(0.0, |(trip, _)| trip.veil())
     }
 
-    /// Travels to the front of `window`.
-    pub fn land(&mut self, pose: Pose, window: &Window, travel: Travel) {
-        self.set_out(Place { pose, at_window: true }, Some(window), travel);
+    /// Travels to the front of `window`, which goes by `id`.
+    pub fn land(&mut self, pose: Pose, window: &Window, id: u32, travel: Travel) {
+        self.set_out(Place { pose, window: Some(id) }, Some(window), travel);
     }
 
     pub fn go(&mut self, place: Place, travel: Travel) {
@@ -213,29 +218,27 @@ impl Body {
     /// Turns to face `point` without taking a step.
     pub fn look_at(&mut self, point: Vector3<f32>, ahead: [f32; 2], travel: Travel) {
         let pose = self.pose.turned_to(point, ahead);
-        self.set_out(Place { pose, at_window: false }, None, travel);
+        self.set_out(place_here(pose), None, travel);
     }
 
     /// Level, straight ahead, at eye height.
     pub fn reset(&mut self, family: Family, travel: Travel) {
         let from = self.place().pose;
         let position = Vector3::new(from.position.x, family.eye_height(), from.position.z);
-        self.set_out(Place { pose: Pose::new(position, from.heading, 0.0), at_window: false }, None, travel);
+        self.set_out(place_here(Pose::new(position, from.heading, 0.0)), None, travel);
     }
 
     /// Skips whatever is left of the trip.
     pub fn stand_at(&mut self, place: Place) {
         *self = Self::new(place.pose);
-        if place.at_window {
-            self.state = State::Arrived;
-        }
+        self.arrive_at(place.window);
     }
 
     fn set_out(&mut self, place: Place, around: Option<&Window>, travel: Travel) {
-        if let Some((trip, at_window)) = &mut self.trip
+        if let Some((trip, window)) = &mut self.trip
             && trip.to().close_to(&place.pose)
         {
-            *at_window = place.at_window;
+            *window = place.window;
             return;
         }
         let (veil, speed) = (self.veil(), self.speed);
@@ -248,7 +251,7 @@ impl Body {
             Travel::Fly => Trip::fly(self.pose, place.pose, speed, around),
             Travel::Fade => Trip::fade(self.pose, place.pose, veil),
         };
-        self.trip = Some((trip, place.at_window));
+        self.trip = Some((trip, place.window));
         self.speed = speed;
         self.state = State::Landing;
     }
@@ -287,9 +290,15 @@ impl Body {
         if self.trip.take().is_some() {
             self.speed = Speed::ZERO;
         }
+        self.at = None;
         if self.state != State::Travelling {
             self.state = State::Standing;
         }
+    }
+
+    fn arrive_at(&mut self, window: Option<u32>) {
+        self.at = window;
+        self.state = if window.is_some() { State::Arrived } else { State::Standing };
     }
 
     /// Comes back to eye height, where there is one.
@@ -324,12 +333,13 @@ impl Body {
             return;
         }
         let before = self.pose;
-        if let Some((trip, at_window)) = &mut self.trip {
+        if let Some((trip, window)) = &mut self.trip {
             trip.advance(dt);
             self.pose = trip.pose();
             if trip.done() {
-                self.state = if *at_window { State::Arrived } else { State::Standing };
+                let window = *window;
                 self.trip = None;
+                self.arrive_at(window);
                 self.speed = Speed::ZERO;
                 self.pose.heading = wrap(self.pose.heading);
                 return;
@@ -377,7 +387,7 @@ impl Body {
 }
 
 fn place_here(pose: Pose) -> Place {
-    Place { pose, at_window: false }
+    Place { pose, window: None }
 }
 
 #[cfg(test)]

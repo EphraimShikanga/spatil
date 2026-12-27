@@ -281,9 +281,9 @@ impl SpatilState {
                 break;
             }
         }
-        // A script placed it: where it opened no longer decides.
+        // A script placed it: it stays there, and you stay where you are.
         if let Some(entity) = placed {
-            let _ = self.world.remove_one::<crate::outputs::OpenedOn>(entity);
+            let _ = self.world.remove_one::<crate::scene::components::Unplaced>(entity);
         }
         placed.is_some()
     }

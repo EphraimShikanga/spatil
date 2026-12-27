@@ -21,7 +21,7 @@ use crate::input::resize::Edges;
 use crate::state::SpatilState;
 use crate::scene::animation::{self, AnimSnapshot, OnComplete};
 use crate::scene::components::{
-    Spotlight, Transform, Transient, WaylandSurface, WindowState,
+    Spotlight, Transform, Transient, Unplaced, WaylandSurface, WindowState,
 };
 
 impl XdgShellHandler for SpatilState {
@@ -47,30 +47,14 @@ impl XdgShellHandler for SpatilState {
 
         let window_id = self.next_window_id();
         let centred = self.take_centred_window();
-        let at_pointer = if centred { None } else { self.cursor_spawn_point() };
-        let opened_at_pointer = at_pointer.is_some();
-        let (spawn, stands) = at_pointer.unwrap_or_else(|| {
-            let open = self.window_order().len();
-            (if centred { self.centre_spawn_point() } else { self.row_spawn_point(open) }, None)
-        });
-        let transform = Transform {
-            translation: spawn,
-            rotation: if opened_at_pointer { self.wgpu_state.facing_from(spawn) } else { self.wgpu_state.facing_rotation() },
-            ..Transform::default()
-        };
+        // Its place waits for its first buffer, which has its real size.
         let entity = self.world.spawn((
-            transform,
+            Transform::default(),
             WaylandSurface::new(surface.wl_surface().clone(), window_id),
+            Unplaced,
         ));
-        if let Some(stands) = stands {
-            let _ = self.world.insert_one(entity, stands);
-        }
         if centred {
             let _ = self.world.insert(entity, (Spotlight, Transient));
-        } else if opened_at_pointer
-            && let Some(slot) = self.outputs.at(self.pointer_location)
-        {
-            let _ = self.world.insert_one(entity, crate::outputs::OpenedOn(slot.name().to_string()));
         }
 
         if !self.session_locked()

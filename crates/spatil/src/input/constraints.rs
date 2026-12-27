@@ -186,7 +186,6 @@ impl SpatilState {
             && let Some(at) = self.surface_to_screen_point(surface, hint)
         {
             self.pointer_location = self.outputs.clamp(at);
-            self.pointer_moved = true;
             self.move_hw_cursor();
         }
     }

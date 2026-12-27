@@ -335,10 +335,6 @@ pub struct LensEase {
     pub duration_ms: f32,
 }
 
-/// Where a window opened at the pointer: it is pulled wholly onto that output once its size
-/// is known.
-pub struct OpenedOn(pub String);
-
 /// The panel while the lid is closed and another screen is on: out of the layout, kept to
 /// come back when the lid opens.
 pub struct Parked {

@@ -8,8 +8,7 @@ use smithay::reexports::wayland_server::Resource;
 use smithay::reexports::wayland_server::protocol::wl_surface::WlSurface;
 use spatil_world::animation::Easing;
 
-use crate::outputs::{OpenedOn, focus_at_depth, pull_into_view, quad_in_view, quad_wholly_in_view};
-use crate::scene::systems::local_matrix;
+use crate::outputs::{focus_at_depth, pull_into_view, quad_in_view};
 use crate::scene::animation::{self, AnimSnapshot, OnComplete};
 use crate::scene::components::{Presentation, Transform, WaylandSurface, WindowState};
 use crate::state::SpatilState;
@@ -69,22 +68,6 @@ impl SpatilState {
             }
         }
         self.outputs.bound_layers.retain(|_, n| n.as_str() != name);
-    }
-
-    /// A window opened at the pointer, now that its size is known, is pulled in until it is
-    /// wholly on the output it opened on.
-    pub(crate) fn land_opened(&mut self, entity: Entity) {
-        let Ok(opened) = self.world.remove_one::<OpenedOn>(entity) else { return };
-        let Some(camera) = self.outputs.by_name(&opened.0).map(|s| s.camera) else { return };
-        let Ok(mut transform) = self.world.get::<&mut Transform>(entity) else { return };
-        let model = local_matrix(&transform);
-        let view = camera.build_view_projection_matrix();
-        let from = transform.translation;
-        if quad_wholly_in_view(model, view) {
-            return;
-        }
-        let to = focus_at_depth(&camera, from);
-        transform.translation = pull_into_view(from, to, view, |p| Matrix4::from_translation(p - from) * model);
     }
 
     /// Windows the removed output's camera (`seen_by`) saw and no remaining one sees glide into

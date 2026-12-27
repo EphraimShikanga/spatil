@@ -144,15 +144,20 @@ fn keeps_travelling(action: &Action) -> bool {
 }
 
 impl SpatilState {
+    /// Locked, or a window is raised, being switched to, dragged or resized.
+    pub(crate) fn busy_with_a_window(&self) -> bool {
+        self.session_locked()
+            || self.world_is_modal()
+            || self.switching()
+            || self.drag.is_some()
+            || self.resize.as_ref().is_some_and(|r| !r.released)
+            || self.window_grab_active()
+    }
+
     /// Whether anything else has the pointer, the keys or the view. Not for use under the keyboard's lock.
     pub(crate) fn may_travel(&self) -> bool {
-        !self.session_locked()
+        !self.busy_with_a_window()
             && !self.shortcuts_inhibited()
-            && !self.world_is_modal()
-            && !self.switching()
-            && self.drag.is_none()
-            && self.resize.as_ref().is_none_or(|r| r.released)
-            && !self.window_grab_active()
             && !self.familiar.menu_is_open()
             && !self.familiar.hud_input_focused()
             && !self.familiar.orb_dragging()

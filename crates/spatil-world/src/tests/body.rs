@@ -2,6 +2,7 @@ use super::*;
 use cgmath::{Deg, Quaternion, Rotation3};
 use std::f32::consts::PI;
 
+const WINDOW: u32 = 7;
 const DT: f32 = 1.0 / 60.0;
 const STRATA: Family = Family::Ground { floor: -0.6, eye: 0.0 };
 
@@ -44,7 +45,7 @@ fn the_horizon_stays_level_whatever_you_do() {
             2 => b.look_step(0.4, 0.8),
             3 => b.walk(step(0.4, -0.3), Family::Open),
             4 => b.look_at(Vector3::new(0.0, 9.0, 0.1), [0.3, -0.2], Travel::Fly),
-            5 => b.land(front(&w), &w, Travel::Fly),
+            5 => b.land(front(&w), &w, WINDOW, Travel::Fly),
             _ => b.set_travelling(i % 2 == 0),
         }
         b.tick(DT, step(1.0, 0.5), Family::Open);
@@ -134,13 +135,13 @@ fn walking_brings_you_down_to_eye_height_and_looking_does_not() {
 fn landing_ends_arrived_exactly_there() {
     let mut b = body();
     let w = window([5.0, 2.0, -8.0], 40.0);
-    b.land(front(&w), &w, Travel::Fly);
+    b.land(front(&w), &w, WINDOW, Travel::Fly);
     assert_eq!(b.state(), State::Landing);
     run(&mut b, 0.5, STRATA);
     assert_eq!(b.state(), State::Arrived);
     assert!((b.pose().position - front(&w).position).magnitude() < 1e-5);
     // Landing again where you are moves nothing.
-    b.land(front(&w), &w, Travel::Fly);
+    b.land(front(&w), &w, WINDOW, Travel::Fly);
     assert_eq!(b.state(), State::Arrived);
     assert!(!b.moving());
 }
@@ -149,12 +150,12 @@ fn landing_ends_arrived_exactly_there() {
 fn a_new_target_mid_trip_starts_from_where_you_are() {
     let (a, z) = (window([5.0, 0.0, -8.0], 40.0), window([-6.0, 1.0, -2.0], -120.0));
     let mut b = body();
-    b.land(front(&a), &a, Travel::Fly);
+    b.land(front(&a), &a, WINDOW, Travel::Fly);
     let mut last = *b.pose();
     let mut fastest = 0.0f32;
     for i in 0..60 {
         if i == 12 {
-            b.land(front(&z), &z, Travel::Fly);
+            b.land(front(&z), &z, WINDOW, Travel::Fly);
             assert_eq!(b.pose().position, last.position, "jumped");
         }
         b.tick(DT, Walk::default(), Family::Open);
@@ -163,14 +164,14 @@ fn a_new_target_mid_trip_starts_from_where_you_are() {
     }
     assert!(fastest < 1.5, "a jump of {fastest}");
     assert!((last.position - front(&z).position).magnitude() < 1e-4);
-    assert_eq!(b.place(), Place { pose: last, at_window: true });
+    assert_eq!(b.place(), Place { pose: last, window: Some(WINDOW) });
 }
 
 #[test]
 fn walking_off_ends_a_trip_where_you_are() {
     let w = window([5.0, 0.0, -8.0], 40.0);
     let mut b = body();
-    b.land(front(&w), &w, Travel::Fly);
+    b.land(front(&w), &w, WINDOW, Travel::Fly);
     run(&mut b, 0.2, Family::Open);
     let here = b.pose().position;
     b.set_travelling(true);
@@ -185,11 +186,11 @@ fn walking_off_ends_a_trip_where_you_are() {
 fn a_fade_retargeted_after_the_move_darkens_again_from_there() {
     let (a, z) = (window([5.0, 0.0, -8.0], 40.0), window([-6.0, 1.0, -2.0], -120.0));
     let mut b = body();
-    b.land(front(&a), &a, Travel::Fade);
+    b.land(front(&a), &a, WINDOW, Travel::Fade);
     b.tick(0.2, Walk::default(), Family::Open);
     let (veil, here) = (b.veil(), *b.pose());
     assert!(veil > 0.0 && veil < 1.0);
-    b.land(front(&z), &z, Travel::Fade);
+    b.land(front(&z), &z, WINDOW, Travel::Fade);
     assert!((b.veil() - veil).abs() < 1e-5);
     assert_eq!(b.pose().position, here.position);
     run(&mut b, 0.4, Family::Open);

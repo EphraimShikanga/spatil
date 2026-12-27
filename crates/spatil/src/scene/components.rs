@@ -80,6 +80,9 @@ pub enum WindowState {
 
 pub struct Spotlight;
 
+/// Not shown yet: each new size places it again. A script that moves it takes this away.
+pub struct Unplaced;
+
 /// A control application the orb opened: dismissing it closes it instead of
 /// returning it to the world.
 pub struct Transient;

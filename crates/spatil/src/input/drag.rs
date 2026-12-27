@@ -1,6 +1,6 @@
 use std::time::Instant;
 
-use cgmath::{EuclideanSpace, InnerSpace, Vector3, Zero};
+use cgmath::{InnerSpace, Vector3, Zero};
 use hecs::Entity;
 use smithay::input::keyboard::ModifiersState;
 use smithay::utils::{Logical, Point};
@@ -19,8 +19,6 @@ pub const BTN_MIDDLE: u32 = 0x112;
 
 /// How far toward you a grabbed window lifts, in world units.
 const HOVER_LIFT: f32 = 0.06;
-
-const CENTRE_LIFT: f32 = 0.2;
 
 /// Anything faster is a stalled frame, not intent.
 const MAX_THROW_SPEED: f32 = 12.0;
@@ -268,24 +266,6 @@ impl SpatilState {
     fn lowest_offset(&self, entity: Entity) -> Option<f32> {
         let m = self.world.get::<&Transform>(entity).ok()?.world_matrix;
         Some(0.5 * (m.x.y.abs() + m.y.y.abs()))
-    }
-
-    pub fn centre_spawn_point(&self) -> Vector3<f32> {
-        let camera = &self.wgpu_state.eye;
-        camera.target.to_vec() - camera.forward() * CENTRE_LIFT
-    }
-
-    /// Until the pointer has moved, new windows stand in rows in front of you.
-    pub fn row_spawn_point(&self, count: usize) -> Vector3<f32> {
-        const COLUMNS: usize = 3;
-        let (right, _) = self.wgpu_state.eye.screen_axes();
-        let forward = self.wgpu_state.eye.forward();
-        let column = (count % COLUMNS) as f32 - (COLUMNS as f32 - 1.0) / 2.0;
-        self.centre_spawn_point() + right * column * 0.9 + forward * (count / COLUMNS) as f32 * 0.6
-    }
-
-    pub fn cursor_spawn_point(&self) -> Option<(Vector3<f32>, Option<crate::input::contact::StandsOn>)> {
-        self.pointer_moved.then(|| self.contact_spawn_point()).flatten()
     }
 
     fn lift_dragged_window(&mut self) {

@@ -1,6 +1,6 @@
-use cgmath::{InnerSpace, Quaternion, Vector3};
+use cgmath::Vector3;
 use spatil_config::SceneMode;
-use spatil_world::body::{Body, Family, Pose};
+use spatil_world::body::{Body, Family};
 use spatil_world::camera::Camera;
 use spatil_world::mode::fit_distance;
 
@@ -31,24 +31,6 @@ impl WgpuState {
         let back = self.working_distance() * IDLE_STEP_BACK * self.idle_dim.clamp(0.0, 1.0);
         camera.eye -= body.pose().forward() * back;
         camera
-    }
-
-    /// Facing you squarely.
-    pub fn facing_rotation(&self) -> Quaternion<f32> {
-        self.body.place().pose.rotation()
-    }
-
-    /// Facing you from `point`; upright on the ground.
-    pub fn facing_from(&self, point: Vector3<f32>) -> Quaternion<f32> {
-        let to_you = self.body.place().pose.position - point;
-        let flat = Vector3::new(to_you.x, 0.0, to_you.z);
-        let pose = match self.family() {
-            _ if to_you.magnitude2() < 1e-6 => self.body.place().pose,
-            Family::Ground { .. } if flat.magnitude2() > 1e-6 => Pose::facing(-flat, Vector3::unit_y()),
-            Family::Ground { .. } => Pose { pitch: 0.0, ..self.body.place().pose },
-            Family::Open => Pose::facing(-to_you, Vector3::unit_y()),
-        };
-        pose.rotation()
     }
 
     /// Where something `height` tall fills `fill` of the primary's height, on the ray through

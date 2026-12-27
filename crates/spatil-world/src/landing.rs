@@ -66,6 +66,10 @@ impl Window {
         self.rotation.rotate_vector(Vector3::unit_x())
     }
 
+    pub fn up(&self) -> Vector3<f32> {
+        self.rotation.rotate_vector(Vector3::unit_y())
+    }
+
     pub fn seen_from_behind(&self, eye: Vector3<f32>) -> bool {
         (eye - self.centre).dot(self.normal()) < 0.0
     }
@@ -74,7 +78,7 @@ impl Window {
     pub fn solidity(&self, eye: Vector3<f32>, screen: &Screen) -> f32 {
         let to = eye - self.centre;
         let aside = (to.dot(self.right()).abs() - self.size[0] / 2.0).max(0.0);
-        let above = (to.dot(self.rotation.rotate_vector(Vector3::unit_y())).abs() - self.size[1] / 2.0).max(0.0);
+        let above = (to.dot(self.up()).abs() - self.size[1] / 2.0).max(0.0);
         let distance = Vector3::new(aside, above, to.dot(self.normal())).magnitude();
         let near = distance * screen.pixel / self.pixel;
         ((near - GONE_AT) / (SOLID_FROM - GONE_AT)).clamp(0.0, 1.0)
@@ -122,7 +126,7 @@ pub fn landing_distance(window: &Window, screen: &Screen) -> f32 {
 }
 
 fn in_front_of(window: &Window, screen: &Screen) -> Pose {
-    let mut pose = Pose::facing(-window.normal(), window.rotation.rotate_vector(Vector3::unit_y()));
+    let mut pose = Pose::facing(-window.normal(), window.up());
     pose.position = window.centre - pose.through(screen.centre) * landing_distance(window, screen);
     pose
 }

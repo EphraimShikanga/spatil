@@ -1,15 +1,18 @@
-//! Getting in front of things: the one way a window is landed on, whoever asks.
+//! Getting in front of things: the one way a window is landed on, whoever asks, and where new ones open.
 
 use cgmath::Vector3;
 use hecs::Entity;
 use smithay::utils::{Logical, Point};
 use spatil_world::body::{Body, Place, Travel, Walk};
 use spatil_world::landing::{self, Screen, Window};
+use spatil_world::opening::Opening;
 
 use crate::outputs::{model_lens, symmetric_lens};
 use crate::scene::WORLD_SCALE;
 use crate::scene::animation::{self, AnimSnapshot};
-use crate::scene::components::{Maximized, Minimized, WaylandSurface};
+use crate::scene::components::{
+    Maximized, Minimized, Popup, Presentation, Spotlight, Tethered, Transform, Unplaced, WaylandSurface, WindowState,
+};
 use crate::state::SpatilState;
 
 /// How long a step by key or by wheel notch takes at walking speed, in seconds.
@@ -63,11 +66,16 @@ impl SpatilState {
             });
         }
         let saved = self.world.get::<&Minimized>(entity).ok().map(|m| m.pose);
-        let AnimSnapshot { translation, rotation, scale, .. } = match saved {
+        let raised = self.world.get::<&Presentation>(entity).ok().filter(|p| p.state != WindowState::Ambient);
+        let raised = raised.map(|p| (p.ambient, p.ambient_size.0.max(0) as u32));
+        let AnimSnapshot { translation, rotation, scale, .. } = match saved.or(raised.map(|(pose, _)| pose)) {
             Some(pose) => pose,
             None => animation::resting_pose(&self.world, entity)?,
         };
-        let width = self.world.get::<&WaylandSurface>(entity).ok()?.size.0;
+        let width = match raised {
+            Some((_, width)) => width,
+            None => self.world.get::<&WaylandSurface>(entity).ok()?.size.0,
+        };
         let pixel = if width == 0 { 1.0 / WORLD_SCALE } else { scale.x / width as f32 };
         Some(Window { centre: translation, rotation, size: [scale.x, scale.y], pixel })
     }
@@ -93,9 +101,79 @@ impl SpatilState {
         }
         let landing = landing::land(&window, &screens, on, self.wgpu_state.family());
         let travel = self.travel();
+        let Ok(id) = self.world.get::<&WaylandSurface>(entity).map(|s| s.window_id) else {
+            return;
+        };
         if let Some(body) = self.body_on(landing.screen) {
-            body.land(landing.pose, &window, travel);
+            body.land(landing.pose, &window, id, travel);
         }
+    }
+
+    /// Gives a window not shown yet its place, now that it has a size: right of the window
+    /// you're at, else in front of you, on the pointer's output.
+    pub(crate) fn place_opening(&mut self, entity: Entity) {
+        if !self.world.satisfies::<&Unplaced>(entity).unwrap_or(false) || self.is_dialog(entity) {
+            return;
+        }
+        let Ok((w, h)) = self.world.get::<&WaylandSurface>(entity).map(|s| s.size) else {
+            return;
+        };
+        let screens = self.screens();
+        let on = self.outputs.index_at(self.pointer_location).unwrap_or(0);
+        let (Some(screen), Some(slot)) = (screens.get(on), self.outputs.get(on)) else {
+            return;
+        };
+        let opening = Opening { size: [w as f32 / WORLD_SCALE, h as f32 / WORLD_SCALE], pixel: 1.0 / WORLD_SCALE };
+        let (place, family) = (self.body_of(slot.name()).place(), self.wgpu_state.family());
+        // An app's settings come to you rather than taking a place in the world.
+        let passing = self.world.satisfies::<&Spotlight>(entity).unwrap_or(false);
+        let others: Vec<Window> = match passing {
+            true => Vec::new(),
+            false => self.standing_windows(entity).into_iter().filter_map(|e| self.landing_window(e)).collect(),
+        };
+        let at = place
+            .window
+            .filter(|_| !passing)
+            .and_then(|id| self.entity_for_window_id(id))
+            .and_then(|at| self.landing_window(at));
+        let window = match at {
+            Some(at) => opening.beside(&at, &others, screen, family),
+            None => opening.in_front(&place.pose, &others, screen, family),
+        };
+        if let Ok(transform) = self.world.query_one_mut::<&mut Transform>(entity) {
+            (transform.translation, transform.rotation) = (window.centre, window.rotation);
+        }
+    }
+
+    /// Every window with a place of its own, but `except`.
+    fn standing_windows(&self, except: Entity) -> Vec<Entity> {
+        self.world
+            .query::<&WaylandSurface>()
+            .without::<&Popup>()
+            .without::<&Tethered>()
+            .without::<&Unplaced>()
+            .iter()
+            .filter(|(entity, surface)| *entity != except && !surface.closing)
+            .map(|(entity, _)| entity)
+            .collect()
+    }
+
+    /// A new window shows: you go to it, unless you're in the middle of something.
+    pub(crate) fn land_opened(&mut self, entity: Entity) {
+        // Again: another may have opened since it got its size.
+        self.place_opening(entity);
+        if self.world.remove_one::<Unplaced>(entity).is_err()
+            || self.world.satisfies::<&Spotlight>(entity).unwrap_or(false)
+            || self.is_dialog(entity)
+            || !self.may_be_moved()
+        {
+            return;
+        }
+        self.land_on(entity);
+    }
+
+    fn may_be_moved(&self) -> bool {
+        !self.travel.going() && !self.busy_with_a_window() && !self.seat.get_pointer().is_some_and(|p| p.is_grabbed())
     }
 
     /// Lands on a window and gives it the keyboard, or its open dialog.
@@ -153,6 +231,7 @@ impl SpatilState {
             "pitch": pose.pitch.to_degrees(),
             "state": body.state().name(),
             "moving": body.moving(),
+            "window": body.place().window,
             "eye_height": self.wgpu_state.family().eye_height(),
         })
     }

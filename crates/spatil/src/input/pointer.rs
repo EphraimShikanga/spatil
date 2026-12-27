@@ -32,7 +32,6 @@ impl SpatilState {
         }
         self.note_input();
         self.pointer_location = (x, y).into();
-        self.pointer_moved = true;
         self.point_again();
     }
 

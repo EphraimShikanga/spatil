@@ -3,7 +3,7 @@ use crate::body::Pose;
 use cgmath::{Vector3, Zero};
 
 fn pose(pan: f32) -> Place {
-    Place { pose: Pose::new(Vector3::new(pan, 0.0, 0.0), 0.0, 0.0), at_window: false }
+    Place { pose: Pose::new(Vector3::new(pan, 0.0, 0.0), 0.0, 0.0), window: None }
 }
 
 const ALT: Owner = Owner::Keys(Held { ctrl: false, alt: true, logo: false });

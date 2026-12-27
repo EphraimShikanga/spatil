@@ -8,6 +8,7 @@ pub mod focus;
 pub mod landing;
 pub mod memory;
 pub mod mode;
+pub mod opening;
 pub mod placement;
 pub mod sound;
 pub mod spring;
