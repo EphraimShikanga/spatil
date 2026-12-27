@@ -4,7 +4,7 @@ use toml::{Table, Value};
 
 const WALK: &str = "you now look around and walk: see look_speed and walk_speed in [input]";
 const BODY: &str = "you stand in the world and walk to where you want to be";
-const OPENED: &str = "windows stand upright and open in front of you";
+const OPENED: &str = "windows stand upright and open beside the one you're at";
 
 /// Table path, key, and what replaced it.
 const SETTINGS: &[(&[&str], &str, &str)] = &[

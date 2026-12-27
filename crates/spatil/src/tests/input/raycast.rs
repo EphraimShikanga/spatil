@@ -36,7 +36,7 @@ fn a_parallel_or_behind_ray_misses() {
     assert!(behind.plane_hit(Vector3::new(0.0, 0.0, 9.0), Vector3::unit_z()).is_none());
 }
 
-/// A touch on a window orbited away from the camera keeps landing on the window's own
+/// A touch on a window turned away from you keeps landing on the window's own
 /// plane, also past its edge, where the A3 resize maths puts that pixel.
 #[test]
 fn a_tilted_window_maps_points_on_its_plane_like_the_resize_maths() {
