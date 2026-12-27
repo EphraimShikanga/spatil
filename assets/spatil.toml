@@ -59,8 +59,6 @@ primary = ""           # The screen that holds Familiar, by connector name, e.g.
 [cursor]
 theme = ""             # e.g. "Adwaita", "Bibata-Modern-Classic", "breeze_cursors"
 size = 0               # pixels, e.g. 24, 32, 48
-style = "world"        # "world": the cursor lies on what it points at, leaning with it, a
-                       #   little bigger near and smaller far. "flat": flat on the screen.
 
 [keyboard]
 repeat_rate = 25       # repeats per second

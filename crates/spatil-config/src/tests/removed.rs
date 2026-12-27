@@ -5,6 +5,8 @@ const OLD: &str = r#"
 [input]
 orbit_speed = 0.005
 invert_scroll_zoom = true
+[cursor]
+style = "world"
 [scene_graph.strata]
 window_pitch = 45.0
 [scene_graph.aether]
@@ -19,8 +21,8 @@ parallax_enabled = "nonsense"
 fn each_removed_setting_is_named_once_and_the_rest_still_loads() {
     let table: Table = OLD.parse().unwrap();
     let warnings = warnings(&table);
-    assert_eq!(warnings.len(), 4, "{warnings:?}");
-    for key in ["orbit_speed", "invert_scroll_zoom", "window_pitch", "parallax_enabled"] {
+    assert_eq!(warnings.len(), 5, "{warnings:?}");
+    for key in ["orbit_speed", "invert_scroll_zoom", "style", "window_pitch", "parallax_enabled"] {
         assert_eq!(warnings.iter().filter(|w| w.contains(&format!("{key}:"))).count(), 1, "{key}");
     }
     let config: SpatilConfig = Value::Table(table).try_into().unwrap();

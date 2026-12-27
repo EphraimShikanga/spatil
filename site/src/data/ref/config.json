@@ -198,14 +198,6 @@
           "summary": "pixels, e.g. 24, 32, 48",
           "type": "integer",
           "value": "0"
-        },
-        {
-          "description": [],
-          "name": "style",
-          "optional": false,
-          "summary": "\"world\": the cursor lies on what it points at, leaning with it, a little bigger near and smaller far. \"flat\": flat on the screen.",
-          "type": "string",
-          "value": "\"world\""
         }
       ],
       "name": "cursor"

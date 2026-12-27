@@ -276,10 +276,9 @@ status = "works"
 shipped = 2026-12-21
 phase = ""
 source = "core"
-summary = "The pointer touches one thing: a window, the floor or the view's centre plane. New windows open there. The cursor lies on what it touches, a little bigger near and smaller far, and the mouse moves evenly over a window that leans away. A dragged window shows its depth and pauses where it lines up."
+summary = "The pointer touches one thing: a window, the floor or the view's centre plane. New windows open there. The mouse moves evenly over a window that leans away. A dragged window shows its depth and pauses where it lines up."
 demo = "none"
 docs = "start/strata-and-aether"
-config = ["cursor.style"]
 
 [[feature]]
 slug = "throw"

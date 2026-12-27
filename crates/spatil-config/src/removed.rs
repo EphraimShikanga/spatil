@@ -12,6 +12,7 @@ const SETTINGS: &[(&[&str], &str, &str)] = &[
     (&["input"], "pan_speed", WALK),
     (&["input"], "zoom_speed", WALK),
     (&["input"], "invert_scroll_zoom", "it is now called invert_scroll"),
+    (&["cursor"], "style", "the cursor is always drawn flat"),
     (&["scene_graph", "strata"], "camera_distance", BODY),
     (&["scene_graph", "strata"], "camera_elevation", BODY),
     (&["scene_graph", "strata"], "camera_orbit", BODY),
