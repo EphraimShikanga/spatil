@@ -788,11 +788,13 @@ impl SpatilState {
             }
             transform.scale.x = scale.x;
             transform.scale.y = scale.y;
-            sized = Some(entity);
+            sized = Some((entity, surface.visible));
             break;
         }
-        if let Some(entity) = sized {
-            self.place_opening(entity);
+        match sized {
+            Some((entity, true)) => self.land_opened(entity),
+            Some((entity, false)) => self.place_opening(entity),
+            None => {}
         }
     }
 

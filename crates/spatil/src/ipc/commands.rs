@@ -289,13 +289,17 @@ impl SpatilState {
     }
 
     fn reveal_window(&mut self, window_id: u32) -> bool {
-        for (_entity, surface) in self.world.query_mut::<&mut WaylandSurface>() {
-            if surface.window_id == window_id {
-                surface.visible = true;
-                return true;
-            }
+        let Some(entity) = self.entity_for_window_id(window_id) else {
+            return false;
+        };
+        let has_content = self.world.query_one_mut::<&mut WaylandSurface>(entity).is_ok_and(|surface| {
+            surface.visible = true;
+            surface.committed_at.is_some()
+        });
+        if has_content {
+            self.land_opened(entity);
         }
-        false
+        true
     }
 
     fn close_window_by_id(&mut self, window_id: u32) -> bool {
