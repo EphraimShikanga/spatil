@@ -651,7 +651,7 @@ impl SpatilState {
         self.update_cursor();
         self.familiar.publish_hud_text(&mut self.wgpu_state.hud);
         self.wgpu_state.pose_world(&mut self.world);
-        self.update_drag_cues();
+        self.update_drag_rim();
         self.derive_output_cameras();
     }
 

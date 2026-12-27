@@ -1,6 +1,6 @@
-//! Push/pull detents and the cues that show how deep a dragged window is.
+//! Push/pull detents and the rim of the window a dragged one lines up with.
 
-use cgmath::{EuclideanSpace, InnerSpace, Vector3, Vector4};
+use cgmath::{EuclideanSpace, InnerSpace, Vector3};
 use hecs::Entity;
 use spatil_config::SceneMode;
 use spatil_world::body::FLOOR_GAP;
@@ -77,20 +77,12 @@ impl SpatilState {
         Some(0.5 * (m.x.y.abs() + m.y.y.abs()))
     }
 
-    /// The plumb line under a window dragged in Strata, and the rim of the neighbour it lines
-    /// up with: for the renderer, after the world is posed.
-    pub fn update_drag_cues(&mut self) {
-        let drag = self.drag.as_ref().map(|d| (d.entity, d.aligned));
-        let plumb = drag.filter(|_| self.wgpu_state.scene_mode == SceneMode::Strata).and_then(|(entity, _)| {
-            let m = self.world.get::<&Transform>(entity).ok()?.world_matrix;
-            let mut corners = [(-0.5, -0.5), (0.5, -0.5), (0.5, 0.5), (-0.5, 0.5)].map(|(x, y)| (m * Vector4::new(x, y, 0.0, 1.0)).truncate());
-            corners.sort_by(|a, b| a.y.total_cmp(&b.y));
-            let edge = (corners[0] + corners[1]) / 2.0;
-            (edge.y > self.wgpu_state.strata.grid_level + 1e-3).then_some([edge.x, edge.z, edge.y])
-        });
-        self.wgpu_state.plumb = plumb;
-        self.wgpu_state.rim_surface = drag
-            .and_then(|(_, aligned)| aligned)
+    /// The rim of the neighbour a dragged window lines up with, for the renderer.
+    pub fn update_drag_rim(&mut self) {
+        self.wgpu_state.rim_surface = self
+            .drag
+            .as_ref()
+            .and_then(|drag| drag.aligned)
             .and_then(|e| self.world.get::<&WaylandSurface>(e).ok().map(|s| s.id.clone()));
     }
 }

@@ -153,12 +153,10 @@ impl Renderer {
             bytemuck::cast_slice(&[GridUniform {
                 inv_view_proj: inv_view_proj.into(),
                 light_view_proj: light.into(),
-                view_proj: view_proj.into(),
                 camera_eye: [eye.x, eye.y, eye.z, 1.0],
                 grid_color: parse_hex_color(&s.grid_color),
                 void_color: void,
                 axis_color: parse_hex_color(&s.axis_color),
-                plumb: [0.0; 4],
                 grid_extent: GRID_EXTENT,
                 grid_level: 0.0,
                 grid_spacing: s.grid_spacing.max(0.005),

@@ -487,12 +487,10 @@ impl WgpuState {
             bytemuck::cast_slice(&[GridUniform {
                 inv_view_proj: view.inv_view_proj.into(),
                 light_view_proj: view.light_view_proj.into(),
-                view_proj: view.view_proj.into(),
                 camera_eye: [view.eye.x, view.eye.y, view.eye.z, 1.0],
                 grid_color: self.strata.grid_color,
                 void_color: self.strata.void_color,
                 axis_color: self.strata.axis_color,
-                plumb: self.plumb.map_or([0.0; 4], |[x, z, top]| [x, z, top, 1.0]),
                 grid_extent: self.strata.grid_extent,
                 grid_level: self.strata.grid_level,
                 grid_spacing: self.strata.grid_spacing,
