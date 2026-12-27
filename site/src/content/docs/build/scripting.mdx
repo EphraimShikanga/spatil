@@ -36,6 +36,8 @@ Numbers after the command become `args` (after the window id, for commands that 
 
 While a script is connected, a new window waits up to <Key k="windows.map_timeout_ms" value /> milliseconds before it is shown, so a script can move it first and it appears already in place. With no script connected, windows appear at once.
 
+A window that a script has moved stays where the script put it, and you stay where you are. Send `land` with its `window_id` to go to it. A window no script moves opens beside the one you're at, and you go to it.
+
 This is the shape of a placement hook. It listens for `window_committed` and answers with a move:
 
 ```python
@@ -69,6 +71,7 @@ exec = ["hooks/auto_place.py"]
 ## Recipes
 
 - **Tidy on a key.** Ask `scene_state`, then send one `move_cluster` per window to lay them out in a row. Bind the script with `hook` as above.
+- **Where you are.** `scene_state` has a `body`: your position, where you look, whether you are moving, and the `window` you're at, if any.
 - **A status bar.** Ask `orb_state`, `night_light_state` or `session_state` on a timer and print what you need. [Your own shell](/docs/configure/your-own-shell/) covers turning Familiar off.
 - **A screenshot key.** `spatil msg screenshot` answers with the path of the PNG it wrote.
 

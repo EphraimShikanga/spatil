@@ -73,8 +73,6 @@ pub fn route(kind: GestureKind, i: &RouteInput) -> Route {
 pub const AXIS_THRESHOLD: f64 = 40.0;
 /// Further travel per switch step.
 pub const STEP_TRAVEL: f64 = 160.0;
-/// The window a release velocity is averaged over.
-pub const RELEASE_WINDOW_MS: u32 = 50;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum SwipeAxis {

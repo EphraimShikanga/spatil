@@ -568,7 +568,7 @@
       "description": [
         {
           "kind": "p",
-          "text": "Animations. The Strata⇄Aether switch is a fluid camera + geometry + environment crossfade (never a snap); windows emerge/unfold on open and dissipate/collapse on close. Durations hot-reload. Set enabled = false for instant snaps."
+          "text": "Animations. The Strata⇄Aether switch is a fluid geometry + environment crossfade (never a snap); windows emerge/unfold on open and dissipate/collapse on close. Durations hot-reload. Set enabled = false for instant snaps."
         }
       ],
       "keys": [
@@ -675,11 +675,15 @@
         },
         {
           "kind": "pre",
-          "text": "<mod> + move the mouse           look around\n<mod> + scroll, or W A S D       walk; in Strata you stay on the ground, in Aether you\n                                 fly where you look\n<mod> + click                    go to the window under the dot\nlet go of <mod>                  go to the window under the dot; over anything else you\n                                 stay where you are"
+          "text": "<mod> + move the mouse           look around\n<mod> + scroll, or W A S D       walk; in Strata you stay on the ground, in Aether you\n                                 fly where you look. Two fingers on a touchpad scroll\n                                 too, sideways as well\n<mod> + click                    go to the window under the dot\nlet go of <mod>                  go to the window under the dot; over anything else you\n                                 stay where you are"
         },
         {
           "kind": "p",
           "text": "Going to a window puts you squarely in front of it, at the distance where its text is sharp. Holding <mod> does nothing until you move the mouse, scroll or press a walking key, so shortcuts never start a trip. A walking key you have bound with <mod> in [keybindings] runs its binding, unless you are already moving."
+        },
+        {
+          "kind": "p",
+          "text": "A click on a window drawn at less than 60% of its real size, or seen from behind, also goes to it instead of reaching the app. A new window opens right of the one you are at, or in front of you in the open, and you go to it."
         },
         {
           "kind": "p",

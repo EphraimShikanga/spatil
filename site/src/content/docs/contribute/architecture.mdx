@@ -24,7 +24,7 @@ The same render function draws into a window when Spatil runs nested and into a 
 
 ## Around the scene
 
-- **Input** goes through the seat to the focused window, or to the camera and the scene's own gestures when a modifier is held.
+- **Input** goes through the seat to the focused window, or to you, moving through the world, when a modifier is held.
 - **Familiar**, the orb and control centre, is drawn by a small HUD toolkit on top of the scene. It reads a plain model of the system that the compositor fills from its services.
 - **Services** (network, Bluetooth, audio, power, media, notifications, calendars, the tray) run on their own threads and talk to the compositor in plain messages.
 - **The IPC server** reads JSON lines from the socket and broadcasts events to every script. See [Scripting over IPC](/docs/build/scripting/).

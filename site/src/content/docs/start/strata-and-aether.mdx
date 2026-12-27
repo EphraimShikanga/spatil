@@ -9,7 +9,7 @@ import Key from '../../../components/Key.astro';
 
 ## Strata
 
-Windows stand above a grid floor that fades into fog, lit by one light, and cast real shadows on the floor. A new window opens upright, facing you, where the pointer is. You walk on the floor at eye height, which is the middle of a window as tall as your main screen. Landing on a window higher up lifts you to it, and walking on brings you gently back down. The floor goes wherever you go.
+Windows stand above a grid floor that fades into fog, lit by one light, and cast real shadows on the floor. A new window stands upright on the floor, beside the window you're at. You walk on the floor at eye height, which is the middle of a window as tall as your main screen. Landing on a window higher up lifts you to it, and walking on brings you gently back down. The floor goes wherever you go.
 
 - **Shadows:** <Key k="scene_graph.strata.enable_shadows" value />, with a <Key k="scene_graph.strata.shadow_map_size" value /> pixel shadow map.
 - **The light:** <Key k="scene_graph.strata.light_position" value />.
@@ -18,14 +18,14 @@ Windows stand above a grid floor that fades into fog, lit by one light, and cast
 
 ## Aether
 
-Windows are weightless glass panes in a dark field of particles. There is no floor: you fly where you look, up and down included. The particles are all around you, however far you go. A window keeps the angle it opened at, so you can walk around it.
+Windows are weightless glass panes in a dark field of particles. There is no floor: you fly where you look, up and down included. The particles are all around you, however far you go. A new window opens in line with the window you're at, at the same angle, or straight ahead of you if you're in the open. It keeps that angle, so you can fly around it.
 
 - **The glass:** <Key k="scene_graph.aether.glass_alpha" />, <Key k="scene_graph.aether.glass_tint" /> and <Key k="scene_graph.aether.glass_tint_strength" />.
 - **The field:** <Key k="scene_graph.aether.particle_count" value /> particles for every <Key k="scene_graph.aether.field_width" />, <Key k="scene_graph.aether.field_height" /> and <Key k="scene_graph.aether.field_depth" /> of space. The depth is also how far you see them.
 
 ## The pointer in the world
 
-The pointer always touches one thing: the window under it, the Strata floor, or, over empty space, the plane one screen away from you, where a window looks sharp. Where it touches is where things happen. A new window opens there: standing on the floor when you point at the floor, just in front of a window when you point at one.
+The pointer always touches one thing: the window under it, the Strata floor, or, over empty space, the plane one screen away from you, where a window looks sharp. A window that has turned see-through because you're walking through it doesn't stop the pointer.
 
 The cursor itself is always drawn flat and at one size, wherever it points. Its shape is up to the app under it, such as a text cursor over a terminal.
 

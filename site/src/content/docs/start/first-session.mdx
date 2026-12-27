@@ -5,9 +5,13 @@ order: 4
 ---
 import Key from '../../../components/Key.astro';
 
-Spatil puts every window into one world, and you stand in it. At a window, it faces you and its text is sharp, and moving the mouse never moves you. A new window opens under the pointer, so it appears where your attention already is.
+Spatil puts every window into one world, and you stand in it. At a window, it faces you and its text is sharp, and moving the mouse never moves you.
 
 Nothing on this page happens without the **world modifier**, <kbd>Super</kbd> by default (<Key k="input.world_modifier" />). Without it, the mouse belongs to your apps as usual.
+
+## Open a window
+
+A new window opens to the right of the one you're at, in line with it and past any window already there. If you're out in the open, it opens in front of you. Either way you go to it, and it has the keyboard. If you're travelling when it opens, you stay where you are.
 
 ## Move a window
 
@@ -27,12 +31,12 @@ Hold <kbd>Super</kbd>. Nothing happens until you move the mouse, turn the wheel 
 | While you hold Super | You |
 | --- | --- |
 | Move the mouse | look around |
-| Turn the wheel | walk forward and back |
+| Turn the wheel, or slide two fingers on a touchpad | walk forward and back; two fingers sideways sidestep |
 | Hold <kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> | walk, by where the keys are, on any keyboard layout |
 | Click | land on the window under the dot |
 | Let go | land on the window under the dot, or stay where you are if there is none |
 
-**Landing** brings you straight in front of a window, at the distance where its text is sharp, on the screen you were using. From behind, it carries you around to the front. In Strata, a window high up lifts you to it, and walking brings you back down.
+**Landing** brings you straight in front of a window, at the distance where its text is sharp, on the screen you were using. From behind, it carries you around to the front. You can walk straight through a window: it turns see-through as you come close. In Strata, a window high up lifts you to it, and walking brings you back down.
 
 If you stay in the open, no window has the keyboard until you land on one or click one.
 
@@ -40,9 +44,15 @@ From the keyboard, <kbd>Super</kbd>+<kbd>=</kbd> and <kbd>-</kbd> take a step cl
 
 <Key k="input.look_speed" /> and <Key k="input.walk_speed" /> set how fast you turn and walk. If flying between places makes you queasy, set <Key k="input.travel" value /> to `fade`: a short fade replaces every flight.
 
+### Windows seen from far away, and from behind
+
+You can't use a window you can't read. When a window is drawn at less than 60% of its real size, or you're behind it, a click takes you to it instead of reaching the app. Click again and you're using it.
+
+The back of a window is a plain panel with the app's icon and name on it, so you can tell windows apart from behind.
+
 ## Focus and switch
 
-Click a window to focus it. A thin outline in the accent colour marks it (<Key k="input.focus_border_enabled" />). <kbd>Super</kbd> with an arrow key focuses the nearest window in that direction, as you see it.
+Click a window in front of you to focus it. A thin outline in the accent colour marks it (<Key k="input.focus_border_enabled" />). <kbd>Super</kbd> with an arrow key focuses the nearest window in that direction, as you see it.
 
 <kbd>Alt</kbd>+<kbd>Tab</kbd> has no switcher panel. You land on each window in turn, most recent first, and it lifts slightly. Keep <kbd>Alt</kbd> held and press <kbd>Tab</kbd> again to step on. Let go to focus the window in view, or press <kbd>Esc</kbd> to go back to where you stood.
 

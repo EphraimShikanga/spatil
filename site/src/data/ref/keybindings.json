@@ -86,7 +86,7 @@
       ]
     },
     {
-      "description": "tilt your view one step.",
+      "description": "look up or down one step.",
       "names": [
         "look <up|down>"
       ]
@@ -154,7 +154,7 @@
       ]
     },
     {
-      "description": "save a bug report folder under $XDG_STATE_HOME/spatil/bugs/ (else ~/.local/state/spatil/bugs/): frame.png, scene.json (windows, camera, focus, devices, gestures, touch, build) and log.txt (the last 2000 log lines). bugs/latest points at the newest one. Both do nothing while the session is locked.",
+      "description": "save a bug report folder under $XDG_STATE_HOME/spatil/bugs/ (else ~/.local/state/spatil/bugs/): frame.png, scene.json (windows, your place, focus, devices, gestures, touch, build) and log.txt (the last 2000 log lines). bugs/latest points at the newest one. Both do nothing while the session is locked.",
       "names": [
         "bug_bundle"
       ]

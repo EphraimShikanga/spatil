@@ -16,18 +16,20 @@ Traditional compositors arrange surfaces using 2D trees or flat stacking orders.
 * **Scale:** Structural resizing across three dimensions.
 * **Rotation:** Orientation modifications including pitch, roll, and yaw.
 
-### 2. Viewport Camera Mechanics
+### 2. Standing in the World
 
-The physical monitor is treated as a highly configurable camera observing a specific coordinate window of the infinite canvas.
+You stand in the world, and each monitor shows what you see from there.
 
-* **Panning & Navigation:** Translating the camera along the $X$ and $Y$ axes navigates the canvas seamlessly.
+* **Looking & Walking:** Hold Super: the mouse looks around, and the wheel, two fingers or W A S D walk. In Strata you stay on the floor at eye height; in Aether you fly where you look.
+* **Landing:** Let go of Super, or click, on a window and you land squarely in front of it, at the distance where one of its pixels is one screen pixel.
+* **Opening:** A new window opens beside the one you're at, and you land on it.
 * **Depth Optimization (Z-Translation):** Minimizing an application does not destroy its buffer or toggle its visibility flag; it programmatically translates its $Z$-coordinate deep into the background, scaling it down dynamically while keeping it alive.
 
 ### 3. Spatial Audio Mapping
 
 Windows are treated as physical sound-emitting bodies in space. By interfacing directly with PipeWire, Spatil binds an application's spatial positions to the system's audio output:
 
-* **Depth Attenuation:** Audio volume drops off naturally as a window's $Z$-coordinate moves further away from the camera's viewport plane.
+* **Depth Attenuation:** Audio volume drops off naturally as a window's $Z$-coordinate moves further away from you.
 * **Directional Panning:** Audio balances dynamically across left/right channels relative to the window's $X$ position on screen.
 
 ### 4. Non-Planar Configurations
@@ -55,22 +57,22 @@ lock anyone in. Set `familiar_enabled = false` to hand the screen entirely to yo
 own shell, or leave Familiar on and run both: the orb keeps out of any exclusive
 zone a panel reserves, and the tray specification permits many consumers, so a
 third-party tray and Familiar's can show the same icons side by side. Anything a
-Wayland protocol cannot express — the camera, the scene mode, a window's position
+Wayland protocol cannot express — where you stand, the scene mode, a window's position
 in three dimensions — is available over Spatil's JSON IPC socket instead.
 
 ### 2. Spatial Minimap & System Diagnostics
 
 To navigate the infinite canvas efficiently, Spatil embeds a subtle, high-performance **Minimap** overlay:
 
-* **Canvas Teleportation:** Positioned in a designated screen corner, the minimap renders a low-overhead orthographic representation of the $X/Y$ workspace coordinates. Clicking or dragging on the minimap immediately translates the viewport camera to those precise spatial coordinates.
+* **Canvas Teleportation:** Positioned in a designated screen corner, the minimap renders a low-overhead orthographic representation of the $X/Y$ workspace coordinates. Clicking or dragging on the minimap takes you to those precise spatial coordinates.
 * **Telemetry Overlay:** The background and layout structures of the minimap double as a real-time system resource monitor, translating hardware telemetry (CPU, memory, thermals) into visual density patterns or subtle color shifts within the map geometry itself.
 
 ### 3. Intelligent Workspace Automation (Gemini Engine)
 
 Spatil incorporates a local orchestration engine powered by Gemini. By utilizing programmatic **Function Calling**, the compositor acts as an intelligent shell agent capable of interpreting natural language commands into direct compositor state manipulations:
 
-* **Compositor Function Hooks:** The model maps user intents directly to execution signatures such as `open_application(app_id)`, `close_window(node_id)`, `translate_node(node_id, x, y, z)`, or `camera_pan_to(x, y)`.
-* **Context-Aware Layout Management:** Users can issue high-level structural instructions (e.g., *"Group my active terminal and browser into a new background cluster, then pan the camera to my main editor"*) and let the model execute the explicit scene graph updates.
+* **Compositor Function Hooks:** The model maps user intents directly to execution signatures such as `open_application(app_id)`, `close_window(node_id)`, `translate_node(node_id, x, y, z)`, or `go_to(node_id)`.
+* **Context-Aware Layout Management:** Users can issue high-level structural instructions (e.g., *"Group my active terminal and browser into a new background cluster, then take me to my main editor"*) and let the model execute the explicit scene graph updates.
 
 ---
 

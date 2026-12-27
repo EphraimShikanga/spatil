@@ -34,8 +34,8 @@ body = "A compositor for Linux, written in Rust and drawn with wgpu."
 n = 1
 slug = "space"
 title = "Space"
-line = "Every window is an object: a position, a size, a rotation. The screen is just where the camera points."
-body = "Spatil keeps every window in one 3D scene and points a camera at it. Throw a window and it glides, then settles where it lands."
+line = "Every window is an object: a position, a size, a rotation. The screen is your view of it."
+body = "Spatil keeps every window in one 3D scene, and you stand in it. Throw a window and it glides, then settles where it lands."
 
 [[chapter]]
 n = 2
@@ -49,7 +49,7 @@ n = 3
 slug = "find"
 title = "Find anything"
 line = "However many windows you have, they're in one place, and you can always see the whole of it."
-body = "Alt+Tab doesn't open a list. The camera flies to each window in turn, most recent first. Zoom out and you see the whole world at once."
+body = "Alt+Tab doesn't open a list. You fly to each window in turn, most recent first. Step back and you see the world around it."
 
 [[chapter]]
 n = 4
@@ -227,6 +227,11 @@ title = "Every screen"
 line = "Plug in monitors and each looks into the same world, at its own mode, place, rotation and scale. Display tools, scripts and Familiar's Displays panel arrange them."
 
 
+[[step]]
+until = 2026-12-27
+title = "Inside the world"
+line = "You stand in it: hold Super to look around and walk, let go on a window to land in front of it."
+
 # ── 1 Space ─────────────────────────────────────────────────────────────────────────
 
 [[feature]]
@@ -249,7 +254,7 @@ status = "works"
 shipped = 2026-07-16
 phase = ""
 source = "core"
-summary = "You stand in the world. Hold Super to look around and walk, then let go on a window to land squarely in front of it, its text sharp."
+summary = "You stand in the world. Hold Super to look around and walk, through windows too, then let go on one to land squarely in front of it, its text sharp."
 demo = "real"
 touch = "Drag empty space to pan; scroll to zoom."
 docs = "start/first-session"
@@ -276,9 +281,33 @@ status = "works"
 shipped = 2026-12-21
 phase = ""
 source = "core"
-summary = "The pointer touches one thing: a window, the floor or the view's centre plane. New windows open there. A window you push down stops on the floor."
+summary = "The pointer touches one thing: a window, the floor or the plane in front of you. A click on a window too far off to read, or seen from behind, takes you to it."
 demo = "none"
 docs = "start/strata-and-aether"
+
+[[feature]]
+slug = "opening-place"
+name = "A place for every new window"
+chapter = "space"
+status = "works"
+shipped = 2026-12-27
+phase = ""
+source = "world"
+summary = "A new window opens right of the one you're at, in line with it, or in front of you in the open. You go to it, and it has the keyboard."
+demo = "none"
+docs = "start/first-session"
+
+[[feature]]
+slug = "window-backs"
+name = "Windows have a back"
+chapter = "space"
+status = "works"
+shipped = 2026-12-27
+phase = ""
+source = "world"
+summary = "Walk behind a window and you see a plain panel with the app's icon and name. Walk through one and it turns see-through as you come close."
+demo = "none"
+docs = "start/first-session"
 
 [[feature]]
 slug = "throw"
@@ -912,7 +941,7 @@ status = "works"
 shipped = 2026-12-16
 phase = "B2"
 source = "B2"
-summary = "Three fingers sidestep, four switch windows, and a pinch steps closer or back. Apps get their own gestures too."
+summary = "Two fingers walk while you hold Super, three sidestep, four switch windows, and a pinch steps closer or back. Apps get their own gestures too."
 demo = "real"
 touch = "Pinch and swipe on the scene."
 docs = "configure/input"
@@ -926,7 +955,7 @@ status = "works"
 shipped = 2026-12-16
 phase = "B6"
 source = "B6"
-summary = "Touch lands on tilted windows too. On empty world, one finger looks around and two walk."
+summary = "Touch lands on tilted windows too. A tap on a window you can't read takes you there. On empty world, one finger looks around and two walk."
 demo = "real"
 docs = "configure/input"
 
