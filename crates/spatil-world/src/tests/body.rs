@@ -237,3 +237,19 @@ fn the_camera_looks_from_your_eye_at_working_distance() {
     assert!((camera.forward() - pose.forward()).magnitude() < 1e-5);
     assert!(((camera.target - camera.eye).magnitude() - 1.3).abs() < 1e-5);
 }
+
+#[test]
+fn you_go_up_a_floor_and_leave_the_window_you_were_at() {
+    let upstairs = Family::Ground { floor: -0.6, eye: 1.06 };
+    let mut b = Body::new(Pose::new(Vector3::new(0.0, -0.02, 3.0), 0.0, 0.0));
+    b.stand_at(Place { window: Some(4), ..b.place() });
+    b.rise(1.08, upstairs);
+    run(&mut b, 3.0, upstairs);
+    assert!(near(b.pose().position, [0.0, 1.06, 3.0]), "{:?}", b.pose().position);
+    assert_eq!((b.state(), b.place().window), (State::Standing, None));
+
+    let mut b = Body::new(Pose::new(Vector3::zero(), 0.0, 0.0));
+    b.rise(1.08, Family::Open);
+    run(&mut b, 1.5, Family::Open);
+    assert!(near(b.pose().position, [0.0, 1.08, 0.0]), "{:?}", b.pose().position);
+}

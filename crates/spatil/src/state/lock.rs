@@ -127,7 +127,7 @@ impl SpatilState {
             pointer.motion(self, None, &smithay::input::pointer::MotionEvent { location, serial, time });
             pointer.frame(self);
         }
-        self.drag = None;
+        self.cancel_drag();
         self.familiar.close_menu();
         self.familiar.cancel_listening();
     }

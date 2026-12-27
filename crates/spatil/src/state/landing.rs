@@ -52,6 +52,18 @@ impl SpatilState {
         self.outputs.at(location).map_or([0.0, 0.0], |s| self.output_slice(s.name()).1)
     }
 
+    /// The point under `location`, on the plane one unit ahead of you.
+    pub(crate) fn ahead_of(&self, location: Point<f64, Logical>) -> [f32; 2] {
+        let Some(index) = self.outputs.index_at(location) else { return [0.0; 2] };
+        let (screens, Some(rect)) = (self.screens(), self.outputs.get(index).map(|s| s.rect().to_f64())) else {
+            return [0.0; 2];
+        };
+        let screen = &screens[index];
+        let across = ((location.x - rect.loc.x) / rect.size.w.max(1.0)) as f32 * 2.0 - 1.0;
+        let up = 1.0 - ((location.y - rect.loc.y) / rect.size.h.max(1.0)) as f32 * 2.0;
+        [screen.centre[0] + screen.half[0] * across, screen.centre[1] + screen.half[1] * up]
+    }
+
     /// Where `entity` rests, as something to land on. A maximized window is the whole screen it
     /// was fitted to, so its panels' share of that screen stays where it is.
     fn landing_window(&self, entity: Entity) -> Option<Window> {

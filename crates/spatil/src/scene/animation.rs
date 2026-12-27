@@ -106,26 +106,20 @@ pub fn integrate(world: &mut World, dt_ms: f32, physics: Physics) {
 
     let mut at_rest = Vec::new();
     for (entity, (transform, velocity, spring)) in
-        world.query_mut::<Without<(&mut Transform, &mut Velocity, Option<&Spring>), &Tween>>()
+        world.query_mut::<Without<(&mut Transform, &mut Velocity, &Spring), &Tween>>()
     {
-        let mut settled = true;
-        if let Some(spring) = spring {
-            let offset = spring.anchor - transform.translation;
-            velocity.linear += (offset * spring.stiffness - velocity.linear * spring.damping) * dt;
-            settled = offset.magnitude() < REST_OFFSET;
-            if let Some(facing) = spring.facing {
-                transform.rotation = transform.rotation.slerp(facing, 1.0 - (-TURN_RATE * dt).exp());
-                settled &= transform.rotation.dot(facing).abs() > 1.0 - 1e-6;
-            }
+        let offset = spring.anchor - transform.translation;
+        velocity.linear += (offset * spring.stiffness - velocity.linear * spring.damping) * dt;
+        let mut settled = offset.magnitude() < REST_OFFSET;
+        if let Some(facing) = spring.facing {
+            transform.rotation = transform.rotation.slerp(facing, 1.0 - (-TURN_RATE * dt).exp());
+            settled &= transform.rotation.dot(facing).abs() > 1.0 - 1e-6;
         }
-
         transform.translation += velocity.linear * dt;
         velocity.linear *= decay;
         if settled && velocity.linear.magnitude() < REST_SPEED {
-            if let Some(spring) = spring {
-                transform.translation = spring.anchor;
-                transform.rotation = spring.facing.unwrap_or(transform.rotation);
-            }
+            transform.translation = spring.anchor;
+            transform.rotation = spring.facing.unwrap_or(transform.rotation);
             at_rest.push(entity);
         }
     }

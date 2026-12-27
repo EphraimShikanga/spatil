@@ -1,10 +1,11 @@
-//! What is around the windows: villages' names, and Aether's constellations.
+//! What is around the windows: villages' names, constellations, and the place one would land on.
 
 use std::f32::consts::FRAC_PI_4;
 
 use cgmath::{InnerSpace, Quaternion, Rad, Rotation3, Vector3, Zero};
 
 use crate::body::Family;
+use crate::landing::Window;
 use crate::layout::Layout;
 use crate::village::{Address, PLACES, Square, Villages};
 
@@ -27,6 +28,9 @@ const LEAVING: [f32; 2] = [1.05, 1.35];
 pub enum Part {
     Star,
     Line,
+    /// Of the place a window would land on.
+    Pane,
+    Edge,
 }
 
 /// A box, by its middle and its half-size vectors.
@@ -59,6 +63,24 @@ impl Block {
     pub fn grown(&self, grown: f32) -> Self {
         Self { axes: self.axes.map(|axis| axis * grown.clamp(0.0, 1.0)), ..*self }
     }
+}
+
+/// Where a window held in your hands would stand: a pane of light with a brighter edge.
+pub fn light_up(window: &Window) -> Vec<Block> {
+    const EDGE: f32 = 0.005;
+    const THIN: f32 = 0.002;
+    let [w, h] = window.size;
+    let (right, up) = (window.rotation * Vector3::unit_x(), window.rotation * Vector3::unit_y());
+    // In front of a window that is there already.
+    let centre = window.centre + window.normal() * 0.01;
+    let edge = |at: Vector3<f32>, size: [f32; 2]| Block::new(Part::Edge, centre + at, [size[0], size[1], THIN], window.rotation);
+    vec![
+        Block::new(Part::Pane, centre, [w, h, THIN], window.rotation),
+        edge(up * (h / 2.0), [w + EDGE, EDGE]),
+        edge(-up * (h / 2.0), [w + EDGE, EDGE]),
+        edge(right * (w / 2.0), [EDGE, h - EDGE]),
+        edge(-right * (w / 2.0), [EDGE, h - EDGE]),
+    ]
 }
 
 /// Each village's constellation in Aether, turned to someone at `eye`.

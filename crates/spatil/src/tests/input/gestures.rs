@@ -10,8 +10,7 @@ fn the_world_gestures_on_open_ground() {
     assert_eq!(route(Swipe, &free(3)), Route::Sidestep);
     assert_eq!(route(Swipe, &free(4)), Route::FourFinger);
     assert_eq!(route(Pinch, &free(2)), Route::Pinch);
-    assert_eq!(route(Hold, &free(3)), Route::Forward, "nothing moving: a hold is the client's");
-    assert_eq!(route(Hold, &RouteInput { momentum: true, ..free(2) }), Route::StopMomentum);
+    assert_eq!(route(Hold, &free(3)), Route::Forward, "a hold is the client's");
 }
 
 #[test]
@@ -23,7 +22,7 @@ fn other_finger_counts_are_the_clients() {
 
 #[test]
 fn the_lock_wins_then_the_hud() {
-    let locked = RouteInput { locked: true, over_hud: true, momentum: true, ..free(3) };
+    let locked = RouteInput { locked: true, over_hud: true, ..free(3) };
     for kind in [Swipe, Pinch, Hold] {
         assert_eq!(route(kind, &locked), Route::Forward, "to the lock surface, or nowhere");
     }
@@ -38,13 +37,13 @@ fn disabled_or_constrained_forwards_everything() {
         assert_eq!(route(Swipe, &i), Route::Forward);
         assert_eq!(route(Swipe, &RouteInput { fingers: 4, ..i }), Route::Forward);
         assert_eq!(route(Pinch, &RouteInput { fingers: 2, ..i }), Route::Forward);
-        assert_eq!(route(Hold, &RouteInput { momentum: true, ..i }), Route::Forward);
+        assert_eq!(route(Hold, &i), Route::Forward);
     }
 }
 
 #[test]
 fn a_raised_window_keeps_the_world_still_but_not_the_switcher() {
-    let modal = RouteInput { modal: true, momentum: true, ..free(3) };
+    let modal = RouteInput { modal: true, ..free(3) };
     assert_eq!(route(Swipe, &modal), Route::Forward);
     assert_eq!(route(Pinch, &RouteInput { fingers: 2, world_modifier: true, ..modal }), Route::Forward);
     assert_eq!(route(Hold, &modal), Route::Forward);

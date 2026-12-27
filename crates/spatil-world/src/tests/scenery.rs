@@ -1,7 +1,6 @@
 use super::*;
 use crate::village::Destination;
 
-
 const SQUARE: Square = Square { at: [0.0, 0.0], heading: 0.4 };
 
 fn layout(family: Family) -> Layout {
@@ -99,4 +98,16 @@ fn growing_starts_from_nothing_and_ends_as_it_is() {
             assert!(block.grown(0.0).axes.iter().all(|axis| axis.magnitude() == 0.0));
         }
     }
+}
+
+#[test]
+fn the_place_lit_up_is_as_large_as_the_window_and_just_in_front_of_it() {
+    let strata = layout(Family::ground(-0.6, 1.08));
+    let window = strata.window(&strata.site(&SQUARE, at(1, 1, 2)), [1.2, 0.8], 0.001);
+    let lit = light_up(&window);
+    let pane = lit.iter().find(|b| b.part == Part::Pane).unwrap();
+    assert!((pane.axes[0].magnitude() - 0.6).abs() < 1e-5 && (pane.axes[1].magnitude() - 0.4).abs() < 1e-5);
+    let front = (pane.centre - window.centre).dot(window.normal());
+    assert!(front > 0.0 && front < 0.02, "{front}");
+    assert_eq!(lit.iter().filter(|b| b.part == Part::Edge).count(), 4);
 }

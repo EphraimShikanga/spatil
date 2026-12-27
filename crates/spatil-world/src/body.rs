@@ -285,6 +285,20 @@ impl Body {
         self.start_settling(family);
     }
 
+    /// Goes up by `by`, or to the eye height of `family` where there is one.
+    pub fn rise(&mut self, by: f32, family: Family) {
+        self.interrupt();
+        match family {
+            Family::Ground { .. } => self.start_settling(family),
+            Family::Open => self.stride.y += by,
+        }
+    }
+
+    /// The window you're at went elsewhere without you.
+    pub fn stay_behind(&mut self) {
+        self.interrupt();
+    }
+
     /// A step or a look leaves the window, or the trip, you were on.
     fn interrupt(&mut self) {
         if self.trip.take().is_some() {

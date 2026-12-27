@@ -6,6 +6,7 @@ use winit::platform::scancode::PhysicalKeyExtScancode;
 use spatil_config::{Action, KeyCombo, SpatilConfig, keybindings::Adjust};
 
 use crate::familiar::level::LevelKind;
+use crate::input::travel::walks;
 use crate::state::SpatilState;
 use crate::state::lock_phase::{self, KeyRoute, LockedKey};
 
@@ -104,7 +105,7 @@ impl SpatilState {
         // Read before `input`: the filter runs under the keyboard's lock.
         let inhibited = self.shortcuts_inhibited();
         let reserved_only = inhibited || self.ime_keyboard_grabbed();
-        let may_travel = self.may_travel();
+        let (may_travel, carrying) = (self.may_travel(), self.carrying());
         // A bound press is intercepted (its action returned); releases forward.
         let (filtered, mods_changed) = keyboard.input_intercept::<FilterResult<Handled>, _>(self, keycode, key_state, |data, mods, handle| {
             if key_state != KeyState::Pressed {
@@ -144,6 +145,9 @@ impl SpatilState {
             // A focused HUD text input takes every key, not the client underneath.
             if data.familiar.hud_input_focused() {
                 return FilterResult::Intercept(Handled::Input(sym));
+            }
+            if carrying && walks(keycode.raw()) {
+                return FilterResult::Intercept(Handled::Walk);
             }
             if may_travel && data.travel.takes_key(keycode.raw(), data.keybindings.contains_key(&key_combo(mods, sym))) {
                 return FilterResult::Intercept(Handled::Walk);

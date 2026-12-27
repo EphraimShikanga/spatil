@@ -5,8 +5,10 @@ use std::collections::BTreeMap;
 use spatil_hud::text;
 use spatil_world::animation::Easing;
 use spatil_world::body::Family;
+use spatil_world::landing::Window;
 use spatil_world::layout::Layout;
-use spatil_world::scenery::{Block, Sign, Spot, constellations, name_above, signs};
+use spatil_world::scenery::{Block, Sign, Spot, constellations, light_up, name_above, signs};
+use spatil_world::village::Address;
 
 use crate::state::SpatilState;
 use crate::state::window_back::line;
@@ -14,6 +16,8 @@ use crate::state::window_back::line;
 /// Twice what it is drawn at from afar, so it stays sharp close up.
 const NAME_SIZE: f32 = 60.0;
 const NAME_WEIGHT: u16 = 500;
+/// How long the place a window would land on takes to light up.
+const LIGHTS_MS: f32 = 120.0;
 
 struct Standing {
     blocks: Vec<Block>,
@@ -28,6 +32,14 @@ pub struct Standings {
     constellations: BTreeMap<u32, Standing>,
     /// In Strata (true) and in Aether.
     names: BTreeMap<(bool, u32, Spot), (Sign, String, f32)>,
+    /// Where the window in your hands would land, and where it no longer would.
+    lit: Vec<Lit>,
+}
+
+struct Lit {
+    address: Option<Address>,
+    window: Window,
+    shown: f32,
 }
 
 impl SpatilState {
@@ -53,8 +65,27 @@ impl SpatilState {
             .values()
             .flat_map(|s| s.blocks.iter().map(|b| b.grown(Easing::EaseOutCubic.apply(s.grown))))
             .collect();
-        self.wgpu_state.set_scenery(blocks.into_iter());
+        self.light_the_landing(dt_ms);
+        let lit = self.standings.lit.iter().flat_map(|l| light_up(&l.window).into_iter().map(|b| (b, l.shown)));
+        self.wgpu_state.set_scenery(blocks.into_iter(), lit);
         self.tick_names(&layout, step);
+    }
+
+    fn light_the_landing(&mut self, dt_ms: f32) {
+        let step = if self.config.animation.enabled { dt_ms / LIGHTS_MS } else { 1.0 };
+        let spot = self.landing_spot();
+        let lit = &mut self.standings.lit;
+        if let Some((address, window)) = spot {
+            match lit.iter_mut().find(|l| l.address == address) {
+                Some(there) => there.window = window,
+                None => lit.push(Lit { address, window, shown: 0.0 }),
+            }
+        }
+        lit.retain_mut(|l| {
+            let on = spot.is_some_and(|(address, _)| address == l.address);
+            l.shown = if on { (l.shown + step).min(1.0) } else { l.shown - step };
+            l.shown > 0.0
+        });
     }
 
     fn tick_names(&mut self, layout: &Layout, step: f32) {

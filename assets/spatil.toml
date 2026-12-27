@@ -132,11 +132,11 @@ switch_ms = 500     # scene-switch choreography (ms)
 open_ms = 250       # window open animation (ms)
 close_ms = 220      # window close animation (ms)
 present_ms = 280    # present/dismiss/fullscreen animation, and the backdrop dim (ms)
-# Physics for thrown windows. `damping` is the fraction of
-# a throw's speed left after one second: lower stops it sooner (0.02 = brisk).
-# The spring settles the grab-lift on release; stiffness
-# is how hard it pulls, damping how much it resists overshoot. Roughly, damping
-# near 2*sqrt(stiffness) settles without a bounce, below it bounces.
+# How a window you let go of settles in its place. `damping` is the fraction of a
+# throw's speed left after one second: lower stops it sooner (0.02 = brisk).
+# The spring takes it to its place: stiffness is how hard it pulls, damping how much
+# it resists overshoot. Roughly, damping near 2*sqrt(stiffness) settles without a
+# bounce, below it bounces.
 damping = 0.02
 spring_stiffness = 220.0
 spring_damping = 22.0
@@ -165,19 +165,26 @@ tether_stiffness = 160.0
 # runs its binding, unless you are already moving.
 #
 # A click on a window drawn at less than 60% of its real size, or seen from behind, also goes
-# to it instead of reaching the app. A new window opens right of the one you are at, or in
-# front of you in the open, and you go to it.
+# to it instead of reaching the app.
+#
+# Every window has a place. Three stand side by side in a gentle curve, there are two more
+# floors above them, and another building next door when those are full: together, a
+# village. A new window takes the next free place where you are, or starts a village where
+# there is none, and you go to it.
 #
 # To move a window, point at it first:
 #
-#   <mod> + Left-drag ON A WINDOW    move it on the plane parallel to your screen
-#   <mod> + Right-drag ON A WINDOW   push it away / pull it closer
-#   scroll during a drag             push it away / pull it closer
+#   <mod> + Left-drag ON A WINDOW    pick it up; the place it would land on lights up
+#   W A S D while you hold it        walk with it
+#   push it against a side           turn that way
+#   hold it at the top or bottom     go up or down a floor
+#   scroll while you hold it         push it away / pull it closer
+#   <mod> + Right-drag ON A WINDOW   the same, by moving the mouse
 #
-# Windows stay exactly where you put them -- there is no snapping and no layout
-# grid. Placement is remembered per scene, so flipping strata⇄aether and back
-# restores each mode's arrangement instead of resetting it. Release with a flick
-# to throw a window; it glides on and damps to rest where it lands.
+# Let go and it settles in that place; a window already there takes the place it had. In
+# empty land it starts a new village. Let go with a flick to throw it: it settles in the
+# next free place that way. An app's own title bar moves it too, without <mod>. Nothing
+# else ever moves a window: closing one leaves the others where they are.
 [input]
 world_modifier = "Super"      # Super | Ctrl | Alt | Shift (aliases as in [keybindings])
 look_speed = 0.0025           # radians you turn per pixel the mouse moves

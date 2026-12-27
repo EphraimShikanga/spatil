@@ -359,7 +359,7 @@ impl SpatilState {
             self.return_to_ambient(entity);
         }
         if self.drag.as_ref().is_some_and(|d| d.entity == entity) {
-            self.drag = None;
+            self.cancel_drag();
         }
         self.drop_resize_of(entity);
         let Some(pose) = ambient.map(|pose| self.back_from(entity, pose)).or_else(|| self.resting(entity)) else {

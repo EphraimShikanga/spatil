@@ -644,12 +644,14 @@ impl SpatilState {
         self.tick_switching(dt_ms);
         self.tick_village_switch(dt_ms);
         self.follow_layout();
-        let family = self.wgpu_state.family();
+        self.tick_carrying(dt_ms);
+        let family = self.standing_family();
         let pace = self.travel_pace();
         let was_moving = self.wgpu_state.body.moving();
         self.wgpu_state.body.tick(dt_ms / 1000.0, pace, family);
+        self.hold_window();
         let arrived = was_moving && !self.wgpu_state.body.moving();
-        if arrived && !self.travel.going() && !self.cursor.touched && !self.screen_off() {
+        if arrived && self.drag.is_none() && !self.travel.going() && !self.cursor.touched && !self.screen_off() {
             self.point_again();
         }
         self.tick_output_views(dt_ms);

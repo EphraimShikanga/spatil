@@ -616,7 +616,7 @@
           "description": [
             {
               "kind": "p",
-              "text": "Physics for thrown windows. `damping` is the fraction of a throw's speed left after one second: lower stops it sooner (0.02 = brisk). The spring settles the grab-lift on release; stiffness is how hard it pulls, damping how much it resists overshoot. Roughly, damping near 2*sqrt(stiffness) settles without a bounce, below it bounces."
+              "text": "How a window you let go of settles in its place. `damping` is the fraction of a throw's speed left after one second: lower stops it sooner (0.02 = brisk). The spring takes it to its place: stiffness is how hard it pulls, damping how much it resists overshoot. Roughly, damping near 2*sqrt(stiffness) settles without a bounce, below it bounces."
             }
           ],
           "name": "damping",
@@ -683,7 +683,11 @@
         },
         {
           "kind": "p",
-          "text": "A click on a window drawn at less than 60% of its real size, or seen from behind, also goes to it instead of reaching the app. A new window opens right of the one you are at, or in front of you in the open, and you go to it."
+          "text": "A click on a window drawn at less than 60% of its real size, or seen from behind, also goes to it instead of reaching the app."
+        },
+        {
+          "kind": "p",
+          "text": "Every window has a place. Three stand side by side in a gentle curve, there are two more floors above them, and another building next door when those are full: together, a village. A new window takes the next free place where you are, or starts a village where there is none, and you go to it."
         },
         {
           "kind": "p",
@@ -691,11 +695,11 @@
         },
         {
           "kind": "pre",
-          "text": "<mod> + Left-drag ON A WINDOW    move it on the plane parallel to your screen\n<mod> + Right-drag ON A WINDOW   push it away / pull it closer\nscroll during a drag             push it away / pull it closer"
+          "text": "<mod> + Left-drag ON A WINDOW    pick it up; the place it would land on lights up\nW A S D while you hold it        walk with it\npush it against a side           turn that way\nhold it at the top or bottom     go up or down a floor\nscroll while you hold it         push it away / pull it closer\n<mod> + Right-drag ON A WINDOW   the same, by moving the mouse"
         },
         {
           "kind": "p",
-          "text": "Windows stay exactly where you put them -- there is no snapping and no layout grid. Placement is remembered per scene, so flipping strata⇄aether and back restores each mode's arrangement instead of resetting it. Release with a flick to throw a window; it glides on and damps to rest where it lands."
+          "text": "Let go and it settles in that place; a window already there takes the place it had. In empty land it starts a new village. Let go with a flick to throw it: it settles in the next free place that way. An app's own title bar moves it too, without <mod>. Nothing else ever moves a window: closing one leaves the others where they are."
         }
       ],
       "keys": [

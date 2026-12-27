@@ -82,7 +82,7 @@ impl Travelling {
 
     /// Whether a key press is a walking key. A user's own binding wins until you're on the way.
     pub fn takes_key(&self, code: u32, bound: bool) -> bool {
-        matches!(code, FORWARD | LEFT | BACK | RIGHT) && (self.going() || (self.ready() && !bound))
+        walks(code) && (self.going() || (self.ready() && !bound))
     }
 
     /// Whether this key's press was a walking key.
@@ -116,6 +116,10 @@ impl Travelling {
         let length = forward.hypot(right).max(1.0);
         (forward / length, right / length)
     }
+}
+
+pub(crate) fn walks(code: u32) -> bool {
+    matches!(code, FORWARD | LEFT | BACK | RIGHT)
 }
 
 fn lifts(frame: &AxisFrame) -> bool {
@@ -326,6 +330,15 @@ impl SpatilState {
 
     /// Every frame: how fast the walking keys ask you to go.
     pub(crate) fn travel_pace(&mut self) -> Walk {
+        let (forward, right) = self.travel.heading();
+        let speed = self.config.input.walk_speed.max(0.0);
+        let walk = Walk { forward: forward * speed, right: right * speed, ahead: self.pointer_ahead() };
+        if self.carrying() {
+            if (forward, right) != (0.0, 0.0) {
+                self.carried();
+            }
+            return walk;
+        }
         if !self.travel.going() {
             return Walk::default();
         }
@@ -334,9 +347,7 @@ impl SpatilState {
             self.point_again();
             return Walk::default();
         }
-        let (forward, right) = self.travel.heading();
-        let speed = self.config.input.walk_speed.max(0.0);
-        Walk { forward: forward * speed, right: right * speed, ahead: self.pointer_ahead() }
+        walk
     }
 
     fn host_window(&self) -> Option<std::sync::Arc<winit::window::Window>> {

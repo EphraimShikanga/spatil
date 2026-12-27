@@ -850,16 +850,13 @@ impl SpatilState {
     }
 
     /// The live body belongs to the output under the pointer in `independent`, else to the
-    /// primary. Swapped only between gestures, so a drag stays with the body it began on.
+    /// primary.
     pub(crate) fn sync_active_view(&mut self) {
         let Some(primary) = self.outputs.primary().map(|p| p.name().to_string()) else { return };
         if !self.independent() {
             if !self.outputs.views_settling {
                 self.outputs.active = primary;
             }
-            return;
-        }
-        if self.drag.is_some() {
             return;
         }
         let want = self.outputs.at(self.pointer_location).map_or(primary, |s| s.name().to_string());

@@ -1,6 +1,5 @@
 //! Touchpad gestures: routed once at begin to the world or the client under the pointer.
 
-use cgmath::{InnerSpace, Vector3, Zero};
 use smithay::delegate_pointer_gestures;
 use smithay::input::pointer::{
     GestureHoldBeginEvent, GestureHoldEndEvent, GesturePinchBeginEvent, GesturePinchEndEvent,
@@ -10,7 +9,6 @@ use smithay::utils::{Logical, Point, SERIAL_COUNTER};
 use spatil_world::switching::Owner;
 
 use crate::input::raycast::raycast_entity;
-use crate::scene::components::Velocity;
 use crate::state::SpatilState;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -30,7 +28,6 @@ pub struct RouteInput {
     pub modal: bool,
     pub over_window: bool,
     pub world_modifier: bool,
-    pub momentum: bool,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -40,7 +37,6 @@ pub enum Route {
     Sidestep,
     FourFinger,
     Pinch,
-    StopMomentum,
 }
 
 pub fn route(kind: GestureKind, i: &RouteInput) -> Route {
@@ -55,7 +51,7 @@ pub fn route(kind: GestureKind, i: &RouteInput) -> Route {
     if !i.enabled || i.constrained {
         return Route::Forward;
     }
-    let moves_world = matches!((kind, i.fingers), (Swipe, 3) | (Pinch, 2) | (Hold, _));
+    let moves_world = matches!((kind, i.fingers), (Swipe, 3) | (Pinch, 2));
     if i.modal && moves_world {
         return Route::Forward;
     }
@@ -64,7 +60,6 @@ pub fn route(kind: GestureKind, i: &RouteInput) -> Route {
         (Swipe, 4) => Route::FourFinger,
         (Pinch, 2) if i.over_window && !i.world_modifier => Route::Forward,
         (Pinch, 2) => Route::Pinch,
-        (Hold, _) if i.momentum => Route::StopMomentum,
         _ => Route::Forward,
     }
 }
@@ -144,17 +139,7 @@ impl SpatilState {
             };
             serde_json::json!({ "kind": format!("{:?}", g.kind), "route": format!("{:?}", g.route), "world": world })
         });
-        serde_json::json!({ "active": session, "momentum": self.momentum_in_flight() })
-    }
-
-    pub(crate) fn momentum_in_flight(&self) -> bool {
-        self.world.query::<&Velocity>().iter().any(|(_, v)| v.linear.magnitude2() > 0.0)
-    }
-
-    pub(crate) fn stop_momentum(&mut self) {
-        for (_, velocity) in self.world.query_mut::<&mut Velocity>() {
-            velocity.linear = Vector3::zero();
-        }
+        serde_json::json!({ "active": session })
     }
 
     /// Reports bad `[input.gestures]` values when they are loaded.
@@ -186,7 +171,6 @@ impl SpatilState {
             modal: self.world_is_modal(),
             over_window: self.layer_surface_under(location).is_some() || raycast_entity(self, location).is_some(),
             world_modifier: self.world_modifier_held(),
-            momentum: self.momentum_in_flight(),
         };
         let route = route(kind, &input);
         let world = match route {
@@ -195,9 +179,6 @@ impl SpatilState {
             Route::Pinch => World::Pinch { last_scale: 1.0 },
             _ => World::None,
         };
-        if route == Route::StopMomentum {
-            self.stop_momentum();
-        }
         self.gesture = Some(GestureSession { kind, route, world });
         if route != Route::Forward {
             return;

@@ -257,7 +257,7 @@ impl SpatilState {
         );
         if !spotlight {
             // The world behind is modal; further drags are refused by `world_is_modal`.
-            self.drag = None;
+            self.cancel_drag();
         }
         self.focus_entity(entity);
 
@@ -391,6 +391,7 @@ impl SpatilState {
             "village": self.village_here(),
             "villages": self.villages_report(),
             "chooser": self.familiar.chooser_report(),
+            "drag": self.drag_report(),
             "switch_candidate": self.switching.as_ref().and_then(|s| s.session.candidate())
                 .and_then(|e| self.world.get::<&WaylandSurface>(e).ok().map(|s| s.window_id)),
             "focused": self.focused_window()

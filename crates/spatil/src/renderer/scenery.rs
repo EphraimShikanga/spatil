@@ -1,4 +1,4 @@
-//! What is around the windows, drawn: constellations and villages' names.
+//! What is around the windows, drawn: constellations, villages' names and the place one would land on.
 
 use cgmath::{EuclideanSpace, InnerSpace, Matrix4, Quaternion, Rad, Rotation3, Vector3};
 use spatil_hud::render::quad::QuadUniform;
@@ -30,6 +30,10 @@ const FLOOR_NAME_TURNS: f32 = 1.2;
 /// Above the floor, so that they don't fight.
 const FLOOR_NAME_LIFT: f32 = 0.002;
 
+/// The place a window would land on.
+const PANE_ALPHA: f32 = 0.006;
+const EDGE_ALPHA: f32 = 0.35;
+
 struct Name {
     text: String,
     quad: TexturedQuad,
@@ -39,13 +43,13 @@ struct Name {
 
 pub struct Scenery {
     pub(super) solid: SolidPipeline,
-    drawn: Vec<SolidInstance>,
+    drawn: [Vec<SolidInstance>; 2],
     names: Vec<Name>,
 }
 
 impl Scenery {
     pub fn new(device: &wgpu::Device, format: wgpu::TextureFormat) -> Self {
-        Self { solid: SolidPipeline::new(device, format), drawn: Vec::new(), names: Vec::new() }
+        Self { solid: SolidPipeline::new(device, format), drawn: Default::default(), names: Vec::new() }
     }
 }
 
@@ -69,24 +73,32 @@ impl WgpuState {
         }
     }
 
-    pub fn set_scenery(&mut self, blocks: impl Iterator<Item = Block>) {
-        let solid: Vec<SolidInstance> = blocks.map(|b| self.instance(&b)).collect();
-        if bytemuck::cast_slice::<_, u8>(&solid) != bytemuck::cast_slice::<_, u8>(&self.scenery.drawn) {
-            self.scenery.solid.set(&self.device, &self.queue, &solid, &[]);
-            self.scenery.drawn = solid;
+    /// `lit` is drawn over the finished world, each with how much of it shows.
+    pub fn set_scenery(&mut self, blocks: impl Iterator<Item = Block>, lit: impl Iterator<Item = (Block, f32)>) {
+        let drawn = [blocks.map(|b| self.instance(&b, 1.0)).collect(), lit.map(|(b, shown)| self.instance(&b, shown)).collect()];
+        let bytes = |all: &[Vec<SolidInstance>; 2]| all.each_ref().map(|some| bytemuck::cast_slice::<_, u8>(some).to_vec());
+        if bytes(&drawn) != bytes(&self.scenery.drawn) {
+            self.scenery.solid.set(&self.device, &self.queue, &drawn[0], &drawn[1]);
+            self.scenery.drawn = drawn;
         }
     }
 
-    fn instance(&self, block: &Block) -> SolidInstance {
+    fn instance(&self, block: &Block, shown: f32) -> SolidInstance {
         let (star, space) = (self.aether.particle_color, self.aether.void_color);
         let (color, look) = match block.part {
             Part::Star => (lerp4(space, star, 0.75), [0.6, 1.0]),
             Part::Line => (lerp4(space, star, 0.22), [0.6, 0.0]),
+            Part::Pane | Part::Edge => (self.orb.accent_color, [1.0, 0.0]),
+        };
+        let alpha = match block.part {
+            Part::Pane => PANE_ALPHA,
+            Part::Edge => EDGE_ALPHA,
+            Part::Star | Part::Line => 1.0,
         };
         SolidInstance {
             centre: block.centre.into(),
             axes: block.axes.map(Into::into),
-            color: [color[0], color[1], color[2], 1.0],
+            color: [color[0], color[1], color[2], alpha * shown],
             look,
         }
     }

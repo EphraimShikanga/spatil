@@ -1,15 +1,19 @@
-use std::time::Instant;
+//! A window in your hands: it goes where you go, and is put down in a place.
 
-use cgmath::{InnerSpace, Vector3, Zero};
+use std::time::{Duration, Instant};
+
+use cgmath::{InnerSpace, Matrix, Quaternion, Rad, Rotation3, Vector3, Zero};
 use hecs::Entity;
 use smithay::input::keyboard::ModifiersState;
 use smithay::utils::{Logical, Point};
-use spatil_config::{Direction, Modifier, SceneMode};
-use spatil_world::body::FLOOR_GAP;
-use spatil_world::village::Destination;
+use spatil_config::{Direction, Modifier};
+use spatil_world::body::{FLOOR_GAP, Family};
+use spatil_world::landing::Window;
+use spatil_world::village::{Address, Destination, FLOORS, PLACES};
 
-use crate::input::raycast::{self, raycast_entity};
-use crate::scene::components::{Spring, Transform, Velocity};
+use crate::input::raycast::raycast_entity;
+use crate::scene::animation::Tween;
+use crate::scene::components::{Spring, Transform, Velocity, WaylandSurface};
 use crate::state::SpatilState;
 
 pub const BTN_LEFT: u32 = 0x110;
@@ -18,14 +22,26 @@ pub const BTN_MIDDLE: u32 = 0x112;
 
 /// How far toward you a grabbed window lifts, in world units.
 const HOVER_LIFT: f32 = 0.06;
+/// As near as you can pull one.
+const NEAREST: f32 = 0.3;
 
 /// Anything faster is a stalled frame, not intent.
 const MAX_THROW_SPEED: f32 = 12.0;
 /// Slower than this when let go, in world units per second, is put down rather than thrown.
 const THROWN: f32 = 1.5;
+/// Held still this long, it is put down however fast it came.
+const AT_REST: Duration = Duration::from_millis(100);
 
 /// Pointer travel (host px) under which a press is still a tap.
 pub const TAP_SLOP: f64 = 6.0;
+
+/// This near a side of the monitors, in pixels, is pushing against it.
+const EDGE: f64 = 2.0;
+/// How fast that turns you, in radians per second, and how many seconds it takes to get there.
+const TURNS: f32 = 1.4;
+const TURNS_AFTER: f32 = 0.4;
+/// Held at the top or the bottom this many seconds, you go up or down a floor.
+const FLOOR_AFTER: f32 = 0.5;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum DragKind {
@@ -38,14 +54,24 @@ pub struct Drag {
     pub entity: Entity,
     /// Started by the client's `xdg_toplevel.move`, so it lives in a pointer grab.
     pub client: bool,
-    grab_offset: Vector3<f32>,
-    plane_normal: Vector3<f32>,
-    plane_point: Vector3<f32>,
+    cursor: Point<f64, Logical>,
+    /// How far ahead of you the point you hold it by is.
     depth: f32,
-    last_position: Vector3<f32>,
-    last_cursor: Point<f64, Logical>,
-    last_move: Instant,
+    /// From there to its middle: along your right, up and backwards.
+    grip: Vector3<f32>,
+    /// How it is turned from the way you face.
+    rotation: Quaternion<f32>,
     velocity: Vector3<f32>,
+    last_move: Instant,
+    /// Where it would stand if you let go. None for a dialog.
+    lands: Option<Destination>,
+    /// The floor it would stand on, and the one you are on.
+    floor: u8,
+    level: u8,
+    /// You walked, turned or changed floor with it.
+    carried: bool,
+    /// Seconds against the left or right side, and against the top or bottom.
+    against: [f32; 2],
 }
 
 pub(crate) fn held(modifier: Modifier, mods: &ModifiersState) -> bool {
@@ -54,6 +80,13 @@ pub(crate) fn held(modifier: Modifier, mods: &ModifiersState) -> bool {
         Modifier::Alt => mods.alt,
         Modifier::Shift => mods.shift,
         Modifier::Logo => mods.logo,
+    }
+}
+
+impl Drag {
+    /// Pulls it nearer by so much, or pushes it away.
+    fn push(&mut self, nearer: f32) {
+        self.depth = (self.depth - nearer).max(NEAREST);
     }
 }
 
@@ -77,151 +110,224 @@ impl SpatilState {
         if !self.world_modifier_held() || self.world_is_modal() {
             return false;
         }
-        let drag_kind = match button {
+        let kind = match button {
             BTN_LEFT => DragKind::Plane,
             BTN_RIGHT => DragKind::Depth,
             _ => return false,
         };
-
-        if let Some(hit) = raycast_entity(self, cursor).map(|hit| (self.window_entity(hit.entity), hit))
-            && let Ok(position) = self.world.get::<&Transform>(hit.0).map(|t| t.translation)
-        {
-            let (target, hit) = hit;
-            self.start_drag(drag_kind, target, position, hit.world_hit, false);
-            return true;
-        }
-        false
+        let Some(hit) = raycast_entity(self, cursor) else { return false };
+        self.start_drag(kind, self.window_entity(hit.entity), hit.world_hit, cursor, false)
     }
 
-    /// The client's `xdg_toplevel.move`: a plane drag grabbed where the cursor ray meets
-    /// the drag plane through the window.
+    /// The client's `xdg_toplevel.move`: it is held by where the cursor's ray passes its middle.
     pub fn begin_client_move(&mut self, entity: Entity, cursor: Point<f64, Logical>) -> bool {
         let Ok(position) = self.world.get::<&Transform>(entity).map(|t| t.translation) else {
             return false;
         };
-        let plane_normal = -self.wgpu_state.eye.forward();
-        let hit = raycast::cursor_ray(self, cursor)
-            .and_then(|ray| ray.plane_hit(position, plane_normal))
-            .unwrap_or(position);
-        self.start_drag(DragKind::Plane, entity, position, hit, true);
-        true
+        let pose = self.wgpu_state.body.pose();
+        let depth = (position - pose.position).dot(pose.forward());
+        let grabbed_at = pose.position + pose.through(self.ahead_of(cursor)) * depth;
+        self.start_drag(DragKind::Plane, entity, grabbed_at, cursor, true)
     }
 
-    fn start_drag(
-        &mut self,
-        kind: DragKind,
-        target: Entity,
-        position: Vector3<f32>,
-        grabbed_at: Vector3<f32>,
-        client: bool,
-    ) {
-        let plane_normal = -self.wgpu_state.eye.forward();
-        let mut grab_offset = position - grabbed_at;
-        if let Some(ratio) = self.unmaximize_for_drag(target) {
-            let (right, up) = self.wgpu_state.eye.screen_axes();
-            grab_offset = shrink_offset(grab_offset, right, up, ratio);
-        }
-        self.world.remove_one::<Velocity>(target).ok();
-        self.world.remove_one::<Spring>(target).ok();
+    fn start_drag(&mut self, kind: DragKind, entity: Entity, grabbed_at: Vector3<f32>, cursor: Point<f64, Logical>, client: bool) -> bool {
+        let shrunk = self.unmaximize_for_drag(entity).unwrap_or((1.0, 1.0));
+        let Ok((position, rotation)) = self.world.get::<&Transform>(entity).map(|t| (t.translation, t.rotation)) else {
+            return false;
+        };
+        let pose = *self.wgpu_state.body.pose();
+        let to_you = pose.axes().transpose();
+        let grip = to_you * (position - grabbed_at);
+        let layout = self.layout();
+        let address = self.villages.address_of(entity);
+        let _ = self.world.remove_one::<Velocity>(entity);
+        let _ = self.world.remove_one::<Spring>(entity);
+        let _ = self.world.remove_one::<Tween>(entity);
         self.drag = Some(Drag {
             kind,
-            entity: target,
+            entity,
             client,
-            grab_offset,
-            plane_normal,
-            plane_point: position,
-            depth: 0.0,
-            last_position: position + plane_normal * HOVER_LIFT,
-            last_cursor: self.pointer_location,
-            last_move: Instant::now(),
+            cursor,
+            depth: (-(to_you * (grabbed_at - pose.position)).z).max(NEAREST),
+            // The same part of a window that shrank stays under the pointer.
+            grip: Vector3::new(grip.x * shrunk.0, grip.y * shrunk.1, grip.z + HOVER_LIFT),
+            rotation: Quaternion::from_angle_y(Rad(-pose.heading)) * rotation,
             velocity: Vector3::zero(),
+            last_move: Instant::now(),
+            lands: None,
+            floor: address.map_or(layout.floor_at(position.y), |a| a.floor),
+            level: layout.floor_at(pose.position.y),
+            carried: false,
+            against: [0.0; 2],
         });
-        self.lift_dragged_window();
-        self.focus_entity(target);
+        self.hold_window();
+        self.focus_entity(entity);
+        true
     }
 
     pub fn update_drag(&mut self, cursor: Point<f64, Logical>) -> bool {
-        let Some(drag) = &self.drag else {
+        let to = self.ahead_of(cursor);
+        let Some(from) = self.drag.as_ref().map(|d| self.ahead_of(d.cursor)) else {
             return false;
         };
+        let pose = *self.wgpu_state.body.pose();
+        let Some(drag) = &mut self.drag else { return false };
+        let down = (cursor - drag.cursor).y as f32;
+        drag.cursor = cursor;
         if drag.kind == DragKind::Depth {
-            let dy = (cursor - drag.last_cursor).y as f32;
-            self.push_drag_depth(-dy * self.config.input.drag_depth_speed);
-            if let Some(drag) = &mut self.drag {
-                drag.last_cursor = cursor;
-            }
-            return true;
-        }
-
-        let (plane_point, plane_normal) = (drag.plane_point, drag.plane_normal);
-        let Some(ray) = raycast::cursor_ray(self, cursor) else {
-            return true;
-        };
-        let Some(hit) = ray.plane_hit(plane_point, plane_normal) else {
-            return true;
-        };
-
-        let (entity, target) = {
-            let drag = self.drag.as_mut().expect("checked above");
-            let target = hit + drag.grab_offset + drag.plane_normal * (drag.depth + HOVER_LIFT);
+            drag.push(-down * self.config.input.drag_depth_speed);
+        } else {
             let now = Instant::now();
             let dt = now.duration_since(drag.last_move).as_secs_f32();
             if dt > 1e-4 {
-                drag.velocity = (target - drag.last_position) / dt;
+                drag.velocity = (pose.through(to) - pose.through(from)) * drag.depth / dt;
                 drag.last_move = now;
             }
-            drag.last_position = target;
-            drag.last_cursor = cursor;
-            (drag.entity, target)
-        };
-
-        if let Ok(transform) = self.world.query_one_mut::<&mut Transform>(entity) {
-            transform.translation = target;
         }
+        self.hold_window();
         true
+    }
+
+    /// Keeps the window where you hold it, and finds the place it would land on.
+    pub(crate) fn hold_window(&mut self) {
+        let Some(drag) = &self.drag else { return };
+        let (entity, was) = (drag.entity, drag.floor);
+        let pose = *self.wgpu_state.body.pose();
+        let mut at = pose.position + pose.through(self.ahead_of(drag.cursor)) * drag.depth + pose.axes() * drag.grip;
+        let rotation = Quaternion::from_angle_y(Rad(pose.heading)) * drag.rotation;
+        let Ok(transform) = self.world.query_one_mut::<&mut Transform>(entity) else {
+            self.drag = None;
+            return;
+        };
+        if let Family::Ground { floor, .. } = self.wgpu_state.family() {
+            at.y = at.y.max(floor + FLOOR_GAP + transform.scale.y / 2.0);
+        }
+        (transform.translation, transform.rotation) = (at, rotation);
+        let lands = (!self.is_dialog(entity)).then(|| {
+            let layout = self.layout();
+            let floor = layout.floor_from(at.y, was);
+            (floor, layout.put_down(&self.villages, at, floor, pose.heading))
+        });
+        if let Some(drag) = &mut self.drag {
+            drag.floor = lands.map_or(was, |(floor, _)| floor);
+            drag.lands = lands.map(|(_, to)| to);
+        }
+    }
+
+    /// A window you can walk with is in your hands.
+    pub(crate) fn carrying(&self) -> bool {
+        self.drag.as_ref().is_some_and(|d| !self.is_dialog(d.entity)) && !self.world_is_modal()
+    }
+
+    pub(crate) fn carried(&mut self) {
+        if let Some(drag) = &mut self.drag {
+            drag.carried = true;
+        }
+    }
+
+    /// The ground you stand on: upstairs, while you carry a window there.
+    pub(crate) fn standing_family(&self) -> Family {
+        let level = self.drag.as_ref().filter(|_| self.carrying()).map_or(0, |d| d.level);
+        match self.wgpu_state.family() {
+            Family::Ground { floor, eye } => Family::Ground { floor, eye: eye + level as f32 * self.layout().storey },
+            Family::Open => Family::Open,
+        }
+    }
+
+    /// Every frame: a window pushed against a side turns you; held at the top or the bottom, it
+    /// takes you up or down a floor.
+    pub(crate) fn tick_carrying(&mut self, dt_ms: f32) {
+        if !self.carrying() {
+            return;
+        }
+        let dt = dt_ms / 1000.0;
+        let Some(at) = self.drag.as_ref().map(|d| d.cursor) else { return };
+        let [aside, up] = self.pushing(at);
+        let Some(drag) = &mut self.drag else { return };
+        drag.against[0] = if aside != 0 { drag.against[0] + dt } else { 0.0 };
+        drag.against[1] = if up != 0 { drag.against[1] + dt } else { 0.0 };
+        let turn = aside as f32 * TURNS * (drag.against[0] / TURNS_AFTER).min(1.0) * dt;
+        let was = drag.level;
+        if drag.against[1] >= FLOOR_AFTER {
+            drag.against[1] = 0.0;
+            drag.level = (was as i8 + up).clamp(0, FLOORS as i8 - 1) as u8;
+        }
+        let climbed = drag.level as f32 - was as f32;
+        if turn != 0.0 {
+            self.carried();
+            self.look_by(turn, 0.0);
+        }
+        if climbed != 0.0 {
+            self.carried();
+            let family = self.standing_family();
+            let by = climbed * self.layout().storey;
+            self.wgpu_state.body.rise(by, family);
+        }
+    }
+
+    /// Which sides of all the monitors together the pointer is against: right and up are 1.
+    fn pushing(&self, at: Point<f64, Logical>) -> [i8; 2] {
+        let Some(here) = self.outputs.at(at).map(|s| s.rect().to_f64()) else { return [0, 0] };
+        let beyond = |x: f64, y: f64| !self.outputs.iter().any(|s| s.rect().to_f64().contains((x, y)));
+        let (left, top) = (here.loc.x, here.loc.y);
+        let (right, bottom) = (left + here.size.w, top + here.size.h);
+        let against = |near: bool, x: f64, y: f64| (near && beyond(x, y)) as i8;
+        [
+            against(at.x >= right - EDGE, right + EDGE, at.y) - against(at.x <= left + EDGE, left - EDGE, at.y),
+            against(at.y <= top + EDGE, at.x, top - EDGE) - against(at.y >= bottom - EDGE, at.x, bottom + EDGE),
+        ]
     }
 
     pub fn end_drag(&mut self) -> bool {
+        self.hold_window();
         let Some(drag) = self.drag.take() else {
             return false;
         };
-
-        let anchor = drag.last_position - drag.plane_normal * HOVER_LIFT;
-        if self.is_dialog(drag.entity) {
+        let Ok(at) = self.world.get::<&Transform>(drag.entity).map(|t| t.translation) else {
+            return true;
+        };
+        let Some(lands) = drag.lands else {
+            let back = self.wgpu_state.body.pose().axes().z * HOVER_LIFT;
             if let Ok(transform) = self.world.query_one_mut::<&mut Transform>(drag.entity) {
-                transform.translation = anchor;
+                transform.translation = at - back;
             }
             self.repin_dialog(drag.entity);
             return true;
-        }
-        let speed = drag.velocity.magnitude();
-        let throw = if speed > MAX_THROW_SPEED {
-            drag.velocity * (MAX_THROW_SPEED / speed)
-        } else {
-            drag.velocity
         };
-        self.put_down(drag.entity, anchor, throw);
+        let speed = drag.velocity.magnitude();
+        let throw = match drag.last_move.elapsed() < AT_REST {
+            true => drag.velocity * (MAX_THROW_SPEED / speed.max(MAX_THROW_SPEED)),
+            false => Vector3::zero(),
+        };
+        let thrown = (speed > THROWN && !throw.is_zero()).then(|| self.thrown_to(drag.entity, at, throw)).flatten();
+        let was = self.villages.address_of(drag.entity);
+        self.settle_at(drag.entity, thrown.map_or(lands, Destination::Place));
+        self.spring_home(drag.entity, throw);
+
+        let id = self.world.get::<&WaylandSurface>(drag.entity).ok().map(|s| s.window_id);
+        let left = self.wgpu_state.body.place().window == id && self.villages.address_of(drag.entity) != was;
+        if thrown.is_none() && (drag.carried || left) {
+            self.land_on(drag.entity);
+        } else if left {
+            self.wgpu_state.body.stay_behind();
+        }
         true
     }
 
-    /// Lets a window go at `point`: it settles in the place there, or the next free one the way
-    /// it was thrown.
-    fn put_down(&mut self, entity: Entity, point: Vector3<f32>, throw: Vector3<f32>) {
-        let layout = self.layout();
-        let was = self.villages.address_of(entity);
-        let size = self.world.get::<&Transform>(entity).map_or([0.0; 2], |t| [t.scale.x, t.scale.y]);
-        let thrown = (throw.magnitude() > THROWN)
-            .then(|| layout.nearest_free(&self.villages, point, size, Some(entity), Some(throw)))
-            .flatten();
-        let to = match thrown {
-            Some(address) => Destination::Place(address),
-            None => {
-                let floor = was.map_or(layout.floor_at(point.y), |was| layout.floor_from(point.y, was.floor));
-                let heading = self.wgpu_state.body.place().pose.heading;
-                layout.put_down(&self.villages, point, floor, heading)
-            }
-        };
-        self.settle_at(entity, to);
+    /// Lets go of a window something else needs: it goes back to its place.
+    pub(crate) fn cancel_drag(&mut self) {
+        if let Some(drag) = self.drag.take() {
+            self.go_home(drag.entity, self.config.animation.open_ms);
+        }
+    }
+
+    /// The next free place the way it was thrown.
+    fn thrown_to(&self, entity: Entity, from: Vector3<f32>, throw: Vector3<f32>) -> Option<Address> {
+        let size = self.world.get::<&Transform>(entity).map(|t| [t.scale.x, t.scale.y]).ok()?;
+        self.layout().nearest_free(&self.villages, from, size, Some(entity), Some(throw))
+    }
+
+    fn spring_home(&mut self, entity: Entity, velocity: Vector3<f32>) {
         let Some(home) = self.home(entity).filter(|_| self.config.animation.enabled) else {
             return self.go_home(entity, 0.0);
         };
@@ -231,7 +337,41 @@ impl SpatilState {
             stiffness: self.config.animation.spring_stiffness,
             damping: self.config.animation.spring_damping,
         };
-        let _ = self.world.insert(entity, (Velocity::linear(throw), spring));
+        let _ = self.world.insert(entity, (Velocity::linear(velocity), spring));
+    }
+
+    /// The place the window in your hands would land on, and what tells it from the next one:
+    /// its address, if there is a village there.
+    pub(crate) fn landing_spot(&self) -> Option<(Option<Address>, Window)> {
+        let drag = self.drag.as_ref()?;
+        let (layout, size) = (self.layout(), self.world.get::<&Transform>(drag.entity).map(|t| [t.scale.x, t.scale.y]).ok()?);
+        let first = |floor| Address { village: 0, building: 1, floor, place: PLACES / 2 };
+        let (address, square) = match drag.lands? {
+            Destination::Place(address) => (Some(address), self.villages.square_of(address)?),
+            Destination::Land { square, .. } => (None, square),
+        };
+        let site = layout.site(&square, address.unwrap_or(first(drag.floor)));
+        let mut window = layout.window(&site, size, 1.0);
+        if address.is_none() {
+            // A new village starts right where you hold it: behind it, not over it.
+            window.centre -= window.normal() * HOVER_LIFT;
+        }
+        Some((address, window))
+    }
+
+    /// What is in your hands and where it would land, for `scene_state`.
+    pub(crate) fn drag_report(&self) -> serde_json::Value {
+        let Some(drag) = &self.drag else { return serde_json::Value::Null };
+        let lands = match drag.lands {
+            Some(Destination::Place(address)) => serde_json::json!(address),
+            Some(Destination::Land { floor, .. }) => serde_json::json!({ "village": null, "floor": floor }),
+            None => serde_json::Value::Null,
+        };
+        serde_json::json!({
+            "window": self.world.get::<&WaylandSurface>(drag.entity).ok().map(|s| s.window_id),
+            "lands": lands,
+            "floor": drag.level,
+        })
     }
 
     /// Signed wheel notches push a dragged window; false without a drag.
@@ -243,50 +383,11 @@ impl SpatilState {
         if !drag.client && !self.world_modifier_held() {
             return false;
         }
-        self.push_drag_depth(steps * self.config.input.drag_depth_speed);
-        true
-    }
-
-    /// Moves the dragged window `amount` toward the eye; it stops on the Strata floor.
-    fn push_drag_depth(&mut self, amount: f32) {
-        let Some(drag) = &self.drag else {
-            return;
-        };
-        let (entity, normal, last) = (drag.entity, drag.plane_normal, drag.last_position);
-        let mut toward = amount;
-        if self.wgpu_state.scene_mode == SceneMode::Strata
-            && let Some(lowest) = self.lowest_offset(entity)
-        {
-            let limit = self.wgpu_state.strata.grid_level + FLOOR_GAP;
-            let foot = last.y - lowest;
-            if foot >= limit && foot + normal.y * toward < limit {
-                toward = (limit - foot) / normal.y;
-            }
-        }
-        let target = last + normal * toward;
         if let Some(drag) = &mut self.drag {
-            drag.depth += toward;
-            drag.last_position = target;
+            drag.push(steps * self.config.input.drag_depth_speed);
         }
-        if let Ok(transform) = self.world.query_one_mut::<&mut Transform>(entity) {
-            transform.translation = target;
-        }
-    }
-
-    /// How far below its centre a window's lowest point is.
-    fn lowest_offset(&self, entity: Entity) -> Option<f32> {
-        let m = self.world.get::<&Transform>(entity).ok()?.world_matrix;
-        Some(0.5 * (m.x.y.abs() + m.y.y.abs()))
-    }
-
-    fn lift_dragged_window(&mut self) {
-        let Some(drag) = &self.drag else {
-            return;
-        };
-        let (entity, lift) = (drag.entity, drag.plane_normal * HOVER_LIFT);
-        if let Ok(transform) = self.world.query_one_mut::<&mut Transform>(entity) {
-            transform.translation += lift;
-        }
+        self.hold_window();
+        true
     }
 
     pub fn move_focused_window(&mut self, direction: Direction) {
@@ -306,15 +407,6 @@ impl SpatilState {
             self.land_on(entity);
         }
     }
-}
-
-/// Scales a grab offset in the screen plane, so the same fraction of a window that
-/// shrank stays under the pointer.
-fn shrink_offset(offset: Vector3<f32>, right: Vector3<f32>, up: Vector3<f32>, ratio: (f32, f32)) -> Vector3<f32> {
-    let along = offset.dot(right);
-    let rise = offset.dot(up);
-    let rest = offset - right * along - up * rise;
-    right * along * ratio.0 + up * rise * ratio.1 + rest
 }
 
 #[cfg(test)]

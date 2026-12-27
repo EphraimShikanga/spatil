@@ -47,26 +47,6 @@ fn spawn_at(world: &mut World, x: f32) -> Entity {
 }
 
 #[test]
-fn a_throw_glides_on_and_damps_to_rest_where_it_lands() {
-    let mut world = World::new();
-    let e = spawn_at(&mut world, 0.0);
-    world.insert_one(e, Velocity::linear(Vector3::new(2.0, 0.0, 0.0))).unwrap();
-
-    for _ in 0..600 {
-        integrate(&mut world, 16.0, physics());
-    }
-
-    let x = world.get::<&Transform>(e).unwrap().translation.x;
-    // It kept gliding forward, then stopped somewhere ahead -- it is NOT pulled
-    // back to where it started (the layout-slot model this phase removed).
-    assert!(x > 0.4, "throw should carry the window forward, landed at {x}");
-    assert!(
-        world.get::<&Velocity>(e).is_err(),
-        "a rested window must drop its Velocity"
-    );
-}
-
-#[test]
 fn a_spring_settles_on_its_anchor() {
     let mut world = World::new();
     let e = spawn_at(&mut world, 1.0);
@@ -114,7 +94,8 @@ fn a_thrown_window_overshoots_then_settles_and_faces_the_way_it_should() {
 fn a_tween_suspends_physics() {
     let mut world = World::new();
     let e = spawn_at(&mut world, 0.0);
-    world.insert_one(e, Velocity::linear(Vector3::new(5.0, 0.0, 0.0))).unwrap();
+    let spring = Spring { anchor: Vector3::new(1.0, 0.0, 0.0), facing: None, stiffness: 220.0, damping: 22.0 };
+    world.insert(e, (Velocity::linear(Vector3::new(5.0, 0.0, 0.0)), spring)).unwrap();
 
     let resting = AnimSnapshot::of(&world.get::<&Transform>(e).unwrap());
     tween_entity(&mut world, e, resting, resting, 100.0, Easing::Linear, OnComplete::Remove);

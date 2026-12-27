@@ -274,9 +274,6 @@ impl SpatilState {
         self.asking.note_press(std::time::Instant::now());
         self.cursor.touched = true;
         let serial = SERIAL_COUNTER.next_serial();
-        if !self.session_locked() && self.momentum_in_flight() {
-            self.stop_momentum();
-        }
         let owner = self.touch_route(at, serial);
         self.touch.points.insert(slot, TouchPoint { at, owner: owner.clone() });
         match owner {
