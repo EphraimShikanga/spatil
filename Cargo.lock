@@ -3124,6 +3124,7 @@ name = "spatil-world"
 version = "0.1.0"
 dependencies = [
  "cgmath",
+ "serde",
  "spatil-config",
 ]
 
