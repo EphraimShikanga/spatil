@@ -440,13 +440,23 @@ pub const COMMANDS: &[CommandDoc] = &[
         )
     },
     CommandDoc {
-        text: "by: move by a mouse delta instead, as the real screen's mouse does; wheel: turn the wheel instead",
-        args: "x, y: a point in the layout of every screen, in logical pixels; with by, a delta; with wheel, notches right and up",
+        text: "by: move by a mouse delta instead, as the real screen's mouse does; wheel: turn the wheel instead; fingers: scroll with two fingers instead",
+        args: "x, y: a point in the layout of every screen, in logical pixels; with by, a delta; with wheel, notches right and up; with fingers, pixels right and up, and 0 0 lifts them",
         ..cmd(
             "debug_pointer",
             "State",
             "Nested only: moves the pointer there, as if the mouse had.",
             "debug_pointer 1900 300",
+        )
+    },
+    CommandDoc {
+        text: "swipe begin, swipe by, swipe end, pinch begin, pinch to or pinch end",
+        args: "for begin, how many fingers; for swipe by, a delta in pixels; for pinch to, the gap over the gap you began with",
+        ..cmd(
+            "debug_gesture",
+            "State",
+            "Nested only: makes a trackpad gesture, one part at a time.",
+            "debug_gesture 'swipe begin' 3",
         )
     },
     CommandDoc {

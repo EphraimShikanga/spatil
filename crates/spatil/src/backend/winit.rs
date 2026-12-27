@@ -309,8 +309,8 @@ impl ApplicationHandler for SpatilApp {
             } => {
                 state.handle_pointer_button(button, btn_state);
             }
-            WindowEvent::MouseWheel { delta, .. } => {
-                state.handle_pointer_axis(delta);
+            WindowEvent::MouseWheel { delta, phase, .. } => {
+                state.handle_pointer_axis(delta, phase == winit::event::TouchPhase::Ended);
             }
             WindowEvent::Touch(touch) if !state.touchscreen_borrowed() => state.handle_touch(touch),
             WindowEvent::Focused(focused) => {

@@ -1,4 +1,5 @@
 use super::*;
+use smithay::backend::input::Axis;
 
 fn ready() -> Travelling {
     Travelling { phase: Phase::Ready { moved: (0.0, 0.0), spent: false }, alone: true, ..Default::default() }
@@ -51,4 +52,29 @@ fn only_the_world_modifier_counts() {
     assert!(only(Modifier::Logo, &logo));
     assert!(!only(Modifier::Alt, &logo));
     assert!(!only(Modifier::Logo, &ModifiersState { shift: true, ..logo }));
+}
+
+fn two_fingers(y: f64) -> AxisFrame {
+    let frame = AxisFrame::new(0).source(AxisSource::Finger);
+    if y == 0.0 { frame.stop(Axis::Vertical) } else { frame.value(Axis::Vertical, y) }
+}
+
+#[test]
+fn a_scroll_that_walked_is_nobody_elses_until_the_fingers_lift() {
+    let mut travel = Travelling::default();
+    assert!(!travel.scroll_goes_on(&two_fingers(8.0)));
+    travel.scroll_began(&two_fingers(8.0));
+    assert!(travel.scroll_goes_on(&two_fingers(8.0)));
+    assert!(travel.scroll_goes_on(&two_fingers(0.0)), "the lift itself too");
+    assert!(!travel.scroll_goes_on(&two_fingers(8.0)), "the next scroll is new");
+}
+
+#[test]
+fn the_wheel_never_goes_on() {
+    let mut travel = Travelling::default();
+    let notch = AxisFrame::new(0).source(AxisSource::Wheel).v120(Axis::Vertical, 120);
+    travel.scroll_began(&notch);
+    assert!(!travel.scroll_goes_on(&notch));
+    travel.scroll_began(&two_fingers(8.0));
+    assert!(!travel.scroll_goes_on(&notch), "a mouse beside the trackpad still scrolls");
 }

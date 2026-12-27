@@ -210,7 +210,11 @@ impl SpatilState {
             },
             "debug_pointer" => match cmd.args[..] {
                 [x, y] if !self.backend.native() && cmd.text.as_deref().map(str::trim) == Some("wheel") => {
-                    self.handle_pointer_axis(winit::event::MouseScrollDelta::LineDelta(x, y))
+                    self.handle_pointer_axis(winit::event::MouseScrollDelta::LineDelta(-x, y), false)
+                }
+                [x, y] if !self.backend.native() && cmd.text.as_deref() == Some("fingers") => {
+                    let pixels = winit::dpi::PhysicalPosition::new(-x as f64, y as f64);
+                    self.handle_pointer_axis(winit::event::MouseScrollDelta::PixelDelta(pixels), (x, y) == (0.0, 0.0))
                 }
                 [dx, dy] if !self.backend.native() && cmd.text.as_deref() == Some("by") => {
                     self.dispatch_pointer_motion_relative((dx as f64, dy as f64).into(), (dx as f64, dy as f64).into(), 0)
@@ -219,6 +223,13 @@ impl SpatilState {
                 [_, _] => tracing::warn!("debug_pointer is nested only"),
                 _ => tracing::warn!("debug_pointer needs args [x, y]; got {cmd:?}"),
             },
+            "debug_gesture" => {
+                if self.backend.native() {
+                    tracing::warn!("debug_gesture is nested only");
+                } else if !self.gesture_command(cmd.text.as_deref().unwrap_or(""), &cmd.args) {
+                    tracing::warn!("debug_gesture needs text: swipe|pinch begin [fingers], swipe by [dx, dy], pinch to [scale], or swipe|pinch end; got {cmd:?}");
+                }
+            }
             "idle_status" => {
                 let event = SpatilEvent::with_data("idle_status", self.idle_report());
                 self.broadcast_event(&event);

@@ -240,6 +240,10 @@ impl SpatilState {
                 None => Owner::Ignored,
             };
         }
+        // On the way, no app hears a finger either.
+        if self.travel.going() {
+            return Owner::World;
+        }
         if self.familiar.hud_at(self.hud_point(at)) {
             return if self.touch.hud.is_none() { Owner::Hud } else { Owner::Ignored };
         }
@@ -519,13 +523,17 @@ impl SpatilState {
         if cancelled || self.session_locked() {
             return;
         }
-        if let Some(at) = world.tap {
-            // A tap does what a click there does.
-            self.dispatch_pointer_motion_absolute(at.x, at.y);
-            self.dispatch_pointer_button(BTN_LEFT, ButtonState::Pressed);
-            self.dispatch_pointer_button(BTN_LEFT, ButtonState::Released);
+        let Some(at) = world.tap else {
+            return;
+        };
+        if self.travel.going() {
+            self.travel_to(at);
             return;
         }
+        // A tap does what a click there does.
+        self.dispatch_pointer_motion_absolute(at.x, at.y);
+        self.dispatch_pointer_button(BTN_LEFT, ButtonState::Pressed);
+        self.dispatch_pointer_button(BTN_LEFT, ButtonState::Released);
     }
 }
 

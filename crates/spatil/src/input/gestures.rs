@@ -298,6 +298,19 @@ impl SpatilState {
         }
     }
 
+    pub fn gesture_command(&mut self, what: &str, args: &[f32]) -> bool {
+        match (what, args) {
+            ("swipe begin", [fingers]) => self.gesture_begin(GestureKind::Swipe, *fingers as u32),
+            ("pinch begin", [fingers]) => self.gesture_begin(GestureKind::Pinch, *fingers as u32),
+            ("swipe by", [dx, dy]) => self.gesture_swipe_update((*dx as f64, *dy as f64).into()),
+            ("pinch to", [scale]) => self.gesture_pinch_update(Point::default(), *scale as f64, 0.0),
+            ("swipe end", []) => self.gesture_end(GestureKind::Swipe, false),
+            ("pinch end", []) => self.gesture_end(GestureKind::Pinch, false),
+            _ => return false,
+        }
+        true
+    }
+
     pub fn gesture_end(&mut self, kind: GestureKind, cancelled: bool) {
         if self.wake_gate(crate::input::wake::WakeInput::GestureMore { end: true }) {
             return;

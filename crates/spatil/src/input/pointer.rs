@@ -208,7 +208,8 @@ impl SpatilState {
         pointer.frame(self);
     }
 
-    pub fn handle_pointer_axis(&mut self, delta: MouseScrollDelta) {
+    /// `lifted`: the fingers left the trackpad.
+    pub fn handle_pointer_axis(&mut self, delta: MouseScrollDelta, lifted: bool) {
         let time = self.input_time();
         let frame = match delta {
             MouseScrollDelta::LineDelta(x, y) => {
@@ -222,12 +223,15 @@ impl SpatilState {
                 frame
             }
             MouseScrollDelta::PixelDelta(pos) => {
-                let mut frame = AxisFrame::new(time).source(AxisSource::Continuous);
+                let mut frame = AxisFrame::new(time).source(AxisSource::Finger);
                 if pos.x != 0.0 {
                     frame = frame.value(Axis::Horizontal, -pos.x);
                 }
                 if pos.y != 0.0 {
                     frame = frame.value(Axis::Vertical, -pos.y);
+                }
+                if lifted {
+                    frame = frame.stop(Axis::Horizontal).stop(Axis::Vertical);
                 }
                 frame
             }
@@ -240,6 +244,7 @@ impl SpatilState {
             return;
         }
         self.note_input();
+        let walked = self.travel.scroll_goes_on(&frame);
         if self.session_locked() {
             if let Some(pointer) = self.seat.get_pointer() {
                 pointer.axis(self, frame);
@@ -250,6 +255,10 @@ impl SpatilState {
         let (up, right) = wheel_notches(&frame);
         if self.travel.going() {
             self.travel_wheel(up, right);
+            self.travel.scroll_began(&frame);
+            return;
+        }
+        if walked {
             return;
         }
         if let Some(steps) = wheel_steps(&frame)
@@ -276,6 +285,7 @@ impl SpatilState {
             return;
         }
         if (up, right) != (0.0, 0.0) && self.travel_wheel(up, right) {
+            self.travel.scroll_began(&frame);
             return;
         }
         let Some(pointer) = self.seat.get_pointer() else {

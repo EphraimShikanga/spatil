@@ -1,9 +1,9 @@
 //! Travelling: the world modifier turns the mouse, the wheel and WASD into your eyes and feet.
 
 use hecs::Entity;
-use smithay::backend::input::ButtonState;
+use smithay::backend::input::{AxisSource, ButtonState};
 use smithay::input::keyboard::ModifiersState;
-use smithay::input::pointer::MotionEvent;
+use smithay::input::pointer::{AxisFrame, MotionEvent};
 use smithay::utils::{Logical, Point, SERIAL_COUNTER};
 use spatil_config::{Action, Modifier};
 use spatil_world::body::Walk;
@@ -42,6 +42,8 @@ pub struct Travelling {
     /// Keys and buttons whose press went to the trip, so no app may see the release.
     keys: Vec<u32>,
     buttons: Vec<u32>,
+    /// Two fingers that walked are still on the trackpad.
+    scrolling: bool,
     host_locked: bool,
 }
 
@@ -88,6 +90,20 @@ impl Travelling {
         self.keys.contains(&code)
     }
 
+    /// Two fingers walked: until they lift, their scroll is nobody else's.
+    pub fn scroll_began(&mut self, frame: &AxisFrame) {
+        self.scrolling = frame.source == Some(AxisSource::Finger) && !lifts(frame);
+    }
+
+    /// Whether this belongs to a scroll that walked. Ends it when the fingers lift.
+    pub fn scroll_goes_on(&mut self, frame: &AxisFrame) -> bool {
+        let walked = self.scrolling && frame.source == Some(AxisSource::Finger);
+        if walked && lifts(frame) {
+            self.scrolling = false;
+        }
+        walked
+    }
+
     /// Forward and right, at most one long.
     fn heading(&self) -> (f32, f32) {
         let on = |code| if self.keys.contains(&code) { 1.0f32 } else { 0.0 };
@@ -95,6 +111,10 @@ impl Travelling {
         let length = forward.hypot(right).max(1.0);
         (forward / length, right / length)
     }
+}
+
+fn lifts(frame: &AxisFrame) -> bool {
+    (frame.stop.0 || frame.stop.1) && frame.axis == (0.0, 0.0)
 }
 
 fn only(modifier: Modifier, mods: &ModifiersState) -> bool {
@@ -166,6 +186,7 @@ impl SpatilState {
         if let Phase::Going { at: seen } = &mut self.travel.phase {
             *seen = at.unwrap_or(*seen);
             self.note_input();
+            self.cursor.touched = false;
             let speed = self.config.input.look_speed;
             self.look_by(delta.x as f32 * speed, -delta.y as f32 * speed);
             return true;
@@ -204,14 +225,21 @@ impl SpatilState {
             return false;
         }
         self.travel.buttons.push(code);
-        if code == BTN_LEFT
-            && let Some(window) = self.window_ahead()
-        {
-            self.stop_travelling();
-            self.go_to_window(window);
-            self.point_if_still();
+        if code == BTN_LEFT {
+            self.travel_to(self.pointer_location);
         }
         true
+    }
+
+    /// Ends the trip in front of the window at `location`, if there is one.
+    pub(crate) fn travel_to(&mut self, location: Point<f64, Logical>) {
+        let Some(hit) = raycast_entity(self, location) else {
+            return;
+        };
+        let window = self.window_entity(hit.entity);
+        self.stop_travelling();
+        self.go_to_window(window);
+        self.point_if_still();
     }
 
     /// The window under the dot.
