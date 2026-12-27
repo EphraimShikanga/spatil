@@ -138,7 +138,7 @@ impl Renderer {
                         tint: [0.0; 4],
                         border_color: [0.0; 4],
                         surface_alpha: 0.0,
-                        rim: 0.0,
+                        _pad: 0.0,
                         uv_offset: [0.0, 0.0],
                     };
                     self.queue.write_buffer(&self.casters[i].uniform, 0, bytemuck::cast_slice(&[uniform]));

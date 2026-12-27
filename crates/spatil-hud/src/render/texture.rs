@@ -162,7 +162,7 @@ impl TexturedQuad {
                 tint: [0.0; 4],
                 border_color: [0.0; 4],
                 surface_alpha: if has_alpha { 1.0 } else { 0.0 },
-                rim: 0.0,
+                _pad: 0.0,
                 uv_offset: [0.0; 2],
             }]),
             usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,

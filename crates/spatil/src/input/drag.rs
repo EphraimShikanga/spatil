@@ -4,15 +4,14 @@ use cgmath::{EuclideanSpace, InnerSpace, Vector3, Zero};
 use hecs::Entity;
 use smithay::input::keyboard::ModifiersState;
 use smithay::utils::{Logical, Point};
-use spatil_config::{Direction, Modifier};
+use spatil_config::{Direction, Modifier, SceneMode};
 use spatil_world::animation::Easing;
+use spatil_world::body::FLOOR_GAP;
 
 use crate::input::raycast::{self, raycast_entity};
 use crate::scene::animation::{self, AnimSnapshot, OnComplete};
 use crate::scene::components::{Spring, Transform, Velocity};
 use crate::state::SpatilState;
-
-mod depth;
 
 pub const BTN_LEFT: u32 = 0x110;
 pub const BTN_RIGHT: u32 = 0x111;
@@ -48,16 +47,6 @@ pub struct Drag {
     last_cursor: Point<f64, Logical>,
     last_move: Instant,
     velocity: Vector3<f32>,
-    /// Push gathered at a depth detent, while the window rests there.
-    held: Option<f32>,
-    /// The neighbour the window lines up with in depth.
-    aligned: Option<Entity>,
-}
-
-impl Drag {
-    pub fn aligned(&self) -> Option<Entity> {
-        self.aligned
-    }
 }
 
 pub(crate) fn held(modifier: Modifier, mods: &ModifiersState) -> bool {
@@ -143,12 +132,10 @@ impl SpatilState {
             plane_normal,
             plane_point: position,
             depth: 0.0,
-            last_position: position,
+            last_position: position + plane_normal * HOVER_LIFT,
             last_cursor: self.pointer_location,
             last_move: Instant::now(),
             velocity: Vector3::zero(),
-            held: None,
-            aligned: None,
         });
         self.lift_dragged_window();
         self.focus_entity(target);
@@ -160,8 +147,7 @@ impl SpatilState {
         };
         if drag.kind == DragKind::Depth {
             let dy = (cursor - drag.last_cursor).y as f32;
-            let speed = self.config.input.drag_depth_speed;
-            self.push_drag_depth(-dy * speed, depth::DRAG_HOLD_PX * speed);
+            self.push_drag_depth(-dy * self.config.input.drag_depth_speed);
             if let Some(drag) = &mut self.drag {
                 drag.last_cursor = cursor;
             }
@@ -248,9 +234,40 @@ impl SpatilState {
         if !drag.client && !self.world_modifier_held() {
             return false;
         }
-        let speed = self.config.input.drag_depth_speed;
-        self.push_drag_depth(steps * speed, depth::WHEEL_HOLD_NOTCHES * speed);
+        self.push_drag_depth(steps * self.config.input.drag_depth_speed);
         true
+    }
+
+    /// Moves the dragged window `amount` toward the eye; it stops on the Strata floor.
+    fn push_drag_depth(&mut self, amount: f32) {
+        let Some(drag) = &self.drag else {
+            return;
+        };
+        let (entity, normal, last) = (drag.entity, drag.plane_normal, drag.last_position);
+        let mut toward = amount;
+        if self.wgpu_state.scene_mode == SceneMode::Strata
+            && let Some(lowest) = self.lowest_offset(entity)
+        {
+            let limit = self.wgpu_state.strata.grid_level + FLOOR_GAP;
+            let foot = last.y - lowest;
+            if foot >= limit && foot + normal.y * toward < limit {
+                toward = (limit - foot) / normal.y;
+            }
+        }
+        let target = last + normal * toward;
+        if let Some(drag) = &mut self.drag {
+            drag.depth += toward;
+            drag.last_position = target;
+        }
+        if let Ok(transform) = self.world.query_one_mut::<&mut Transform>(entity) {
+            transform.translation = target;
+        }
+    }
+
+    /// How far below its centre a window's lowest point is.
+    fn lowest_offset(&self, entity: Entity) -> Option<f32> {
+        let m = self.world.get::<&Transform>(entity).ok()?.world_matrix;
+        Some(0.5 * (m.x.y.abs() + m.y.y.abs()))
     }
 
     pub fn centre_spawn_point(&self) -> Vector3<f32> {

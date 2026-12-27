@@ -104,8 +104,6 @@ pub struct WgpuState {
     /// The idle dim's weight, 0..1: the overlay and the eye's step back.
     pub idle_dim: f32,
     pub focused_surface: Option<ObjectId>,
-    /// The window a dragged one lines up with in depth.
-    pub rim_surface: Option<ObjectId>,
     pub strata: StrataParams,
     pub aether: AetherParams,
     pub interaction: InteractionParams,
@@ -281,7 +279,6 @@ impl WgpuState {
             backdrop_dim: HashMap::new(),
             idle_dim: 0.0,
             focused_surface: None,
-            rim_surface: None,
             strata,
             aether,
             interaction,

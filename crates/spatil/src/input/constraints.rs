@@ -277,7 +277,7 @@ impl SpatilState {
         if self.travel_motion(delta, None) {
             return;
         }
-        let target = self.outputs.clamp(self.pointer_location + self.even_pointer_delta(delta));
+        let target = self.outputs.clamp(self.pointer_location + delta);
         self.constrain_motion(target);
         self.send_relative_motion(delta, delta_unaccel, utime);
     }

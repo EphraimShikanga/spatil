@@ -4,8 +4,6 @@ pub mod animation;
 pub mod arrange;
 pub mod body;
 pub mod camera;
-pub mod detents;
-pub mod even_motion;
 pub mod focus;
 pub mod landing;
 pub mod memory;

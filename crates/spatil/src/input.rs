@@ -2,7 +2,6 @@ pub mod borrow;
 pub mod constraints;
 pub mod contact;
 pub mod devices;
-pub mod even_motion;
 pub mod gestures;
 pub mod drag;
 pub mod input_method;

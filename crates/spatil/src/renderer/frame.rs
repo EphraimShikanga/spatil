@@ -372,7 +372,6 @@ impl WgpuState {
                     .focused_surface
                     .as_ref()
                     .is_some_and(|id| *id == wayland_surface.id);
-                let rim = self.rim_surface.as_ref().is_some_and(|id| *id == wayland_surface.id);
                 let quad = &self.quads[idx].1.quad;
                 self.queue.write_buffer(
                     &quad.uniform_buffer,
@@ -397,7 +396,7 @@ impl WgpuState {
                         },
                         border_color: self.interaction.focus_border_color,
                         surface_alpha: if quad.has_alpha { 1.0 } else { 0.0 },
-                        rim: if rim { 1.0 } else { 0.0 },
+                        _pad: 0.0,
                         uv_offset: quad.uv().0,
                     }]),
                 );
