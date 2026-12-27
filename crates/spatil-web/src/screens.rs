@@ -1,6 +1,6 @@
 //! Two monitors as panes of glass: one eye looks through both into one small world.
 
-use spatil_hud::motion::spring_step;
+use spatil_world::spring::spring_step;
 
 /// Lengths are px of the page's 1440 × 900 frame. The eye stands this far in front of the glass.
 pub const DEPTH: f32 = 900.0;

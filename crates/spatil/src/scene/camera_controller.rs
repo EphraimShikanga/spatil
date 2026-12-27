@@ -1,5 +1,5 @@
 use cgmath::{Deg, InnerSpace, Quaternion, Rotation, Rotation3, Vector3, Zero};
-use spatil_hud::motion::spring_step;
+use spatil_world::spring::spring_step;
 
 use crate::scene::animation::Physics;
 

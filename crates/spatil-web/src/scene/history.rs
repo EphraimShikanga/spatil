@@ -1,7 +1,7 @@
 //! The world's memory on the page: undo, the timeline, places, and replaying the last 30 seconds.
 
 use cgmath::{InnerSpace, Vector3};
-use spatil_hud::world::memory::{Arrangement, InputLog, Place, Timeline, Undo};
+use spatil_world::memory::{Arrangement, InputLog, Place, Timeline, Undo};
 
 use super::{GLIDE_STOP, HELD_LIFT, Pose, Scene, round3};
 

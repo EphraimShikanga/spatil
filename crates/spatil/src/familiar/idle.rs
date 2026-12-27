@@ -453,7 +453,7 @@ impl SpatilState {
     /// camera's step back.
     pub fn tick_idle_dim(&mut self, dt_ms: f32) {
         let target = self.idle_dimmed() as u8 as f32;
-        let (value, velocity) = spatil_hud::motion::spring_step(
+        let (value, velocity) = spatil_world::spring::spring_step(
             self.idle_policy.dim,
             self.idle_policy.dim_velocity,
             target,

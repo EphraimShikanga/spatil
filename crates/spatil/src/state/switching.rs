@@ -5,10 +5,10 @@ use hecs::Entity;
 use smithay::input::keyboard::ModifiersState;
 use smithay::reexports::wayland_server::Resource;
 use smithay::reexports::wayland_server::protocol::wl_surface::WlSurface;
+use spatil_world::spring::critical_spring_step_scalar;
 
 use crate::scene::camera_controller::CameraPose;
 use crate::scene::components::{Lift, Maximized, Minimized, Popup, Spring, Tethered, Transform, WaylandSurface};
-use crate::scene::tether::scalar_spring_step;
 use crate::state::SpatilState;
 use crate::state::window_state::minimized_last;
 
@@ -335,7 +335,7 @@ impl SpatilState {
         let mut settled = Vec::new();
         for (entity, lift) in self.world.query_mut::<&mut Lift>() {
             if animate {
-                (lift.amount, lift.velocity) = scalar_spring_step(lift.amount, lift.velocity, lift.target, LIFT_STIFFNESS, dt);
+                (lift.amount, lift.velocity) = critical_spring_step_scalar(lift.amount, lift.velocity, lift.target, LIFT_STIFFNESS, dt);
             } else {
                 (lift.amount, lift.velocity) = (lift.target, 0.0);
             }

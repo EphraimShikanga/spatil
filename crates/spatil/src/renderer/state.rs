@@ -9,6 +9,7 @@ use smithay::reexports::wayland_server::backend::ObjectId;
 use spatil_config::{Input, SceneGraph, SceneMode, Shell, SpatilConfig};
 use spatil_hud::render::texture::TexturedQuad;
 use spatil_hud::render::{HudRenderer, gpu};
+use spatil_world::camera::Camera;
 
 use super::backdrop::BackdropPipeline;
 use super::cursor::CursorDraw;
@@ -18,7 +19,7 @@ use super::night_light::NightLightPipeline;
 use spatil_familiar::frame::OrbFrame;
 use spatil_hud::orb::{OrbParams, OrbPipeline};
 use super::particles::{self, ParticlePipeline};
-use super::pipeline::{Camera, QuadPipeline};
+use super::pipeline::QuadPipeline;
 use super::scene_params::{AetherParams, InteractionParams, StrataParams};
 use super::shadow::{ShadowMap, ShadowPipeline};
 use super::textures::SurfaceQuad;

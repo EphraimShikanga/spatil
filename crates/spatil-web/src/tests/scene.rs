@@ -1,6 +1,6 @@
 use super::*;
 use cgmath::{InnerSpace, Matrix, Matrix4, SquareMatrix, Vector4};
-use spatil_hud::world::memory;
+use spatil_world::memory;
 
 const W: f32 = 1440.0;
 const H: f32 = 900.0;
@@ -308,7 +308,7 @@ fn the_tidy_desk_sends_a_pane_back_by_its_shared_depth_and_brings_it_home() {
     let mut s = scene(vec![spec(0.0, 0.0, Status::Works)]);
     s.tidy(0, true);
     settle(&mut s);
-    assert!((s.panes[0].pos.value().z + spatil_hud::world::arrange::TIDY_DEPTH * SITE_SCALE).abs() < 1e-3);
+    assert!((s.panes[0].pos.value().z + spatil_world::arrange::TIDY_DEPTH * SITE_SCALE).abs() < 1e-3);
     s.tidy(0, false);
     settle(&mut s);
     assert!(s.panes[0].pos.value().z.abs() < 1e-3);

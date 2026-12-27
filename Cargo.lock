@@ -3003,6 +3003,7 @@ dependencies = [
  "spatil-hud",
  "spatil-ipc",
  "spatil-services",
+ "spatil-world",
  "toml",
  "tracing",
  "tracing-subscriber",
@@ -3050,6 +3051,7 @@ dependencies = [
  "serde",
  "serde_json",
  "spatil-config",
+ "spatil-world",
  "tracing",
  "wgpu",
 ]
@@ -3110,10 +3112,18 @@ dependencies = [
  "spatil-familiar",
  "spatil-hud",
  "spatil-ipc",
+ "spatil-world",
  "wasm-bindgen",
  "wasm-bindgen-futures",
  "web-sys",
  "wgpu",
+]
+
+[[package]]
+name = "spatil-world"
+version = "0.1.0"
+dependencies = [
+ "cgmath",
 ]
 
 [[package]]

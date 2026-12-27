@@ -10,6 +10,7 @@ on:
       - crates/spatil-familiar/**
       - crates/spatil-config/**
       - crates/spatil-ipc/**
+      - crates/spatil-world/**
       - assets/**
       - xtask/**
       - Cargo.toml

@@ -1,5 +1,7 @@
 //! CSS timing functions and transitions, for the motions the design specifies exactly.
 
+pub use spatil_world::spring::spring_step;
+
 pub type Curve = [f32; 4];
 
 pub const EASE: Curve = [0.25, 0.1, 0.25, 1.0];
@@ -62,19 +64,6 @@ impl Tween {
         let t = self.progress();
         if t >= 1.0 { self.to } else { self.from + (self.to - self.from) * cubic_bezier(self.curve, t) }
     }
-}
-
-pub fn spring_step(
-    pos: f32,
-    vel: f32,
-    anchor: f32,
-    stiffness: f32,
-    damping: f32,
-    dt: f32,
-) -> (f32, f32) {
-    let accel = stiffness * (anchor - pos) - damping * vel;
-    let vel = vel + accel * dt;
-    (pos + vel * dt, vel)
 }
 
 #[derive(Default, Clone, Copy)]

@@ -24,5 +24,5 @@ pub fn see_through(distance: f32, farthest: f32) -> bool {
 }
 
 #[cfg(test)]
-#[path = "../tests/world/focus.rs"]
+#[path = "tests/focus.rs"]
 mod tests;

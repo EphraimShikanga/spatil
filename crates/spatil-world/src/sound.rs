@@ -43,5 +43,5 @@ pub fn voice(eye: Vector3<f32>, forward: Vector3<f32>, source: Vector3<f32>) -> 
 }
 
 #[cfg(test)]
-#[path = "../tests/world/sound.rs"]
+#[path = "tests/sound.rs"]
 mod tests;

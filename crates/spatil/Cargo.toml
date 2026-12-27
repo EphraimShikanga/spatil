@@ -20,6 +20,7 @@ spatil-familiar.workspace = true
 spatil-hud.workspace = true
 spatil-ipc.workspace = true
 spatil-services.workspace = true
+spatil-world.workspace = true
 smithay.workspace = true
 wgpu.workspace = true
 wgpu-hal.workspace = true

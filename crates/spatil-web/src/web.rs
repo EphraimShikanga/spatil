@@ -6,13 +6,13 @@ mod screens;
 use cgmath::Vector3;
 use serde::Deserialize;
 use spatil_config::SpatilConfig;
+use spatil_world::{arrange, focus, memory};
 use wasm_bindgen::prelude::*;
 use web_sys::HtmlCanvasElement;
 
 use crate::console::{self, Reply};
 use crate::render::Renderer;
 use crate::scene::{PaneSpec, Pose, SITE_SCALE, Scene};
-use spatil_hud::world::{arrange, focus, memory};
 
 #[derive(Deserialize)]
 struct Layout {
@@ -528,7 +528,7 @@ impl Spatil {
     /// One step of the idle spring: `[value, velocity]` after `dt_ms` toward `goal`.
     pub fn ambient_step(&self, value: f32, velocity: f32, goal: f32, dt_ms: f32) -> Vec<f32> {
         let (k, c) = (self.scene.look.stiffness, self.scene.look.damping);
-        let (v, vel) = spatil_hud::motion::spring_step(value, velocity, goal, k, c, dt_ms.clamp(0.0, 50.0) / 1000.0);
+        let (v, vel) = spatil_world::spring::spring_step(value, velocity, goal, k, c, dt_ms.clamp(0.0, 50.0) / 1000.0);
         vec![v, vel]
     }
 

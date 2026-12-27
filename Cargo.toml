@@ -18,6 +18,7 @@ spatil-familiar = { path = "crates/spatil-familiar", default-features = false }
 spatil-hud = { path = "crates/spatil-hud", default-features = false }
 spatil-ipc = { path = "crates/spatil-ipc" }
 spatil-services = { path = "crates/spatil-services" }
+spatil-world = { path = "crates/spatil-world" }
 
 # Backend features (backend_drm/gbm/libinput/session_libseat/udev) drive the native
 # DRM/KMS path; renderer_gl / backend_egl are deliberately absent -- we render with

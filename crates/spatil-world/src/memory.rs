@@ -156,5 +156,5 @@ impl<T> InputLog<T> {
 }
 
 #[cfg(test)]
-#[path = "../tests/world/memory.rs"]
+#[path = "tests/memory.rs"]
 mod tests;

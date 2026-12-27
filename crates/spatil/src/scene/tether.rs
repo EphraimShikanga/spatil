@@ -4,6 +4,7 @@ use std::collections::HashMap;
 
 use cgmath::{InnerSpace, Quaternion, Rotation, Vector3, Zero};
 use hecs::{Entity, World};
+use spatil_world::spring::{critical_spring_step, critical_spring_step_scalar};
 
 use crate::scene::animation::Tween;
 use crate::scene::components::{Lift, Popup, Tethered, Transform, WaylandSurface};
@@ -17,8 +18,6 @@ pub const RISE_FROM: f32 = 0.5;
 pub const NUDGE_SPEED: f32 = 1.2;
 /// Parent chains longer than this are cut: smithay refuses loops, this is a backstop.
 const MAX_LEVEL: u32 = 16;
-/// Longest spring step; a long frame is split so a stiff tether cannot blow up.
-const MAX_STEP_S: f32 = 1.0 / 120.0;
 /// Further than this many parent widths away, a re-pinned dialog is pulled back in reach.
 const MAX_SPOT: f32 = 2.0;
 
@@ -78,30 +77,6 @@ pub fn spot_of(parent: &ParentPose, position: Vector3<f32>) -> (f32, f32) {
 pub fn dialog_scale(parent: &ParentPose, size: (u32, u32), grow: f32) -> Vector3<f32> {
     let unit = parent.units_per_px() * grow;
     Vector3::new(size.0 as f32 * unit, size.1 as f32 * unit, 1.0)
-}
-
-/// A critically damped spring toward `target`, so the dialog settles without overshoot.
-pub fn spring_step(
-    position: Vector3<f32>,
-    velocity: Vector3<f32>,
-    target: Vector3<f32>,
-    stiffness: f32,
-    dt: f32,
-) -> (Vector3<f32>, Vector3<f32>) {
-    let damping = 2.0 * stiffness.sqrt();
-    let (mut position, mut velocity) = (position, velocity);
-    let steps = (dt / MAX_STEP_S).ceil().max(1.0);
-    let h = dt / steps;
-    for _ in 0..steps as u32 {
-        velocity += ((target - position) * stiffness - velocity * damping) * h;
-        position += velocity * h;
-    }
-    (position, velocity)
-}
-
-pub(crate) fn scalar_spring_step(value: f32, velocity: f32, target: f32, stiffness: f32, dt: f32) -> (f32, f32) {
-    let (p, v) = spring_step(Vector3::new(value, 0.0, 0.0), Vector3::new(velocity, 0.0, 0.0), Vector3::new(target, 0.0, 0.0), stiffness, dt);
-    (p.x, v.x)
 }
 
 /// Fades in over the second half of the rise.
@@ -172,11 +147,11 @@ pub fn tether_dialogs(world: &mut World, dt_ms: f32, stiffness: Option<f32>, hel
         let goal = target(&pose, tethered.spot, gap);
         match stiffness {
             Some(k) if dt > 0.0 => {
-                let (position, velocity) = spring_step(transform.translation, tethered.velocity, goal, k, dt);
+                let (position, velocity) = critical_spring_step(transform.translation, tethered.velocity, goal, k, dt);
                 transform.translation = position;
                 tethered.velocity = velocity;
                 (tethered.grow, tethered.grow_velocity) =
-                    scalar_spring_step(tethered.grow, tethered.grow_velocity, 1.0, k, dt);
+                    critical_spring_step_scalar(tethered.grow, tethered.grow_velocity, 1.0, k, dt);
             }
             Some(_) => {}
             None => {

@@ -1,7 +1,7 @@
 use cgmath::{Matrix4, Point3, Vector3};
 
 use super::*;
-use crate::renderer::pipeline::Camera;
+use spatil_world::camera::Camera;
 
 fn camera() -> Camera {
     let mut camera = Camera::new(16.0 / 9.0);

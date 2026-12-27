@@ -1,8 +1,8 @@
 use cgmath::{EuclideanSpace, Vector3};
 use spatil_config::SceneMode;
+use spatil_world::camera::Camera;
 
 use super::WgpuState;
-use super::pipeline::Camera;
 use crate::scene::camera_controller::CameraController;
 use crate::scene::mode::{self, AetherView};
 

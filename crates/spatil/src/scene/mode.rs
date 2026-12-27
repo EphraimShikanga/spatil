@@ -2,8 +2,8 @@ use cgmath::{
     Deg, EuclideanSpace, InnerSpace, Matrix3, One, Point3, Quaternion, Rotation3, Vector3,
 };
 use spatil_config::{SceneGraph, SceneMode};
+use spatil_world::camera::Camera;
 
-use crate::renderer::pipeline::Camera;
 use crate::scene::components::Transform;
 use crate::scene::systems::{aether_window_placement, strata_window_placement};
 

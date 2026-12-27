@@ -3,13 +3,14 @@
 use cgmath::{Deg, InnerSpace, Matrix4, Point3, SquareMatrix, Vector3, Vector4, Zero};
 use serde::Deserialize;
 use spatil_config::{SceneMode, SpatilConfig};
-use spatil_hud::motion::{EASE_IN_OUT, Tween, spring_step};
-use spatil_hud::world::arrange;
-use spatil_hud::world::memory::Place;
+use spatil_hud::motion::{EASE_IN_OUT, Tween};
 use spatil_hud::world::sky;
 use spatil_hud::world::tidewater::TidewaterFrame;
-use spatil_hud::world::sound::{self, Voice};
-use spatil_hud::world::pipeline::OPENGL_TO_WGPU_MATRIX;
+use spatil_world::arrange;
+use spatil_world::camera::OPENGL_TO_WGPU_MATRIX;
+use spatil_world::memory::Place;
+use spatil_world::sound::{self, Voice};
+use spatil_world::spring::spring_step;
 
 /// Site units per compositor unit: the site's panes are about a third of a window's size, so a
 /// length read from a config is scaled by this.

@@ -16,6 +16,7 @@ frame = ["dep:serde"]
 
 [dependencies]
 spatil-config.workspace = true
+spatil-world.workspace = true
 bytemuck.workspace = true
 cgmath.workspace = true
 cosmic-text.workspace = true

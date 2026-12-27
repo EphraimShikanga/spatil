@@ -12,13 +12,13 @@ use smithay::reexports::wayland_server::backend::{GlobalId, ObjectId};
 use smithay::utils::{Logical, Point, Rectangle, Transform};
 use smithay::wayland::presentation::PresentationFeedbackCallback;
 use smithay::wayland::session_lock::LockSurface;
+use spatil_world::camera::{Camera, lens_for};
 
 use crate::backend::OutputTarget;
 use crate::familiar::output_power::{OutputPower, PowerCause};
 use crate::frame_stats::FrameStats;
 use crate::output::OutputInfo;
 use crate::renderer::{FrameDraw, LockView, RenderTarget};
-use crate::renderer::pipeline::{Camera, lens_for};
 use crate::renderer::rotate::{Rotated, turned};
 use crate::scene::animation::Physics;
 use crate::scene::camera_controller::CameraController;

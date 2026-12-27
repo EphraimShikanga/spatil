@@ -4,11 +4,11 @@ use cgmath::{InnerSpace, Matrix4, SquareMatrix};
 use spatil_hud::render::gpu::begin_pass;
 use spatil_hud::render::quad::{QuadUniform, hud_mvp, projected_mvp};
 use spatil_hud::render::texture::TexturedQuad;
+use spatil_world::camera::Camera;
 
 use super::WgpuState;
 use super::LockView;
 use super::backdrop::BackdropUniform;
-use super::pipeline::Camera;
 use super::cursor::CursorSource;
 use super::grid::GridUniform;
 use super::night_light::NightLightUniform;

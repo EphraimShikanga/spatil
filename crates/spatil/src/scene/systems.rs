@@ -4,8 +4,8 @@ use std::time::Duration;
 use cgmath::{Matrix4, Quaternion, Vector3};
 use hecs::{Entity, World};
 use spatil_config::Direction;
+use spatil_world::camera::Camera;
 
-use crate::renderer::pipeline::Camera;
 use crate::scene::WORLD_SCALE;
 use crate::scene::animation::Tween;
 use crate::scene::components::{Billboard, Lift, Minimized, Parent, Popup, Tethered, Transform, WaylandSurface};

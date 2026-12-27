@@ -40,5 +40,5 @@ pub fn in_lasso(point: [f32; 2], outline: &[[f32; 2]]) -> bool {
 }
 
 #[cfg(test)]
-#[path = "../tests/world/arrange.rs"]
+#[path = "tests/arrange.rs"]
 mod tests;
