@@ -3,50 +3,18 @@
 use cgmath::{EuclideanSpace, InnerSpace, Vector3, Vector4};
 use hecs::Entity;
 use spatil_config::SceneMode;
+use spatil_world::detents::{DETENT_EPS, through_detents};
 
 use super::HOVER_LIFT;
 use crate::input::contact::FLOOR_GAP;
 use crate::scene::components::{Popup, Transform, WaylandSurface};
 use crate::state::SpatilState;
 
-/// Depths closer than this count as the same.
-pub const DETENT_EPS: f32 = 1e-4;
 /// Windows this far across the view from the dragged one are its neighbours.
 pub const NEIGHBOUR_REACH: f32 = 1.5;
 /// How much push it takes to leave a detent, in the input's own steps.
 pub const WHEEL_HOLD_NOTCHES: f32 = 2.0;
 pub const DRAG_HOLD_PX: f32 = 12.0;
-
-/// Moves a depth `from` by `step`, stopping at each of `stops` until `hold` more push has
-/// gathered there. `held` is that gathered push while sitting at a stop.
-pub fn through_detents(from: f32, step: f32, stops: &[f32], held: &mut Option<f32>, hold: f32) -> f32 {
-    let mut at = from;
-    let mut rest = step;
-    if let Some(gathered) = held.as_mut() {
-        *gathered += step;
-        if gathered.abs() < hold {
-            return at;
-        }
-        rest = *gathered - hold * gathered.signum();
-        *held = None;
-    }
-    loop {
-        if rest == 0.0 {
-            return at;
-        }
-        let ahead = |s: &f32| (s - at) * rest.signum() > DETENT_EPS && (s - at).abs() <= rest.abs();
-        let Some(stop) = stops.iter().copied().filter(ahead).min_by(|a, b| (a - at).abs().total_cmp(&(b - at).abs())) else {
-            return at + rest;
-        };
-        rest -= stop - at;
-        at = stop;
-        if rest.abs() < hold {
-            *held = Some(rest);
-            return at;
-        }
-        rest -= hold * rest.signum();
-    }
-}
 
 impl SpatilState {
     /// Pushes the dragged window `amount` toward the eye, through the detents.
@@ -126,7 +94,3 @@ impl SpatilState {
             .and_then(|e| self.world.get::<&WaylandSurface>(e).ok().map(|s| s.id.clone()));
     }
 }
-
-#[cfg(test)]
-#[path = "../../tests/input/drag_depth.rs"]
-mod tests;

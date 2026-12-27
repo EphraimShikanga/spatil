@@ -317,19 +317,6 @@ impl SpatilState {
     }
 }
 
-/// Windows as given, then the minimized ones in the order they went.
-pub fn minimized_last<T: Copy>(windows: &[(T, Option<u64>)]) -> Vec<T> {
-    let mut minimized: Vec<(T, u64)> =
-        windows.iter().filter_map(|(w, order)| order.map(|o| (*w, o))).collect();
-    minimized.sort_by_key(|(_, order)| *order);
-    windows
-        .iter()
-        .filter(|(_, order)| order.is_none())
-        .map(|(w, _)| *w)
-        .chain(minimized.into_iter().map(|(w, _)| w))
-        .collect()
-}
-
 /// Where a minimized window sinks to: `depth` further along the view.
 pub fn sunk(translation: Vector3<f32>, view_forward: Vector3<f32>, depth: f32) -> Vector3<f32> {
     translation + view_forward * depth

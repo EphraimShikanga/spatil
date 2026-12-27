@@ -7,11 +7,11 @@ use smithay::input::pointer::{
     GesturePinchUpdateEvent, GestureSwipeBeginEvent, GestureSwipeEndEvent, GestureSwipeUpdateEvent,
 };
 use smithay::utils::{Logical, Point, SERIAL_COUNTER};
+use spatil_world::switching::Owner;
 
 use crate::input::raycast::raycast_entity;
 use crate::scene::components::Velocity;
 use crate::state::SpatilState;
-use crate::state::switching::Owner;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum GestureKind {

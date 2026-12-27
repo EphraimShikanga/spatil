@@ -1,6 +1,6 @@
 [package]
 name = "spatil-world"
-description = "The rules of Spatil's world: its camera, springs, arrangement, focus, memory and sound, as plain maths"
+description = "The rules of Spatil's world as plain maths and state: its camera, springs, window placement, switching, undo and sound"
 version.workspace = true
 edition.workspace = true
 license.workspace = true

@@ -5,127 +5,18 @@ use hecs::Entity;
 use smithay::input::keyboard::ModifiersState;
 use smithay::reexports::wayland_server::Resource;
 use smithay::reexports::wayland_server::protocol::wl_surface::WlSurface;
-use spatil_world::camera_controller::CameraPose;
 use spatil_world::spring::critical_spring_step_scalar;
+use spatil_world::switching::{Ending, Held, Owner, Switch, switch_order};
 
 use crate::scene::components::{Lift, Maximized, Minimized, Popup, Spring, Tethered, Transform, WaylandSurface};
 use crate::state::SpatilState;
-use crate::state::window_state::minimized_last;
 
 /// As far toward the viewer as a dragged window lifts.
 pub const CANDIDATE_LIFT: f32 = 0.06;
 const LIFT_STIFFNESS: f32 = 300.0;
 
-/// Windows by recency (never-focused ones after, by id), then the minimized ones.
-pub fn switch_order<T: Copy + PartialEq>(mru: &[T], windows: &[(T, u32, Option<u64>)]) -> Vec<T> {
-    let mut sorted: Vec<&(T, u32, Option<u64>)> = windows.iter().collect();
-    sorted.sort_by_key(|(w, id, _)| (mru.iter().position(|m| m == w).unwrap_or(usize::MAX), *id));
-    let entries: Vec<(T, Option<u64>)> = sorted.into_iter().map(|(w, _, order)| (*w, *order)).collect();
-    minimized_last(&entries)
-}
-
-/// The modifiers that keep a switch open: those of the binding that started it, but Shift.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
-pub struct Held {
-    pub ctrl: bool,
-    pub alt: bool,
-    pub logo: bool,
-}
-
-impl Held {
-    pub fn of(mods: &ModifiersState) -> Self {
-        Self { ctrl: mods.ctrl, alt: mods.alt, logo: mods.logo }
-    }
-
-    pub fn still(&self, mods: &ModifiersState) -> bool {
-        (self.ctrl && mods.ctrl) || (self.alt && mods.alt) || (self.logo && mods.logo)
-    }
-}
-
-/// Who opened a switch, and so who may end it.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Owner {
-    Keys(Held),
-    Gesture,
-}
-
-impl Owner {
-    pub fn ends_on_keys(&self, mods: &ModifiersState) -> bool {
-        matches!(self, Owner::Keys(held) if !held.still(mods))
-    }
-
-    pub fn ends_on_lift(&self) -> bool {
-        *self == Owner::Gesture
-    }
-}
-
-#[derive(Debug, Clone, Copy, PartialEq)]
-pub struct Step<T> {
-    pub left: Option<T>,
-    pub entered: T,
-}
-
-#[derive(Debug, Clone, Copy, PartialEq)]
-pub enum Ending<T> {
-    Focus(T),
-    Return(CameraPose),
-}
-
-#[derive(Debug, Clone)]
-pub struct Switch<T> {
-    candidates: Vec<T>,
-    index: Option<usize>,
-    stepped: bool,
-    start: CameraPose,
-    pub owner: Owner,
-}
-
-impl<T: Copy + PartialEq> Switch<T> {
-    /// `None` when there is nothing to switch to but the focused window.
-    pub fn begin(order: Vec<T>, focused: Option<T>, start: CameraPose, owner: Owner) -> Option<Self> {
-        if !order.iter().any(|w| Some(*w) != focused) {
-            return None;
-        }
-        let index = focused.and_then(|f| order.iter().position(|w| *w == f));
-        Some(Self { candidates: order, index, stepped: false, start, owner })
-    }
-
-    pub fn candidate(&self) -> Option<T> {
-        self.stepped.then(|| self.index.map(|i| self.candidates[i])).flatten()
-    }
-
-    pub fn candidates(&self) -> &[T] {
-        &self.candidates
-    }
-
-    /// The next live candidate either way, wrapping; `None` once every candidate is gone.
-    pub fn step(&mut self, forward: bool, alive: impl Fn(T) -> bool) -> Option<Step<T>> {
-        let n = self.candidates.len();
-        let left = self.candidate();
-        let mut index = self.index;
-        for _ in 0..n {
-            let next = match (index, forward) {
-                (None, true) => 0,
-                (None, false) => n - 1,
-                (Some(i), true) => (i + 1) % n,
-                (Some(i), false) => (i + n - 1) % n,
-            };
-            index = Some(next);
-            if alive(self.candidates[next]) {
-                self.index = index;
-                self.stepped = true;
-                return Some(Step { left, entered: self.candidates[next] });
-            }
-        }
-        None
-    }
-
-    pub fn end(self, commit: bool, alive: impl Fn(T) -> bool) -> Ending<T> {
-        match self.candidate() {
-            Some(candidate) if commit && alive(candidate) => Ending::Focus(candidate),
-            _ => Ending::Return(self.start),
-        }
-    }
+fn held(mods: &ModifiersState) -> Held {
+    Held { ctrl: mods.ctrl, alt: mods.alt, logo: mods.logo }
 }
 
 /// An open switch, and where a risen minimized candidate sinks back to.
@@ -186,7 +77,7 @@ impl SpatilState {
 
     /// `focus_next` / `focus_prev`: opens a switch on the first press, steps on the next.
     pub fn switch_windows(&mut self, forward: bool, mods: &ModifiersState) {
-        self.switch_step(forward, Owner::Keys(Held::of(mods)));
+        self.switch_step(forward, Owner::Keys(held(mods)));
     }
 
     /// Steps the open switch, whoever owns it, or opens one owned by `owner`.
@@ -274,7 +165,7 @@ impl SpatilState {
 
     /// After every key: once the binding's modifiers are all up, a key-owned switch commits.
     pub fn switch_keys_released(&mut self, mods: &ModifiersState) {
-        if self.switching.as_ref().is_some_and(|s| s.session.owner.ends_on_keys(mods)) {
+        if self.switching.as_ref().is_some_and(|s| s.session.owner.ends_on_keys(&held(mods))) {
             self.finish_switch(true);
         }
     }

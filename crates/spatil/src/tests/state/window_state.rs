@@ -1,13 +1,6 @@
 use super::*;
 
 #[test]
-fn minimized_windows_go_last_in_the_order_they_went() {
-    let windows = [(1, None), (2, Some(7)), (3, None), (4, Some(3)), (5, None)];
-    assert_eq!(minimized_last(&windows), vec![1, 3, 5, 4, 2]);
-    assert_eq!(minimized_last::<u32>(&[]), Vec::<u32>::new());
-}
-
-#[test]
 fn a_minimized_window_sinks_along_the_view() {
     let forward = Vector3::new(0.0, -0.6, -0.8);
     let at = Vector3::new(0.5, 0.2, -0.5);
