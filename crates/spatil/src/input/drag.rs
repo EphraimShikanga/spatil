@@ -60,7 +60,7 @@ impl Drag {
     }
 }
 
-fn held(modifier: Modifier, mods: &ModifiersState) -> bool {
+pub(crate) fn held(modifier: Modifier, mods: &ModifiersState) -> bool {
     match modifier {
         Modifier::Ctrl => mods.ctrl,
         Modifier::Alt => mods.alt,
@@ -239,19 +239,17 @@ impl SpatilState {
         true
     }
 
-    /// Signed wheel notches: depth during a drag, steps otherwise.
-    pub fn wheel_depth_or_walk(&mut self, steps: f32) -> bool {
+    /// Signed wheel notches push a dragged window; false without a drag.
+    pub fn wheel_depth(&mut self, steps: f32) -> bool {
         let steps = if self.config.input.invert_scroll { -steps } else { steps };
-        let client_move = self.drag.as_ref().is_some_and(|drag| drag.client);
-        if !client_move && (!self.world_modifier_held() || self.world_is_modal()) {
+        let Some(drag) = &self.drag else {
+            return false;
+        };
+        if !drag.client && !self.world_modifier_held() {
             return false;
         }
-        if self.drag.is_some() {
-            let speed = self.config.input.drag_depth_speed;
-            self.push_drag_depth(steps * speed, depth::WHEEL_HOLD_NOTCHES * speed);
-        } else {
-            self.walk_by(steps * self.step_length(), 0.0);
-        }
+        let speed = self.config.input.drag_depth_speed;
+        self.push_drag_depth(steps * speed, depth::WHEEL_HOLD_NOTCHES * speed);
         true
     }
 

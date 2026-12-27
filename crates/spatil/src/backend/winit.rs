@@ -234,7 +234,11 @@ impl ApplicationHandler for SpatilApp {
         // The host's raw mouse delta: what relative-pointer clients see, nested.
         if let (Some(state), DeviceEvent::MouseMotion { delta }) = (&mut self.state, event) {
             let utime = Instant::now().duration_since(state.start_time).as_micros() as u64;
-            state.send_relative_motion(delta.into(), delta.into(), utime);
+            match state.travel.host_locked() {
+                true => state.dispatch_pointer_motion_relative(delta.into(), delta.into(), utime),
+                false if state.travel.going() => {}
+                false => state.send_relative_motion(delta.into(), delta.into(), utime),
+            }
         }
     }
 
@@ -307,7 +311,12 @@ impl ApplicationHandler for SpatilApp {
                 state.handle_pointer_axis(delta);
             }
             WindowEvent::Touch(touch) if !state.touchscreen_borrowed() => state.handle_touch(touch),
-            WindowEvent::Focused(focused) => state.borrow_focus(focused),
+            WindowEvent::Focused(focused) => {
+                if !focused {
+                    state.stop_travelling();
+                }
+                state.borrow_focus(focused);
+            }
             WindowEvent::RedrawRequested => {
                 let dark = state
                     .outputs

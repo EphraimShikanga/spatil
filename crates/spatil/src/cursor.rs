@@ -151,6 +151,31 @@ impl XCursor {
     }
 }
 
+impl XCursor {
+    /// A white dot with a dark rim, readable on anything, its hotspot in the middle.
+    fn dot(scale: f64) -> Self {
+        const CORE: f64 = 3.0;
+        const RIM: f64 = 1.5;
+        let scale = scale.max(0.5);
+        let (core, edge) = (CORE * scale, (CORE + RIM) * scale);
+        let side = 2 * (edge + 1.0).ceil() as u32;
+        let middle = side as f64 / 2.0;
+        let cover = |radius: f64, d: f64| (radius - d + 0.5).clamp(0.0, 1.0);
+        let pixels = (0..side * side)
+            .flat_map(|i| {
+                let (x, y) = ((i % side) as f64 + 0.5 - middle, (i / side) as f64 + 0.5 - middle);
+                let d = x.hypot(y);
+                let white = cover(core, d);
+                let alpha = white + (1.0 - white) * cover(edge, d) * 0.7;
+                let [white, alpha] = [white, alpha].map(|v| (v * 255.0).round() as u8);
+                [white, white, white, alpha]
+            })
+            .collect();
+        let hotspot = (side as i32 / 2, side as i32 / 2);
+        Self { frames: vec![Frame { width: side, height: side, hotspot, delay_ms: 0, pixels }], cycle_ms: 0 }
+    }
+}
+
 pub type Loader = Box<dyn Fn(&str) -> Option<Vec<Image>> + Send>;
 
 pub fn theme_loader(theme: &str) -> Loader {
@@ -217,6 +242,13 @@ impl CursorTheme {
         });
         ("builtin".into(), builtin.clone())
     }
+
+    /// What you look at while travelling.
+    fn dot(&mut self, scale: f64) -> (String, Arc<XCursor>) {
+        let name = format!("spatil-dot@{scale}");
+        let dot = self.cache.entry(name.clone()).or_insert_with(|| Some(Arc::new(XCursor::dot(scale))));
+        (name, dot.clone().unwrap_or_else(|| Arc::new(XCursor::dot(scale))))
+    }
 }
 
 /// The cursor's pixel size on an output of `scale`.
@@ -238,6 +270,7 @@ pub struct CursorContext {
     pub flight: bool,
     pub touched: bool,
     pub locked: bool,
+    pub travelling: bool,
     /// A lock surface has pointer focus; only it may set the cursor while locked.
     pub lock_surface_focused: bool,
     /// Spatil's own context: a drag, a resize, or Familiar's HUD under the pointer.
@@ -254,6 +287,8 @@ pub enum Choice {
     Hidden,
     Named(CursorIcon),
     ClientSurface,
+    /// Your gaze, while travelling.
+    Dot,
 }
 
 pub fn choose(ctx: CursorContext) -> Choice {
@@ -262,6 +297,9 @@ pub fn choose(ctx: CursorContext) -> Choice {
     }
     if ctx.locked {
         return if ctx.lock_surface_focused { client_choice(ctx.client) } else { Choice::Named(CursorIcon::Default) };
+    }
+    if ctx.travelling {
+        return Choice::Dot;
     }
     if ctx.pointer_locked {
         return Choice::Hidden;
@@ -390,6 +428,10 @@ impl SpatilState {
 
     fn theme_image(&mut self, icon: CursorIcon, scale: f64) -> CursorImage {
         let (name, cursor) = self.cursor.theme.get_at(icon, scale);
+        self.cursor_image_of(name, cursor, scale)
+    }
+
+    fn cursor_image_of(&mut self, name: String, cursor: Arc<XCursor>, scale: f64) -> CursorImage {
         let (index, frame) = cursor.frame_at(self.start_time.elapsed().as_millis() as u64);
         let settings = &self.cursor.theme.settings;
         let key = format!("{}/{}/{name}@{index}", settings.theme, scaled_size(settings.size, scale));
@@ -427,6 +469,7 @@ impl SpatilState {
             flight: self.cursor.flight.is_some(),
             touched: self.cursor.touched,
             locked: self.session_locked(),
+            travelling: self.travel.going(),
             lock_surface_focused: focus.as_ref().is_some_and(|f| self.lock_surfaces().contains(f)),
             spatil: self.spatil_cursor(),
             client_focused: focus.is_some(),
@@ -464,12 +507,17 @@ impl SpatilState {
             return;
         }
         let scale = self.pointer_scale();
-        let image = match choose(self.cursor_context()) {
+        let choice = choose(self.cursor_context());
+        let image = match choice {
+            Choice::Dot => {
+                let (name, dot) = self.cursor.theme.dot(scale);
+                Some(self.cursor_image_of(name, dot, scale))
+            }
             Choice::Hidden => None,
             Choice::Named(icon) => Some(self.theme_image(icon, scale)),
             Choice::ClientSurface => self.client_cursor_image(),
         };
-        let world = image.as_ref().and_then(|i| {
+        let world = image.as_ref().filter(|_| choice != Choice::Dot).and_then(|i| {
             let (size, hotspot) = i.logical();
             self.world_cursor(size, hotspot)
         });

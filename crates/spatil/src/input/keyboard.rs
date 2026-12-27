@@ -25,6 +25,7 @@ enum Handled {
     CancelSwitch,
     PowerKey,
     ReleaseGrab,
+    Walk,
 }
 
 /// Of Spatil's actions, what still runs while a client or input method takes the keys.
@@ -77,9 +78,13 @@ impl SpatilState {
         // Read before `input`: the filter runs under the keyboard's lock.
         let inhibited = self.shortcuts_inhibited();
         let reserved_only = inhibited || self.ime_keyboard_grabbed();
+        let may_travel = self.may_travel();
         // A bound press is intercepted (its action returned); releases forward.
         let (filtered, mods_changed) = keyboard.input_intercept::<FilterResult<Handled>, _>(self, keycode, key_state, |data, mods, handle| {
             if key_state != KeyState::Pressed {
+                if data.travel.took_key(keycode.raw()) {
+                    return FilterResult::Intercept(Handled::Walk);
+                }
                 // The client never saw the talk key go down, so it must not see it come up.
                 if !data.session_locked() && data.familiar.is_talk_key(keycode.raw()) {
                     return FilterResult::Intercept(Handled::TalkKeyUp);
@@ -113,6 +118,9 @@ impl SpatilState {
             // A focused HUD text input takes every key, not the client underneath.
             if data.familiar.hud_input_focused() {
                 return FilterResult::Intercept(Handled::Input(sym));
+            }
+            if may_travel && data.travel.takes_key(keycode.raw(), data.keybindings.contains_key(&key_combo(mods, sym))) {
+                return FilterResult::Intercept(Handled::Walk);
             }
             if reserved_only {
                 return data.reserved_key_route(mods, sym, !inhibited);
@@ -151,10 +159,14 @@ impl SpatilState {
                 // forwarded, so the window left behind never sees a lone Alt tap (a menu bar
                 // toggle in some apps) and the new one gets the release of a key it entered with.
                 self.switch_keys_released(&mods);
+                self.travel_modifiers(&mods);
                 keyboard.input_forward(self, keycode, key_state, serial, time, mods_changed);
                 None
             }
         };
+        if let Some(Handled::Act(action)) = &handled {
+            self.travel_shortcut(action);
+        }
         match handled {
             Some(Handled::Act(Action::Familiar)) => self.familiar_do(|f| f.talk_key_down(keycode.raw())),
             Some(Handled::Act(Action::FocusNext)) => self.switch_windows(true, &mods),
@@ -172,9 +184,11 @@ impl SpatilState {
             Some(Handled::Escape) => self.escape_focused_window(),
             Some(Handled::PowerKey) => self.power_key_pressed(),
             Some(Handled::ReleaseGrab) => self.release_borrowed_grabs(),
+            Some(Handled::Walk) => self.travel_key(keycode.raw(), key_state == KeyState::Pressed),
             None => {}
         }
         self.switch_keys_released(&mods);
+        self.travel_modifiers(&mods);
         // xkb's group options switch layouts inside the key itself.
         self.note_layout(true);
     }

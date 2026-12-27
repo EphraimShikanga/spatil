@@ -363,11 +363,8 @@ impl SpatilState {
         let _ = self.world.insert_one(entity, Minimized { pose, order });
         self.spring_to(entity, target);
 
-        if self.focused_entity() == Some(entity)
-            && let Some(keyboard) = self.seat.get_keyboard()
-        {
-            let serial = smithay::utils::SERIAL_COUNTER.next_serial();
-            keyboard.set_focus(self, None, serial);
+        if self.focused_entity() == Some(entity) {
+            self.drop_focus();
         }
     }
 

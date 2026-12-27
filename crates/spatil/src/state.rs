@@ -25,7 +25,7 @@ use cgmath::{Quaternion, Vector3};
 use spatil_config::{Action, KeyCombo, SceneMode, SessionState, SpatilConfig};
 use spatil_familiar::Familiar;
 use spatil_world::animation::{Easing, Physics};
-use spatil_world::body::{FLOOR_GAP, Pose, Walk};
+use spatil_world::body::{FLOOR_GAP, Pose};
 
 use crate::input::drag::Drag;
 use crate::renderer::WgpuState;
@@ -189,6 +189,7 @@ pub struct SpatilState {
     /// The last vblank that ticked the animations, from whichever output (DRM).
     pub vblank_clock: Option<Duration>,
     pub drag: Option<Drag>,
+    pub travel: crate::input::travel::Travelling,
     pub resize: Option<crate::input::resize::Resize>,
     pub pointer_moved: bool,
     pub last_input: Instant,
@@ -462,6 +463,7 @@ impl SpatilState {
             last_frame: std::time::Instant::now(),
             vblank_clock: None,
             drag: None,
+            travel: Default::default(),
             resize: None,
             pointer_moved: false,
             last_input: Instant::now(),
@@ -623,7 +625,13 @@ impl SpatilState {
         self.tick_dialogs(dt_ms);
         self.tick_switching(dt_ms);
         let family = self.wgpu_state.family();
-        self.wgpu_state.body.tick(dt_ms / 1000.0, Walk::default(), family);
+        let pace = self.travel_pace();
+        let was_moving = self.wgpu_state.body.moving();
+        self.wgpu_state.body.tick(dt_ms / 1000.0, pace, family);
+        let arrived = was_moving && !self.wgpu_state.body.moving();
+        if arrived && !self.travel.going() && !self.cursor.touched && !self.screen_off() {
+            self.point_again();
+        }
         self.tick_output_views(dt_ms);
         self.wgpu_state.scene_transition.tick(dt_ms);
         self.tick_lens_ease(dt_ms);

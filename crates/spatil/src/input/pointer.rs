@@ -19,6 +19,9 @@ impl SpatilState {
 
     /// Nested: `position` is in output `index`'s window, in its pixels.
     pub fn handle_pointer_motion(&mut self, index: usize, position: PhysicalPosition<f64>) {
+        if self.travel.host_locked() {
+            return;
+        }
         let (origin, scale) = self.outputs.get(index).map_or((Point::default(), 1.0), |o| (o.position.to_f64(), o.scale));
         self.dispatch_constrained_motion(origin + Point::from((position.x / scale, position.y / scale)));
     }
@@ -30,6 +33,11 @@ impl SpatilState {
         self.note_input();
         self.pointer_location = (x, y).into();
         self.pointer_moved = true;
+        self.point_again();
+    }
+
+    /// Settles what is under the pointer, as if it had just moved to where it is.
+    pub(crate) fn point_again(&mut self) {
         if self.session_locked() {
             self.locked_pointer_motion();
             return;
@@ -94,6 +102,9 @@ impl SpatilState {
         self.note_input();
         if self.session_locked() {
             self.locked_pointer_button(button_code, button_state);
+            return;
+        }
+        if self.travel_button(button_code, button_state) {
             return;
         }
         // A client's move/resize grab ends on its own release, which nothing above it may eat.
@@ -236,6 +247,11 @@ impl SpatilState {
             }
             return;
         }
+        let (up, right) = wheel_notches(&frame);
+        if self.travel.going() {
+            self.travel_wheel(up, right);
+            return;
+        }
         if let Some(steps) = wheel_steps(&frame)
             && self.familiar_do(|f| f.crown_scroll(f.pointer, steps))
         {
@@ -254,11 +270,12 @@ impl SpatilState {
         {
             return;
         }
-        // Vertical scroll under the world modifier is ours; horizontal and
-        // unmodified scroll is the client's.
         if let Some(steps) = wheel_steps(&frame)
-            && self.wheel_depth_or_walk(steps)
+            && self.wheel_depth(steps)
         {
+            return;
+        }
+        if (up, right) != (0.0, 0.0) && self.travel_wheel(up, right) {
             return;
         }
         let Some(pointer) = self.seat.get_pointer() else {
@@ -291,7 +308,10 @@ impl SpatilState {
                     Some(dialog) => self.world.get::<&WaylandSurface>(dialog).ok().map(|s| s.surface.clone()),
                     None => hit.map(|hit| hit.surface),
                 };
-                keyboard.set_focus(self, focus, serial);
+                match focus {
+                    Some(surface) => keyboard.set_focus(self, Some(surface), serial),
+                    None => self.drop_focus(),
+                }
             }
         }
     }
@@ -336,6 +356,15 @@ fn wheel_steps(frame: &AxisFrame) -> Option<f32> {
     // Touchpad scroll is continuous pixels; approximate a notch.
     let (_, value) = frame.axis;
     (value.abs() > f64::EPSILON).then(|| -value as f32 / CONTINUOUS_PER_NOTCH)
+}
+
+/// Notches up and to the right.
+fn wheel_notches(frame: &AxisFrame) -> (f32, f32) {
+    let (x, y) = match frame.v120 {
+        Some((x, y)) => (x as f32 / 120.0, y as f32 / 120.0),
+        None => (frame.axis.0 as f32 / CONTINUOUS_PER_NOTCH, frame.axis.1 as f32 / CONTINUOUS_PER_NOTCH),
+    };
+    (-y, x)
 }
 
 const CONTINUOUS_PER_NOTCH: f32 = 10.0;

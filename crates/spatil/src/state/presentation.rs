@@ -45,6 +45,19 @@ impl SpatilState {
         }
     }
 
+    /// Leaves no window with the keyboard.
+    pub(crate) fn drop_focus(&mut self) {
+        use smithay::input::SeatHandler;
+        let Some(keyboard) = self.seat.get_keyboard() else {
+            return;
+        };
+        if keyboard.current_focus().is_some() {
+            keyboard.set_focus(self, None, SERIAL_COUNTER.next_serial());
+            // Smithay reports a new focus, never the loss of one.
+            self.focus_changed(&self.seat.clone(), None);
+        }
+    }
+
     /// Every Presented or Fullscreen window, with the output it is raised on.
     pub fn modal_windows(&self) -> Vec<(Entity, WindowState, String)> {
         self.world

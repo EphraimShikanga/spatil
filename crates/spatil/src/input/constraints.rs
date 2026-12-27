@@ -274,8 +274,11 @@ impl SpatilState {
         if self.wake_gate(crate::input::wake::WakeInput::Motion) {
             return;
         }
+        if self.travel_motion(delta, None) {
+            return;
+        }
         let target = self.outputs.clamp(self.pointer_location + self.even_pointer_delta(delta));
-        self.dispatch_constrained_motion(target);
+        self.constrain_motion(target);
         self.send_relative_motion(delta, delta_unaccel, utime);
     }
 
@@ -285,6 +288,12 @@ impl SpatilState {
         if self.wake_gate(crate::input::wake::WakeInput::Motion) {
             return;
         }
+        if !self.travel_motion(self.travel_delta(target), Some(target)) {
+            self.constrain_motion(target);
+        }
+    }
+
+    fn constrain_motion(&mut self, target: Point<f64, Logical>) {
         self.cursor.touched = false;
         match self.active_constraint() {
             Some((_, Active::Locked)) => self.note_input(),

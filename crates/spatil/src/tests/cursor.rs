@@ -89,6 +89,7 @@ fn ctx(client: ClientCursor) -> CursorContext {
         flight: false,
         touched: false,
         locked: false,
+        travelling: false,
         lock_surface_focused: false,
         spatil: None,
         client_focused: true,
@@ -131,6 +132,25 @@ fn a_touch_hides_the_cursor_until_the_pointer_moves() {
     assert_eq!(choose(touched), Choice::Hidden);
     assert_eq!(choose(CursorContext { locked: true, ..touched }), Choice::Hidden);
     assert_eq!(choose(CursorContext { touched: false, ..touched }), Choice::Named(CursorIcon::Grabbing));
+}
+
+#[test]
+fn travelling_shows_the_dot_over_whatever_the_app_asks_for() {
+    let travelling = CursorContext { travelling: true, pointer_locked: true, ..ctx(ClientCursor::Hidden) };
+    assert_eq!(choose(travelling), Choice::Dot);
+    assert_eq!(choose(CursorContext { locked: true, ..travelling }), Choice::Named(CursorIcon::Default));
+}
+
+#[test]
+fn the_dot_is_centred_on_its_hotspot() {
+    for scale in [1.0, 1.25, 2.0] {
+        let dot = XCursor::dot(scale);
+        let frame = &dot.frames[0];
+        assert_eq!((frame.width as i32, frame.height as i32), (frame.hotspot.0 * 2, frame.hotspot.1 * 2));
+        let at = |x: i32, y: i32| &frame.pixels[((y * frame.width as i32 + x) * 4) as usize..][..4];
+        assert_eq!(at(frame.hotspot.0, frame.hotspot.1), [255; 4]);
+        assert_eq!(at(0, 0), [0; 4]);
+    }
 }
 
 #[test]

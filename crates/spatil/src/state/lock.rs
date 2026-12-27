@@ -113,6 +113,7 @@ impl SpatilState {
     /// Takes keyboard and pointer from every client and closes the HUD's grabs, before the
     /// first lock frame is drawn.
     fn secure_input(&mut self) {
+        self.stop_travelling();
         let serial = SERIAL_COUNTER.next_serial();
         let time = self.start_time.elapsed().as_millis() as u32;
         if let Some(keyboard) = self.seat.get_keyboard() {
