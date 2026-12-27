@@ -70,7 +70,7 @@ fn faded([r, g, b, a]: [f32; 4], solidity: f32) -> [f32; 4] {
     [r, g, b, a * solidity]
 }
 
-fn lerp4(a: [f32; 4], b: [f32; 4], t: f32) -> [f32; 4] {
+pub(super) fn lerp4(a: [f32; 4], b: [f32; 4], t: f32) -> [f32; 4] {
     [
         a[0] + (b[0] - a[0]) * t,
         a[1] + (b[1] - a[1]) * t,
@@ -95,11 +95,11 @@ fn light_view_projection(light_position: [f32; 3], screen: (u32, u32), camera: &
 }
 
 /// The matrices a frame's passes share.
-struct View {
-    view_proj: Matrix4<f32>,
+pub(super) struct View {
+    pub(super) view_proj: Matrix4<f32>,
     inv_view_proj: Matrix4<f32>,
     light_view_proj: Matrix4<f32>,
-    eye: cgmath::Point3<f32>,
+    pub(super) eye: cgmath::Point3<f32>,
     forward: Vector3<f32>,
 }
 
@@ -219,6 +219,7 @@ impl WgpuState {
         let flat = self.flat_backdrop.is_some();
         let draw_particles = field_alpha > 0.001 && !flat;
         let draw_grid = grid_alpha > 0.001 && !flat;
+        let draw_scenery = !world_hidden && !flat;
         let dim = self.backdrop_dim.get(target.name).copied().unwrap_or(0.0) * self.interaction.backdrop_dim_color[3];
         let draw_backdrop = dim > 0.001 && !world_hidden;
         let clear = self
@@ -249,6 +250,8 @@ impl WgpuState {
             self.hud.upload();
         }
         let cursor_drawn = target.cursor && self.prepare_cursor(target);
+
+        let names = if draw_scenery { self.prepare_scenery(&matrices, camera, presence) } else { Vec::new() };
 
         // Runs even with no windows, so the map is cleared to 1.0 (unoccluded)
         // every frame rather than sampled stale by the grid.
@@ -287,10 +290,18 @@ impl WgpuState {
             if draw_particles {
                 self.draw_particles(&mut pass);
             }
+            // Before the windows: Aether's are glass.
+            if draw_scenery {
+                self.scenery.solid.draw(&mut pass);
+            }
             self.draw_windows(&mut pass, &self.quad_pipeline.pipeline, &windows.ambient);
             if draw_grid {
                 self.draw_grid(&mut pass);
             }
+            if draw_scenery {
+                self.scenery.solid.draw_glowing(&mut pass);
+            }
+            self.draw_names(&mut pass, &names);
             self.draw_windows(&mut pass, &self.quad_pipeline.fading, &windows.fading);
             if veil > 0.001 {
                 pass.set_pipeline(&self.veil.pipeline);

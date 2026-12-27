@@ -12,6 +12,7 @@ pub mod dialogs;
 pub mod frame_callbacks;
 pub mod landing;
 pub mod places;
+pub mod scenery;
 pub mod stranded;
 pub mod docking;
 pub mod switching;
@@ -150,6 +151,7 @@ pub struct SpatilState {
     pub villages: spatil_world::village::Villages<hecs::Entity>,
     /// What the places were last worked out for.
     pub laid_out: Option<spatil_world::layout::Layout>,
+    pub standings: scenery::Standings,
     /// The output the window you last landed on was brought to.
     pub landed_on: Option<String>,
     /// The touchpad gesture in progress and where it was routed at begin.
@@ -434,6 +436,7 @@ impl SpatilState {
             switching: None,
             villages: Default::default(),
             laid_out: None,
+            standings: scenery::Standings::default(),
             landed_on: None,
             gesture: None,
             touch: Default::default(),
@@ -667,6 +670,7 @@ impl SpatilState {
         self.wgpu_state.pose_world(&mut self.world);
         self.derive_output_cameras();
         self.tick_window_backs();
+        self.tick_scenery(dt_ms);
     }
 
     fn physics(&self) -> Physics {

@@ -23,6 +23,7 @@ use spatil_familiar::frame::OrbFrame;
 use spatil_hud::orb::{OrbParams, OrbPipeline};
 use super::particles::{self, ParticlePipeline};
 use super::pipeline::QuadPipeline;
+use super::scenery::Scenery;
 use super::scene_params::{AetherParams, InteractionParams, StrataParams};
 use super::shadow::{ShadowMap, ShadowPipeline};
 use super::textures::SurfaceQuad;
@@ -69,6 +70,8 @@ pub struct WgpuState {
     pub primary_height: f32,
     pub shadow_pipeline: ShadowPipeline,
     pub shadow_map: ShadowMap,
+    /// Constellations and villages' names.
+    pub scenery: Scenery,
     pub backdrop_pipeline: BackdropPipeline,
     /// The idle dim's own copy, so it can draw in the same pass as a modal's dim.
     pub idle_backdrop: BackdropPipeline,
@@ -211,6 +214,7 @@ impl WgpuState {
         let shadow_map = ShadowMap::new(&device, scene.strata.shadow_map_size);
         let grid_pipeline = GridPipeline::new(&device, format, &shadow_map);
         let particle_pipeline = ParticlePipeline::new(&device, format);
+        let scenery = Scenery::new(&device, format);
         let backdrop_pipeline = BackdropPipeline::new(&device, format);
         let idle_backdrop = BackdropPipeline::new(&device, format);
         let veil = BackdropPipeline::new(&device, format);
@@ -257,6 +261,7 @@ impl WgpuState {
             primary_height,
             shadow_pipeline,
             shadow_map,
+            scenery,
             backdrop_pipeline,
             idle_backdrop,
             veil,

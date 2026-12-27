@@ -123,6 +123,12 @@ fn label(app: &App, font: &str) -> TrayPixmap {
     compose(icon.as_ref(), &text::shape(&name, font, TEXT_SIZE, WEIGHT), text_height.ceil() as u32)
 }
 
+/// One line of text on nothing.
+pub(crate) fn line(text: &str, font: &str, size: f32, weight: u16) -> TrayPixmap {
+    let height = text::css_box(font, size, weight).0;
+    compose(None, &text::shape(text, font, size, weight), height.ceil() as u32)
+}
+
 /// The icon with the name centred under it, as premultiplied BGRA.
 fn compose(icon: Option<&TrayPixmap>, name: &text::ShapedText, text_h: u32) -> TrayPixmap {
     let icon_size = icon.map_or((0, 0), |i| (i.width, i.height + GAP));
