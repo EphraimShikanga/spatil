@@ -49,16 +49,16 @@
       ]
     },
     {
-      "description": "go to the last village you were in. Hold the binding's modifier (Super) and press again (Tab) to choose from a row of names; let go to travel, or press Escape to stay.",
+      "description": "go to the last workspace you were in. Hold the binding's modifier (Super) and press again (Tab) to choose from a row of names, windows on their own last; let go to travel, or press Escape to stay.",
       "names": [
-        "next_village",
-        "prev_village"
+        "next_workspace",
+        "prev_workspace"
       ]
     },
     {
-      "description": "go to that village, to the window you last used there.",
+      "description": "go to that workspace, to the window you last used there.",
       "names": [
-        "village <number>"
+        "workspace <number>"
       ]
     },
     {
@@ -92,7 +92,7 @@
       ]
     },
     {
-      "description": "switch between this village's windows, most recent first; outside every village, between all windows. Hold the binding's modifier (Alt) and press again (Tab) to step: you go to each window in turn. Letting go focuses it (restoring it if minimized); Escape takes you back. Taken by an app holding a shortcuts inhibitor.",
+      "description": "switch between this workspace's windows, most recent first; outside every workspace, between all windows. Hold the binding's modifier (Alt) and press again (Tab) to step: you go to each window in turn. Letting go focuses it (restoring it if minimized); Escape takes you back. Taken by an app holding a shortcuts inhibitor.",
       "names": [
         "focus_next",
         "focus_prev"
@@ -237,7 +237,7 @@
       "note": ""
     },
     {
-      "action": "next_village",
+      "action": "next_workspace",
       "builtin": true,
       "combo": "Super+Tab",
       "commented": false,
@@ -245,7 +245,7 @@
       "note": ""
     },
     {
-      "action": "prev_village",
+      "action": "prev_workspace",
       "builtin": true,
       "combo": "Super+Shift+Tab",
       "commented": false,
@@ -253,7 +253,7 @@
       "note": ""
     },
     {
-      "action": "village 1",
+      "action": "workspace 1",
       "builtin": true,
       "combo": "Super+1",
       "commented": false,
@@ -261,7 +261,7 @@
       "note": ""
     },
     {
-      "action": "village 2",
+      "action": "workspace 2",
       "builtin": true,
       "combo": "Super+2",
       "commented": false,
@@ -269,7 +269,7 @@
       "note": ""
     },
     {
-      "action": "village 3",
+      "action": "workspace 3",
       "builtin": true,
       "combo": "Super+3",
       "commented": false,
@@ -277,7 +277,7 @@
       "note": ""
     },
     {
-      "action": "village 4",
+      "action": "workspace 4",
       "builtin": true,
       "combo": "Super+4",
       "commented": false,
@@ -285,7 +285,7 @@
       "note": ""
     },
     {
-      "action": "village 5",
+      "action": "workspace 5",
       "builtin": true,
       "combo": "Super+5",
       "commented": false,
@@ -293,7 +293,7 @@
       "note": ""
     },
     {
-      "action": "village 6",
+      "action": "workspace 6",
       "builtin": true,
       "combo": "Super+6",
       "commented": false,
@@ -301,7 +301,7 @@
       "note": ""
     },
     {
-      "action": "village 7",
+      "action": "workspace 7",
       "builtin": true,
       "combo": "Super+7",
       "commented": false,
@@ -309,7 +309,7 @@
       "note": ""
     },
     {
-      "action": "village 8",
+      "action": "workspace 8",
       "builtin": true,
       "combo": "Super+8",
       "commented": false,
@@ -317,7 +317,7 @@
       "note": ""
     },
     {
-      "action": "village 9",
+      "action": "workspace 9",
       "builtin": true,
       "combo": "Super+9",
       "commented": false,
@@ -524,7 +524,7 @@
           "text": "Escape is deliberately NOT bound to \"dismiss\": presenting vim and pressing Escape should change vim's mode, not throw the window back. Dismiss with Super+space again, or by clicking the dimmed world behind it."
         }
       ],
-      "note": "the next window you open goes to village 2"
+      "note": "the next window you open goes to workspace 2"
     },
     {
       "action": "volume up",

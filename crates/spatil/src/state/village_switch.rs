@@ -1,4 +1,4 @@
-//! Going to a village: the last one, one chosen from a row of names, or one by number.
+//! Going to a workspace or a window on its own: the last one, one from a row of names, or by number.
 
 use hecs::Entity;
 use smithay::input::keyboard::ModifiersState;
@@ -6,7 +6,7 @@ use spatil_config::Direction;
 use spatil_world::body::Place;
 use spatil_world::landing;
 use spatil_world::switching::{Ending, Owner, Switch};
-use spatil_world::village::{Address, Destination};
+use spatil_world::village::{Address, Destination, Square};
 
 use crate::scene::components::{SteppedOut, WindowState};
 use crate::state::SpatilState;
@@ -15,15 +15,22 @@ use crate::state::switching::held;
 /// Held this long, one press shows the row too.
 const ROW_AFTER_MS: f32 = 400.0;
 
+/// Somewhere to go: a workspace, or a window that stands on its own.
+#[derive(Debug, Clone, Copy, PartialEq)]
+enum Stop {
+    Village(u32),
+    Window(Entity),
+}
+
 pub struct VillageSwitch {
-    session: Switch<u32>,
+    session: Switch<Stop>,
     held_ms: f32,
     /// The row of names is showing.
     row: bool,
 }
 
 impl SpatilState {
-    /// `next_village` / `prev_village`: picks one on the first press, the next one on each after.
+    /// `next_workspace` / `prev_workspace`: picks one on the first press, the next one on each after.
     /// You go once the keys are up.
     pub(crate) fn switch_villages(&mut self, forward: bool, mods: &ModifiersState) {
         if self.session_locked() || self.switching.is_some() {
@@ -31,30 +38,51 @@ impl SpatilState {
         }
         let row = self.village_switch.is_some();
         if !row {
-            let here = self.village_here();
-            let order = self.villages.by_last_visit(here);
             let place = self.wgpu_state.body.place();
-            let Some(session) = Switch::begin(order, here, place, Owner::Keys(held(mods))) else {
+            let village = self.village_here();
+            let alone = place.window.and_then(|id| self.entity_for_window_id(id)).filter(|e| self.villages.stand_of(*e).is_some());
+            let here = village.map(Stop::Village).or(alone.map(Stop::Window));
+            let Some(session) = Switch::begin(self.stops(village), here, place, Owner::Keys(held(mods))) else {
                 if here.is_some() {
-                    self.familiar.show_hint("This is the only village");
+                    self.familiar.show_hint("There is no other workspace");
                 }
                 return;
             };
             self.village_switch = Some(VillageSwitch { session, held_ms: 0.0, row });
         }
-        let villages = &self.villages;
-        if let Some(switch) = &mut self.village_switch {
-            switch.session.step(forward, |n| villages.village(n).is_some());
+        if let Some(mut switch) = self.village_switch.take() {
+            switch.session.step(forward, |stop| self.still_there(stop));
             switch.row |= row;
+            self.village_switch = Some(switch);
         }
         self.show_village_row();
+    }
+
+    /// Every workspace by when you were last there, then the windows on their own in the same way.
+    fn stops(&self, here: Option<u32>) -> Vec<Stop> {
+        let alone = self.window_order().into_iter().filter(|window| self.villages.stand_of(*window).is_some());
+        self.villages.by_last_visit(here).into_iter().map(Stop::Village).chain(alone.map(Stop::Window)).collect()
+    }
+
+    fn still_there(&self, stop: Stop) -> bool {
+        match stop {
+            Stop::Village(number) => self.villages.village(number).is_some(),
+            Stop::Window(window) => self.villages.has(window),
+        }
+    }
+
+    fn stop_name(&self, stop: Stop) -> String {
+        match stop {
+            Stop::Village(number) => self.villages.village(number).map_or_else(String::new, |v| v.name()),
+            Stop::Window(window) => self.name_of_app(window),
+        }
     }
 
     fn show_village_row(&mut self) {
         let Some(switch) = self.village_switch.as_ref().filter(|s| s.row) else { return };
         let (order, chosen) = (switch.session.candidates(), switch.session.candidate());
-        let names = order.iter().map(|n| self.villages.village(*n).map_or_else(String::new, |v| v.name())).collect();
-        let chosen = order.iter().position(|n| Some(*n) == chosen).unwrap_or(0);
+        let names = order.iter().map(|stop| self.stop_name(*stop)).collect();
+        let chosen = order.iter().position(|stop| Some(*stop) == chosen).unwrap_or(0);
         self.familiar.show_choice(names, chosen);
     }
 
@@ -80,8 +108,10 @@ impl SpatilState {
     pub(crate) fn finish_village_switch(&mut self, commit: bool) {
         let Some(switch) = self.village_switch.take() else { return };
         self.familiar.hide_choice();
-        if let Ending::Focus(number) = switch.session.end(commit, |n| self.villages.village(n).is_some()) {
-            self.go_to_village(number);
+        match switch.session.end(commit, |stop| self.still_there(stop)) {
+            Ending::Focus(Stop::Village(number)) => self.go_to_village(number),
+            Ending::Focus(Stop::Window(window)) => self.go_to_window(window),
+            Ending::Return(_) => {}
         }
     }
 
@@ -91,7 +121,7 @@ impl SpatilState {
             return;
         }
         if self.villages.village(number).is_none() {
-            return self.familiar.show_hint(&format!("There is no village {number}"));
+            return self.familiar.show_hint(&format!("There is no workspace {number}"));
         }
         let there = |window: &Entity| self.villages.address_of(*window).is_some_and(|a| a.village == number);
         let last = self.window_order().into_iter().find(there);
@@ -140,8 +170,7 @@ impl SpatilState {
         if self.world_is_modal() {
             return;
         }
-        let here = self.whereabouts(&self.wgpu_state.body.place(), self.pointer_ahead());
-        let Destination::Place(here) = here else { return };
+        let Some(here) = self.address_at(&self.wgpu_state.body.place(), self.pointer_ahead()) else { return };
         let focused = self.focused_entity().map(|e| self.family_root(e)).and_then(|e| self.villages.address_of(e));
         let from = focused.filter(|a| a.village == here.village).unwrap_or(here);
         let next = self.villages.neighbour(from, direction, |window| !self.is_minimized(window));
@@ -160,9 +189,9 @@ impl SpatilState {
         if self.villages.village(village).is_none() {
             let layout = self.layout();
             let pose = self.wgpu_state.body.place().pose;
-            let square = layout.square_facing(pose.position + pose.forward() * layout.distance, pose.heading);
+            let square = Square::facing(layout.on_land(pose.position + pose.forward() * layout.distance), pose.heading);
             let floor = spot.map_or(0, |(_, floor, _)| floor);
-            if !self.settle_at(entity, Destination::Land { square, floor, number: Some(village) }) {
+            if !self.settle_at(entity, Destination::Village { number: village, square, floor }) {
                 return false;
             }
             if spot.is_none() {

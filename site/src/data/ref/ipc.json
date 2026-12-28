@@ -54,13 +54,13 @@
           "lines": null,
           "name": "move_cluster",
           "reply": null,
-          "summary": "Gives a window the free place nearest a point, and shows it. A window held back for scripts appears there, already in place.",
+          "summary": "Gives a window the free place nearest a point, or stands it there on its own if no workspace is near, and shows it. A window held back for scripts appears there, already in place.",
           "text": null,
           "window": "the window to place"
         },
         {
           "aliases": [],
-          "args": "village, and optionally building, floor and place in it: villages and buildings count from 1, floors and places from 0",
+          "args": "workspace, and optionally building, floor and place in it: workspaces and buildings count from 1, floors and places from 0",
           "example": "spatil msg place 3 1 2 0 1",
           "json": {
             "args": [
@@ -77,27 +77,27 @@
           "lines": null,
           "name": "place",
           "reply": null,
-          "summary": "Puts a window at an address, as `scene_state` gives them, and shows it. A window already there takes its old place. With only a village, it gets the next free place there; a village that doesn't exist yet starts near you.",
+          "summary": "Puts a window at an address, as `scene_state` gives them, and shows it. A window already there takes its old place. With only a workspace, it gets the next free place there; a workspace that doesn't exist yet starts near you.",
           "text": null,
           "window": "the window to place"
         },
         {
           "aliases": [],
-          "args": "number: the village's, from 1",
-          "example": "spatil msg rename_village Work 2",
+          "args": "number: the workspace's, from 1",
+          "example": "spatil msg rename_workspace Work 2",
           "json": {
             "args": [
               2.0
             ],
-            "command": "rename_village",
+            "command": "rename_workspace",
             "lines": [],
             "text": "Work",
             "window_id": null
           },
           "lines": null,
-          "name": "rename_village",
+          "name": "rename_workspace",
           "reply": null,
-          "summary": "Names a village. One with a name stays when its last window closes.",
+          "summary": "Names a workspace. One with a name stays when its last window closes.",
           "text": "its new name; without one it is called by its number again",
           "window": null
         },
@@ -208,21 +208,21 @@
         },
         {
           "aliases": [],
-          "args": "number: the village's, from 1",
-          "example": "spatil msg village 2",
+          "args": "number: the workspace's, from 1",
+          "example": "spatil msg workspace 2",
           "json": {
             "args": [
               2.0
             ],
-            "command": "village",
+            "command": "workspace",
             "lines": [],
             "text": null,
             "window_id": null
           },
           "lines": null,
-          "name": "village",
+          "name": "workspace",
           "reply": null,
-          "summary": "Takes you to a village, in front of the window you last used there.",
+          "summary": "Takes you to a workspace, in front of the window you last used there.",
           "text": null,
           "window": null
         },
@@ -1138,12 +1138,12 @@
         {
           "aliases": [],
           "args": null,
-          "example": "spatil msg action next_village",
+          "example": "spatil msg action next_workspace",
           "json": {
             "args": [],
             "command": "action",
             "lines": [],
-            "text": "next_village",
+            "text": "next_workspace",
             "window_id": null
           },
           "lines": null,

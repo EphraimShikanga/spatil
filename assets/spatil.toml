@@ -167,10 +167,10 @@ tether_stiffness = 160.0
 # A click on a window drawn at less than 60% of its real size, or seen from behind, also goes
 # to it instead of reaching the app.
 #
-# Every window has a place. Three stand side by side in a gentle curve, there are two more
-# floors above them, and another building next door when those are full: together, a
-# village. A new window takes the next free place where you are, or starts a village where
-# there is none, and you go to it.
+# A window you open in the open stands on its own. Open another while you are at it and the
+# two become a workspace: three windows side by side in a gentle curve, two more floors
+# above them, and another building next door when those are full. In a workspace a new
+# window takes the next free place where you are, and you go to it.
 #
 # To move a window, point at it first:
 #
@@ -181,10 +181,11 @@ tether_stiffness = 160.0
 #   scroll while you hold it         push it away / pull it closer
 #   <mod> + Right-drag ON A WINDOW   the same, by moving the mouse
 #
-# Let go and it settles in that place; a window already there takes the place it had. In
-# empty land it starts a new village. Let go with a flick to throw it: it settles in the
-# next free place that way. An app's own title bar moves it too, without <mod>. Nothing
-# else ever moves a window: closing one leaves the others where they are.
+# Let go and it settles in that place; a window already there takes the place it had. Beside
+# a window on its own it makes a workspace of the two, and away from every other window it
+# stands on its own. Let go with a flick to throw it: it settles in the next free place that
+# way. An app's own title bar moves it too, without <mod>. Nothing else ever moves a window:
+# closing one leaves the others where they are.
 [input]
 world_modifier = "Super"      # Super | Ctrl | Alt | Shift (aliases as in [keybindings])
 look_speed = 0.0025           # radians you turn per pixel the mouse moves
@@ -449,10 +450,11 @@ temperature = 4000
 #                      too, or on the floor above or below.
 #   "move_window <left|right|up|down>" — move the focused window one place along, or one
 #                      floor up or down. A window already there takes its old place.
-#   "next_village" / "prev_village" — go to the last village you were in. Hold the
+#   "next_workspace" / "prev_workspace" — go to the last workspace you were in. Hold the
 #                      binding's modifier (Super) and press again (Tab) to choose from a
-#                      row of names; let go to travel, or press Escape to stay.
-#   "village <number>" — go to that village, to the window you last used there.
+#                      row of names, windows on their own last; let go to travel, or press
+#                      Escape to stay.
+#   "workspace <number>" — go to that workspace, to the window you last used there.
 #   "next_monitor"   — turn until the focused window is on the next monitor.
 #   "present"        — bring the focused window forward at a comfortable working
 #                      size and dim the world behind it; press again to dismiss.
@@ -466,8 +468,8 @@ temperature = 4000
 #   "minimize"       — sink the focused window far back into the world, still alive.
 #                      A click on it, an app activating it or `restore_window <id>`
 #                      over IPC brings it back. Unbound by default.
-#   "focus_next" / "focus_prev" — switch between this village's windows, most
-#                      recent first; outside every village, between all windows. Hold
+#   "focus_next" / "focus_prev" — switch between this workspace's windows, most
+#                      recent first; outside every workspace, between all windows. Hold
 #                      the binding's modifier (Alt) and press again (Tab) to step:
 #                      you go to each window in turn. Letting go focuses it
 #                      (restoring it if minimized); Escape takes you back.
@@ -519,17 +521,17 @@ temperature = 4000
 "Super+t" = "exec antigravity-ide"
 "Super+q" = "close_window"
 "Super+Shift+q" = "quit"
-"Super+Tab" = "next_village"
-"Super+Shift+Tab" = "prev_village"
-"Super+1" = "village 1"
-"Super+2" = "village 2"
-"Super+3" = "village 3"
-"Super+4" = "village 4"
-"Super+5" = "village 5"
-"Super+6" = "village 6"
-"Super+7" = "village 7"
-"Super+8" = "village 8"
-"Super+9" = "village 9"
+"Super+Tab" = "next_workspace"
+"Super+Shift+Tab" = "prev_workspace"
+"Super+1" = "workspace 1"
+"Super+2" = "workspace 2"
+"Super+3" = "workspace 3"
+"Super+4" = "workspace 4"
+"Super+5" = "workspace 5"
+"Super+6" = "workspace 6"
+"Super+7" = "workspace 7"
+"Super+8" = "workspace 8"
+"Super+9" = "workspace 9"
 "Super+o" = "next_monitor"
 "Super+Left" = "focus left"
 "Super+Right" = "focus right"
@@ -557,7 +559,7 @@ temperature = 4000
 # Escape is deliberately NOT bound to "dismiss": presenting vim and pressing Escape
 # should change vim's mode, not throw the window back. Dismiss with Super+space
 # again, or by clicking the dimmed world behind it.
-# "Super+g" = "hook place_next.py 2"   # the next window you open goes to village 2
+# "Super+g" = "hook place_next.py 2"   # the next window you open goes to workspace 2
 # Media keys and lock. No on-screen display: the control centre, if open, updates.
 "XF86AudioRaiseVolume" = "volume up"
 "XF86AudioLowerVolume" = "volume down"

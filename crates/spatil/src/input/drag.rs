@@ -9,7 +9,7 @@ use smithay::utils::{Logical, Point};
 use spatil_config::{Direction, Modifier};
 use spatil_world::body::{FLOOR_GAP, Family};
 use spatil_world::landing::Window;
-use spatil_world::village::{Address, Destination, FLOORS, PLACES};
+use spatil_world::village::{Address, Destination, FLOORS, Villages};
 
 use crate::input::raycast::raycast_entity;
 use crate::scene::animation::Tween;
@@ -64,7 +64,7 @@ pub struct Drag {
     velocity: Vector3<f32>,
     last_move: Instant,
     /// Where it would stand if you let go. None for a dialog.
-    lands: Option<Destination>,
+    lands: Option<Destination<Entity>>,
     /// The floor it would stand on, and the one you are on.
     floor: u8,
     level: u8,
@@ -206,12 +206,17 @@ impl SpatilState {
         let lands = (!self.is_dialog(entity)).then(|| {
             let layout = self.layout();
             let floor = layout.floor_from(at.y, was);
-            (floor, layout.put_down(&self.villages, at, floor, pose.heading))
+            let was = self.drag.as_ref().and_then(|d| d.lands.as_ref());
+            (floor, self.villages.put_down(entity, layout.on_land(at), floor, pose.heading, was))
         });
         if let Some(drag) = &mut self.drag {
             drag.floor = lands.map_or(was, |(floor, _)| floor);
             drag.lands = lands.map(|(_, to)| to);
         }
+    }
+
+    pub(crate) fn holding(&self, entity: Entity) -> bool {
+        self.drag.as_ref().is_some_and(|d| d.entity == entity)
     }
 
     /// A window you can walk with is in your hands.
@@ -300,12 +305,13 @@ impl SpatilState {
             false => Vector3::zero(),
         };
         let thrown = (speed > THROWN && !throw.is_zero()).then(|| self.thrown_to(drag.entity, at, throw)).flatten();
-        let was = self.villages.address_of(drag.entity);
+        let home = |villages: &Villages<Entity>| (villages.address_of(drag.entity), villages.stand_of(drag.entity));
+        let was = home(&self.villages);
         self.settle_at(drag.entity, thrown.map_or(lands, Destination::Place));
         self.spring_home(drag.entity, throw);
 
         let id = self.world.get::<&WaylandSurface>(drag.entity).ok().map(|s| s.window_id);
-        let left = self.wgpu_state.body.place().window == id && self.villages.address_of(drag.entity) != was;
+        let left = self.wgpu_state.body.place().window == id && home(&self.villages) != was;
         if thrown.is_none() && (drag.carried || left) {
             self.land_on(drag.entity);
         } else if left {
@@ -341,19 +347,16 @@ impl SpatilState {
     }
 
     /// The place the window in your hands would land on, and what tells it from the next one:
-    /// its address, if there is a village there.
+    /// the address it would have, if it has one.
     pub(crate) fn landing_spot(&self) -> Option<(Option<Address>, Window)> {
         let drag = self.drag.as_ref()?;
         let (layout, size) = (self.layout(), self.world.get::<&Transform>(drag.entity).map(|t| [t.scale.x, t.scale.y]).ok()?);
-        let first = |floor| Address { village: 0, building: 1, floor, place: PLACES / 2 };
-        let (address, square) = match drag.lands? {
-            Destination::Place(address) => (Some(address), self.villages.square_of(address)?),
-            Destination::Land { square, .. } => (None, square),
-        };
-        let site = layout.site(&square, address.unwrap_or(first(drag.floor)));
-        let mut window = layout.window(&site, size, 1.0);
+        let mut after = self.villages.clone();
+        after.settle(drag.entity, drag.lands?);
+        let address = after.address_of(drag.entity);
+        let mut window = layout.window(&layout.home(&after, drag.entity)?, size, 1.0);
         if address.is_none() {
-            // A new village starts right where you hold it: behind it, not over it.
+            // On its own it stands right where you hold it: the light goes behind it, not over it.
             window.centre -= window.normal() * HOVER_LIFT;
         }
         Some((address, window))
@@ -364,8 +367,12 @@ impl SpatilState {
         let Some(drag) = &self.drag else { return serde_json::Value::Null };
         let lands = match drag.lands {
             Some(Destination::Place(address)) => serde_json::json!(address),
-            Some(Destination::Land { floor, .. }) => serde_json::json!({ "village": null, "floor": floor }),
-            None => serde_json::Value::Null,
+            Some(Destination::Together { with, floor, place, .. }) => {
+                let with = self.world.get::<&WaylandSurface>(with).ok().map(|s| s.window_id);
+                serde_json::json!({ "with": with, "floor": floor, "place": place })
+            }
+            Some(Destination::Alone(stand)) => serde_json::json!({ "alone": true, "floor": stand.floor }),
+            Some(Destination::Village { .. }) | None => serde_json::Value::Null,
         };
         serde_json::json!({
             "window": self.world.get::<&WaylandSurface>(drag.entity).ok().map(|s| s.window_id),

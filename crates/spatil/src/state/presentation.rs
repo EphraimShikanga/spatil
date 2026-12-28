@@ -350,6 +350,7 @@ impl SpatilState {
                     "window_id": surface.window_id,
                     "state": state,
                     "address": self.address_report(entity),
+                    "alone": self.alone_report(entity),
                     "maximized": self.world.satisfies::<&Maximized>(entity).unwrap_or(false),
                     "minimized": self.world.satisfies::<&Minimized>(entity).unwrap_or(false),
                     "parent": self.world.get::<&Tethered>(entity).ok()
@@ -388,8 +389,8 @@ impl SpatilState {
             "idle_inhibitors": self.idle_inhibitors_report(),
             "outputs": self.outputs_report(),
             "body": self.body_report(),
-            "village": self.village_here(),
-            "villages": self.villages_report(),
+            "workspace": self.village_here(),
+            "workspaces": self.villages_report(),
             "chooser": self.familiar.chooser_report(),
             "drag": self.drag_report(),
             "switch_candidate": self.switching.as_ref().and_then(|s| s.session.candidate())

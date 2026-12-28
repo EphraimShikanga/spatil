@@ -1,16 +1,16 @@
 #!/usr/bin/env python3
-"""One-shot hook: put the NEXT window you open in a village of your choice, then exit.
+"""One-shot hook: put the NEXT window you open in a workspace of your choice, then exit.
 
 The counterpart to auto_place.py — a one-shot hook meant for a keybinding rather
 than [autostart]. It connects, waits for a single window to open, places it, and
 exits (that final exit is what makes it "one-shot"; a daemon would loop).
 
-Bind it to a key in spatil.toml, with the village's number:
+Bind it to a key in spatil.toml, with the workspace's number:
 
     [keybindings]
     "Super+g" = "hook place_next.py 2"
 
-Then press the key and open a window — it goes to village 2, or starts it.
+Then press the key and open a window — it goes to workspace 2, or starts it.
 Needs only python3; SPATIL_SOCKET is set for you when launched via a keybinding.
 """
 
@@ -38,13 +38,13 @@ def send(sock, command):
 
 def main():
     if len(sys.argv) != 2 or not sys.argv[1].isdigit():
-        sys.exit("usage: place_next.py <village number>")
-    village = int(sys.argv[1])
+        sys.exit("usage: place_next.py <workspace number>")
+    workspace = int(sys.argv[1])
     sock = connect()
     for line in sock.makefile():
         event = json.loads(line)
         if event.get("event") == "window_committed":
-            send(sock, {"command": "place", "window_id": event["window_id"], "args": [village]})
+            send(sock, {"command": "place", "window_id": event["window_id"], "args": [workspace]})
             return
 
 

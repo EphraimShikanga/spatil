@@ -3125,6 +3125,7 @@ version = "0.1.0"
 dependencies = [
  "cgmath",
  "serde",
+ "serde_json",
  "spatil-config",
 ]
 

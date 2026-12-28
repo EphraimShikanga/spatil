@@ -41,7 +41,7 @@ fn nothing_the_example_config_uses_was_removed() {
 
 #[test]
 fn removed_actions_say_what_replaced_them() {
-    for old in ["pan left", "orbit right", "zoom in", "tilt up"] {
+    for old in ["pan left", "orbit right", "zoom in", "tilt up", "next_village", "prev_village", "village 3"] {
         assert!(action(old).is_some() && Action::parse(old).is_none(), "{old}");
     }
     assert_eq!(action("look up"), None);

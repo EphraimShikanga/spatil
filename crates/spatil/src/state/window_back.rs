@@ -40,6 +40,16 @@ pub struct WindowBacks {
 }
 
 impl SpatilState {
+    /// What a person calls the app a window belongs to.
+    pub(crate) fn name_of_app(&self, entity: hecs::Entity) -> String {
+        let Ok(surface) = self.world.get::<&WaylandSurface>(entity).map(|s| s.surface.clone()) else {
+            return String::new();
+        };
+        let (title, id) = title_and_app_id(&surface);
+        let entry = (!id.is_empty()).then(|| load_desktop_entry(&id, locale().as_deref())).flatten();
+        App { id, title }.name(entry.as_ref())
+    }
+
     /// Every frame: a label for each window newly seen from behind.
     pub(crate) fn tick_window_backs(&mut self) {
         let eyes: Vec<_> = self.outputs.iter().map(|s| cgmath::EuclideanSpace::to_vec(s.camera.eye)).collect();

@@ -868,13 +868,13 @@ impl Default for SpatilConfig {
 }
 
 fn default_keybindings() -> HashMap<String, String> {
-    let villages = (1..=9).map(|n| (format!("Super+{n}"), format!("village {n}")));
+    let workspaces = (1..=9).map(|n| (format!("Super+{n}"), format!("workspace {n}")));
     let keys = [
         ("Super+Return".to_string(), "exec kitty".to_string()),
         ("Super+q".to_string(), "close_window".to_string()),
         ("Super+Shift+q".to_string(), "quit".to_string()),
-        ("Super+Tab".to_string(), "next_village".to_string()),
-        ("Super+Shift+Tab".to_string(), "prev_village".to_string()),
+        ("Super+Tab".to_string(), "next_workspace".to_string()),
+        ("Super+Shift+Tab".to_string(), "prev_workspace".to_string()),
         ("Super+Left".to_string(), "focus left".to_string()),
         ("Super+Right".to_string(), "focus right".to_string()),
         ("Super+Up".to_string(), "focus up".to_string()),
@@ -908,7 +908,7 @@ fn default_keybindings() -> HashMap<String, String> {
         ("Print".to_string(), "screenshot".to_string()),
         ("Super+Print".to_string(), "bug_bundle".to_string()),
     ];
-    keys.into_iter().chain(villages).collect()
+    keys.into_iter().chain(workspaces).collect()
 }
 
 impl SpatilConfig {

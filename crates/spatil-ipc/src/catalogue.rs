@@ -69,24 +69,24 @@ pub const COMMANDS: &[CommandDoc] = &[
         ..cmd(
             "move_cluster",
             "Windows",
-            "Gives a window the free place nearest a point, and shows it. A window held back for scripts appears there, already in place.",
+            "Gives a window the free place nearest a point, or stands it there on its own if no workspace is near, and shows it. A window held back for scripts appears there, already in place.",
             "move 3 0 1.5 -2",
         )
     },
     CommandDoc {
         window: "the window to place",
-        args: "village, and optionally building, floor and place in it: villages and buildings count from 1, floors and places from 0",
+        args: "workspace, and optionally building, floor and place in it: workspaces and buildings count from 1, floors and places from 0",
         ..cmd(
             "place",
             "Windows",
-            "Puts a window at an address, as `scene_state` gives them, and shows it. A window already there takes its old place. With only a village, it gets the next free place there; a village that doesn't exist yet starts near you.",
+            "Puts a window at an address, as `scene_state` gives them, and shows it. A window already there takes its old place. With only a workspace, it gets the next free place there; a workspace that doesn't exist yet starts near you.",
             "place 3 1 2 0 1",
         )
     },
     CommandDoc {
-        args: "number: the village's, from 1",
+        args: "number: the workspace's, from 1",
         text: "its new name; without one it is called by its number again",
-        ..cmd("rename_village", "Windows", "Names a village. One with a name stays when its last window closes.", "rename_village Work 2")
+        ..cmd("rename_workspace", "Windows", "Names a workspace. One with a name stays when its last window closes.", "rename_workspace Work 2")
     },
     CommandDoc {
         aliases: &["map"],
@@ -137,8 +137,8 @@ pub const COMMANDS: &[CommandDoc] = &[
         )
     },
     CommandDoc {
-        args: "number: the village's, from 1",
-        ..cmd("village", "Movement", "Takes you to a village, in front of the window you last used there.", "village 2")
+        args: "number: the workspace's, from 1",
+        ..cmd("workspace", "Movement", "Takes you to a workspace, in front of the window you last used there.", "workspace 2")
     },
     CommandDoc {
         args: "yaw, pitch: degrees to the right and up",
@@ -402,7 +402,7 @@ pub const COMMANDS: &[CommandDoc] = &[
             "action",
             "Input",
             "Runs any keybinding action, without a key.",
-            "action next_village",
+            "action next_workspace",
         )
     },
     CommandDoc {

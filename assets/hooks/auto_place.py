@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""Auto-place hook: keep villages small, a few windows in each.
+"""Auto-place hook: keep workspaces small, a few windows in each.
 
 A ready-to-run example of a Spatil automation script. Spatil gives every window a
-place by itself; this one decides which village, and starts the next one when the
+place by itself; this one decides which workspace, and starts the next one when the
 others are full.
 
 To have Spatil launch it for you, add it to the [autostart] table in
@@ -26,7 +26,7 @@ import socket
 import sys
 from collections import Counter
 
-WINDOWS = 3          # windows in a village before the next one starts
+WINDOWS = 3          # windows in a workspace before the next one starts
 
 SOCKET_NAME = os.environ.get("SPATIL_SOCKET", "spatil-0")
 
@@ -46,28 +46,28 @@ def send(sock, command):
 
 
 def addresses():
-    """Where every window is: window id -> village number."""
+    """Where every window is: window id -> workspace number."""
     with connect() as sock:
         send(sock, {"command": "scene_state"})
         for line in sock.makefile():
             answer = json.loads(line)
             if answer.get("event") == "scene_state":
                 windows = answer["data"]["windows"]
-                return {w["window_id"]: w["address"]["village"] for w in windows if w["address"]}
+                return {w["window_id"]: w["address"]["workspace"] for w in windows if w["address"]}
     return {}
 
 
-def village_for(window_id):
-    """The village to move a window to, or None if it can stay."""
+def workspace_for(window_id):
+    """The workspace to move a window to, or None if it can stay."""
     where = addresses()
     mine = where.pop(window_id, None)
     windows = Counter(where.values())
     if mine and windows[mine] < WINDOWS:
         return None
-    village = 1
-    while windows[village] >= WINDOWS:
-        village += 1
-    return village
+    workspace = 1
+    while windows[workspace] >= WINDOWS:
+        workspace += 1
+    return workspace
 
 
 def main():
@@ -78,10 +78,10 @@ def main():
         if event.get("event") != "window_committed":
             continue
         window = event["window_id"]
-        village = village_for(window)
-        if village is not None:
-            send(sock, {"command": "place", "window_id": window, "args": [village]})
-            print(f"window {window} goes to village {village}")
+        workspace = workspace_for(window)
+        if workspace is not None:
+            send(sock, {"command": "place", "window_id": window, "args": [workspace]})
+            print(f"window {window} goes to workspace {workspace}")
 
 
 if __name__ == "__main__":

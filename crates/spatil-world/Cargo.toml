@@ -11,3 +11,6 @@ repository.workspace = true
 spatil-config.workspace = true
 cgmath.workspace = true
 serde.workspace = true
+
+[dev-dependencies]
+serde_json.workspace = true

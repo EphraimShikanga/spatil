@@ -9,6 +9,7 @@ pub mod landing;
 pub mod layout;
 pub mod memory;
 pub mod mode;
+pub mod placing;
 pub mod scenery;
 pub mod sound;
 pub mod spring;

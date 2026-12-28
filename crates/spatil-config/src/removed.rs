@@ -42,6 +42,9 @@ pub(crate) fn action(action: &str) -> Option<&'static str> {
         "pan" | "orbit" => Some("hold the world modifier and move the mouse to look, or press W A S D to walk"),
         "zoom" => Some("use \"step closer\" or \"step back\""),
         "tilt" => Some("use \"look up\" or \"look down\""),
+        "next_village" => Some("it is now called \"next_workspace\""),
+        "prev_village" => Some("it is now called \"prev_workspace\""),
+        "village" => Some("it is now called \"workspace <number>\""),
         _ => None,
     }
 }

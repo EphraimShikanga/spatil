@@ -5,7 +5,6 @@ use hecs::Entity;
 use smithay::utils::{Logical, Point};
 use spatil_world::body::{Body, Place, Travel, Walk};
 use spatil_world::landing::{self, Landing, Screen, Window};
-use spatil_world::village::Destination;
 
 use crate::outputs::{model_lens, symmetric_lens};
 use crate::scene::WORLD_SCALE;
@@ -114,7 +113,7 @@ impl SpatilState {
         Some((landing, window))
     }
 
-    /// The place in front of a window with an address, on the output you last landed on.
+    /// The place in front of a window that has one, on the output you last landed on.
     pub(crate) fn place_before(&self, entity: Entity) -> Option<Place> {
         let screens = self.screens();
         let on = self.landed_on.as_deref().and_then(|name| self.outputs.index_of(name)).unwrap_or(0);
@@ -174,11 +173,11 @@ impl SpatilState {
     }
 
     /// Gives a window not shown yet its place, now that it has a size: the next free one where
-    /// you are, on the floor the pointer's output shows, or a new village in front of you.
+    /// you are, on the floor the pointer's output shows, or in front of you in the open.
     pub(crate) fn place_opening(&mut self, entity: Entity) {
         if !self.world.satisfies::<&Unplaced>(entity).unwrap_or(false)
             || self.is_dialog(entity)
-            || self.villages.address_of(entity).is_some()
+            || self.villages.has(entity)
         {
             return;
         }
@@ -201,11 +200,7 @@ impl SpatilState {
             return;
         }
         let floors = self.layout().floors_shown(&screens, on, place.pose.position.y);
-        let to = match self.whereabouts(&place, screen.centre) {
-            Destination::Place(near) => Destination::Place(self.villages.next_free(near, &floors)),
-            Destination::Land { square, number, .. } => Destination::Land { square, floor: floors[0], number },
-        };
-        self.settle_at(entity, to);
+        self.settle_at(entity, self.opening_at(&place, screen.centre, &floors));
         self.go_home(entity, 0.0);
     }
 

@@ -103,9 +103,9 @@ impl SpatilState {
     }
 
     fn hint_other_villages(&mut self) {
-        let others = self.villages.villages().len() > 1;
-        if let Some(keys) = self.keys_for("next_village").filter(|_| others) {
-            let hint = format!("{keys} for other villages");
+        let others = self.villages.villages().len() + self.villages.alone().len() > 1;
+        if let Some(keys) = self.keys_for("next_workspace").filter(|_| others) {
+            let hint = format!("{keys} for other workspaces");
             self.familiar.show_hint(&hint);
         }
     }
@@ -119,7 +119,8 @@ impl SpatilState {
             let place = self.wgpu_state.body.place();
             let here = self.village_here();
             // Out in the open, the last window you used is the one to go back to.
-            let focused = here.and_then(|_| self.focused_entity()).map(|e| self.family_root(e));
+            let at_one = here.is_some() || place.window.is_some();
+            let focused = self.focused_entity().filter(|_| at_one).map(|e| self.family_root(e));
             let Some(session) = Switch::begin(self.windows_to_choose_from(here), focused, place, owner) else {
                 return self.hint_other_villages();
             };

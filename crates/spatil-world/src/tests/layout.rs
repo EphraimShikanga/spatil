@@ -1,9 +1,11 @@
 use super::*;
+use std::f32::consts::FRAC_PI_2;
+
 use cgmath::Rotation;
 
 use crate::camera::lens_for;
 use crate::landing::{Screen, land};
-use crate::village::{PLACES, REACH};
+use crate::village::{Destination, PLACES, REACH};
 
 const FOVY: f32 = 45.0;
 const UNIT: f32 = 1.0 / 1000.0;
@@ -58,8 +60,8 @@ fn windows_never_overlap_whatever_their_size() {
 #[test]
 fn two_full_villages_side_by_side_do_not_touch() {
     let mut town = Villages::default();
-    town.settle(1, Destination::Land { square: SQUARE, floor: 0, number: None });
-    town.settle(2, Destination::Land { square: SQUARE, floor: 0, number: None });
+    town.settle(1, Destination::Village { square: SQUARE, floor: 0, number: 1 });
+    town.settle(2, Destination::Village { square: SQUARE, floor: 0, number: 2 });
     for monitors in EVERY {
         for layout in worlds(monitors) {
             let all = |n: u32| -> Vec<Window> {
@@ -77,7 +79,7 @@ fn where_you_stand_every_window_of_the_square_faces_you_and_none_is_in_the_way()
         for layout in worlds(monitors) {
             for stood in everywhere() {
                 let site = layout.site(&SQUARE, stood);
-                let eye = layout.window(&site, layout.main, UNIT).centre - ahead(site.heading) * layout.distance;
+                let eye = layout.window(&site, layout.main, UNIT).centre + site.pose().rotation() * Vector3::unit_z() * layout.distance;
                 for other in everywhere() {
                     let window = layout.window(&layout.site(&SQUARE, other), layout.main, UNIT);
                     assert!(!window.seen_from_behind(eye), "{monitors:?} from {stood:?} to {other:?}");
@@ -176,30 +178,18 @@ fn a_screen_above_another_shows_upstairs() {
 }
 
 #[test]
-fn a_new_village_puts_its_first_window_where_you_look() {
+fn a_window_on_its_own_stands_where_you_put_it() {
+    let mut town = Villages::default();
     for layout in worlds(ONE) {
         let point = Vector3::new(3.0, 0.0, -7.0);
-        let square = layout.square_facing(point, 1.2);
-        let site = layout.site(&square, at(1, 0, 1));
+        let stand = Stand { at: layout.on_land(point), heading: 1.2, floor: 0 };
+        town.settle(1u32, Destination::Alone(stand));
+        let site = layout.home(&town, 1).unwrap();
         assert!((site.foot.x - 3.0).abs() < 1e-3 && (site.foot.z + 7.0).abs() < 1e-3);
-        assert!((site.heading - 1.2).abs() < 1e-5);
-    }
-}
-
-#[test]
-fn a_window_goes_down_in_the_nearest_place_or_a_new_village() {
-    let mut town = Villages::default();
-    town.settle(1u32, Destination::Land { square: SQUARE, floor: 0, number: None });
-    for layout in worlds(BESIDE) {
-        for address in everywhere() {
-            let near = layout.site(&SQUARE, address).foot + Vector3::new(0.2, 0.3, -0.2);
-            assert_eq!(layout.put_down(&town, near, address.floor, 0.0), Destination::Place(address));
-        }
-        let away = layout.middle(&SQUARE) + Vector3::new(0.0, 0.0, (REACH + 0.1) * layout.radius());
-        let Destination::Land { square, floor: 1, number: None } = layout.put_down(&town, away, 1, 0.5) else {
-            panic!("empty land starts a village");
-        };
-        assert_eq!(square.heading, 0.5);
+        assert_eq!((site.heading, site.foot.y), (1.2, layout.foot(0)));
+        let village = Square::facing(stand.at, stand.heading);
+        let first = layout.site(&village, at(1, 0, 1));
+        assert!((first.foot - site.foot).magnitude() < 1e-3 && (first.heading - 1.2).abs() < 1e-5, "the same as in a village");
     }
 }
 
@@ -209,7 +199,7 @@ fn a_thrown_window_settles_in_a_free_place_that_way() {
     for (window, place) in [(1u32, 1), (2, 2)] {
         let to = Destination::Place(at(1, 0, place));
         if window == 1 {
-            town.settle(window, Destination::Land { square: SQUARE, floor: 0, number: None });
+            town.settle(window, Destination::Village { square: SQUARE, floor: 0, number: 1 });
         } else {
             town.settle(window, to);
         }
@@ -222,13 +212,15 @@ fn a_thrown_window_settles_in_a_free_place_that_way() {
         assert_eq!(free(Vector3::unit_y()), Some(at(1, 1, 1)));
         assert_ne!(free(right), Some(at(1, 0, 2)), "that one is taken");
         assert_eq!(layout.nearest_free(&town, window.centre, window.size, Some(1), None), Some(at(1, 0, 1)));
+        let away = layout.middle(&SQUARE) + Vector3::new(0.0, 0.0, (REACH + 0.1) * layout.radius());
+        assert_eq!(layout.nearest_free(&town, away, window.size, Some(1), None), None, "in the open there are no places");
     }
 }
 
 #[test]
 fn an_address_survives_a_change_of_world_and_of_monitors() {
     let mut town = Villages::default();
-    town.settle(1u32, Destination::Land { square: SQUARE, floor: 0, number: None });
+    town.settle(1u32, Destination::Village { square: SQUARE, floor: 0, number: 1 });
     let address = town.address_of(1).unwrap();
     let place = |layout: &Layout| layout.site(&town.square_of(address).unwrap(), address);
     let [strata, aether] = worlds(ONE);

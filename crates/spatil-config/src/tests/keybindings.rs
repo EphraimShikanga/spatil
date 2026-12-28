@@ -71,14 +71,14 @@ fn world_interaction_actions_parse() {
         Action::parse("set_scene aether"),
         Some(Action::SetScene(SceneMode::Aether))
     );
-    assert_eq!(Action::parse("next_village"), Some(Action::NextVillage));
-    assert_eq!(Action::parse("prev_village"), Some(Action::PrevVillage));
-    assert_eq!(Action::parse("village 3"), Some(Action::Village(3)));
+    assert_eq!(Action::parse("next_workspace"), Some(Action::NextVillage));
+    assert_eq!(Action::parse("prev_workspace"), Some(Action::PrevVillage));
+    assert_eq!(Action::parse("workspace 3"), Some(Action::Village(3)));
     assert_eq!(Action::parse("next_monitor"), Some(Action::NextMonitor));
     // Unknown arguments are rejected rather than silently defaulted.
-    assert_eq!(Action::parse("village"), None);
-    assert_eq!(Action::parse("village 0"), None);
-    assert_eq!(Action::parse("village home"), None);
+    assert_eq!(Action::parse("workspace"), None);
+    assert_eq!(Action::parse("workspace 0"), None);
+    assert_eq!(Action::parse("workspace home"), None);
     assert_eq!(Action::parse("focus sideways"), None);
     assert_eq!(Action::parse("step sideways"), None);
     assert_eq!(Action::parse("set_scene nope"), None);

@@ -12,7 +12,7 @@ fn agent_text(text: &Option<String>) -> String {
     spatil_services::sanitize::sanitize_to(text.as_deref().unwrap_or(""), 2048)
 }
 
-/// A village, and the building, floor and place in it if they are given.
+/// A workspace, and the building, floor and place in it if they are given.
 fn place_args(args: &[f32]) -> Option<(u32, Option<(u32, u8, u8)>)> {
     match args {
         [village] => Some((*village as u32, None)),
@@ -55,7 +55,7 @@ impl SpatilState {
                 let (Some(entity), Some((village, spot))) =
                     (cmd.window_id.and_then(|id| self.entity_for_window_id(id)), place_args(&cmd.args))
                 else {
-                    tracing::warn!("place needs the window_id of an open window and args [village] or [village, building, floor, place]; got {cmd:?}");
+                    tracing::warn!("place needs the window_id of an open window and args [workspace] or [workspace, building, floor, place]; got {cmd:?}");
                     return;
                 };
                 if self.is_dialog(entity) || !self.settle_in(entity, village, spot) {
@@ -64,14 +64,14 @@ impl SpatilState {
                 }
                 self.show_placed(entity);
             }
-            "village" => match cmd.args[..] {
+            "workspace" => match cmd.args[..] {
                 [number] if number >= 1.0 => self.go_to_village(number as u32),
-                _ => tracing::warn!("village needs args [number]; got {cmd:?}"),
+                _ => tracing::warn!("workspace needs args [number]; got {cmd:?}"),
             },
-            "rename_village" => {
+            "rename_workspace" => {
                 let name = spatil_services::sanitize::sanitize_to(cmd.text.as_deref().unwrap_or(""), 64);
                 if !cmd.args.first().is_some_and(|number| self.villages.rename(*number as u32, &name)) {
-                    tracing::warn!("rename_village needs args [number] of a village there is, and text; got {cmd:?}");
+                    tracing::warn!("rename_workspace needs args [number] of a workspace there is, and text; got {cmd:?}");
                 }
             }
             "look_at" | "camera" => {
@@ -299,7 +299,7 @@ impl SpatilState {
                 Some(window_id) => tracing::warn!(window_id, "close for unknown window_id"),
                 None => tracing::warn!("close command needs a window_id"),
             },
-            other => tracing::warn!("ignoring unknown IPC command: {other:?}"),
+            other => tracing::warn!("ignoring unknown IPC command: {other:?}{}", spatil_ipc::msg::renamed(other).unwrap_or("")),
         }
     }
 

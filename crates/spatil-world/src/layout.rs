@@ -1,15 +1,11 @@
 //! Where an address is in the world, for these monitors and this kind of world.
 
-use std::f32::consts::FRAC_PI_2;
-
 use cgmath::{InnerSpace, Vector3, Zero};
 
 use crate::body::{FLOOR_GAP, Family, Pose};
 use crate::landing::{Screen, Window};
-use crate::village::{Address, Destination, FLOORS, Square, Villages};
+use crate::village::{Address, FLOORS, Square, Stand, TURN, Villages};
 
-/// Between two neighbours on a floor.
-pub const TURN: f32 = 25.0 * std::f32::consts::PI / 180.0;
 /// Between two windows as wide as their places.
 const GAP: f32 = 0.08;
 /// A dragged window's middle goes this far past the line between two floors, in floors, before
@@ -45,10 +41,6 @@ impl Site {
     }
 }
 
-fn ahead(heading: f32) -> Vector3<f32> {
-    Vector3::new(-heading.sin(), 0.0, -heading.cos())
-}
-
 impl Layout {
     /// From the middle of a square to its windows.
     pub fn radius(&self) -> f32 {
@@ -70,9 +62,20 @@ impl Layout {
     }
 
     pub fn site(&self, square: &Square, address: Address) -> Site {
-        let heading = square.heading - address.side() as f32 * FRAC_PI_2 + (1.0 - address.place as f32) * TURN;
-        let foot = self.middle(square) + ahead(heading) * self.radius();
-        Site { foot: Vector3::new(foot.x, self.foot(address.floor), foot.z), heading }
+        self.stand(&Stand { at: square.spot(address), heading: square.heading_to(address), floor: address.floor })
+    }
+
+    pub fn stand(&self, stand: &Stand) -> Site {
+        let foot = Vector3::new(stand.at[0], 0.0, stand.at[1]) * self.radius();
+        Site { foot: Vector3::new(foot.x, self.foot(stand.floor), foot.z), heading: stand.heading }
+    }
+
+    /// Where a window rests, in a village or on its own.
+    pub fn home<W: Copy + PartialEq>(&self, villages: &Villages<W>, window: W) -> Option<Site> {
+        match villages.address_of(window) {
+            Some(address) => Some(self.site(&villages.square_of(address)?, address)),
+            None => villages.stand_of(window).map(|stand| self.stand(&stand)),
+        }
     }
 
     /// The bottom edge of a window as tall as the main monitor, on this floor.
@@ -154,29 +157,8 @@ impl Layout {
             .map(|(a, _)| a)
     }
 
-    /// The square whose first building has its middle place at `point`, facing someone who looks
-    /// along `heading`.
-    pub fn square_facing(&self, point: Vector3<f32>, heading: f32) -> Square {
-        Square { at: self.on_land(point - ahead(heading) * self.radius()), heading }
-    }
-
-    /// The place nearest `point`, taken or not. In empty land, a new village there.
-    pub fn put_down<W: Copy + PartialEq>(
-        &self,
-        villages: &Villages<W>,
-        point: Vector3<f32>,
-        floor: u8,
-        heading: f32,
-    ) -> Destination {
-        let village = villages.standing_in(self.on_land(point));
-        match village.and_then(|number| self.nearest_in(villages, number, point, floor)) {
-            Some(address) => Destination::Place(address),
-            None => Destination::Land { square: self.square_facing(point, heading), floor, number: None },
-        }
-    }
-
-    /// The place nearest a window of this `size` at `point` with no window but `own`; towards
-    /// `thrown`, if there is one.
+    /// The place nearest a window of this `size` at `point` with no window but `own`, in the village
+    /// it is in; towards `thrown`, if there is one.
     pub fn nearest_free<W: Copy + PartialEq>(
         &self,
         villages: &Villages<W>,
@@ -185,9 +167,10 @@ impl Layout {
         own: Option<W>,
         thrown: Option<Vector3<f32>>,
     ) -> Option<Address> {
+        let village = villages.standing_in(self.on_land(point))?;
         villages
             .places()
-            .filter(|a| villages.at(*a).is_none_or(|w| Some(w) == own))
+            .filter(|a| a.village == village && villages.at(*a).is_none_or(|w| Some(w) == own))
             .filter_map(|a| {
                 let site = self.site(&villages.square_of(a)?, a);
                 let to = self.window(&site, size, 1.0).centre - point;

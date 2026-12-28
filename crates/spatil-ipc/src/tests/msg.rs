@@ -155,3 +155,10 @@ mod over_a_socket {
         assert!(err.contains("not a command"), "{err}");
     }
 }
+
+#[test]
+fn an_old_name_says_what_it_is_called_now() {
+    for (old, now) in [("village 2", "workspace"), ("rename_village Work 2", "rename_workspace")] {
+        assert!(parse_line(old).unwrap_err().contains(&format!("\"{now}\"")), "{old}");
+    }
+}

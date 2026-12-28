@@ -13,7 +13,7 @@ fn at(building: u32, floor: u8, place: u8) -> Address {
 
 fn town(places: &[Address]) -> Villages<usize> {
     let mut town = Villages::default();
-    town.settle(0, Destination::Land { square: SQUARE, floor: 0, number: None });
+    town.settle(0, Destination::Village { square: SQUARE, floor: 0, number: 1 });
     for (window, place) in places.iter().enumerate() {
         town.settle(window, Destination::Place(*place));
     }

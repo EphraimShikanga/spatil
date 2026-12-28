@@ -293,7 +293,7 @@ pub fn actions(raw: &[String]) -> Result<(Vec<Block>, Vec<ActionDoc>, Vec<Block>
 }
 
 /// `focus <left|right>` becomes `focus left` and `focus right`; `exec <command>` becomes `exec x`,
-/// `village <number>` becomes `village 1`.
+/// `workspace <number>` becomes `workspace 1`.
 pub fn expand(name: &str) -> Vec<String> {
     let (Some(open), Some(close)) = (name.find('<'), name.find('>')) else {
         return vec![name.to_string()];

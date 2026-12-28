@@ -15,6 +15,15 @@ pub const WINDOW_COMMANDS: &[&str] = &[
     "close",
 ];
 
+/// What an old command is called now.
+pub fn renamed(command: &str) -> Option<&'static str> {
+    match command {
+        "village" => Some("; it is now called \"workspace\""),
+        "rename_village" => Some("; it is now called \"rename_workspace\""),
+        _ => None,
+    }
+}
+
 /// Splits a line into words as a shell would for these: spaces separate, quotes group, and a
 /// backslash in double quotes escapes the next character.
 pub fn split(line: &str) -> Result<Vec<String>, String> {
@@ -71,6 +80,9 @@ pub fn parse(words: &[String]) -> Result<SpatilCommand, String> {
             .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '_')
     {
         return Err(format!("{name:?} is not a command name"));
+    }
+    if let Some(now) = renamed(name) {
+        return Err(format!("there is no command {name:?}{now}"));
     }
     let mut cmd = SpatilCommand::new(name);
     let takes_window = WINDOW_COMMANDS.contains(&name);

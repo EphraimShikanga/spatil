@@ -5,7 +5,9 @@ use hecs::Entity;
 use spatil_world::animation::Easing;
 use spatil_world::body::{Family, Place, Pose, Travel};
 use spatil_world::layout::Layout;
-use spatil_world::village::{Address, Destination};
+use spatil_world::layout::Site;
+use spatil_world::placing::{MEETS, together};
+use spatil_world::village::{Address, Destination, Stand, Villages, apart};
 
 use crate::scene::WORLD_SCALE;
 use crate::scene::animation::{self, AnimSnapshot, OnComplete, Tween};
@@ -31,11 +33,10 @@ impl SpatilState {
         Some([w as f32 * PIXEL, h as f32 * PIXEL])
     }
 
-    /// Where a window of this size rests at its address. None without one.
+    /// Where a window of this size rests, in a village or on its own. None if it is in neither.
     fn home_of_size(&self, entity: Entity, size: [f32; 2]) -> Option<AnimSnapshot> {
-        let address = self.villages.address_of(entity)?;
         let layout = self.layout();
-        let window = layout.window(&layout.site(&self.villages.square_of(address)?, address), size, PIXEL);
+        let window = layout.window(&layout.home(&self.villages, entity)?, size, PIXEL);
         Some(AnimSnapshot {
             translation: window.centre,
             rotation: window.rotation,
@@ -58,7 +59,7 @@ impl SpatilState {
         self.is_raised(entity)
             || self.is_maximized(entity)
             || self.is_minimized(entity)
-            || self.drag.as_ref().is_some_and(|d| d.entity == entity)
+            || self.holding(entity)
             || self.resize.as_ref().is_some_and(|r| r.entity == entity)
     }
 
@@ -127,60 +128,90 @@ impl SpatilState {
         }
     }
 
-    /// Gives a window that place, and any window it swaps with the one it leaves. Neither has
-    /// moved yet when this returns true, but the other is on its way.
-    pub(crate) fn settle_at(&mut self, entity: Entity, to: Destination) -> bool {
-        let other = match to {
-            Destination::Place(address) => self.villages.at(address).filter(|other| *other != entity),
-            Destination::Land { .. } => None,
+    /// Changes who is where. Whoever has another place after it is on the way there, but for `held`.
+    pub(crate) fn rearrange<R>(&mut self, held: Option<Entity>, change: impl FnOnce(&mut Villages<Entity>) -> R) -> R {
+        let layout = self.layout();
+        let sites = |villages: &Villages<Entity>| -> Vec<(Entity, Option<Site>)> {
+            villages.everyone().into_iter().map(|window| (window, layout.home(villages, window))).collect()
         };
-        let Some(address) = self.villages.settle(entity, to) else {
-            return false;
-        };
-        if self.focused_entity() == Some(entity) {
-            self.villages.visit(address.village);
+        let before = sites(&self.villages);
+        let result = change(&mut self.villages);
+        let moved: Vec<Entity> =
+            sites(&self.villages).into_iter().filter(|now| Some(now.0) != held && !before.contains(now)).map(|(window, _)| window).collect();
+        for window in moved {
+            self.go_home(window, self.config.animation.open_ms);
         }
-        if let Some(other) = other {
-            self.go_home(other, self.config.animation.open_ms);
+        result
+    }
+
+    /// Gives a window that place. It hasn't moved yet when this returns true, but any others that
+    /// have to are on their way.
+    pub(crate) fn settle_at(&mut self, entity: Entity, to: Destination<Entity>) -> bool {
+        if !self.rearrange(Some(entity), |villages| villages.settle(entity, to)) {
+            return false;
+        }
+        if self.focused_entity() == Some(entity)
+            && let Some(address) = self.villages.address_of(entity)
+        {
+            self.villages.visit(address.village);
         }
         true
     }
 
-    /// Where someone there is: the address they are at or nearest to, or the land for a new
-    /// village with its first window in front of them, `ahead` on the plane one unit ahead.
-    pub(crate) fn whereabouts(&self, place: &Place, ahead: [f32; 2]) -> Destination {
-        let at = place.window.and_then(|id| self.entity_for_window_id(id));
-        if let Some(address) = at.and_then(|entity| self.villages.address_of(entity)) {
-            return Destination::Place(address);
+    /// The address someone there is at or nearest to, `ahead` on the plane one unit ahead being
+    /// the middle of what they see. None in the open, and at a window that stands alone.
+    pub(crate) fn address_at(&self, place: &Place, ahead: [f32; 2]) -> Option<Address> {
+        if let Some(entity) = place.window.and_then(|id| self.entity_for_window_id(id)).filter(|e| self.villages.has(*e)) {
+            return self.villages.address_of(entity);
         }
         let layout = self.layout();
         let pose = Pose { pitch: 0.0, ..place.pose };
-        let floor = layout.floor_at(pose.position.y);
-        let point = pose.position + pose.through(ahead) * layout.distance;
-        let village = self.villages.standing_in(layout.on_land(pose.position));
-        match village.and_then(|number| layout.nearest_in(&self.villages, number, point, floor)) {
-            Some(address) => Destination::Place(address),
-            None => Destination::Land { square: layout.square_facing(point, pose.heading), floor, number: None },
+        let village = self.villages.standing_in(layout.on_land(pose.position))?;
+        layout.nearest_in(&self.villages, village, pose.position + pose.through(ahead) * layout.distance, layout.floor_at(pose.position.y))
+    }
+
+    /// Where a new window goes for someone there: the next free place, beside the window they are
+    /// at or would cover, or in front of them on its own.
+    pub(crate) fn opening_at(&self, place: &Place, ahead: [f32; 2], floors: &[u8]) -> Destination<Entity> {
+        if let Some(near) = self.address_at(place, ahead) {
+            return Destination::Place(self.villages.next_free(near, floors));
+        }
+        let layout = self.layout();
+        let pose = Pose { pitch: 0.0, ..place.pose };
+        let at = layout.on_land(pose.position + pose.through(ahead) * layout.distance);
+        let floor = floors.first().copied().unwrap_or(0);
+        let here = place.window.and_then(|id| self.entity_for_window_id(id)).and_then(|e| Some((e, self.villages.stand_of(e)?)));
+        let covered = || {
+            let near = self.villages.alone().iter().map(|(window, stand)| (*window, *stand, apart(stand.at, at)));
+            let nearest = near.filter(|(.., away)| *away <= MEETS).min_by(|a, b| a.2.total_cmp(&b.2));
+            nearest.map(|(window, stand, _)| (window, stand))
+        };
+        match here.or_else(covered) {
+            Some((window, stand)) => together(window, &stand, stand.at, floor),
+            None => Destination::Alone(Stand { at, heading: pose.heading, floor }),
         }
     }
 
     /// The village you are in, or on the way to.
     pub(crate) fn village_here(&self) -> Option<u32> {
-        match self.whereabouts(&self.wgpu_state.body.place(), self.pointer_ahead()) {
-            Destination::Place(address) => Some(address.village),
-            Destination::Land { .. } => None,
-        }
+        self.address_at(&self.wgpu_state.body.place(), self.pointer_ahead()).map(|address| address.village)
     }
 
-    /// The nearest free place to where a window is, or a village of its own.
+    /// The nearest free place to there in the village around it; in the open, right there on its own.
     pub(crate) fn settle_near(&mut self, entity: Entity, point: Vector3<f32>) {
         let (layout, size) = (self.layout(), self.world_size(entity).unwrap_or([0.0; 2]));
-        let heading = self.wgpu_state.body.place().pose.heading;
         let to = match layout.nearest_free(&self.villages, point, size, Some(entity), None) {
             Some(address) => Destination::Place(address),
-            None => Destination::Land { square: layout.square_facing(point, heading), floor: layout.floor_at(point.y), number: None },
+            None => self.alone_at(point),
         };
         self.settle_at(entity, to);
+    }
+
+    /// On its own there, turned the way you are.
+    pub(crate) fn alone_at(&self, point: Vector3<f32>) -> Destination<Entity> {
+        let layout = self.layout();
+        let heading = self.wgpu_state.body.place().pose.heading;
+        Destination::Alone(Stand { at: layout.on_land(point), heading, floor: layout.floor_at(point.y) })
     }
 
     /// The monitors or the kind of world changed: every address stays, and is somewhere new. You
@@ -192,7 +223,7 @@ impl SpatilState {
         };
         let other_world = matches!(old.family, Family::Open) != matches!(layout.family, Family::Open);
         let ms = if other_world { self.config.animation.switch_ms } else { 0.0 };
-        for (entity, _) in self.villages.windows().to_vec() {
+        for entity in self.villages.everyone() {
             self.go_home(entity, ms);
         }
         let maximized: Vec<Entity> = self.world.query::<&Maximized>().iter().map(|(entity, _)| entity).collect();
@@ -232,7 +263,7 @@ impl SpatilState {
 
     fn stand_again(&self, place: Place, old: &Layout, new: &Layout) -> Place {
         let at = place.window.and_then(|id| self.entity_for_window_id(id));
-        if let Some(before) = at.filter(|e| self.villages.address_of(*e).is_some()).and_then(|e| self.place_before(e)) {
+        if let Some(before) = at.filter(|e| self.villages.has(*e)).and_then(|e| self.place_before(e)) {
             return before;
         }
         let [x, z] = old.on_land(place.pose.position);
@@ -252,7 +283,7 @@ impl SpatilState {
                 serde_json::json!({
                     "number": v.number,
                     "name": v.name(),
-                    "named": v.name.is_some(),
+                    "named": v.named,
                     "at": middle.map(|m| [m.x, m.z]),
                     "buildings": self.villages.buildings(v.number),
                 })
@@ -262,5 +293,10 @@ impl SpatilState {
 
     pub(crate) fn address_report(&self, entity: Entity) -> Option<Address> {
         self.villages.address_of(entity)
+    }
+
+    /// Whether it stands in no village.
+    pub(crate) fn alone_report(&self, entity: Entity) -> bool {
+        self.villages.stand_of(entity).is_some()
     }
 }
