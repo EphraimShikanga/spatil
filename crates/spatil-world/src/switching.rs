@@ -23,6 +23,12 @@ pub fn minimized_last<T: Copy>(windows: &[(T, Option<u64>)]) -> Vec<T> {
         .collect()
 }
 
+/// `order` with `group` first: what is on the glass is a glance away, the rest a turn.
+pub fn group_first<T: Copy + PartialEq>(order: &[T], group: &[T]) -> Vec<T> {
+    let (first, rest): (Vec<T>, Vec<T>) = order.iter().partition(|w| group.contains(w));
+    first.into_iter().chain(rest).collect()
+}
+
 /// The modifiers that keep a switch open: those of the binding that started it, but Shift.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub struct Held {

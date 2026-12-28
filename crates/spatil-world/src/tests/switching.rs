@@ -24,6 +24,16 @@ fn minimized_windows_come_last_in_the_order_they_went() {
 }
 
 #[test]
+fn the_group_comes_first_and_the_rest_keep_their_order() {
+    assert_eq!(group_first(&[5, 4, 3, 2, 1], &[1, 4]), vec![4, 1, 5, 3, 2]);
+    // With no group, or one window, the order is recency alone.
+    assert_eq!(group_first(&[3, 1, 2], &[]), vec![3, 1, 2]);
+    assert_eq!(group_first(&[3, 1, 2], &[3]), vec![3, 1, 2]);
+    // A member that cannot be chosen is not made up.
+    assert_eq!(group_first(&[1, 2], &[9, 2]), vec![2, 1]);
+}
+
+#[test]
 fn nothing_to_switch_to_is_a_no_op() {
     assert!(Switch::begin(vec![1], Some(1), pose(0.0), ALT).is_none());
     assert!(Switch::<u32>::begin(vec![], None, pose(0.0), ALT).is_none());
