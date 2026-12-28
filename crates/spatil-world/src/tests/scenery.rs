@@ -134,15 +134,15 @@ fn a_drawing_starts_empty_and_ends_whole() {
 #[test]
 fn two_grounds_that_overlap_have_one_edge() {
     let layout = layout(Family::ground(-0.6, 1.08));
-    let square = |x: f32| Square { at: [x, 0.0], heading: 0.0 };
-    let one = outline(&layout, &[square(0.0)], Vector3::zero());
-    assert_eq!(outline(&layout, &[square(0.0), square(GROUND * 2.1)], Vector3::zero()).len(), 2 * one.len());
-    let both = [square(0.0), square(GROUND)];
+    let circle = |x: f32| Circle { at: [x, 0.0], radius: 0.5 };
+    let one = outline(&layout, &[circle(0.0)], Vector3::zero());
+    assert_eq!(outline(&layout, &[circle(0.0), circle(1.05)], Vector3::zero()).len(), 2 * one.len());
+    let both = [circle(0.0), circle(0.5)];
     let edge = outline(&layout, &both, Vector3::zero());
     assert!(edge.len() < 2 * one.len() && edge.len() > one.len());
     let ends: Vec<Vector3<f32>> = edge.iter().flat_map(|b| [b.centre - b.axes[0], b.centre + b.axes[0]]).collect();
     assert!(ends.iter().all(|a| ends.iter().filter(|b| (*a - **b).magnitude() < 0.01).count() >= 2), "all the way round, without a gap");
     for piece in edge {
-        assert!(both.iter().all(|s| s.distance(layout.on_land(piece.centre)) > GROUND * 0.99));
+        assert!(both.iter().all(|c| crate::village::apart(c.at, layout.on_land(piece.centre)) > c.radius * 0.99));
     }
 }

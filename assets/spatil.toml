@@ -237,6 +237,22 @@ enabled = true    # false: every gesture goes to the app under the pointer
 pan_speed = 1.0   # 1.0 keeps the world exactly under your fingers
 pinch_speed = 1.0 # how far a pinch steps
 
+# How near windows and workspaces join when you bring them together by hand, and how far you
+# pull before they come apart. Changes count at once, also for what you are holding. Coming
+# apart always takes a longer pull than joining. A bad value is reported in the log and the
+# usual one is used.
+[workspaces]
+circle_size = 1.2   # the circles on the ground while you carry a workspace: 1 just holds the windows; 0.5 to 4
+# In widths of a window's place, which is as wide as your main screen.
+join = 0.6          # a window joins a workspace this near one of its places
+leave = 1.1         # and comes out this far from all of them
+pair = 1.0          # two windows on their own become a workspace this near each other
+unpair = 1.4        # and stay apart from here
+# In shares of the circle under what you carry: 0 is where it touches the other one, 0.5 is half
+# of it inside.
+merge = 0.15        # two workspaces become one from this overlap, 0 to 0.9
+split = 0.0         # and are two again below this one; under 0 the circles are apart
+
 # Familiar: the native orb that replaces a taskbar/status bar. It is the system
 # clock, and after `idle_ms` of stillness your mouse cursor glides onto the orb and
 # becomes the sweeping second hand until you touch the mouse again. It stays quiet

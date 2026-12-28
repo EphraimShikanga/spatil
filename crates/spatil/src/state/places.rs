@@ -2,11 +2,12 @@
 
 use cgmath::Vector3;
 use hecs::Entity;
+use spatil_config::Workspaces;
 use spatil_world::animation::Easing;
 use spatil_world::body::{Family, Place, Pose, Travel};
 use spatil_world::layout::Layout;
 use spatil_world::layout::Site;
-use spatil_world::placing::{MEETS, together};
+use spatil_world::placing::{Distances, WIDTH, together};
 use spatil_world::village::{Address, Destination, Stand, Villages, apart};
 
 use crate::scene::WORLD_SCALE;
@@ -15,6 +16,11 @@ use crate::scene::components::{Maximized, Minimized, Spring, Transform, Velocity
 use crate::state::SpatilState;
 
 const PIXEL: f32 = 1.0 / WORLD_SCALE;
+
+fn distances(set: &Workspaces) -> Distances {
+    let Workspaces { circle_size: circle, join, leave, pair, unpair, merge, split } = set.checked().0;
+    Distances { join, leave, pair, unpair, circle, merge, split }
+}
 
 impl SpatilState {
     pub(crate) fn layout(&self) -> Layout {
@@ -185,6 +191,10 @@ impl SpatilState {
         layout.nearest_in(&self.villages, village, pose.position + pose.through(ahead) * layout.distance, layout.floor_at(pose.position.y))
     }
 
+    pub(crate) fn distances(&self) -> Distances {
+        distances(&self.config.workspaces)
+    }
+
     /// Where a new window goes for someone there: the next free place, beside the window they are
     /// at or would cover, or in front of them on its own.
     pub(crate) fn opening_at(&self, place: &Place, ahead: [f32; 2], floors: &[u8]) -> Destination<Entity> {
@@ -198,7 +208,7 @@ impl SpatilState {
         let here = place.window.and_then(|id| self.entity_for_window_id(id)).and_then(|e| Some((e, self.villages.stand_of(e)?)));
         let covered = || {
             let near = self.villages.alone().iter().map(|(window, stand)| (*window, *stand, apart(stand.at, at)));
-            let nearest = near.filter(|(.., away)| *away <= MEETS).min_by(|a, b| a.2.total_cmp(&b.2));
+            let nearest = near.filter(|(.., away)| *away <= self.distances().pair * WIDTH).min_by(|a, b| a.2.total_cmp(&b.2));
             nearest.map(|(window, stand, _)| (window, stand))
         };
         match here.or_else(covered) {
@@ -316,3 +326,7 @@ impl SpatilState {
         self.villages.stand_of(entity).is_some()
     }
 }
+
+#[cfg(test)]
+#[path = "../tests/state/places.rs"]
+mod tests;

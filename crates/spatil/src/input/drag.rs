@@ -265,7 +265,7 @@ impl SpatilState {
             let layout = self.layout();
             let floor = layout.floor_from(at.y, was);
             let spot = layout.on_land(at);
-            let lands = self.villages.put_down(entity, spot, floor, pose.heading, self.drag.as_ref().and_then(|d| d.lands.as_ref()));
+            let lands = self.villages.put_down(entity, spot, floor, pose.heading, self.drag.as_ref().and_then(|d| d.lands.as_ref()), &self.distances());
             let landing = self.villages.landing(entity, lands);
             let wants = landing.as_ref().map_or(Leaning::NONE, |(after, stand)| self.leaning(after, entity, stand, at, rotation));
             self.joined_or_left(entity, landing.as_ref());
@@ -524,7 +524,7 @@ impl SpatilState {
         }
         let from = layout.on_land(drag.hand);
         let own = self.villages.address_of(entity).zip(address).is_some_and(|(was, is)| was.village == is.village);
-        if let Some((to, near)) = self.villages.coming_near(entity, from, drag.floor)
+        if let Some((to, near)) = self.villages.coming_near(entity, from, drag.floor, &self.distances())
             && let Some((then, stand)) = self.villages.landing(entity, to)
         {
             let joined = address.is_some();

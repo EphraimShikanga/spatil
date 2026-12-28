@@ -2,30 +2,73 @@
 //!
 //! Distances are in radii of a square, like everything on the land.
 
+use std::collections::BTreeSet;
+
 use crate::village::{Address, Destination, PLACES, Square, Stand, Villages, apart};
 
 /// How wide a place is: twice the tangent of half the turn to the next.
 pub const WIDTH: f32 = 0.443_39;
-/// A window joins a village when its middle is this near one of its places, and leaves it this far
-/// from every one.
-pub const JOINS: f32 = 0.6 * WIDTH;
-pub const LEAVES: f32 = 1.1 * WIDTH;
-/// The same for two windows on their own, from one to the other.
-pub const MEETS: f32 = 1.0 * WIDTH;
-pub const PARTS: f32 = 1.4 * WIDTH;
 /// A window this near its place is where your hand is. Beyond it, it stays behind by this much of
 /// the way, as if on elastic.
 const LOOSE: f32 = 0.3 * WIDTH;
 const STAYS: f32 = 0.55;
-/// How far the ground of a square reaches: half way to the nearest another may be.
-pub const GROUND: f32 = crate::village::APART / 2.0;
-/// Two villages become one when a third of the width of their ground overlaps, and two again once
-/// less than a fifth does.
-pub const MERGES: f32 = GROUND * 4.0 / 3.0;
-pub const SPLITS: f32 = GROUND * 1.6;
-/// A village takes in a window on its own this near the middle of a square, and lets it go here.
-pub const TAKES: f32 = 1.0;
-pub const DROPS: f32 = 1.25;
+
+/// How large a village is while you carry it.
+pub const MODEL: f32 = 1.0 / 3.0;
+
+/// How near things join, and how far they let go again. The first four are in widths of a place.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Distances {
+    /// From a window's middle to a place of a village.
+    pub join: f32,
+    /// From every place of the village it is in.
+    pub leave: f32,
+    /// Between two windows on their own.
+    pub pair: f32,
+    pub unpair: f32,
+    /// How large the circle round a village's windows is: 1 just holds them.
+    pub circle: f32,
+    /// How much of the smaller circle's width lies in the other when two villages become one, and
+    /// when they are two again. Below 0 they are apart by that much.
+    pub merge: f32,
+    pub split: f32,
+}
+
+impl Default for Distances {
+    fn default() -> Self {
+        Self { join: 0.6, leave: 1.1, pair: 1.0, unpair: 1.4, circle: 1.2, merge: 0.15, split: 0.0 }
+    }
+}
+
+/// The ground under the windows round one square.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Circle {
+    pub at: [f32; 2],
+    pub radius: f32,
+}
+
+impl Circle {
+    /// Round windows with their middles at these spots.
+    fn round(spots: &[[f32; 2]], size: f32) -> Option<Self> {
+        let count = spots.len() as f32;
+        let at = spots.iter().fold([0.0, 0.0], |[x, z], s| [x + s[0] / count, z + s[1] / count]);
+        let furthest = spots.iter().map(|s| apart(*s, at)).reduce(f32::max)?;
+        Some(Self { at, radius: (furthest + WIDTH / 2.0) * size })
+    }
+
+    pub fn has(&self, at: [f32; 2]) -> bool {
+        apart(self.at, at) < self.radius
+    }
+
+    /// How much of the smaller one's width lies in the other; below 0 it is the gap between them.
+    pub fn overlap(&self, other: &Self) -> f32 {
+        (self.radius + other.radius - apart(self.at, other.at)) / (2.0 * self.radius.min(other.radius))
+    }
+}
+
+pub fn overlap(some: &[Circle], others: &[Circle]) -> f32 {
+    some.iter().flat_map(|a| others.iter().map(|b| a.overlap(b))).fold(f32::MIN, f32::max)
+}
 
 /// Where a village in your hands would go.
 #[derive(Debug, Clone, PartialEq)]
@@ -41,23 +84,24 @@ pub enum Ground<W> {
 impl<W: Copy + PartialEq> Villages<W> {
     /// Where `held` would go from `at` on this floor, for someone who looks along `heading`. `was`
     /// is where it would have gone a moment ago: it takes a longer pull to leave than to join.
-    pub fn put_down(&self, held: W, at: [f32; 2], floor: u8, heading: f32, was: Option<&Destination<W>>) -> Destination<W> {
+    pub fn put_down(&self, held: W, at: [f32; 2], floor: u8, heading: f32, was: Option<&Destination<W>>, by: &Distances) -> Destination<W> {
         let into = |number: u32| match was {
-            Some(Destination::Place(a)) if a.village == number => LEAVES,
-            _ => JOINS,
+            Some(Destination::Place(a)) if a.village == number => by.leave * WIDTH,
+            _ => by.join * WIDTH,
         };
         let beside = |window: W| match was {
-            Some(Destination::Together { with, .. }) if *with == window => PARTS,
-            _ => MEETS,
+            Some(Destination::Together { with, .. }) if *with == window => by.unpair * WIDTH,
+            _ => by.pair * WIDTH,
         };
         self.joining(held, at, floor, into, beside).map_or(Destination::Alone(Stand { at, heading, floor }), |(to, _)| to)
     }
 
     /// What `held` would join if you brought it a little nearer, and how near it is: 0 where it
     /// would let go, 1 where it joins.
-    pub fn coming_near(&self, held: W, at: [f32; 2], floor: u8) -> Option<(Destination<W>, f32)> {
-        let (to, away) = self.joining(held, at, floor, |_| LEAVES, |_| PARTS)?;
-        let [joins, leaves] = if matches!(to, Destination::Together { .. }) { [MEETS, PARTS] } else { [JOINS, LEAVES] };
+    pub fn coming_near(&self, held: W, at: [f32; 2], floor: u8, by: &Distances) -> Option<(Destination<W>, f32)> {
+        let (to, away) = self.joining(held, at, floor, |_| by.leave * WIDTH, |_| by.unpair * WIDTH)?;
+        let alone = matches!(to, Destination::Together { .. });
+        let [joins, leaves] = if alone { [by.pair, by.unpair] } else { [by.join, by.leave] }.map(|w| w * WIDTH);
         Some((to, ((leaves - away) / (leaves - joins)).clamp(0.0, 1.0)))
     }
 
@@ -126,32 +170,51 @@ impl<W: Copy + PartialEq> Villages<W> {
             .unwrap_or_else(|| self.next_free(wanted, &[wanted.floor]))
     }
 
-    /// Where a village would go with its middle at `at`. `was` is the last answer.
-    pub fn put_down_village(&self, number: u32, at: [f32; 2], heading: f32, was: Option<&Ground<W>>) -> Ground<W> {
+    /// The ground under a village's windows if it stood on these squares, a circle for each square
+    /// that has any.
+    pub fn grounds(&self, number: u32, squares: &[Square], size: f32) -> Vec<Circle> {
+        let on = |index: usize| {
+            let places = self.windows().iter().map(|(_, a)| a).filter(move |a| a.village == number && a.square() == index);
+            places.map(|a| Address { floor: 0, ..*a }).collect::<BTreeSet<_>>()
+        };
+        squares
+            .iter()
+            .enumerate()
+            .filter_map(|(i, square)| Circle::round(&on(i).into_iter().map(|a| square.spot(a)).collect::<Vec<_>>(), size))
+            .collect()
+    }
+
+    /// The ground under the small model of a village, held around `at`.
+    pub fn model_grounds(&self, number: u32, at: [f32; 2], heading: f32, size: f32) -> Vec<Circle> {
+        let mut circles = self.grounds(number, &self.turned(number, at, heading), size);
+        if circles.is_empty() {
+            circles.extend(Circle::round(&[at], size));
+        }
+        let small = |v: f32, about: f32| about + (v - about) * MODEL;
+        circles.iter().map(|c| Circle { at: [small(c.at[0], at[0]), small(c.at[1], at[1])], radius: c.radius * MODEL }).collect()
+    }
+
+    /// Where a village would go with its windows around `at`. `was` is the last answer.
+    pub fn put_down_village(&self, number: u32, at: [f32; 2], heading: f32, was: Option<&Ground<W>>, by: &Distances) -> Ground<W> {
         let squares = self.turned(number, at, heading);
-        let away = |from: [f32; 2]| squares.iter().map(|s| s.distance(from)).fold(f32::MAX, f32::min);
+        let held = self.model_grounds(number, at, heading, by.circle);
+        let from = |stays: bool| if stays { by.split } else { by.merge };
         let village = self
             .villages()
             .iter()
             .filter(|v| v.number != number)
-            .flat_map(|v| v.squares.iter().map(|s| (v.number, away(s.at))))
-            .filter(|(other, away)| {
-                let held = matches!(was, Some(Ground::Village(n, _)) if n == other);
-                *away <= if held { SPLITS } else { MERGES }
-            })
-            .min_by(|a, b| a.1.total_cmp(&b.1));
+            .map(|v| (v.number, overlap(&held, &self.grounds(v.number, &v.squares, by.circle))))
+            .filter(|(other, over)| *over >= from(matches!(was, Some(Ground::Village(n, _)) if n == other)))
+            .max_by(|a, b| a.1.total_cmp(&b.1));
         if let Some((other, _)) = village {
             return Ground::Village(other, at);
         }
         let window = self
             .alone()
             .iter()
-            .map(|(window, stand)| (*window, away(stand.at)))
-            .filter(|(window, away)| {
-                let held = matches!(was, Some(Ground::Around(w, _)) if w == window);
-                *away <= if held { DROPS } else { TAKES }
-            })
-            .min_by(|a, b| a.1.total_cmp(&b.1));
+            .filter_map(|(window, stand)| Some((*window, overlap(&held, &[Circle::round(&[stand.at], by.circle)?]))))
+            .filter(|(window, over)| *over >= from(matches!(was, Some(Ground::Around(w, _)) if w == window)))
+            .max_by(|a, b| a.1.total_cmp(&b.1));
         match window {
             Some((window, _)) => Ground::Around(window, squares),
             None => Ground::Clear(squares),

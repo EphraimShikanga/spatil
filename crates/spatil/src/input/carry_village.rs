@@ -5,7 +5,7 @@ use hecs::Entity;
 use smithay::utils::{Logical, Point};
 use spatil_world::animation::Easing;
 use spatil_world::body::{FLOOR_GAP, Family};
-use spatil_world::placing::{Ground, MERGES};
+use spatil_world::placing::{Circle, Ground, MODEL, overlap};
 use spatil_world::scenery::{Block, Sign, Spot, light_up, outline};
 use spatil_world::village::Square;
 
@@ -15,8 +15,6 @@ use crate::scene::components::{Spring, Transform, Velocity, WaylandSurface};
 use crate::state::SpatilState;
 use crate::state::scenery::Light;
 
-/// How large the model is.
-const MODEL: f32 = 1.0 / 3.0;
 /// How long it takes to shrink, and its name to slide into another's.
 const CHANGES_MS: f32 = 330.0;
 /// As near and as far as you hold one, in units.
@@ -25,8 +23,9 @@ const REACH: [f32; 2] = [3.2, 9.0];
 const COMES: f32 = 9.0;
 /// Between the model and its name over it.
 const NAME_GAP: f32 = 0.06;
-/// From how much further than where they become one another's ground starts to show.
-const NEARS: f32 = 1.6;
+/// How much further off than where they become one another's ground starts to show, in widths of the
+/// smaller one.
+const NEARS: f32 = 1.5;
 
 pub(crate) struct Carried {
     pub number: u32,
@@ -109,10 +108,10 @@ impl SpatilState {
         let Some(first) = self.villages.village(number).and_then(|v| v.squares.first().copied()) else {
             return self.cancel_drag();
         };
-        let middle = self.villages.middle(number).map_or(Vector3::zero(), |at| Vector3::new(at[0], 0.0, at[1]) * layout.radius());
+        let middle = self.villages.core(number).map_or(Vector3::zero(), |at| Vector3::new(at[0], 0.0, at[1]) * layout.radius());
         let middle = middle + Vector3::unit_y() * layout.foot(0);
 
-        // Each as it stands in the village, from the middle of it; a maximized one as it was drawn.
+        // Each as it stands in the village, from the middle of them all; a maximized one as it was drawn.
         let real: Vec<(Entity, AnimSnapshot, AnimSnapshot)> = carried
             .stood
             .iter()
@@ -124,16 +123,14 @@ impl SpatilState {
             .collect();
         let turn = |squares: &[Square]| squares.first().map_or(0.0, |s| s.heading - first.heading);
         let facing = Quaternion::from_angle_y(Rad(turn(&self.villages.turned(number, [0.0; 2], pose.heading))));
-        // You hold it over its windows, which stand around the middle, not in it.
-        let windows = real.iter().map(|(.., home)| home.translation - middle).fold(Vector3::zero(), |a, b| a + b);
-        let windows = facing * windows * (MODEL / real.len().max(1) as f32);
         let floors = self.villages.windows().iter().filter(|(_, a)| a.village == number).map(|(_, a)| a.floor + 1).max().unwrap_or(1);
         let tall = floors as f32 * layout.storey * MODEL;
-        let mut base = Vector3::new(at.x - windows.x, at.y - tall - NAME_GAP, at.z - windows.z);
+        let mut base = Vector3::new(at.x, at.y - tall - NAME_GAP, at.z);
         if let Family::Ground { floor, .. } = self.wgpu_state.family() {
             base.y = base.y.max(floor + FLOOR_GAP);
         }
-        let lands = self.villages.put_down_village(number, layout.on_land(base), pose.heading, carried.lands.as_ref());
+        let by = self.distances();
+        let lands = self.villages.put_down_village(number, layout.on_land(base), pose.heading, carried.lands.as_ref(), &by);
         let mut after = self.villages.clone();
         after.settle_village(number, &lands);
 
@@ -183,7 +180,7 @@ impl SpatilState {
 
     /// For scripts: the second becomes part of the first, and you go with it if you were there.
     pub(crate) fn join_villages(&mut self, stays: u32, other: u32) -> bool {
-        let Some(near) = self.villages.middle(other).filter(|_| self.villages.village(stays).is_some() && stays != other) else {
+        let Some(near) = self.villages.core(other).filter(|_| self.villages.village(stays).is_some() && stays != other) else {
             return false;
         };
         self.let_village_go(&[stays, other]);
@@ -255,31 +252,28 @@ impl SpatilState {
     pub(crate) fn ground_lights(&self) -> Vec<(Light, Vec<Block>, f32)> {
         let Some((drag, carried)) = self.carried_village() else { return Vec::new() };
         let (Some(after), Some(lands)) = (&drag.after, &carried.lands) else { return Vec::new() };
-        let (layout, eye) = (self.layout(), self.wgpu_state.body.pose().position);
-        let squares = |number: u32| after.village(number).map_or(Vec::new(), |v| v.squares.clone());
-        let mut lights = Vec::new();
+        let (layout, by) = (self.layout(), self.distances());
+        let pose = *self.wgpu_state.body.pose();
+        let ground = |number: u32| self.villages.village(number).map_or(Vec::new(), |v| self.villages.grounds(number, &v.squares, by.circle));
+        let draw = |circles: &[Circle]| outline(&layout, circles, pose.position);
+        let hand = |at: [f32; 2]| self.villages.model_grounds(carried.number, at, pose.heading, by.circle);
         if let Ground::Village(stays, at) = lands {
-            let mut both = self.villages.village(*stays).map_or(Vec::new(), |v| v.squares.clone());
-            both.extend(self.villages.turned(carried.number, *at, self.wgpu_state.body.pose().heading));
-            lights.push((Light::Ground(None), outline(&layout, &both, eye), 1.0));
-            return lights;
+            let both = [ground(*stays), hand(*at)].concat();
+            return vec![(Light::Ground(None), draw(&both), 1.0)];
         }
-        let own = squares(carried.number);
-        lights.push((Light::Ground(None), outline(&layout, &own, eye), 1.0));
+        let held = layout.on_land(drag.hand);
+        let mut lights = vec![(Light::Ground(None), draw(&hand(after.core(carried.number).unwrap_or(held))), 1.0)];
         if let Ground::Around(window, _) = lands
             && let (Some(home), Ok(held)) = (layout.home(after, *window), self.world.get::<&Transform>(*window))
         {
             lights.push((Light::Beside, light_up(&layout.window(&home, [held.scale.x, held.scale.y], 1.0)), 1.0));
         }
-        let hand = match lands {
-            Ground::Clear(squares) | Ground::Around(_, squares) => squares.as_slice(),
-            Ground::Village(..) => &[],
-        };
+        let held = hand(held);
         for village in self.villages.villages().iter().filter(|v| v.number != carried.number) {
-            let away = village.squares.iter().flat_map(|s| hand.iter().map(|h| h.distance(s.at))).fold(f32::MAX, f32::min);
-            let near = ((MERGES * NEARS - away) / (MERGES * (NEARS - 1.0))).clamp(0.0, 1.0);
+            let there = ground(village.number);
+            let near = (1.0 + (overlap(&held, &there) - by.merge) / NEARS).clamp(0.0, 1.0);
             if near > 0.0 {
-                lights.push((Light::Ground(Some(village.number)), outline(&layout, &village.squares, eye), near));
+                lights.push((Light::Ground(Some(village.number)), draw(&there), near));
             }
         }
         lights

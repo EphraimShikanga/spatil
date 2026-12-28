@@ -367,14 +367,14 @@ fn deleting() {
 fn a_village_moves_whole() {
     let mut town = opened(14, &[0]);
     found(&mut town, 50, far(12.0));
-    let (windows, middle) = (town.windows().to_vec(), town.middle(1).unwrap());
+    let (windows, middle) = (town.windows().to_vec(), town.core(1).unwrap());
     let shape = |town: &Town| town.village(1).unwrap().squares[0].distance(town.village(1).unwrap().squares[1].at);
     let before = shape(&town);
     let squares = town.turned(1, [-8.0, 3.0], 1.2);
     assert!(town.move_village(1, &squares));
     assert_eq!(town.windows(), windows, "no address changes");
     assert!((shape(&town) - before).abs() < 1e-4, "its squares keep their shape");
-    assert!(apart(town.middle(1).unwrap(), [-8.0, 3.0]) < 1e-4 && middle != [-8.0, 3.0]);
+    assert!(apart(town.core(1).unwrap(), [-8.0, 3.0]) < 1e-4 && middle != [-8.0, 3.0], "its windows are around that spot");
     let front = at(1, 1, 0, 1);
     assert!((town.square_of(front).unwrap().heading_to(front) - 1.2).abs() < 1e-5, "turned to face you");
 

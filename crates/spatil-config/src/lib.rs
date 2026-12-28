@@ -34,6 +34,7 @@ pub struct SpatilConfig {
     pub scene_graph: SceneGraph,
     pub animation: Animation,
     pub input: Input,
+    pub workspaces: Workspaces,
     pub shell: Shell,
     pub autostart: Autostart,
     pub session: Session,
@@ -195,6 +196,63 @@ pub enum Travel {
     #[default]
     Fly,
     Fade,
+}
+
+/// How near windows and workspaces join, and how far they come apart, by hand.
+#[derive(Debug, Clone, Copy, PartialEq, Deserialize)]
+#[serde(default)]
+pub struct Workspaces {
+    pub circle_size: f32,
+    /// Widths of a window's place, as are the next three.
+    pub join: f32,
+    pub leave: f32,
+    pub pair: f32,
+    pub unpair: f32,
+    /// Shares of the smaller circle's width.
+    pub merge: f32,
+    pub split: f32,
+}
+
+impl Default for Workspaces {
+    fn default() -> Self {
+        Self { circle_size: 1.2, join: 0.6, leave: 1.1, pair: 1.0, unpair: 1.4, merge: 0.15, split: 0.0 }
+    }
+}
+
+impl Workspaces {
+    /// With a bad value replaced, and one message per bad value. Letting go always takes a longer
+    /// pull than joining, or a window on the line would flicker between the two.
+    pub fn checked(&self) -> (Self, Vec<String>) {
+        const LONGER: f32 = 0.05;
+        let (usual, mut errors) = (Self::default(), Vec::new());
+        let mut check = |name: &str, v: f32, [low, high]: [f32; 2], usual: f32| {
+            if (low..=high).contains(&v) {
+                return v;
+            }
+            errors.push(format!("[workspaces] {name} = {v}: expected a number from {low} to {high}; using {usual}"));
+            usual
+        };
+        let mut kept = Self {
+            circle_size: check("circle_size", self.circle_size, [0.5, 4.0], usual.circle_size),
+            join: check("join", self.join, [0.1, 3.0], usual.join),
+            leave: check("leave", self.leave, [0.1, 4.0], usual.leave),
+            pair: check("pair", self.pair, [0.1, 3.0], usual.pair),
+            unpair: check("unpair", self.unpair, [0.1, 4.0], usual.unpair),
+            merge: check("merge", self.merge, [0.0, 0.9], usual.merge),
+            split: check("split", self.split, [-1.0, 0.9], usual.split),
+        };
+        for (name, further, than, nearer) in [("leave", &mut kept.leave, "join", kept.join), ("unpair", &mut kept.unpair, "pair", kept.pair)] {
+            if *further < nearer + LONGER {
+                errors.push(format!("[workspaces] {name} = {further}: must be more than {than}; using {}", nearer + LONGER));
+                *further = nearer + LONGER;
+            }
+        }
+        if kept.split > kept.merge - LONGER {
+            errors.push(format!("[workspaces] split = {}: must be less than merge; using {}", kept.split, kept.merge - LONGER));
+            kept.split = kept.merge - LONGER;
+        }
+        (kept, errors)
+    }
 }
 
 /// One `[[output]]` entry: which monitor it is for and how that monitor runs.
@@ -856,6 +914,7 @@ impl Default for SpatilConfig {
             scene_graph: SceneGraph::default(),
             animation: Animation::default(),
             input: Input::default(),
+            workspaces: Workspaces::default(),
             shell: Shell::default(),
             autostart: Autostart::default(),
             session: Session::default(),

@@ -322,14 +322,30 @@ impl<W: Copy + PartialEq> Villages<W> {
         true
     }
 
-    /// Its squares if their middle were at `at`, turned so that you look along `heading` at its
-    /// first building with a window.
+    /// Where its windows are: the middle of them, or of its first floor while it is empty.
+    pub fn core(&self, number: u32) -> Option<[f32; 2]> {
+        let spots: Vec<[f32; 2]> = self
+            .windows
+            .iter()
+            .filter(|(_, a)| a.village == number)
+            .filter_map(|(_, a)| Some(self.square_of(*a)?.spot(*a)))
+            .collect();
+        if spots.is_empty() {
+            let first = Address { village: number, building: 1, floor: 0, place: PLACES / 2 };
+            return self.square_of(first).map(|s| s.spot(first));
+        }
+        let sum = spots.iter().fold([0.0, 0.0], |[x, z], s| [x + s[0], z + s[1]]);
+        Some(sum.map(|v| v / spots.len() as f32))
+    }
+
+    /// Its squares if its windows were around `at`, turned so that you look along `heading` at its
+    /// first building with one.
     pub fn turned(&self, number: u32, at: [f32; 2], heading: f32) -> Vec<Square> {
         let Some(village) = self.village(number) else { return Vec::new() };
         let front = Address { village: number, building: self.buildings(number).first().copied().unwrap_or(1), floor: 0, place: 1 };
         let Some(looks) = self.square_of(front).map(|s| s.heading_to(front)) else { return Vec::new() };
         let turn = heading - looks;
-        let middle = self.middle(number).unwrap_or(at);
+        let middle = self.core(number).unwrap_or(at);
         let turned = |[x, z]: [f32; 2]| {
             let (x, z) = (x - middle[0], z - middle[1]);
             [at[0] + x * turn.cos() + z * turn.sin(), at[1] - x * turn.sin() + z * turn.cos()]

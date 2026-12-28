@@ -1010,6 +1010,85 @@
       "description": [
         {
           "kind": "p",
+          "text": "How near windows and workspaces join when you bring them together by hand, and how far you pull before they come apart. Changes count at once, also for what you are holding. Coming apart always takes a longer pull than joining. A bad value is reported in the log and the usual one is used."
+        }
+      ],
+      "keys": [
+        {
+          "description": [],
+          "name": "circle_size",
+          "optional": false,
+          "summary": "the circles on the ground while you carry a workspace: 1 just holds the windows; 0.5 to 4",
+          "type": "float",
+          "value": "1.2"
+        },
+        {
+          "description": [
+            {
+              "kind": "p",
+              "text": "In widths of a window's place, which is as wide as your main screen."
+            }
+          ],
+          "name": "join",
+          "optional": false,
+          "summary": "a window joins a workspace this near one of its places",
+          "type": "float",
+          "value": "0.6"
+        },
+        {
+          "description": [],
+          "name": "leave",
+          "optional": false,
+          "summary": "and comes out this far from all of them",
+          "type": "float",
+          "value": "1.1"
+        },
+        {
+          "description": [],
+          "name": "pair",
+          "optional": false,
+          "summary": "two windows on their own become a workspace this near each other",
+          "type": "float",
+          "value": "1.0"
+        },
+        {
+          "description": [],
+          "name": "unpair",
+          "optional": false,
+          "summary": "and stay apart from here",
+          "type": "float",
+          "value": "1.4"
+        },
+        {
+          "description": [
+            {
+              "kind": "p",
+              "text": "In shares of the circle under what you carry: 0 is where it touches the other one, 0.5 is half of it inside."
+            }
+          ],
+          "name": "merge",
+          "optional": false,
+          "summary": "two workspaces become one from this overlap, 0 to 0.9",
+          "type": "float",
+          "value": "0.15"
+        },
+        {
+          "description": [],
+          "name": "split",
+          "optional": false,
+          "summary": "and are two again below this one; under 0 the circles are apart",
+          "type": "float",
+          "value": "0.0"
+        }
+      ],
+      "name": "workspaces"
+    },
+    {
+      "array": false,
+      "commented": false,
+      "description": [
+        {
+          "kind": "p",
           "text": "Familiar: the native orb that replaces a taskbar/status bar. It is the system clock, and after `idle_ms` of stillness your mouse cursor glides onto the orb and becomes the sweeping second hand until you touch the mouse again. It stays quiet unless something needs you: an amber arc means a module is in trouble (battery critical, offline). Click it and it opens into the control centre -- time and date, Wi-Fi / Bluetooth / Sound / Battery, Alerts / Calendar, Windows / Map (these two show sample data until they are built), and your background (tray) apps. Escape or a click outside closes it."
         },
         {

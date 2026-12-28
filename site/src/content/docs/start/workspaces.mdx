@@ -3,6 +3,8 @@ title: Workspaces
 lead: A workspace is a small group of windows, one for each thing you're doing. You make one by bringing two windows together, and every window keeps its place in it until you move it.
 order: 5
 ---
+import Key from '../../../components/Key.astro';
+
 A window you open in the open stands on its own. Bring another beside it and the two become a workspace, which gets a name you can [change](#its-name).
 
 A workspace fills up in the same order every time:
@@ -42,16 +44,29 @@ The name is the workspace's handle. In Strata it lies on the floor in front of t
 
 ## Move a whole workspace
 
-Drag it by its name. It shrinks to a third of its size in your hands, so you can see past it, and you walk, turn and scroll with it as with a window. A line on the ground shows the edge of where it will stand. Let go and it grows back there, turned to face you, with every window in the same place in it.
+Drag it by its name. It shrinks to a third of its size in your hands, so you can see past it, and you walk, turn and scroll with it as with a window. A circle on the ground marks where it will stand. Let go and it grows back there, turned to face you, with every window in the same place in it.
 
-Two workspaces never stand on each other: it takes the nearest clear ground.
+Two workspaces never stand on each other: it takes the nearest clear ground, and the circle moves there to show you.
 
-**Two become one** when you bring one well onto another. The line runs around both, and the name in your hands becomes the name they will share, such as "Work_Music". Let go, and:
+**Two become one** when you bring one onto another. As you get near, a circle lights up around the other one's windows; carry yours into it and the two circles become one shape. Then the name in your hands becomes the name they will share, such as "Work_Music". Let go, and:
 
 - The workspace that was standing there keeps its number, and its windows don't move.
 - Yours take the free places in its nearest building if they all fit. Otherwise your buildings go next door, whole.
 
 Bring a workspace onto a window that stands on its own and it takes the window in.
+
+## Set your own distances
+
+If windows join too easily for you, or a circle is too large, change it in `[workspaces]`. It counts as soon as you save, even for what you're holding.
+
+| Key | Is |
+| --- | --- |
+| <Key k="workspaces.circle_size" /> | How large the circles are. At 1 they just hold the windows. |
+| <Key k="workspaces.join" /> and <Key k="workspaces.leave" /> | How near one of its places a window joins a workspace, and how far out it comes free, in window widths. |
+| <Key k="workspaces.pair" /> and <Key k="workspaces.unpair" /> | The same for two windows on their own. |
+| <Key k="workspaces.merge" /> and <Key k="workspaces.split" /> | How far your circle is inside another workspace's when the two become one, and when they are two again. |
+
+Coming apart always takes a longer pull than joining, so nothing flickers on the line. If your numbers don't leave that gap, Spatil keeps a small one and says so in the log. [Every key](/docs/configure/reference/) has its default and its limits.
 
 ## Where a new window opens
 

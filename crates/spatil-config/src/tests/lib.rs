@@ -218,6 +218,7 @@ fn the_shipped_example_config_matches_the_built_in_defaults() {
     assert_eq!(example.session.on_lid_open, defaults.session.on_lid_open);
     assert_eq!(example.night_light, defaults.night_light);
     assert_eq!(example.input.gestures, defaults.input.gestures);
+    assert_eq!(example.workspaces, defaults.workspaces);
 
     // A subset, not equality: the example may demo extra bindings. What must not
     // happen is a default going undocumented, or documented differently.
@@ -333,4 +334,18 @@ fn transforms_parse_and_say_which_swap_axes() {
     let (fallback, error) = bad.transform_mode();
     assert_eq!(fallback, OutputTransform::Normal);
     assert!(error.unwrap().contains("flipped-270"));
+}
+
+#[test]
+fn workspace_distances_keep_a_gap_between_joining_and_leaving() {
+    let read = |text: &str| toml::from_str::<SpatilConfig>(text).unwrap().workspaces.checked();
+    assert_eq!(read(""), (Workspaces::default(), vec![]));
+    let (kept, errors) = read("[workspaces]\ncircle_size = 2\njoin = 0.3\nleave = 0.5\nmerge = 0.5\nsplit = 0.3");
+    assert!(errors.is_empty(), "{errors:?}");
+    assert_eq!((kept.circle_size, kept.join, kept.leave, kept.merge, kept.split), (2.0, 0.3, 0.5, 0.5, 0.3));
+    let (kept, errors) = read("[workspaces]\njoin = 1.5\nunpair = 0.2\nmerge = 0.0\nsplit = 0.4");
+    assert_eq!(errors.len(), 3, "{errors:?}");
+    assert!(kept.leave > kept.join && kept.unpair > kept.pair && kept.split < kept.merge, "{kept:?}");
+    let (kept, errors) = read("[workspaces]\ncircle_size = -1\npair = nan\nmerge = inf");
+    assert_eq!((kept, errors.len()), (Workspaces::default(), 3));
 }

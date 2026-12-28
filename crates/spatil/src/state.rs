@@ -548,6 +548,9 @@ impl SpatilState {
         if let Some(error) = input.travel_mode().1 {
             tracing::warn!("{error}");
         }
+        for error in state.config.workspaces.checked().1 {
+            tracing::warn!("{error}");
+        }
         let config = state.config.clone();
         state.load_power_key(&config, true);
         state.load_lid_close(&config, true);
@@ -886,6 +889,12 @@ impl SpatilState {
             && let Some(error) = config.input.travel_mode().1
         {
             tracing::warn!("{error}");
+        }
+
+        if config.workspaces != self.config.workspaces {
+            for error in config.workspaces.checked().1 {
+                tracing::warn!("{error}");
+            }
         }
 
         let night_light = self.config.night_light.clone();
