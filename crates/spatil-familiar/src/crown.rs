@@ -213,6 +213,11 @@ impl Familiar {
         }
     }
 
+    /// The strip is drawn out, or still on its way in.
+    pub fn crown_out(&self) -> bool {
+        self.crown.strip.value() > 0.01
+    }
+
     pub fn crown_flashing(&self) -> bool {
         flash_active(self.crown.flash_until, self.now_ms)
     }
@@ -241,7 +246,7 @@ impl Familiar {
             && card_settled
             && !level;
         // A banner lies over the side the crown faces, so the crown steps aside for it.
-        let visible = self.system.now_playing.is_some() && self.banner_rect().is_none() && !level;
+        let visible = self.system.now_playing.is_some() && self.banner_rect().is_none() && !level && self.orb_whole();
         let crown = &mut self.crown;
         crown.shown.tick(visible as u8 as f32, stiffness, damping, dt);
         let target = out as u8 as f32;

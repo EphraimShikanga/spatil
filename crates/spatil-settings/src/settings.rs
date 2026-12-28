@@ -42,6 +42,7 @@ pub enum Hit {
     Style(usize),
     Switch(&'static str),
     Corner(usize),
+    Focused(usize),
     Face(usize),
     Size(usize),
     Accent(usize),
@@ -72,6 +73,7 @@ pub struct Values {
     pub floor: String,
     pub space: String,
     pub corner: usize,
+    pub small_clock: bool,
     pub digital: bool,
     pub size: usize,
     pub accent: usize,
@@ -90,6 +92,7 @@ impl Values {
             floor: "#2A2A30".into(),
             space: "#0A0A0C".into(),
             corner: 3,
+            small_clock: false,
             digital: false,
             size: 1,
             accent: 0,
@@ -115,6 +118,7 @@ impl Values {
         v.floor = config.scene_graph.strata.grid_color.clone();
         v.space = config.scene_graph.strata.void_color.clone();
         v.corner = CORNERS.iter().position(|c| shell.familiar_corner.eq_ignore_ascii_case(c)).unwrap_or(3);
+        v.small_clock = shell.focused_orb.eq_ignore_ascii_case("clock");
         v.digital = shell.familiar_clock.eq_ignore_ascii_case("digital");
         v.accent = ACCENTS.iter().position(|(_, h)| shell.familiar_accent.eq_ignore_ascii_case(h)).unwrap_or(0);
         v.idle = IDLE_MS.iter().position(|ms| *ms == shell.idle_ms).unwrap_or(1);
@@ -377,6 +381,21 @@ impl Settings {
         // Corner
         c.plate("corner.plate", [260.0, 98.0, 326.0, 254.0], 14.0, hex("#1A1E24"));
         c.text("corner.title", "Corner", 276.0, 114.0, 13.0, 500, 0.0, hex("#F2F4F8"));
+        // What it is while windows fill the screen.
+        let labels = ["Rim", "Small clock"];
+        let widths: Vec<f32> = labels.iter().map(|l| c.measure(l, 11.5, 400, 0.0) + 18.0).collect();
+        let track_w = 4.0 + widths.iter().sum::<f32>() + 2.0;
+        let track = [570.0 - track_w, 109.0, track_w, 26.0];
+        let segs = widgets::segment_rects(track, 2, 2.0, 2.0, 22.0, Some(&widths));
+        let chosen = self.values.small_clock as usize;
+        widgets::segmented(c, "focused", track, 8.0, "#111419", &segs, 6.0, chosen, "#2B3037");
+        for (i, (label, r)) in labels.iter().zip(&segs).enumerate() {
+            let color = hex(if i == chosen { "#F2F4F8" } else { "#9AA3AF" });
+            c.text(&format!("focused.{i}"), label, r[0] + 9.0, r[1] + 3.0, 11.5, 400, 0.0, color);
+            self.hits.push(Hit::Focused(i), *r);
+        }
+        let label_w = c.measure("When focused", 11.5, 400, 0.0);
+        c.text("focused.title", "When focused", track[0] - 10.0 - label_w, 114.0, 11.5, 400, 0.0, hex("#9AA3AF"));
         let screen = [276.0, 144.0, 294.0, 150.0];
         c.plate("corner.screen", screen, 8.0, hex("#0A0A0C"));
         let ring = over("#FFFFFF", 0.10, "#0A0A0C");
@@ -548,6 +567,10 @@ impl Settings {
             Hit::Corner(i) => {
                 self.values.corner = i;
                 self.write(&["shell", "familiar_corner"], CORNERS[i].into());
+            }
+            Hit::Focused(i) => {
+                self.values.small_clock = i == 1;
+                self.write(&["shell", "focused_orb"], (if i == 1 { "clock" } else { "rim" }).into());
             }
             Hit::Face(i) => {
                 self.values.digital = i == 1;

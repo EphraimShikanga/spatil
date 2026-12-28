@@ -52,6 +52,14 @@ pub struct TouchRuntime {
     points: HashMap<TouchSlot, TouchPoint>,
     hud: Option<TouchSlot>,
     world: Option<WorldTouch>,
+    elsewhere: bool,
+}
+
+impl TouchRuntime {
+    /// The last finger to land didn't take the pointer with it.
+    pub fn elsewhere(&self) -> bool {
+        self.elsewhere
+    }
 }
 
 /// Fingers on empty world move you, at their own scale: one turns your view with it, two pull
@@ -280,6 +288,7 @@ impl SpatilState {
         let serial = SERIAL_COUNTER.next_serial();
         let owner = self.touch_route(at, serial);
         self.touch.points.insert(slot, TouchPoint { at, owner: owner.clone() });
+        self.touch.elsewhere = !matches!(owner, Owner::Hud);
         match owner {
             Owner::World => self.world_touch_down(slot, at),
             Owner::Hud => {

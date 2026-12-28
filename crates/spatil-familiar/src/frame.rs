@@ -5,6 +5,8 @@ use spatil_hud::orb::{Band, OrbParams, OrbUniform};
 #[derive(Debug, Clone)]
 pub struct OrbFrame {
     pub rect: [f32; 4],
+    /// Opacity, how far the marks between the quarters show, and the strokes' width.
+    pub small: [f32; 3],
     pub seconds_of_day: f32,
     pub open: f32,
     pub hover: f32,
@@ -84,5 +86,6 @@ pub fn uniform(frame: &OrbFrame, params: &OrbParams, screen: [f32; 2], k: f32) -
         band_fill: frame.band.fill,
         band_highlight: frame.band.highlight,
         level: [frame.level.dial, frame.level.muted, frame.level.plain_strip, frame.kept],
+        small: [frame.small[0], frame.small[1], frame.small[2], 0.0],
     }
 }

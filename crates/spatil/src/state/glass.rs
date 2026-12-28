@@ -81,14 +81,24 @@ impl SpatilState {
         self.glass_at(self.pointer_location)
     }
 
-    /// The part of an output its tiles fill: what panels leave free, less the gap round it.
+    /// The part of an output its tiles fill: what panels leave free, less the gap round it, or the
+    /// wider strip a small clock stands in.
     pub(crate) fn glass_area(&self, output: &str) -> Area {
+        let area = self.free_area(output).inset(GAP);
+        let strip = self.familiar.clock_strip().filter(|_| self.hud_slot().is_some_and(|hud| hud.name() == output));
+        let Some((strip, on_the_right)) = strip else { return area };
+        let more = ((strip as f64 * self.familiar_divisor()).round() as i32 - GAP).max(0);
+        Area::new(if on_the_right { area.x } else { area.x + more }, area.y, area.w - more, area.h)
+    }
+
+    /// What panels leave free of an output.
+    fn free_area(&self, output: &str) -> Area {
         let Some(slot) = self.outputs.by_name(output) else { return Area::default() };
         let mut free = layer_map_for_output(&slot.output).non_exclusive_zone();
         if free.size.w <= 0 || free.size.h <= 0 {
             free = Rectangle::from_size(slot.rect().size);
         }
-        Area::new(free.loc.x, free.loc.y, free.size.w, free.size.h).inset(GAP)
+        Area::new(free.loc.x, free.loc.y, free.size.w, free.size.h)
     }
 
     pub(crate) fn on_glass(&self, entity: Entity) -> bool {
@@ -332,7 +342,7 @@ impl SpatilState {
         let area = self.glass_area(&output);
         let inside = |area: &Area| area.contains(at.x, at.y);
         let tiles = self.glasses.get(&output).map(|glass| glass.tiles(area, GAP)).unwrap_or_default();
-        inside(&area.inset(-GAP)) && !tiles.iter().any(|(_, tile)| inside(tile))
+        inside(&self.free_area(&output)) && !tiles.iter().any(|(_, tile)| inside(tile))
     }
 
     /// What is on the glass here goes back to its place, so you can see past it.

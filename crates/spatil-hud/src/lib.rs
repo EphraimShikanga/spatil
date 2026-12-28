@@ -4,6 +4,7 @@ pub mod canvas;
 pub mod css3d;
 #[cfg(feature = "frame")]
 pub mod frame;
+pub mod gap_line;
 pub mod hudlog;
 pub mod icons;
 pub mod menu;

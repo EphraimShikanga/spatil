@@ -2,6 +2,7 @@
 
 mod bootstrap;
 mod corner;
+mod focused_orb;
 pub mod edit;
 pub mod keybindings;
 mod loader;
@@ -11,6 +12,7 @@ mod state;
 
 pub use bootstrap::{EXAMPLE_CONFIG, bootstrap_config_dir};
 pub use corner::Corner;
+pub use focused_orb::FocusedOrb;
 pub use keybindings::{Action, Direction, KeyCombo, MediaCommand, Modifier};
 pub use scene_mode::SceneMode;
 pub use state::SessionState;
@@ -59,6 +61,7 @@ pub struct Shell {
     pub font: String,
     pub font_size: f32,
     pub familiar_clock: String,
+    pub focused_orb: String,
     pub commands: Commands,
 }
 
@@ -86,6 +89,7 @@ impl Default for Shell {
             font: "sans-serif".to_string(),
             font_size: 12.0,
             familiar_clock: "analog".to_string(),
+            focused_orb: "rim".to_string(),
             commands: Commands::default(),
         }
     }

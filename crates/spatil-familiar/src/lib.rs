@@ -19,6 +19,7 @@ pub mod panels;
 pub mod sample;
 pub mod system;
 pub mod tooltip;
+pub mod tuck;
 pub mod wifi_panel;
 
 use spatil_hud::hudlog::HudLog;
@@ -40,6 +41,7 @@ use sample::{Demo, Source};
 use system::{Request, Sources, System};
 use chooser::Chooser;
 use tooltip::TooltipRuntime;
+use tuck::{Reach, Tuck};
 
 /// The config Familiar draws and moves by.
 #[derive(Debug, Clone, PartialEq)]
@@ -48,6 +50,8 @@ pub struct Theme {
     pub font_size: f32,
     pub stiffness: f32,
     pub damping: f32,
+    /// Animations are off: the orb changes size without moving.
+    pub still: bool,
 }
 
 impl Theme {
@@ -57,6 +61,7 @@ impl Theme {
             font_size: config.shell.font_size,
             stiffness: config.animation.spring_stiffness,
             damping: config.animation.spring_damping,
+            still: !config.animation.enabled,
         }
     }
 }
@@ -75,6 +80,11 @@ pub struct Familiar {
     pub locked: bool,
     /// Something has the whole screen: the orb and all its HUD are away.
     pub stands_aside: bool,
+    /// Windows fill the orb's screen.
+    pub focused: bool,
+    /// The gap round them, in Familiar's units.
+    pub gap: f32,
+    pub reach: Reach,
     /// The apps whose idle inhibitors count now, by name.
     pub kept_by: Vec<String>,
     /// The world is dimmed for idle: arrivals fold straight into the rim dot.
@@ -96,6 +106,7 @@ pub struct Familiar {
     pub module_names: Vec<(ModuleId, String)>,
 
     pub orb: OrbRuntime,
+    tuck: Tuck,
     pub agent: AgentRuntime,
     pub banner: BannerRuntime,
     pub card: CardRuntime,
@@ -128,6 +139,9 @@ impl Familiar {
             pointer: Point::default(),
             locked: false,
             stands_aside: false,
+            focused: false,
+            gap: 8.0,
+            reach: Reach::Free,
             kept_by: Vec::new(),
             dimmed: false,
             idle_countdown: None,
@@ -139,6 +153,7 @@ impl Familiar {
             demo: Demo::design(),
             module_names: Vec::new(),
             orb: OrbRuntime::default(),
+            tuck: Tuck::default(),
             agent: AgentRuntime::default(),
             banner: BannerRuntime::default(),
             card: CardRuntime::default(),

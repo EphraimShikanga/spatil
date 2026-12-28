@@ -309,6 +309,12 @@ font_size = 12
 # position, so the orb keeps telling you it is idle.
 familiar_clock = "analog"          # "analog" | "digital"
 
+# The orb while windows fill its screen. "rim" leaves only a piece of its rim, in the
+# thin gap round the windows. "clock" is a small clock that always shows the time, in a
+# strip down the side of the screen the orb is on. Either way the whole orb comes back
+# when the pointer reaches its corner, or when it has something to show you.
+focused_orb = "rim"               # "rim" | "clock"
+
 # Clicking a status tile (wifi, bluetooth, volume, battery) opens the control
 # application you already have installed -- Spatil does not reimplement them. It opens
 # like a popover: click anywhere outside it and it closes.

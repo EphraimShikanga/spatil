@@ -324,6 +324,11 @@ impl Familiar {
         self.level.timer.kind().is_some()
     }
 
+    /// Level has the orb's face or its strip, or is still handing them back.
+    pub fn level_out(&self) -> bool {
+        self.level_strip_out() || self.level.dial.value > 0.01
+    }
+
     /// The strip owns the orb's strip slot (the crown's tab and strip stay back).
     pub fn level_strip_out(&self) -> bool {
         self.level_showing() || self.level.strip.value() > 0.01

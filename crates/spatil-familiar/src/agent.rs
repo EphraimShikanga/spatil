@@ -315,6 +315,11 @@ impl AgentRuntime {
         })
     }
 
+    /// How lit the camera and microphone light is.
+    pub fn privacy_light(&self) -> f32 {
+        self.privacy_light.value.clamp(0.0, 1.0)
+    }
+
     pub fn tick(&mut self, dt_ms: f32, stiffness: f32, damping: f32) -> AgentLook {
         use AgentPhase::*;
         let dt = dt_ms / 1000.0;

@@ -8,6 +8,7 @@ use smithay::reexports::calloop::timer::{TimeoutAction, Timer};
 use smithay::utils::{Logical, Point, Rectangle};
 use spatil_config::{Corner, SceneMode, SessionState};
 use spatil_familiar::system::{self, AlertRequest, BtRow, MediaRequest, Request, Sources, WifiRequest};
+use spatil_familiar::tuck::Reach;
 use spatil_familiar::{Familiar, geom};
 use spatil_hud::widgets;
 use spatil_services::bluez::{BtRequest, Group};
@@ -27,6 +28,7 @@ use crate::familiar::level::LevelKind;
 use crate::familiar::module::{ModuleId, ModuleState};
 use crate::familiar::sample::{BtState, Source};
 use crate::state::SpatilState;
+use crate::state::glass::GAP;
 
 fn source(present: bool) -> Source {
     if present { Source::Live } else { Source::Absent }
@@ -127,13 +129,17 @@ impl SpatilState {
         geom::Rect::new(units(r.loc.x), units(r.loc.y), units(r.size.w), units(r.size.h))
     }
 
-    /// Where the orb rests when shown, and its corner, in output pixels; also while a
-    /// fullscreen window hides it.
-    pub fn orb_home(&self) -> Option<(Rectangle<i32, Logical>, Corner)> {
-        let (r, corner) = self.familiar.orb_home_in(self.familiar_zone())?;
-        let k = self.familiar_divisor();
-        let px = |v: i32| (v as f64 * k).round() as i32;
-        Some((Rectangle::new((px(r.x), px(r.y)).into(), (px(r.w), px(r.h)).into()), corner))
+    /// Whether the pointer may bring a small orb out: not with something in it, as the corner is
+    /// also a place to drag to.
+    fn reach(&self) -> Reach {
+        let grabbed = self.seat.get_pointer().is_some_and(|p| p.is_grabbed());
+        if self.cursor.touched && self.touch.elsewhere() {
+            Reach::Away
+        } else if grabbed || self.pointer_constraint.is_some() || self.handling_a_window() {
+            Reach::Busy
+        } else {
+            Reach::Free
+        }
     }
 
     pub(crate) fn familiar_facts(&mut self) {
@@ -144,7 +150,10 @@ impl SpatilState {
         let locked = self.session_locked();
         let dimmed = self.idle_dimmed();
         let pointer = self.hud_point(self.pointer_location);
+        let focused = !stands_aside && !self.glasses.shown(&home).is_empty();
+        let gap = (GAP as f64 / self.familiar_divisor()) as f32;
         let familiar = &mut self.familiar;
+        (familiar.focused, familiar.gap) = (focused, gap);
         familiar.now_ms = self.start_time.elapsed().as_secs_f64() * 1000.0;
         familiar.seconds_of_day = seconds_of_day();
         familiar.idle_for_ms = self.last_input.elapsed().as_secs_f32() * 1000.0;
@@ -596,7 +605,12 @@ impl SpatilState {
         let modules = self.shell_modules();
         self.familiar_facts();
         self.fill_familiar(&modules);
+        self.familiar.reach = self.reach();
+        let was_whole = self.familiar.orb_whole();
         self.familiar.tick_orb(dt_ms);
+        if self.familiar.focused && self.familiar.orb_whole() != was_whole && self.familiar.reach == Reach::Free {
+            self.point_if_still();
+        }
         self.cursor_hidden = self.familiar.flight.is_some();
         self.cursor.flight = self.familiar.flight.map(|flight| FlightCursor {
             pos: flight.cursor_pos,
@@ -612,6 +626,7 @@ impl SpatilState {
         hud.segments.clear();
         self.familiar.draw(hud, warn);
         self.wgpu_state.orb_frame = self.familiar.frame.clone();
+        self.wgpu_state.gap_line = self.familiar.rim();
         self.familiar.tick_tooltip(dt_ms);
         self.familiar.tick_chooser(dt_ms);
         self.familiar.tick_menu(dt_ms);

@@ -57,6 +57,8 @@ struct OrbUniform {
     band_highlight: vec4<f32>,
     // Level: dial morph, muted, plain strip (no art, glyphs or line), 0.
     level: vec4<f32>,
+    // Tucked in a corner: opacity, how far the hour marks between the quarters show, stroke width.
+    small: vec4<f32>,
 };
 
 @group(0) @binding(0)
@@ -418,7 +420,7 @@ fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
         let quarter = (k % 3) == 0;
         let level = orb.level.x;
         let rest_inner = select(20.7, 18.5, quarter) * UNIT;
-        let rest_half = select(0.55, 0.9, quarter) * UNIT;
+        let rest_half = select(0.55, 0.9, quarter) * UNIT * orb.small.z;
         let voice_inner = MARK_OUTER - (2.5 + 12.3 * mark_level(k)) * UNIT;
         let mark = radial_sd(
             p,
@@ -427,7 +429,7 @@ fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
             MARK_OUTER,
             mix(mix(rest_half, 0.95 * UNIT, voice), 0.9 * UNIT, level),
         );
-        let rest_alpha = select(0.34, 0.62, quarter) * mix(1.0, 0.7, ambient) * mix(1.0, 0.28, dim);
+        let rest_alpha = select(0.34 * orb.small.y, 0.62, quarter) * mix(1.0, 0.7, ambient) * mix(1.0, 0.28, dim);
         let rest_rgb = veil(f.rgb, vec3<f32>(1.0), rest_alpha);
         // Level: a 16% white base with the lit stroke over it, both composited in sRGB.
         let lit = mix(orb.ink.rgb, orb.quiet.rgb, orb.level.y);
@@ -459,20 +461,21 @@ fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
         // The polygons are in design px; `pd` is the same point in those units.
         let pd = p * 28.0;
         let px_aa = aa * 28.0;
+        let wide = orb.small.z;
 
         if (orb.dial > 0.001 && reach > 0.001) {
             // The hands again, offset (0.5, 1) and filled black at 45%.
             let sp = pd - vec2<f32>(0.5, -1.0);
             let shadow = min(
-                polygon_hand(sp, hour, 0.0, 14.0 * reach, 1.4, 0.95),
-                polygon_hand(sp, minute, -2.8 * reach, 21.8 * reach, 1.05, 0.65),
+                polygon_hand(sp, hour, 0.0, 14.0 * reach, 1.4 * wide, 0.95 * wide),
+                polygon_hand(sp, minute, -2.8 * reach, 21.8 * reach, 1.05 * wide, 0.65 * wide),
             );
             let shade = fill(shadow, px_aa) * orb.dial * (1.0 - ambient);
             f = vec4<f32>(mix(f.rgb, veil(f.rgb, vec3<f32>(0.0), 0.45), shade), f.a);
 
             let hands = min(
-                polygon_hand(pd, hour, 0.0, 14.0 * reach, 1.4, 0.95),
-                polygon_hand(pd, minute, -2.8 * reach, 21.8 * reach, 1.05, 0.65),
+                polygon_hand(pd, hour, 0.0, 14.0 * reach, 1.4 * wide, 0.95 * wide),
+                polygon_hand(pd, minute, -2.8 * reach, 21.8 * reach, 1.05 * wide, 0.65 * wide),
             );
             f = over(f, vec4<f32>(hand_rgb, fill(hands, px_aa) * orb.dial));
         }
@@ -510,6 +513,7 @@ fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
         color = over(color, vec4<f32>(orb.amber.rgb, fill(light_d - 3.6 * UNIT, aa) * orb.agent_c.w));
     }
 
+    color.a *= orb.small.x;
     if (color.a < 0.002) {
         discard;
     }

@@ -124,6 +124,13 @@ impl Default for BannerRuntime {
     }
 }
 
+impl BannerRuntime {
+    /// A banner is on show, or still on its way in or out.
+    pub fn out(&self) -> bool {
+        self.shown.is_some() || self.arrival.is_some() || self.opacity.value() > 0.01
+    }
+}
+
 struct Ink {
     text: [f32; 4],
     label: [f32; 4],

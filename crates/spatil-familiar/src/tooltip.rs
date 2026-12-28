@@ -233,7 +233,7 @@ impl Familiar {
         let font = &self.theme.font;
         let width = spatil_hud::text::measure(&text, font, size, spatil_hud::text::REGULAR);
         let mut color = self.params.accent_color;
-        color[3] = 1.0 - frame.ambient * 0.45;
+        color[3] = (1.0 - frame.ambient * 0.45) * frame.small[0];
         Some(TextRun {
             x: frame.rect[0] + (frame.rect[2] - width) * 0.5,
             y: frame.rect[1] + (frame.rect[3] - spatil_hud::text::line_height(size)) * 0.5,

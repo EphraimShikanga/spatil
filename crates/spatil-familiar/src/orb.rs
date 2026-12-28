@@ -14,6 +14,15 @@ impl OrbRuntime {
     pub fn open_value(&self) -> f32 {
         self.open.value
     }
+
+    pub(crate) fn hovered(&self) -> bool {
+        self.hovered
+    }
+
+    /// On its way to its corner after a drag.
+    pub(crate) fn settling(&self) -> bool {
+        self.pos.is_some()
+    }
 }
 
 const TAU: f32 = std::f32::consts::TAU;
@@ -167,7 +176,7 @@ impl Familiar {
         self.orb.hover.tick(hovered as u8 as f32, stiffness, damping, dt);
         self.orb.open.tick(expanded as u8 as f32, stiffness, damping, dt);
         let busy = self.agent.phase() != crate::agent::AgentPhase::Idle;
-        let ambient_target = (idle && !hovered && !expanded && !busy) as u8 as f32;
+        let ambient_target = (idle && !hovered && !expanded && !busy && self.orb_whole()) as u8 as f32;
         self.orb.ambient.tick(ambient_target, stiffness, damping, dt);
         // The rim is the closed orb's; the card's Foot orb has none.
         self.orb.kept.tick((self.kept_awake() && !expanded) as u8 as f32, stiffness, damping, dt);
@@ -181,6 +190,7 @@ impl Familiar {
 
         self.advance_holds();
         self.settle_orb(dt);
+        self.tick_tuck(dt);
         let Some(rect) = self.orb_rect() else {
             self.clear_orb();
             return;
@@ -188,24 +198,26 @@ impl Familiar {
 
         let secs = self.orb.frozen_clock.unwrap_or(self.seconds_of_day);
         let ambient = self.orb.ambient.value.clamp(0.0, 1.0);
-        let half = rect.w as f32 * 0.5;
+        let drawn = self.tucked(rect);
+        let half = drawn.rect[2] * 0.5;
         let flight = flight_pose(
             ambient,
             (self.pointer.x as f32, self.pointer.y as f32),
-            (rect.x as f32 + half, rect.y as f32 + half),
+            (drawn.rect[0] + half, drawn.rect[1] + half),
             half * FACE,
             TAU * (secs / 60.0).fract(),
         );
 
         self.frame = Some(OrbFrame {
-            rect: rect.to_f32(),
+            rect: drawn.rect,
+            small: [drawn.opacity, drawn.minor, drawn.stroke],
             seconds_of_day: secs,
             open: self.orb.open.value.clamp(0.0, 1.0),
             hover: self.orb.hover.value.clamp(0.0, 1.0),
             dial: if self.params.digits { 0.0 } else { 1.0 },
             ambient,
             hand: flight.hand,
-            card: face_rect(rect.to_f32()),
+            card: face_rect(drawn.rect),
             card_radius: half * FACE,
             blend: 0.0,
             warn: 0.0,
@@ -317,27 +329,14 @@ impl Familiar {
         self.orb.corner.unwrap_or(self.params.corner)
     }
 
-    /// Where the orb rests when shown, and its corner; also while a fullscreen window hides it.
-    pub fn orb_home(&self) -> Option<(Rect, Corner)> {
-        self.orb_home_in(self.zone)
-    }
-
-    pub fn orb_home_in(&self, zone: Rect) -> Option<(Rect, Corner)> {
-        let params = &self.params;
-        if !params.enabled {
-            return None;
-        }
-        let corner = self.orb_corner();
-        corner_rect(zone, corner, params.size, params.margin).map(|rect| (rect, corner))
-    }
-
     fn orb_resting_rect(&self) -> Option<Rect> {
-        if self.stands_aside {
+        if self.stands_aside || !self.params.enabled {
             return None;
         }
-        self.orb_home().map(|(rect, _)| rect)
+        corner_rect(self.zone, self.orb_corner(), self.params.size, self.params.margin)
     }
 
+    /// The whole orb's box, also while it is small: what hangs off the orb hangs off this.
     pub fn orb_rect(&self) -> Option<Rect> {
         let resting = self.orb_resting_rect()?;
         let Some(pos) = self.orb.pos else {
@@ -365,7 +364,11 @@ impl Familiar {
         self.orb.corner.take().is_some()
     }
 
+    /// The orb takes a click at `point`: never while it is small, when its corner is the window's.
     pub fn orb_contains(&self, point: Point) -> bool {
+        if !self.orb_whole() {
+            return false;
+        }
         let Some(rect) = self.orb_rect() else {
             return false;
         };
@@ -451,6 +454,8 @@ impl Familiar {
             "kept_awake": self.kept_awake(),
             "kept": self.orb.kept.value,
             "kept_tooltip": self.kept_awake_tooltip(),
+            "tuck": self.tuck_report(),
+            "drawn": self.frame.as_ref().map(|f| f.rect),
             "open": self.orb.open.value,
             "ambient": self.orb.ambient.value,
             "hand": self.frame.as_ref().map_or(0.0, |f| f.hand),

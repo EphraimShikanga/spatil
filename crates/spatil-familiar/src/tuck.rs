@@ -1,0 +1,194 @@
+//! The orb while windows fill its screen: small in its corner, and whole again when it is needed.
+
+use spatil_config::{Corner, FocusedOrb};
+use spatil_hud::gap_line::{GapLine, Round};
+use spatil_hud::motion::Eased;
+use spatil_hud::widgets::{hex, mix};
+
+use crate::Familiar;
+use crate::agent::AgentPhase;
+use crate::geom::Rect;
+
+/// The small clock's side, and the strip of screen it stands in.
+const CLOCK: f32 = 24.0;
+pub const CLOCK_STRIP: f32 = 32.0;
+/// The gap the rim is drawn for, and the rim's length in it.
+const RIM_GAP: f32 = 8.0;
+const RIM_LEN: f32 = 92.0;
+/// The orb's box fades out over this much of its shrinking, and is gone before the line is done.
+const FADES_BELOW: f32 = 15.0;
+/// How near its corner the pointer brings the orb back, as a share of how far it may then go.
+const ENTERS: f32 = 0.54;
+/// Below this the orb is whole enough to be clicked.
+const WHOLE: f32 = 0.15;
+
+/// Whether the pointer may bring the orb out of its corner.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum Reach {
+    #[default]
+    Free,
+    /// It is holding something: the orb stays as it is.
+    Busy,
+    /// Nobody is pointing: a finger was the last to touch the screen.
+    Away,
+}
+
+#[derive(Default)]
+pub struct Tuck {
+    small: Eased,
+    near: bool,
+}
+
+/// The orb as it is drawn: its box, and what its small size does to its look.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Tucked {
+    pub rect: [f32; 4],
+    pub opacity: f32,
+    /// How far the marks between the quarters show.
+    pub minor: f32,
+    /// The hands' and marks' width, as a multiple of a whole orb's.
+    pub stroke: f32,
+}
+
+impl Tucked {
+    pub fn whole(rect: [f32; 4]) -> Self {
+        Self { rect, opacity: 1.0, minor: 1.0, stroke: 1.0 }
+    }
+}
+
+/// `small` of the way from `whole` to the orb's place in a corner of `zone`.
+fn tucked(whole: [f32; 4], zone: [f32; 4], corner: Corner, look: FocusedOrb, gap: f32, small: f32) -> Tucked {
+    let (side, x, y) = match look {
+        FocusedOrb::Rim => (gap, gap, gap),
+        FocusedOrb::Clock => (CLOCK, CLOCK_STRIP * 0.5, CLOCK),
+    };
+    let right = matches!(corner, Corner::TopRight | Corner::BottomRight);
+    let bottom = matches!(corner, Corner::BottomLeft | Corner::BottomRight);
+    let centre = [
+        if right { zone[0] + zone[2] - x } else { zone[0] + x },
+        if bottom { zone[1] + zone[3] - y } else { zone[1] + y },
+    ];
+    let to = [centre[0] - side * 0.5, centre[1] - side * 0.5, side, side];
+    let rect: [f32; 4] = std::array::from_fn(|i| whole[i] + (to[i] - whole[i]) * small);
+    let minor = ((rect[2] - CLOCK) / (whole[2] - CLOCK).max(1.0)).clamp(0.0, 1.0);
+    let opacity = match look {
+        FocusedOrb::Rim => ((rect[2] - side) / FADES_BELOW).clamp(0.0, 1.0),
+        FocusedOrb::Clock => 1.0,
+    };
+    Tucked { rect, opacity, minor, stroke: 1.0 + 0.8 * (1.0 - minor) }
+}
+
+/// Whether the pointer, `far` from the corner, has the orb out. `room` is how far the whole orb
+/// reaches from it.
+fn stays_near(near: bool, far: f32, room: f32, reach: Reach) -> bool {
+    match reach {
+        Reach::Free => far < if near { room } else { room * ENTERS },
+        Reach::Busy => near && far < room,
+        Reach::Away => false,
+    }
+}
+
+impl Familiar {
+    fn corner_point(&self) -> [f32; 2] {
+        let zone = self.zone.to_f32();
+        let corner = self.orb_corner();
+        [
+            if matches!(corner, Corner::TopRight | Corner::BottomRight) { zone[0] + zone[2] } else { zone[0] },
+            if matches!(corner, Corner::BottomLeft | Corner::BottomRight) { zone[1] + zone[3] } else { zone[1] },
+        ]
+    }
+
+    /// The orb has something to show or is being used, so it is whole wherever the pointer is.
+    fn orb_needed(&self) -> bool {
+        self.agent.phase() != AgentPhase::Idle
+            || self.orb_expanded()
+            || self.orb.open_value() > 0.01
+            || self.orb_dragging()
+            || self.orb.settling()
+            || self.banner.out()
+            || self.level_out()
+            || self.crown_flashing()
+            || self.crown_out()
+    }
+
+    /// Takes the orb into its corner while windows fill its screen, and out when it is needed.
+    pub(crate) fn tick_tuck(&mut self, dt: f32) {
+        let zone = self.zone.to_f32();
+        let at = [self.pointer.x as f32, self.pointer.y as f32];
+        let inside = at[0] >= zone[0] && at[0] <= zone[0] + zone[2] && at[1] >= zone[1] && at[1] <= zone[1] + zone[3];
+        let corner = self.corner_point();
+        let far = if inside { (at[0] - corner[0]).hypot(at[1] - corner[1]) } else { f32::INFINITY };
+        let half = self.params.size * 0.5;
+        let room = (self.params.margin + half) * std::f32::consts::SQRT_2 + half;
+        self.tuck.near = stays_near(self.tuck.near, far, room, self.reach);
+
+        let whole = !self.focused || self.tuck.near || self.orb_held() || self.orb_needed();
+        let target = !whole as u8 as f32;
+        if self.theme.still {
+            self.tuck.small.snap(target);
+        } else {
+            self.tuck.small.tick(target, self.theme.stiffness, self.theme.damping, dt);
+        }
+    }
+
+    /// The pointer is on something the whole orb put out, such as the crown's strip.
+    fn orb_held(&self) -> bool {
+        self.orb_whole() && self.orb.hovered() && self.reach != Reach::Away
+    }
+
+    fn small(&self) -> f32 {
+        self.tuck.small.value.clamp(0.0, 1.0)
+    }
+
+    /// The orb is there to be clicked. While it is small, its corner is the window's.
+    pub fn orb_whole(&self) -> bool {
+        self.small() < WHOLE
+    }
+
+    /// The orb as drawn, where `whole` is its box at full size.
+    pub(crate) fn tucked(&self, whole: Rect) -> Tucked {
+        let whole = whole.to_f32();
+        match self.small() {
+            small if small < 1e-3 => Tucked::whole(whole),
+            small => tucked(whole, self.zone.to_f32(), self.orb_corner(), self.params.focused, self.gap, small),
+        }
+    }
+
+    /// The piece of its rim the orb leaves in the gap, wrapped round its corner.
+    pub fn rim(&self) -> Option<GapLine> {
+        let small = self.small();
+        self.frame.as_ref()?;
+        if self.params.focused != FocusedOrb::Rim || small * RIM_LEN <= 1.0 {
+            return None;
+        }
+        let gaps = self.gap / RIM_GAP;
+        let round = Round::new(self.zone.to_f32(), self.gap);
+        // A camera or microphone in use shows on the rim, as its light does on the orb.
+        let color = mix(hex("#AEB6C2"), self.params.palette.amber, self.agent.privacy_light());
+        Some(GapLine::about(round, round.corner(self.orb_corner()), RIM_LEN * gaps * small, self.gap * 0.5, color))
+    }
+
+    /// The strip of its screen the small clock stands in: how wide, and whether it is on the right.
+    pub fn clock_strip(&self) -> Option<(f32, bool)> {
+        let on_the_right = matches!(self.orb_corner(), Corner::TopRight | Corner::BottomRight);
+        (self.params.enabled && self.params.focused == FocusedOrb::Clock).then_some((CLOCK_STRIP, on_the_right))
+    }
+
+    pub(crate) fn tuck_report(&self) -> serde_json::Value {
+        serde_json::json!({
+            "look": self.params.focused.as_str(),
+            "focused": self.focused,
+            "small": self.small(),
+            "whole": self.orb_whole(),
+            "near": self.tuck.near,
+            "rim": self.rim().map(|line| {
+                let (from, to) = (line.round.at(line.from), line.round.at(line.from + line.len));
+                serde_json::json!({ "from": from, "to": to, "middle": line.round.at(line.from + line.len * 0.5), "len": line.len, "width": line.width })
+            }),
+        })
+    }
+}
+
+#[cfg(test)]
+#[path = "tests/tuck.rs"]
+mod tests;
