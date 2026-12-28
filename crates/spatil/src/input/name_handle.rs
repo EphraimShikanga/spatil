@@ -11,7 +11,7 @@ use spatil_world::body::{Family, Place, Pose};
 use spatil_world::scenery::{Spot, signs};
 
 use crate::input::drag::{BTN_LEFT, BTN_RIGHT, TAP_SLOP};
-use crate::input::raycast::{cursor_ray, raycast_entity};
+use crate::input::raycast::{Ray, cursor_ray, raycast_entity};
 use crate::state::SpatilState;
 
 pub(crate) const MENU: &str = "workspace";
@@ -55,6 +55,8 @@ struct Renaming {
     selected: bool,
     /// Where you were, if you had to move to see the name.
     before: Option<Place>,
+    /// The output whose focused windows stepped back for it.
+    over: Option<String>,
 }
 
 /// The name being typed: its text, where the caret is, and whether all of it is selected.
@@ -109,10 +111,16 @@ impl SpatilState {
         let ray = cursor_ray(self, at)?;
         let camera = &self.outputs.at(at)?.camera;
         let (village, dots, hit) = self.wgpu_state.name_at(&ray, camera, self.names.over)?;
-        let window = raycast_entity(self, at).map(|w| (w.world_hit - ray.origin).magnitude());
         let pose = self.wgpu_state.body.pose();
         let distance = (hit - pose.position).dot(pose.forward());
-        window.is_none_or(|window| (hit - ray.origin).magnitude() < window).then_some(NameUnder { village, distance, dots })
+        self.nothing_before(at, &ray, hit).then_some(NameUnder { village, distance, dots })
+    }
+
+    /// Whether no window at `at` hides something in the world at `point`.
+    fn nothing_before(&self, at: Point<f64, Logical>, ray: &Ray, point: Vector3<f32>) -> bool {
+        let Some(window) = raycast_entity(self, at) else { return !self.in_the_gap(at) };
+        let over = self.is_raised(self.family_root(self.window_entity(window.entity)));
+        !over && (point - ray.origin).magnitude() < (window.world_hit - ray.origin).magnitude()
     }
 
     pub(crate) fn point_at_name(&mut self, over_hud: bool) {
@@ -270,8 +278,7 @@ impl SpatilState {
                 let uncovered = || {
                     let ray = cursor_ray(self, at)?;
                     let (seen, _, hit) = self.wgpu_state.name_at(&ray, &slot.camera, None)?;
-                    let window = raycast_entity(self, at).map(|w| (w.world_hit - ray.origin).magnitude());
-                    Some(seen == village && window.is_none_or(|w| (hit - ray.origin).magnitude() < w))
+                    Some(seen == village && self.nothing_before(at, &ray, hit))
                 };
                 (inside(x) && inside(y) && uncovered() == Some(true)).then_some(at)
             })
@@ -282,8 +289,10 @@ impl SpatilState {
         let Some(name) = self.villages.village(village).map(|v| v.name()) else { return };
         let mut input = TextInput::default();
         input.insert(&name);
+        let here = self.glass_here();
+        let over = (self.name_on_screen(village).is_none() && self.step_back(&here)).then_some(here);
         let before = if self.name_on_screen(village).is_none() { self.go_and_see_name(village) } else { None };
-        self.names.renaming = Some(Renaming { village, input, selected: true, before });
+        self.names.renaming = Some(Renaming { village, input, selected: true, before, over });
         self.names.over = None;
     }
 
@@ -355,6 +364,10 @@ impl SpatilState {
         }
         if let Some(before) = renaming.before {
             self.go_to_place(before);
+        }
+        if let Some(output) = renaming.over {
+            self.glasses.come_back(&output);
+            self.settle_glass();
         }
     }
 

@@ -8,7 +8,7 @@ use spatil_world::landing;
 use spatil_world::switching::{Ending, Owner, Switch};
 use spatil_world::village::{Address, Destination, Square};
 
-use crate::scene::components::{SteppedOut, WindowState};
+use crate::scene::components::SteppedOut;
 use crate::state::SpatilState;
 use crate::state::switching::held;
 
@@ -125,17 +125,11 @@ impl SpatilState {
         }
         let there = |window: &Entity| self.villages.address_of(*window).is_some_and(|a| a.village == number);
         let last = self.window_order().into_iter().find(there);
-        if let Some((raised, _)) = self.raised_here() {
-            if last == Some(raised) {
-                return;
-            }
-            self.step_out(raised);
+        if last.is_some() && last == self.fullscreen_here() {
+            return;
         }
         match last {
-            Some(window) => {
-                self.land_on(window);
-                self.take_up(window, None);
-            }
+            Some(window) => self.take_up(window),
             None => self.go_to_empty_village(number),
         }
         self.villages.visit(number);
@@ -145,6 +139,10 @@ impl SpatilState {
         let layout = self.layout();
         let first = Address { village: number, building: 1, floor: 0, place: 1 };
         let Some(square) = self.villages.square_of(first) else { return };
+        if let Some(window) = self.fullscreen_here() {
+            self.step_out(window);
+        }
+        self.step_back_here();
         let window = layout.window(&layout.site(&square, first), layout.main, 1.0 / crate::scene::WORLD_SCALE);
         let screens = self.screens();
         let on = self.outputs.index_at(self.pointer_location).unwrap_or(0);
@@ -155,13 +153,12 @@ impl SpatilState {
         }
     }
 
-    /// Gives a window you are at the keyboard, back in the state it was in.
-    pub(crate) fn take_up(&mut self, window: Entity, was: Option<WindowState>) {
-        let stepped_out = self.world.satisfies::<&SteppedOut>(window).unwrap_or(false);
-        if let Some(state) = was.or_else(|| stepped_out.then_some(WindowState::Fullscreen)) {
-            self.raise_window(window, state);
-        } else if !self.restore_window(window) {
-            self.focus_entity(window);
+    /// Goes to a window you left, back in the state it was in.
+    pub(crate) fn take_up(&mut self, window: Entity) {
+        let fullscreen = self.world.satisfies::<&SteppedOut>(window).unwrap_or(false);
+        self.go_to_window(window);
+        if fullscreen {
+            self.go_fullscreen(window, None);
         }
     }
 
@@ -173,7 +170,7 @@ impl SpatilState {
         let Some(here) = self.address_at(&self.wgpu_state.body.place(), self.pointer_ahead()) else { return };
         let focused = self.focused_entity().map(|e| self.family_root(e)).and_then(|e| self.villages.address_of(e));
         let from = focused.filter(|a| a.village == here.village).unwrap_or(here);
-        let next = self.villages.neighbour(from, direction, |window| !self.is_minimized(window));
+        let next = self.villages.neighbour(from, direction, |_| true);
         if let Some(next) = next {
             self.go_to_window(next);
         }

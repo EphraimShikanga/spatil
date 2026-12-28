@@ -47,7 +47,7 @@ impl XdgActivationHandler for SpatilState {
         };
         // A token with no client is Spatil's own, made when you started or picked something.
         let asked = token_data.client_id.is_none() || token_data.user_data.get::<FromYou>().is_some();
-        self.window_asks_for_you(entity, asked, launched);
+        self.window_asks_for_you(entity, asked);
     }
 }
 

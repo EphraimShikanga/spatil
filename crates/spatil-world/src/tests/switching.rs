@@ -10,17 +10,11 @@ const ALT: Owner = Owner::Keys(Held { ctrl: false, alt: true, logo: false });
 
 #[test]
 fn the_order_is_most_recent_first_then_never_focused_by_id() {
-    let windows = [(1, 1, None), (2, 2, None), (3, 3, None), (4, 4, None)];
+    let windows = [(1, 1), (2, 2), (3, 3), (4, 4)];
     assert_eq!(switch_order(&[3, 1], &windows), vec![3, 1, 2, 4]);
     assert_eq!(switch_order::<u32>(&[], &windows), vec![1, 2, 3, 4]);
     // Forgotten windows in the MRU are simply not listed.
     assert_eq!(switch_order(&[9, 2], &windows), vec![2, 1, 3, 4]);
-}
-
-#[test]
-fn minimized_windows_come_last_in_the_order_they_went() {
-    let windows = [(1, 1, Some(1)), (2, 2, None), (3, 3, Some(0)), (4, 4, None)];
-    assert_eq!(switch_order(&[1, 4, 3, 2], &windows), vec![4, 2, 3, 1]);
 }
 
 #[test]
@@ -37,7 +31,7 @@ fn the_group_comes_first_and_the_rest_keep_their_order() {
 fn nothing_to_switch_to_is_a_no_op() {
     assert!(Switch::begin(vec![1], Some(1), pose(0.0), ALT).is_none());
     assert!(Switch::<u32>::begin(vec![], None, pose(0.0), ALT).is_none());
-    // A lone window that is not focused (minimized, say) can still be reached.
+    // A lone window that is not focused can still be reached.
     assert!(Switch::begin(vec![1], None, pose(0.0), ALT).is_some());
 }
 
@@ -104,11 +98,4 @@ fn stepping_keeps_the_owner() {
     switch.step(true, |_| true);
     assert_eq!(switch.owner, Owner::Gesture);
     assert_eq!(switch.end(true, |_| true), Ending::Focus(3));
-}
-
-#[test]
-fn minimized_windows_go_last_in_the_order_they_went() {
-    let windows = [(1, None), (2, Some(7)), (3, None), (4, Some(3)), (5, None)];
-    assert_eq!(minimized_last(&windows), vec![1, 3, 5, 4, 2]);
-    assert_eq!(minimized_last::<u32>(&[]), Vec::<u32>::new());
 }

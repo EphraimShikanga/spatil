@@ -134,6 +134,9 @@ impl SpatilState {
             }
         } else {
             // No buffer attached this commit -- nothing to import yet.
+            if let Some(toplevel) = target_toplevel.filter(|t| is_toplevel && !t.is_initial_configure_sent()) {
+                self.begin_toplevel(&toplevel);
+            }
             return;
         }
 
@@ -258,7 +261,7 @@ impl SpatilState {
         self.wgpu_state.set_quad_crop(id, crop);
         self.set_window_size(id, size.0, size.1);
         self.anchor_resized_window(id);
-        self.centre_maximized_window(id);
+        self.centre_in_tile(id);
     }
 }
 

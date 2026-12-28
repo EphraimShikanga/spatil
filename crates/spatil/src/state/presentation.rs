@@ -8,10 +8,9 @@ use spatil_world::animation::Easing;
 use spatil_world::body::Pose;
 
 use crate::scene::WORLD_SCALE;
-use crate::scene::animation::{self, AnimSnapshot, OnComplete, Tween};
+use crate::scene::animation::{self, AnimSnapshot, OnComplete};
 use crate::scene::components::{
-    Maximized, Minimized, Modal, ModalDim, Popup, Presentation, SteppedOut, Tethered, Transform, Transient, WaylandSurface,
-    WindowState,
+    Modal, ModalDim, OnGlass, Popup, Presentation, SteppedOut, Tethered, Transform, Transient, WaylandSurface, WindowState,
 };
 use crate::state::SpatilState;
 
@@ -59,40 +58,67 @@ impl SpatilState {
         }
     }
 
-    /// Every Presented or Fullscreen window, with the output it is raised on.
-    pub fn modal_windows(&self) -> Vec<(Entity, WindowState, String)> {
+    /// Every fullscreen window, with its output.
+    pub(crate) fn fullscreen_windows(&self) -> Vec<(Entity, String)> {
         self.world
             .query::<(&Presentation, &WaylandSurface)>()
             .iter()
-            .filter(|(_, (p, s))| matches!(p.state, WindowState::Presented | WindowState::Fullscreen) && !s.closing)
-            .map(|(entity, (p, _))| (entity, p.state, p.output.clone()))
+            .filter(|(_, (p, s))| p.state == WindowState::Fullscreen && !s.closing)
+            .map(|(entity, (p, _))| (entity, p.output.clone()))
             .collect()
     }
 
-    pub fn modal_on(&self, output: &str) -> Option<(Entity, WindowState)> {
-        self.modal_windows().into_iter().find(|m| m.2 == output).map(|(e, s, _)| (e, s))
+    pub(crate) fn is_fullscreen(&self, entity: Entity) -> bool {
+        self.world.get::<&Presentation>(entity).is_ok_and(|p| p.state == WindowState::Fullscreen)
     }
 
-    /// The modal window on the output under the pointer, else any.
-    pub fn modal_window(&self) -> Option<(Entity, WindowState)> {
-        let modal = self.modal_windows();
-        let here = self.outputs.at(self.pointer_location).map(|s| s.name().to_string());
-        modal.iter().find(|m| Some(&m.2) == here.as_ref()).or(modal.first()).map(|(e, s, _)| (*e, *s))
+    pub(crate) fn fullscreen_on(&self, output: &str) -> Option<Entity> {
+        self.fullscreen_windows().into_iter().find(|(_, on)| on == output).map(|(window, _)| window)
     }
 
-    /// The output a window is raised on: the one it asked for, the one it is already raised
-    /// on, else the one under the pointer. In mirror every output shows the primary's view.
+    /// The fullscreen window that hides the world where you are: on the pointer's output.
+    pub(crate) fn fullscreen_here(&self) -> Option<Entity> {
+        self.fullscreen_on(&self.glass_here())
+    }
+
+    /// The same, else one on any output.
+    pub(crate) fn fullscreen_window(&self) -> Option<Entity> {
+        self.fullscreen_here().or_else(|| self.fullscreen_windows().first().map(|(window, _)| *window))
+    }
+
+    /// Over the world rather than at its place in it.
+    pub(crate) fn is_raised(&self, entity: Entity) -> bool {
+        self.on_glass(entity) || self.world.satisfies::<&Presentation>(entity).unwrap_or(false)
+    }
+
+    /// How far over the world a window is for someone at `output`: 0 in the world, more for what
+    /// is drawn later. None if it isn't in sight from there.
+    pub(crate) fn over_the_world(&self, window: Entity, output: &str) -> Option<u8> {
+        let window = self.family_root(window);
+        let presentation = self.world.get::<&Presentation>(window).ok().map(|p| (p.state, p.output.clone()));
+        let rank = match presentation.as_ref().map(|(state, _)| state) {
+            Some(WindowState::Spotlit) => 3,
+            Some(WindowState::Fullscreen) => 2,
+            None if self.on_glass(window) => 1,
+            None => return Some(0),
+        };
+        let own = || presentation.map(|(_, on)| on).or(self.world.get::<&OnGlass>(window).ok().map(|on| on.output.clone()));
+        let covered = rank == 1 && self.fullscreen_on(output).is_some();
+        (!covered && (!self.independent() || own().as_deref() == Some(output))).then_some(rank)
+    }
+
+    /// The output a window is raised on: the one it asked for, the one it is already on, else the
+    /// one under the pointer. In mirror every output shows the primary's view.
     fn raise_output(&self, entity: Entity, requested: Option<String>) -> String {
-        let primary = || self.outputs.primary().map(|p| p.name().to_string()).unwrap_or_default();
         if self.config.outputs.model_mode().0 == spatil_config::OutputModel::Mirror {
-            return primary();
+            return self.glass_here();
         }
         let known = |name: &String| self.outputs.by_name(name).is_some();
         requested
             .filter(known)
             .or_else(|| self.world.get::<&Presentation>(entity).ok().map(|p| p.output.clone()).filter(known))
-            .or_else(|| self.outputs.at(self.pointer_location).map(|s| s.name().to_string()))
-            .unwrap_or_else(primary)
+            .or_else(|| self.world.get::<&OnGlass>(entity).ok().map(|on| on.output.clone()).filter(known))
+            .unwrap_or_else(|| self.glass_here())
     }
 
     /// Output `name`'s size and the centre of its slice of the image plane at distance 1.
@@ -115,196 +141,106 @@ impl SpatilState {
             .collect()
     }
 
-    /// The window that hides the world, or dims it, where you are: on the pointer's output.
-    pub(crate) fn raised_here(&self) -> Option<(Entity, WindowState)> {
-        match self.config.outputs.model_mode().0 {
-            spatil_config::OutputModel::Mirror => self.modal_window(),
-            _ => self.modal_on(self.outputs.at(self.pointer_location).or(self.outputs.primary())?.name()),
-        }
-    }
-
-    /// Whether `entity`, going fullscreen by itself, would cover a raised window you're using.
+    /// Whether `entity`, going fullscreen by itself, would cover a fullscreen window you're using.
     pub(crate) fn would_cover_unasked(&mut self, entity: Entity, output: Option<String>) -> bool {
         let output = self.raise_output(entity, output);
-        match self.modal_on(&output) {
-            Some((raised, _)) if raised != entity && self.focused_entity() != Some(entity) => !self.asked_for(entity, raised),
+        match self.fullscreen_on(&output) {
+            Some(raised) if raised != entity && self.focused_entity() != Some(entity) => !self.asked_for(entity, raised),
             _ => false,
         }
     }
 
-    /// Puts a raised window back in the world because you're going to another one.
+    /// Ends fullscreen because you're going to another window: coming back makes it fullscreen again.
     pub(crate) fn step_out(&mut self, entity: Entity) {
-        let fullscreen = self.world.get::<&Presentation>(entity).is_ok_and(|p| p.state == WindowState::Fullscreen);
         self.return_to_ambient(entity);
-        if fullscreen {
-            let _ = self.world.insert_one(entity, SteppedOut);
-        }
-    }
-
-    /// Keeps raised windows filling their outputs while you move.
-    pub(crate) fn carry_raised(&mut self) {
-        for (entity, state, output) in self.modal_windows() {
-            let body = self.body_of(&output);
-            if !body.moving() {
-                continue;
-            }
-            let height = self.raised_size(state, &output).1;
-            let carried = self.raised_snapshot(entity, state, height, &output, body.pose());
-            if let Ok((transform, tween)) = self.world.query_one_mut::<(&mut Transform, Option<&mut Tween>)>(entity) {
-                match tween {
-                    Some(tween) => (tween.end.translation, tween.end.rotation) = (carried.translation, carried.rotation),
-                    None => (transform.translation, transform.rotation) = (carried.translation, carried.rotation),
-                }
-            }
-        }
-    }
-
-    pub fn anything_raised(&self) -> bool {
-        self.modal_window().is_some() || !self.spotlit_windows().is_empty()
-    }
-
-    pub fn toggle_present(&mut self) {
-        match self.modal_window() {
-            Some((entity, WindowState::Presented)) => self.return_to_ambient(entity),
-            Some((entity, _)) => {
-                self.return_to_ambient(entity);
-                if let Some(focused) = self.focused_entity() {
-                    self.raise_window(focused, WindowState::Presented);
-                }
-            }
-            None => {
-                if let Some(entity) = self.focused_entity() {
-                    self.raise_window(entity, WindowState::Presented);
-                }
-            }
-        }
+        let _ = self.world.insert_one(entity, SteppedOut);
     }
 
     pub fn toggle_fullscreen(&mut self) {
-        match self.modal_window() {
-            Some((entity, WindowState::Fullscreen)) => self.return_to_ambient(entity),
-            Some((entity, _)) => {
-                // Same window: restoring to Ambient in between would race the
-                // size configure.
-                self.raise_window(entity, WindowState::Fullscreen);
-            }
+        match self.fullscreen_window() {
+            Some(entity) => self.return_to_ambient(entity),
             None => {
                 if let Some(entity) = self.focused_entity() {
-                    self.raise_window(entity, WindowState::Fullscreen);
+                    self.go_fullscreen(entity, None);
                 }
             }
         }
     }
 
-    pub fn dismiss_modal(&mut self) -> bool {
-        match self.modal_window() {
-            Some((entity, _)) => {
-                self.return_to_ambient(entity);
-                true
-            }
-            None => false,
-        }
-    }
-
-    pub fn raise_window(&mut self, entity: Entity, target: WindowState) {
-        self.raise_window_on(entity, target, None);
-    }
-
-    pub fn raise_window_on(&mut self, entity: Entity, target: WindowState, output: Option<String>) {
-        let Some(surface) = self.toplevel_for(entity) else {
-            return;
-        };
+    /// You step inside: it covers its output, over its tile, and hides the world.
+    pub fn go_fullscreen(&mut self, entity: Entity, output: Option<String>) {
         let output = self.raise_output(entity, output);
-        let spotlight = target == WindowState::Spotlit;
-        if !spotlight
-            && let Some((other, _)) = self.modal_on(&output)
-            && other != entity
-        {
+        if let Some(other) = self.fullscreen_on(&output).filter(|other| *other != entity) {
             self.step_out(other);
         }
-
-        let saved = self.world.get::<&Presentation>(entity).ok().map(|p| (p.ambient, p.ambient_size));
-        let (ambient, ambient_size) = match saved {
-            Some(saved) => saved,
-            None => {
-                let Some(resting) = self.resting(entity) else {
-                    return;
-                };
-                (resting, self.configured_size(&surface))
-            }
-        };
-
-        let height = if spotlight {
-            self.natural_height(entity)
-        } else {
-            let (width, height) = self.raised_size(target, &output);
-            let fullscreen = target == WindowState::Fullscreen;
-            surface.with_pending_state(|state| {
-                state.size = Some((width, height).into());
-                if fullscreen {
-                    state.states.set(xdg_toplevel::State::Fullscreen);
-                } else {
-                    state.states.unset(xdg_toplevel::State::Fullscreen);
-                }
-            });
-            surface.send_configure();
-            height
-        };
-
-        let _ = self.world.insert_one(
-            entity,
-            Presentation { state: target, ambient, ambient_size, output: output.clone() },
-        );
-        if !spotlight {
-            // The world behind is modal; further drags are refused by `world_is_modal`.
-            self.cancel_drag();
+        if !self.present(entity, WindowState::Fullscreen, output.clone()) {
+            return;
         }
+        // The world behind can't be reached; further drags are refused by `world_is_modal`.
+        self.cancel_drag();
+        if self.villages.has(entity) {
+            self.glasses.show_on(&output, entity);
+            self.settle_glass();
+        }
+        self.size_presented(entity);
         self.focus_entity(entity);
-
-        let end = self.raised_snapshot(entity, target, height, &output, &self.body_of(&output).place().pose);
-        self.tween_to(entity, end);
+        self.glide_to_presented(entity);
     }
 
-    /// Re-poses every raised window after the outputs' layout or model changed.
-    pub(crate) fn repose_raised(&mut self) {
-        let raised: Vec<(Entity, WindowState, String)> = self
-            .world
-            .query::<(&Presentation, &WaylandSurface)>()
-            .iter()
-            .filter(|(_, (p, s))| p.state != WindowState::Ambient && !s.closing)
-            .map(|(entity, (p, _))| (entity, p.state, p.output.clone()))
-            .collect();
-        for (entity, state, output) in raised {
-            self.raise_window_on(entity, state, Some(output));
+    /// Brings an app's settings up in front of you, at their own size.
+    pub(crate) fn spotlight(&mut self, entity: Entity) {
+        let output = self.raise_output(entity, None);
+        if self.present(entity, WindowState::Spotlit, output) {
+            self.focus_entity(entity);
+            self.glide_to_presented(entity);
         }
     }
 
+    fn present(&mut self, entity: Entity, state: WindowState, output: String) -> bool {
+        let saved = self.world.get::<&Presentation>(entity).ok().map(|p| p.ambient);
+        let Some(ambient) = saved.or_else(|| self.resting(entity)) else { return false };
+        self.world.insert_one(entity, Presentation { state, ambient, output }).is_ok()
+    }
+
+    /// Tells a fullscreen window its output's size.
+    pub(crate) fn size_presented(&mut self, entity: Entity) {
+        let output = self.world.get::<&Presentation>(entity).ok().filter(|p| p.state == WindowState::Fullscreen).map(|p| p.output.clone());
+        let (Some(output), Some(toplevel)) = (output, self.toplevel_for(entity)) else { return };
+        let (w, h) = self.output_slice(&output).0;
+        toplevel.with_pending_state(|state| {
+            state.size = Some(((w as i32).max(1), (h as i32).max(1)).into());
+            state.states.set(xdg_toplevel::State::Fullscreen);
+        });
+        toplevel.send_configure();
+    }
+
+    fn glide_to_presented(&mut self, entity: Entity) {
+        let Ok(output) = self.world.get::<&Presentation>(entity).map(|p| p.output.clone()) else { return };
+        let pose = self.body_of(&output).place().pose;
+        if let Some(end) = self.raised_pose(entity, &pose) {
+            self.tween_to(entity, end);
+        }
+    }
+
+    /// Ends fullscreen or a spotlight: back to its tile, or its place.
     pub fn return_to_ambient(&mut self, entity: Entity) {
-        let Ok(presentation) = self.world.get::<&Presentation>(entity).map(|p| {
-            (p.state, p.ambient, p.ambient_size)
-        }) else {
+        let Ok(Presentation { state, ambient, .. }) = self.world.remove_one::<Presentation>(entity) else {
             return;
         };
-        let (state, ambient, ambient_size) = presentation;
-        if state == WindowState::Ambient {
-            return;
+        if self.on_glass(entity) {
+            return self.fit_tile(entity);
         }
-
-        if state != WindowState::Spotlit
-            && let Some(surface) = self.toplevel_for(entity)
+        if state == WindowState::Fullscreen
+            && let Some(toplevel) = self.toplevel_for(entity)
         {
-            surface.with_pending_state(|state| {
-                state.size = Some(ambient_size.into());
-                state.states.unset(xdg_toplevel::State::Fullscreen);
-            });
-            surface.send_configure();
+            let tile = self.glass_area(&self.glass_here());
+            self.ask_to_fill(&toplevel, &OnGlass { output: String::new(), tile });
         }
-
-        let _ = self.world.remove_one::<Presentation>(entity);
         self.tween_to(entity, self.back_from(entity, ambient));
     }
 
-    pub fn dismiss_on_backdrop(&mut self, hit: Option<Entity>) -> bool {
+    /// A click beside an app's settings puts them away.
+    pub fn dismiss_on_backdrop(&mut self, hit: Option<Entity>) {
         let window = hit.map(|entity| self.family_root(self.window_entity(entity)));
         for entity in self.spotlit_windows() {
             if window == Some(entity) {
@@ -315,15 +251,6 @@ impl SpatilState {
                 false => self.return_to_ambient(entity),
             }
         }
-        let here = self.outputs.at(self.pointer_location).map(|s| s.name().to_string()).unwrap_or_default();
-        let Some((raised, _)) = self.modal_on(&here) else {
-            return false;
-        };
-        if window == Some(raised) {
-            return false;
-        }
-        self.return_to_ambient(raised);
-        true
     }
 
     pub fn scene_report(&self) -> serde_json::Value {
@@ -344,15 +271,14 @@ impl SpatilState {
                     .world
                     .get::<&Presentation>(entity)
                     .map(|p| format!("{:?}", p.state))
-                    .unwrap_or_else(|_| "Ambient".to_string());
+                    .unwrap_or_else(|_| if self.on_glass(entity) { "Focused" } else { "Ambient" }.to_string());
                 serde_json::json!({
                     "entity": format!("{entity:?}"),
                     "window_id": surface.window_id,
                     "state": state,
                     "address": self.address_report(entity),
                     "alone": self.alone_report(entity),
-                    "maximized": self.world.satisfies::<&Maximized>(entity).unwrap_or(false),
-                    "minimized": self.world.satisfies::<&Minimized>(entity).unwrap_or(false),
+                    "glass": self.tile_report(entity),
                     "parent": self.world.get::<&Tethered>(entity).ok()
                         .and_then(|t| self.world.get::<&WaylandSurface>(t.parent).ok().map(|s| s.window_id)),
                     "modal": self.world.satisfies::<&Modal>(entity).unwrap_or(false),
@@ -383,7 +309,8 @@ impl SpatilState {
             "under_cursor": hit.as_ref().map(|h| format!("{:?}", h.entity)),
             "under_cursor_local": hit.as_ref().map(|h| [h.local_point.x, h.local_point.y]),
             "spotlit": self.spotlit_windows().iter().map(|e| format!("{e:?}")).collect::<Vec<_>>(),
-            "modal": self.modal_window().map(|(e, s)| format!("{e:?} {s:?}")),
+            "fullscreen": self.fullscreen_window().and_then(|e| self.world.get::<&WaylandSurface>(e).ok().map(|s| s.window_id)),
+            "glass": self.glass_report(),
             "ime_popup": self.ime_popup_rect(),
             "lid_closed": self.lid_closed,
             "idle_inhibitors": self.idle_inhibitors_report(),
@@ -405,52 +332,34 @@ impl SpatilState {
         })
     }
 
-    fn natural_height(&self, entity: Entity) -> i32 {
-        self.world
-            .get::<&WaylandSurface>(entity)
-            .map(|s| s.size.1 as i32)
-            .unwrap_or(0)
-            .max(1)
-    }
-
-    fn raised_size(&self, target: WindowState, output: &str) -> (i32, i32) {
-        let (w, h) = { let ((w, h), _) = self.output_slice(output); (w as f32, h as f32) };
-        let fill = match target {
-            WindowState::Fullscreen => 1.0,
-            _ => self.config.input.present_fill.clamp(0.1, 1.0),
+    pub(crate) fn presented_pose(&self, entity: Entity, presentation: &Presentation, pose: &Pose) -> Option<AnimSnapshot> {
+        let surface = self.world.get::<&WaylandSurface>(entity).ok()?.size;
+        let ((_, h), centre) = self.output_slice(&presentation.output);
+        let (height, fill) = match presentation.state {
+            WindowState::Fullscreen => (h as f32, 1.0),
+            _ => (surface.1.max(1) as f32, self.config.shell.spotlight_fill.clamp(0.1, 1.0)),
         };
-        (((w * fill) as i32).max(1), ((h * fill) as i32).max(1))
-    }
-
-    fn raised_snapshot(&self, entity: Entity, target: WindowState, height_px: i32, output: &str, pose: &Pose) -> AnimSnapshot {
-        let fill = match target {
-            WindowState::Fullscreen => 1.0,
-            WindowState::Spotlit => self.config.shell.spotlight_fill.clamp(0.1, 1.0),
-            _ => self.config.input.present_fill.clamp(0.1, 1.0),
-        };
-        let height = height_px as f32 / WORLD_SCALE;
         // Every output's logical pixel spans the same angle: a fill of this output's height is
         // a fill of the primary's scaled by the heights.
-        let ((_, h), centre) = self.output_slice(output);
         let fill = fill * (h / self.primary_size().1.max(1.0)) as f32;
-        let translation = self.wgpu_state.fit_placement(height, fill, centre, pose);
-        let rotation = pose.rotation();
+        let now = self.world.get::<&Transform>(entity).ok().map(|t| t.scale)?;
+        Some(AnimSnapshot {
+            translation: self.wgpu_state.fit_placement(height / WORLD_SCALE, fill, centre, pose),
+            rotation: pose.rotation(),
+            scale: self.natural_scale(entity).unwrap_or(now),
+            opacity: 1.0,
+        })
+    }
 
-        let mut snapshot = self
-            .world
-            .get::<&Transform>(entity)
-            .map(|t| AnimSnapshot::of(&t))
-            .unwrap_or(AnimSnapshot {
-                translation: Vector3::new(0.0, 0.0, 0.0),
-                rotation,
-                scale: Vector3::new(1.0, 1.0, 1.0),
-                opacity: 1.0,
-            });
-        snapshot.translation = translation;
-        snapshot.rotation = rotation;
-        snapshot.scale = self.natural_scale(entity).unwrap_or(snapshot.scale);
-        snapshot.opacity = 1.0;
-        snapshot
+    /// Where it rests, or is on the way to.
+    pub(crate) fn resting(&self, entity: Entity) -> Option<AnimSnapshot> {
+        self.home(entity).or_else(|| animation::resting_pose(&self.world, entity))
+    }
+
+    /// One unit a thousand of its buffer's pixels. None before its first.
+    fn natural_scale(&self, entity: Entity) -> Option<Vector3<f32>> {
+        let (w, h) = self.world.get::<&WaylandSurface>(entity).ok()?.size;
+        (w > 0 && h > 0).then(|| Vector3::new(w as f32 / WORLD_SCALE, h as f32 / WORLD_SCALE, 1.0))
     }
 
     pub(crate) fn tween_to(&mut self, entity: Entity, end: AnimSnapshot) {
@@ -463,7 +372,7 @@ impl SpatilState {
             }
             return;
         }
-        let duration = self.config.animation.present_ms;
+        let duration = self.config.animation.open_ms;
         animation::tween_entity(
             &mut self.world,
             entity,
@@ -482,22 +391,6 @@ impl SpatilState {
         }
     }
 
-    /// Brings a window to the user: spotlit if it was out in the world, and focused.
-    pub fn activate_window(&mut self, entity: Entity) {
-        let entity = self.family_root(entity);
-        if self.restore_window(entity) {
-            return;
-        }
-        let raised = self
-            .world
-            .get::<&Presentation>(entity)
-            .is_ok_and(|p| p.state != WindowState::Ambient);
-        if !raised {
-            self.raise_window(entity, WindowState::Spotlit);
-        }
-        self.focus_entity(entity);
-    }
-
     pub(crate) fn toplevel_for(&self, entity: Entity) -> Option<ToplevelSurface> {
         let surface_id = self.world.get::<&WaylandSurface>(entity).ok()?.id.clone();
         self.toplevels
@@ -506,27 +399,24 @@ impl SpatilState {
             .cloned()
     }
 
-    pub(crate) fn configured_size(&self, surface: &ToplevelSurface) -> (i32, i32) {
-        surface
-            .current_state()
-            .size
-            .map(|s| (s.w, s.h))
-            .unwrap_or((
-                self.config.windows.default_width,
-                self.config.windows.default_height,
-            ))
+    pub fn entity_for_window_id(&self, window_id: u32) -> Option<Entity> {
+        self.world
+            .query::<&WaylandSurface>()
+            .iter()
+            .find(|(_, s)| s.window_id == window_id && !s.closing && window_id != crate::scene::components::POPUP_WINDOW_ID)
+            .map(|(entity, _)| entity)
     }
 
-    /// A presented or spotlit window dims the world on its own output.
+    /// A spotlit window dims the world on its own output.
     pub fn tick_backdrop(&mut self, dt_ms: f32) {
         let dimming: Vec<String> = self
             .world
             .query::<(&Presentation, &WaylandSurface)>()
             .iter()
-            .filter(|(_, (p, s))| matches!(p.state, WindowState::Presented | WindowState::Spotlit) && !s.closing)
+            .filter(|(_, (p, s))| p.state == WindowState::Spotlit && !s.closing)
             .map(|(_, (p, _))| p.output.clone())
             .collect();
-        let step = if self.config.animation.enabled { dt_ms / self.config.animation.present_ms.max(1.0) } else { 1.0 };
+        let step = if self.config.animation.enabled { dt_ms / self.config.animation.open_ms.max(1.0) } else { 1.0 };
         let names: Vec<String> = self.outputs.iter().map(|s| s.name().to_string()).collect();
         let dims = &mut self.wgpu_state.backdrop_dim;
         dims.retain(|name, _| names.contains(name));
@@ -537,7 +427,3 @@ impl SpatilState {
         }
     }
 }
-
-#[cfg(test)]
-#[path = "../tests/state/presentation.rs"]
-mod tests;

@@ -2,25 +2,11 @@
 
 use crate::body::Place;
 
-/// Windows by recency (never-focused ones after, by id), then the minimized ones.
-pub fn switch_order<T: Copy + PartialEq>(mru: &[T], windows: &[(T, u32, Option<u64>)]) -> Vec<T> {
-    let mut sorted: Vec<&(T, u32, Option<u64>)> = windows.iter().collect();
-    sorted.sort_by_key(|(w, id, _)| (mru.iter().position(|m| m == w).unwrap_or(usize::MAX), *id));
-    let entries: Vec<(T, Option<u64>)> = sorted.into_iter().map(|(w, _, order)| (*w, *order)).collect();
-    minimized_last(&entries)
-}
-
-/// Windows as given, then the minimized ones in the order they went.
-pub fn minimized_last<T: Copy>(windows: &[(T, Option<u64>)]) -> Vec<T> {
-    let mut minimized: Vec<(T, u64)> =
-        windows.iter().filter_map(|(w, order)| order.map(|o| (*w, o))).collect();
-    minimized.sort_by_key(|(_, order)| *order);
-    windows
-        .iter()
-        .filter(|(_, order)| order.is_none())
-        .map(|(w, _)| *w)
-        .chain(minimized.into_iter().map(|(w, _)| w))
-        .collect()
+/// Windows by recency, never-focused ones after, by id.
+pub fn switch_order<T: Copy + PartialEq>(mru: &[T], windows: &[(T, u32)]) -> Vec<T> {
+    let mut sorted: Vec<&(T, u32)> = windows.iter().collect();
+    sorted.sort_by_key(|(w, id)| (mru.iter().position(|m| m == w).unwrap_or(usize::MAX), *id));
+    sorted.into_iter().map(|(w, _)| *w).collect()
 }
 
 /// `order` with `group` first: what is on the glass is a glance away, the rest a turn.
@@ -94,6 +80,11 @@ impl<T: Copy + PartialEq> Switch<T> {
 
     pub fn candidate(&self) -> Option<T> {
         self.stepped.then(|| self.index.map(|i| self.candidates[i])).flatten()
+    }
+
+    /// Where you were when it began.
+    pub fn start(&self) -> Place {
+        self.start
     }
 
     pub fn candidates(&self) -> &[T] {

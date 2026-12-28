@@ -17,7 +17,7 @@ use super::night_light::NightLightUniform;
 use super::particles::ParticleUniform;
 use super::pipeline;
 use super::shadow::LightUniform;
-use crate::scene::components::{ModalDim, Popup, Presentation, Tethered, Transform, WaylandSurface, WindowState};
+use crate::scene::components::{ModalDim, OnGlass, Popup, Presentation, Tethered, Transform, WaylandSurface, WindowState};
 use crate::scene::systems::{POPUP_LIFT, update_world_matrices};
 use crate::state::window_back::LABEL_SCALE;
 
@@ -126,8 +126,20 @@ struct Windows {
     ambient: Vec<(Drawn, f32)>,
     /// In the world, and near enough to see through.
     fading: Vec<(Drawn, f32)>,
-    /// Raised over it.
+    /// Over it: in a tile, or fullscreen.
     raised: Vec<(Drawn, f32)>,
+    /// Over all of those.
+    spotlit: Vec<(Drawn, f32)>,
+}
+
+/// What a window over the world is there as.
+#[derive(Debug, Clone, Copy, PartialEq)]
+enum Raised {
+    Tiled,
+    Fullscreen,
+    Spotlit,
+    /// On the glass of an output with a view of its own.
+    Elsewhere,
 }
 
 /// How a window in the world looks from the eye.
@@ -152,6 +164,8 @@ pub struct RenderTarget<'a> {
     pub camera: &'a Camera,
     /// What `camera` sees it through.
     pub screen: Screen,
+    /// Nothing over the world on other outputs is in sight from here.
+    pub own_view: bool,
     /// How much of the world a fade covers, 0 to 1.
     pub veil: f32,
     /// Layer surfaces, the orb and Familiar's panels.
@@ -203,15 +217,18 @@ impl WgpuState {
         // Only on its own output: the others keep showing the world.
         let (raised, world_hidden) = {
             let mut world_hidden = false;
-            let raised: HashMap<hecs::Entity, WindowState> = world
-                .query::<(&Presentation, &WaylandSurface)>()
-                .iter()
-                .filter(|(_, (p, s))| p.state != WindowState::Ambient && s.visible)
-                .map(|(entity, (p, _))| {
-                    world_hidden |= p.state == WindowState::Fullscreen && p.output == target.name;
-                    (entity, p.state)
-                })
-                .collect();
+            let mut raised: HashMap<hecs::Entity, Raised> = HashMap::new();
+            for (entity, (presentation, on, surface)) in world.query::<(Option<&Presentation>, Option<&OnGlass>, &WaylandSurface)>().iter() {
+                let Some(output) = presentation.map(|p| &p.output).or(on.map(|on| &on.output)).filter(|_| surface.visible) else { continue };
+                let state = match presentation.map(|p| p.state) {
+                    _ if target.own_view && output != target.name => Raised::Elsewhere,
+                    Some(WindowState::Fullscreen) => Raised::Fullscreen,
+                    Some(WindowState::Spotlit) => Raised::Spotlit,
+                    None => Raised::Tiled,
+                };
+                world_hidden |= state == Raised::Fullscreen && output == target.name;
+                raised.insert(entity, state);
+            }
             (raised, world_hidden)
         };
         let field_alpha = if world_hidden { 0.0 } else { presence };
@@ -308,13 +325,12 @@ impl WgpuState {
                 pass.set_bind_group(0, &self.veil.uniform_bind_group, &[]);
                 pass.draw(0..3, 0..1);
             }
-            // The world is complete; darken all of it, then the modal window draws
-            // on top undimmed.
+            // Everything but an app's settings darkens.
+            self.draw_windows(&mut pass, &self.quad_pipeline.over, &windows.raised);
             if draw_backdrop {
                 self.draw_backdrop(&mut pass);
             }
-            // A window at the raised window's depth (a maximized one) must not punch through it.
-            self.draw_windows(&mut pass, &self.quad_pipeline.over, &windows.raised);
+            self.draw_windows(&mut pass, &self.quad_pipeline.over, &windows.spotlit);
             self.draw_layers(&mut pass, &layers);
             // Idle: every window and layer darkens, even fullscreen; the orb and its strip stay
             // bright, and Familiar shows nothing else while dimmed.
@@ -336,7 +352,7 @@ impl WgpuState {
         self.submit_frame(encoder.finish());
         let hud = target.hud;
         FrameDraw {
-            windows: [&windows.ambient, &windows.fading, &windows.raised]
+            windows: [&windows.ambient, &windows.fading, &windows.raised, &windows.spotlit]
                 .iter()
                 .map(|list| list.iter().filter(|(drawn, _)| matches!(drawn, Drawn::Surface(_))).count())
                 .sum(),
@@ -357,7 +373,7 @@ impl WgpuState {
         world: &hecs::World,
         view: &View,
         screen: &Screen,
-        raised: &HashMap<hecs::Entity, WindowState>,
+        raised: &HashMap<hecs::Entity, Raised>,
         world_hidden: bool,
         presence: f32,
     ) -> Windows {
@@ -417,9 +433,8 @@ impl WgpuState {
                 continue;
             }
             let window = popup.map_or(entity, |popup| popup.root);
-            let state = raised.get(&family(window).0).copied().unwrap_or(WindowState::Ambient);
-            let modal = state != WindowState::Ambient;
-            if world_hidden && !modal {
+            let state = raised.get(&family(window).0).copied();
+            if state == Some(Raised::Elsewhere) || world_hidden && matches!(state, None | Some(Raised::Tiled)) {
                 continue;
             }
             let look = looks.get(&window);
@@ -429,7 +444,7 @@ impl WgpuState {
                 continue;
             }
             // Aether's glass would let the clear colour bleed through the pane.
-            let alpha = if state == WindowState::Fullscreen { 1.0 } else { window_alpha };
+            let alpha = if state == Some(Raised::Fullscreen) { 1.0 } else { window_alpha };
             if let Some(idx) = self
                 .quads
                 .iter()
@@ -437,8 +452,9 @@ impl WgpuState {
             {
                 let model = transform.world_matrix;
                 let focused = self
-                    .focused_surface
+                    .highlight
                     .as_ref()
+                    .or(self.focused_surface.as_ref())
                     .is_some_and(|id| *id == wayland_surface.id);
                 let quad = &self.quads[idx].1.quad;
                 self.queue.write_buffer(
@@ -476,10 +492,11 @@ impl WgpuState {
                     }
                     None => sort_key(entity, depth_key.get(&entity).copied().unwrap_or_else(|| view.nearness(&model))),
                 };
-                let list = match (modal, solidity < 1.0) {
-                    (true, _) => &mut windows.raised,
-                    (false, true) => &mut windows.fading,
-                    (false, false) => &mut windows.ambient,
+                let list = match state {
+                    Some(Raised::Spotlit) => &mut windows.spotlit,
+                    Some(_) => &mut windows.raised,
+                    None if solidity < 1.0 => &mut windows.fading,
+                    None => &mut windows.ambient,
                 };
                 list.push((Drawn::Surface(idx), key));
                 if let Some(look) = look.filter(|l| l.behind && popup.is_none())
@@ -494,6 +511,7 @@ impl WgpuState {
         windows.ambient.sort_by(back_to_front);
         windows.fading.sort_by(back_to_front);
         windows.raised.sort_by(back_to_front);
+        windows.spotlit.sort_by(back_to_front);
         windows
     }
 

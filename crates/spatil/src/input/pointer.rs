@@ -181,13 +181,9 @@ impl SpatilState {
         }
         if button_state == ButtonState::Pressed && !on_hud {
             let hit = raycast_entity(self, self.pointer_location).map(|h| h.entity);
-            // A click on a minimized window brings it back rather than reaching the app.
-            if let Some(window) = hit.map(|entity| self.window_entity(entity))
-                && self.restore_window(window)
-            {
-                return;
-            }
-            if self.dismiss_on_backdrop(hit) {
+            self.dismiss_on_backdrop(hit);
+            if hit.is_none() && self.in_the_gap(self.pointer_location) {
+                self.travel.keep_button(button_code);
                 return;
             }
             if self.begin_drag(button_code, self.pointer_location) {

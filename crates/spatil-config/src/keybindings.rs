@@ -89,8 +89,10 @@ pub enum Action {
     /// Turns you until this window is on the next monitor.
     NextMonitor,
     MoveWindow(Direction),
-    Present,
-    Dismiss,
+    /// The focused windows go back to their places, or come forward again.
+    ToggleGroup,
+    /// Tiles the windows on the floor you're at.
+    TileFloor,
     Fullscreen,
     Minimize,
     /// Walks one step forward or back.
@@ -175,8 +177,8 @@ impl Action {
             "close_window" | "close" => Some(Action::CloseWindow),
             "quit" | "exit" => Some(Action::Quit),
             "toggle_scene" => Some(Action::ToggleScene),
-            "present" => Some(Action::Present),
-            "dismiss" => Some(Action::Dismiss),
+            "toggle_group" => Some(Action::ToggleGroup),
+            "tile_floor" => Some(Action::TileFloor),
             "fullscreen" => Some(Action::Fullscreen),
             "minimize" => Some(Action::Minimize),
             "focus_next" => Some(Action::FocusNext),

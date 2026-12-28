@@ -21,8 +21,15 @@ use crate::input::resize::Edges;
 use crate::state::SpatilState;
 use crate::scene::animation::{self, AnimSnapshot, OnComplete};
 use crate::scene::components::{
-    Spotlight, Transform, Transient, Unplaced, WaylandSurface, WindowState,
+    OnGlass, Spotlight, Transform, Transient, Unplaced, WaylandSurface,
 };
+
+/// The configure a request is owed. Before the first one, that one answers it.
+pub(crate) fn answer(toplevel: &ToplevelSurface) {
+    if toplevel.is_initial_configure_sent() {
+        toplevel.send_configure();
+    }
+}
 
 impl XdgShellHandler for SpatilState {
     fn xdg_shell_state(&mut self) -> &mut XdgShellState {
@@ -33,19 +40,13 @@ impl XdgShellHandler for SpatilState {
         if let Some(output) = self.output_under_pointer() {
             crate::state::frame_callbacks::prefer_output(surface.wl_surface(), &output);
         }
-        let default_size = (
-            self.config.windows.default_width,
-            self.config.windows.default_height,
-        );
-        // Behind a raised window it can't be seen: whether it gets the keyboard waits until it shows.
-        let focused = !self.session_locked() && self.raised_here().is_none();
-        surface.with_pending_state(|state| {
-            state.size = Some(default_size.into());
-            if focused {
+        // Behind a fullscreen window it can't be seen: whether it gets the keyboard waits until it shows.
+        let focused = !self.session_locked() && self.fullscreen_here().is_none();
+        if focused {
+            surface.with_pending_state(|state| {
                 state.states.set(xdg_toplevel::State::Activated);
-            }
-        });
-        surface.send_configure();
+            });
+        }
 
         self.toplevels.push(surface.clone());
 
@@ -87,6 +88,7 @@ impl XdgShellHandler for SpatilState {
 
         if let Some(entity) = entity_to_close {
             self.drop_drag_of(entity);
+            self.leave_glass(entity);
             self.villages.close(entity);
             self.release_dialogs_of(entity);
             self.drop_resize_of(entity);
@@ -133,19 +135,19 @@ impl XdgShellHandler for SpatilState {
         match self.entity_for_surface(&surface.wl_surface().id()) {
             // A tethered dialog's place is in front of its window.
             Some(entity) if self.is_dialog(entity) => {
-                surface.send_configure();
+                answer(&surface);
             }
             Some(entity) => {
                 let named = output.as_ref().and_then(Output::from_resource).map(|o| o.name());
                 if self.would_cover_unasked(entity, named.clone()) {
-                    surface.send_configure();
+                    answer(&surface);
                     return;
                 }
-                self.raise_window_on(entity, WindowState::Fullscreen, named);
+                self.go_fullscreen(entity, named);
             }
             // No scene entity yet: the client is still owed a configure or it hangs.
             None => {
-                surface.send_configure();
+                answer(&surface);
             }
         }
     }
@@ -154,7 +156,7 @@ impl XdgShellHandler for SpatilState {
         match self.entity_for_surface(&surface.wl_surface().id()) {
             Some(entity) => self.return_to_ambient(entity),
             None => {
-                surface.send_configure();
+                answer(&surface);
             }
         }
     }
@@ -195,7 +197,7 @@ impl XdgShellHandler for SpatilState {
         let Some(entity) = self.entity_for_surface(&surface.wl_surface().id()) else {
             return;
         };
-        if self.is_maximized(entity) {
+        if self.on_glass(entity) {
             return;
         }
         if let Some(start) = self.client_grab_start(&surface, serial) {
@@ -214,11 +216,11 @@ impl XdgShellHandler for SpatilState {
     fn maximize_request(&mut self, surface: ToplevelSurface) {
         match self.entity_for_surface(&surface.wl_surface().id()) {
             Some(entity) if self.is_dialog(entity) => {
-                surface.send_configure();
+                answer(&surface);
             }
             Some(entity) => self.maximize_window(entity),
             None => {
-                surface.send_configure();
+                answer(&surface);
             }
         }
     }
@@ -227,14 +229,14 @@ impl XdgShellHandler for SpatilState {
         match self.entity_for_surface(&surface.wl_surface().id()) {
             Some(entity) => self.unmaximize_window(entity),
             None => {
-                surface.send_configure();
+                answer(&surface);
             }
         }
     }
 
     fn minimize_request(&mut self, surface: ToplevelSurface) {
         if let Some(entity) = self.entity_for_surface(&surface.wl_surface().id()) {
-            self.minimize_window(entity);
+            self.send_back(entity);
         }
     }
 
@@ -332,6 +334,25 @@ impl XdgShellHandler for SpatilState {
 
     fn popup_destroyed(&mut self, surface: PopupSurface) {
         self.despawn_popup(&surface.wl_surface().id());
+    }
+}
+
+impl SpatilState {
+    /// The first configure: the size it will have where it opens, so it draws itself once.
+    pub(crate) fn begin_toplevel(&mut self, toplevel: &ToplevelSurface) {
+        let Some(entity) = self.entity_for_surface(&toplevel.wl_surface().id()) else { return };
+        let centred = self.world.satisfies::<&Spotlight>(entity).unwrap_or(false);
+        if self.is_dialog(entity) {
+            toplevel.with_pending_state(|state| state.size = None);
+        } else if !centred && !self.session_locked() && self.may_be_moved() && self.fullscreen_here().is_none_or(|over| self.asked_for(entity, over)) {
+            let output = self.glass_here();
+            let tile = self.glass_area(&output);
+            self.fill(toplevel, &OnGlass { output, tile }, true);
+        } else {
+            let size = (self.config.windows.default_width, self.config.windows.default_height);
+            toplevel.with_pending_state(|state| state.size = Some(size.into()));
+        }
+        toplevel.send_configure();
     }
 }
 

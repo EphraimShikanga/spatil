@@ -148,7 +148,7 @@ fn keeps_travelling(action: &Action) -> bool {
 }
 
 impl SpatilState {
-    /// Locked, or a window is raised, being switched to, dragged or resized.
+    /// Locked, or a window is fullscreen, being switched to, dragged or resized.
     pub(crate) fn busy_with_a_window(&self) -> bool {
         self.world_is_modal() || self.handling_a_window()
     }
@@ -158,6 +158,7 @@ impl SpatilState {
         self.session_locked()
             || self.switching()
             || self.drag.is_some()
+            || self.pull.is_some()
             || self.resize.as_ref().is_some_and(|r| !r.released)
             || self.window_grab_active()
     }

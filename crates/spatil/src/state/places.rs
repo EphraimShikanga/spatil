@@ -12,7 +12,7 @@ use spatil_world::village::{Address, Destination, Stand, Villages, apart};
 
 use crate::scene::WORLD_SCALE;
 use crate::scene::animation::{self, AnimSnapshot, OnComplete, Tween};
-use crate::scene::components::{Maximized, Minimized, Spring, Transform, Velocity, WaylandSurface};
+use crate::scene::components::{Spring, Transform, Velocity, WaylandSurface};
 use crate::state::SpatilState;
 
 const PIXEL: f32 = 1.0 / WORLD_SCALE;
@@ -60,11 +60,9 @@ impl SpatilState {
         self.home_of_size(entity, [saved.scale.x, saved.scale.y]).unwrap_or(saved)
     }
 
-    /// Off its place for now: raised, maximized, minimized or in your hands.
+    /// Off its place for now: over the world, or in your hands.
     fn away(&self, entity: Entity) -> bool {
         self.is_raised(entity)
-            || self.is_maximized(entity)
-            || self.is_minimized(entity)
             || self.holding(entity)
             || self.resize.as_ref().is_some_and(|r| r.entity == entity)
     }
@@ -77,7 +75,10 @@ impl SpatilState {
             let (x, y) = resize.units_per_px();
             return Vector3::new(size.0 as f32 * x, size.1 as f32 * y, 1.0);
         }
-        let home = match self.is_raised(entity) || self.is_maximized(entity) {
+        if let Some([width, height]) = self.drawn_on_glass(entity, size) {
+            return Vector3::new(width, height, 1.0);
+        }
+        let home = match self.is_raised(entity) {
             true => None,
             false => self.home_of_size(entity, natural),
         };
@@ -103,18 +104,6 @@ impl SpatilState {
 
     /// Sends a window to its place, over `ms` if it is shown.
     pub(crate) fn go_home(&mut self, entity: Entity, ms: f32) {
-        if self.is_minimized(entity) {
-            let Some(home) = self.home(entity) else { return };
-            let depth = self.config.scene_graph.minimize_depth;
-            let sunk = crate::state::window_state::sunk(home.translation, self.wgpu_state.eye.forward(), depth);
-            if let Ok(transform) = self.world.query_one_mut::<&mut Transform>(entity) {
-                transform.rotation = home.rotation;
-            }
-            if let Ok(mut minimized) = self.world.get::<&mut Minimized>(entity) {
-                minimized.pose = home;
-            }
-            return self.spring_to(entity, sunk);
-        }
         if self.away(entity) {
             return;
         }
@@ -146,23 +135,8 @@ impl SpatilState {
             sites(&self.villages).into_iter().filter(|now| Some(now.0) != held && !self.is_modelled(now.0) && !before.contains(now)).map(|(window, _)| window).collect();
         for window in moved {
             self.go_home(window, self.config.animation.open_ms);
-            self.refit_at_home(window);
         }
         result
-    }
-
-    /// A maximized window's place moved, and its monitor-filling size with it.
-    pub(crate) fn refit_at_home(&mut self, entity: Entity) {
-        if self.is_minimized(entity) || !self.is_maximized(entity) {
-            return;
-        }
-        let from = self.place_before(entity);
-        if let (Some(from), Ok(mut maximized)) = (from, self.world.get::<&mut Maximized>(entity)) {
-            maximized.from = from;
-        }
-        if let Some(toplevel) = self.toplevel_for(entity) {
-            self.fit_maximized(entity, &toplevel);
-        }
     }
 
     /// Gives a window that place. It hasn't moved yet when this returns true, but any others that
@@ -252,15 +226,6 @@ impl SpatilState {
         for entity in self.villages.everyone() {
             self.go_home(entity, ms);
         }
-        let maximized: Vec<Entity> = self.world.query::<&Maximized>().iter().map(|(entity, _)| entity).collect();
-        for entity in maximized {
-            let from = self.home(entity).and_then(|_| self.place_before(entity));
-            if let (Some(from), Ok(mut maximized)) = (from, self.world.get::<&mut Maximized>(entity)) {
-                maximized.from = from;
-            }
-        }
-        self.refit_maximized_windows();
-
         let family = self.wgpu_state.family();
         let live = self.stand_again(self.wgpu_state.body.place(), &old, &layout);
         let body = &mut self.wgpu_state.body;

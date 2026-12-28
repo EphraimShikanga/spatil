@@ -11,8 +11,6 @@ pub const WINDOW_COMMANDS: &[&str] = &[
     "place_alone",
     "show",
     "map",
-    "restore",
-    "restore_window",
     "close",
 ];
 
@@ -21,6 +19,7 @@ pub fn renamed(command: &str) -> Option<&'static str> {
     match command {
         "village" => Some("; it is now called \"workspace\""),
         "rename_village" => Some("; it is now called \"rename_workspace\""),
+        "restore" | "restore_window" => Some("; \"land\" brings a window to you"),
         _ => None,
     }
 }

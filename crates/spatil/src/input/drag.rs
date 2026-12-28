@@ -39,6 +39,11 @@ const AT_REST: Duration = Duration::from_millis(100);
 /// How soon a window follows what a place does to it, per second: a third of a second in all.
 const SNAPS: f32 = 16.0;
 
+/// How far a window on the glass is pulled before it comes away, in pixels.
+const COMES_AWAY: f64 = 24.0;
+/// The most of the view's height a window in your hands takes.
+const IN_HAND: f32 = 0.5;
+
 /// Pointer travel (host px) under which a press is still a tap.
 pub const TAP_SLOP: f64 = 6.0;
 
@@ -59,6 +64,15 @@ pub enum DragKind {
 pub(crate) enum Held {
     Window(Entity),
     Village(Carried),
+}
+
+/// A pull on a window on the glass, not far enough yet for it to come away.
+pub(crate) struct Pull {
+    entity: Entity,
+    kind: DragKind,
+    client: bool,
+    from: Point<f64, Logical>,
+    grabbed_at: Vector3<f32>,
 }
 
 pub(crate) struct Drag {
@@ -91,6 +105,11 @@ pub(crate) struct Drag {
     pub(super) carried: bool,
     /// Seconds against the left or right side, and against the top or bottom.
     against: [f32; 2],
+    /// How large it is drawn in your hands, and how large it is on the way to be.
+    size: f32,
+    to_size: f32,
+    /// The outputs whose focused windows went back to their places for this.
+    pub(super) over: Vec<String>,
 }
 
 /// How far a window is from where you hold it, and how it is turned from there.
@@ -139,6 +158,9 @@ impl Drag {
             level,
             carried: false,
             against: [0.0; 2],
+            size: 1.0,
+            to_size: 1.0,
+            over: Vec::new(),
         }
     }
 
@@ -167,7 +189,7 @@ impl SpatilState {
     }
 
     pub fn world_is_modal(&self) -> bool {
-        self.modal_window().is_some()
+        self.fullscreen_window().is_some()
     }
 
     /// False when the press isn't ours, so the caller forwards it to the client.
@@ -181,7 +203,7 @@ impl SpatilState {
             _ => return false,
         };
         let Some(hit) = raycast_entity(self, cursor) else { return false };
-        self.start_drag(kind, self.window_entity(hit.entity), hit.world_hit, cursor, false)
+        self.pull_or_drag(kind, self.window_entity(hit.entity), hit.world_hit, cursor, false)
     }
 
     /// The client's `xdg_toplevel.move`: it is held by where the cursor's ray passes its middle.
@@ -192,11 +214,19 @@ impl SpatilState {
         let pose = self.wgpu_state.body.pose();
         let depth = (position - pose.position).dot(pose.forward());
         let grabbed_at = pose.position + pose.through(self.ahead_of(cursor)) * depth;
-        self.start_drag(DragKind::Plane, entity, grabbed_at, cursor, true)
+        self.pull_or_drag(DragKind::Plane, entity, grabbed_at, cursor, true)
+    }
+
+    fn pull_or_drag(&mut self, kind: DragKind, entity: Entity, grabbed_at: Vector3<f32>, cursor: Point<f64, Logical>, client: bool) -> bool {
+        if !self.on_glass(entity) {
+            return self.start_drag(kind, entity, grabbed_at, cursor, client);
+        }
+        self.pull = Some(Pull { entity, kind, client, from: cursor, grabbed_at });
+        self.focus_entity(entity);
+        true
     }
 
     fn start_drag(&mut self, kind: DragKind, entity: Entity, grabbed_at: Vector3<f32>, cursor: Point<f64, Logical>, client: bool) -> bool {
-        let shrunk = self.unmaximize_for_drag(entity).unwrap_or((1.0, 1.0));
         let Ok((position, rotation)) = self.world.get::<&Transform>(entity).map(|t| (t.translation, t.rotation)) else {
             return false;
         };
@@ -209,21 +239,57 @@ impl SpatilState {
         let _ = self.world.remove_one::<Spring>(entity);
         let _ = self.world.remove_one::<Tween>(entity);
         let depth = -(to_you * (grabbed_at - pose.position)).z;
+        let dialog = self.is_dialog(entity);
+        let view = 2.0 * depth * (self.wgpu_state.eye.fovy / 2.0).to_radians().tan();
+        let height = self.true_size(entity).map_or(0.0, |size| size[1]);
         self.drag = Some(Drag {
             client,
-            // The same part of a window that shrank stays under the pointer.
-            grip: Vector3::new(grip.x * shrunk.0, grip.y * shrunk.1, grip.z + HOVER_LIFT),
+            grip: grip + Vector3::unit_z() * HOVER_LIFT,
+            to_size: if dialog { 1.0 } else { (view * IN_HAND / height.max(1e-3)).min(1.0) },
             rotation: Quaternion::from_angle_y(Rad(-pose.heading)) * rotation,
             hand: position,
             floor: address.map_or(layout.floor_at(position.y), |a| a.floor),
             ..Drag::new(kind, Held::Window(entity), cursor, depth, layout.floor_at(pose.position.y))
         });
+        if !dialog {
+            self.clear_the_way(cursor);
+        }
         self.hold_window();
         self.focus_entity(entity);
         true
     }
 
+    /// What is on the glass where you carry something goes back to its places, so you can see
+    /// where to put it.
+    fn clear_the_way(&mut self, cursor: Point<f64, Logical>) {
+        let output = self.glass_at(cursor);
+        if self.step_back(&output)
+            && let Some(drag) = &mut self.drag
+        {
+            drag.over.push(output);
+        }
+    }
+
+    /// A window's size at its place.
+    fn true_size(&self, entity: Entity) -> Option<[f32; 2]> {
+        let size = self.world.get::<&WaylandSurface>(entity).ok()?.size;
+        let scale = self.drawn_size(entity, size);
+        Some([scale.x, scale.y])
+    }
+
     pub fn update_drag(&mut self, cursor: Point<f64, Logical>) -> bool {
+        if let Some(pull) = &self.pull {
+            let by = cursor - pull.from;
+            if by.x.hypot(by.y) < COMES_AWAY {
+                return true;
+            }
+            if let Some(pull) = self.pull.take() {
+                self.start_drag(pull.kind, pull.entity, pull.grabbed_at, pull.from, pull.client);
+            }
+        }
+        if self.carrying() {
+            self.clear_the_way(cursor);
+        }
         let to = self.ahead_of(cursor);
         let Some(from) = self.drag.as_ref().map(|d| self.ahead_of(d.cursor)) else {
             return false;
@@ -252,9 +318,11 @@ impl SpatilState {
         let Some(entity) = drag.window() else { return self.hold_village() };
         let was = drag.floor;
         let pose = *self.wgpu_state.body.pose();
-        let mut at = pose.position + pose.through(self.ahead_of(drag.cursor)) * drag.depth + pose.axes() * drag.grip;
+        let grip = Vector3::new(drag.grip.x * drag.size, drag.grip.y * drag.size, drag.grip.z);
+        let mut at = pose.position + pose.through(self.ahead_of(drag.cursor)) * drag.depth + pose.axes() * grip;
+        let drawn_at = drag.size;
         let rotation = Quaternion::from_angle_y(Rad(pose.heading)) * drag.rotation;
-        let Ok(height) = self.world.get::<&Transform>(entity).map(|t| t.scale.y) else {
+        let Some([width, height]) = self.true_size(entity).map(|size| size.map(|side| side * drawn_at)) else {
             self.drag = None;
             return;
         };
@@ -282,6 +350,7 @@ impl SpatilState {
         let drawn = drag.drawn;
         if let Ok(transform) = self.world.query_one_mut::<&mut Transform>(entity) {
             (transform.translation, transform.rotation) = (at + drawn.by, drawn.turn * rotation);
+            (transform.scale.x, transform.scale.y) = (width, height);
         }
     }
 
@@ -331,6 +400,11 @@ impl SpatilState {
         }
     }
 
+    /// A drag or a pull the app asked for.
+    pub(super) fn client_drag(&self) -> bool {
+        self.drag.as_ref().is_some_and(|d| d.client) || self.pull.as_ref().is_some_and(|p| p.client)
+    }
+
     /// Something you can walk with is in your hands: anything but a dialog.
     pub(crate) fn carrying(&self) -> bool {
         self.drag.as_ref().is_some_and(|d| !d.window().is_some_and(|w| self.is_dialog(w))) && !self.world_is_modal()
@@ -358,8 +432,11 @@ impl SpatilState {
             return;
         }
         let dt = dt_ms / 1000.0;
+        let animated = self.config.animation.enabled;
         if let Some(drag) = &mut self.drag {
-            drag.drawn = drag.drawn.towards(drag.wants, 1.0 - (-SNAPS * dt).exp());
+            let part = if animated { 1.0 - (-SNAPS * dt).exp() } else { 1.0 };
+            drag.drawn = drag.drawn.towards(drag.wants, part);
+            drag.size += (drag.to_size - drag.size) * part;
         }
         self.tick_model(dt_ms);
         let Some(at) = self.drag.as_ref().map(|d| d.cursor) else { return };
@@ -402,6 +479,9 @@ impl SpatilState {
     }
 
     pub fn end_drag(&mut self) -> bool {
+        if self.pull.take().is_some() {
+            return true;
+        }
         self.hold_window();
         let Some(drag) = self.drag.take() else {
             return false;
@@ -436,6 +516,8 @@ impl SpatilState {
             Destination::Together { with, .. } => self.villages.stand_of(with).map(|stand| (with, self.layout().stand(&stand))),
             _ => None,
         };
+        // It has left its group for a place in the world.
+        self.glasses.forget(entity);
         self.settle_at(entity, thrown.map_or(lands, Destination::Place));
         self.spring_home(entity, throw);
 
@@ -453,15 +535,25 @@ impl SpatilState {
 
     /// Lets go of a window something else needs: it goes back to its place.
     pub(crate) fn cancel_drag(&mut self) {
-        match self.let_go_of().map(|drag| drag.held) {
-            Some(Held::Window(window)) => self.go_home(window, self.config.animation.open_ms),
-            Some(Held::Village(carried)) => self.windows_back(&carried),
-            None => {}
+        if let Some(pull) = self.pull.take() {
+            self.keep_the_button(pull.kind, pull.client);
         }
+        let Some(drag) = self.let_go_of() else { return };
+        match &drag.held {
+            Held::Window(window) => self.go_home(*window, self.config.animation.open_ms),
+            Held::Village(carried) => self.windows_back(carried),
+        }
+        for output in &drag.over {
+            self.glasses.come_back(output);
+        }
+        self.settle_glass();
     }
 
     /// A window that closes in your hands is simply gone.
     pub(crate) fn drop_drag_of(&mut self, entity: Entity) {
+        if let Some(pull) = self.pull.take_if(|pull| pull.entity == entity) {
+            self.keep_the_button(pull.kind, pull.client);
+        }
         if self.drag.as_ref().is_some_and(|d| d.window() == Some(entity)) {
             self.let_go_of();
         }
@@ -470,16 +562,20 @@ impl SpatilState {
     /// Without the button that is still down: its release is nobody's.
     fn let_go_of(&mut self) -> Option<Drag> {
         let drag = self.drag.take()?;
-        if !drag.client {
-            self.travel.keep_button(if drag.kind == DragKind::Plane { BTN_LEFT } else { BTN_RIGHT });
-        }
+        self.keep_the_button(drag.kind, drag.client);
         Some(drag)
+    }
+
+    fn keep_the_button(&mut self, kind: DragKind, client: bool) {
+        if !client {
+            self.travel.keep_button(if kind == DragKind::Plane { BTN_LEFT } else { BTN_RIGHT });
+        }
     }
 
     /// The next free place in its own village the way it was thrown.
     fn thrown_to(&self, entity: Entity, from: Vector3<f32>, throw: Vector3<f32>) -> Option<Address> {
         let own = self.villages.address_of(entity)?.village;
-        let size = self.world.get::<&Transform>(entity).map(|t| [t.scale.x, t.scale.y]).ok()?;
+        let size = self.true_size(entity)?;
         self.layout().nearest_free(&self.villages, from, size, Some(entity), Some(throw)).filter(|a| a.village == own)
     }
 
@@ -490,6 +586,7 @@ impl SpatilState {
         let spring = Spring {
             anchor: home.translation,
             facing: Some(home.rotation),
+            size: Some(home.scale),
             stiffness: self.config.animation.spring_stiffness,
             damping: self.config.animation.spring_damping,
         };
@@ -501,12 +598,14 @@ impl SpatilState {
     pub(crate) fn landing_lights(&self) -> Vec<(Light, Vec<Block>, f32)> {
         let Some(drag) = &self.drag else { return Vec::new() };
         let Some(entity) = drag.window() else { return self.ground_lights() };
-        let (Some(after), Some(stand), Some(lands), Ok(held)) = (&drag.after, &drag.spot, drag.lands, self.world.get::<&Transform>(entity)) else {
+        let (Some(after), Some(stand), Some(lands), Ok(held), Some(size)) =
+            (&drag.after, &drag.spot, drag.lands, self.world.get::<&Transform>(entity), self.true_size(entity))
+        else {
             return Vec::new();
         };
-        let (layout, size) = (self.layout(), [held.scale.x, held.scale.y]);
+        let layout = self.layout();
         let place = |stand: &Stand, size: [f32; 2]| layout.window(&layout.stand(stand), size, 1.0);
-        let held = Window { centre: held.translation, rotation: held.rotation, size, pixel: 1.0 };
+        let held = Window { centre: held.translation, rotation: held.rotation, size: [held.scale.x, held.scale.y], pixel: 1.0 };
         let mut there = place(stand, size);
         let mut lights = Vec::new();
         let address = after.address_of(entity);
@@ -589,11 +688,12 @@ impl SpatilState {
         let Some(from) = self.villages.address_of(entity) else {
             return;
         };
-        self.unmaximize_for_drag(entity);
         let Some(to) = self.villages.step(from, direction) else {
             return;
         };
         if self.settle_at(entity, Destination::Place(to)) {
+            // Where it goes can only be seen with the glass clear.
+            self.step_back_here();
             self.go_home(entity, self.config.animation.open_ms);
             self.land_on(entity);
         }

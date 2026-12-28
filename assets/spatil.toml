@@ -290,8 +290,8 @@ familiar_color = "#12161C"        # orb body
 familiar_accent = "#4A90E2"       # second hand, hub, active tiles; also tints the idle glow
 idle_ms = 5000                    # stillness before the orb goes ambient
 spotlight_fill = 0.55             # how much of the view a shell-launched window covers.
-                                  # Unlike "present" this never resizes the application --
-                                  # it keeps its own size and is simply placed where that
+                                  # This never resizes the application: it keeps its own
+                                  # size and is simply placed where that
                                   # size reads well, with the world dimmed behind it.
 icon_theme = ""                   # tray icon theme; empty = follow your GTK setting,
                                   # then fall back to Adwaita / breeze / Papirus / hicolor
@@ -474,30 +474,23 @@ temperature = 4000
 #   "workspace_menu" — rename or delete the workspace you are in. A right click on its
 #                      name opens the same menu.
 #   "next_monitor"   — turn until the focused window is on the next monitor.
-#   "present"        — bring the focused window forward at a comfortable working
-#                      size and dim the world behind it; press again to dismiss.
-#                      The window is re-configured at the larger size (not just
-#                      magnified), so text stays sharp. Click the dimmed world to
-#                      dismiss too.
-#   "dismiss"        — leave the presented state. Bind this to a bare key at your
-#                      own risk: a bound key is ALWAYS taken from the app, which is
-#                      why Escape is not bound to it by default.
+#   "toggle_group"   — send the focused windows on this monitor back to their places
+#                      in the world, or bring the last ones forward again.
+#   "tile_floor"     — tile every window on the floor you're at, side by side.
 #   "fullscreen"     — toggle real xdg fullscreen (apps can also request it).
-#   "minimize"       — sink the focused window far back into the world, still alive.
-#                      A click on it, an app activating it or `restore_window <id>`
-#                      over IPC brings it back. Unbound by default.
-#   "focus_next" / "focus_prev" — switch between this workspace's windows, most
-#                      recent first; outside every workspace, between all windows. Hold
-#                      the binding's modifier (Alt) and press again (Tab) to step:
-#                      you go to each window in turn. Letting go focuses it
-#                      (restoring it if minimized); Escape takes you back.
+#   "minimize"       — send the focused window alone back to its place, still
+#                      running. Unbound by default.
+#   "focus_next" / "focus_prev" — switch between the focused windows, then the rest of
+#                      this workspace, most recent first; outside every workspace,
+#                      between all windows. Hold the binding's modifier (Alt) and press
+#                      again (Tab) to step: you go to each window in turn. Letting go
+#                      focuses it; Escape takes you back.
 #                      Taken by an app holding a shortcuts inhibitor.
 #   "step <closer|back>" — walk one step forward or back.
 #   "look <up|down>" — look up or down one step.
 #   "reset_view"     — look straight ahead, level, at eye height.
 #   "familiar"       — talk to Familiar: hold to talk, let go to send; a tap is
-#                      for typing (not built yet). The design gives it Super+space,
-#                      which is "present" here: rebind one of them to use it.
+#                      for typing (not built yet). Unbound by default.
 #   "orb <top_left|top_right|bottom_left|bottom_right>" — move Familiar's orb to
 #                      that corner, as dragging it does; Spatil remembers it.
 #   "volume <up|down>" / "volume mute" / "mic mute" — 5% (capped at 100%) or mute toggle on the
@@ -508,7 +501,7 @@ temperature = 4000
 #                      slides out for a moment. Works while locked.
 #   "layout <next|prev>" — switch to the next or previous layout in [keyboard]
 #                      xkb_layout; the orb shows the new one. Unbound by default,
-#                      e.g. "Super+space" = "layout next" (or use an xkb option
+#                      e.g. "Super+k" = "layout next" (or use an xkb option
 #                      such as grp:alt_shift_toggle instead).
 #   "lock"           — lock the session (Super+L). Left unbound while Familiar is
 #                      off (familiar_enabled = false), so your own shell owns it.
@@ -560,7 +553,8 @@ temperature = 4000
 "Super+Shift+Right" = "move_window right"
 "Super+Shift+Up" = "move_window up"
 "Super+Shift+Down" = "move_window down"
-"Super+space" = "present"
+"Super+space" = "toggle_group"
+"Super+Shift+space" = "tile_floor"
 "Super+f" = "fullscreen"
 "Super+equal" = "step closer"
 "Super+minus" = "step back"
@@ -575,9 +569,6 @@ temperature = 4000
 # "Super+Shift+4" = "orb bottom_right"
 "Super+Prior" = "look up"      # Page Up
 "Super+Next" = "look down"     # Page Down
-# Escape is deliberately NOT bound to "dismiss": presenting vim and pressing Escape
-# should change vim's mode, not throw the window back. Dismiss with Super+space
-# again, or by clicking the dimmed world behind it.
 # "Super+g" = "hook place_next.py 2"   # the next window you open goes to workspace 2
 # Media keys and lock. No on-screen display: the control centre, if open, updates.
 "XF86AudioRaiseVolume" = "volume up"

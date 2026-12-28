@@ -5,7 +5,7 @@ use hecs::Entity;
 use smithay::reexports::wayland_server::Resource;
 use smithay::reexports::wayland_server::backend::ObjectId;
 use smithay::reexports::wayland_server::protocol::wl_surface::WlSurface;
-use spatil_world::body::Place;
+use spatil_world::glass::Area;
 
 use crate::scene::animation::AnimSnapshot;
 
@@ -44,15 +44,15 @@ pub struct Spring {
     pub anchor: Vector3<f32>,
     /// The way it turns to face on the way there.
     pub facing: Option<Quaternion<f32>>,
+    /// The size it goes back to on the way there.
+    pub size: Option<Vector3<f32>>,
     pub stiffness: f32,
     pub damping: f32,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum WindowState {
-    Ambient,
     Spotlit,
-    Presented,
     Fullscreen,
 }
 
@@ -74,22 +74,15 @@ pub struct Transient;
 pub struct Presentation {
     pub state: WindowState,
     pub ambient: AnimSnapshot,
-    pub ambient_size: (i32, i32),
     /// The output it is raised on.
     pub output: String,
 }
 
-/// What unmaximize returns to, and where the maximized geometry is centred.
-pub struct Maximized {
-    pub size: (i32, i32),
-    pub pose: AnimSnapshot,
-    /// Where you stood; the window is fitted to the view from there.
-    pub from: Place,
-    /// The front of the stack: the geometry's centre for the most recent maximized window.
-    pub centre: Vector3<f32>,
-    pub rotation: Quaternion<f32>,
-    /// Away from the eye it was fitted for; older maximized windows step back along it.
-    pub back: Vector3<f32>,
+/// Focused: flat on an output's glass, one window pixel to one of its own, over the world.
+#[derive(Debug, Clone, PartialEq)]
+pub struct OnGlass {
+    pub output: String,
+    pub tile: Area,
 }
 
 /// Pushed aside by a window that joined or left beside it; springs back. Applied like `Lift`.
@@ -104,12 +97,6 @@ pub struct Lift {
     pub amount: f32,
     pub velocity: f32,
     pub target: f32,
-}
-
-/// Sunk into depth but alive; `order` is when, for the switching order.
-pub struct Minimized {
-    pub pose: AnimSnapshot,
-    pub order: u64,
 }
 
 pub struct WaylandSurface {

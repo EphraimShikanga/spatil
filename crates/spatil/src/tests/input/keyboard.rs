@@ -12,7 +12,7 @@ fn only_the_ways_out_survive_a_client_taking_the_keys() {
     for switching in [false, true] {
         assert!(matches!(reserved_action(Some(&Action::Lock), None, switching), Some(Action::Lock)));
         assert!(matches!(reserved_action(None, Some(3), switching), Some(Action::ChangeVt(3))));
-        assert!(reserved_action(Some(&Action::Present), None, switching).is_none());
+        assert!(reserved_action(Some(&Action::ToggleGroup), None, switching).is_none());
         assert!(reserved_action(Some(&Action::CloseWindow), None, switching).is_none());
         assert!(reserved_action(None, None, switching).is_none());
     }

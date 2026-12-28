@@ -315,15 +315,6 @@ impl SpatilState {
                 Some(window_id) => tracing::warn!(window_id, "show for unknown window_id"),
                 None => tracing::warn!("show command needs a window_id"),
             },
-            "restore_window" | "restore" => match cmd.window_id {
-                Some(window_id) => match self.entity_for_window_id(window_id) {
-                    Some(entity) => {
-                        self.restore_window(entity);
-                    }
-                    None => tracing::warn!(window_id, "restore_window for unknown window_id"),
-                },
-                None => tracing::warn!("restore_window needs a window_id"),
-            },
             "close" => match cmd.window_id {
                 Some(window_id) if self.close_window_by_id(window_id) => {}
                 Some(window_id) => tracing::warn!(window_id, "close for unknown window_id"),
@@ -359,12 +350,11 @@ impl SpatilState {
         let Some(entity) = self.entity_for_window_id(window_id) else {
             return false;
         };
-        let has_content = self.world.query_one_mut::<&mut WaylandSurface>(entity).is_ok_and(|surface| {
-            surface.visible = true;
-            surface.committed_at.is_some()
-        });
-        if has_content {
+        if self.world.get::<&WaylandSurface>(entity).is_ok_and(|surface| surface.committed_at.is_some()) {
             self.land_opened(entity);
+        }
+        if let Ok(surface) = self.world.query_one_mut::<&mut WaylandSurface>(entity) {
+            surface.visible = true;
         }
         true
     }

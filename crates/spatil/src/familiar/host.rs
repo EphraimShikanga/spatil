@@ -140,7 +140,7 @@ impl SpatilState {
         let zone = self.familiar_zone();
         // A fullscreen window has the whole screen: the orb and all of Familiar's HUD stand aside.
         let home = self.hud_slot().map(|p| p.name().to_string()).unwrap_or_default();
-        let stands_aside = matches!(self.modal_on(&home), Some((_, crate::scene::components::WindowState::Fullscreen)));
+        let stands_aside = self.fullscreen_on(&home).is_some();
         let locked = self.session_locked();
         let dimmed = self.idle_dimmed();
         let pointer = self.hud_point(self.pointer_location);

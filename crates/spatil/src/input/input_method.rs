@@ -78,15 +78,15 @@ impl SpatilState {
         tree_contains(&popup, surface).then(|| popup.id())
     }
 
-    // A sunk family, or the world under the lock, hides its candidates too.
+    // The world under the lock hides its candidates too.
     fn ime_parent_shown(&self, parent: &WlSurface) -> bool {
         if self.session_locked() {
             return self.lock_surfaces().contains(parent);
         }
         let root = self.root_surface(parent).id();
-        let found = self.world.query::<&WaylandSurface>().iter().find(|(_, s)| s.id == root).map(|(e, s)| (e, s.visible && !s.closing));
+        let found = self.world.query::<&WaylandSurface>().iter().find(|(_, s)| s.id == root).map(|(_, s)| s.visible && !s.closing);
         match found {
-            Some((entity, shown)) => shown && !self.is_minimized(self.family_root(entity)),
+            Some(shown) => shown,
             None => true,
         }
     }

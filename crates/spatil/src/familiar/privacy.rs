@@ -126,7 +126,7 @@ impl SpatilState {
             Some(index) => {
                 let entity = windows[index].0;
                 self.familiar.close_orb();
-                self.activate_window(entity);
+                self.go_to_window(entity);
             }
             None => self.familiar.card_message(format!("{} has no window", spatil_services::sanitize::sanitize(&user.app))),
         }

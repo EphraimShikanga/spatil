@@ -13,7 +13,7 @@ use spatil_services::idle::{Act, Facts as StageFacts, Machine, Plan, Stage};
 
 use crate::familiar::output_power::PowerCause;
 use crate::outputs::quad_in_view;
-use crate::scene::components::{Popup, Presentation, Transform, WaylandSurface, WindowState};
+use crate::scene::components::{Popup, Transform, WaylandSurface};
 use crate::state::SpatilState;
 
 /// How often the stages are checked without input.
@@ -26,8 +26,7 @@ pub enum Why {
     Locked,
     Gone,
     Unmapped,
-    Minimized,
-    /// A Fullscreen or Presented window of another family has the screen.
+    /// A window of another family has the screen.
     Behind(u32),
     OutOfView,
 }
@@ -39,7 +38,6 @@ impl Why {
             Self::Locked => "locked",
             Self::Gone => "gone",
             Self::Unmapped => "unmapped",
-            Self::Minimized => "minimized",
             Self::Behind(_) => "behind",
             Self::OutOfView => "out_of_view",
         }
@@ -51,7 +49,6 @@ pub struct Facts {
     pub locked: bool,
     pub alive: bool,
     pub mapped: bool,
-    pub minimized: bool,
     pub in_view: bool,
     pub hidden_by: Option<u32>,
 }
@@ -63,8 +60,6 @@ pub fn verdict(facts: &Facts) -> Why {
         Why::Gone
     } else if !facts.mapped {
         Why::Unmapped
-    } else if facts.minimized {
-        Why::Minimized
     } else if let Some(window) = facts.hidden_by {
         Why::Behind(window)
     } else if !facts.in_view {
@@ -152,7 +147,6 @@ impl SpatilState {
                 if let Ok(s) = self.world.get::<&WaylandSurface>(entity) {
                     facts.mapped = s.visible && !s.closing;
                 }
-                facts.minimized = self.is_minimized(root);
                 facts.hidden_by = self.raised_over(root);
                 facts.in_view = self.world.get::<&Transform>(entity).is_ok_and(|t| {
                     self.outputs.iter().any(|o| quad_in_view(t.world_matrix, o.camera.build_view_projection_matrix()))
@@ -195,19 +189,21 @@ impl SpatilState {
         Owner::Unknown
     }
 
-    /// A Fullscreen or Presented window of another family, which hides `root`'s.
+    /// A window over the world on every output that hides `root`'s family behind it.
     fn raised_over(&self, root: Entity) -> Option<u32> {
-        let raised: Vec<(Entity, u32)> = self
-            .world
-            .query::<(&Presentation, &WaylandSurface)>()
-            .iter()
-            .filter(|(_, (p, s))| matches!(p.state, WindowState::Fullscreen | WindowState::Presented) && s.visible)
-            .map(|(entity, (_, s))| (entity, s.window_id))
-            .collect();
-        if raised.iter().any(|(entity, _)| self.family_root(*entity) == root) {
-            return None;
+        if self.is_raised(root) {
+            let output = self.glasses.monitor_of(root)?;
+            let over = self.fullscreen_on(output).filter(|over| *over != root)?;
+            return self.world.get::<&WaylandSurface>(over).ok().map(|s| s.window_id);
         }
-        raised.first().map(|(_, id)| *id)
+        let mut over = None;
+        for slot in self.outputs.iter() {
+            let front = self.fullscreen_on(slot.name()).or_else(|| {
+                self.glass_covers(slot.name()).then(|| self.glasses.shown(slot.name()).first().copied()).flatten()
+            });
+            over = Some(front?);
+        }
+        self.world.get::<&WaylandSurface>(over?).ok().map(|s| s.window_id)
     }
 
     fn app_name(&mut self, app_id: &str) -> String {

@@ -136,16 +136,6 @@ pub const COMMANDS: &[CommandDoc] = &[
         )
     },
     CommandDoc {
-        aliases: &["restore"],
-        window: "the window to bring back",
-        ..cmd(
-            "restore_window",
-            "Windows",
-            "Brings a minimized window back from the depths.",
-            "restore 3",
-        )
-    },
-    CommandDoc {
         window: "the window to close",
         ..cmd(
             "close",
@@ -169,7 +159,7 @@ pub const COMMANDS: &[CommandDoc] = &[
         ..cmd(
             "land",
             "Movement",
-            "Takes you squarely in front of a window, on the screen under the pointer, and focuses it.",
+            "Takes you to a window and focuses it: it comes to the screen under the pointer, with its group if it has one.",
             "land 3",
         )
     },

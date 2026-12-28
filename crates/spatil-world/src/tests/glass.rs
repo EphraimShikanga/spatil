@@ -203,12 +203,11 @@ fn sending_one_back_leaves_the_others() {
     glasses.send_back(3);
     assert_eq!(glasses.shown("A"), Vec::<u32>::new());
     assert_eq!(glasses.come_back("A"), [3]);
-    // With a group behind it, that is.
+    // Unless a group is behind it.
     glasses.tile("A", &[1, 2]);
     glasses.focus("A", 9);
     glasses.send_back(9);
-    assert_eq!(glasses.shown("A"), Vec::<u32>::new());
-    assert_eq!(glasses.come_back("A"), [1, 2]);
+    assert_eq!(glasses.shown("A"), [1, 2]);
 }
 
 #[test]
@@ -223,6 +222,11 @@ fn a_closed_window_is_never_brought_back() {
     glasses.show_alone("A", 1);
     glasses.forget(1);
     assert_eq!(glasses.shown("A"), [2, 3]);
+    // Closed while it stood in its place, it brings nothing out.
+    glasses.focus("A", 9);
+    glasses.step_back("A");
+    glasses.forget(9);
+    assert_eq!(glasses.shown("A"), Vec::<u32>::new());
 }
 
 #[test]

@@ -88,11 +88,17 @@ pub(crate) fn surface_size(state: &SpatilState, surface: &WaylandSurface) -> Opt
 
 pub fn raycast_entity(state: &SpatilState, cursor_pos: Point<f64, Logical>) -> Option<SurfaceHit> {
     let ray = cursor_ray(state, cursor_pos)?;
-    let mut best: Option<(f32, SurfaceHit)> = None;
+    let mut best: Option<((u8, f32), SurfaceHit)> = None;
+    let output = state.glass_at(cursor_pos);
+    let world_shows = state.fullscreen_on(&output).is_none() && !state.in_the_gap(cursor_pos);
 
     for (entity, (transform, surface)) in state.world.query::<(&Transform, &WaylandSurface)>().iter()
     {
         if !surface.visible || surface.closing {
+            continue;
+        }
+        let over = state.over_the_world(state.window_entity(entity), &output);
+        if over.is_none() || over == Some(0) && !world_shows {
             continue;
         }
         let Some(size) = surface_size(state, surface) else {
@@ -105,7 +111,7 @@ pub fn raycast_entity(state: &SpatilState, cursor_pos: Point<f64, Logical>) -> O
             continue;
         }
         // Front-most window wins.
-        let distance = (world_hit - ray.origin).magnitude();
+        let distance = (u8::MAX - over.unwrap_or(0), (world_hit - ray.origin).magnitude());
         if best.as_ref().is_some_and(|(d, _)| *d <= distance) {
             continue;
         }

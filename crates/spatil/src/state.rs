@@ -11,6 +11,7 @@ pub mod presentation_time;
 pub mod dialogs;
 pub mod frame_callbacks;
 pub mod giving;
+pub mod glass;
 pub mod landing;
 pub mod places;
 pub mod scenery;
@@ -19,7 +20,6 @@ pub mod docking;
 pub mod switching;
 pub mod village_switch;
 pub mod window_back;
-pub mod window_state;
 
 use std::collections::HashMap;
 use std::os::unix::net::UnixStream;
@@ -32,15 +32,15 @@ use spatil_config::{Action, KeyCombo, SceneMode, SessionState, SpatilConfig};
 use spatil_familiar::Familiar;
 use spatil_world::animation::{Easing, Physics};
 
-use crate::input::drag::Drag;
+use crate::input::drag::{Drag, Pull};
 use crate::renderer::WgpuState;
 use crate::familiar::module::ModuleState;
 use crate::familiar::bluetooth::init_bluetooth;
 use crate::familiar::network::init_network;
 use crate::familiar::power::init_power;
 use crate::familiar::tray::{Tray, init_tray};
-use crate::scene::animation::{self, AnimSnapshot, OnComplete, Tween};
-use crate::scene::components::{Popup, Spotlight, Transform, WaylandSurface, WindowState};
+use crate::scene::animation::{self, OnComplete, Tween};
+use crate::scene::components::{Popup, Spotlight, Transform, WaylandSurface};
 use crate::scene::systems::update_map_visibility;
 use smithay::backend::allocator::{Format, Fourcc};
 use smithay::input::{Seat, SeatState};
@@ -163,10 +163,10 @@ pub struct SpatilState {
     /// The touchpad gesture in progress and where it was routed at begin.
     pub gesture: Option<crate::input::gestures::GestureSession>,
     pub touch: crate::input::touch::TouchRuntime,
-    /// The area maximized windows were last fitted to.
-    pub maximized_area: Option<smithay::utils::Rectangle<i32, smithay::utils::Logical>>,
-    /// Maximized windows by recency, as they are stacked: the first at the front.
-    pub maximized_stack: Vec<hecs::Entity>,
+    /// The focused windows on each output's glass, and what was there last.
+    pub glasses: spatil_world::glass::Glasses<hecs::Entity>,
+    /// The room their tiles had on the last frame, by output.
+    pub glass_areas: Vec<(String, spatil_world::glass::Area)>,
     pub cursor_shape_state: smithay::wayland::cursor_shape::CursorShapeManagerState,
     pub session_lock_state: smithay::wayland::session_lock::SessionLockManagerState,
     pub idle_notifier_state: smithay::wayland::idle_notify::IdleNotifierState<SpatilState>,
@@ -204,6 +204,7 @@ pub struct SpatilState {
     /// The last vblank that ticked the animations, from whichever output (DRM).
     pub vblank_clock: Option<Duration>,
     pub(crate) drag: Option<Drag>,
+    pub(crate) pull: Option<Pull>,
     pub travel: crate::input::travel::Travelling,
     pub window_backs: window_back::WindowBacks,
     pub resize: Option<crate::input::resize::Resize>,
@@ -449,8 +450,8 @@ impl SpatilState {
             landed_on: None,
             gesture: None,
             touch: Default::default(),
-            maximized_area: None,
-            maximized_stack: Vec::new(),
+            glasses: Default::default(),
+            glass_areas: Vec::new(),
             cursor_shape_state,
             session_lock_state,
             idle_notifier_state,
@@ -486,6 +487,7 @@ impl SpatilState {
             last_frame: std::time::Instant::now(),
             vblank_clock: None,
             drag: None,
+            pull: None,
             travel: Default::default(),
             window_backs: Default::default(),
             resize: None,
@@ -601,14 +603,8 @@ impl SpatilState {
                 crate::scene::tether::rise_start(&mut self.world, entity);
                 continue;
             }
-            let Some(resting) = self
-                .world
-                .get::<&Transform>(entity)
-                .ok()
-                .map(|t| AnimSnapshot::of(&t))
-            else {
-                continue;
-            };
+            // In its tile already, if you went to it.
+            let Some(resting) = animation::resting_pose(&self.world, entity) else { continue };
             let start = animation::open_start(mode, &resting);
             if let Ok(transform) = self.world.query_one_mut::<&mut Transform>(entity) {
                 start.apply_to(transform);
@@ -635,7 +631,7 @@ impl SpatilState {
             .collect();
         for entity in ready {
             let _ = self.world.remove_one::<Spotlight>(entity);
-            self.raise_window(entity, WindowState::Spotlit);
+            self.spotlight(entity);
         }
     }
 
@@ -670,7 +666,7 @@ impl SpatilState {
         self.wgpu_state.scene_transition.tick(dt_ms);
         self.tick_lens_ease(dt_ms);
         self.tick_backdrop(dt_ms);
-        self.tick_maximized();
+        self.tick_glass();
         self.tick_session_lock();
         self.tick_night_light(dt_ms);
         self.tick_idle_holds();

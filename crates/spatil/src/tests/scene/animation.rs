@@ -30,7 +30,7 @@ fn presenting_again_mid_return_does_not_creep() {
 fn a_settling_window_rests_at_its_spring_anchor() {
     let mut world = World::new();
     let window = spawn_at(&mut world, 1.0);
-    let spring = Spring { anchor: Vector3::new(2.0, 0.0, 5.0), facing: None, stiffness: 1.0, damping: 1.0 };
+    let spring = Spring { anchor: Vector3::new(2.0, 0.0, 5.0), facing: None, size: None, stiffness: 1.0, damping: 1.0 };
     world.insert(window, (Velocity::linear(Vector3::new(1.0, 0.0, 0.0)), spring)).unwrap();
     assert_eq!(resting_pose(&world, window).unwrap().translation, Vector3::new(2.0, 0.0, 5.0));
 }
@@ -56,7 +56,7 @@ fn a_spring_settles_on_its_anchor() {
             e,
             Spring {
                 anchor: Vector3::new(0.0, 0.0, 0.0),
-                facing: None,
+                facing: None, size: None,
                 stiffness: 220.0,
                 damping: 22.0,
             },
@@ -77,7 +77,7 @@ fn a_thrown_window_overshoots_then_settles_and_faces_the_way_it_should() {
     let mut world = World::new();
     let e = spawn_at(&mut world, 0.0);
     let facing = Quaternion::from_angle_y(Deg(25.0));
-    let spring = Spring { anchor: Vector3::new(1.0, 0.0, 0.0), facing: Some(facing), stiffness: 220.0, damping: 22.0 };
+    let spring = Spring { anchor: Vector3::new(1.0, 0.0, 0.0), facing: Some(facing), size: None, stiffness: 220.0, damping: 22.0 };
     world.insert(e, (Velocity::linear(Vector3::new(12.0, 0.0, 0.0)), spring)).unwrap();
     let mut furthest = 0.0f32;
     for _ in 0..600 {
@@ -94,7 +94,7 @@ fn a_thrown_window_overshoots_then_settles_and_faces_the_way_it_should() {
 fn a_tween_suspends_physics() {
     let mut world = World::new();
     let e = spawn_at(&mut world, 0.0);
-    let spring = Spring { anchor: Vector3::new(1.0, 0.0, 0.0), facing: None, stiffness: 220.0, damping: 22.0 };
+    let spring = Spring { anchor: Vector3::new(1.0, 0.0, 0.0), facing: None, size: None, stiffness: 220.0, damping: 22.0 };
     world.insert(e, (Velocity::linear(Vector3::new(5.0, 0.0, 0.0)), spring)).unwrap();
 
     let resting = AnimSnapshot::of(&world.get::<&Transform>(e).unwrap());

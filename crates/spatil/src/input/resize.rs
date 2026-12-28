@@ -143,7 +143,7 @@ pub fn window_geometry(surface: &WlSurface, buffer: (u32, u32)) -> Rectangle<i32
     .unwrap_or_else(|| Rectangle::from_size(Size::from((buffer.0 as i32, buffer.1 as i32))))
 }
 
-fn size_limits(surface: &WlSurface) -> ((i32, i32), (i32, i32)) {
+pub(crate) fn size_limits(surface: &WlSurface) -> ((i32, i32), (i32, i32)) {
     with_states(surface, |states| {
         let mut cached = states.cached_state.get::<SurfaceCachedState>();
         let current = cached.current();

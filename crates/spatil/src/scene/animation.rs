@@ -115,11 +115,16 @@ pub fn integrate(world: &mut World, dt_ms: f32, physics: Physics) {
             transform.rotation = transform.rotation.slerp(facing, 1.0 - (-TURN_RATE * dt).exp());
             settled &= transform.rotation.dot(facing).abs() > 1.0 - 1e-6;
         }
+        if let Some(size) = spring.size {
+            transform.scale += (size - transform.scale) * (1.0 - (-TURN_RATE * dt).exp());
+            settled &= (transform.scale - size).magnitude() < REST_OFFSET;
+        }
         transform.translation += velocity.linear * dt;
         velocity.linear *= decay;
         if settled && velocity.linear.magnitude() < REST_SPEED {
             transform.translation = spring.anchor;
             transform.rotation = spring.facing.unwrap_or(transform.rotation);
+            transform.scale = spring.size.unwrap_or(transform.scale);
             at_rest.push(entity);
         }
     }
@@ -141,6 +146,7 @@ pub fn resting_pose(world: &World, entity: Entity) -> Option<AnimSnapshot> {
     if let Ok(spring) = world.get::<&Spring>(entity) {
         pose.translation = spring.anchor;
         pose.rotation = spring.facing.unwrap_or(pose.rotation);
+        pose.scale = spring.size.unwrap_or(pose.scale);
     }
     Some(pose)
 }

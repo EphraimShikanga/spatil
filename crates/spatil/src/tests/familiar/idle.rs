@@ -78,12 +78,7 @@ fn out_of_the_frustum_does_not() {
 }
 
 #[test]
-fn minimized_does_not() {
-    assert_eq!(verdict(&Facts { minimized: true, ..visible() }), Why::Minimized);
-}
-
-#[test]
-fn behind_another_familys_modal_window_does_not() {
+fn behind_another_familys_window_does_not() {
     assert_eq!(verdict(&Facts { hidden_by: Some(7), ..visible() }), Why::Behind(7));
 }
 

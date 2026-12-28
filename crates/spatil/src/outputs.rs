@@ -751,6 +751,7 @@ impl SpatilState {
             origin: (slot.position.x as f32, slot.position.y as f32),
             camera: &slot.camera,
             screen: slot.screen(),
+            own_view: self.independent(),
             veil: self.body_of(slot.name()).veil(),
             hud: self.hud_slot().is_some_and(|h| h.name() == slot.name()),
             cursor: cursor_here,

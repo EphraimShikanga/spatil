@@ -10,7 +10,7 @@ use spatil_world::animation::Easing;
 
 use crate::outputs::{focus_at_depth, pull_into_view, quad_in_view};
 use crate::scene::animation::{self, AnimSnapshot, OnComplete};
-use crate::scene::components::{Presentation, Transform, WaylandSurface, WindowState};
+use crate::scene::components::{Presentation, Transform, WaylandSurface};
 use crate::state::SpatilState;
 use crate::state::frame_callbacks::forget_output_on;
 
@@ -21,21 +21,22 @@ fn pose_matrix(pose: &AnimSnapshot) -> Matrix4<f32> {
 }
 
 impl SpatilState {
-    /// Raised windows are sized to the output they are raised on: when it goes they go back
-    /// to Ambient. Their poses.
+    /// What was over the world on an output goes back to its place, or where it was, when the
+    /// output goes. The windows with no place, and their poses.
     pub(crate) fn return_presented_from(&mut self, output: &Output) -> Vec<(Entity, AnimSnapshot)> {
-        let mut returned = Vec::new();
-        for toplevel in self.toplevels.clone() {
-            let surface = toplevel.wl_surface();
-            let Some(entity) = self.entity_for_surface(&surface.id()) else { continue };
-            let Ok(presentation) = self.world.get::<&Presentation>(entity).map(|p| (p.state, p.ambient, p.output == output.name())) else { continue };
-            let (state, ambient, here) = presentation;
-            if here && state != WindowState::Ambient {
-                self.return_to_ambient(entity);
-                returned.push((entity, ambient));
-            }
+        self.glasses.remove_monitor(&output.name());
+        self.settle_glass();
+        let left: Vec<(Entity, AnimSnapshot)> = self
+            .world
+            .query::<&Presentation>()
+            .iter()
+            .filter(|(_, p)| p.output == output.name())
+            .map(|(entity, p)| (entity, p.ambient))
+            .collect();
+        for (entity, _) in &left {
+            self.return_to_ambient(*entity);
         }
-        returned
+        left
     }
 
     /// No surface keeps `output` as the one it is shown on most, or it would hear nothing.
@@ -89,7 +90,7 @@ impl SpatilState {
         let switch_ms = self.config.animation.switch_ms;
         for entity in roots {
             // A window with a place keeps it.
-            if self.villages.has(entity) || self.is_minimized(entity) || !self.world.get::<&WaylandSurface>(entity).is_ok_and(|s| s.visible) {
+            if self.villages.has(entity) || !self.world.get::<&WaylandSurface>(entity).is_ok_and(|s| s.visible) {
                 continue;
             }
             let heading = returned.iter().find(|(e, _)| *e == entity).map(|(_, pose)| *pose);

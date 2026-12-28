@@ -10,7 +10,7 @@ use crate::outputs::{model_lens, symmetric_lens};
 use crate::scene::WORLD_SCALE;
 use crate::scene::animation::AnimSnapshot;
 use crate::scene::components::{
-    Asked, Maximized, Minimized, Presentation, Spotlight, Transform, Unplaced, WaylandSurface, WindowState,
+    Asked, Presentation, Spotlight, Transform, Unplaced, WaylandSurface,
 };
 use crate::state::SpatilState;
 
@@ -63,53 +63,37 @@ impl SpatilState {
         [screen.centre[0] + screen.half[0] * across, screen.centre[1] + screen.half[1] * up]
     }
 
-    /// Where `entity` rests, as something to land on. A maximized window is the whole screen it
-    /// was fitted to, so its panels' share of that screen stays where it is.
+    /// Where `entity` stands, as something to land on.
     fn landing_window(&self, entity: Entity) -> Option<Window> {
-        if let Ok(maximized) = self.world.get::<&Maximized>(entity) {
-            let from = &maximized.from.pose;
-            let (w, h) = self.primary_size();
-            return Some(Window {
-                centre: from.position + from.forward() * self.wgpu_state.working_distance(),
-                rotation: from.rotation(),
-                size: [w as f32 / WORLD_SCALE, h as f32 / WORLD_SCALE],
-                pixel: 1.0 / WORLD_SCALE,
-            });
-        }
-        let saved = self.world.get::<&Minimized>(entity).ok().map(|m| m.pose);
-        let raised = self.world.get::<&Presentation>(entity).ok().filter(|p| p.state != WindowState::Ambient);
-        let raised = raised.map(|p| (p.ambient, p.ambient_size.0.max(0) as u32));
-        let AnimSnapshot { translation, rotation, scale, .. } = match saved.or(raised.map(|(pose, _)| pose)) {
-            Some(pose) => self.back_from(entity, pose),
-            None => self.resting(entity)?,
-        };
-        let width = match raised {
-            Some((_, width)) => width,
-            None => self.world.get::<&WaylandSurface>(entity).ok()?.size.0,
-        };
+        let spotlit = self.world.get::<&Presentation>(entity).ok().map(|p| p.ambient);
+        let AnimSnapshot { translation, rotation, scale, .. } = self.home(entity).or(spotlit).or_else(|| self.resting(entity))?;
+        let width = self.world.get::<&WaylandSurface>(entity).ok()?.size.0;
         let pixel = if width == 0 { 1.0 / WORLD_SCALE } else { scale.x / width as f32 };
         Some(Window { centre: translation, rotation, size: [scale.x, scale.y], pixel })
     }
 
-    /// Where landing on `entity` puts you, and on which output's glass it ends up: where you
-    /// are if another output already shows it whole, else in front of it on the pointer's.
-    fn landing_before(&self, entity: Entity) -> Option<(Landing, Window)> {
+    /// Another output than the one you'd land on that shows `entity` whole from where you stand,
+    /// with nothing on its glass.
+    fn shown_whole_on(&self, entity: Entity) -> Option<usize> {
         let window = self.landing_window(entity)?;
-        let screens = self.screens();
         let here = self.wgpu_state.body.place();
         let at_another = here.window.is_some_and(|id| self.entity_for_window_id(id) != Some(entity));
-        if at_another
-            && !self.independent()
-            && !self.is_maximized(entity)
-            && let Some(screen) = screens.iter().position(|screen| window.fills_its_part(&here.pose, screen))
-        {
-            return Some((Landing { pose: here.pose, screen }, window));
+        if !at_another || self.independent() {
+            return None;
         }
-        let on = match self.is_maximized(entity) {
-            true => 0,
-            false => self.outputs.index_at(self.pointer_location).unwrap_or(0),
-        };
-        let landing = (!screens.is_empty()).then(|| landing::land(&window, &screens, on, self.wgpu_state.family()))?;
+        let clear = |i: usize| self.outputs.get(i).is_some_and(|s| self.glasses.shown(s.name()).is_empty());
+        self.screens().iter().enumerate().position(|(i, screen)| clear(i) && window.fills_its_part(&here.pose, screen))
+    }
+
+    /// Where landing on `entity` puts you, to see it on output `on`: where you are if another
+    /// output already shows it whole.
+    fn landing_before(&self, entity: Entity, on: usize) -> Option<(Landing, Window)> {
+        let window = self.landing_window(entity)?;
+        if self.shown_whole_on(entity) == Some(on) {
+            return Some((Landing { pose: self.wgpu_state.body.place().pose, screen: on }, window));
+        }
+        let screens = self.screens();
+        let landing = screens.get(on).is_some().then(|| landing::land(&window, &screens, on, self.wgpu_state.family()))?;
         Some((landing, window))
     }
 
@@ -129,15 +113,21 @@ impl SpatilState {
         Some(Place { pose: landing::land(&window, &screens, on, self.wgpu_state.family()).pose, window: Some(id) })
     }
 
+    /// The output a window not on the glass yet comes to: the pointer's, or one that shows it whole.
+    fn coming_to(&self, entity: Entity) -> usize {
+        let pointer = self.outputs.index_of(&self.glass_here()).unwrap_or(0);
+        self.shown_whole_on(entity).unwrap_or(pointer)
+    }
+
     /// Travels to the front of `entity`, on the pointer's output where that can be.
     pub(crate) fn land_on(&mut self, entity: Entity) {
         let entity = self.family_root(entity);
-        // A raised window is already in front of you.
-        if self.is_raised(entity) {
-            return;
-        }
         self.sync_active_view();
-        if let Some((landing, window)) = self.landing_before(entity) {
+        self.land_on_output(entity, self.coming_to(entity));
+    }
+
+    fn land_on_output(&mut self, entity: Entity, on: usize) {
+        if let Some((landing, window)) = self.landing_before(entity, on) {
             self.go_and_land(entity, landing, &window);
         }
     }
@@ -146,8 +136,11 @@ impl SpatilState {
     pub(crate) fn turn_to_next_monitor(&mut self) {
         let Some(entity) = self.focused_entity().map(|e| self.family_root(e)) else { return };
         let screens = self.screens();
-        if screens.len() < 2 || self.busy_with_a_window() || self.is_maximized(entity) || self.is_minimized(entity) {
+        if screens.len() < 2 || self.busy_with_a_window() {
             return;
+        }
+        if let Some(at) = self.glasses.monitor_of(entity).and_then(|name| self.outputs.index_of(name)) {
+            return self.move_to_glass(entity, (at + 1) % screens.len());
         }
         let id = self.world.get::<&WaylandSurface>(entity).ok().map(|s| s.window_id);
         let at_it = self.wgpu_state.body.place().window == id;
@@ -159,6 +152,17 @@ impl SpatilState {
             return self.familiar.show_hint("This window stands too low for the next monitor");
         }
         self.go_and_land(entity, landing, &window);
+    }
+
+    /// Takes a focused window to another output's glass, out of its group.
+    fn move_to_glass(&mut self, entity: Entity, on: usize) {
+        let Some(output) = self.outputs.get(on).map(|s| s.name().to_string()) else { return };
+        if self.config.outputs.model_mode().0 == spatil_config::OutputModel::Mirror {
+            return;
+        }
+        self.glasses.show_alone(&output, entity);
+        self.settle_glass();
+        self.land_on_output(entity, on);
     }
 
     fn go_and_land(&mut self, entity: Entity, landing: Landing, window: &Window) {
@@ -212,36 +216,38 @@ impl SpatilState {
         {
             return;
         }
-        let raised = self.raised_here();
+        let fullscreen = self.fullscreen_here();
         if self.is_dialog(entity) {
-            if raised.is_some_and(|(window, _)| window == self.family_root(entity)) {
+            if fullscreen.is_some_and(|window| window == self.family_root(entity)) {
                 self.focus_entity(entity);
             }
             return;
         }
-        if let Some((window, _)) = raised {
-            if window == entity || !self.asked_for(entity, window) {
-                return;
-            }
-            self.step_out(window);
+        // It asked to be fullscreen before it had a place; leaving that takes it to its tile.
+        let output = self.world.get::<&Presentation>(entity).ok().map(|p| p.output.clone());
+        if let Some(output) = output {
+            self.glasses.show_on(&output, entity);
+            return self.settle_glass();
+        }
+        if let Some(window) = fullscreen
+            && !self.asked_for(entity, window)
+        {
+            return;
         }
         if self.may_be_moved() {
-            self.land_on(entity);
-            self.focus_entity(entity);
+            self.go_to_window(entity);
         }
     }
 
-    /// Nothing else has you: not a trip, not a window in your hands. One raised on another
-    /// output is no reason to stay.
-    fn may_be_moved(&self) -> bool {
+    /// Nothing else has you: not a trip, not a window in your hands.
+    pub(crate) fn may_be_moved(&self) -> bool {
         !self.travel.going()
             && !self.handling_a_window()
-            && self.raised_here().is_none()
             && !self.seat.get_pointer().is_some_and(|p| p.is_grabbed())
     }
 
     /// A window asks for you through an activation token. `asked`: you did something to bring it.
-    pub(crate) fn window_asks_for_you(&mut self, entity: Entity, asked: bool, launched: bool) {
+    pub(crate) fn window_asks_for_you(&mut self, entity: Entity, asked: bool) {
         let entity = self.family_root(entity);
         if self.world.satisfies::<&Unplaced>(entity).unwrap_or(false) {
             // Not shown yet: `land_opened` decides.
@@ -250,27 +256,36 @@ impl SpatilState {
             }
             return;
         }
-        let raised = self.raised_here().map(|(window, _)| window).filter(|window| *window != entity);
-        match raised {
-            Some(_) if !asked => {
-                tracing::debug!("a window you didn't ask for stays behind the raised one");
-            }
-            Some(window) => {
-                self.step_out(window);
-                self.go_to_window(entity);
-            }
-            None if launched => self.go_to_window(entity),
-            None => self.activate_window(entity),
+        if !asked && self.fullscreen_here().is_some_and(|window| window != entity) {
+            tracing::debug!("a window you didn't ask for stays behind the fullscreen one");
+            return;
         }
+        self.go_to_window(entity);
     }
 
-    /// Lands on a window and gives it the keyboard, or its open dialog.
+    /// The one way to a window: you stand in front of its place, it comes to the glass with its
+    /// group, and it, or its open dialog, has the keyboard. On the glass already, only the
+    /// keyboard moves.
     pub(crate) fn go_to_window(&mut self, entity: Entity) {
         let entity = self.family_root(entity);
-        self.land_on(entity);
-        if !self.restore_window(entity) {
-            self.focus_entity(entity);
+        self.sync_active_view();
+        if self.villages.has(entity) && !self.session_locked() {
+            let own = self.glasses.monitor_of(entity).or(self.glasses.group_of(entity));
+            let on = own.and_then(|name| self.outputs.index_of(name)).unwrap_or_else(|| self.coming_to(entity));
+            if !self.on_glass(entity) {
+                self.land_on_output(entity, on);
+            }
+            if let Some(output) = self.outputs.get(on).map(|s| s.name().to_string()) {
+                self.glasses.focus(&output, entity);
+                if let Some(other) = self.fullscreen_on(&output).filter(|other| *other != entity) {
+                    self.step_out(other);
+                }
+                self.settle_glass();
+            }
+        } else if !self.is_raised(entity) {
+            self.land_on(entity);
         }
+        self.focus_entity(entity);
     }
 
     /// The body output `index` is seen by.
@@ -289,17 +304,20 @@ impl SpatilState {
 
     /// Turns to face `point` without taking a step.
     pub(crate) fn look_at_point(&mut self, point: Vector3<f32>) {
+        self.step_back_here();
         let (ahead, travel) = (self.pointer_ahead(), self.travel());
         self.wgpu_state.body.look_at(point, ahead, travel);
     }
 
     /// Turns by radians to the right and up.
     pub(crate) fn look_by(&mut self, right: f32, up: f32) {
+        self.step_back_here();
         self.wgpu_state.body.look(right, up);
     }
 
     /// Walks so many world units, forward being the middle of the pointer's output.
     pub(crate) fn walk_by(&mut self, forward: f32, right: f32) {
+        self.step_back_here();
         let (ahead, family) = (self.pointer_ahead(), self.wgpu_state.family());
         self.wgpu_state.body.walk(Walk { forward, right, ahead }, family);
     }

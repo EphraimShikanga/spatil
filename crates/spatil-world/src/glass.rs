@@ -162,8 +162,6 @@ impl<W: Copy + PartialEq> Glass<W> {
     fn forget(&mut self, window: W) {
         if self.alone == Some(window) {
             self.alone = None;
-            // The group was behind it, not on the glass.
-            self.out &= self.group.contains(&window);
         }
         if self.group.contains(&window) {
             self.regroup(self.group.iter().copied().filter(|w| *w != window).collect());
@@ -280,6 +278,15 @@ impl<W: Copy + PartialEq> Glasses<W> {
         glass.out = true;
     }
 
+    /// `window` on `monitor` and no other: with its group if that is here, else alone.
+    pub fn show_on(&mut self, monitor: &str, window: W) {
+        if self.shown(monitor).contains(&window) || self.group_of(window) == Some(monitor) {
+            self.focus(monitor, window);
+        } else {
+            self.show_alone(monitor, window);
+        }
+    }
+
     /// The group comes back from behind `window`, if it is one of it.
     pub fn show_group(&mut self, window: W) -> bool {
         let Some(glass) = self.by_monitor.values_mut().find(|g| g.alone == Some(window) && g.group.contains(&window)) else {
@@ -353,8 +360,8 @@ impl<W: Copy + PartialEq> Glasses<W> {
         glass.shown()
     }
 
-    /// One window goes back to its place and leaves its group. With nothing else to come back it
-    /// is still the one that does.
+    /// One window goes back to its place and leaves its group; what was behind it comes out. With
+    /// nothing else to come back it is still the one that does.
     pub fn send_back(&mut self, window: W) {
         for glass in self.by_monitor.values_mut().filter(|g| g.remembers(window)) {
             if glass.group.is_empty() {

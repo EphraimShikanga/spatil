@@ -19,7 +19,7 @@ use crate::outputs::quad_view_fraction;
 use crate::scene::components::{Transform, WaylandSurface};
 use crate::state::SpatilState;
 
-/// A surface on no output, or minimized, still hears this often.
+/// A surface on no output, or hidden behind focused windows, still hears this often.
 pub const SLOW_FRAME_INTERVAL: Duration = Duration::from_millis(250);
 
 /// Marks `area` pixels of `surface`'s tree as shown on `output`, then sends the callbacks due.
@@ -107,8 +107,9 @@ impl SpatilState {
         let view_proj = slot.camera.build_view_projection_matrix();
         let locked = self.session_locked();
         let time = self.start_time.elapsed();
-        let area = |surface: &WlSurface, sunk: bool| -> usize {
-            if locked || sunk {
+        let covered = self.glass_covers(slot.name());
+        let area = |surface: &WlSurface, hidden: bool| -> usize {
+            if locked || hidden {
                 return 0;
             }
             let Some(entity) = self.entity_for_surface(&surface.id()) else { return 0 };
@@ -121,14 +122,14 @@ impl SpatilState {
         };
         for toplevel in &self.toplevels {
             let root = toplevel.wl_surface();
-            let sunk = self.entity_for_surface(&root.id()).is_some_and(|e| {
+            let hidden = self.entity_for_surface(&root.id()).is_some_and(|e| {
                 let window = self.family_root(e);
-                self.is_minimized(window) || self.is_modelled(window)
+                self.is_modelled(window) || covered && !self.is_raised(window)
             });
-            send_tree(root, &output, area(root, sunk), time);
+            send_tree(root, &output, area(root, hidden), time);
             for (popup, _) in PopupManager::popups_for_surface(root) {
                 let surface = popup.wl_surface();
-                send_tree(surface, &output, area(surface, sunk), time);
+                send_tree(surface, &output, area(surface, hidden), time);
             }
         }
         let primary = index == 0;

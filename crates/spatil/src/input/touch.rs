@@ -256,16 +256,15 @@ impl SpatilState {
             return Owner::Hud;
         }
         if let Some(hit) = raycast_entity(self, at) {
-            // A touch on a minimized window brings it back rather than reaching the app.
-            if self.restore_window(self.window_entity(hit.entity)) {
-                return Owner::Ignored;
-            }
             // Too far to use: fingers look around on it, and a tap goes there.
             if self.is_somewhere_to_go(hit.entity, at) {
                 return Owner::World;
             }
             self.focus_at(at, serial);
             return Owner::Client { surface: hit.surface, origin: at - hit.local_point, plane: Some(hit.entity) };
+        }
+        if self.in_the_gap(at) {
+            return Owner::Ignored;
         }
         Owner::World
     }

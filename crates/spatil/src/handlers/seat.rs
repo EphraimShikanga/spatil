@@ -52,7 +52,9 @@ impl SeatHandler for SpatilState {
                     state.states.unset(xdg_toplevel::State::Activated);
                 }
             });
-            toplevel.send_pending_configure();
+            if toplevel.is_initial_configure_sent() {
+                toplevel.send_pending_configure();
+            }
         }
     }
 }

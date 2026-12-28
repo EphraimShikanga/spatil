@@ -185,13 +185,12 @@ impl SpatilState {
     }
 
     /// After outputs moved, turned or came and went: the layout, Familiar, the pointer, layers,
-    /// maximized windows, lock surfaces and raised windows follow.
+    /// lock surfaces and the windows over the world follow.
     pub(crate) fn outputs_rearranged(&mut self) {
         self.outputs.relayout();
         self.sync_hud();
         self.pointer_location = self.outputs.clamp(self.pointer_location);
         self.rearrange_layers();
-        self.refit_maximized_windows();
         self.configure_lock_surfaces();
         self.repose_raised();
     }

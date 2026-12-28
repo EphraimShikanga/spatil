@@ -12,6 +12,7 @@ use crate::scene::components::{
 use crate::scene::animation::Tween;
 use crate::scene::tether;
 use crate::state::SpatilState;
+use crate::state::glass::FILLING;
 
 /// Parent chains are cut here; smithay refuses loops, this is a backstop.
 const MAX_CHAIN: usize = 16;
@@ -80,6 +81,7 @@ impl SpatilState {
     }
 
     fn become_dialog(&mut self, entity: Entity, parent: Entity, toplevel: &ToplevelSurface) {
+        self.leave_glass(entity);
         self.villages.close(entity);
         let _ = self.world.remove::<(Velocity, Spring, Spotlight)>(entity);
         let mapped = self.world.get::<&WaylandSurface>(entity).is_ok_and(|s| s.committed_at.is_some());
@@ -98,11 +100,18 @@ impl SpatilState {
         if tween_running && self.config.animation.enabled {
             tether::rise_start(&mut self.world, entity);
         }
-        // Not drawn yet: let the dialog open at its own size, not the default window size. Sent
-        // outright: smithay compares with the last acked state, still size-less here.
+        // Not drawn yet: let the dialog open at its own size, not a window's. Sent outright:
+        // smithay compares with the last acked state, still size-less here.
+        toplevel.with_pending_state(|state| {
+            for filling in FILLING {
+                state.states.unset(filling);
+            }
+            if !mapped {
+                state.size = None;
+            }
+        });
         if !mapped {
-            toplevel.with_pending_state(|state| state.size = None);
-            toplevel.send_configure();
+            crate::handlers::xdg_shell::answer(toplevel);
         }
     }
 
@@ -242,7 +251,7 @@ impl SpatilState {
             }
         }
         let step = if self.config.animation.enabled {
-            dt_ms / self.config.animation.present_ms.max(1.0)
+            dt_ms / self.config.animation.open_ms.max(1.0)
         } else {
             1.0
         };

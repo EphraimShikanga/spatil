@@ -20,7 +20,7 @@ fn the_starter_config_generates() {
 
     let keys: Value = serde_json::from_str(&files[1].1).unwrap();
     let actions = keys["actions"].as_array().unwrap();
-    assert!(actions.iter().any(|a| a["names"][0] == "present"));
+    assert!(actions.iter().any(|a| a["names"][0] == "toggle_group"));
     assert!(keys["bindings"].as_array().unwrap().iter().any(|b| b["combo"] == "Super+q" && b["builtin"] == true));
 }
 

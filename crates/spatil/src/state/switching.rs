@@ -1,14 +1,13 @@
 //! Alt+Tab-style switching: you land on each candidate in turn.
 
-use cgmath::Vector3;
 use hecs::Entity;
 use smithay::input::keyboard::ModifiersState;
 use smithay::reexports::wayland_server::Resource;
 use smithay::reexports::wayland_server::protocol::wl_surface::WlSurface;
 use spatil_world::spring::critical_spring_step_scalar;
-use spatil_world::switching::{Ending, Held, Owner, Switch, switch_order};
+use spatil_world::switching::{Ending, Held, Owner, Switch, group_first, switch_order};
 
-use crate::scene::components::{Lift, Minimized, Popup, Spring, SteppedOut, Tethered, Transform, WaylandSurface, WindowState};
+use crate::scene::components::{Lift, Popup, SteppedOut, Tethered, WaylandSurface};
 use crate::state::SpatilState;
 
 /// As far toward the viewer as a dragged window lifts.
@@ -19,12 +18,14 @@ pub(crate) fn held(mods: &ModifiersState) -> Held {
     Held { ctrl: mods.ctrl, alt: mods.alt, logo: mods.logo }
 }
 
-/// An open switch, and where a risen minimized candidate sinks back to.
+/// An open switch, and what was over the world here when it began: Esc brings it back.
 pub struct Switching {
     pub session: Switch<Entity>,
-    pub risen: Option<(Entity, Vector3<f32>)>,
-    /// The raised window you left to look around; Esc brings it back.
-    left: Option<(Entity, WindowState)>,
+    /// The output whose glass you're choosing on.
+    output: String,
+    /// The windows on it then.
+    group: Vec<Entity>,
+    fullscreen: Option<Entity>,
 }
 
 impl SpatilState {
@@ -47,14 +48,14 @@ impl SpatilState {
 
     /// Toplevels in switching order.
     pub fn window_order(&self) -> Vec<Entity> {
-        let windows: Vec<(Entity, u32, Option<u64>)> = self
+        let windows: Vec<(Entity, u32)> = self
             .world
-            .query::<(&WaylandSurface, Option<&Minimized>)>()
+            .query::<&WaylandSurface>()
             .without::<&Popup>()
             .without::<&Tethered>()
             .iter()
-            .filter(|(_, (s, _))| !s.closing)
-            .map(|(entity, (s, minimized))| (entity, s.window_id, minimized.map(|m| m.order)))
+            .filter(|(_, s)| !s.closing)
+            .map(|(entity, s)| (entity, s.window_id))
             .collect();
         switch_order(&self.mru, &windows)
     }
@@ -87,14 +88,14 @@ impl SpatilState {
         self.switch_step(forward, Owner::Keys(held(mods)));
     }
 
-    /// The windows of the village you are in, with any that has no place in the world; all of them
-    /// where there is no village.
-    fn windows_to_choose_from(&self, here: Option<u32>) -> Vec<Entity> {
+    /// The windows on the glass, then those of the village you are in, with any that has no place
+    /// in the world; all of them where there is no village.
+    fn windows_to_choose_from(&self, here: Option<u32>, group: &[Entity]) -> Vec<Entity> {
         let mut order = self.window_order();
         if let Some(here) = here {
-            order.retain(|window| self.villages.address_of(*window).is_none_or(|a| a.village == here));
+            order.retain(|window| group.contains(window) || self.villages.address_of(*window).is_none_or(|a| a.village == here));
         }
-        order
+        group_first(&order, group)
     }
 
     /// The keys bound to `action`, for a hint.
@@ -118,13 +119,16 @@ impl SpatilState {
         if self.switching.is_none() {
             let place = self.wgpu_state.body.place();
             let here = self.village_here();
+            let output = self.glass_here();
+            let group = self.glasses.shown(&output);
             // Out in the open, the last window you used is the one to go back to.
-            let at_one = here.is_some() || place.window.is_some();
+            let at_one = here.is_some() || place.window.is_some() || !group.is_empty();
             let focused = self.focused_entity().filter(|_| at_one).map(|e| self.family_root(e));
-            let Some(session) = Switch::begin(self.windows_to_choose_from(here), focused, place, owner) else {
+            let Some(session) = Switch::begin(self.windows_to_choose_from(here, &group), focused, place, owner) else {
                 return self.hint_other_villages();
             };
-            self.switching = Some(Switching { session, risen: None, left: None });
+            let fullscreen = self.fullscreen_on(&output);
+            self.switching = Some(Switching { session, output, group, fullscreen });
         }
         let Some(mut switching) = self.switching.take() else {
             return;
@@ -132,44 +136,42 @@ impl SpatilState {
         let step = switching.session.step(forward, |e| self.switch_candidate_alive(e));
         if let Some(step) = step {
             if let Some(left) = step.left.filter(|l| *l != step.entered) {
-                self.pass_candidate(&mut switching, left);
+                self.set_lift(left, 0.0);
             }
-            // It would hide the windows you're choosing from.
-            if let Some((raised, state)) = self.raised_here() {
-                self.step_out(raised);
-                switching.left = Some((raised, state));
-            }
-            self.enter_candidate(&mut switching, step.entered);
+            self.enter_candidate(&switching, step.entered);
         }
         self.switching = Some(switching);
     }
 
-    fn enter_candidate(&mut self, switching: &mut Switching, entity: Entity) {
-        self.set_lift(entity, CANDIDATE_LIFT);
-        let saved = self.world.get::<&Minimized>(entity).ok().map(|m| m.pose.translation);
-        if let Some(pose) = saved
-            && switching.risen.is_none_or(|(e, _)| e != entity)
-        {
-            let sunk = self.world.get::<&Spring>(entity).map(|s| s.anchor).ok();
-            let sunk = sunk.or_else(|| self.world.get::<&Transform>(entity).ok().map(|t| t.translation));
-            if let Some(sunk) = sunk {
-                switching.risen = Some((entity, sunk));
-            }
-            self.spring_to(entity, pose);
+    /// One on the glass only takes the highlight. For any other the glass clears, so you can see
+    /// it at its place.
+    fn enter_candidate(&mut self, switching: &Switching, entity: Entity) {
+        if let Some(raised) = switching.fullscreen.filter(|raised| self.is_fullscreen(*raised)) {
+            self.step_out(raised);
         }
+        let in_group = switching.group.contains(&entity);
+        if in_group || self.on_glass(entity) {
+            if !switching.group.is_empty() && self.glasses.shown(&switching.output).is_empty() {
+                self.bring_back(switching);
+                self.go_to_place(switching.session.start());
+            }
+            self.highlight(Some(entity));
+            return;
+        }
+        self.highlight(None);
+        self.step_back(&switching.output);
+        self.set_lift(entity, CANDIDATE_LIFT);
         self.land_on(entity);
     }
 
-    fn pass_candidate(&mut self, switching: &mut Switching, entity: Entity) {
-        self.set_lift(entity, 0.0);
-        if let Some((risen, sunk)) = switching.risen
-            && risen == entity
-        {
-            switching.risen = None;
-            if self.is_minimized(entity) {
-                self.spring_to(entity, sunk);
-            }
-        }
+    fn bring_back(&mut self, switching: &Switching) {
+        self.glasses.come_back(&switching.output);
+        self.settle_glass();
+    }
+
+    /// The window whose edge is lit in place of the one with the keyboard.
+    fn highlight(&mut self, entity: Option<Entity>) {
+        self.wgpu_state.highlight = entity.and_then(|e| self.world.get::<&WaylandSurface>(e).ok().map(|s| s.id.clone()));
     }
 
     /// After every key: once the binding's modifiers are all up, a key-owned switch commits.
@@ -188,29 +190,29 @@ impl SpatilState {
     }
 
     pub fn finish_switch(&mut self, commit: bool) {
-        let Some(mut switching) = self.switching.take() else {
+        let Some(switching) = self.switching.take() else {
             return;
         };
+        self.highlight(None);
         if let Some(candidate) = switching.session.candidate() {
             self.set_lift(candidate, 0.0);
         }
-        let ending = switching.session.end(commit, |e| self.switch_candidate_alive(e));
-        match ending {
+        let stepped_back = !switching.group.is_empty() && self.glasses.shown(&switching.output).is_empty();
+        match switching.session.clone().end(commit, |e| self.switch_candidate_alive(e)) {
             Ending::Focus(window) => {
-                let was = switching.left.filter(|(left, _)| *left == window).map(|(_, state)| state);
-                self.take_up(window, was);
+                self.take_up(window);
+                // It came up on another output: this one keeps what it had.
+                if stepped_back && self.glasses.shown(&switching.output).is_empty() {
+                    self.bring_back(&switching);
+                }
             }
             Ending::Return(place) => {
-                if let Some((risen, sunk)) = switching.risen.take()
-                    && self.is_minimized(risen)
-                {
-                    self.spring_to(risen, sunk);
+                if stepped_back {
+                    self.bring_back(&switching);
                 }
                 self.go_to_place(place);
-                if let Some((left, state)) = switching.left
-                    && self.switch_candidate_alive(left)
-                {
-                    self.raise_window(left, state);
+                if let Some(raised) = switching.fullscreen.filter(|raised| self.switch_candidate_alive(*raised)) {
+                    self.go_fullscreen(raised, Some(switching.output));
                 }
             }
         }

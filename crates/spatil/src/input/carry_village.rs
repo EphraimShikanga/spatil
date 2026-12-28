@@ -69,11 +69,15 @@ impl SpatilState {
         if self.busy_with_a_window() || self.villages.village(number).is_none() {
             return;
         }
+        // Any of its windows on the glass goes back to its place first.
+        let mut over = vec![self.glass_at(at)];
+        over.extend(self.villages.in_village(number).into_iter().filter_map(|window| self.glasses.monitor_of(window).map(str::to_string)));
+        over.retain(|output| self.step_back(output));
         let stood = self
             .villages
             .in_village(number)
             .into_iter()
-            .filter(|window| !self.is_minimized(*window) && !self.is_raised(*window))
+            .filter(|window| !self.is_raised(*window))
             .filter_map(|window| Some((window, AnimSnapshot::of(&*self.world.get::<&Transform>(window).ok()?))))
             .collect::<Vec<_>>();
         for (window, _) in &stood {
@@ -83,7 +87,9 @@ impl SpatilState {
         }
         let level = self.layout().floor_at(self.wgpu_state.body.pose().position.y);
         let carried = Carried { number, yours: self.village_here() == Some(number), stood, small: 0.0, merged: 0.0, lands: None };
-        self.drag = Some(Drag::new(DragKind::Plane, Held::Village(carried), at, distance, level));
+        let mut drag = Drag::new(DragKind::Plane, Held::Village(carried), at, distance, level);
+        drag.over = over;
+        self.drag = Some(drag);
         self.hold_window();
     }
 
@@ -111,14 +117,13 @@ impl SpatilState {
         let middle = self.villages.core(number).map_or(Vector3::zero(), |at| Vector3::new(at[0], 0.0, at[1]) * layout.radius());
         let middle = middle + Vector3::unit_y() * layout.foot(0);
 
-        // Each as it stands in the village, from the middle of them all; a maximized one as it was drawn.
+        // Each as it stands in the village, from the middle of them all.
         let real: Vec<(Entity, AnimSnapshot, AnimSnapshot)> = carried
             .stood
             .iter()
             .filter(|(window, _)| self.villages.address_of(*window).is_some_and(|a| a.village == number))
             .map(|(window, stood)| {
-                let home = if self.is_maximized(*window) { None } else { self.home(*window) };
-                (*window, *stood, home.unwrap_or(*stood))
+                (*window, *stood, self.home(*window).unwrap_or(*stood))
             })
             .collect();
         let turn = |squares: &[Square]| squares.first().map_or(0.0, |s| s.heading - first.heading);
@@ -218,7 +223,6 @@ impl SpatilState {
         for (window, _) in &carried.stood {
             if self.villages.has(*window) {
                 self.go_home(*window, self.config.animation.open_ms);
-                self.refit_at_home(*window);
             }
         }
     }

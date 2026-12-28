@@ -161,7 +161,7 @@ impl SpatilState {
             if data.switching() && sym.raw() == keysyms::KEY_Escape {
                 return FilterResult::Intercept(Handled::CancelSwitch);
             }
-            if data.drag.is_some() && sym.raw() == keysyms::KEY_Escape {
+            if (data.drag.is_some() || data.pull.is_some()) && sym.raw() == keysyms::KEY_Escape {
                 return FilterResult::Intercept(Handled::PutBack);
             }
             // Fixed, not configurable: the way out must not depend on the config being sane.
@@ -332,14 +332,12 @@ impl SpatilState {
             Action::WorkspaceMenu => self.open_workspace_menu(),
             Action::NextMonitor => self.turn_to_next_monitor(),
             Action::MoveWindow(direction) => self.move_focused_window(direction),
-            Action::Present => self.toggle_present(),
-            Action::Dismiss => {
-                self.dismiss_modal();
-            }
+            Action::ToggleGroup => self.toggle_group(),
+            Action::TileFloor => self.tile_floor(),
             Action::Fullscreen => self.toggle_fullscreen(),
             Action::Minimize => {
                 if let Some(entity) = self.focused_entity() {
-                    self.minimize_window(entity);
+                    self.send_back(entity);
                 }
             }
             Action::Step(adjust) => self.walk_by(adjust.sign() * self.step_length(), 0.0),
