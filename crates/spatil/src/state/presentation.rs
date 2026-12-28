@@ -393,6 +393,7 @@ impl SpatilState {
             "workspaces": self.villages_report(),
             "chooser": self.familiar.chooser_report(),
             "drag": self.drag_report(),
+            "names": self.names_report(),
             "switch_candidate": self.switching.as_ref().and_then(|s| s.session.candidate())
                 .and_then(|e| self.world.get::<&WaylandSurface>(e).ok().map(|s| s.window_id)),
             "focused": self.focused_window()

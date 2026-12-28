@@ -10,6 +10,7 @@ use spatil_services::running::app_label;
 use spatil_services::tray::{TrayPixmap, icon};
 
 use crate::handlers::foreign_toplevel_list::title_and_app_id;
+use crate::input::name_handle::Typing;
 use crate::scene::components::{Popup, Tethered, Transform, WaylandSurface};
 use crate::state::SpatilState;
 
@@ -137,6 +138,32 @@ fn label(app: &App, font: &str) -> TrayPixmap {
 pub(crate) fn line(text: &str, font: &str, size: f32, weight: u16) -> TrayPixmap {
     let height = text::css_box(font, size, weight).0;
     compose(None, &text::shape(text, font, size, weight), height.ceil() as u32)
+}
+
+/// The same while it is being typed: with a caret, or all of it marked.
+pub(crate) fn typed_line(text: &str, typing: &Typing, font: &str, size: f32, weight: u16) -> TrayPixmap {
+    const CARET: i32 = 4;
+    let glyphs = line(text, font, size, weight);
+    let before: String = text.chars().take(typing.caret).collect();
+    let caret = text::measure(&before, font, size, weight).round() as i32;
+    let width = glyphs.width.max(caret as u32) + 2 * CARET as u32;
+    let mut out = TrayPixmap { width, height: glyphs.height, bgra: vec![0; (width * glyphs.height * 4) as usize] };
+    let mut bar = |from: i32, to: i32, alpha: u8| {
+        let px = [INK[0], INK[1], INK[2], 255].map(|c| (c as u16 * alpha as u16 / 255) as u8);
+        for (x, y) in (from..to).flat_map(|x| (0..glyphs.height as i32).map(move |y| (x, y))) {
+            over(&mut out, x, y, px);
+        }
+    };
+    if typing.selected {
+        bar(CARET, CARET + glyphs.width as i32, 60);
+    } else {
+        bar(CARET + caret, 2 * CARET + caret, 255);
+    }
+    for (i, px) in glyphs.bgra.as_chunks::<4>().0.iter().enumerate() {
+        let (x, y) = (i as u32 % glyphs.width, i as u32 / glyphs.width);
+        over(&mut out, CARET + x as i32, y as i32, *px);
+    }
+    out
 }
 
 /// The icon with the name centred under it, as premultiplied BGRA.

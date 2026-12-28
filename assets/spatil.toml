@@ -455,6 +455,8 @@ temperature = 4000
 #                      row of names, windows on their own last; let go to travel, or press
 #                      Escape to stay.
 #   "workspace <number>" — go to that workspace, to the window you last used there.
+#   "workspace_menu" — rename or delete the workspace you are in. A right click on its
+#                      name opens the same menu.
 #   "next_monitor"   — turn until the focused window is on the next monitor.
 #   "present"        — bring the focused window forward at a comfortable working
 #                      size and dim the world behind it; press again to dismiss.
@@ -532,6 +534,7 @@ temperature = 4000
 "Super+7" = "workspace 7"
 "Super+8" = "workspace 8"
 "Super+9" = "workspace 9"
+"Super+m" = "workspace_menu"
 "Super+o" = "next_monitor"
 "Super+Left" = "focus left"
 "Super+Right" = "focus right"

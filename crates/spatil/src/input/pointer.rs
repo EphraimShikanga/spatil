@@ -55,6 +55,10 @@ impl SpatilState {
         if self.familiar_do(|f| f.orb_drag_motion(f.pointer)) {
             return;
         }
+        if self.drag_name() {
+            return;
+        }
+        self.point_at_name(hover.over_hud);
         // A live drag owns the pointer; the client sees nothing until release.
         if self.update_drag(self.pointer_location) || self.update_resize(self.pointer_location) {
             self.follow_window_grab();
@@ -64,7 +68,7 @@ impl SpatilState {
             return;
         };
         let location = self.pointer_location;
-        let focus = if hover.on_orb {
+        let focus = if hover.on_orb || self.names.hovered() {
             None
         } else {
             self.layer_surface_under(location)
@@ -132,7 +136,7 @@ impl SpatilState {
         if button_state == ButtonState::Released && self.familiar_do(|f| f.card_release()) {
             return;
         }
-        if button_state == ButtonState::Released && self.end_drag() {
+        if button_state == ButtonState::Released && (self.release_name(button_code) || self.end_drag()) {
             return;
         }
         if button_state == ButtonState::Pressed
@@ -172,6 +176,9 @@ impl SpatilState {
             return;
         }
         let on_hud = self.layer_surface_under(self.pointer_location).is_some();
+        if button_state == ButtonState::Pressed && (self.renaming() || !on_hud) && self.press_name(button_code) {
+            return;
+        }
         if button_state == ButtonState::Pressed && !on_hud {
             let hit = raycast_entity(self, self.pointer_location).map(|h| h.entity);
             // A click on a minimized window brings it back rather than reaching the app.

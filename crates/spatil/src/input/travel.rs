@@ -167,6 +167,7 @@ impl SpatilState {
         !self.busy_with_a_window()
             && !self.shortcuts_inhibited()
             && !self.familiar.menu_is_open()
+            && !self.renaming()
             && !self.familiar.hud_input_focused()
             && !self.familiar.orb_dragging()
             && !self.seat.get_pointer().is_some_and(|p| p.is_grabbed())
@@ -249,8 +250,13 @@ impl SpatilState {
         true
     }
 
-    /// Ends the trip in front of the window at `location`, if there is one.
+    /// Ends the trip in front of the window at `location`, or in the workspace of that name.
     pub(crate) fn travel_to(&mut self, location: Point<f64, Logical>) {
+        if let Some(name) = self.name_under(location) {
+            self.stop_travelling();
+            self.go_to_village(name.village);
+            return self.point_if_still();
+        }
         let Some(hit) = raycast_entity(self, location) else {
             return;
         };

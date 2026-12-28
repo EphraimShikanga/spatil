@@ -150,6 +150,8 @@ pub struct SpatilState {
     pub mru: Vec<hecs::Entity>,
     pub switching: Option<switching::Switching>,
     pub village_switch: Option<village_switch::VillageSwitch>,
+    /// What the pointer, a menu or the keyboard is doing to a workspace's name.
+    pub names: crate::input::name_handle::NameHandle,
     /// Which place every window has.
     pub villages: spatil_world::village::Villages<hecs::Entity>,
     /// What the places were last worked out for.
@@ -438,6 +440,7 @@ impl SpatilState {
             mru: Vec::new(),
             switching: None,
             village_switch: None,
+            names: Default::default(),
             villages: Default::default(),
             laid_out: None,
             standings: scenery::Standings::default(),
@@ -644,6 +647,7 @@ impl SpatilState {
         self.tick_dialogs(dt_ms);
         self.tick_switching(dt_ms);
         self.tick_giving(dt_ms);
+        self.tick_names_held(dt_ms);
         self.tick_village_switch(dt_ms);
         self.follow_layout();
         self.tick_carrying(dt_ms);

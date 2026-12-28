@@ -289,6 +289,8 @@ pub enum Request {
     NightLight(bool),
     ToggleScene,
     SaveCorner(spatil_config::Corner),
+    /// A line of a workspace's menu. It stays open: the answer may be another question.
+    WorkspaceMenu(i32),
     MenuEvent { bus: String, path: String, id: i32 },
     /// The answer's Undo button.
     AgentUndo,

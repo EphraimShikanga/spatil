@@ -24,6 +24,8 @@ enum Handled {
     Escape,
     CancelSwitch,
     PutBack,
+    Rename(Keysym),
+    RenameKeyUp,
     PowerKey,
     ReleaseGrab,
     Walk,
@@ -113,6 +115,9 @@ impl SpatilState {
                 if data.travel.took_key(keycode.raw()) {
                     return FilterResult::Intercept(Handled::Walk);
                 }
+                if data.names.took_key(keycode.raw()) {
+                    return FilterResult::Intercept(Handled::RenameKeyUp);
+                }
                 // The client never saw the talk key go down, so it must not see it come up.
                 if !data.session_locked() && data.familiar.is_talk_key(keycode.raw()) {
                     return FilterResult::Intercept(Handled::TalkKeyUp);
@@ -145,6 +150,10 @@ impl SpatilState {
             // instead of reaching whichever client still holds focus underneath.
             if data.familiar.menu_is_open() {
                 return FilterResult::Intercept(Handled::Menu(sym));
+            }
+            if data.renaming() {
+                data.names.take_key(keycode.raw());
+                return FilterResult::Intercept(Handled::Rename(sym));
             }
             // A focused HUD text input takes every key, not the client underneath.
             if data.familiar.hud_input_focused() {
@@ -212,6 +221,8 @@ impl SpatilState {
                 self.finish_village_switch(false);
             }
             Some(Handled::PutBack) => self.cancel_drag(),
+            Some(Handled::Rename(sym)) => self.rename_key(sym),
+            Some(Handled::RenameKeyUp) => {}
             Some(Handled::Act(action)) => self.run_action(action),
             Some(Handled::CancelListening) => {
                 self.familiar.cancel_listening();
@@ -250,6 +261,7 @@ impl SpatilState {
                 self.finish_village_switch(true);
             }
             Action::Village(number) => self.go_to_village(number),
+            Action::WorkspaceMenu => self.open_workspace_menu(),
             Action::NextMonitor => self.turn_to_next_monitor(),
             Action::MoveWindow(direction) => self.move_focused_window(direction),
             Action::Present => self.toggle_present(),

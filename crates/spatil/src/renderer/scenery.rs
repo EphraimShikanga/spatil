@@ -8,6 +8,9 @@ use spatil_world::camera::Camera;
 use spatil_world::scenery::{Block, Part, Sign, Spot};
 use spatil_world::trip::wrap;
 
+use crate::input::name_handle::Typing;
+use crate::input::raycast::{Ray, plane_point};
+
 use super::WgpuState;
 use super::frame::{View, lerp4};
 use super::solid::{SolidInstance, SolidPipeline, SolidUniform};
@@ -30,6 +33,13 @@ const FLOOR_NAME_TURNS: f32 = 1.2;
 /// Above the floor, so that they don't fight.
 const FLOOR_NAME_LIFT: f32 = 0.002;
 
+/// Between a name and its "...", in heights of the name.
+const DOTS_GAP: f32 = 0.35;
+/// A fainter name can't be pointed at.
+const SEEN: f32 = 0.12;
+/// How far above and below its letters a name can be caught, in heights.
+const REACH: f32 = 0.2;
+
 /// The place a window would land on.
 const PANE_ALPHA: f32 = 0.006;
 const EDGE_ALPHA: f32 = 0.35;
@@ -42,10 +52,14 @@ pub struct Written {
     pub shown: f32,
     pub written: f32,
     pub bright: f32,
+    /// Pointed at: as bright as it gets, with "..." beside it.
+    pub glow: f32,
+    pub typing: Option<Typing>,
 }
 
 struct Name {
     quad: TexturedQuad,
+    dots: Option<TexturedQuad>,
     now: Written,
 }
 
@@ -63,21 +77,26 @@ impl Scenery {
 
 impl WgpuState {
     /// The names to draw from now on; `label` draws the text of one that is new.
-    pub fn set_names(&mut self, names: Vec<Written>, label: impl Fn(&str) -> TrayPixmap) {
+    pub fn set_names(&mut self, names: Vec<Written>, label: impl Fn(&str, Option<&Typing>) -> TrayPixmap) {
         let mut kept = std::mem::take(&mut self.scenery.names);
         for now in names {
-            let same = |n: &Name| (n.now.sign.village, n.now.sign.spot) == (now.sign.village, now.sign.spot) && n.now.text == now.text;
-            let name = match kept.iter().position(same) {
+            let same = |n: &Name| (n.now.sign.village, n.now.sign.spot) == (now.sign.village, now.sign.spot) && n.now.text == now.text && n.now.typing == now.typing;
+            let mut name = match kept.iter().position(same) {
                 Some(index) => Name { now, ..kept.swap_remove(index) },
                 None => {
-                    let label = label(&now.text);
-                    let (width, height) = (label.width, label.height);
-                    let quad = self.hud.quads.texture(&self.device, &self.queue, width, height, width * 4, &label.bgra, true);
-                    Name { quad, now }
+                    let quad = self.lettering(&label(&now.text, now.typing.as_ref()));
+                    Name { quad, dots: None, now }
                 }
             };
+            if name.now.glow > 0.0 && name.dots.is_none() {
+                name.dots = Some(self.lettering(&label("...", None)));
+            }
             self.scenery.names.push(name);
         }
+    }
+
+    fn lettering(&self, label: &TrayPixmap) -> TexturedQuad {
+        self.hud.quads.texture(&self.device, &self.queue, label.width, label.height, label.width * 4, &label.bgra, true)
     }
 
     /// `lit` is drawn over the finished world, each with how much of it shows.
@@ -126,22 +145,72 @@ impl WgpuState {
         for (index, name) in self.scenery.names.iter().enumerate().filter(|(_, n)| n.now.shown > 0.0) {
             let now = &name.now;
             let distance = (now.sign.at - view.eye.to_vec()).magnitude();
-            let wide = name.quad.width as f32 / name.quad.height.max(1) as f32;
-            let (model, alpha) = match now.sign.spot {
-                Spot::Above => (self.over_the_village(now.sign.at, distance, wide, camera), NAME_ALPHA),
-                Spot::Doorstep(_) => (on_the_floor(&now.sign, wide, view.eye.to_vec()), FLOOR_NAME_ALPHA * (-density * distance).exp()),
-            };
-            let alpha = alpha + (1.0 - alpha) * now.bright;
+            let (model, alpha) = self.name_model(name, view.eye.to_vec(), camera, density);
+            let alpha = alpha + (1.0 - alpha) * now.bright.max(now.glow).max(now.typing.is_some() as u8 as f32);
             // Only as wide as it is written, from its first letter.
             let written = Matrix4::from_translation(Vector3::unit_x() * (now.written - 1.0) / 2.0)
                 * Matrix4::from_nonuniform_scale(now.written.max(1e-3), 1.0, 1.0);
             let mut uniform = QuadUniform::flat(view.view_proj * model * written, &name.quad, alpha * now.shown);
             uniform.uv_scale[0] *= now.written;
             self.queue.write_buffer(&name.quad.uniform_buffer, 0, bytemuck::cast_slice(&[uniform]));
+            if let Some(dots) = &name.dots {
+                let [from, to] = beside(name, dots);
+                let place = Matrix4::from_translation(Vector3::unit_x() * (from + to) / 2.0) * Matrix4::from_nonuniform_scale(to - from, 1.0, 1.0);
+                let uniform = QuadUniform::flat(view.view_proj * model * place, dots, now.glow * now.shown);
+                self.queue.write_buffer(&dots.uniform_buffer, 0, bytemuck::cast_slice(&[uniform]));
+            }
             order.push((index, distance));
         }
         order.sort_by(|a, b| b.1.total_cmp(&a.1));
         order.into_iter().map(|(index, _)| index).collect()
+    }
+
+    /// Where a name is drawn for this eye, and how strongly at rest.
+    fn name_model(&self, name: &Name, eye: Vector3<f32>, camera: &Camera, density: f32) -> (Matrix4<f32>, f32) {
+        let distance = (name.now.sign.at - eye).magnitude();
+        let wide = name.quad.width as f32 / name.quad.height.max(1) as f32;
+        match name.now.sign.spot {
+            Spot::Above => (self.over_the_village(name.now.sign.at, distance, wide, camera), NAME_ALPHA),
+            Spot::Doorstep(_) => (on_the_floor(&name.now.sign, wide, eye), FLOOR_NAME_ALPHA * (-density * distance).exp()),
+        }
+    }
+
+    /// The nearest name `ray` meets: whose it is, whether on the "..." beside it, and where. The
+    /// "..." is only there while that name is pointed at.
+    pub fn name_at(&self, ray: &Ray, camera: &Camera, pointed_at: Option<u32>) -> Option<(u32, bool, Vector3<f32>)> {
+        let mut best: Option<(f32, (u32, bool, Vector3<f32>))> = None;
+        for name in &self.scenery.names {
+            let village = name.now.sign.village;
+            let (model, alpha) = self.name_model(name, camera.eye.to_vec(), camera, self.strata.fog_density);
+            if alpha * name.now.shown < SEEN {
+                continue;
+            }
+            let Some((at, hit, _)) = plane_point(&model, ray, (1, 1)) else { continue };
+            let (x, y) = (at.x as f32 - 0.5, at.y as f32 - 0.5);
+            let dots = name.dots.as_ref().filter(|_| pointed_at == Some(village)).map(|dots| beside(name, dots));
+            let right = dots.map_or(0.5, |[_, to]| to);
+            if y.abs() > 0.5 + REACH || x < -0.5 || x > right {
+                continue;
+            }
+            let distance = (hit - ray.origin).magnitude();
+            if best.is_none_or(|(d, _)| distance < d) {
+                best = Some((distance, (village, x > 0.5, hit)));
+            }
+        }
+        best.map(|(_, hit)| hit)
+    }
+
+    /// The middle of each of a village's names that shows, from -1 to 1 across and up the monitor.
+    pub fn name_middles(&self, village: u32, camera: &Camera) -> Vec<[f32; 2]> {
+        let view_proj = camera.build_view_projection_matrix();
+        let names = self.scenery.names.iter().filter(|n| n.now.sign.village == village);
+        names
+            .filter_map(|name| {
+                let (model, alpha) = self.name_model(name, camera.eye.to_vec(), camera, self.strata.fog_density);
+                let at = view_proj * model.w;
+                (alpha * name.now.shown >= SEEN && at.w > 0.0).then(|| [at.x / at.w, at.y / at.w])
+            })
+            .collect()
     }
 
     /// Facing you, and as large on the monitor from anywhere.
@@ -164,9 +233,21 @@ impl WgpuState {
         pass.set_pipeline(&self.quad_pipeline.fading);
         self.hud.quads.bind(pass);
         for &index in names {
-            self.hud.quads.draw(pass, 0, &self.scenery.names[index].quad.bind_group);
+            let name = &self.scenery.names[index];
+            self.hud.quads.draw(pass, 0, &name.quad.bind_group);
+            if let Some(dots) = name.dots.as_ref().filter(|_| name.now.glow > 0.0) {
+                self.hud.quads.draw(pass, 0, &dots.bind_group);
+            }
         }
     }
+}
+
+/// Where the "..." starts and ends beside a name, in widths of the name from its middle.
+fn beside(name: &Name, dots: &TexturedQuad) -> [f32; 2] {
+    let width = |quad: &TexturedQuad| quad.width as f32 / quad.height.max(1) as f32;
+    let wide = width(&name.quad).max(1e-3);
+    let from = 0.5 + DOTS_GAP / wide;
+    [from, from + width(dots) / wide]
 }
 
 fn on_the_floor(sign: &Sign, wide: f32, eye: Vector3<f32>) -> Matrix4<f32> {

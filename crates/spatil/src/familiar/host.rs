@@ -343,6 +343,7 @@ impl SpatilState {
     fn familiar_request(&mut self, request: Request) {
         match request {
             Request::CardOpened => self.on_card_opened(),
+            Request::WorkspaceMenu(id) => self.name_menu_chosen(id),
             Request::PanelOpened(panel) => self.familiar_panel_opened(panel),
             Request::Wifi(request) => self.wifi_request(request),
             Request::BluetoothPower(on) => self.set_bluetooth_powered(on),

@@ -73,6 +73,7 @@ fn world_interaction_actions_parse() {
     );
     assert_eq!(Action::parse("next_workspace"), Some(Action::NextVillage));
     assert_eq!(Action::parse("prev_workspace"), Some(Action::PrevVillage));
+    assert_eq!(Action::parse("workspace_menu"), Some(Action::WorkspaceMenu));
     assert_eq!(Action::parse("workspace 3"), Some(Action::Village(3)));
     assert_eq!(Action::parse("next_monitor"), Some(Action::NextMonitor));
     // Unknown arguments are rejected rather than silently defaulted.

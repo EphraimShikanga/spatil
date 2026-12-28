@@ -455,6 +455,9 @@ impl SpatilState {
         if let Some(resize) = self.resize.as_ref().filter(|r| !r.released) {
             return Some(resize.edges.cursor());
         }
+        if self.names.hovered() {
+            return Some(CursorIcon::Pointer);
+        }
         self.cursor.hud_hover.then_some(CursorIcon::Default)
     }
 

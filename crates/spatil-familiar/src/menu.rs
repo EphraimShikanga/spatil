@@ -45,6 +45,13 @@ impl Familiar {
         self.open_menu(name.to_string(), format!("familiar:{name}"), String::new(), root, anchor);
     }
 
+    /// Other words in the open menu, which stays where it is.
+    pub fn reword_menu(&mut self, root: MenuNode) {
+        if let Some(open) = &mut self.menu.open {
+            open.root = root;
+        }
+    }
+
     pub fn close_menu(&mut self) -> bool {
         let was_open = self.menu.is_open();
         self.menu.close();
@@ -110,6 +117,9 @@ impl Familiar {
         }
 
         let (bus, path, id) = (open.bus.clone(), open.path.clone(), node.id);
+        if bus == "familiar:workspace" {
+            return self.ask(Request::WorkspaceMenu(id));
+        }
         if let Some(name) = bus.strip_prefix("familiar:") {
             let name = name.to_string();
             self.close_menu();

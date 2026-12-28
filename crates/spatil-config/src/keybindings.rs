@@ -84,6 +84,8 @@ pub enum Action {
     NextVillage,
     PrevVillage,
     Village(u32),
+    /// Rename or delete the workspace you are in.
+    WorkspaceMenu,
     /// Turns you until this window is on the next monitor.
     NextMonitor,
     MoveWindow(Direction),
@@ -181,6 +183,7 @@ impl Action {
             "focus_prev" => Some(Action::FocusPrev),
             "next_workspace" => Some(Action::NextVillage),
             "prev_workspace" => Some(Action::PrevVillage),
+            "workspace_menu" => Some(Action::WorkspaceMenu),
             "next_monitor" => Some(Action::NextMonitor),
             "reset_view" => Some(Action::ResetView),
             "familiar" => Some(Action::Familiar),

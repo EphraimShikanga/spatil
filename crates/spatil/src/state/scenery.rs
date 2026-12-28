@@ -11,13 +11,15 @@ use spatil_world::village::Address;
 
 use crate::renderer::scenery::Written;
 use crate::state::SpatilState;
-use crate::state::window_back::line;
+use crate::state::window_back::{line, typed_line};
 
 /// Twice what it is drawn at from afar, so it stays sharp close up.
 const NAME_SIZE: f32 = 60.0;
 const NAME_WEIGHT: u16 = 500;
 /// How long the place a window would land on takes to light up.
 const LIGHTS_MS: f32 = 120.0;
+/// Longer than this a name is cut short where it is drawn, in pixels of its texture.
+const NAME_WIDEST: f32 = 960.0;
 /// How long a name takes to write itself, or to brighten and settle again.
 const NAME_MS: f32 = 350.0;
 
@@ -135,6 +137,7 @@ impl SpatilState {
         let eye = self.wgpu_state.body.pose().position;
         let near: BTreeMap<u32, f32> = named.keys().map(|n| (*n, name_above(layout, villages, *n, eye))).collect();
         let writes = if self.config.animation.enabled { dt_ms / NAME_MS } else { 1.0 };
+        let handle = &self.names;
         let Standings { names, bright, .. } = &mut self.standings;
         let known: Vec<u32> = names.keys().map(|(_, village, _)| *village).collect();
         for (key, sign) in &wanted {
@@ -164,9 +167,16 @@ impl SpatilState {
                     Spot::Above => near.get(village).copied().unwrap_or(1.0),
                     Spot::Doorstep(_) => 1.0,
                 };
+                let glow = handle.glow(*village);
+                let (text, typing) = match handle.typed(*village) {
+                    Some((text, typing)) => (text, Some(typing)),
+                    None => (name.text.clone(), None),
+                };
                 Written {
                     sign: name.sign,
-                    text: name.text.clone(),
+                    glow,
+                    typing,
+                    text,
                     shown: name.shown * near,
                     written: Easing::EaseOutCubic.apply(name.written),
                     bright: bright.get(village).map_or(0.0, |done| (done * std::f32::consts::PI).sin()),
@@ -174,6 +184,9 @@ impl SpatilState {
             })
             .collect();
         let font = &self.config.shell.font;
-        self.wgpu_state.set_names(drawn, |text| line(text, font, NAME_SIZE, NAME_WEIGHT));
+        self.wgpu_state.set_names(drawn, |text, typing| match typing {
+            Some(typing) => typed_line(text, typing, font, NAME_SIZE, NAME_WEIGHT),
+            None => line(&text::fit(text, font, NAME_SIZE, NAME_WEIGHT, NAME_WIDEST).0, font, NAME_SIZE, NAME_WEIGHT),
+        });
     }
 }

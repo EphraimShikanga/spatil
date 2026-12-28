@@ -62,6 +62,12 @@
       ]
     },
     {
+      "description": "rename or delete the workspace you are in. A right click on its name opens the same menu.",
+      "names": [
+        "workspace_menu"
+      ]
+    },
+    {
       "description": "turn until the focused window is on the next monitor.",
       "names": [
         "next_monitor"
@@ -320,6 +326,14 @@
       "action": "workspace 9",
       "builtin": true,
       "combo": "Super+9",
+      "commented": false,
+      "lead": [],
+      "note": ""
+    },
+    {
+      "action": "workspace_menu",
+      "builtin": true,
+      "combo": "Super+m",
       "commented": false,
       "lead": [],
       "note": ""

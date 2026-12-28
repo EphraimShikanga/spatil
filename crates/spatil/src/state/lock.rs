@@ -128,6 +128,7 @@ impl SpatilState {
             pointer.frame(self);
         }
         self.cancel_drag();
+        self.finish_renaming(false);
         self.familiar.close_menu();
         self.familiar.cancel_listening();
     }

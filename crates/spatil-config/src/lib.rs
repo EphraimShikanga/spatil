@@ -875,6 +875,7 @@ fn default_keybindings() -> HashMap<String, String> {
         ("Super+Shift+q".to_string(), "quit".to_string()),
         ("Super+Tab".to_string(), "next_workspace".to_string()),
         ("Super+Shift+Tab".to_string(), "prev_workspace".to_string()),
+        ("Super+m".to_string(), "workspace_menu".to_string()),
         ("Super+Left".to_string(), "focus left".to_string()),
         ("Super+Right".to_string(), "focus right".to_string()),
         ("Super+Up".to_string(), "focus up".to_string()),

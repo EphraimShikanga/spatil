@@ -251,6 +251,10 @@ impl SpatilState {
             self.focus_at(at, serial);
             return Owner::Client { surface, origin: at - local, plane: None };
         }
+        // A name is worked like the HUD, by the pointer.
+        if self.touch.hud.is_none() && (self.renaming() || self.name_under(at).is_some()) {
+            return Owner::Hud;
+        }
         if let Some(hit) = raycast_entity(self, at) {
             // A touch on a minimized window brings it back rather than reaching the app.
             if self.restore_window(self.window_entity(hit.entity)) {
