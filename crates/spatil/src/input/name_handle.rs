@@ -36,8 +36,6 @@ pub struct NameHandle {
     /// Whose menu is open.
     menu: Option<u32>,
     renaming: Option<Renaming>,
-    /// Keys typed into a name and still down: no app hears them come up either.
-    keys: Vec<u32>,
 }
 
 #[derive(Clone, Copy)]
@@ -81,16 +79,6 @@ impl NameHandle {
     pub(crate) fn typed(&self, village: u32) -> Option<(String, Typing)> {
         let r = self.renaming.as_ref().filter(|r| r.village == village)?;
         Some((r.input.text.clone(), Typing { caret: r.input.cursor(), selected: r.selected }))
-    }
-
-    pub(crate) fn take_key(&mut self, code: u32) {
-        self.keys.push(code);
-    }
-
-    pub(crate) fn took_key(&mut self, code: u32) -> bool {
-        let before = self.keys.len();
-        self.keys.retain(|k| *k != code);
-        self.keys.len() != before
     }
 
     pub(crate) fn hovered(&self) -> bool {

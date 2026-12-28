@@ -152,6 +152,7 @@ pub struct SpatilState {
     pub village_switch: Option<village_switch::VillageSwitch>,
     /// What the pointer, a menu or the keyboard is doing to a workspace's name.
     pub names: crate::input::name_handle::NameHandle,
+    pub kept_keys: crate::input::keyboard::KeptKeys,
     /// Which place every window has.
     pub villages: spatil_world::village::Villages<hecs::Entity>,
     /// What the places were last worked out for.
@@ -441,6 +442,7 @@ impl SpatilState {
             switching: None,
             village_switch: None,
             names: Default::default(),
+            kept_keys: Default::default(),
             villages: Default::default(),
             laid_out: None,
             standings: scenery::Standings::default(),
@@ -680,6 +682,7 @@ impl SpatilState {
         self.refresh_pointer_constraint();
         self.refresh_shortcuts_inhibitors();
         self.sync_input_method();
+        self.tell_modifiers();
         self.update_cursor();
         self.familiar.publish_hud_text(&mut self.wgpu_state.hud);
         self.wgpu_state.pose_world(&mut self.world);

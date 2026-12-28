@@ -1,5 +1,7 @@
+use std::collections::HashSet;
+
 use smithay::backend::input::KeyState;
-use smithay::input::keyboard::{FilterResult, Keycode, Keysym, ModifiersState, keysyms};
+use smithay::input::keyboard::{FilterResult, Keycode, KeyboardTarget, Keysym, ModifiersState, keysyms};
 use smithay::utils::SERIAL_COUNTER;
 use winit::event::{ElementState, KeyEvent};
 use winit::platform::scancode::PhysicalKeyExtScancode;
@@ -25,10 +27,34 @@ enum Handled {
     CancelSwitch,
     PutBack,
     Rename(Keysym),
-    RenameKeyUp,
+    Unheard,
     PowerKey,
     ReleaseGrab,
     Walk,
+}
+
+/// Which held keys Spatil kept to itself: an app that didn't hear a key go down must not hear it
+/// come up, since a release names the key as well as a press does.
+#[derive(Debug, Default)]
+pub struct KeptKeys {
+    down: HashSet<u32>,
+    /// A kept key changed the modifiers, and the app hasn't been told.
+    modifiers_due: bool,
+}
+
+impl KeptKeys {
+    fn pressed(&mut self, code: u32, kept: bool) {
+        if kept {
+            self.down.insert(code);
+        } else {
+            self.down.remove(&code);
+        }
+    }
+
+    /// Whether the press of the key now coming up was kept.
+    fn released(&mut self, code: u32) -> bool {
+        self.down.remove(&code)
+    }
 }
 
 /// Of Spatil's actions, what still runs while a client or input method takes the keys.
@@ -109,20 +135,16 @@ impl SpatilState {
         let inhibited = self.shortcuts_inhibited();
         let reserved_only = inhibited || self.ime_keyboard_grabbed();
         let (may_travel, carrying) = (self.may_travel(), self.carrying());
-        // A bound press is intercepted (its action returned); releases forward.
         let (filtered, mods_changed) = keyboard.input_intercept::<FilterResult<Handled>, _>(self, keycode, key_state, |data, mods, handle| {
             if key_state != KeyState::Pressed {
+                let kept = data.kept_keys.released(keycode.raw());
                 if data.travel.took_key(keycode.raw()) {
                     return FilterResult::Intercept(Handled::Walk);
                 }
-                if data.names.took_key(keycode.raw()) {
-                    return FilterResult::Intercept(Handled::RenameKeyUp);
-                }
-                // The client never saw the talk key go down, so it must not see it come up.
                 if !data.session_locked() && data.familiar.is_talk_key(keycode.raw()) {
                     return FilterResult::Intercept(Handled::TalkKeyUp);
                 }
-                return FilterResult::Forward;
+                return if kept { FilterResult::Intercept(Handled::Unheard) } else { FilterResult::Forward };
             }
             let sym = handle.modified_sym();
             // Nested with a grabbed touchpad, the way to get it back must work whatever else holds the keys.
@@ -152,7 +174,6 @@ impl SpatilState {
                 return FilterResult::Intercept(Handled::Menu(sym));
             }
             if data.renaming() {
-                data.names.take_key(keycode.raw());
                 return FilterResult::Intercept(Handled::Rename(sym));
             }
             // A focused HUD text input takes every key, not the client underneath.
@@ -195,9 +216,17 @@ impl SpatilState {
             }
         });
         let mods = keyboard.modifier_state();
+        let kept = matches!(filtered, FilterResult::Intercept(_));
+        if key_state == KeyState::Pressed {
+            self.kept_keys.pressed(keycode.raw(), kept);
+        }
+        self.kept_keys.modifiers_due |= kept && mods_changed;
         let handled = match filtered {
             FilterResult::Intercept(handled) => Some(handled),
             FilterResult::Forward => {
+                self.tell_modifiers();
+                // An input method can only be told along with a key.
+                let mods_changed = mods_changed || self.ime_keyboard_grabbed() && std::mem::take(&mut self.kept_keys.modifiers_due);
                 // A switch ends on its modifier's release. Focus moves before the release is
                 // forwarded, so the window left behind never sees a lone Alt tap (a menu bar
                 // toggle in some apps) and the new one gets the release of a key it entered with.
@@ -222,7 +251,7 @@ impl SpatilState {
             }
             Some(Handled::PutBack) => self.cancel_drag(),
             Some(Handled::Rename(sym)) => self.rename_key(sym),
-            Some(Handled::RenameKeyUp) => {}
+            Some(Handled::Unheard) => {}
             Some(Handled::Act(action)) => self.run_action(action),
             Some(Handled::CancelListening) => {
                 self.familiar.cancel_listening();
@@ -242,6 +271,45 @@ impl SpatilState {
         self.travel_modifiers(&mods);
         // xkb's group options switch layouts inside the key itself.
         self.note_layout(true);
+    }
+
+    /// Tells the focused app of modifiers that changed under a kept key, once it has the keys again.
+    pub(crate) fn tell_modifiers(&mut self) {
+        let typing = self.familiar.menu_is_open() || self.renaming() || self.familiar.hud_input_focused();
+        if !self.kept_keys.modifiers_due || typing || self.ime_keyboard_grabbed() {
+            return;
+        }
+        self.kept_keys.modifiers_due = false;
+        let Some(keyboard) = self.seat.get_keyboard() else { return };
+        if let Some(focus) = keyboard.current_focus() {
+            let seat = self.seat.clone();
+            focus.modifiers(&seat, self, keyboard.modifier_state(), SERIAL_COUNTER.next_serial());
+        }
+    }
+
+    /// Runs `f` with the kept keys up, as far as Smithay knows: it lists every held key to a keyboard
+    /// made while its app has the focus.
+    pub(crate) fn with_kept_keys_up(&mut self, f: impl FnOnce(&mut Self)) {
+        let Some(keyboard) = self.seat.get_keyboard() else { return f(self) };
+        let mut kept: Vec<Keycode> = self.kept_keys.down.iter().map(|code| Keycode::new(*code)).collect();
+        if kept.is_empty() {
+            return f(self);
+        }
+        let held = keyboard.pressed_keys();
+        // Not modifiers: pressing Caps Lock again would undo it.
+        keyboard.with_xkb_state(self, |ctx| {
+            let xkb = ctx.xkb().lock().unwrap();
+            let layout = xkb.active_layout();
+            kept.retain(|code| held.contains(code) && !xkb.raw_syms_for_key_in_layout(*code, layout).iter().any(|sym| sym.is_modifier_key()));
+        });
+        let set = |state: &mut Self, way| {
+            for code in &kept {
+                keyboard.input_intercept(state, *code, way, |_, _, _| ());
+            }
+        };
+        set(self, KeyState::Released);
+        f(self);
+        set(self, KeyState::Pressed);
     }
 
     pub(crate) fn run_action(&mut self, action: Action) {

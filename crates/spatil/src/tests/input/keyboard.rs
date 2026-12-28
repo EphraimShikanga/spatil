@@ -28,3 +28,21 @@ fn vt_keysyms_map_to_terminals() {
     assert_eq!(vt_switch_target(Keysym::new(keysyms::KEY_F1)), None);
     assert_eq!(vt_switch_target(Keysym::new(keysyms::KEY_a)), None);
 }
+
+#[test]
+fn an_app_hears_a_key_come_up_only_if_it_heard_it_go_down() {
+    let mut keys = KeptKeys::default();
+    keys.pressed(38, true);
+    keys.pressed(56, false);
+    assert!(!keys.released(56));
+    assert!(keys.released(38));
+    assert!(!keys.released(38), "once");
+}
+
+#[test]
+fn a_key_whose_release_was_lost_is_not_kept_the_next_time() {
+    let mut keys = KeptKeys::default();
+    keys.pressed(38, true);
+    keys.pressed(38, false);
+    assert!(!keys.released(38));
+}

@@ -1,13 +1,19 @@
 use smithay::wayland::tablet_manager::TabletSeatHandler;
-use smithay::{delegate_cursor_shape, delegate_seat};
+use smithay::delegate_cursor_shape;
 use smithay::input::pointer::CursorImageStatus;
 use smithay::input::{Seat, SeatHandler, SeatState};
 use smithay::reexports::wayland_protocols::xdg::shell::server::xdg_toplevel;
-use smithay::reexports::wayland_server::Resource;
+use smithay::reexports::wayland_server::backend::ClientId;
+use smithay::reexports::wayland_server::protocol::wl_keyboard::WlKeyboard;
+use smithay::reexports::wayland_server::protocol::wl_pointer::WlPointer;
+use smithay::reexports::wayland_server::protocol::wl_seat::{self, WlSeat};
 use smithay::reexports::wayland_server::protocol::wl_surface::WlSurface;
+use smithay::reexports::wayland_server::protocol::wl_touch::WlTouch;
+use smithay::reexports::wayland_server::{Client, DataInit, Dispatch, DisplayHandle, Resource, delegate_dispatch, delegate_global_dispatch};
 
 use smithay::wayland::selection::data_device::set_data_device_focus;
 use smithay::wayland::selection::primary_selection::set_primary_focus;
+use smithay::wayland::seat::{KeyboardUserData, PointerUserData, SeatGlobalData, SeatUserData, TouchUserData};
 
 use crate::state::SpatilState;
 
@@ -51,7 +57,31 @@ impl SeatHandler for SpatilState {
     }
 }
 
-delegate_seat!(SpatilState);
+// `delegate_seat!`, but for the requests on the seat itself.
+delegate_global_dispatch!(SpatilState: [WlSeat: SeatGlobalData<SpatilState>] => SeatState<SpatilState>);
+delegate_dispatch!(SpatilState: [WlPointer: PointerUserData<SpatilState>] => SeatState<SpatilState>);
+delegate_dispatch!(SpatilState: [WlKeyboard: KeyboardUserData<SpatilState>] => SeatState<SpatilState>);
+delegate_dispatch!(SpatilState: [WlTouch: TouchUserData<SpatilState>] => SeatState<SpatilState>);
+
+impl Dispatch<WlSeat, SeatUserData<Self>> for SpatilState {
+    fn request(
+        state: &mut Self,
+        client: &Client,
+        seat: &WlSeat,
+        request: wl_seat::Request,
+        data: &SeatUserData<Self>,
+        dh: &DisplayHandle,
+        init: &mut DataInit<'_, Self>,
+    ) {
+        state.with_kept_keys_up(|state| {
+            <SeatState<Self> as Dispatch<WlSeat, SeatUserData<Self>, Self>>::request(state, client, seat, request, data, dh, init);
+        });
+    }
+
+    fn destroyed(state: &mut Self, client: ClientId, seat: &WlSeat, data: &SeatUserData<Self>) {
+        <SeatState<Self> as Dispatch<WlSeat, SeatUserData<Self>, Self>>::destroyed(state, client, seat, data);
+    }
+}
 
 // cursor_shape's dispatch requires it; there are no tablets yet.
 impl TabletSeatHandler for SpatilState {}

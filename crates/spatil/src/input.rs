@@ -7,7 +7,7 @@ pub mod gestures;
 pub mod drag;
 pub mod input_method;
 pub mod name_handle;
-mod keyboard;
+pub mod keyboard;
 mod libinput;
 mod pointer;
 pub mod raycast;
