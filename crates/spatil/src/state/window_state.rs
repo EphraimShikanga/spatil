@@ -137,7 +137,7 @@ impl SpatilState {
         maximize_area(self.orb_zone(), self.orb_home(), margin)
     }
 
-    fn fit_maximized(&mut self, entity: Entity, toplevel: &ToplevelSurface) {
+    pub(super) fn fit_maximized(&mut self, entity: Entity, toplevel: &ToplevelSurface) {
         let area = self.maximize_area_now();
         let (w, h) = (area.size.w.max(1), area.size.h.max(1));
         toplevel.with_pending_state(|state| {
@@ -358,7 +358,7 @@ impl SpatilState {
         if ambient.is_some() {
             self.return_to_ambient(entity);
         }
-        if self.drag.as_ref().is_some_and(|d| d.entity == entity) {
+        if self.holding(entity) {
             self.cancel_drag();
         }
         self.drop_resize_of(entity);

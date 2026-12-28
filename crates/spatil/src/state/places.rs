@@ -137,11 +137,26 @@ impl SpatilState {
         let before = sites(&self.villages);
         let result = change(&mut self.villages);
         let moved: Vec<Entity> =
-            sites(&self.villages).into_iter().filter(|now| Some(now.0) != held && !before.contains(now)).map(|(window, _)| window).collect();
+            sites(&self.villages).into_iter().filter(|now| Some(now.0) != held && !self.is_modelled(now.0) && !before.contains(now)).map(|(window, _)| window).collect();
         for window in moved {
             self.go_home(window, self.config.animation.open_ms);
+            self.refit_at_home(window);
         }
         result
+    }
+
+    /// A maximized window's place moved, and its monitor-filling size with it.
+    pub(crate) fn refit_at_home(&mut self, entity: Entity) {
+        if self.is_minimized(entity) || !self.is_maximized(entity) {
+            return;
+        }
+        let from = self.place_before(entity);
+        if let (Some(from), Ok(mut maximized)) = (from, self.world.get::<&mut Maximized>(entity)) {
+            maximized.from = from;
+        }
+        if let Some(toplevel) = self.toplevel_for(entity) {
+            self.fit_maximized(entity, &toplevel);
+        }
     }
 
     /// Gives a window that place. It hasn't moved yet when this returns true, but any others that

@@ -44,6 +44,8 @@ pub struct NameHandle {
 struct Press {
     village: u32,
     at: Point<f64, Logical>,
+    /// How far ahead of you the name is.
+    distance: f32,
     since: Instant,
     finger: bool,
 }
@@ -66,6 +68,7 @@ pub struct Typing {
 
 pub struct NameUnder {
     pub village: u32,
+    pub distance: f32,
     /// On the "..." beside it.
     pub dots: bool,
 }
@@ -119,7 +122,9 @@ impl SpatilState {
         let camera = &self.outputs.at(at)?.camera;
         let (village, dots, hit) = self.wgpu_state.name_at(&ray, camera, self.names.over)?;
         let window = raycast_entity(self, at).map(|w| (w.world_hit - ray.origin).magnitude());
-        window.is_none_or(|window| (hit - ray.origin).magnitude() < window).then_some(NameUnder { village, dots })
+        let pose = self.wgpu_state.body.pose();
+        let distance = (hit - pose.position).dot(pose.forward());
+        window.is_none_or(|window| (hit - ray.origin).magnitude() < window).then_some(NameUnder { village, distance, dots })
     }
 
     pub(crate) fn point_at_name(&mut self, over_hud: bool) {
@@ -170,7 +175,7 @@ impl SpatilState {
         let Some(name) = self.name_under(at) else { return false };
         match button {
             BTN_LEFT if !name.dots => {
-                self.names.press = Some(Press { village: name.village, at, since: Instant::now(), finger: self.cursor.touched });
+                self.names.press = Some(Press { village: name.village, at, distance: name.distance, since: Instant::now(), finger: self.cursor.touched });
             }
             BTN_LEFT | BTN_RIGHT => {
                 self.travel.keep_button(button);
@@ -187,6 +192,7 @@ impl SpatilState {
         let way = self.pointer_location - press.at;
         if way.x.hypot(way.y) > TAP_SLOP {
             self.names.press = None;
+            self.pick_up_village(press.village, press.at, press.distance);
             return false;
         }
         true

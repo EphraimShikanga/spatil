@@ -121,7 +121,10 @@ impl SpatilState {
         };
         for toplevel in &self.toplevels {
             let root = toplevel.wl_surface();
-            let sunk = self.entity_for_surface(&root.id()).is_some_and(|e| self.is_minimized(self.family_root(e)));
+            let sunk = self.entity_for_surface(&root.id()).is_some_and(|e| {
+                let window = self.family_root(e);
+                self.is_minimized(window) || self.is_modelled(window)
+            });
             send_tree(root, &output, area(root, sunk), time);
             for (popup, _) in PopupManager::popups_for_surface(root) {
                 let surface = popup.wl_surface();

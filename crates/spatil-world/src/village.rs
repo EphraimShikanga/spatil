@@ -337,6 +337,13 @@ impl<W: Copy + PartialEq> Villages<W> {
         village.squares.iter().map(|s| Square { at: turned(s.at), heading: s.heading + turn }).collect()
     }
 
+    /// Its squares with their middle at `at`, facing as they do.
+    pub fn moved(&self, number: u32, at: [f32; 2]) -> Vec<Square> {
+        let (Some(village), Some(middle)) = (self.village(number), self.middle(number)) else { return Vec::new() };
+        let by = [at[0] - middle[0], at[1] - middle[1]];
+        village.squares.iter().map(|s| Square { at: [s.at[0] + by[0], s.at[1] + by[1]], heading: s.heading }).collect()
+    }
+
     /// The middle of all its squares.
     pub fn middle(&self, number: u32) -> Option<[f32; 2]> {
         let squares = &self.village(number)?.squares;

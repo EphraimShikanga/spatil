@@ -202,7 +202,7 @@ pub struct SpatilState {
     pub last_frame: std::time::Instant,
     /// The last vblank that ticked the animations, from whichever output (DRM).
     pub vblank_clock: Option<Duration>,
-    pub drag: Option<Drag>,
+    pub(crate) drag: Option<Drag>,
     pub travel: crate::input::travel::Travelling,
     pub window_backs: window_back::WindowBacks,
     pub resize: Option<crate::input::resize::Resize>,

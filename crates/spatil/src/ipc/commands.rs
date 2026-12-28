@@ -74,6 +74,36 @@ impl SpatilState {
                     tracing::warn!("rename_workspace needs args [number] of a workspace there is, and text; got {cmd:?}");
                 }
             }
+            "place_alone" => {
+                let entity = cmd.window_id.and_then(|id| self.entity_for_window_id(id)).filter(|e| !self.is_dialog(*e));
+                let at = entity.and_then(|e| match cmd.args[..] {
+                    [] => self.home(e).map(|home| home.translation),
+                    [x, z] => self.home(e).map(|home| Vector3::new(x, home.translation.y, z)),
+                    _ => None,
+                });
+                let (Some(entity), Some(at)) = (entity, at) else {
+                    tracing::warn!("place_alone needs the window_id of an open window and args [] or [x, z]; got {cmd:?}");
+                    return;
+                };
+                let to = self.alone_at(at);
+                self.settle_at(entity, to);
+                self.show_placed(entity);
+            }
+            "join_workspaces" => {
+                if !matches!(cmd.args[..], [stays, other] if self.join_villages(stays as u32, other as u32)) {
+                    tracing::warn!("join_workspaces needs args [stays, other], two workspaces there are; got {cmd:?}");
+                }
+            }
+            "move_workspace" => {
+                if !matches!(cmd.args[..], [number, x, z] if self.stand_village_at(number as u32, x, z)) {
+                    tracing::warn!("move_workspace needs args [number, x, z] and a workspace there is; got {cmd:?}");
+                }
+            }
+            "delete_workspace" => {
+                if !matches!(cmd.args[..], [number] if self.delete_village(number as u32)) {
+                    tracing::warn!("delete_workspace needs args [number] of a workspace there is; got {cmd:?}");
+                }
+            }
             "look_at" | "camera" => {
                 let [x, y, z] = cmd.args[..] else {
                     tracing::warn!("look_at needs 3 args [x,y,z]; got {cmd:?}");

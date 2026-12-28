@@ -83,6 +83,90 @@
         },
         {
           "aliases": [],
+          "args": "x, z: where in the world; without them, near where it is now",
+          "example": "spatil msg place_alone 3 12 -4",
+          "json": {
+            "args": [
+              12.0,
+              -4.0
+            ],
+            "command": "place_alone",
+            "lines": [],
+            "text": null,
+            "window_id": 3
+          },
+          "lines": null,
+          "name": "place_alone",
+          "reply": null,
+          "summary": "Stands a window on its own, outside any workspace, on the nearest clear ground.",
+          "text": null,
+          "window": "the window to take out of its workspace"
+        },
+        {
+          "aliases": [],
+          "args": "stays, other: the workspaces' numbers",
+          "example": "spatil msg join_workspaces 1 2",
+          "json": {
+            "args": [
+              1.0,
+              2.0
+            ],
+            "command": "join_workspaces",
+            "lines": [],
+            "text": null,
+            "window_id": null
+          },
+          "lines": null,
+          "name": "join_workspaces",
+          "reply": null,
+          "summary": "Makes the second workspace part of the first, which keeps its number and its place. Its name becomes both, as in Work_Music.",
+          "text": null,
+          "window": null
+        },
+        {
+          "aliases": [],
+          "args": "number, x, z: which workspace, and where in the world its middle goes",
+          "example": "spatil msg move_workspace 2 20 0",
+          "json": {
+            "args": [
+              2.0,
+              20.0,
+              0.0
+            ],
+            "command": "move_workspace",
+            "lines": [],
+            "text": null,
+            "window_id": null
+          },
+          "lines": null,
+          "name": "move_workspace",
+          "reply": null,
+          "summary": "Moves a whole workspace there, or to the nearest clear ground. Every window keeps its place in it.",
+          "text": null,
+          "window": null
+        },
+        {
+          "aliases": [],
+          "args": "number: the workspace's",
+          "example": "spatil msg delete_workspace 2",
+          "json": {
+            "args": [
+              2.0
+            ],
+            "command": "delete_workspace",
+            "lines": [],
+            "text": null,
+            "window_id": null
+          },
+          "lines": null,
+          "name": "delete_workspace",
+          "reply": null,
+          "summary": "Asks every app in a workspace to close, and removes it with the last of them. It does this at once: only Delete in the workspace's menu asks you first.",
+          "text": null,
+          "window": null
+        },
+        {
+          "aliases": [],
           "args": "number: the workspace's, from 1",
           "example": "spatil msg rename_workspace Work 2",
           "json": {
@@ -305,7 +389,7 @@
           "lines": null,
           "name": "scene_state",
           "reply": "scene_state",
-          "summary": "Every window, with its id, address, position, size, state and the outputs that show it; every village; where you are; and what is under the pointer.",
+          "summary": "Every window, with its id, address, position, size, state and the outputs that show it; every workspace; where you are; and what is under the pointer.",
           "text": null,
           "window": null
         },

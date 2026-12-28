@@ -7,6 +7,7 @@ use cgmath::{InnerSpace, Quaternion, Rad, Rotation3, Vector3, Zero};
 use crate::body::Family;
 use crate::landing::Window;
 use crate::layout::Layout;
+use crate::placing::GROUND;
 use crate::village::{Address, PLACES, Square, Villages};
 
 /// From the middle of a square to its constellation, in radii: at a corner, past the buildings.
@@ -113,6 +114,48 @@ pub fn light_up(window: &Window) -> Vec<Block> {
         edge(right * (w / 2.0), [EDGE, h - EDGE]),
         edge(-right * (w / 2.0), [EDGE, h - EDGE]),
     ]
+}
+
+/// Where, from `within` to `without`, `inside` stops being true.
+fn crossing(mut within: f32, mut without: f32, inside: impl Fn(f32) -> bool) -> f32 {
+    for _ in 0..10 {
+        let middle = (within + without) / 2.0;
+        if inside(middle) { within = middle } else { without = middle }
+    }
+    without
+}
+
+/// The edge of the ground these squares take, as one shape, on the floor.
+pub fn outline(layout: &Layout, squares: &[Square], eye: Vector3<f32>) -> Vec<Block> {
+    const PIECES: u32 = 96;
+    const WIDE: f32 = 0.012;
+    let height = match layout.family {
+        Family::Ground { floor, .. } => floor + 0.004,
+        Family::Open => layout.foot(0),
+    };
+    let on_edge = |square: &Square, piece: f32| {
+        let angle = piece * std::f32::consts::TAU / PIECES as f32;
+        [square.at[0] + GROUND * angle.sin(), square.at[1] + GROUND * angle.cos()]
+    };
+    let point = |[x, z]: [f32; 2]| Vector3::new(x * layout.radius(), height, z * layout.radius());
+    let mut pieces = Vec::new();
+    for (i, square) in squares.iter().enumerate() {
+        for piece in 0..PIECES {
+            // Where two overlap there is no edge between them.
+            let inside = |at: f32| squares.iter().enumerate().any(|(j, other)| j != i && other.distance(on_edge(square, at)) < GROUND);
+            let (mut from, mut to) = (piece as f32, piece as f32 + 1.0);
+            match (inside(from), inside(to)) {
+                (true, true) => continue,
+                (true, false) => from = crossing(from, to, inside),
+                (false, true) => to = crossing(to, from, inside),
+                (false, false) => {}
+            }
+            let (from, to) = (point(on_edge(square, from)), point(on_edge(square, to)));
+            let wide = WIDE.max(((from + to) / 2.0 - eye).magnitude() * LINE_AFAR * 1.5);
+            pieces.push(Block::between(Part::Edge, from, to, wide));
+        }
+    }
+    pieces
 }
 
 /// Each village's constellation in Aether, turned to someone at `eye`.

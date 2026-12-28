@@ -84,6 +84,43 @@ pub const COMMANDS: &[CommandDoc] = &[
         )
     },
     CommandDoc {
+        window: "the window to take out of its workspace",
+        args: "x, z: where in the world; without them, near where it is now",
+        ..cmd(
+            "place_alone",
+            "Windows",
+            "Stands a window on its own, outside any workspace, on the nearest clear ground.",
+            "place_alone 3 12 -4",
+        )
+    },
+    CommandDoc {
+        args: "stays, other: the workspaces' numbers",
+        ..cmd(
+            "join_workspaces",
+            "Windows",
+            "Makes the second workspace part of the first, which keeps its number and its place. Its name becomes both, as in Work_Music.",
+            "join_workspaces 1 2",
+        )
+    },
+    CommandDoc {
+        args: "number, x, z: which workspace, and where in the world its middle goes",
+        ..cmd(
+            "move_workspace",
+            "Windows",
+            "Moves a whole workspace there, or to the nearest clear ground. Every window keeps its place in it.",
+            "move_workspace 2 20 0",
+        )
+    },
+    CommandDoc {
+        args: "number: the workspace's",
+        ..cmd(
+            "delete_workspace",
+            "Windows",
+            "Asks every app in a workspace to close, and removes it with the last of them. It does this at once: only Delete in the workspace's menu asks you first.",
+            "delete_workspace 2",
+        )
+    },
+    CommandDoc {
         args: "number: the workspace's, from 1",
         text: "its new name; without one it is called by its number again",
         ..cmd("rename_workspace", "Windows", "Names a workspace. One with a name stays when its last window closes.", "rename_workspace Work 2")
@@ -156,7 +193,7 @@ pub const COMMANDS: &[CommandDoc] = &[
     ),
     state(
         "scene_state",
-        "Every window, with its id, address, position, size, state and the outputs that show it; every village; where you are; and what is under the pointer.",
+        "Every window, with its id, address, position, size, state and the outputs that show it; every workspace; where you are; and what is under the pointer.",
     ),
     state(
         "output_state",

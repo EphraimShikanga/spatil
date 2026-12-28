@@ -58,6 +58,8 @@ pub(crate) enum Light {
     /// Where the window it joins would glide to.
     Beside,
     Thread,
+    /// Of a village: the one in your hands, or this one it comes near.
+    Ground(Option<u32>),
 }
 
 struct Lit {
@@ -78,6 +80,9 @@ impl SpatilState {
         let layout = self.layout();
         let mut wanted: BTreeMap<u32, Vec<Block>> =
             constellations(&layout, self.everyone_after(), self.wgpu_state.body.pose().position).into_iter().collect();
+        if let Some(held) = self.village_in_hand() {
+            wanted.remove(&held);
+        }
         let animation = &self.config.animation;
         let step = if animation.enabled { dt_ms / animation.open_ms.max(1.0) } else { 1.0 };
         let standing = &mut self.standings.constellations;
@@ -131,9 +136,18 @@ impl SpatilState {
         }
         let ground = layout.family != Family::Open;
         let villages = self.everyone_after();
-        let mut wanted: BTreeMap<(bool, u32, Spot), Sign> =
-            signs(layout, villages).into_iter().map(|s| ((ground, s.village, s.spot), s)).collect();
-        let named: BTreeMap<u32, String> = villages.villages().iter().map(|v| (v.number, v.name())).collect();
+        let mut signs = signs(layout, villages);
+        let in_hand = self.name_in_hand(&signs);
+        if let Some((held, _)) = in_hand {
+            signs.retain(|s| s.village != held.village);
+            signs.push(held);
+        }
+        let mut wanted: BTreeMap<(bool, u32, Spot), Sign> = signs.into_iter().map(|s| ((ground, s.village, s.spot), s)).collect();
+        let mut named: BTreeMap<u32, String> = villages.villages().iter().map(|v| (v.number, v.name())).collect();
+        // One about to become part of another is called what the two will be.
+        if let Some((held, name)) = self.village_in_hand().zip(self.joining().and_then(|stays| named.get(&stays).cloned())) {
+            named.insert(held, name);
+        }
         let eye = self.wgpu_state.body.pose().position;
         let near: BTreeMap<u32, f32> = named.keys().map(|n| (*n, name_above(layout, villages, *n, eye))).collect();
         let writes = if self.config.animation.enabled { dt_ms / NAME_MS } else { 1.0 };
@@ -164,6 +178,7 @@ impl SpatilState {
             .iter()
             .map(|((_, village, spot), name)| {
                 let near = match spot {
+                    _ if in_hand.is_some_and(|(held, _)| held.village == *village) => in_hand.map_or(0.0, |(_, left)| left),
                     Spot::Above => near.get(village).copied().unwrap_or(1.0),
                     Spot::Doorstep(_) => 1.0,
                 };

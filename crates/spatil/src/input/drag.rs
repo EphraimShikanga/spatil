@@ -1,4 +1,4 @@
-//! A window in your hands: it goes where you go, and is put down in a place.
+//! A window or a whole workspace in your hands: it goes where you go, until you put it down.
 
 use std::time::{Duration, Instant};
 
@@ -13,6 +13,7 @@ use spatil_world::placing::{WIDTH, pull, stays_behind};
 use spatil_world::scenery::{Block, light_up, thread};
 use spatil_world::village::{Address, Destination, FLOORS, Stand, Villages, apart};
 
+use crate::input::carry_village::Carried;
 use crate::input::raycast::raycast_entity;
 use crate::scene::animation::Tween;
 use crate::scene::components::{Spring, Transform, Velocity, WaylandSurface};
@@ -55,14 +56,19 @@ pub enum DragKind {
     Depth,
 }
 
-pub struct Drag {
+pub(crate) enum Held {
+    Window(Entity),
+    Village(Carried),
+}
+
+pub(crate) struct Drag {
     pub kind: DragKind,
-    pub entity: Entity,
+    pub(crate) held: Held,
     /// Started by the client's `xdg_toplevel.move`, so it lives in a pointer grab.
     pub client: bool,
-    cursor: Point<f64, Logical>,
+    pub(super) cursor: Point<f64, Logical>,
     /// How far ahead of you the point you hold it by is.
-    depth: f32,
+    pub(super) depth: f32,
     /// From there to its middle: along your right, up and backwards.
     grip: Vector3<f32>,
     /// How it is turned from the way you face.
@@ -72,16 +78,17 @@ pub struct Drag {
     /// Where it would stand if you let go. None for a dialog.
     lands: Option<Destination<Entity>>,
     /// Everyone as they would stand then, and its own spot.
-    after: Option<(Villages<Entity>, Stand)>,
+    pub(super) after: Option<Villages<Entity>>,
+    spot: Option<Stand>,
     /// Where your hand has it, and what the place it would join makes of that.
-    hand: Vector3<f32>,
+    pub(super) hand: Vector3<f32>,
     drawn: Leaning,
     wants: Leaning,
     /// The floor it would stand on, and the one you are on.
     floor: u8,
-    level: u8,
+    pub(super) level: u8,
     /// You walked, turned or changed floor with it.
-    carried: bool,
+    pub(super) carried: bool,
     /// Seconds against the left or right side, and against the top or bottom.
     against: [f32; 2],
 }
@@ -111,6 +118,37 @@ pub(crate) fn held(modifier: Modifier, mods: &ModifiersState) -> bool {
 }
 
 impl Drag {
+    pub(super) fn new(kind: DragKind, held: Held, cursor: Point<f64, Logical>, depth: f32, level: u8) -> Self {
+        Self {
+            kind,
+            held,
+            client: false,
+            cursor,
+            depth: depth.max(NEAREST),
+            grip: Vector3::zero(),
+            rotation: Quaternion::one(),
+            velocity: Vector3::zero(),
+            last_move: Instant::now(),
+            lands: None,
+            after: None,
+            spot: None,
+            hand: Vector3::zero(),
+            drawn: Leaning::NONE,
+            wants: Leaning::NONE,
+            floor: level,
+            level,
+            carried: false,
+            against: [0.0; 2],
+        }
+    }
+
+    pub fn window(&self) -> Option<Entity> {
+        match self.held {
+            Held::Window(window) => Some(window),
+            Held::Village(_) => None,
+        }
+    }
+
     /// Pulls it nearer by so much, or pushes it away.
     fn push(&mut self, nearer: f32) {
         self.depth = (self.depth - nearer).max(NEAREST);
@@ -170,26 +208,15 @@ impl SpatilState {
         let _ = self.world.remove_one::<Velocity>(entity);
         let _ = self.world.remove_one::<Spring>(entity);
         let _ = self.world.remove_one::<Tween>(entity);
+        let depth = -(to_you * (grabbed_at - pose.position)).z;
         self.drag = Some(Drag {
-            kind,
-            entity,
             client,
-            cursor,
-            depth: (-(to_you * (grabbed_at - pose.position)).z).max(NEAREST),
             // The same part of a window that shrank stays under the pointer.
             grip: Vector3::new(grip.x * shrunk.0, grip.y * shrunk.1, grip.z + HOVER_LIFT),
             rotation: Quaternion::from_angle_y(Rad(-pose.heading)) * rotation,
-            velocity: Vector3::zero(),
-            last_move: Instant::now(),
-            lands: None,
-            after: None,
             hand: position,
-            drawn: Leaning::NONE,
-            wants: Leaning::NONE,
             floor: address.map_or(layout.floor_at(position.y), |a| a.floor),
-            level: layout.floor_at(pose.position.y),
-            carried: false,
-            against: [0.0; 2],
+            ..Drag::new(kind, Held::Window(entity), cursor, depth, layout.floor_at(pose.position.y))
         });
         self.hold_window();
         self.focus_entity(entity);
@@ -219,10 +246,11 @@ impl SpatilState {
         true
     }
 
-    /// Keeps the window where you hold it, and finds the place it would land on.
+    /// Keeps what you hold where you hold it, and finds the place it would land on.
     pub(crate) fn hold_window(&mut self) {
         let Some(drag) = &self.drag else { return };
-        let (entity, was) = (drag.entity, drag.floor);
+        let Some(entity) = drag.window() else { return self.hold_village() };
+        let was = drag.floor;
         let pose = *self.wgpu_state.body.pose();
         let mut at = pose.position + pose.through(self.ahead_of(drag.cursor)) * drag.depth + pose.axes() * drag.grip;
         let rotation = Quaternion::from_angle_y(Rad(pose.heading)) * drag.rotation;
@@ -238,11 +266,12 @@ impl SpatilState {
             let floor = layout.floor_from(at.y, was);
             let spot = layout.on_land(at);
             let lands = self.villages.put_down(entity, spot, floor, pose.heading, self.drag.as_ref().and_then(|d| d.lands.as_ref()));
-            let after = self.villages.landing(entity, lands);
-            let wants = after.as_ref().map_or(Leaning::NONE, |(after, stand)| self.leaning(after, entity, stand, at, rotation));
-            self.joined_or_left(entity, after.as_ref());
+            let landing = self.villages.landing(entity, lands);
+            let wants = landing.as_ref().map_or(Leaning::NONE, |(after, stand)| self.leaning(after, entity, stand, at, rotation));
+            self.joined_or_left(entity, landing.as_ref());
+            let (after, spot) = landing.unzip();
             if let Some(drag) = &mut self.drag {
-                (drag.floor, drag.lands, drag.after, drag.wants) = (floor, Some(lands), after, wants);
+                (drag.floor, drag.lands, drag.after, drag.spot, drag.wants) = (floor, Some(lands), after, spot, wants);
             }
         }
         let Some(drag) = &mut self.drag else { return };
@@ -273,7 +302,7 @@ impl SpatilState {
 
     /// The first moment it would join a village, or no longer would: those beside it notice.
     fn joined_or_left(&mut self, entity: Entity, after: Option<&(Villages<Entity>, Stand)>) {
-        let Some((before, spot_before)) = self.drag.as_mut().and_then(|d| d.after.take()) else { return };
+        let Some((before, spot_before)) = self.drag.as_mut().and_then(|d| d.after.take().zip(d.spot.take())) else { return };
         let Some((after, spot)) = after else { return };
         let village = |villages: &Villages<Entity>| villages.address_of(entity).map(|a| a.village);
         let (was, is) = (village(&before), village(after));
@@ -291,16 +320,20 @@ impl SpatilState {
 
     /// Everyone as they would stand if you let go now.
     pub(crate) fn everyone_after(&self) -> &Villages<Entity> {
-        self.drag.as_ref().and_then(|d| d.after.as_ref()).map_or(&self.villages, |(after, _)| after)
+        self.drag.as_ref().and_then(|d| d.after.as_ref()).unwrap_or(&self.villages)
     }
 
     pub(crate) fn holding(&self, entity: Entity) -> bool {
-        self.drag.as_ref().is_some_and(|d| d.entity == entity)
+        match self.drag.as_ref().map(|d| &d.held) {
+            Some(Held::Window(window)) => *window == entity,
+            Some(Held::Village(carried)) => carried.has(entity),
+            None => false,
+        }
     }
 
-    /// A window you can walk with is in your hands.
+    /// Something you can walk with is in your hands: anything but a dialog.
     pub(crate) fn carrying(&self) -> bool {
-        self.drag.as_ref().is_some_and(|d| !self.is_dialog(d.entity)) && !self.world_is_modal()
+        self.drag.as_ref().is_some_and(|d| !d.window().is_some_and(|w| self.is_dialog(w))) && !self.world_is_modal()
     }
 
     pub(crate) fn carried(&mut self) {
@@ -328,8 +361,11 @@ impl SpatilState {
         if let Some(drag) = &mut self.drag {
             drag.drawn = drag.drawn.towards(drag.wants, 1.0 - (-SNAPS * dt).exp());
         }
+        self.tick_model(dt_ms);
         let Some(at) = self.drag.as_ref().map(|d| d.cursor) else { return };
         let [aside, up] = self.pushing(at);
+        // A village stands on the ground: there is no floor to take it to.
+        let up = if self.village_in_hand().is_some() { 0 } else { up };
         let Some(drag) = &mut self.drag else { return };
         drag.against[0] = if aside != 0 { drag.against[0] + dt } else { 0.0 };
         drag.against[1] = if up != 0 { drag.against[1] + dt } else { 0.0 };
@@ -370,15 +406,22 @@ impl SpatilState {
         let Some(drag) = self.drag.take() else {
             return false;
         };
-        let Ok(at) = self.world.get::<&Transform>(drag.entity).map(|t| t.translation) else {
+        let entity = match &drag.held {
+            Held::Window(window) => *window,
+            Held::Village(carried) => {
+                self.put_village_down(&drag, carried);
+                return true;
+            }
+        };
+        let Ok(at) = self.world.get::<&Transform>(entity).map(|t| t.translation) else {
             return true;
         };
         let Some(lands) = drag.lands else {
             let back = self.wgpu_state.body.pose().axes().z * HOVER_LIFT;
-            if let Ok(transform) = self.world.query_one_mut::<&mut Transform>(drag.entity) {
+            if let Ok(transform) = self.world.query_one_mut::<&mut Transform>(entity) {
                 transform.translation = at - back;
             }
-            self.repin_dialog(drag.entity);
+            self.repin_dialog(entity);
             return true;
         };
         let speed = drag.velocity.magnitude();
@@ -386,22 +429,22 @@ impl SpatilState {
             true => drag.velocity * (MAX_THROW_SPEED / speed.max(MAX_THROW_SPEED)),
             false => Vector3::zero(),
         };
-        let thrown = (speed > THROWN && !throw.is_zero()).then(|| self.thrown_to(drag.entity, at, throw)).flatten();
-        let home = |villages: &Villages<Entity>| (villages.address_of(drag.entity), villages.stand_of(drag.entity));
+        let thrown = (speed > THROWN && !throw.is_zero()).then(|| self.thrown_to(entity, at, throw)).flatten();
+        let home = |villages: &Villages<Entity>| (villages.address_of(entity), villages.stand_of(entity));
         let was = home(&self.villages);
         let beside = match lands {
             Destination::Together { with, .. } => self.villages.stand_of(with).map(|stand| (with, self.layout().stand(&stand))),
             _ => None,
         };
-        self.settle_at(drag.entity, thrown.map_or(lands, Destination::Place));
-        self.spring_home(drag.entity, throw);
+        self.settle_at(entity, thrown.map_or(lands, Destination::Place));
+        self.spring_home(entity, throw);
 
-        let id = self.world.get::<&WaylandSurface>(drag.entity).ok().map(|s| s.window_id);
+        let id = self.world.get::<&WaylandSurface>(entity).ok().map(|s| s.window_id);
         let left = self.wgpu_state.body.place().window == id && home(&self.villages) != was;
         // Two windows that needed more room glided off together: you go along.
         let glided = beside.is_some_and(|(with, stood)| self.layout().home(&self.villages, with) != Some(stood));
         if thrown.is_none() && (drag.carried || left || glided) {
-            self.land_on(drag.entity);
+            self.land_on(entity);
         } else if left {
             self.wgpu_state.body.stay_behind();
         }
@@ -410,14 +453,16 @@ impl SpatilState {
 
     /// Lets go of a window something else needs: it goes back to its place.
     pub(crate) fn cancel_drag(&mut self) {
-        if let Some(drag) = self.let_go_of() {
-            self.go_home(drag.entity, self.config.animation.open_ms);
+        match self.let_go_of().map(|drag| drag.held) {
+            Some(Held::Window(window)) => self.go_home(window, self.config.animation.open_ms),
+            Some(Held::Village(carried)) => self.windows_back(&carried),
+            None => {}
         }
     }
 
     /// A window that closes in your hands is simply gone.
     pub(crate) fn drop_drag_of(&mut self, entity: Entity) {
-        if self.holding(entity) {
+        if self.drag.as_ref().is_some_and(|d| d.window() == Some(entity)) {
             self.let_go_of();
         }
     }
@@ -455,7 +500,8 @@ impl SpatilState {
     /// it would move aside, the place it is coming near, and the thread from that to the window.
     pub(crate) fn landing_lights(&self) -> Vec<(Light, Vec<Block>, f32)> {
         let Some(drag) = &self.drag else { return Vec::new() };
-        let (Some((after, stand)), Some(lands), Ok(held)) = (&drag.after, drag.lands, self.world.get::<&Transform>(drag.entity)) else {
+        let Some(entity) = drag.window() else { return self.ground_lights() };
+        let (Some(after), Some(stand), Some(lands), Ok(held)) = (&drag.after, &drag.spot, drag.lands, self.world.get::<&Transform>(entity)) else {
             return Vec::new();
         };
         let (layout, size) = (self.layout(), [held.scale.x, held.scale.y]);
@@ -463,7 +509,7 @@ impl SpatilState {
         let held = Window { centre: held.translation, rotation: held.rotation, size, pixel: 1.0 };
         let mut there = place(stand, size);
         let mut lights = Vec::new();
-        let address = after.address_of(drag.entity);
+        let address = after.address_of(entity);
         if address.is_none() {
             // On its own it stands right where you hold it: the light goes behind it, not over it.
             there.centre -= there.normal() * HOVER_LIFT;
@@ -477,15 +523,15 @@ impl SpatilState {
             lights.push((Light::Beside, light_up(&layout.window(&then, [other.scale.x, other.scale.y], 1.0)), 1.0));
         }
         let from = layout.on_land(drag.hand);
-        let own = self.villages.address_of(drag.entity).zip(address).is_some_and(|(was, is)| was.village == is.village);
-        if let Some((to, near)) = self.villages.coming_near(drag.entity, from, drag.floor)
-            && let Some((then, stand)) = self.villages.landing(drag.entity, to)
+        let own = self.villages.address_of(entity).zip(address).is_some_and(|(was, is)| was.village == is.village);
+        if let Some((to, near)) = self.villages.coming_near(entity, from, drag.floor)
+            && let Some((then, stand)) = self.villages.landing(entity, to)
         {
             let joined = address.is_some();
             let near = if joined { 1.0 } else { near };
             let window = if joined { there } else { place(&stand, size) };
             if !joined {
-                lights.push((Light::Place(then.address_of(drag.entity)), light_up(&window), near));
+                lights.push((Light::Place(then.address_of(entity)), light_up(&window), near));
             }
             // Within its own village a window only changes places; the thread is for one out past it.
             let past = apart(stand.at, from) > WIDTH / 2.0;
@@ -499,6 +545,7 @@ impl SpatilState {
     /// What is in your hands and where it would land, for `scene_state`.
     pub(crate) fn drag_report(&self) -> serde_json::Value {
         let Some(drag) = &self.drag else { return serde_json::Value::Null };
+        let Some(entity) = drag.window() else { return self.village_drag_report().unwrap_or_default() };
         let lands = match drag.lands {
             Some(Destination::Place(address)) => serde_json::json!(address),
             Some(Destination::Together { with, floor, place, .. }) => {
@@ -509,7 +556,7 @@ impl SpatilState {
             Some(Destination::Village { .. }) | None => serde_json::Value::Null,
         };
         serde_json::json!({
-            "window": self.world.get::<&WaylandSurface>(drag.entity).ok().map(|s| s.window_id),
+            "window": self.world.get::<&WaylandSurface>(entity).ok().map(|s| s.window_id),
             "lands": lands,
             "hand": [drag.hand.x, drag.hand.y, drag.hand.z],
             "floor": drag.level,
