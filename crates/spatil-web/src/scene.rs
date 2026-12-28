@@ -224,6 +224,12 @@ impl Pose {
     }
 }
 
+/// How far back a pane sinks when the page puts it away.
+const SINKS: f32 = 6.0 * SITE_SCALE;
+/// The share of the page a presented pane fills: 600 px of 1440, its design's size.
+const PRESENT_FILL: f32 = 0.416;
+const PRESENT_MS: f32 = 280.0;
+
 /// The settings a config can change, already in site units.
 #[derive(Debug, Clone)]
 pub struct Look {
@@ -231,9 +237,6 @@ pub struct Look {
     pub damping: f32,
     pub glide_damping: f32,
     pub tether_stiffness: f32,
-    pub minimize_depth: f32,
-    pub present_fill: f32,
-    pub present_ms: f32,
     pub switch_ms: f32,
     pub reveal_pitch: f32,
     pub strata: spatil_config::Strata,
@@ -256,10 +259,6 @@ impl Look {
             damping: c.animation.spring_damping,
             glide_damping: c.animation.damping,
             tether_stiffness: c.animation.tether_stiffness,
-            minimize_depth: c.scene_graph.minimize_depth * SITE_SCALE,
-            // The page's frames present a pane at 600 px of 1440, its design's size.
-            present_fill: c.input.present_fill.clamp(0.1, 1.0) * 0.52,
-            present_ms: c.animation.present_ms,
             switch_ms: c.animation.switch_ms,
             reveal_pitch: SITE_REVEAL_PITCH,
             strata,
@@ -433,8 +432,8 @@ impl Scene {
             reveal: Spring::new(0.0),
             aether: Tween::new(aether, look.switch_ms, EASE_IN_OUT),
             aether_on: aether > 0.5,
-            present: Tween::new(0.0, look.present_ms, EASE_IN_OUT),
-            dim: Tween::new(0.0, look.present_ms, EASE_IN_OUT),
+            present: Tween::new(0.0, PRESENT_MS, EASE_IN_OUT),
+            dim: Tween::new(0.0, PRESENT_MS, EASE_IN_OUT),
             presented: None,
             leaving: None,
             reach: None,
@@ -711,7 +710,7 @@ impl Scene {
     }
 
     pub fn minimize(&mut self, i: usize) {
-        let depth = self.look.minimize_depth;
+        let depth = SINKS;
         if let Some(before) = self.place(i).filter(|p| !p.minimized) {
             self.remember(i, before);
         }
@@ -725,7 +724,7 @@ impl Scene {
     }
 
     pub fn restore(&mut self, i: usize) {
-        let depth = self.look.minimize_depth;
+        let depth = SINKS;
         if let Some(before) = self.place(i).filter(|p| p.minimized) {
             self.remember(i, before);
             self.log(Event::Restore(i));
@@ -746,15 +745,15 @@ impl Scene {
         self.log(Event::Present(i));
         if self.presented != Some(i) {
             if let Some(before) = self.presented {
-                let mut back = Tween::new(self.present.value(), self.ms(self.look.present_ms), EASE_IN_OUT);
+                let mut back = Tween::new(self.present.value(), self.ms(PRESENT_MS), EASE_IN_OUT);
                 back.set(0.0);
                 self.leaving = Some((before, back));
             }
             self.presented = Some(i);
-            self.present = Tween::new(0.0, self.ms(self.look.present_ms), EASE_IN_OUT);
+            self.present = Tween::new(0.0, self.ms(PRESENT_MS), EASE_IN_OUT);
         }
         self.present.set(1.0);
-        self.dim = Tween::new(self.dim.value(), self.ms(self.look.present_ms), EASE_IN_OUT);
+        self.dim = Tween::new(self.dim.value(), self.ms(PRESENT_MS), EASE_IN_OUT);
         self.dim.set(PRESENT_DIM);
     }
 
@@ -1008,7 +1007,7 @@ impl Scene {
     fn front_of_camera(&self, p: &Pane) -> Placed {
         let pose = self.pose();
         let half = (pose.fovy.to_radians() / 2.0).tan();
-        let fill = self.look.present_fill;
+        let fill = PRESENT_FILL;
         let d = (p.size[1] / (fill * 2.0 * half)).max(p.size[0] / (fill * 2.0 * half * self.aspect()));
         let (vw, vh) = (self.viewport[0], self.viewport[1]);
         let dir = self.ray(vw * self.present_at[0], vh * self.present_at[1]).map(|r| r.1).unwrap_or(pose.forward());

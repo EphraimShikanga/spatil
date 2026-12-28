@@ -206,26 +206,6 @@
           "window": "the window to show"
         },
         {
-          "aliases": [
-            "restore"
-          ],
-          "args": null,
-          "example": "spatil msg restore 3",
-          "json": {
-            "args": [],
-            "command": "restore",
-            "lines": [],
-            "text": null,
-            "window_id": 3
-          },
-          "lines": null,
-          "name": "restore_window",
-          "reply": null,
-          "summary": "Brings a minimized window back from the depths.",
-          "text": null,
-          "window": "the window to bring back"
-        },
-        {
           "aliases": [],
           "args": null,
           "example": "spatil msg close 3",
@@ -286,7 +266,7 @@
           "lines": null,
           "name": "land",
           "reply": null,
-          "summary": "Takes you squarely in front of a window, on the screen under the pointer, and focuses it.",
+          "summary": "Takes you to a window and focuses it: it comes to the screen under the pointer, with its group if it has one.",
           "text": null,
           "window": "the window to go to"
         },

@@ -1,5 +1,8 @@
 use spatil_config::{Aether, Input, Strata, parse_hex_color};
 
+/// How far the world darkens behind a spotlit window.
+const BACKDROP_DIM: f32 = 0.55;
+
 pub struct InteractionParams {
     pub focus_border_color: [f32; 4],
     pub focus_border_width: f32,
@@ -16,7 +19,7 @@ impl InteractionParams {
             } else {
                 0.0
             },
-            backdrop_dim_color: [dim[0], dim[1], dim[2], input.backdrop_dim.clamp(0.0, 1.0)],
+            backdrop_dim_color: [dim[0], dim[1], dim[2], BACKDROP_DIM],
         }
     }
 }

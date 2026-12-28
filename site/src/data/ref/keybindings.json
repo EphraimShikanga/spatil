@@ -74,15 +74,15 @@
       ]
     },
     {
-      "description": "bring the focused window forward at a comfortable working size and dim the world behind it; press again to dismiss. The window is re-configured at the larger size (not just magnified), so text stays sharp. Click the dimmed world to dismiss too.",
+      "description": "send the focused windows on this monitor back to their places in the world, or bring the last ones forward again.",
       "names": [
-        "present"
+        "toggle_group"
       ]
     },
     {
-      "description": "leave the presented state. Bind this to a bare key at your own risk: a bound key is ALWAYS taken from the app, which is why Escape is not bound to it by default.",
+      "description": "tile every window on the floor you're at, side by side.",
       "names": [
-        "dismiss"
+        "tile_floor"
       ]
     },
     {
@@ -92,13 +92,13 @@
       ]
     },
     {
-      "description": "sink the focused window far back into the world, still alive. A click on it, an app activating it or `restore_window <id>` over IPC brings it back. Unbound by default.",
+      "description": "send the focused window alone back to its place, still running. Unbound by default.",
       "names": [
         "minimize"
       ]
     },
     {
-      "description": "switch between this workspace's windows, most recent first; outside every workspace, between all windows. Hold the binding's modifier (Alt) and press again (Tab) to step: you go to each window in turn. Letting go focuses it (restoring it if minimized); Escape takes you back. Taken by an app holding a shortcuts inhibitor.",
+      "description": "switch between the focused windows, then the rest of this workspace, most recent first; outside every workspace, between all windows. Hold the binding's modifier (Alt) and press again (Tab) to step: you go to each window in turn. Letting go focuses it; Escape takes you back. Taken by an app holding a shortcuts inhibitor.",
       "names": [
         "focus_next",
         "focus_prev"
@@ -123,7 +123,7 @@
       ]
     },
     {
-      "description": "talk to Familiar: hold to talk, let go to send; a tap is for typing (not built yet). The design gives it Super+space, which is \"present\" here: rebind one of them to use it.",
+      "description": "talk to Familiar: hold to talk, let go to send; a tap is for typing (not built yet). Unbound by default.",
       "names": [
         "familiar"
       ]
@@ -155,7 +155,7 @@
       ]
     },
     {
-      "description": "switch to the next or previous layout in [keyboard] xkb_layout; the orb shows the new one. Unbound by default, e.g. \"Super+space\" = \"layout next\" (or use an xkb option such as grp:alt_shift_toggle instead).",
+      "description": "switch to the next or previous layout in [keyboard] xkb_layout; the orb shows the new one. Unbound by default, e.g. \"Super+k\" = \"layout next\" (or use an xkb option such as grp:alt_shift_toggle instead).",
       "names": [
         "layout <next|prev>"
       ]
@@ -411,9 +411,17 @@
       "note": ""
     },
     {
-      "action": "present",
+      "action": "toggle_group",
       "builtin": true,
       "combo": "Super+space",
+      "commented": false,
+      "lead": [],
+      "note": ""
+    },
+    {
+      "action": "tile_floor",
+      "builtin": true,
+      "combo": "Super+Shift+space",
       "commented": false,
       "lead": [],
       "note": ""
@@ -532,12 +540,7 @@
       "builtin": false,
       "combo": "Super+g",
       "commented": true,
-      "lead": [
-        {
-          "kind": "p",
-          "text": "Escape is deliberately NOT bound to \"dismiss\": presenting vim and pressing Escape should change vim's mode, not throw the window back. Dismiss with Super+space again, or by clicking the dimmed world behind it."
-        }
-      ],
+      "lead": [],
       "note": "the next window you open goes to workspace 2"
     },
     {

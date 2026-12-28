@@ -348,14 +348,6 @@
           "summary": "\"strata\" | \"aether\"",
           "type": "string",
           "value": "\"strata\""
-        },
-        {
-          "description": [],
-          "name": "minimize_depth",
-          "optional": false,
-          "summary": "how far (world units, along the view) a minimized window sinks",
-          "type": "float",
-          "value": "6.0"
         }
       ],
       "name": "scene_graph"
@@ -592,7 +584,7 @@
           "description": [],
           "name": "open_ms",
           "optional": false,
-          "summary": "window open animation (ms)",
+          "summary": "window open animation, and a window's way to the screen and back (ms)",
           "type": "integer",
           "value": "250"
         },
@@ -603,14 +595,6 @@
           "summary": "window close animation (ms)",
           "type": "integer",
           "value": "220"
-        },
-        {
-          "description": [],
-          "name": "present_ms",
-          "optional": false,
-          "summary": "present/dismiss/fullscreen animation, and the backdrop dim (ms)",
-          "type": "integer",
-          "value": "280"
         },
         {
           "description": [
@@ -777,27 +761,11 @@
         },
         {
           "description": [],
-          "name": "backdrop_dim",
-          "optional": false,
-          "summary": "how far the world darkens behind a presented window",
-          "type": "float",
-          "value": "0.55"
-        },
-        {
-          "description": [],
           "name": "backdrop_dim_color",
           "optional": false,
-          "summary": "",
+          "summary": "what the world darkens to behind a window your shell opened",
           "type": "string",
           "value": "\"#000000\""
-        },
-        {
-          "description": [],
-          "name": "present_fill",
-          "optional": false,
-          "summary": "fraction of the screen a presented window covers",
-          "type": "float",
-          "value": "0.8"
         }
       ],
       "name": "input"
@@ -1165,7 +1133,7 @@
           "description": [],
           "name": "spotlight_fill",
           "optional": false,
-          "summary": "how much of the view a shell-launched window covers. Unlike \"present\" this never resizes the application -- it keeps its own size and is simply placed where that size reads well, with the world dimmed behind it.",
+          "summary": "how much of the view a shell-launched window covers. This never resizes the application: it keeps its own size and is simply placed where that size reads well, with the world dimmed behind it.",
           "type": "float",
           "value": "0.55"
         },
@@ -1210,6 +1178,19 @@
           "summary": "\"analog\" | \"digital\"",
           "type": "string",
           "value": "\"analog\""
+        },
+        {
+          "description": [
+            {
+              "kind": "p",
+              "text": "The orb while windows fill its screen. \"rim\" leaves only a piece of its rim, in the thin gap round the windows. \"clock\" is a small clock that always shows the time, in a strip down the side of the screen the orb is on. Either way the whole orb comes back when the pointer reaches its corner, or when it has something to show you."
+            }
+          ],
+          "name": "focused_orb",
+          "optional": false,
+          "summary": "\"rim\" | \"clock\"",
+          "type": "string",
+          "value": "\"rim\""
         }
       ],
       "name": "shell"

@@ -83,11 +83,11 @@ function focus(v: Values): string {
   return `<div class="desk"><span class="pane back"></span><span class="pane front" style="${ring}"></span></div>`;
 }
 
-function present(v: Values, fill: number, dim: number, dimColor: string): string {
+function spotlight(fill: number, dimColor: string): string {
   const [r, g, b] = [1, 3, 5].map((i) => parseInt(dimColor.slice(i, i + 2), 16));
   return `<div class="desk">
     <span class="pane a"></span><span class="pane b"></span><span class="pane c"></span>
-    <span class="shade" style="background:rgba(${r},${g},${b},${dim})"></span>
+    <span class="shade" style="background:rgba(${r},${g},${b},0.55)"></span>
     <span class="pane shown" style="width:${fill * 100}%;height:${fill * 100}%"></span></div>`;
 }
 
@@ -104,8 +104,7 @@ function picture(kind: string, v: Values): string {
     case 'strata': return strata(v);
     case 'aether': return aether(v);
     case 'focus': return focus(v);
-    case 'present': return present(v, num(v, 'input.present_fill'), num(v, 'input.backdrop_dim'), str(v, 'input.backdrop_dim_color'));
-    case 'spotlight': return present(v, num(v, 'shell.spotlight_fill'), 0, '#000000');
+    case 'spotlight': return spotlight(num(v, 'shell.spotlight_fill'), str(v, 'input.backdrop_dim_color'));
     case 'night': return night(v);
   }
   return '';

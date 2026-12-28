@@ -161,11 +161,11 @@ fn present_fills_the_screen_dims_the_world_and_dismiss_puts_it_back() {
     let mut s = scene(vec![spec(0.4, -0.6, Status::Works), spec(-0.2, 0.0, Status::Works)]);
     s.present(0);
     let frames = settle(&mut s);
-    assert!(frames <= 20, "about present_ms: {frames} frames");
+    assert!(frames <= 20, "about PRESENT_MS: {frames} frames");
     assert!((s.dim() - PRESENT_DIM).abs() < 1e-4);
     let (top, bottom) = (css_point(&s, 0, 115.0, 0.0), css_point(&s, 0, 115.0, 160.0));
     let fill = (bottom[1] - top[1]) / H;
-    assert!((fill - s.look.present_fill).abs() < 0.03, "fills {fill}");
+    assert!((fill - PRESENT_FILL).abs() < 0.03, "fills {fill}");
     assert!((top[0] - W / 2.0).abs() < 1.0 && ((top[1] + bottom[1]) / 2.0 - H / 2.0).abs() < 1.0, "centred");
     s.dismiss();
     settle(&mut s);
@@ -220,12 +220,11 @@ fn a_tethered_dialog_follows_its_window() {
 #[test]
 fn a_config_changes_the_look_in_site_units() {
     let mut s = scene(vec![spec(0.0, 0.0, Status::Works)]);
-    let config = spatil_config::parse("[scene_graph]\nmode = \"aether\"\nminimize_depth = 2.0\n[scene_graph.strata]\ngrid_spacing = 0.5\n[animation]\nswitch_ms = 0\n").unwrap();
+    let config = spatil_config::parse("[scene_graph]\nmode = \"aether\"\n[scene_graph.strata]\ngrid_spacing = 0.5\n[animation]\nswitch_ms = 0\n").unwrap();
     s.apply_config(&config);
     s.tick(16.0);
     assert!(s.is_aether() && s.aether() == 1.0);
     assert!((s.look.strata.grid_spacing - 0.5 * SITE_SCALE).abs() < 1e-6);
-    assert!((s.look.minimize_depth - 2.0 * SITE_SCALE).abs() < 1e-6);
     assert!(spatil_config::parse("[scene_graph\n").is_err());
 }
 

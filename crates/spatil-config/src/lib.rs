@@ -111,9 +111,7 @@ pub struct Input {
     pub focus_border_color: String,
     /// World units, not pixels.
     pub focus_border_width: f32,
-    pub backdrop_dim: f32,
     pub backdrop_dim_color: String,
-    pub present_fill: f32,
     /// Read raw so a bad entry is reported and skipped instead of failing the whole file.
     pub touchpad: toml::Table,
     pub mouse: toml::Table,
@@ -164,9 +162,7 @@ impl Default for Input {
             focus_border_enabled: true,
             focus_border_color: "#4A90E2".to_string(),
             focus_border_width: 0.004,
-            backdrop_dim: 0.55,
             backdrop_dim_color: "#000000".to_string(),
-            present_fill: 0.8,
             touchpad: toml::Table::new(),
             mouse: toml::Table::new(),
             gestures: Gestures::default(),
@@ -471,7 +467,6 @@ pub struct Animation {
     pub switch_ms: f32,
     pub open_ms: f32,
     pub close_ms: f32,
-    pub present_ms: f32,
     pub damping: f32,
     pub spring_stiffness: f32,
     pub spring_damping: f32,
@@ -486,7 +481,6 @@ impl Default for Animation {
             switch_ms: 500.0,
             open_ms: 250.0,
             close_ms: 220.0,
-            present_ms: 280.0,
             damping: 0.02,
             spring_stiffness: 220.0,
             spring_damping: 22.0,
@@ -531,7 +525,6 @@ pub struct Windows {
 pub struct SceneGraph {
     pub mode: String,
     /// World units a minimized window sinks along the view.
-    pub minimize_depth: f32,
     pub strata: Strata,
     pub aether: Aether,
 }
@@ -540,7 +533,6 @@ impl Default for SceneGraph {
     fn default() -> Self {
         Self {
             mode: String::new(),
-            minimize_depth: 6.0,
             strata: Strata::default(),
             aether: Aether::default(),
         }

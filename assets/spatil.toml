@@ -91,7 +91,6 @@ map_timeout_ms = 80
 # (sRGB, as a color picker reports them).
 [scene_graph]
 mode = "strata"             # "strata" | "aether"
-minimize_depth = 6.0        # how far (world units, along the view) a minimized window sinks
 
 # Strata: windows stand above a grid floor, lit by one directional light. You walk on
 # the floor, at eye height. Colors, grid, fog and the light position hot-reload.
@@ -129,9 +128,8 @@ glass_tint_strength = 0.1   # 0 = pure surface, 1 = full tint
 [animation]
 enabled = true
 switch_ms = 500     # scene-switch choreography (ms)
-open_ms = 250       # window open animation (ms)
+open_ms = 250       # window open animation, and a window's way to the screen and back (ms)
 close_ms = 220      # window close animation (ms)
-present_ms = 280    # present/dismiss/fullscreen animation, and the backdrop dim (ms)
 # How a window you let go of settles in its place. `damping` is the fraction of a
 # throw's speed left after one second: lower stops it sooner (0.02 = brisk).
 # The spring takes it to its place: stiffness is how hard it pulls, damping how much
@@ -196,9 +194,7 @@ invert_scroll = false         # flip the scroll direction for walking and depth
 focus_border_enabled = true   # outline the keyboard-focused window
 focus_border_color = "#4A90E2"
 focus_border_width = 0.004    # world units (not pixels), so it stays even on both axes
-backdrop_dim = 0.55           # how far the world darkens behind a presented window
-backdrop_dim_color = "#000000"
-present_fill = 0.8            # fraction of the screen a presented window covers
+backdrop_dim_color = "#000000"  # what the world darkens to behind a window your shell opened
 
 # libinput settings for the touchpad and for mice (trackpoints included), applied when a
 # device appears and again whenever this file is saved. Native session only; a nested

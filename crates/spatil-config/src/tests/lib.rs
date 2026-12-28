@@ -81,7 +81,6 @@ fn nested_scene_graph_selects_mode_and_fills_defaults() {
     assert_eq!(cfg.scene_graph.aether.field_depth, 1.0);
     // Untouched sub-table keeps its defaults.
     assert_eq!(cfg.scene_graph.strata.grid_level, -0.6);
-    assert_eq!(cfg.scene_graph.minimize_depth, 6.0);
     assert_eq!(cfg.scene_graph.aether.void_color, "#0F0F11");
 }
 
@@ -204,9 +203,6 @@ fn the_shipped_example_config_matches_the_built_in_defaults() {
     assert_eq!(example.input.drag_depth_speed, defaults.input.drag_depth_speed);
     assert_eq!(example.input.focus_border_color, defaults.input.focus_border_color);
     assert_eq!(example.input.focus_border_width, defaults.input.focus_border_width);
-    assert_eq!(example.input.backdrop_dim, defaults.input.backdrop_dim);
-    assert_eq!(example.input.present_fill, defaults.input.present_fill);
-    assert_eq!(example.animation.present_ms, defaults.animation.present_ms);
     assert_eq!(example.animation.damping, defaults.animation.damping);
     assert_eq!(example.animation.spring_stiffness, defaults.animation.spring_stiffness);
     assert_eq!(example.animation.spring_damping, defaults.animation.spring_damping);

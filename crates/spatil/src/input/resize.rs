@@ -180,7 +180,7 @@ impl Pace {
     }
 
     pub(crate) fn acked(&mut self, serial: Serial) {
-        if self.unacked.is_some_and(|pending| !(serial < pending)) {
+        if self.unacked.is_some_and(|pending| serial >= pending) {
             self.unacked = None;
         }
     }
