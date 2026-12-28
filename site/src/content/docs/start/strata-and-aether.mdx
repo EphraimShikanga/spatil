@@ -5,11 +5,11 @@ order: 7
 ---
 import Key from '../../../components/Key.astro';
 
-<Key k="scene_graph.mode" value /> picks the world Spatil starts in. The scene toggle in the control centre switches between them, and so do the `toggle_scene` and `set_scene` actions, which have no key until you [bind one](/docs/configure/keybindings/). The switch takes <Key k="animation.switch_ms" value /> ms: the windows and the environment change together, never in a snap. Every window has the same place in both worlds, in the same [village](/docs/start/villages/), and you stay in front of the one you were at.
+<Key k="scene_graph.mode" value /> picks the world Spatil starts in. The scene toggle in the control centre switches between them, and so do the `toggle_scene` and `set_scene` actions, which have no key until you [bind one](/docs/configure/keybindings/). The switch takes <Key k="animation.switch_ms" value /> ms: the windows and the environment change together, never in a snap. Every window has the same place in both worlds, in the same [workspace](/docs/start/workspaces/), and you stay in front of the one you were at.
 
 ## Strata
 
-Windows stand above a grid floor that fades into fog, lit by one light, and cast real shadows on the floor. Windows stand upright on the floor, and each village's name lies on it like a road marking. You walk on the floor at eye height, which is the middle of a window as tall as your main screen. Landing on a window higher up lifts you to it, and walking on brings you gently back down. The floor goes wherever you go.
+Windows stand above a grid floor that fades into fog, lit by one light, and cast real shadows on the floor. Windows stand upright on the floor, and each workspace's name lies on it like a road marking. You walk on the floor at eye height, which is the middle of a window as tall as your main screen. Landing on a window higher up lifts you to it, and walking on brings you gently back down. The floor goes wherever you go.
 
 - **Shadows:** <Key k="scene_graph.strata.enable_shadows" value />, with a <Key k="scene_graph.strata.shadow_map_size" value /> pixel shadow map.
 - **The light:** <Key k="scene_graph.strata.light_position" value />.
@@ -18,7 +18,7 @@ Windows stand above a grid floor that fades into fog, lit by one light, and cast
 
 ## Aether
 
-Windows are weightless glass panes in a dark field of particles. There is no floor: you fly where you look, up and down included. The particles are all around you, however far you go. Each village has a faint constellation of its own above it, and no two are alike.
+Windows are weightless glass panes in a dark field of particles. There is no floor: you fly where you look, up and down included. The particles are all around you, however far you go. Each workspace has a faint constellation of its own above it, and no two are alike.
 
 - **The glass:** <Key k="scene_graph.aether.glass_alpha" />, <Key k="scene_graph.aether.glass_tint" /> and <Key k="scene_graph.aether.glass_tint_strength" />.
 - **The field:** <Key k="scene_graph.aether.particle_count" value /> particles for every <Key k="scene_graph.aether.field_width" />, <Key k="scene_graph.aether.field_height" /> and <Key k="scene_graph.aether.field_depth" /> of space. The depth is also how far you see them.

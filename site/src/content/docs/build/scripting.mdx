@@ -24,8 +24,8 @@ Only `command` is always needed. `window_id` names a window, `args` carries numb
 
 ```sh
 spatil msg scene_state            # where every window is
-spatil msg place 3 2              # window 3 to village 2, at the next free place
-spatil msg village 2              # and you with it
+spatil msg place 3 2              # window 3 to workspace 2, at the next free place
+spatil msg workspace 2            # and you with it
 spatil msg look_at 0 0 -3         # look at a point in the world
 spatil msg night_light on
 spatil msg --list                 # every command, by group
@@ -37,18 +37,18 @@ Numbers after the command become `args` (after the window id, for commands that 
 
 While a script is connected, a new window waits up to <Key k="windows.map_timeout_ms" value /> milliseconds before it is shown, so a script can place it first and it appears already there. With no script connected, windows appear at once.
 
-Every window has an address: a village and a building, counted from 1, then a floor and a place on it, counted from 0. `place` takes as much of it as you want to decide:
+Every window has an address: a workspace and a building, counted from 1, then a floor and a place on it, counted from 0. `place` takes as much of it as you want to decide:
 
 ```sh
-spatil msg place 3 2              # village 2, wherever there is room
-spatil msg place 3 2 1 0 1        # village 2, building 1, ground floor, the middle
+spatil msg place 3 2              # workspace 2, wherever there is room
+spatil msg place 3 2 1 0 1        # workspace 2, building 1, ground floor, the middle
 ```
 
-If a window already stands at that address, the two change places. A village that doesn't exist yet starts near you. `move_cluster` takes a point in the world instead and picks the free place nearest to it.
+If a window already stands at that address, the two change places. A workspace that doesn't exist yet starts near you. `place_alone` stands a window on its own, outside any workspace. `move_cluster` takes a point in the world instead and picks the free place nearest to it.
 
-You stay where you are when a script places a window. Send `land` with its `window_id` to go to it. A window no script places opens in [the village you're in](/docs/start/villages/), and you go to it.
+You stay where you are when a script places a window. Send `land` with its `window_id` to go to it. A window no script places opens in [the workspace you're in](/docs/start/workspaces/), and you go to it.
 
-This is the shape of a placement hook. It listens for `window_committed` and starts a new village after every three windows:
+This is the shape of a placement hook. It listens for `window_committed` and starts a new workspace after every three windows:
 
 ```python
 import json, os, socket
@@ -67,7 +67,7 @@ for line in sock.makefile():
     placed += 1
 ```
 
-The `hooks` folder beside your config has two to start from: `auto_place.py`, which runs for the whole session from `[autostart]` and starts a new village after every three windows, and `place_next.py`, which sends the next window you open to one village and exits, for a key:
+The `hooks` folder beside your config has two to start from: `auto_place.py`, which runs for the whole session from `[autostart]` and starts a new workspace after every three windows, and `place_next.py`, which sends the next window you open to one workspace and exits, for a key:
 
 ```toml
 [autostart]
@@ -79,8 +79,9 @@ exec = ["hooks/auto_place.py"]
 
 ## Recipes
 
-- **Gather an app on a key.** Ask `scene_state`, then send `place` for each window of that app with the same village. Bind the script with `hook` as above.
-- **Which village you're in.** `scene_state` has `village`, and `villages` with each one's number and name. Every window has its `address`.
+- **Gather an app on a key.** Ask `scene_state`, then send `place` for each window of that app with the same workspace. Bind the script with `hook` as above.
+- **Which workspace you're in.** `scene_state` has `workspace`, and `workspaces` with each one's number and name. Every window in one has its `address`; one on its own has `alone`, with where it stands.
+- **Tidy up.** `join_workspaces`, `move_workspace` and `delete_workspace` act on whole workspaces. `delete_workspace` asks every app in it to close at once. Only Delete in the workspace's menu asks you first.
 - **Where you are.** `scene_state` has a `body`: your position, where you look, whether you are moving, and the `window` you're at, if any.
 - **A status bar.** Ask `orb_state`, `night_light_state` or `session_state` on a timer and print what you need. [Your own shell](/docs/configure/your-own-shell/) covers turning Familiar off.
 - **A screenshot key.** `spatil msg screenshot` answers with the path of the PNG it wrote.
