@@ -221,6 +221,7 @@ impl SpatilState {
         let Some(old) = self.laid_out.replace(layout).filter(|old| *old != layout) else {
             return;
         };
+        self.cancel_drag();
         let other_world = matches!(old.family, Family::Open) != matches!(layout.family, Family::Open);
         let ms = if other_world { self.config.animation.switch_ms } else { 0.0 };
         for entity in self.villages.everyone() {

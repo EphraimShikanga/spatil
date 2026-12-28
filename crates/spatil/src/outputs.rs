@@ -644,6 +644,7 @@ impl SpatilState {
         if self.outputs.len() == 1 {
             return Err(format!("{name} is the only output"));
         }
+        self.cancel_drag();
         let was_primary = index == 0;
         let returned = self.return_presented_from(&output);
         self.forget_output(&output);

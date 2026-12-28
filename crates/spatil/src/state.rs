@@ -10,6 +10,7 @@ pub mod presentation;
 pub mod presentation_time;
 pub mod dialogs;
 pub mod frame_callbacks;
+pub mod giving;
 pub mod landing;
 pub mod places;
 pub mod scenery;
@@ -642,6 +643,7 @@ impl SpatilState {
         animation::integrate(&mut self.world, dt_ms, physics);
         self.tick_dialogs(dt_ms);
         self.tick_switching(dt_ms);
+        self.tick_giving(dt_ms);
         self.tick_village_switch(dt_ms);
         self.follow_layout();
         self.tick_carrying(dt_ms);

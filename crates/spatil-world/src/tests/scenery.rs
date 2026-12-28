@@ -111,3 +111,22 @@ fn the_place_lit_up_is_as_large_as_the_window_and_just_in_front_of_it() {
     assert!(front > 0.0 && front < 0.02, "{front}");
     assert_eq!(lit.iter().filter(|b| b.part == Part::Edge).count(), 4);
 }
+
+#[test]
+fn a_thread_runs_across_the_gap_and_only_there() {
+    let window = |x: f32| Window { centre: Vector3::new(x, 1.0, 0.0), rotation: Quaternion::from_angle_y(Rad(0.0)), size: [2.0, 1.0], pixel: 1.0 };
+    let across = thread(&window(0.0), &window(3.0)).unwrap();
+    assert!((across.centre - Vector3::new(1.5, 1.0, 0.0)).magnitude() < 1e-5);
+    assert!((across.axes[0].magnitude() - 0.5).abs() < 1e-5);
+    assert_eq!(thread(&window(0.0), &window(1.9)), None);
+    assert!(thread(&window(0.0), &window(-3.0)).is_some());
+}
+
+#[test]
+fn a_drawing_starts_empty_and_ends_whole() {
+    let blocks = Constellation::of(3).blocks(Vector3::zero(), Quaternion::from_angle_y(Rad(0.0)), 5.0);
+    assert!(drawing(&blocks, 0.0).iter().all(|b| b.axes[0].magnitude() < 1e-6));
+    for (done, whole) in drawing(&blocks, 1.0).iter().zip(&blocks) {
+        assert!((done.centre - whole.centre).magnitude() < 1e-5 && (done.axes[0] - whole.axes[0]).magnitude() < 1e-5);
+    }
+}

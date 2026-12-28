@@ -13,6 +13,10 @@ pub const LEAVES: f32 = 1.1 * WIDTH;
 /// The same for two windows on their own, from one to the other.
 pub const MEETS: f32 = 1.0 * WIDTH;
 pub const PARTS: f32 = 1.4 * WIDTH;
+/// A window this near its place is where your hand is. Beyond it, it stays behind by this much of
+/// the way, as if on elastic.
+const LOOSE: f32 = 0.3 * WIDTH;
+const STAYS: f32 = 0.55;
 /// How far the ground of a square reaches: half way to the nearest another may be.
 pub const GROUND: f32 = crate::village::APART / 2.0;
 /// Two villages become one when a third of the width of their ground overlaps, and two again once
@@ -42,19 +46,61 @@ impl<W: Copy + PartialEq> Villages<W> {
             Some(Destination::Place(a)) if a.village == number => LEAVES,
             _ => JOINS,
         };
+        let beside = |window: W| match was {
+            Some(Destination::Together { with, .. }) if *with == window => PARTS,
+            _ => MEETS,
+        };
+        self.joining(held, at, floor, into, beside).map_or(Destination::Alone(Stand { at, heading, floor }), |(to, _)| to)
+    }
+
+    /// What `held` would join if you brought it a little nearer, and how near it is: 0 where it
+    /// would let go, 1 where it joins.
+    pub fn coming_near(&self, held: W, at: [f32; 2], floor: u8) -> Option<(Destination<W>, f32)> {
+        let (to, away) = self.joining(held, at, floor, |_| LEAVES, |_| PARTS)?;
+        let [joins, leaves] = if matches!(to, Destination::Together { .. }) { [MEETS, PARTS] } else { [JOINS, LEAVES] };
+        Some((to, ((leaves - away) / (leaves - joins)).clamp(0.0, 1.0)))
+    }
+
+    /// How everyone would stand with `held` put there, and where that is.
+    pub fn landing(&self, held: W, to: Destination<W>) -> Option<(Self, Stand)> {
+        let mut after = self.clone();
+        after.settle(held, to);
+        let stand = match after.address_of(held) {
+            Some(a) => {
+                let square = after.square_of(a)?;
+                Stand { at: square.spot(a), heading: square.heading_to(a), floor: a.floor }
+            }
+            None => after.stand_of(held)?,
+        };
+        Some((after, stand))
+    }
+
+    /// From there to the nearest other place on the same floor of its village.
+    pub fn next_place(&self, address: Address, at: [f32; 2]) -> f32 {
+        self.places()
+            .filter(|a| a.village == address.village && a.floor == address.floor && *a != address)
+            .filter_map(|a| Some(apart(self.square_of(a)?.spot(a), at)))
+            .fold(f32::MAX, f32::min)
+    }
+
+    /// What `held` joins from there, and how far it is from what caught it.
+    fn joining(
+        &self,
+        held: W,
+        at: [f32; 2],
+        floor: u8,
+        into: impl Fn(u32) -> f32,
+        beside: impl Fn(W) -> f32,
+    ) -> Option<(Destination<W>, f32)> {
         let place = self
             .places()
             .filter(|a| a.floor == floor)
             .filter_map(|a| Some((a, apart(self.square_of(a)?.spot(a), at))))
             .filter(|(a, away)| *away <= into(a.village))
             .min_by(|a, b| a.1.total_cmp(&b.1));
-        if let Some((address, _)) = place {
-            return Destination::Place(self.room_near(held, address, at));
+        if let Some((address, away)) = place {
+            return Some((Destination::Place(self.room_near(held, address, at)), away));
         }
-        let beside = |window: W| match was {
-            Some(Destination::Together { with, .. }) if *with == window => PARTS,
-            _ => MEETS,
-        };
         let other = self
             .alone()
             .iter()
@@ -62,10 +108,7 @@ impl<W: Copy + PartialEq> Villages<W> {
             .map(|(window, stand)| (*window, stand, apart(stand.at, at)))
             .filter(|(window, _, away)| *away <= beside(*window))
             .min_by(|a, b| a.2.total_cmp(&b.2));
-        match other {
-            Some((with, stand, _)) => together(with, stand, at, floor),
-            None => Destination::Alone(Stand { at, heading, floor }),
-        }
+        other.map(|(with, stand, away)| (together(with, stand, at, floor), away))
     }
 
     /// `wanted`, unless a newcomer finds someone there: then the nearest free place in that
@@ -140,6 +183,17 @@ impl<W: Copy + PartialEq> Villages<W> {
             }
         }
     }
+}
+
+/// How much of a place's pull there is on a window `away` from it, with the next one `next` away: all
+/// of it out past the last place, none half way between two.
+pub fn pull(away: f32, next: f32) -> f32 {
+    ((next - away) / (WIDTH / 2.0)).clamp(0.0, 1.0)
+}
+
+/// How far behind your hand, towards its place, a window stays.
+pub fn stays_behind(away: f32, next: f32) -> f32 {
+    (away - LOOSE).max(0.0) * STAYS * pull(away, next)
 }
 
 /// Beside a window on its own, which stays where it is: on the side it was brought to.

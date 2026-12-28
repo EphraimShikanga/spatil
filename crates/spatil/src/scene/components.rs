@@ -92,6 +92,12 @@ pub struct Maximized {
     pub back: Vector3<f32>,
 }
 
+/// Pushed aside by a window that joined or left beside it; springs back. Applied like `Lift`.
+pub struct Give {
+    pub offset: Vector3<f32>,
+    pub velocity: Vector3<f32>,
+}
+
 /// Raised toward the viewer along the window's normal (the switching candidate); applied
 /// to the world matrix, so the window's own springs and tweens are not fought.
 pub struct Lift {

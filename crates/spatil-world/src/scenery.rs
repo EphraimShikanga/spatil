@@ -12,6 +12,7 @@ use crate::village::{Address, PLACES, Square, Villages};
 /// From the middle of a square to its constellation, in radii: at a corner, past the buildings.
 const CONSTELLATION_AT: f32 = 1.35;
 const LINE: f32 = 0.005;
+const THREAD: f32 = 0.004;
 /// Lines and stars are at least this wide for each unit they are away, about a pixel and a
 /// half and three, so that they don't break up.
 const LINE_AFAR: f32 = 0.0012;
@@ -63,6 +64,37 @@ impl Block {
     pub fn grown(&self, grown: f32) -> Self {
         Self { axes: self.axes.map(|axis| axis * grown.clamp(0.0, 1.0)), ..*self }
     }
+
+    /// The same, `drawn` of the way from its first end to the other.
+    fn drawn(&self, drawn: f32) -> Self {
+        let drawn = drawn.clamp(0.0, 1.0);
+        let [along, ..] = self.axes;
+        Self { centre: self.centre - along * (1.0 - drawn), axes: [along * drawn, self.axes[1], self.axes[2]], ..*self }
+    }
+}
+
+/// These blocks part of the way through being drawn, one after another: stars grow, lines run
+/// from star to star.
+pub fn drawing(blocks: &[Block], done: f32) -> Vec<Block> {
+    const EACH: f32 = 0.4;
+    let last = blocks.len().saturating_sub(1).max(1) as f32;
+    let own = |i: usize| ((done - i as f32 / last * (1.0 - EACH)) / EACH).clamp(0.0, 1.0);
+    let part = |(i, block): (usize, &Block)| match block.part {
+        Part::Line => block.drawn(own(i)),
+        _ => block.grown(own(i)),
+    };
+    blocks.iter().enumerate().map(part).collect()
+}
+
+/// A line across the gap from one window's side to another's. None where there is no gap.
+pub fn thread(from: &Window, to: &Window) -> Option<Block> {
+    let way = to.centre - from.centre;
+    let side = |window: &Window, way: Vector3<f32>| {
+        let right = window.rotation * Vector3::unit_x();
+        window.centre + right * right.dot(way).signum() * window.size[0] / 2.0
+    };
+    let (start, end) = (side(from, way), side(to, -way));
+    ((end - start).dot(way) > 0.0).then(|| Block::between(Part::Edge, start, end, THREAD))
 }
 
 /// Where a window held in your hands would stand: a pane of light with a brighter edge.

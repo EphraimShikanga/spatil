@@ -5,7 +5,7 @@ use cgmath::{Matrix4, Quaternion, Vector3};
 use hecs::{Entity, World};
 
 use crate::scene::WORLD_SCALE;
-use crate::scene::components::{Lift, Parent, Popup, Transform, WaylandSurface};
+use crate::scene::components::{Give, Lift, Parent, Popup, Transform, WaylandSurface};
 
 pub const POPUP_LIFT: f32 = 0.02;
 
@@ -122,11 +122,14 @@ fn pose_popups(world: &mut World) {
 
 pub fn update_world_matrices(world: &mut World) {
     // First pass: Compute local matrices
-    for (_entity, (transform, lift)) in world.query_mut::<(&mut Transform, Option<&Lift>)>() {
+    for (_entity, (transform, lift, give)) in world.query_mut::<(&mut Transform, Option<&Lift>, Option<&Give>)>() {
         let mut matrix = local_matrix(transform);
         if let Some(lift) = lift {
             let normal = transform.rotation * Vector3::unit_z();
             matrix = Matrix4::from_translation(normal * lift.amount) * matrix;
+        }
+        if let Some(give) = give {
+            matrix = Matrix4::from_translation(give.offset) * matrix;
         }
         transform.world_matrix = matrix;
     }

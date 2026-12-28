@@ -7,7 +7,7 @@ mod frame;
 mod lock;
 pub mod night_light;
 pub mod rotate;
-mod scenery;
+pub(crate) mod scenery;
 pub use spatil_hud::world::particles;
 pub mod scene_params;
 mod state;

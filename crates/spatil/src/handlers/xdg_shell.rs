@@ -86,6 +86,7 @@ impl XdgShellHandler for SpatilState {
         }
 
         if let Some(entity) = entity_to_close {
+            self.drop_drag_of(entity);
             self.villages.close(entity);
             self.release_dialogs_of(entity);
             self.drop_resize_of(entity);

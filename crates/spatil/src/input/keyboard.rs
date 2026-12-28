@@ -23,6 +23,7 @@ enum Handled {
     TypeInstead(String),
     Escape,
     CancelSwitch,
+    PutBack,
     PowerKey,
     ReleaseGrab,
     Walk,
@@ -133,6 +134,9 @@ impl SpatilState {
             if data.switching() && sym.raw() == keysyms::KEY_Escape {
                 return FilterResult::Intercept(Handled::CancelSwitch);
             }
+            if data.drag.is_some() && sym.raw() == keysyms::KEY_Escape {
+                return FilterResult::Intercept(Handled::PutBack);
+            }
             // Fixed, not configurable: the way out must not depend on the config being sane.
             if mods.logo && sym.raw() == keysyms::KEY_Escape && data.escapable() {
                 return FilterResult::Intercept(Handled::Escape);
@@ -207,6 +211,7 @@ impl SpatilState {
                 self.finish_switch(false);
                 self.finish_village_switch(false);
             }
+            Some(Handled::PutBack) => self.cancel_drag(),
             Some(Handled::Act(action)) => self.run_action(action),
             Some(Handled::CancelListening) => {
                 self.familiar.cancel_listening();

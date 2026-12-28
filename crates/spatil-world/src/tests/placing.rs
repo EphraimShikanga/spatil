@@ -253,3 +253,30 @@ fn let_go_anywhere(town: &mut Town, window: u32, to: Destination<u32>) {
         _ => let_go(town, window, to),
     }
 }
+
+#[test]
+fn a_window_stays_behind_your_hand_without_ever_jumping() {
+    // Out past the last place: it follows more slowly, but never turns back.
+    let shown = |away: f32| away - stays_behind(away, f32::MAX);
+    let steps: Vec<f32> = (0..=200).map(|i| i as f32 / 200.0 * LEAVES).collect();
+    assert!(steps.windows(2).all(|w| shown(w[1]) > shown(w[0])));
+    assert_eq!(stays_behind(LOOSE, f32::MAX), 0.0);
+    assert!(stays_behind(LEAVES, f32::MAX) > 0.4 * LOOSE);
+    // From one place to the next: nothing left of the pull half way, where it changes sides.
+    let half = WIDTH / 2.0;
+    assert!(stays_behind(half, half) == 0.0 && stays_behind(half - 0.01, half + 0.01) < 0.01);
+}
+
+#[test]
+fn it_says_what_it_is_coming_near() {
+    let mut town = village(&[1]);
+    town.settle(9, Destination::Alone(alone(0.0, -3.0)));
+    let near = |town: &Town, away: f32| town.coming_near(9, [0.0, -1.0 - away], 0);
+    assert_eq!(near(&town, LEAVES + 0.01), None);
+    let (to, how) = near(&town, (JOINS + LEAVES) / 2.0).unwrap();
+    assert!(matches!(to, Destination::Place(a) if a.village == 1), "{to:?}");
+    assert!(how > 0.0 && how < 1.0, "{how}");
+    town.settle(8, Destination::Alone(alone(6.0, 0.0)));
+    let (to, how) = town.coming_near(9, [6.0 + MEETS * 0.9, 0.0], 0).unwrap();
+    assert!(matches!(to, Destination::Together { with: 8, .. }) && how == 1.0, "{to:?} {how}");
+}

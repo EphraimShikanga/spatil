@@ -34,11 +34,19 @@ const FLOOR_NAME_LIFT: f32 = 0.002;
 const PANE_ALPHA: f32 = 0.006;
 const EDGE_ALPHA: f32 = 0.35;
 
+/// A name to draw: how much of it shows, how much is written yet, and how far it is towards its
+/// brightest.
+pub struct Written {
+    pub sign: Sign,
+    pub text: String,
+    pub shown: f32,
+    pub written: f32,
+    pub bright: f32,
+}
+
 struct Name {
-    text: String,
     quad: TexturedQuad,
-    sign: Sign,
-    shown: f32,
+    now: Written,
 }
 
 pub struct Scenery {
@@ -54,19 +62,18 @@ impl Scenery {
 }
 
 impl WgpuState {
-    /// The names to draw from now on, each with its text and how much of it shows; `label` draws
-    /// one that is new.
-    pub fn set_names(&mut self, names: Vec<(Sign, String, f32)>, label: impl Fn(&str) -> TrayPixmap) {
+    /// The names to draw from now on; `label` draws the text of one that is new.
+    pub fn set_names(&mut self, names: Vec<Written>, label: impl Fn(&str) -> TrayPixmap) {
         let mut kept = std::mem::take(&mut self.scenery.names);
-        for (sign, text, shown) in names {
-            let same = |n: &Name| (n.sign.village, n.sign.spot) == (sign.village, sign.spot) && n.text == text;
+        for now in names {
+            let same = |n: &Name| (n.now.sign.village, n.now.sign.spot) == (now.sign.village, now.sign.spot) && n.now.text == now.text;
             let name = match kept.iter().position(same) {
-                Some(index) => Name { sign, shown, ..kept.swap_remove(index) },
+                Some(index) => Name { now, ..kept.swap_remove(index) },
                 None => {
-                    let label = label(&text);
+                    let label = label(&now.text);
                     let (width, height) = (label.width, label.height);
                     let quad = self.hud.quads.texture(&self.device, &self.queue, width, height, width * 4, &label.bgra, true);
-                    Name { text, quad, sign, shown }
+                    Name { quad, now }
                 }
             };
             self.scenery.names.push(name);
@@ -116,14 +123,20 @@ impl WgpuState {
             },
         );
         let mut order: Vec<(usize, f32)> = Vec::new();
-        for (index, name) in self.scenery.names.iter().enumerate().filter(|(_, n)| n.shown > 0.0) {
-            let distance = (name.sign.at - view.eye.to_vec()).magnitude();
+        for (index, name) in self.scenery.names.iter().enumerate().filter(|(_, n)| n.now.shown > 0.0) {
+            let now = &name.now;
+            let distance = (now.sign.at - view.eye.to_vec()).magnitude();
             let wide = name.quad.width as f32 / name.quad.height.max(1) as f32;
-            let (model, alpha) = match name.sign.spot {
-                Spot::Above => (self.over_the_village(name.sign.at, distance, wide, camera), NAME_ALPHA),
-                Spot::Doorstep(_) => (on_the_floor(&name.sign, wide, view.eye.to_vec()), FLOOR_NAME_ALPHA * (-density * distance).exp()),
+            let (model, alpha) = match now.sign.spot {
+                Spot::Above => (self.over_the_village(now.sign.at, distance, wide, camera), NAME_ALPHA),
+                Spot::Doorstep(_) => (on_the_floor(&now.sign, wide, view.eye.to_vec()), FLOOR_NAME_ALPHA * (-density * distance).exp()),
             };
-            let uniform = QuadUniform::flat(view.view_proj * model, &name.quad, alpha * name.shown);
+            let alpha = alpha + (1.0 - alpha) * now.bright;
+            // Only as wide as it is written, from its first letter.
+            let written = Matrix4::from_translation(Vector3::unit_x() * (now.written - 1.0) / 2.0)
+                * Matrix4::from_nonuniform_scale(now.written.max(1e-3), 1.0, 1.0);
+            let mut uniform = QuadUniform::flat(view.view_proj * model * written, &name.quad, alpha * now.shown);
+            uniform.uv_scale[0] *= now.written;
             self.queue.write_buffer(&name.quad.uniform_buffer, 0, bytemuck::cast_slice(&[uniform]));
             order.push((index, distance));
         }
