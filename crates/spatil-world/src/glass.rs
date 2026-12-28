@@ -302,7 +302,7 @@ impl<W: Copy + PartialEq> Glasses<W> {
         self.take(window, monitor);
         let glass = self.by_monitor.entry(monitor.to_string()).or_default();
         let mut group = match glass.alone {
-            Some(alone) if !glass.group.contains(&alone) => vec![alone],
+            Some(alone) if alone != window && !glass.group.contains(&alone) => vec![alone],
             _ => glass.group.clone(),
         };
         group.retain(|w| *w != window);

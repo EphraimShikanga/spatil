@@ -60,7 +60,7 @@ impl SpatilState {
         }
         self.point_at_name(hover.over_hud);
         // A live drag owns the pointer; the client sees nothing until release.
-        if self.update_drag(self.pointer_location) || self.update_resize(self.pointer_location) {
+        if self.update_drag(self.pointer_location) || self.update_resize(self.pointer_location) || self.update_line(self.pointer_location) {
             self.follow_window_grab();
             return;
         }
@@ -136,7 +136,7 @@ impl SpatilState {
         if button_state == ButtonState::Released && self.familiar_do(|f| f.card_release()) {
             return;
         }
-        if button_state == ButtonState::Released && (self.release_name(button_code) || self.end_drag()) {
+        if button_state == ButtonState::Released && (self.release_name(button_code) || self.end_drag() || button_code == BTN_LEFT && self.end_line()) {
             return;
         }
         if button_state == ButtonState::Pressed
@@ -183,7 +183,9 @@ impl SpatilState {
             let hit = raycast_entity(self, self.pointer_location).map(|h| h.entity);
             self.dismiss_on_backdrop(hit);
             if hit.is_none() && self.in_the_gap(self.pointer_location) {
-                self.travel.keep_button(button_code);
+                if button_code != BTN_LEFT || !self.pick_up_line(self.pointer_location) {
+                    self.travel.keep_button(button_code);
+                }
                 return;
             }
             if self.begin_drag(button_code, self.pointer_location) {

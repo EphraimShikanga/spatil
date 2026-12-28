@@ -159,6 +159,7 @@ impl SpatilState {
             || self.switching()
             || self.drag.is_some()
             || self.pull.is_some()
+            || self.holding_a_line()
             || self.resize.as_ref().is_some_and(|r| !r.released)
             || self.window_grab_active()
     }

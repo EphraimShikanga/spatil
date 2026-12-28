@@ -4,6 +4,7 @@ use hecs::Entity;
 use smithay::input::keyboard::ModifiersState;
 use smithay::reexports::wayland_server::Resource;
 use smithay::reexports::wayland_server::protocol::wl_surface::WlSurface;
+use spatil_world::glass::Side;
 use spatil_world::spring::critical_spring_step_scalar;
 use spatil_world::switching::{Ending, Held, Owner, Switch, group_first, switch_order};
 
@@ -216,6 +217,17 @@ impl SpatilState {
                 }
             }
         }
+    }
+
+    /// Enter: the candidate joins the windows that were on the glass, and the switch is over.
+    pub(crate) fn tile_candidate(&mut self) {
+        let Some(switching) = &self.switching else { return };
+        let (output, group) = (switching.output.clone(), switching.group.clone());
+        let Some(window) = switching.session.candidate().filter(|w| !group.contains(w)) else {
+            return self.finish_switch(true);
+        };
+        self.finish_switch(false);
+        self.tile_beside(&output, window, Side::Right);
     }
 
     fn set_lift(&mut self, entity: Entity, target: f32) {

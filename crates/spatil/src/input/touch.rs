@@ -263,8 +263,9 @@ impl SpatilState {
             self.focus_at(at, serial);
             return Owner::Client { surface: hit.surface, origin: at - hit.local_point, plane: Some(hit.entity) };
         }
+        // A line between two tiles is moved as the pointer does it.
         if self.in_the_gap(at) {
-            return Owner::Ignored;
+            return if self.touch.hud.is_none() { Owner::Hud } else { Owner::Ignored };
         }
         Owner::World
     }

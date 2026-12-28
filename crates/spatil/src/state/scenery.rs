@@ -5,6 +5,7 @@ use std::collections::BTreeMap;
 use spatil_hud::text;
 use spatil_world::animation::Easing;
 use spatil_world::body::Family;
+use spatil_world::glass::Side;
 use spatil_world::layout::Layout;
 use spatil_world::scenery::{Block, Sign, Spot, constellations, drawing, name_above, signs};
 use spatil_world::village::Address;
@@ -58,6 +59,8 @@ pub(crate) enum Light {
     /// Where the window it joins would glide to.
     Beside,
     Thread,
+    /// The side of the screen a window would be tiled on.
+    Half(Side),
     /// Of a village: the one in your hands, or this one it comes near.
     Ground(Option<u32>),
 }

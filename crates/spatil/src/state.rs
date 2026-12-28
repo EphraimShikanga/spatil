@@ -33,6 +33,7 @@ use spatil_familiar::Familiar;
 use spatil_world::animation::{Easing, Physics};
 
 use crate::input::drag::{Drag, Pull};
+use crate::input::tile_line::LineDrag;
 use crate::renderer::WgpuState;
 use crate::familiar::module::ModuleState;
 use crate::familiar::bluetooth::init_bluetooth;
@@ -205,6 +206,7 @@ pub struct SpatilState {
     pub vblank_clock: Option<Duration>,
     pub(crate) drag: Option<Drag>,
     pub(crate) pull: Option<Pull>,
+    pub(crate) line_drag: Option<LineDrag>,
     pub travel: crate::input::travel::Travelling,
     pub window_backs: window_back::WindowBacks,
     pub resize: Option<crate::input::resize::Resize>,
@@ -488,6 +490,7 @@ impl SpatilState {
             vblank_clock: None,
             drag: None,
             pull: None,
+            line_drag: None,
             travel: Default::default(),
             window_backs: Default::default(),
             resize: None,
@@ -673,6 +676,7 @@ impl SpatilState {
         self.tick_idle_dim(dt_ms);
         self.tick_familiar(dt_ms);
         self.flush_resize();
+        self.flush_line();
         // Focus changes and moving windows both start or end constraints; never from inside
         // focus_changed, which may run under the pointer's lock.
         self.refresh_pointer_constraint();

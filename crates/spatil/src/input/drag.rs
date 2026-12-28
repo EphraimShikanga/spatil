@@ -8,6 +8,7 @@ use smithay::input::keyboard::ModifiersState;
 use smithay::utils::{Logical, Point};
 use spatil_config::{Direction, Modifier};
 use spatil_world::body::{FLOOR_GAP, Family};
+use spatil_world::glass::Side;
 use spatil_world::landing::Window;
 use spatil_world::placing::{WIDTH, pull, stays_behind};
 use spatil_world::scenery::{Block, light_up, thread};
@@ -49,6 +50,8 @@ pub const TAP_SLOP: f64 = 6.0;
 
 /// This near a side of the monitors, in pixels, is pushing against it.
 const EDGE: f64 = 2.0;
+/// Let go of within this many seconds, a window is tiled on that side; after it you turn.
+const TILES_FOR: f32 = 0.45;
 /// How fast that turns you, in radians per second, and how many seconds it takes to get there.
 const TURNS: f32 = 1.4;
 const TURNS_AFTER: f32 = 0.4;
@@ -446,7 +449,8 @@ impl SpatilState {
         let Some(drag) = &mut self.drag else { return };
         drag.against[0] = if aside != 0 { drag.against[0] + dt } else { 0.0 };
         drag.against[1] = if up != 0 { drag.against[1] + dt } else { 0.0 };
-        let turn = aside as f32 * TURNS * (drag.against[0] / TURNS_AFTER).min(1.0) * dt;
+        let wait = if drag.window().is_some() { TILES_FOR } else { 0.0 };
+        let turn = aside as f32 * TURNS * ((drag.against[0] - wait) / TURNS_AFTER).clamp(0.0, 1.0) * dt;
         let was = drag.level;
         if drag.against[1] >= FLOOR_AFTER {
             drag.against[1] = 0.0;
@@ -463,6 +467,18 @@ impl SpatilState {
             let by = climbed * self.layout().storey;
             self.wgpu_state.body.rise(by, family);
         }
+    }
+
+    /// The side of the glass the window in your hands is tiled on if you let go now.
+    fn tiles_on(&self) -> Option<(String, Side)> {
+        let drag = self.drag.as_ref().filter(|d| d.kind == DragKind::Plane && d.against[0] < TILES_FOR)?;
+        let window = drag.window()?;
+        let side = match self.pushing(drag.cursor)[0] {
+            1 => Side::Right,
+            -1 => Side::Left,
+            _ => return None,
+        };
+        (self.carrying() && self.villages.has(window)).then(|| (self.glass_at(drag.cursor), side))
     }
 
     /// Which sides of all the monitors together the pointer is against: right and up are 1.
@@ -483,6 +499,7 @@ impl SpatilState {
             return true;
         }
         self.hold_window();
+        let side = self.tiles_on();
         let Some(drag) = self.drag.take() else {
             return false;
         };
@@ -493,6 +510,10 @@ impl SpatilState {
                 return true;
             }
         };
+        if let Some((output, side)) = side {
+            self.tile_beside(&output, entity, side);
+            return true;
+        }
         let Ok(at) = self.world.get::<&Transform>(entity).map(|t| t.translation) else {
             return true;
         };
@@ -538,6 +559,7 @@ impl SpatilState {
         if let Some(pull) = self.pull.take() {
             self.keep_the_button(pull.kind, pull.client);
         }
+        self.put_line_back();
         let Some(drag) = self.let_go_of() else { return };
         match &drag.held {
             Held::Window(window) => self.go_home(*window, self.config.animation.open_ms),
@@ -598,6 +620,9 @@ impl SpatilState {
     pub(crate) fn landing_lights(&self) -> Vec<(Light, Vec<Block>, f32)> {
         let Some(drag) = &self.drag else { return Vec::new() };
         let Some(entity) = drag.window() else { return self.ground_lights() };
+        if let Some((output, side)) = self.tiles_on() {
+            return vec![(Light::Half(side), self.half_the_glass(&output, side), 1.0)];
+        }
         let (Some(after), Some(stand), Some(lands), Ok(held), Some(size)) =
             (&drag.after, &drag.spot, drag.lands, self.world.get::<&Transform>(entity), self.true_size(entity))
         else {
@@ -645,7 +670,11 @@ impl SpatilState {
     pub(crate) fn drag_report(&self) -> serde_json::Value {
         let Some(drag) = &self.drag else { return serde_json::Value::Null };
         let Some(entity) = drag.window() else { return self.village_drag_report().unwrap_or_default() };
+        let side = self.tiles_on().map(|(output, side)| {
+            serde_json::json!({ "side": if side == Side::Left { "left" } else { "right" }, "output": output })
+        });
         let lands = match drag.lands {
+            _ if side.is_some() => side.unwrap_or_default(),
             Some(Destination::Place(address)) => serde_json::json!(address),
             Some(Destination::Together { with, floor, place, .. }) => {
                 let with = self.world.get::<&WaylandSurface>(with).ok().map(|s| s.window_id);

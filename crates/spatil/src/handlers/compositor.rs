@@ -261,7 +261,6 @@ impl SpatilState {
         self.wgpu_state.set_quad_crop(id, crop);
         self.set_window_size(id, size.0, size.1);
         self.anchor_resized_window(id);
-        self.centre_in_tile(id);
     }
 }
 

@@ -44,6 +44,11 @@ pub struct Block {
 }
 
 impl Block {
+    /// The same shape seen from `eye`, `k` times as far away.
+    pub fn nearer(self, eye: Vector3<f32>, k: f32) -> Self {
+        Self { centre: eye + (self.centre - eye) * k, axes: self.axes.map(|axis| axis * k), ..self }
+    }
+
     fn new(part: Part, centre: Vector3<f32>, size: [f32; 3], rotation: Quaternion<f32>) -> Self {
         let axis = |unit: Vector3<f32>, size: f32| rotation * unit * (size / 2.0);
         let axes = [

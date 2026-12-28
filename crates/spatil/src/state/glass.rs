@@ -1,14 +1,16 @@
 //! Focused windows: each in its tile on a monitor's glass, and the way there and back.
 
+use cgmath::Vector3;
 use hecs::Entity;
 use smithay::desktop::layer_map_for_output;
 use smithay::reexports::wayland_protocols::xdg::shell::server::xdg_toplevel::State;
-use smithay::reexports::wayland_server::backend::ObjectId;
 use smithay::utils::{Logical, Point, Rectangle, Serial};
 use smithay::wayland::shell::xdg::ToplevelSurface;
 use spatil_config::OutputModel;
 use spatil_world::body::Pose;
-use spatil_world::glass::{Area, floor_order};
+use spatil_world::glass::{Area, Side, floor_order};
+use spatil_world::landing::Window;
+use spatil_world::scenery::{Block, light_up};
 use spatil_world::village::{Address, PLACES};
 
 use crate::handlers::xdg_shell::answer;
@@ -29,6 +31,9 @@ const NO_WINDOWS: &str = "There are no windows on this floor";
 const TILED: [State; 4] = [State::TiledLeft, State::TiledRight, State::TiledTop, State::TiledBottom];
 /// Every state that says a window fills a space it is given.
 pub(crate) const FILLING: [State; 5] = [State::Maximized, TILED[0], TILED[1], TILED[2], TILED[3]];
+
+/// How near you the light on a side of the glass is, in units: nearer than anything you hold.
+const LIT_AT: f32 = 0.25;
 
 /// What an app is asked to be in a tile.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -116,8 +121,11 @@ impl SpatilState {
             if was.iter().any(|(there, before)| *there == window && *before == on) {
                 continue;
             }
+            let follows = self.follows_a_line(&on.output);
             let _ = self.world.insert_one(window, on);
-            self.fit_tile(window);
+            if !follows {
+                self.fit_tile(window);
+            }
         }
     }
 
@@ -174,19 +182,44 @@ impl SpatilState {
         };
         let (width, height) = drawn_on(slot, buffer);
         let per = pixels_per_unit(slot);
-        let left = tile.x as f64 + (tile.w - frame.size.w) as f64 / 2.0 - frame.loc.x as f64;
-        let top = tile.y as f64 + (tile.h - frame.size.h) as f64 / 2.0 - frame.loc.y as f64;
-        let ((screen_w, screen_h), centre) = self.output_slice(&on.output);
-        let right = on_a_pixel(left, per.0) + (width - screen_w) / 2.0;
-        let down = on_a_pixel(top, per.1) + (height - screen_h) / 2.0;
-        let axes = pose.axes();
-        let aside = (axes.x * right as f32 - axes.y * down as f32) / WORLD_SCALE;
+        let lean = self.leaning_in(on);
+        let left = tile.x as f64 + (tile.w - frame.size.w) as f64 * lean.0 - frame.loc.x as f64;
+        let top = tile.y as f64 + (tile.h - frame.size.h) as f64 * lean.1 - frame.loc.y as f64;
+        let middle = (on_a_pixel(left, per.0) + width / 2.0, on_a_pixel(top, per.1) + height / 2.0);
         Some(AnimSnapshot {
-            translation: pose.position + pose.through(centre) * self.wgpu_state.working_distance() + aside,
+            translation: self.through_the_glass(&on.output, middle, pose),
             rotation: pose.rotation(),
-            scale: cgmath::Vector3::new(width as f32 / WORLD_SCALE, height as f32 / WORLD_SCALE, 1.0),
+            scale: Vector3::new(width as f32 / WORLD_SCALE, height as f32 / WORLD_SCALE, 1.0),
             opacity: 1.0,
         })
+    }
+
+    /// The point someone at `pose` sees at `at` on an output, as far away as windows on the glass are.
+    fn through_the_glass(&self, output: &str, at: (f64, f64), pose: &Pose) -> Vector3<f32> {
+        let ((width, height), centre) = self.output_slice(output);
+        let axes = pose.axes();
+        let aside = axes.x * (at.0 - width / 2.0) as f32 - axes.y * (at.1 - height / 2.0) as f32;
+        pose.position + pose.through(centre) * self.wgpu_state.working_distance() + aside / WORLD_SCALE
+    }
+
+    /// Lights up the side of the glass a window is about to be tiled on, before everything else.
+    pub(crate) fn half_the_glass(&self, output: &str, side: Side) -> Vec<Block> {
+        let area = self.glass_area(output);
+        let half = (area.w - GAP) / 2;
+        let left = if side == Side::Left { area.x } else { area.x + area.w - half };
+        let middle = (left as f64 + half as f64 / 2.0, area.y as f64 + area.h as f64 / 2.0);
+        let pose = *self.body_of(output).pose();
+        let size = [half, area.h].map(|px| px as f32 / WORLD_SCALE);
+        let window = Window { centre: self.through_the_glass(output, middle, &pose), rotation: pose.rotation(), size, pixel: 1.0 };
+        let near = LIT_AT / self.wgpu_state.working_distance();
+        light_up(&window).into_iter().map(|block| block.nearer(pose.position, near)).collect()
+    }
+
+    /// Puts a window beside what the glass had last, and you at it.
+    pub(crate) fn tile_beside(&mut self, output: &str, window: Entity, side: Side) {
+        let others: Vec<Entity> = self.glasses.get(output).map(|glass| glass.last()).unwrap_or_default().into_iter().filter(|w| *w != window).collect();
+        self.glasses.add(output, window, side, self.last_used(&others));
+        self.go_to_window(window);
     }
 
     /// A window's size in the world while it is on the glass, for a buffer of `size`.
@@ -216,6 +249,13 @@ impl SpatilState {
         self.tile_pose(entity, &on, pose)
     }
 
+    /// Each window on `output` settles in the middle of its tile.
+    pub(crate) fn settle_tiles(&mut self, output: &str) {
+        for window in self.glasses.shown(output) {
+            self.fit_tile(window);
+        }
+    }
+
     fn put_raised(&mut self, entity: Entity, pose: &Pose) {
         let Some(end) = self.raised_pose(entity, pose) else { return };
         if let Ok((transform, tween)) = self.world.query_one_mut::<(&mut Transform, Option<&mut Tween>)>(entity) {
@@ -236,31 +276,29 @@ impl SpatilState {
             .collect()
     }
 
-    /// Keeps what is over the world where it is on its output while you move.
+    /// Every frame: what is over the world is where it belongs on its output, however you moved
+    /// and whatever size the app has drawn.
     pub(crate) fn carry_raised(&mut self) {
         for (entity, output) in self.raised() {
-            let body = self.body_of(&output);
-            if body.moving() {
-                self.put_raised(entity, body.pose());
-            }
+            let pose = *self.body_of(&output).pose();
+            self.put_raised(entity, &pose);
         }
     }
 
     /// The outputs' layout, sizes or model changed under what is over the world.
     pub(crate) fn repose_raised(&mut self) {
-        self.settle_glass();
-        for (entity, output) in self.raised() {
-            self.size_presented(entity);
-            self.put_raised(entity, &self.body_of(&output).place().pose);
+        if self.config.outputs.model_mode().0 == OutputModel::Mirror {
+            // There is one glass, the primary's.
+            let one = self.glass_here();
+            let others: Vec<String> = self.outputs.iter().map(|s| s.name().to_string()).filter(|name| *name != one).collect();
+            for output in others {
+                self.glasses.remove_monitor(&output);
+            }
         }
-    }
-
-    /// Runs on each commit of a window, after its quad took the new buffer's size.
-    pub(crate) fn centre_in_tile(&mut self, surface: &ObjectId) {
-        let Some(entity) = self.entity_for_surface(surface).filter(|e| self.on_glass(*e) && !self.is_fullscreen(*e)) else { return };
-        let Some(output) = self.world.get::<&OnGlass>(entity).ok().map(|on| on.output.clone()) else { return };
-        let pose = *self.body_of(&output).pose();
-        self.put_raised(entity, &pose);
+        self.settle_glass();
+        for (window, _) in self.fullscreen_windows() {
+            self.size_presented(window);
+        }
     }
 
     /// Once a frame: tiles follow the room they have, as a panel or the output changes it.

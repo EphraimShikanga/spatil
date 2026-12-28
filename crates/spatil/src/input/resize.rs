@@ -154,6 +154,42 @@ pub(crate) fn size_limits(surface: &WlSurface) -> ((i32, i32), (i32, i32)) {
     })
 }
 
+/// One size at a time for an app that is being resized: the next once it has answered the last.
+#[derive(Debug, Default)]
+pub(crate) struct Pace {
+    size: Option<(i32, i32)>,
+    unacked: Option<Serial>,
+}
+
+impl Pace {
+    fn at(size: (i32, i32)) -> Self {
+        Self { size: Some(size), unacked: None }
+    }
+
+    /// Whether to ask for `size` now. It is taken as asked for if so.
+    pub(crate) fn ready(&mut self, size: (i32, i32)) -> bool {
+        let ready = self.unacked.is_none() && self.size != Some(size);
+        if ready {
+            self.size = Some(size);
+        }
+        ready
+    }
+
+    pub(crate) fn sent(&mut self, serial: Option<Serial>) {
+        self.unacked = serial.or(self.unacked);
+    }
+
+    pub(crate) fn acked(&mut self, serial: Serial) {
+        if self.unacked.is_some_and(|pending| !(serial < pending)) {
+            self.unacked = None;
+        }
+    }
+
+    pub(crate) fn waits(&self) -> bool {
+        self.unacked.is_some()
+    }
+}
+
 pub struct Resize {
     pub entity: Entity,
     pub surface_id: ObjectId,
@@ -165,8 +201,7 @@ pub struct Resize {
     start_size: (i32, i32),
     anchor: Vector3<f32>,
     wanted: (i32, i32),
-    sent: (i32, i32),
-    unacked: Option<Serial>,
+    pace: Pace,
     pub released: bool,
 }
 
@@ -184,6 +219,9 @@ impl SpatilState {
         edges: Edges,
         cursor: Point<f64, Logical>,
     ) -> bool {
+        if self.on_glass(entity) {
+            return self.begin_client_line(entity, edges, cursor);
+        }
         let Ok((centre, rotation, scale)) =
             self.world.get::<&Transform>(entity).map(|t| (t.translation, t.rotation, t.scale))
         else {
@@ -219,8 +257,7 @@ impl SpatilState {
             start_size,
             anchor,
             wanted: start_size,
-            sent: start_size,
-            unacked: None,
+            pace: Pace::at(start_size),
             released: false,
         });
         self.focus_entity(entity);
@@ -249,28 +286,27 @@ impl SpatilState {
         let Some(resize) = &mut self.resize else {
             return;
         };
-        if resize.released || resize.unacked.is_some() || resize.wanted == resize.sent {
+        let wanted = resize.wanted;
+        if resize.released || !resize.pace.ready(wanted) {
             return;
         }
-        let wanted = resize.wanted;
         resize.toplevel.with_pending_state(|state| {
             state.size = Some(wanted.into());
             state.states.set(xdg_toplevel::State::Resizing);
         });
-        resize.unacked = Some(resize.toplevel.send_configure());
-        resize.sent = wanted;
+        resize.pace.sent(Some(resize.toplevel.send_configure()));
     }
 
     pub fn resize_acked(&mut self, surface: &WlSurface, serial: Serial) {
         if let Some(resize) = &mut self.resize
             && resize.surface_id == surface.id()
-            && resize.unacked.is_some_and(|pending| !(serial < pending))
         {
-            resize.unacked = None;
+            resize.pace.acked(serial);
         }
     }
 
     pub fn end_resize(&mut self) {
+        self.end_line();
         let Some(resize) = self.resize.as_mut().filter(|r| !r.released) else {
             return;
         };
@@ -280,8 +316,7 @@ impl SpatilState {
             state.size = Some(wanted.into());
             state.states.unset(xdg_toplevel::State::Resizing);
         });
-        resize.unacked = Some(resize.toplevel.send_configure());
-        resize.sent = wanted;
+        resize.pace.sent(Some(resize.toplevel.send_configure()));
     }
 
     /// Runs on each commit of the resized window, after its quad took the new buffer size.
@@ -303,7 +338,7 @@ impl SpatilState {
                 tween.end.translation = centre;
             }
         }
-        let done = resize.released && resize.unacked.is_none();
+        let done = resize.released && !resize.pace.waits();
         if done {
             self.resize = None;
             self.repin_dialog(entity);

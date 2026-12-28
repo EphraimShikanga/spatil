@@ -197,9 +197,6 @@ impl XdgShellHandler for SpatilState {
         let Some(entity) = self.entity_for_surface(&surface.wl_surface().id()) else {
             return;
         };
-        if self.on_glass(entity) {
-            return;
-        }
         if let Some(start) = self.client_grab_start(&surface, serial) {
             if self.begin_client_resize(&surface, entity, edges, self.pointer_location) {
                 self.install_window_grab(start, serial);
@@ -256,6 +253,7 @@ impl XdgShellHandler for SpatilState {
     fn ack_configure(&mut self, surface: WlSurface, configure: Configure) {
         if let Configure::Toplevel(configure) = configure {
             self.resize_acked(&surface, configure.serial);
+            self.line_acked(&surface, configure.serial);
         }
     }
 

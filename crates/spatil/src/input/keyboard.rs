@@ -25,6 +25,7 @@ enum Handled {
     TypeInstead(String),
     Escape,
     CancelSwitch,
+    TileCandidate,
     PutBack,
     Rename(Keysym),
     Unheard,
@@ -161,7 +162,10 @@ impl SpatilState {
             if data.switching() && sym.raw() == keysyms::KEY_Escape {
                 return FilterResult::Intercept(Handled::CancelSwitch);
             }
-            if (data.drag.is_some() || data.pull.is_some()) && sym.raw() == keysyms::KEY_Escape {
+            if data.switching.is_some() && matches!(sym.raw(), keysyms::KEY_Return | keysyms::KEY_KP_Enter) {
+                return FilterResult::Intercept(Handled::TileCandidate);
+            }
+            if (data.drag.is_some() || data.pull.is_some() || data.holding_a_line()) && sym.raw() == keysyms::KEY_Escape {
                 return FilterResult::Intercept(Handled::PutBack);
             }
             // Fixed, not configurable: the way out must not depend on the config being sane.
@@ -249,6 +253,7 @@ impl SpatilState {
                 self.finish_switch(false);
                 self.finish_village_switch(false);
             }
+            Some(Handled::TileCandidate) => self.tile_candidate(),
             Some(Handled::PutBack) => self.cancel_drag(),
             Some(Handled::Rename(sym)) => self.rename_key(sym),
             Some(Handled::Unheard) => {}
