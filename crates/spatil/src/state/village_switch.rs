@@ -3,7 +3,7 @@
 use hecs::Entity;
 use smithay::input::keyboard::ModifiersState;
 use spatil_config::Direction;
-use spatil_world::body::Place;
+use spatil_world::body::{Place, Travel};
 use spatil_world::landing;
 use spatil_world::switching::{Ending, Owner, Switch};
 use spatil_world::village::{Address, Destination, Square};
@@ -152,8 +152,12 @@ impl SpatilState {
 
     /// Goes to a window you left, back in the state it was in.
     pub(crate) fn take_up(&mut self, window: Entity) {
+        self.take_up_by(window, self.travel());
+    }
+
+    pub(crate) fn take_up_by(&mut self, window: Entity, travel: Travel) {
         let fullscreen = self.world.satisfies::<&SteppedOut>(window).unwrap_or(false);
-        self.go_to_window(window);
+        self.go_to_window_by(window, None, travel);
         if fullscreen {
             self.go_fullscreen(window, None);
         }

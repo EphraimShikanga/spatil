@@ -105,3 +105,44 @@ fn what_is_carried_looks_the_same_from_the_other_place() {
     let back = carried.carried(&to, &from);
     assert!((back.centre - drawn.centre).magnitude() < 1e-4);
 }
+
+#[test]
+fn out_of_an_icon_it_grows_to_the_whole_tile() {
+    let end = tile([2.0, 1.0]);
+    let frames = frames(&mut Growth::out_of_spot([-0.5, 0.25], [0.05, 0.05], LENGTH), &end);
+    assert_eq!((frames[0].size, frames[0].centre), ([0.05, 0.05], end.centre + Vector3::new(-0.5, 0.25, 0.0)));
+    assert!(frames.windows(2).all(|pair| pair[1].size[0] >= pair[0].size[0] && pair[1].size[1] >= pair[0].size[1]));
+    assert_eq!(frames[frames.len() - 1].size, end.size);
+}
+
+#[test]
+fn what_takes_over_goes_on_at_the_same_pace_and_appears_in_it() {
+    let end = tile([2.0, 1.0]);
+    let mut panel = Growth::out_of_spot([0.0, 0.0], [0.05, 0.05], LENGTH);
+    (0..9).for_each(|_| panel.tick(DT));
+    let before = panel.at(&end);
+    let mut window = panel.handed_on(0.12);
+    let first = window.at(&end);
+    assert_eq!((first.size, first.centre, first.opacity), (before.size, before.centre, 0.0));
+    while window.grows() {
+        panel.tick(DT);
+        window.tick(DT);
+        assert_eq!(window.at(&end).size, panel.at(&end).size);
+    }
+    assert_eq!(window.at(&end).opacity, 1.0);
+}
+
+#[test]
+fn a_slow_window_only_appears_in_the_panel_that_waited_for_it() {
+    let end = tile([2.0, 1.0]);
+    let mut panel = Growth::over([1.0, 0.0], LENGTH);
+    panel.at(&end);
+    panel.tick(12.0);
+    let mut window = panel.handed_on(0.12);
+    let first = window.at(&end);
+    assert_eq!((first.size, first.opacity), (end.size, 0.0));
+    assert!(window.grows() && !window.over_and_done());
+    window.tick(0.121);
+    assert_eq!(window.at(&end).opacity, 1.0);
+    assert!(!window.over_and_done(), "its app may still find its size");
+}

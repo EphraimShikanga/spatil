@@ -15,6 +15,7 @@ pub mod giving;
 pub mod glass;
 pub mod landing;
 pub mod opening;
+pub mod panels;
 pub mod picks;
 pub mod places;
 pub mod scenery;
@@ -674,7 +675,7 @@ impl SpatilState {
         self.tick_opening(dt_ms);
         self.tick_dialogs(dt_ms);
         self.tick_switching(dt_ms);
-        self.tick_waiting(dt_ms);
+        self.tick_waiting();
         self.tick_giving(dt_ms);
         self.tick_names_held(dt_ms);
         self.tick_village_switch(dt_ms);
@@ -691,6 +692,8 @@ impl SpatilState {
         }
         self.tick_output_views(dt_ms);
         self.carry_raised();
+        self.carry_leaving();
+        self.carry_panels(dt_ms);
         self.wgpu_state.scene_transition.tick(dt_ms);
         self.tick_lens_ease(dt_ms);
         self.tick_backdrop(dt_ms);

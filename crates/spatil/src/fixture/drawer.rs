@@ -160,7 +160,7 @@ fn backdrop(state: &mut SpatilState, behind: Option<&Path>, scene: &str) {
 fn panel(path: &Path, opened: bool, font: &str) -> Result<(), String> {
     /// `familiar_color`, lifted as a window's back is.
     const PLATE: [u8; 3] = [21, 25, 32];
-    let label = waiting_label("Zen Browser", "zen-browser", opened, font);
+    let label = waiting_label("Zen Browser", "zen-browser", opened, font, 1.0);
     let (w, h) = WINDOW;
     let mut rgba: Vec<u8> = PLATE.into_iter().chain([255]).cycle().take((w * h * 4) as usize).collect();
     let (left, top) = ((w - label.width) / 2, (h - label.height) / 2);

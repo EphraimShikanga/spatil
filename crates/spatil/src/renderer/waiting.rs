@@ -1,6 +1,6 @@
 //! Panels that stand where windows are about to, and the icon on its way to one.
 
-use cgmath::Matrix4;
+use cgmath::{Matrix4, One, Quaternion, Vector3, Zero};
 use spatil_hud::render::quad::{QuadUniform, hud_mvp};
 use spatil_hud::render::texture::TexturedQuad;
 use spatil_services::tray::TrayPixmap;
@@ -10,19 +10,38 @@ use crate::scene::systems::POPUP_LIFT;
 use super::textures::SurfaceQuad;
 use super::{RenderTarget, WgpuState};
 
+/// On an output's glass: later than what has a lower rank.
+pub struct RaisedPanel {
+    pub output: String,
+    pub rank: f32,
+}
+
+/// How a panel's icon and words are drawn on it.
+#[derive(Clone, Copy)]
+pub struct Label {
+    /// Their pixels to one of the window's.
+    pub per_pixel: f32,
+    /// The screen's pixels to one of the window's, if they are to keep to whole ones.
+    pub whole_pixels: Option<f32>,
+}
+
 pub struct WaitingPanel {
     pub number: u32,
     pub window: Window,
     /// 0 to 1.
     pub shown: f32,
+    /// How much of its icon and words shows, 0 to 1.
+    pub words: f32,
     pub failed: bool,
+    pub raised: Option<RaisedPanel>,
+    pub label: Label,
     pub(super) plate: SurfaceQuad,
     /// While it waits, and once it has failed.
     pub(super) labels: [Option<TexturedQuad>; 2],
 }
 
 impl WaitingPanel {
-    pub(super) fn label(&self) -> Option<&TexturedQuad> {
+    pub(super) fn picture(&self) -> Option<&TexturedQuad> {
         self.labels[self.failed as usize].as_ref()
     }
 
@@ -32,7 +51,9 @@ impl WaitingPanel {
     }
 
     pub(crate) fn model(&self) -> Matrix4<f32> {
-        Matrix4::from_translation(self.window.centre - self.window.normal() * POPUP_LIFT)
+        // Just behind the window that takes its place in the world.
+        let behind = if self.raised.is_some() { 0.0 } else { POPUP_LIFT };
+        Matrix4::from_translation(self.window.centre - self.window.normal() * behind)
             * Matrix4::from(self.window.rotation)
             * Matrix4::from_nonuniform_scale(self.window.size[0], self.window.size[1], 1.0)
     }
@@ -48,10 +69,12 @@ pub struct FlyingIcon {
 }
 
 impl WgpuState {
-    pub fn add_waiting(&mut self, number: u32, window: Window) {
+    pub fn add_waiting(&mut self, number: u32) {
+        let window = Window { centre: Vector3::zero(), rotation: Quaternion::one(), size: [1e-3; 2], pixel: 1.0 };
+        let label = Label { per_pixel: 1.0, whole_pixels: None };
         let plate = self.hud.quads.texture(&self.device, &self.queue, 1, 1, 4, &[255; 4], false);
         let plate = self.surface_quad(plate);
-        self.waiting.push(WaitingPanel { number, window, shown: 0.0, failed: false, plate, labels: [None, None] });
+        self.waiting.push(WaitingPanel { number, window, shown: 0.0, words: 0.0, failed: false, raised: None, label, plate, labels: [None, None] });
     }
 
     pub fn set_waiting_label(&mut self, number: u32, failed: bool, label: &TrayPixmap) {

@@ -34,20 +34,40 @@ impl From<Drawn> for AnimSnapshot {
     }
 }
 
+/// What has become of a window, or a panel, that others are held under.
+pub(super) enum Fate {
+    /// It grows, and hides them by the end.
+    Hides,
+    /// They would be seen round it or through it, or needn't be there any more.
+    Shows,
+    /// It is in its place, or on the way there.
+    Left,
+    Closed,
+}
+
 impl SpatilState {
     /// A new window comes up to you, over what is on the glass or out of its place.
     pub(crate) fn open_up(&mut self, entity: Entity) {
         self.sync_active_view();
-        let on = self.coming_to(entity);
+        let waited = self.take_over_panel(entity);
+        let there = waited.as_ref().and_then(|(output, _)| self.outputs.index_of(output));
+        let on = there.unwrap_or_else(|| self.coming_to(entity));
         let Some(output) = self.outputs.get(on).map(|s| s.name().to_string()) else { return self.go_to_window(entity) };
-        let covered = self.hold_for(entity, &output);
-        // The world only shows round the windows' edges, where it had better not rush past.
-        let travel = if covered && self.only_view_of(&output) { Travel::Fade } else { self.travel() };
-        self.go_to_window_by(entity, travel);
-        self.grow(entity, &output, covered);
+        let covered = self.hold_for(entity, &output) || waited.is_some();
+        self.go_to_window_by(entity, Some(on), self.travel_under(covered, &output));
+        match waited {
+            Some((_, growth)) => self.grow_as(entity, if self.fills_its_tile(entity) { growth } else { self.appears_as_it_is() }),
+            None => self.grow(entity, &output, covered),
+        }
         if covered {
             self.hint_the_way_out(&output);
         }
+    }
+
+    /// How you travel while the glass is `covered`: the world only shows round the windows' edges,
+    /// where it had better not rush past.
+    pub(crate) fn travel_under(&self, covered: bool, output: &str) -> Travel {
+        if covered && self.only_view_of(output) { Travel::Fade } else { self.travel() }
     }
 
     /// Whether nobody at another output would see you travel.
@@ -79,6 +99,13 @@ impl SpatilState {
         true
     }
 
+    /// What was held under one is held under another now.
+    pub(super) fn hold_for_another(&mut self, one: Entity, another: Entity) {
+        for (_, leaving) in self.world.query_mut::<&mut Leaving>().into_iter().filter(|(_, l)| l.under == one) {
+            leaving.under = another;
+        }
+    }
+
     /// Starts a window that has just come to `output`'s glass on its way there.
     pub(crate) fn grow(&mut self, entity: Entity, output: &str, covered: bool) {
         if !self.config.animation.enabled || self.session_locked() || !self.is_raised(entity) {
@@ -99,10 +126,31 @@ impl SpatilState {
             }
             _ => Growth::over([0.0; 2], open),
         };
-        let _ = self.world.remove::<(Velocity, Spring)>(entity);
-        let _ = self.world.remove_one::<Tween>(entity);
-        let _ = self.world.insert_one(entity, Opening(growth));
-        self.put_raised(entity, &pose);
+        self.grow_as(entity, growth);
+    }
+
+    fn grow_as(&mut self, entity: Entity, growth: Growth) {
+        if self.config.animation.enabled {
+            let _ = self.world.insert_one(entity, Opening(growth));
+        }
+        self.put_straight(&[entity]);
+    }
+
+    /// Windows on the glass are where they belong at once.
+    pub(super) fn put_straight(&mut self, windows: &[Entity]) {
+        for window in windows {
+            let _ = self.world.remove::<(Velocity, Spring)>(*window);
+            let _ = self.world.remove_one::<Tween>(*window);
+            let output = self.world.get::<&Presentation>(*window).map(|p| p.output.clone());
+            let output = output.or_else(|_| self.world.get::<&OnGlass>(*window).map(|on| on.output.clone()));
+            let Ok(pose) = output.map(|output| *self.body_of(&output).pose()) else { continue };
+            if let Some(end) = self.raised_pose(*window, &pose)
+                && let Ok(transform) = self.world.query_one_mut::<&mut Transform>(*window)
+            {
+                end.apply_to(transform);
+            }
+            self.put_raised(*window, &pose);
+        }
     }
 
     /// Still on its way to its tile.
@@ -115,16 +163,35 @@ impl SpatilState {
     }
 
     /// Whether nothing under `entity` could be seen through it or beside it in its tile.
-    fn hides_its_tile(&self, entity: Entity) -> bool {
-        let Ok(size) = self.world.get::<&WaylandSurface>(entity).map(|s| s.size) else { return false };
-        let Some(toplevel) = self.toplevel_for(entity) else { return false };
-        let frame = window_geometry(toplevel.wl_surface(), size);
-        let fills = match self.world.get::<&OnGlass>(entity) {
-            _ if self.is_fullscreen(entity) => true,
-            Ok(on) => frame.size.w + NEARLY >= on.tile.w && frame.size.h + NEARLY >= on.tile.h,
-            Err(_) => false,
-        };
-        fills && (self.is_fullscreen(entity) || self.wgpu_state.windows_are_solid()) && self.is_solid(entity, frame)
+    pub(super) fn hides_its_tile(&self, entity: Entity) -> bool {
+        let see_through = !self.is_fullscreen(entity) && !self.wgpu_state.windows_are_solid();
+        !see_through && self.fills_its_tile(entity) && self.frame_of(entity).is_some_and(|frame| self.is_solid(entity, frame))
+    }
+
+    fn frame_of(&self, entity: Entity) -> Option<Rectangle<i32, Logical>> {
+        let size = self.world.get::<&WaylandSurface>(entity).ok()?.size;
+        Some(window_geometry(self.toplevel_for(entity)?.wl_surface(), size))
+    }
+
+    fn fills_its_tile(&self, entity: Entity) -> bool {
+        let Some(frame) = self.frame_of(entity) else { return false };
+        self.is_fullscreen(entity)
+            || self.world.get::<&OnGlass>(entity).is_ok_and(|on| frame.size.w + NEARLY >= on.tile.w && frame.size.h + NEARLY >= on.tile.h)
+    }
+
+    fn fate_of(&self, under: Entity) -> Fate {
+        if let Some(fate) = self.fate_of_panel(under) {
+            return fate;
+        }
+        match self.world.get::<&WaylandSurface>(under) {
+            Ok(surface) if !surface.closing => {}
+            _ => return Fate::Closed,
+        }
+        match self.is_raised(under) {
+            false => Fate::Left,
+            true if self.is_opening(under) && self.hides_its_tile(under) => Fate::Hides,
+            true => Fate::Shows,
+        }
     }
 
     /// Whether the app draws every pixel of `frame`.
@@ -164,17 +231,20 @@ impl SpatilState {
             self.world.query::<&Leaving>().iter().map(|(window, l)| (window, l.under, l.output.clone())).collect();
         let mut back: Vec<Entity> = Vec::new();
         for (window, under, output) in leaving {
-            if !self.world.get::<&WaylandSurface>(under).is_ok_and(|s| !s.closing) {
-                back.push(window);
-            } else if !self.is_raised(under) || self.session_locked() || self.outputs.by_name(&output).is_none() {
-                self.send_home(window);
-            } else if !(self.is_opening(under) && self.hides_its_tile(under)) {
+            let nowhere = self.session_locked() || self.outputs.by_name(&output).is_none();
+            match self.fate_of(under) {
+                Fate::Closed => back.push(window),
+                Fate::Left => self.send_home(window),
+                _ if nowhere => self.send_home(window),
+                Fate::Hides => {}
+                Fate::Shows => {
                 let gone = self.world.get::<&mut Leaving>(window).map_or(true, |mut l| {
                     l.left -= dt_ms / FADES_MS;
                     l.left <= 0.0 || l.drawn.opacity <= 0.0
                 });
                 if gone {
                     self.appear_at_home(window);
+                }
                 }
             }
         }
@@ -195,7 +265,7 @@ impl SpatilState {
     }
 
     /// It is in its place, where it only has to show again.
-    pub(crate) fn appear_at_home(&mut self, window: Entity) {
+    fn appear_at_home(&mut self, window: Entity) {
         let _ = self.world.remove_one::<Leaving>(window);
         self.go_home(window, 0.0);
         if !self.config.animation.enabled || self.is_raised(window) {

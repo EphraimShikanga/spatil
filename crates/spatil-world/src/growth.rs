@@ -33,6 +33,18 @@ impl Drawn {
     }
 }
 
+impl Drawn {
+    /// Part of the way to another.
+    pub fn towards(&self, to: &Self, share: f32) -> Self {
+        Self {
+            centre: self.centre + (to.centre - self.centre) * share,
+            rotation: self.rotation.slerp(to.rotation, share),
+            size: mix(self.size, to.size, share),
+            opacity: self.opacity + (to.opacity - self.opacity) * share,
+        }
+    }
+}
+
 fn mix(a: [f32; 2], b: [f32; 2], t: f32) -> [f32; 2] {
     std::array::from_fn(|i| a[i] + (b[i] - a[i]) * t)
 }
@@ -42,6 +54,8 @@ enum From {
     /// On the glass, a little towards this side of where it will be.
     Beside([f32; 2]),
     Place(Drawn),
+    /// On the glass too, as something this large, so far right and up of where it will be.
+    Spot { away: [f32; 2], size: [f32; 2] },
     /// It only appears.
     Nowhere,
 }
@@ -61,6 +75,8 @@ pub struct Growth {
     length: f32,
     elapsed: f32,
     size: Option<Size>,
+    /// From when to when it becomes solid.
+    solid: [f32; 2],
 }
 
 impl Growth {
@@ -74,21 +90,29 @@ impl Growth {
         Self::new(From::Place(place), length)
     }
 
+    /// Out of something small on the glass, whose middle is so far right and up of its own.
+    pub fn out_of_spot(away: [f32; 2], size: [f32; 2], length: f32) -> Self {
+        Self::new(From::Spot { away, size }, length)
+    }
+
     /// Full size from the start, for who wants less motion.
     pub fn in_place(length: f32) -> Self {
-        Self::new(From::Nowhere, length)
+        Self { solid: [0.0, length.max(1e-3)], ..Self::new(From::Nowhere, length) }
     }
 
     fn new(from: From, length: f32) -> Self {
-        Self { from, length: length.max(1e-3), elapsed: 0.0, size: None }
+        let length = length.max(1e-3);
+        Self { from, length, elapsed: 0.0, size: None, solid: [0.0, length * SOLID_AFTER] }
+    }
+
+    /// The same way on for what takes its place, which appears in it from now, over so many seconds.
+    pub fn handed_on(&self, appears: f32) -> Self {
+        let elapsed = self.elapsed.min(self.length);
+        Self { elapsed, solid: [elapsed, elapsed + appears.max(1e-3)], ..*self }
     }
 
     pub fn tick(&mut self, dt: f32) {
         self.elapsed += dt.max(0.0);
-    }
-
-    fn share(&self) -> f32 {
-        (self.elapsed / self.length).clamp(0.0, 1.0)
     }
 
     fn eased(&self, t: f32) -> f32 {
@@ -101,7 +125,7 @@ impl Growth {
 
     /// It moves or grows still.
     pub fn grows(&self) -> bool {
-        self.elapsed < self.length || self.size.is_some_and(|size| self.elapsed - size.since < size.length)
+        self.elapsed < self.length || self.elapsed < self.solid[1] || self.size.is_some_and(|size| self.elapsed - size.since < size.length)
     }
 
     /// Its app has had time to find its size.
@@ -109,22 +133,26 @@ impl Growth {
         !self.grows() && self.elapsed >= FINDS_SIZE_S
     }
 
+    /// How much of the way it has come.
+    pub fn eased_share(&self) -> f32 {
+        self.eased((self.elapsed / self.length).clamp(0.0, 1.0))
+    }
+
     /// Where it is now, on its way to `end`.
     pub fn at(&mut self, end: &Drawn) -> Drawn {
         let size = self.size_towards(end.size);
-        let (share, eased) = (self.share(), self.eased(self.share()));
+        let eased = self.eased_share();
         let (centre, rotation) = match self.from {
             From::Beside([x, y]) => {
                 let aside = Vector3::new(x * end.size[0], y * end.size[1], 0.0) * ASIDE * (1.0 - eased);
                 (end.centre + end.rotation.rotate_vector(aside), end.rotation)
             }
             From::Place(place) => (place.centre + (end.centre - place.centre) * eased, place.rotation.slerp(end.rotation, eased)),
+            From::Spot { away: [x, y], .. } => (end.centre + end.rotation.rotate_vector(Vector3::new(x, y, 0.0)) * (1.0 - eased), end.rotation),
             From::Nowhere => (end.centre, end.rotation),
         };
-        let solid = match self.from {
-            From::Nowhere => share,
-            _ => (share / SOLID_AFTER).min(1.0),
-        };
+        let [from, to] = self.solid;
+        let solid = ((self.elapsed - from) / (to - from)).clamp(0.0, 1.0);
         Drawn { centre, rotation, size, opacity: end.opacity * solid }
     }
 
@@ -132,6 +160,7 @@ impl Growth {
         let first = match self.from {
             From::Beside(_) => to.map(|side| side * STARTS_AT),
             From::Place(place) => place.size.map(|side| side * STARTS_AT),
+            From::Spot { size, .. } => size,
             From::Nowhere => to,
         };
         let size = self.size.unwrap_or(Size { from: first, to, since: 0.0, length: self.length });

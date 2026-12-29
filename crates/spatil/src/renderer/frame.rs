@@ -19,7 +19,7 @@ use super::pipeline;
 use super::shadow::LightUniform;
 use crate::scene::components::{Leaving, ModalDim, OnGlass, Opening, Popup, Presentation, Tethered, Transform, WaylandSurface, WindowState};
 use crate::scene::systems::{POPUP_LIFT, update_world_matrices};
-use crate::state::window_back::{LABEL_SCALE, WAITING_SCALE};
+use crate::state::window_back::LABEL_SCALE;
 
 const POPUP_SORT_EPSILON: f32 = 1e-3;
 /// A dialog sorts this far in front of its parent: past any stack of the parent's menus.
@@ -155,6 +155,15 @@ enum Raised {
     Elsewhere,
 }
 
+/// Where on a window a label goes.
+#[derive(Clone, Copy)]
+enum Side {
+    Front,
+    Back,
+    /// Its front, on the glass: the screen's pixels to one of the window's, to keep to whole ones.
+    Glass(Option<f32>),
+}
+
 /// How a window in the world looks from the eye.
 struct Look {
     window: Window,
@@ -280,7 +289,7 @@ impl WgpuState {
             forward: camera.forward(),
         };
 
-        let windows = self.prepare_windows(world, &matrices, &target.screen, &raised, world_hidden, presence);
+        let windows = self.prepare_windows(world, &matrices, target, &raised, world_hidden, presence);
         let layers = self.prepare_layers(target);
         if target.hud {
             self.hud.shape();
@@ -400,11 +409,12 @@ impl WgpuState {
         &self,
         world: &hecs::World,
         view: &View,
-        screen: &Screen,
+        target: &RenderTarget,
         raised: &HashMap<hecs::Entity, Raised>,
         world_hidden: bool,
         presence: f32,
     ) -> Windows {
+        let screen = &target.screen;
         let depth_key: HashMap<hecs::Entity, f32> = world
             .query::<&Transform>()
             .iter()
@@ -547,7 +557,7 @@ impl WgpuState {
             }
         }
         if !world_hidden {
-            self.prepare_waiting(view, screen, window_alpha, back_colour, &mut windows);
+            self.prepare_waiting(view, target, window_alpha, back_colour, &mut windows);
         }
         let back_to_front =
             |a: &(Drawn, f32), b: &(Drawn, f32)| a.1.partial_cmp(&b.1).unwrap_or(std::cmp::Ordering::Equal);
@@ -558,22 +568,34 @@ impl WgpuState {
         windows
     }
 
-    /// The panels standing where windows are about to, each like the back of one.
-    fn prepare_waiting(&self, view: &View, screen: &Screen, alpha: f32, colour: [f32; 4], windows: &mut Windows) {
+    /// The panels that stand for windows to come, each like the back of one.
+    fn prepare_waiting(&self, view: &View, target: &RenderTarget, alpha: f32, colour: [f32; 4], windows: &mut Windows) {
         let eye = view.eye.to_vec();
         for (index, panel) in self.waiting.iter().enumerate().filter(|(_, panel)| panel.shown > 0.001) {
-            // Just behind the window that takes its place.
-            let window = Window { centre: panel.window.centre - panel.window.normal() * POPUP_LIFT, ..panel.window };
-            let alpha = alpha * panel.shown * window.solidity(eye, screen);
-            let model = panel.model();
+            if panel.raised.as_ref().is_some_and(|raised| target.own_view && raised.output != target.name) {
+                continue;
+            }
+            let (model, window) = (panel.model(), &panel.window);
+            let solidity = if panel.raised.is_some() { 1.0 } else { window.solidity(eye, &target.screen) };
+            let alpha = alpha * panel.shown * solidity;
             let plate = &panel.plate.quad;
             let uniform = QuadUniform { model: model.into(), tint: colour, ..QuadUniform::flat(view.view_proj * model, plate, alpha) };
             self.queue.write_buffer(&plate.uniform_buffer, 0, bytemuck::cast_slice(&[uniform]));
-            let key = view.nearness(&model) - 2.0 * POPUP_SORT_EPSILON;
-            let list = if alpha < 1.0 { &mut windows.fading } else { &mut windows.ambient };
+            let key = view.nearness(&model) + panel.raised.as_ref().map_or(-2.0 * POPUP_SORT_EPSILON, |raised| raised.rank);
+            let list = match &panel.raised {
+                Some(_) => &mut windows.raised,
+                None if alpha < 1.0 => &mut windows.fading,
+                None => &mut windows.ambient,
+            };
             list.push((Drawn::Plate(index), key));
-            if let Some(label) = panel.label() {
-                self.place_label(label, WAITING_SCALE, view, &window, !window.seen_from_behind(eye), alpha);
+            if let Some(label) = panel.picture().filter(|_| panel.words > 0.001) {
+                let side = match panel.raised {
+                    Some(_) => Side::Glass(panel.label.whole_pixels),
+                    None if window.seen_from_behind(eye) => Side::Back,
+                    None => Side::Front,
+                };
+                let on = Window { centre: window.centre + (model.w.truncate() - window.centre), ..*window };
+                self.place_label(label, panel.label.per_pixel, view, &on, side, alpha * panel.words);
                 list.push((Drawn::Waiting(index), key + POPUP_SORT_EPSILON));
             }
         }
@@ -581,17 +603,29 @@ impl WgpuState {
 
     fn prepare_back_label(&self, id: &ObjectId, view: &View, look: &Look, alpha: f32) -> Option<Drawn> {
         let index = self.backs.iter().position(|(qid, _)| qid == id)?;
-        self.place_label(&self.backs[index].1, LABEL_SCALE as f32, view, &look.window, false, alpha);
+        self.place_label(&self.backs[index].1, LABEL_SCALE as f32, view, &look.window, Side::Back, alpha);
         Some(Drawn::Label(index))
     }
 
     /// Places an app's icon and name on one side of a window, no larger than the window leaves room
     /// for. `scale` is label pixels to one of the window's.
-    fn place_label(&self, quad: &TexturedQuad, scale: f32, view: &View, window: &Window, front: bool, alpha: f32) {
+    fn place_label(&self, quad: &TexturedQuad, scale: f32, view: &View, window: &Window, side: Side, alpha: f32) {
         let size = [quad.width, quad.height].map(|px| px as f32 / scale * window.pixel);
         let fit = (window.size[0] * LABEL_ROOM / size[0]).min(window.size[1] * LABEL_ROOM / size[1]).min(1.0);
-        let (side, turn) = if front { (POPUP_LIFT, 0.0) } else { (-POPUP_LIFT, 180.0) };
-        let model = Matrix4::from_translation(window.centre + window.normal() * side)
+        let (lift, turn, whole) = match side {
+            Side::Front => (POPUP_LIFT, 0.0, None),
+            Side::Back => (-POPUP_LIFT, 180.0, None),
+            // Any nearer, and it would be drawn larger than it is.
+            Side::Glass(whole) => (0.0, 0.0, whole),
+        };
+        // From the window's top left corner, on whole pixels of the screen.
+        let off = |i: usize| {
+            let Some(unit) = whole.map(|per| window.pixel / per) else { return 0.0 };
+            let edge = (window.size[i] - size[i] * fit) / 2.0 / unit;
+            (edge.round() - edge) * unit
+        };
+        let aside = window.rotation * Vector3::new(off(0), -off(1), lift);
+        let model = Matrix4::from_translation(window.centre + aside)
             * Matrix4::from(window.rotation)
             * Matrix4::from_angle_y(cgmath::Deg(turn))
             * Matrix4::from_nonuniform_scale(size[0] * fit, size[1] * fit, 1.0);
@@ -775,7 +809,7 @@ impl WgpuState {
                     None => continue,
                 },
                 Drawn::Plate(idx) => &self.waiting[idx].plate.quad.bind_group,
-                Drawn::Waiting(idx) => match self.waiting[idx].label() {
+                Drawn::Waiting(idx) => match self.waiting[idx].picture() {
                     Some(label) => &label.bind_group,
                     None => continue,
                 },

@@ -22,12 +22,8 @@ const GAP: u32 = 18 * LABEL_SCALE;
 const TEXT_SIZE: f32 = 26.0 * LABEL_SCALE as f32;
 const TEXT_WIDTH: f32 = 460.0 * LABEL_SCALE as f32;
 const WEIGHT: u16 = 500;
-/// A waiting panel is only ever seen from a step back, so what it says is larger.
-const WAITING: f32 = 1.2;
-/// Label pixels per window pixel on a waiting panel.
-pub(crate) const WAITING_SCALE: f32 = 1.0;
-/// A waiting panel's icon, in label pixels.
-pub(crate) const WAITING_ICON: u32 = (ICON as f32 * WAITING) as u32;
+/// A waiting panel's icon, in window pixels.
+pub(crate) const WAITING_ICON: u32 = ICON / LABEL_SCALE;
 /// sRGB, blue first.
 const INK: [u8; 3] = [0xF8, 0xF4, 0xF2];
 const NO_ICON: &str = "application-x-executable";
@@ -142,25 +138,27 @@ fn label_with(icon: Option<&TrayPixmap>, words: &str, font: &str, larger: f32) -
     let size = TEXT_SIZE * larger;
     let (words, _) = text::fit(words, font, size, WEIGHT, TEXT_WIDTH * larger);
     let text_height = text::css_box(font, size, WEIGHT).0;
-    compose(icon, &text::shape(&words, font, size, WEIGHT), text_height.ceil() as u32)
+    compose(icon, &text::shape(&words, font, size, WEIGHT), text_height.ceil() as u32, (GAP as f32 * larger).round() as u32)
 }
 
-/// What stands in an app's place until its window comes, or for a moment once it hasn't.
-pub(crate) fn waiting_label(name: &str, icon: &str, opened: bool, font: &str) -> TrayPixmap {
-    let mut icon = icon::icon_fitted(icon, WAITING_ICON).or_else(|| icon::icon_fitted(NO_ICON, WAITING_ICON));
+/// What stands in an app's place until its window comes, or for a moment once it hasn't. `scale` is
+/// label pixels to one of the window's: as many as the screen has.
+pub(crate) fn waiting_label(name: &str, icon: &str, opened: bool, font: &str, scale: f32) -> TrayPixmap {
+    let (size, larger) = ((WAITING_ICON as f32 * scale).round() as u32, scale / LABEL_SCALE as f32);
+    let mut icon = icon::icon_fitted(icon, size).or_else(|| icon::icon_fitted(NO_ICON, size));
     if opened {
-        return label_with(icon.as_ref(), &format!("Opening {name}"), font, WAITING);
+        return label_with(icon.as_ref(), &format!("Opening {name}"), font, larger);
     }
     if let Some(icon) = icon.as_mut() {
         icon.bgra.iter_mut().for_each(|c| *c = (*c as u16 * 2 / 5) as u8);
     }
-    label_with(icon.as_ref(), &format!("{name} didn\u{2019}t open"), font, WAITING)
+    label_with(icon.as_ref(), &format!("{name} didn\u{2019}t open"), font, larger)
 }
 
 /// One line of text on nothing.
 pub(crate) fn line(text: &str, font: &str, size: f32, weight: u16) -> TrayPixmap {
     let height = text::css_box(font, size, weight).0;
-    compose(None, &text::shape(text, font, size, weight), height.ceil() as u32)
+    compose(None, &text::shape(text, font, size, weight), height.ceil() as u32, 0)
 }
 
 /// A window's name on a dark plate, `LABEL_SCALE` pixels to one of the screen's.
@@ -214,9 +212,9 @@ pub(crate) fn typed_line(text: &str, typing: &Typing, font: &str, size: f32, wei
     out
 }
 
-/// The icon with the name centred under it, as premultiplied BGRA.
-fn compose(icon: Option<&TrayPixmap>, name: &text::ShapedText, text_h: u32) -> TrayPixmap {
-    let icon_size = icon.map_or((0, 0), |i| (i.width, i.height + GAP));
+/// The icon with the name centred so far under it, as premultiplied BGRA.
+fn compose(icon: Option<&TrayPixmap>, name: &text::ShapedText, text_h: u32, gap: u32) -> TrayPixmap {
+    let icon_size = icon.map_or((0, 0), |i| (i.width, i.height + gap));
     let text_w = name.width.ceil() as u32;
     let (width, height) = (icon_size.0.max(text_w).max(1), icon_size.1 + text_h);
     let mut out = TrayPixmap { width, height, bgra: vec![0; (width * height * 4) as usize] };

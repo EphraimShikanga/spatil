@@ -23,6 +23,7 @@ pub use scenery::Scenery;
 pub(crate) use state::device_features;
 pub use state::{HudQuad, NestedSwapchain, WgpuState};
 pub use textures::SurfaceQuad;
+pub(crate) use waiting::{Label, RaisedPanel};
 pub use waiting::{FlyingIcon, WaitingPanel};
 
 #[cfg(test)]

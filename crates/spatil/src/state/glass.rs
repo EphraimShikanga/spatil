@@ -51,12 +51,12 @@ pub(crate) fn fit(tile: (i32, i32), least: (i32, i32), most: (i32, i32)) -> Fit 
 }
 
 /// The nearest whole pixel, in logical units.
-fn on_a_pixel(at: f64, per_unit: f64) -> f64 {
+pub(crate) fn on_a_pixel(at: f64, per_unit: f64) -> f64 {
     (at * per_unit).round() / per_unit
 }
 
 /// Pixels of the screen to a logical unit, each way.
-fn pixels_per_unit(slot: &OutputSlot) -> (f64, f64) {
+pub(crate) fn pixels_per_unit(slot: &OutputSlot) -> (f64, f64) {
     let (w, h) = slot.size();
     (slot.render_size.0.max(1) as f64 / w, slot.render_size.1.max(1) as f64 / h)
 }
@@ -206,7 +206,7 @@ impl SpatilState {
     }
 
     /// The point someone at `pose` sees at `at` on an output, as far away as windows on the glass are.
-    fn through_the_glass(&self, output: &str, at: (f64, f64), pose: &Pose) -> Vector3<f32> {
+    pub(crate) fn through_the_glass(&self, output: &str, at: (f64, f64), pose: &Pose) -> Vector3<f32> {
         let ((width, height), centre) = self.output_slice(output);
         let axes = pose.axes();
         let aside = axes.x * (at.0 - width / 2.0) as f32 - axes.y * (at.1 - height / 2.0) as f32;
@@ -297,7 +297,6 @@ impl SpatilState {
             let pose = *self.body_of(&output).pose();
             self.put_raised(entity, &pose);
         }
-        self.carry_leaving();
     }
 
     /// The outputs' layout, sizes or model changed under what is over the world.
@@ -339,9 +338,13 @@ impl SpatilState {
             })
     }
 
-    /// Whether `location` is in the gap, or on one of its lines: nothing there is the world's.
+    /// Whether `location` is in the gap, on one of its lines, or on the panel of an app that is
+    /// still opening: nothing there is the world's.
     pub(crate) fn in_the_gap(&self, location: Point<f64, Logical>) -> bool {
         let output = self.glass_at(location);
+        if self.waits_on_glass(&output) {
+            return true;
+        }
         let Some(slot) = self.outputs.by_name(&output).filter(|_| !self.glasses.shown(&output).is_empty()) else { return false };
         let at = location - slot.position.to_f64();
         let area = self.glass_area(&output);

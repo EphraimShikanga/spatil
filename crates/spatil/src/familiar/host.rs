@@ -150,7 +150,7 @@ impl SpatilState {
         let locked = self.session_locked();
         let dimmed = self.idle_dimmed();
         let pointer = self.hud_point(self.pointer_location);
-        let focused = !stands_aside && (!self.glasses.shown(&home).is_empty() || self.waits_from_glass(&home));
+        let focused = !stands_aside && (!self.glasses.shown(&home).is_empty() || self.waits_on_glass(&home));
         let gap = (GAP as f64 / self.familiar_divisor()) as f32;
         let familiar = &mut self.familiar;
         (familiar.focused, familiar.gap) = (focused, gap);

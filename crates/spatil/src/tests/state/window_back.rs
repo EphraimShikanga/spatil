@@ -17,7 +17,7 @@ fn a_back_is_named_after_its_app_else_its_title() {
 fn the_icon_sits_centred_over_the_name() {
     let icon = TrayPixmap { width: 2, height: 2, bgra: vec![255; 16] };
     let name = text::ShapedText { width: 6.0, ..Default::default() };
-    let label = compose(Some(&icon), &name, 10);
+    let label = compose(Some(&icon), &name, 10, GAP);
     assert_eq!((label.width, label.height), (6, 2 + GAP + 10));
     let alpha = |x: u32, y: u32| label.bgra[((y * label.width + x) * 4 + 3) as usize];
     assert_eq!((0..6).map(|x| alpha(x, 0)).collect::<Vec<_>>(), [0, 0, 255, 255, 0, 0]);

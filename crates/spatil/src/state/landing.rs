@@ -293,15 +293,16 @@ impl SpatilState {
     /// group, and it, or its open dialog, has the keyboard. On the glass already, only the
     /// keyboard moves.
     pub(crate) fn go_to_window(&mut self, entity: Entity) {
-        self.go_to_window_by(entity, self.travel());
+        self.go_to_window_by(entity, None, self.travel());
     }
 
-    pub(crate) fn go_to_window_by(&mut self, entity: Entity, travel: Travel) {
+    /// `on` is the output it comes to, if that is settled.
+    pub(crate) fn go_to_window_by(&mut self, entity: Entity, on: Option<usize>, travel: Travel) {
         let entity = self.family_root(entity);
         self.sync_active_view();
         if self.villages.has(entity) && !self.session_locked() {
             let own = self.glasses.monitor_of(entity).or(self.glasses.group_of(entity));
-            let on = own.and_then(|name| self.outputs.index_of(name)).unwrap_or_else(|| self.coming_to(entity));
+            let on = on.or(own.and_then(|name| self.outputs.index_of(name))).unwrap_or_else(|| self.coming_to(entity));
             if !self.on_glass(entity) {
                 self.land_on_output(entity, on, travel);
             }
