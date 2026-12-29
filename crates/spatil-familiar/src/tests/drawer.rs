@@ -7,6 +7,37 @@ fn orb_at(x: f32, y: f32) -> Tucked {
     Tucked::whole([x, y, 56.0, 56.0])
 }
 
+fn theme(fades: bool) -> Theme {
+    Theme { drawer_s: OPENS_S, still: false, fades, ..Theme::from_config(&spatil_config::SpatilConfig::default()) }
+}
+
+#[test]
+fn with_less_motion_nothing_flies() {
+    let home = orb_at(20.0, 20.0);
+    let there = pose(1.0, 0.0, home, SCREEN, LIST, None);
+    let mut last = 0.0;
+    for step in 0..=20 {
+        let now = faded(step as f32 / 20.0, home, SCREEN, LIST);
+        assert!(now.orb.rect == home.rect || now.orb.rect == there.orb.rect, "in one place or the other");
+        assert_eq!((now.card, now.radius), (there.card, there.radius), "the drawer is where it belongs from the start");
+        assert!(now.shown >= last && now.text == now.shown);
+        last = now.shown;
+    }
+    assert_eq!(faded(0.0, home, SCREEN, LIST).orb, home);
+    assert_eq!(faded(1.0, home, SCREEN, LIST), there);
+    let gone = |clock: f32| faded(clock, home, SCREEN, LIST).orb.opacity;
+    assert!(gone(HALFWAY - 0.01) < 0.05 && gone(HALFWAY) < 0.05, "it changes places unseen");
+}
+
+#[test]
+fn with_less_motion_a_small_orb_does_not_grow_first() {
+    let mut drawer = DrawerRuntime { open: true, ..Default::default() };
+    drawer.tick(OPENS_S * 0.4, &theme(true), SCREEN, false);
+    assert_eq!(drawer.gathered(), 0.0);
+    drawer.tick(OPENS_S * 0.2, &theme(true), SCREEN, false);
+    assert_eq!(drawer.gathered(), 1.0);
+}
+
 #[test]
 fn it_starts_as_the_orb_and_ends_in_one_place_from_every_corner() {
     let corners = [orb_at(20.0, 20.0), orb_at(1844.0, 20.0), orb_at(20.0, 1004.0), orb_at(1844.0, 1004.0)];
@@ -31,12 +62,12 @@ fn it_stays_on_a_small_screen() {
 #[test]
 fn a_change_of_mind_turns_it_round_from_where_it_is() {
     let mut drawer = DrawerRuntime { open: true, ..Default::default() };
-    drawer.tick(OPENS_S / 2.0, OPENS_S, SCREEN, false, false);
+    drawer.tick(OPENS_S / 2.0, &theme(false), SCREEN, false);
     assert!((drawer.clock - 0.5).abs() < 1e-3);
     drawer.open = false;
-    drawer.tick(OPENS_S * CLOSES / 4.0, OPENS_S, SCREEN, false, false);
+    drawer.tick(OPENS_S * CLOSES / 4.0, &theme(false), SCREEN, false);
     assert!((drawer.clock - 0.25).abs() < 1e-3 && drawer.out());
-    drawer.tick(OPENS_S * CLOSES, OPENS_S, SCREEN, false, false);
+    drawer.tick(OPENS_S * CLOSES, &theme(false), SCREEN, false);
     assert!(!drawer.out());
 }
 
@@ -55,7 +86,7 @@ fn six_apps_to_a_row_and_no_pinned_row_without_any() {
 fn a_small_orb_is_whole_before_it_leaves_its_corner() {
     let home = orb_at(20.0, 20.0);
     let mut drawer = DrawerRuntime { open: true, ..Default::default() };
-    drawer.tick(OPENS_S * GATHERS, OPENS_S, SCREEN, false, false);
+    drawer.tick(OPENS_S * GATHERS, &theme(false), SCREEN, false);
     assert_eq!(drawer.gathered(), 1.0);
     assert_eq!(pose(GATHERS, GATHERS, home, SCREEN, LIST, None).orb.rect, home.rect);
 }
@@ -66,13 +97,13 @@ fn only_the_bottom_edge_follows_what_was_found() {
     let mut drawer = DrawerRuntime { apps, open: true, clock: 1.0, list: LIST, ..Default::default() };
     drawer.input.insert("ze");
     drawer.found = vec![3, 9];
-    drawer.tick(0.016, OPENS_S, SCREEN, false, false);
+    drawer.tick(0.016, &theme(false), SCREEN, false);
     let two_rows = GAP * 3.0 + ROW * 2.0;
     assert!(drawer.list < LIST && drawer.list > two_rows, "it glides: {}", drawer.list);
     let full = pose(1.0, 0.0, orb_at(20.0, 20.0), SCREEN, LIST, None);
     let now = pose(1.0, 0.0, orb_at(20.0, 20.0), SCREEN, drawer.list, None);
     assert_eq!((now.orb, &now.card[..3]), (full.orb, &full.card[..3]));
-    (0..60).for_each(|_| drawer.tick(0.016, OPENS_S, SCREEN, false, false));
+    (0..60).for_each(|_| drawer.tick(0.016, &theme(false), SCREEN, false));
     assert_eq!(drawer.list, two_rows);
 }
 

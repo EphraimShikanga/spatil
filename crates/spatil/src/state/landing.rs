@@ -19,10 +19,7 @@ const STEP_S: f32 = 0.15;
 
 impl SpatilState {
     pub(crate) fn travel(&self) -> Travel {
-        match self.config.animation.enabled {
-            true => self.config.input.travel_mode().0,
-            false => Travel::Fade,
-        }
+        if self.config.reduced_motion() { Travel::Fade } else { Travel::Fly }
     }
 
     /// Every output as the body sees through it, in slot order.

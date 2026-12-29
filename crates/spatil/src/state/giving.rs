@@ -18,7 +18,7 @@ const BESIDE: f32 = 1.5 * WIDTH;
 impl SpatilState {
     /// The windows beside `spot` move out of the way of `held`, or back in after it.
     pub(crate) fn give_way(&mut self, villages: &Villages<Entity>, held: Entity, spot: &Stand, out: bool) {
-        if !self.config.animation.enabled {
+        if self.config.reduced_motion() {
             return;
         }
         let village = villages.address_of(held).map(|a| a.village);

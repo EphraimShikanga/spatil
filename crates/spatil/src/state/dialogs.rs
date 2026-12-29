@@ -211,7 +211,7 @@ impl SpatilState {
     pub fn tick_dialogs(&mut self, dt_ms: f32) {
         self.drop_orphaned_dialogs();
         let stiffness = self.config.animation.tether_stiffness;
-        let stiffness = (self.config.animation.enabled && stiffness > 0.0).then_some(stiffness);
+        let stiffness = (!self.config.reduced_motion() && stiffness > 0.0).then_some(stiffness);
         let mut held: Vec<Entity> = self.drag.as_ref().and_then(|d| d.window()).into_iter().collect();
         held.extend(self.resize.as_ref().filter(|r| !r.released).map(|r| r.entity));
         tether::tether_dialogs(&mut self.world, dt_ms, stiffness, &held);

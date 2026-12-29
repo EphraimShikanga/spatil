@@ -368,6 +368,14 @@ impl SpatilState {
         (w > 0 && h > 0).then(|| Vector3::new(w as f32 / WORLD_SCALE, h as f32 / WORLD_SCALE, 1.0))
     }
 
+    /// Where a window sets out from: where it is, or, with less motion, its end, to fade in there.
+    pub(crate) fn glides_from(&self, start: AnimSnapshot, end: &AnimSnapshot) -> AnimSnapshot {
+        match self.config.reduced_motion() && !start.is_at(end) {
+            true => end.unseen(),
+            false => start,
+        }
+    }
+
     pub(crate) fn tween_to(&mut self, entity: Entity, end: AnimSnapshot) {
         // One that is opening goes to wherever it belongs by itself, and one it replaces stays.
         if self.is_opening(entity) && self.is_raised(entity) || self.is_leaving(entity) {
@@ -384,6 +392,7 @@ impl SpatilState {
             return;
         }
         let duration = self.config.animation.open_ms;
+        let start = self.glides_from(start, &end);
         animation::tween_entity(
             &mut self.world,
             entity,

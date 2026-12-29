@@ -133,3 +133,20 @@ fn a_window_opens_and_closes_along_the_way_it_faces() {
     let front = open_start(SceneMode::Strata, &resting).rotation * Vector3::unit_z();
     assert!((front - Vector3::unit_y()).magnitude() < 1e-5, "{front:?}");
 }
+
+#[test]
+fn a_fade_goes_along_with_its_end_and_a_glide_does_not() {
+    let at = |x: f32, opacity: f32| AnimSnapshot {
+        translation: Vector3::new(x, 0.0, 0.0),
+        rotation: Quaternion::new(1.0, 0.0, 0.0, 0.0),
+        scale: Vector3::new(1.0, 1.0, 1.0),
+        opacity,
+    };
+    let moved = |start: AnimSnapshot| {
+        let mut tween = Tween::new(start, at(2.0, 1.0), 100.0, Easing::EaseOutCubic, OnComplete::Remove);
+        tween.follow(Vector3::new(5.0, 0.0, 0.0), Quaternion::new(1.0, 0.0, 0.0, 0.0));
+        (tween.start.translation.x, tween.end.translation.x)
+    };
+    assert_eq!(moved(at(2.0, 1.0).unseen()), (5.0, 5.0));
+    assert_eq!(moved(at(0.0, 1.0)), (0.0, 5.0));
+}

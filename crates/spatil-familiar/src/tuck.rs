@@ -133,7 +133,7 @@ impl Familiar {
 
         let whole = !self.focused || self.tuck.near || self.orb_held() || self.orb_needed();
         let target = !whole as u8 as f32;
-        if self.theme.still {
+        if self.theme.fades {
             self.tuck.small.snap(target);
         } else {
             self.tuck.small.tick(target, self.theme.stiffness, self.theme.damping, dt);

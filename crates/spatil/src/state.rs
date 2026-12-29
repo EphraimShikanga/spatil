@@ -630,7 +630,10 @@ impl SpatilState {
                 continue;
             }
             let Some(resting) = animation::resting_pose(&self.world, entity) else { continue };
-            let start = animation::open_start(mode, &resting);
+            let start = match self.config.reduced_motion() {
+                true => resting.unseen(),
+                false => animation::open_start(mode, &resting),
+            };
             if let Ok(transform) = self.world.query_one_mut::<&mut Transform>(entity) {
                 start.apply_to(transform);
             }

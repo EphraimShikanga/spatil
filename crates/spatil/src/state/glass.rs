@@ -274,7 +274,7 @@ impl SpatilState {
         }
         if let Ok((transform, tween)) = self.world.query_one_mut::<(&mut Transform, Option<&mut Tween>)>(entity) {
             match tween {
-                Some(tween) => (tween.end.translation, tween.end.rotation) = (end.translation, end.rotation),
+                Some(tween) => tween.follow(end.translation, end.rotation),
                 None => (transform.translation, transform.rotation) = (end.translation, end.rotation),
             }
         }

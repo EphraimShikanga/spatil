@@ -604,8 +604,8 @@ impl SpatilState {
     }
 
     fn spring_home(&mut self, entity: Entity, velocity: Vector3<f32>) {
-        let Some(home) = self.home(entity).filter(|_| self.config.animation.enabled) else {
-            return self.go_home(entity, 0.0);
+        let Some(home) = self.home(entity).filter(|_| !self.config.reduced_motion()) else {
+            return self.go_home(entity, self.config.animation.open_ms);
         };
         let spring = Spring {
             anchor: home.translation,

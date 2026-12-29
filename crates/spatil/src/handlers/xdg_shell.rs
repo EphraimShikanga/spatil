@@ -109,7 +109,10 @@ impl XdgShellHandler for SpatilState {
                     .ok()
                     .map(|t| AnimSnapshot::of(&t))
                 {
-                    let end = animation::close_end(mode, &resting);
+                    let end = match self.config.reduced_motion() {
+                        true => resting.unseen(),
+                        false => animation::close_end(mode, &resting),
+                    };
                     animation::tween_entity(
                         &mut self.world,
                         entity,

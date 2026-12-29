@@ -4,7 +4,7 @@ use cgmath::Vector3;
 use hecs::Entity;
 use spatil_config::Workspaces;
 use spatil_world::animation::Easing;
-use spatil_world::body::{Family, Place, Pose, Travel};
+use spatil_world::body::{Family, Place, Pose};
 use spatil_world::layout::Layout;
 use spatil_world::layout::Site;
 use spatil_world::placing::{Distances, WIDTH, together};
@@ -114,6 +114,7 @@ impl SpatilState {
         };
         let shown = self.world.get::<&WaylandSurface>(entity).is_ok_and(|s| s.visible);
         if shown && ms > 0.0 && self.config.animation.enabled {
+            let start = self.glides_from(start, &home);
             return animation::tween_entity(&mut self.world, entity, start, home, ms, Easing::EaseOutExpo, OnComplete::Remove);
         }
         let _ = self.world.remove_one::<Tween>(entity);
@@ -233,9 +234,10 @@ impl SpatilState {
         }
         let family = self.wgpu_state.family();
         let live = self.stand_again(self.wgpu_state.body.place(), &old, &layout);
+        let travel = self.travel();
         let body = &mut self.wgpu_state.body;
         match other_world && self.config.animation.enabled {
-            true => body.go(live, Travel::Fly),
+            true => body.go(live, travel),
             false => body.stand_at(live),
         }
         if live.window.is_none() {

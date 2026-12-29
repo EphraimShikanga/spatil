@@ -50,6 +50,8 @@ pub struct Switching {
     since: Instant,
     /// You have stepped back to choose. Until then nothing has moved.
     choosing: bool,
+    /// Nothing moves while you choose: a row of names shows instead.
+    by_name: bool,
     /// The output whose glass you're choosing on.
     output: String,
     /// The windows on it then.
@@ -222,7 +224,7 @@ impl SpatilState {
             return None;
         };
         let (fullscreen, since) = (self.fullscreen_on(&output), Instant::now());
-        Some(Switching { session, between, since, choosing: false, output, group, fullscreen, at, here })
+        Some(Switching { session, between, since, choosing: false, by_name: self.config.reduced_motion(), output, group, fullscreen, at, here })
     }
 
     /// Every workspace by when you were last there, then the windows on their own in the same way.
@@ -237,6 +239,9 @@ impl SpatilState {
         let Some(candidate) = switching.session.candidate() else { return };
         let Some(on) = self.outputs.index_of(&switching.output) else { return };
         let first = !std::mem::replace(&mut switching.choosing, true);
+        if switching.by_name {
+            return self.name_candidates(&switching.session);
+        }
         if first {
             self.familiar.hide_hint();
             if let Some(raised) = switching.fullscreen.filter(|raised| self.is_fullscreen(*raised)) {
@@ -257,6 +262,22 @@ impl SpatilState {
             // It fills another monitor: only this one changes.
             self.step_back_from(at, on);
         }
+    }
+
+    /// Everything you can choose, in a row, by title or by a workspace's name.
+    fn name_candidates(&mut self, session: &Switch<Stop>) {
+        let title = |window: Entity| {
+            let told = self.world.get::<&WaylandSurface>(window).ok().filter(|s| !s.closing).map(|s| title_and_app_id(&s.surface).0);
+            told.map(|title| spatil_services::sanitize::sanitize(&title)).filter(|title| !title.is_empty())
+        };
+        let there: Vec<Stop> = session.candidates().iter().copied().filter(|stop| self.still_there(*stop)).collect();
+        let names = there.iter().map(|stop| match stop {
+            Stop::Window(window) => title(*window).unwrap_or_else(|| self.name_of_app(*window)),
+            Stop::Village(_) => self.name_of_stop(*stop, &there),
+        });
+        let names: Vec<String> = names.collect();
+        let chosen = there.iter().position(|stop| Some(*stop) == session.candidate()).unwrap_or(0);
+        self.familiar.show_choice(names, chosen);
     }
 
     /// Rises until all of `stop` is in view on output `on`, with where you were if there is room;
@@ -348,8 +369,10 @@ impl SpatilState {
             return;
         };
         self.choose(None);
+        self.familiar.hide_choice();
+        let moved = switching.choosing && !switching.by_name;
         let cleared = |state: &Self| {
-            switching.choosing && !switching.group.is_empty() && state.glasses.shown(&switching.output).is_empty()
+            moved && !switching.group.is_empty() && state.glasses.shown(&switching.output).is_empty()
         };
         match switching.session.clone().end(commit, |stop| self.still_there(stop)) {
             Ending::Focus(stop) => {
@@ -357,7 +380,7 @@ impl SpatilState {
                     Stop::Window(window) => Some(window),
                     Stop::Village(number) => self.used_in(number).first().copied(),
                 };
-                let elsewhere = switching.choosing && window.is_some_and(|window| self.on_glass(window));
+                let elsewhere = moved && window.is_some_and(|window| self.on_glass(window));
                 match stop {
                     Stop::Window(window) => self.take_up(window),
                     Stop::Village(number) => self.go_to_village(number),
@@ -374,7 +397,7 @@ impl SpatilState {
                 if cleared(self) {
                     self.bring_back(&switching);
                 }
-                if switching.choosing {
+                if moved {
                     self.go_to_place(place);
                     if let Some(raised) = switching.fullscreen.filter(|raised| self.still_open(*raised)) {
                         self.go_fullscreen(raised, Some(switching.output));

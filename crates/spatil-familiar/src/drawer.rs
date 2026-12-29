@@ -6,7 +6,7 @@ use spatil_hud::text;
 use spatil_hud::menu::MenuNode;
 use spatil_hud::widgets::{InputKey, TextInput, hex, section_label};
 
-use crate::Familiar;
+use crate::{Familiar, Theme};
 use crate::find::{self, Words};
 use crate::geom::Point;
 use crate::system::Request;
@@ -46,6 +46,8 @@ const GLIDES: f32 = 16.0;
 const GATHERS: f32 = 0.2;
 /// The part of the clock in which the orb is still on its own monitor, when the drawer is on another.
 const CROSSES: f32 = 0.34;
+/// When it fades, the part of the clock in which the orb is still in its corner.
+const HALFWAY: f32 = 0.5;
 /// How fast a scrolled list follows, per second.
 const SCROLLS: f32 = 22.0;
 /// How far a notch of the wheel scrolls.
@@ -145,6 +147,8 @@ enum Item {
 pub struct DrawerRuntime {
     /// 0 in the orb's corner, 1 open. Everything that moves follows it.
     clock: f32,
+    /// It fades in where it belongs, and nothing flies there.
+    fades: bool,
     open: bool,
     apps: Vec<DrawerApp>,
     words: Vec<Words>,
@@ -253,6 +257,17 @@ pub(crate) fn pose(clock: f32, leaves: f32, home: Tucked, zone: [f32; 4], list: 
     }
 }
 
+/// The same without a flight: the orb is gone from its place before it shows in the drawer's.
+fn faded(clock: f32, home: Tucked, zone: [f32; 4], list: f32) -> Pose {
+    let there = pose(1.0, 0.0, home, zone, list, None);
+    let orb = match clock < HALFWAY {
+        true => Tucked { opacity: home.opacity * (1.0 - part(clock, 0.0, HALFWAY)), ..home },
+        false => Tucked { opacity: part(clock, HALFWAY, 1.0), ..there.orb },
+    };
+    let shown = part(clock, 0.2, 1.0);
+    Pose { orb, shown, text: shown, fly: clock, ..there }
+}
+
 impl DrawerRuntime {
     /// It is on screen, or on its way.
     pub fn out(&self) -> bool {
@@ -261,7 +276,7 @@ impl DrawerRuntime {
 
     /// The orb has left its own monitor for the drawer's.
     pub fn crossed(&self) -> bool {
-        self.crossing.is_some() && self.clock >= CROSSES
+        self.crossing.is_some() && self.clock >= if self.fades { HALFWAY } else { CROSSES }
     }
 
     pub fn is_open(&self) -> bool {
@@ -279,7 +294,10 @@ impl DrawerRuntime {
 
     /// How far a small orb has grown back into itself.
     pub(crate) fn gathered(&self) -> f32 {
-        out(part(self.clock, 0.0, GATHERS))
+        match self.fades {
+            true => (self.clock >= HALFWAY) as u8 as f32,
+            false => out(part(self.clock, 0.0, GATHERS)),
+        }
     }
 
     /// Room for the list in `zone`, and how much of it what it holds takes.
@@ -393,8 +411,10 @@ impl DrawerRuntime {
         (self.scroll, self.scrolls_to) = (0.0, 0.0);
     }
 
-    pub(crate) fn tick(&mut self, dt: f32, opens_s: f32, zone: [f32; 4], still: bool, waits: bool) {
-        self.tick_list(dt, zone, still);
+    pub(crate) fn tick(&mut self, dt: f32, theme: &Theme, zone: [f32; 4], waits: bool) {
+        let (still, opens_s) = (theme.still, theme.drawer_s);
+        self.fades = theme.fades;
+        self.tick_list(dt, zone, theme.fades);
         let target = self.open as u8 as f32;
         self.clock = match self.open {
             _ if still => target,
@@ -676,7 +696,7 @@ impl Familiar {
 
     pub(crate) fn tick_drawer(&mut self, dt: f32) {
         let waits = self.orb.open_value() > 0.05;
-        self.drawer.tick(dt, self.theme.drawer_s, self.zone.to_f32(), self.theme.still, waits);
+        self.drawer.tick(dt, &self.theme, self.zone.to_f32(), waits);
         let held = |p: &&Pressed| p.finger && !p.drags && self.now_ms - p.since_ms >= HELD_MS;
         if let Some((app, at)) = self.drawer.pressed.as_ref().filter(held).map(|p| (p.app, p.at)) {
             self.drawer.pressed = None;
@@ -735,7 +755,11 @@ impl Familiar {
             (home.rect[0], home.rect[1]) = (home.rect[0] + away[0] * hidden, home.rect[1] + away[1] * hidden);
         }
         let crossing = self.drawer.crossing;
-        self.drawer.pose = self.drawer.out().then(|| pose(self.drawer.clock, leaves, home, zone, self.drawer.list, crossing));
+        let (clock, list) = (self.drawer.clock, self.drawer.list);
+        self.drawer.pose = self.drawer.out().then(|| match self.drawer.fades {
+            true => faded(clock, home, zone, list),
+            false => pose(clock, leaves, home, zone, list, crossing),
+        });
         self.drawer.pose.map_or(home, |pose| pose.orb)
     }
 
@@ -788,8 +812,11 @@ impl Familiar {
         let mut shelf_now = None;
         c.begin_clip(sight);
         for (index, (item, at)) in items.iter().enumerate() {
-            let shows = appeared(self.drawer.clock, index);
-            let rect = [x + at[0], sight[1] + at[1] - scroll + (1.0 - shows) * RISES, at[2], at[3]];
+            let (shows, rises) = match self.drawer.fades {
+                true => (pose.text, 0.0),
+                false => (appeared(self.drawer.clock, index), RISES),
+            };
+            let rect = [x + at[0], sight[1] + at[1] - scroll + (1.0 - shows) * rises, at[2], at[3]];
             if let Item::App { shelf, .. } = item {
                 place = if shelf_now == Some(*shelf) { place + 1 } else { 0 };
                 shelf_now = Some(*shelf);

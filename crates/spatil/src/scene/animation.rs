@@ -37,6 +37,19 @@ impl AnimSnapshot {
         t.opacity = self.opacity;
     }
 
+    /// The same place, before it has faded in or after it has faded out.
+    pub fn unseen(&self) -> Self {
+        Self { opacity: 0.0, ..*self }
+    }
+
+    /// Whether going to `other` would move nothing.
+    pub fn is_at(&self, other: &Self) -> bool {
+        const NEAR: f32 = 1e-3;
+        (self.translation - other.translation).magnitude() < NEAR
+            && (self.scale - other.scale).magnitude() < NEAR
+            && self.rotation.dot(other.rotation).abs() > 1.0 - 1e-6
+    }
+
     fn lerp(&self, other: &Self, k: f32) -> Self {
         Self {
             translation: self.translation + (other.translation - self.translation) * k,
@@ -65,6 +78,14 @@ pub struct Tween {
 impl Tween {
     pub fn new(start: AnimSnapshot, end: AnimSnapshot, duration_ms: f32, easing: Easing, on_complete: OnComplete) -> Self {
         Self { start, end, elapsed: 0.0, duration_ms: duration_ms.max(1.0), easing, on_complete }
+    }
+
+    /// Its end has moved. One that only fades stays in place, and goes along.
+    pub fn follow(&mut self, translation: Vector3<f32>, rotation: Quaternion<f32>) {
+        if self.start.is_at(&self.end) {
+            (self.start.translation, self.start.rotation) = (translation, rotation);
+        }
+        (self.end.translation, self.end.rotation) = (translation, rotation);
     }
 }
 

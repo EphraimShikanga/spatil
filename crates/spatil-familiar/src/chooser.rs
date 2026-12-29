@@ -4,10 +4,12 @@ use spatil_config::parse_hex_color;
 use spatil_hud::motion::Eased;
 use spatil_hud::render::panel::{PanelInstance, PanelKind};
 use spatil_hud::render::text::TextRun;
-use spatil_hud::text::{REGULAR, line_height, measure};
+use spatil_hud::text::{REGULAR, fit, line_height, measure};
 
 use crate::Familiar;
 
+/// Than the rest of the shell's text.
+const LARGER: f32 = 2.0;
 const PAD_X: f32 = 14.0;
 const PAD_Y: f32 = 9.0;
 /// Around each name.
@@ -17,6 +19,10 @@ const CELL_RADIUS: f32 = 6.0;
 /// The most of the screen's width the row takes; the rest of the names wait beyond its ends.
 const WIDEST: f32 = 0.8;
 const QUIET: f32 = 0.55;
+/// The widest a name gets before it is cut.
+const NAME_WIDEST: f32 = 260.0;
+/// The line under the chosen name.
+const LINE: f32 = 3.0;
 /// Between a low hint and the bottom of the screen.
 const LOW: f32 = 56.0;
 
@@ -60,9 +66,15 @@ fn in_sight(widths: &[f32], chosen: usize, room: f32) -> std::ops::Range<usize> 
     }
 }
 
+/// `name` as `fit` leaves it; all of it while there are no fonts to measure with.
+fn cut(name: &str, fit: impl Fn(&str) -> String) -> String {
+    Some(fit(name)).filter(|cut| !cut.is_empty()).unwrap_or_else(|| name.to_string())
+}
+
 impl Familiar {
     pub fn show_choice(&mut self, names: Vec<String>, chosen: usize) {
-        self.chooser.names = names;
+        let (font, size) = (&self.theme.font, self.theme.font_size + LARGER);
+        self.chooser.names = names.iter().map(|name| cut(name, |name| fit(name, font, size, REGULAR, NAME_WIDEST).0)).collect();
         (self.chooser.chosen, self.chooser.open, self.chooser.until) = (Some(chosen), true, None);
         self.chooser.low = false;
     }
@@ -110,7 +122,7 @@ impl Familiar {
         if alpha < 0.01 || chooser.names.is_empty() {
             return;
         }
-        let (font, size) = (&self.theme.font, self.theme.font_size + 2.0);
+        let (font, size) = (&self.theme.font, self.theme.font_size + LARGER);
         let widths: Vec<f32> = chooser.names.iter().map(|n| measure(n, font, size, REGULAR) + CELL_X * 2.0).collect();
         let (zone_x, zone_w) = (self.zone.x as f32, self.zone.w as f32);
         let sight = in_sight(&widths, chooser.chosen.unwrap_or(0), zone_w * WIDEST);
@@ -126,6 +138,11 @@ impl Familiar {
             if chosen {
                 let cell = [at, y + PAD_Y, widths[index], line + PAD_Y * 2.0];
                 panels.push(PanelInstance::new(cell, CELL_RADIUS, alpha, PanelKind::Highlight));
+                // Not by its shade alone.
+                let under = [at + CELL_X, y + height - PAD_Y - LINE, widths[index] - CELL_X * 2.0, LINE];
+                let mut color = parse_hex_color("#F2F4F8");
+                color[3] = alpha;
+                panels.push(PanelInstance { color, ..PanelInstance::new(under, LINE / 2.0, alpha, PanelKind::Fill) });
             }
             let mut color = parse_hex_color("#F2F4F8");
             color[3] = if chosen || chooser.chosen.is_none() { alpha } else { alpha * QUIET };

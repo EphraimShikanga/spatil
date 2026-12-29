@@ -111,6 +111,7 @@ impl SpatilState {
             tracing::info!("a window only the removed output showed comes back into view");
             match self.world.get::<&Transform>(entity).map(|t| AnimSnapshot::of(&t)) {
                 Ok(start) if self.config.animation.enabled => {
+                    let start = self.glides_from(start, &end);
                     animation::tween_entity(&mut self.world, entity, start, end, switch_ms, Easing::EaseOutExpo, OnComplete::Remove);
                 }
                 _ => {

@@ -159,7 +159,7 @@ fn music_alone_does_not_keep_it_out_but_a_media_key_does() {
 #[test]
 fn with_animations_off_it_changes_at_once() {
     let mut f = familiar(FocusedOrb::Rim);
-    f.theme.still = true;
+    f.theme.fades = true;
     f.tick_orb(16.0);
     assert_eq!(f.small(), 1.0);
     f.focused = false;

@@ -55,6 +55,8 @@ pub struct Theme {
     pub damping: f32,
     /// Animations are off: the orb changes size without moving.
     pub still: bool,
+    /// Nothing flies or slides: the app drawer fades in where it belongs.
+    pub fades: bool,
     /// How long a hint stays.
     pub hint_ms: f32,
     /// How long the app drawer takes to open, in seconds.
@@ -71,6 +73,7 @@ impl Theme {
             stiffness: config.animation.spring_stiffness,
             damping: config.animation.spring_damping,
             still: !config.animation.enabled,
+            fades: config.reduced_motion(),
             hint_ms: config.shell.hint_ms,
             drawer_s: config.animation.drawer_ms / 1000.0,
             drawer_dim: config.shell.drawer_dim,
