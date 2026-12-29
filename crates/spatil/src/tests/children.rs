@@ -46,3 +46,19 @@ fn a_child_that_ignores_sigterm_is_killed_after_the_grace() {
     use std::os::unix::process::ExitStatusExt;
     assert_eq!(status.signal(), Some(libc::SIGKILL));
 }
+
+#[test]
+fn one_child_can_be_asked_after_and_ended_with_what_it_started() {
+    let mut children = Children::default();
+    let mut other = spawn("sleep 30");
+    let mut child = spawn("trap '' TERM; sleep 30 & sleep 30; wait");
+    let other_id = children.track(&other, "other").unwrap();
+    let id = children.track(&child, "stuck").unwrap();
+    assert!(children.is_running(id));
+    children.kill(id);
+    child.wait().unwrap();
+    assert!(!children.is_running(id));
+    assert!(children.is_running(other_id), "the others are left alone");
+    children.kill(other_id);
+    other.wait().unwrap();
+}

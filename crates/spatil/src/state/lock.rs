@@ -11,10 +11,18 @@ use smithay::reexports::wayland_server::protocol::wl_surface::WlSurface;
 use smithay::utils::{Logical, Point, SERIAL_COUNTER};
 use smithay::wayland::session_lock::{LockSurface, SessionLocker};
 
+use crate::children::ChildId;
 use crate::handlers::compositor::tree_contains;
 use crate::outputs::LockSlot;
 use crate::state::SpatilState;
-use crate::state::lock_phase::{self, LockDecision, LockPhase};
+use crate::state::lock_phase::{self, LockDecision, LockPhase, Outcome, STUCK_AFTER, Starting};
+
+/// A lock screen Spatil has run that hasn't locked yet.
+struct Started {
+    at: Instant,
+    /// None if it was gone at once.
+    child: Option<ChildId>,
+}
 
 #[derive(Default)]
 pub struct SessionLock {
@@ -26,7 +34,9 @@ pub struct SessionLock {
     /// of them reaches `unlock()` too, and only its death tells it apart from the owner's.
     others: Vec<ExtSessionLockV1>,
     pre_lock_focus: Option<WlSurface>,
-    last_spawn: Option<Instant>,
+    starting: Option<Started>,
+    /// The process behind the lock, when Spatil started it.
+    holder: Option<ChildId>,
     respawned: bool,
     /// An unlock_and_destroy is being judged; its lock object is already gone.
     unlock_pending: bool,
@@ -55,8 +65,7 @@ impl SpatilState {
     }
 
     fn spawn_locker(&mut self, why: &str) {
-        let now = Instant::now();
-        if !lock_phase::may_spawn_locker(self.session_lock.phase, self.session_lock.last_spawn, now) {
+        if !lock_phase::may_spawn_locker(self.session_lock.phase, self.starting_locker()) {
             tracing::debug!("session lock: not running the locker ({why}): {:?}", self.session_lock.phase);
             return;
         }
@@ -65,15 +74,64 @@ impl SpatilState {
             tracing::warn!("session lock: lock_command is empty");
             return;
         }
-        self.session_lock.last_spawn = Some(now);
         let mut cmd = crate::familiar::launch::shell_command(&command);
         match crate::children::own_group(&mut cmd).spawn() {
             Ok(child) => {
                 tracing::info!("session lock: running {command:?} ({why})");
-                self.children.track(&child, &command);
+                let child = self.children.track(&child, &command);
+                self.session_lock.starting = Some(Started { at: Instant::now(), child });
             }
             Err(err) => tracing::warn!("session lock: failed to run {command:?}: {err}"),
         }
+    }
+
+    fn starting_locker(&self) -> Option<Starting> {
+        let started = self.session_lock.starting.as_ref()?;
+        let running = started.child.is_some_and(|id| self.children.is_running(id));
+        Some(Starting { waited: started.at.elapsed(), running })
+    }
+
+    /// The lock screen Spatil ran either locks, or is replaced when it hangs, or is given up on
+    /// when it exits.
+    pub fn watch_starting_locker(&mut self) {
+        let Some(starting) = self.starting_locker() else { return };
+        let phase = self.session_lock.phase;
+        if matches!(phase, LockPhase::Locking | LockPhase::Locked) {
+            self.session_lock.starting = None;
+            return;
+        }
+        let outcome = starting.outcome();
+        if outcome == Outcome::Waiting {
+            return;
+        }
+        let child = self.session_lock.starting.take().and_then(|s| s.child);
+        // A lock screen that can't lock must not keep you out of a session that isn't locked.
+        if phase == LockPhase::Covered {
+            self.set_lock_phase(LockPhase::Unlocked);
+        }
+        let left = if phase.is_held() { "stays locked" } else { "is NOT locked" };
+        if outcome == Outcome::Stuck {
+            tracing::warn!("session lock: the lock screen has not locked after {STUCK_AFTER:?}; ending it and running another");
+            if let Some(id) = child {
+                self.children.kill(id);
+            }
+            self.spawn_locker("the last one was stuck");
+        } else {
+            tracing::warn!("session lock: {:?} ended without locking; the session {left}", self.config.session.lock_command);
+        }
+    }
+
+    /// Before the first frame back in front: with a lock screen still starting, the desktop
+    /// stays hidden until it locks or fails.
+    pub(crate) fn cover_until_locked(&mut self) {
+        if self.session_locked() || self.session_lock.starting.is_none() {
+            return;
+        }
+        self.secure_input();
+        for slot in self.outputs.iter_mut() {
+            slot.lock = LockSlot::default();
+        }
+        self.set_lock_phase(LockPhase::Covered);
     }
 
     pub(crate) fn begin_lock(&mut self, locker: SessionLocker) {
@@ -90,7 +148,7 @@ impl SpatilState {
         if let Some(old) = self.session_lock.lock.replace(lock) {
             self.session_lock.others.push(old);
         }
-        self.session_lock.last_spawn = None;
+        self.session_lock.holder = self.session_lock.starting.take().and_then(|s| s.child);
         if !was_locked {
             self.secure_input();
             for slot in self.outputs.iter_mut() {
@@ -261,6 +319,9 @@ impl SpatilState {
             tracing::warn!("session lock: the locker is gone; staying locked");
             self.session_lock.locker = None;
             self.session_lock.lock = None;
+            if let Some(id) = self.session_lock.holder.take() {
+                self.children.kill(id);
+            }
             self.set_lock_phase(lock_phase::on_locker_gone(phase));
             if lock_phase::auto_respawn(self.session_lock.respawned) {
                 self.session_lock.respawned = true;
@@ -347,6 +408,7 @@ impl SpatilState {
             "phase": lock.phase.as_str(),
             "locked": lock.phase.is_locked(),
             "confirmed": lock.phase == LockPhase::Locked,
+            "starting": lock.starting.is_some(),
             "locker_alive": lock.lock.as_ref().is_some_and(|l| l.is_alive()),
             "lock_command": self.config.session.lock_command,
             "outputs": outputs,

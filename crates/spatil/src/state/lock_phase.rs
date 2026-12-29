@@ -1,11 +1,14 @@
 //! The ext-session-lock state machine, free of Wayland types so every transition is unit-tested.
 
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum LockPhase {
     #[default]
     Unlocked,
+    /// Back in front while a lock screen is still starting: nothing is shown and nobody hears
+    /// input, so the desktop doesn't flash before the lock. Nothing is locked yet.
+    Covered,
     /// Lock frames are being drawn; `locked` is not sent yet.
     Locking,
     Locked,
@@ -18,9 +21,15 @@ impl LockPhase {
         self != Self::Unlocked
     }
 
+    /// A lock is there or being drawn, and only an unlock ends it.
+    pub fn is_held(self) -> bool {
+        !matches!(self, Self::Unlocked | Self::Covered)
+    }
+
     pub fn as_str(self) -> &'static str {
         match self {
             Self::Unlocked => "unlocked",
+            Self::Covered => "covered",
             Self::Locking => "locking",
             Self::Locked => "locked",
             Self::LockedWithoutLocker => "locked_without_locker",
@@ -42,8 +51,8 @@ pub enum LockDecision {
 /// session content (no outputs, or all inactive: VT switched away, disconnected).
 pub fn on_lock_request(phase: LockPhase, blank: bool) -> (LockPhase, LockDecision) {
     match phase {
-        LockPhase::Unlocked if blank => (LockPhase::Locked, LockDecision::ConfirmNow),
-        LockPhase::Unlocked => (LockPhase::Locking, LockDecision::Wait),
+        LockPhase::Unlocked | LockPhase::Covered if blank => (LockPhase::Locked, LockDecision::ConfirmNow),
+        LockPhase::Unlocked | LockPhase::Covered => (LockPhase::Locking, LockDecision::Wait),
         LockPhase::LockedWithoutLocker => (LockPhase::Locked, LockDecision::ConfirmNow),
         LockPhase::Locking | LockPhase::Locked => (phase, LockDecision::Refuse),
     }
@@ -131,16 +140,42 @@ pub fn auto_respawn(already_respawned: bool) -> bool {
     !already_respawned
 }
 
+/// How long a lock screen that has exited may still turn out to have gone to the background.
 pub const SPAWN_GRACE: Duration = Duration::from_secs(3);
+/// How long one may run without locking.
+pub const STUCK_AFTER: Duration = Duration::from_secs(10);
 
-/// Whether `lock_command` may be spawned now: not while a live locker holds the session, and
-/// not again while one spawned within `SPAWN_GRACE` has yet to lock.
-pub fn may_spawn_locker(phase: LockPhase, last_spawn: Option<Instant>, now: Instant) -> bool {
-    let pending = last_spawn.is_some_and(|at| now.saturating_duration_since(at) < SPAWN_GRACE);
-    match phase {
-        LockPhase::Unlocked | LockPhase::LockedWithoutLocker => !pending,
-        LockPhase::Locking | LockPhase::Locked => false,
+/// The lock screen Spatil started that has yet to lock.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Starting {
+    pub waited: Duration,
+    pub running: bool,
+}
+
+impl Starting {
+    pub fn outcome(self) -> Outcome {
+        match self.running {
+            true if self.waited >= STUCK_AFTER => Outcome::Stuck,
+            false if self.waited >= SPAWN_GRACE => Outcome::Failed,
+            _ => Outcome::Waiting,
+        }
     }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Outcome {
+    Waiting,
+    /// It runs and doesn't lock: end it and start another.
+    Stuck,
+    /// It exited without locking.
+    Failed,
+}
+
+/// Whether `lock_command` may be run now: never while a lock is held, and never beside a lock
+/// screen that is still starting.
+pub fn may_spawn_locker(phase: LockPhase, starting: Option<Starting>) -> bool {
+    !matches!(phase, LockPhase::Locking | LockPhase::Locked)
+        && starting.is_none_or(|s| s.outcome() == Outcome::Failed)
 }
 
 /// The configure size of a lock surface: the output's mode in logical pixels.

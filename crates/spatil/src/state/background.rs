@@ -10,9 +10,15 @@ impl SpatilState {
         !self.backend.active()
     }
 
+    /// Another desktop has just taken the screen, and the backend is no longer active.
+    pub fn gone_to_background(&mut self) {
+        self.confirm_unseen_lock();
+    }
+
     /// The screen is ours again, and the backend is already active. It counts as input, so the
     /// idle stages start from zero.
     pub fn back_in_front(&mut self) {
+        self.cover_until_locked();
         self.handle_connector_hotplug();
         if self.screen_off() {
             self.set_output_power(true, PowerCause::Session);
@@ -35,6 +41,7 @@ impl SpatilState {
             self.stop_travelling();
             self.release_keys(|_| true);
             self.borrow_focus(false);
+            self.gone_to_background();
         } else {
             let focused = self.outputs.iter().any(|o| o.target.nested().is_some_and(|t| t.window.has_focus()));
             self.borrow_focus(focused);

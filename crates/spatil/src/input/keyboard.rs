@@ -445,7 +445,9 @@ impl SpatilState {
         let mut cmd = crate::familiar::launch::shell_command(spec);
         crate::children::own_group(&mut cmd).current_dir(&hooks_dir);
         match cmd.spawn() {
-            Ok(child) => self.children.track(&child, spec),
+            Ok(child) => {
+                self.children.track(&child, spec);
+            }
             Err(err) => tracing::warn!("failed to run hook {spec:?}: {err}"),
         }
     }

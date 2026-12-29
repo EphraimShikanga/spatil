@@ -64,7 +64,7 @@ impl SpatilState {
         }
         self.send_output_power_modes();
         if !on {
-            self.confirm_lock_while_dark();
+            self.confirm_unseen_lock();
         }
         let event = SpatilEvent::with_data("output_power", self.outputs_report());
         self.broadcast_event(&event);
@@ -84,10 +84,10 @@ impl SpatilState {
         }
     }
 
-    /// A lock still waiting for its first frame when the screen went dark holds now: nothing
-    /// is on screen, and the next frame is drawn locked.
-    fn confirm_lock_while_dark(&mut self) {
-        if self.screen_off() {
+    /// A lock still waiting for its first frame when the screen went dark, or to another
+    /// desktop, holds now: nothing of ours is on screen, and the next frame is drawn locked.
+    pub(crate) fn confirm_unseen_lock(&mut self) {
+        if self.screen_off() || self.in_background() {
             self.lock_shown(None);
         }
     }

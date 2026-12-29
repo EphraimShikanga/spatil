@@ -85,7 +85,7 @@ impl SpatilState {
                 self.going_to_sleep();
                 if !self.config.session.lock_before_sleep {
                     self.logind.sleep_pending = false;
-                } else if self.session_locked() {
+                } else if self.session_lock.phase.is_held() {
                     self.logind_send(LogindRequest::SleepLocked);
                 } else {
                     self.logind.sleep_pending = true;
@@ -93,7 +93,9 @@ impl SpatilState {
                 }
             }
             LogindEvent::PrepareForSleep(false) => {
-                self.logind.sleep_pending = false;
+                if std::mem::take(&mut self.logind.sleep_pending) {
+                    tracing::warn!("the computer slept before the lock screen was up; the session was NOT locked");
+                }
                 self.resume();
             }
             // The toggle is the user's wish: Spatil's own idle hold works without logind's inhibitor.

@@ -16,7 +16,7 @@ use crate::outputs::quad_in_view;
 use crate::scene::components::{Popup, Transform, WaylandSurface};
 use crate::state::SpatilState;
 
-/// How often the stages are checked without input.
+/// How often the stages and the lock screen are checked, drawn or not.
 const POLICY_EVERY: Duration = Duration::from_millis(250);
 
 /// Why an inhibitor counts, or why it doesn't.
@@ -267,6 +267,9 @@ pub struct IdlePolicy {
 
 pub fn init_idle_policy(state: &mut SpatilState) {
     let inserted = state.loop_handle.insert_source(Timer::from_duration(POLICY_EVERY), |_, _, state: &mut SpatilState| {
+        // Frames do this too, but none are drawn in the background or with the screens off.
+        state.tick_session_lock();
+        state.watch_starting_locker();
         state.run_idle_policy();
         TimeoutAction::ToDuration(POLICY_EVERY)
     });

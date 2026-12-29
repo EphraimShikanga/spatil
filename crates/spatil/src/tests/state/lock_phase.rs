@@ -78,15 +78,45 @@ fn a_crashed_locker_is_respawned_once() {
     assert!(!auto_respawn(true));
 }
 
+fn started(secs: u64, running: bool) -> Option<Starting> {
+    Some(Starting { waited: Duration::from_secs(secs), running })
+}
+
 #[test]
 fn the_locker_is_not_spawned_twice() {
-    let now = Instant::now();
-    assert!(may_spawn_locker(LockPhase::Unlocked, None, now));
-    assert!(!may_spawn_locker(LockPhase::Unlocked, Some(now), now + Duration::from_secs(1)));
-    assert!(may_spawn_locker(LockPhase::Unlocked, Some(now), now + SPAWN_GRACE));
-    assert!(!may_spawn_locker(LockPhase::Locked, None, now));
-    assert!(!may_spawn_locker(LockPhase::Locking, None, now));
-    assert!(may_spawn_locker(LockPhase::LockedWithoutLocker, None, now));
+    for phase in [LockPhase::Unlocked, LockPhase::Covered, LockPhase::LockedWithoutLocker] {
+        assert!(may_spawn_locker(phase, None));
+        assert!(!may_spawn_locker(phase, started(1, true)));
+        assert!(!may_spawn_locker(phase, started(9, true)), "still running and not yet locked");
+        assert!(!may_spawn_locker(phase, started(60, true)), "a stuck one is ended first");
+        assert!(!may_spawn_locker(phase, started(1, false)), "it may have gone on in the background");
+        assert!(may_spawn_locker(phase, started(3, false)));
+    }
+    for phase in [LockPhase::Locking, LockPhase::Locked] {
+        assert!(!may_spawn_locker(phase, None));
+        assert!(!may_spawn_locker(phase, started(3, false)));
+    }
+}
+
+#[test]
+fn a_locker_that_hangs_is_stuck_and_one_that_exits_has_failed() {
+    let outcome = |secs, running| started(secs, running).unwrap().outcome();
+    assert_eq!(outcome(9, true), Outcome::Waiting);
+    assert_eq!(outcome(10, true), Outcome::Stuck);
+    assert_eq!(outcome(2, false), Outcome::Waiting);
+    assert_eq!(outcome(3, false), Outcome::Failed);
+}
+
+#[test]
+fn a_cover_hides_everything_but_is_no_lock() {
+    assert!(LockPhase::Covered.is_locked(), "nothing is drawn and nobody hears input");
+    assert!(!LockPhase::Covered.is_held());
+    assert_eq!(on_lock_request(LockPhase::Covered, false), (LockPhase::Locking, LockDecision::Wait));
+    assert_eq!(on_lock_request(LockPhase::Covered, true), (LockPhase::Locked, LockDecision::ConfirmNow));
+    assert_eq!(on_presented(LockPhase::Covered, true), (LockPhase::Covered, false), "a covered frame confirms nothing");
+    assert_eq!(on_locker_gone(LockPhase::Covered), LockPhase::Covered);
+    assert_eq!(on_unlock(LockPhase::Covered, UnlockSource::OtherLock), LockPhase::Covered);
+    assert_eq!(locked_key(LockPhase::Covered, LockedKey::VtSwitch), Some(KeyRoute::VtSwitch));
 }
 
 #[test]

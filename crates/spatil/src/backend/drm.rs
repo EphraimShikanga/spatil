@@ -289,6 +289,7 @@ fn try_run(config: SpatilConfig) -> Result<(), String> {
                     drm.active = false;
                     drm.device.pause();
                     libinput.suspend();
+                    state.gone_to_background();
                 }
                 SessionEvent::ActivateSession => {
                     tracing::info!("session activated (VT switch back)");

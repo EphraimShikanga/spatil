@@ -8,7 +8,12 @@ use std::time::{Duration, Instant};
 /// How long children get between SIGTERM and SIGKILL on exit.
 pub const GRACE: Duration = Duration::from_secs(2);
 
+/// One tracked child, for asking after it later.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ChildId(u64);
+
 struct Tracked {
+    id: ChildId,
     pid: i32,
     /// Spatil auto-reaps (SIGCHLD ignored), so a bare pid could be reused by an unrelated
     /// process; the pidfd always means this one.
@@ -19,6 +24,7 @@ struct Tracked {
 #[derive(Default)]
 pub struct Children {
     tracked: Vec<Tracked>,
+    next_id: u64,
 }
 
 /// Gives a tracked child its own process group, so ending it also ends what `sh -c` started.
@@ -53,12 +59,33 @@ fn signal_group(pid: i32, signal: i32) {
 }
 
 impl Children {
-    pub fn track(&mut self, child: &Child, what: &str) {
+    /// None if it is gone already.
+    pub fn track(&mut self, child: &Child, what: &str) -> Option<ChildId> {
         self.prune();
         let pid = child.id() as i32;
         match pidfd_open(pid) {
-            Ok(pidfd) => self.tracked.push(Tracked { pid, pidfd, what: what.to_string() }),
-            Err(err) => tracing::debug!("not tracking {what:?} (pid {pid}): {err}"),
+            Ok(pidfd) => {
+                let id = ChildId(self.next_id);
+                self.next_id += 1;
+                self.tracked.push(Tracked { id, pid, pidfd, what: what.to_string() });
+                Some(id)
+            }
+            Err(err) => {
+                tracing::debug!("not tracking {what:?} (pid {pid}): {err}");
+                None
+            }
+        }
+    }
+
+    pub fn is_running(&self, id: ChildId) -> bool {
+        self.tracked.iter().any(|t| t.id == id && !exited(&t.pidfd))
+    }
+
+    /// Ends one child and all it started, at once.
+    pub fn kill(&mut self, id: ChildId) {
+        self.prune();
+        if let Some(t) = self.tracked.iter().find(|t| t.id == id) {
+            signal_group(t.pid, libc::SIGKILL);
         }
     }
 
