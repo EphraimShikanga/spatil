@@ -1,7 +1,6 @@
 //! Spatil's org.freedesktop.Notifications 1.2 server: owns the name, forwards Notify, emits the signals.
 
 use std::collections::{HashMap, HashSet};
-use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::Receiver;
 use std::sync::{Arc, Mutex};
@@ -13,6 +12,8 @@ use zbus::names::BusName;
 use zbus::object_server::SignalEmitter;
 use zbus::zvariant::{OwnedValue, Value};
 use zbus::{Connection, interface};
+
+use crate::apps::{self, Entry, locale};
 
 pub const NAME: &str = "org.freedesktop.Notifications";
 pub const PATH: &str = "/org/freedesktop/Notifications";
@@ -178,70 +179,6 @@ pub fn parse_hints(hints: &HashMap<String, OwnedValue>) -> Hints {
     out
 }
 
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
-pub struct DesktopEntry {
-    pub name: Option<String>,
-    pub icon: Option<String>,
-}
-
-/// `Name` (localised for `locale` when the file has it) and `Icon` from the `[Desktop Entry]` group.
-pub fn parse_desktop_entry(text: &str, locale: Option<&str>) -> DesktopEntry {
-    let wanted: Vec<String> = locale
-        .map(|l| l.split(['.', '@']).next().unwrap_or(l))
-        .filter(|l| !l.is_empty() && *l != "C" && *l != "POSIX")
-        .map(|l| {
-            let mut keys = vec![format!("Name[{l}]")];
-            if let Some((lang, _)) = l.split_once('_') {
-                keys.push(format!("Name[{lang}]"));
-            }
-            keys
-        })
-        .unwrap_or_default();
-    let mut in_group = false;
-    let mut name = None;
-    let mut localised: Option<(usize, String)> = None;
-    let mut icon = None;
-    for line in text.lines().map(str::trim) {
-        if line.starts_with('[') {
-            in_group = line == "[Desktop Entry]";
-            continue;
-        }
-        if !in_group || line.starts_with('#') {
-            continue;
-        }
-        let Some((key, value)) = line.split_once('=') else { continue };
-        let (key, value) = (key.trim(), value.trim());
-        if value.is_empty() {
-            continue;
-        }
-        if key == "Name" {
-            name = Some(value.to_string());
-        } else if key == "Icon" {
-            icon = Some(value.to_string());
-        } else if let Some(rank) = wanted.iter().position(|k| k == key)
-            && localised.as_ref().is_none_or(|(r, _)| rank < *r)
-        {
-            localised = Some((rank, value.to_string()));
-        }
-    }
-    DesktopEntry { name: localised.map(|(_, v)| v).or(name), icon }
-}
-
-/// Where `<id>.desktop` may live: `$XDG_DATA_HOME`, then each of `$XDG_DATA_DIRS`.
-pub fn desktop_file_candidates(id: &str, data_home: Option<&Path>, data_dirs: &str) -> Vec<PathBuf> {
-    let id = id.trim_end_matches(".desktop");
-    if id.is_empty() || id.contains('/') {
-        return Vec::new();
-    }
-    let dirs = if data_dirs.trim().is_empty() { "/usr/local/share:/usr/share" } else { data_dirs };
-    data_home
-        .map(Path::to_path_buf)
-        .into_iter()
-        .chain(dirs.split(':').filter(|d| !d.is_empty()).map(PathBuf::from))
-        .map(|d| d.join("applications").join(format!("{id}.desktop")))
-        .collect()
-}
-
 /// `app_icon` as a theme name or an absolute path; `file://` URIs are decoded.
 pub fn normalize_icon(app_icon: &str) -> Option<String> {
     let icon = app_icon.trim();
@@ -267,7 +204,7 @@ pub fn normalize_icon(app_icon: &str) -> Option<String> {
 }
 
 /// (display name, stack key, icon): app_name, else the desktop entry's Name; app_icon, else its Icon.
-pub fn resolve_app(app_name: &str, app_icon: &str, desktop_entry: Option<&str>, entry: Option<&DesktopEntry>) -> (String, String, Option<String>) {
+pub fn resolve_app(app_name: &str, app_icon: &str, desktop_entry: Option<&str>, entry: Option<&Entry>) -> (String, String, Option<String>) {
     let app = Some(app_name.trim())
         .filter(|a| !a.is_empty())
         .map(str::to_string)
@@ -277,25 +214,6 @@ pub fn resolve_app(app_name: &str, app_icon: &str, desktop_entry: Option<&str>, 
     let key = desktop_entry.map(str::to_string).unwrap_or_else(|| app.clone()).to_lowercase();
     let icon = normalize_icon(app_icon).or_else(|| entry.and_then(|e| e.icon.clone()));
     (app, key, icon)
-}
-
-pub fn load_desktop_entry(id: &str, locale: Option<&str>) -> Option<DesktopEntry> {
-    let home = std::env::var_os("XDG_DATA_HOME")
-        .map(PathBuf::from)
-        .or_else(|| std::env::var_os("HOME").map(|h| PathBuf::from(h).join(".local/share")));
-    let dirs = std::env::var("XDG_DATA_DIRS").unwrap_or_default();
-    let mut ids = vec![id.to_string()];
-    if id.to_lowercase() != id {
-        ids.push(id.to_lowercase());
-    }
-    ids.iter()
-        .flat_map(|id| desktop_file_candidates(id, home.as_deref(), &dirs))
-        .find_map(|path| std::fs::read_to_string(path).ok())
-        .map(|text| parse_desktop_entry(&text, locale))
-}
-
-pub fn locale() -> Option<String> {
-    ["LC_ALL", "LC_MESSAGES", "LANG"].iter().find_map(|k| std::env::var(k).ok().filter(|v| !v.is_empty()))
 }
 
 fn now_ms() -> u64 {
@@ -314,18 +232,18 @@ struct Server {
     shared: Arc<Shared>,
     events: Sender<NotifyEvent>,
     locale: Option<String>,
-    entries: Mutex<HashMap<String, DesktopEntry>>,
+    entries: Mutex<HashMap<String, Entry>>,
     icons: IconLoader,
     pixmaps: Mutex<HashMap<String, Option<IconPixmap>>>,
 }
 
 impl Server {
-    fn entry(&self, id: &str) -> Option<DesktopEntry> {
+    fn entry(&self, id: &str) -> Option<Entry> {
         let mut cache = self.entries.lock().ok()?;
         if let Some(hit) = cache.get(id) {
             return Some(hit.clone());
         }
-        let found = load_desktop_entry(id, self.locale.as_deref())?;
+        let found = apps::find(id, self.locale.as_deref())?;
         cache.insert(id.to_string(), found.clone());
         Some(found)
     }

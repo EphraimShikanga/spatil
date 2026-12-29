@@ -1,5 +1,6 @@
 //! Workers and models for the system services Familiar shows: no Wayland, no GPU, no HUD.
 
+pub mod apps;
 pub mod backlight;
 pub mod ddc;
 pub mod bluez;

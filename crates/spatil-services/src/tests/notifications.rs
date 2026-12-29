@@ -38,47 +38,9 @@ fn hints_are_read_leniently() {
     assert_eq!(parse_hints(&hints(vec![("desktop-entry", Value::from("  "))])).desktop_entry, None);
 }
 
-const FIREFOX: &str = "\
-[Desktop Entry]
-Version=1.0
-Name=Firefox
-Name[de]=Firefox-Browser
-Name[pt_BR]=Navegador Firefox
-# Name=Commented
-Icon=firefox
-
-[Desktop Action new-window]
-Name=New Window
-Icon=window-new
-";
-
-#[test]
-fn desktop_entries_give_name_and_icon() {
-    assert_eq!(parse_desktop_entry(FIREFOX, None), DesktopEntry { name: Some("Firefox".into()), icon: Some("firefox".into()) });
-    assert_eq!(parse_desktop_entry(FIREFOX, Some("de_DE.UTF-8")).name.as_deref(), Some("Firefox-Browser"));
-    assert_eq!(parse_desktop_entry(FIREFOX, Some("pt_BR.UTF-8")).name.as_deref(), Some("Navegador Firefox"));
-    assert_eq!(parse_desktop_entry(FIREFOX, Some("C")).name.as_deref(), Some("Firefox"));
-    assert_eq!(parse_desktop_entry("[Other]\nName=X", None), DesktopEntry::default());
-}
-
-#[test]
-fn desktop_files_are_searched_in_xdg_order() {
-    let c = desktop_file_candidates("firefox.desktop", Some(Path::new("/home/u/.local/share")), "/usr/local/share:/usr/share");
-    assert_eq!(
-        c,
-        [
-            PathBuf::from("/home/u/.local/share/applications/firefox.desktop"),
-            PathBuf::from("/usr/local/share/applications/firefox.desktop"),
-            PathBuf::from("/usr/share/applications/firefox.desktop"),
-        ]
-    );
-    assert_eq!(desktop_file_candidates("x", None, "").len(), 2, "XDG_DATA_DIRS defaults");
-    assert!(desktop_file_candidates("../etc/passwd", None, "").is_empty());
-}
-
 #[test]
 fn app_name_and_icon_resolution() {
-    let entry = DesktopEntry { name: Some("Files".into()), icon: Some("org.gnome.Nautilus".into()) };
+    let entry = Entry { name: Some("Files".into()), icon: Some("org.gnome.Nautilus".into()), ..Default::default() };
     assert_eq!(
         resolve_app("", "", Some("org.gnome.Nautilus"), Some(&entry)),
         ("Files".into(), "org.gnome.nautilus".into(), Some("org.gnome.Nautilus".into()))
