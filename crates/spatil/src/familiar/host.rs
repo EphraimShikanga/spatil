@@ -145,7 +145,7 @@ impl SpatilState {
     pub(crate) fn familiar_facts(&mut self) {
         let zone = self.familiar_zone();
         // A fullscreen window has the whole screen: the orb and all of Familiar's HUD stand aside.
-        let home = self.hud_slot().map(|p| p.name().to_string()).unwrap_or_default();
+        let home = self.orb_slot().map(|p| p.name().to_string()).unwrap_or_default();
         let stands_aside = self.fullscreen_on(&home).is_some();
         let locked = self.session_locked();
         let dimmed = self.idle_dimmed();
@@ -387,9 +387,12 @@ impl SpatilState {
             Request::SaveCorner(corner) => {
                 let mut state = SessionState::load();
                 state.shell.familiar_corner = Some(corner.as_str().to_string());
-                state.shell.familiar_output = self.hud_slot().map(|s| s.name().to_string());
+                state.shell.familiar_output = self.orb_slot().map(|s| s.name().to_string());
                 state.save();
             }
+            Request::AppDrawer => self.toggle_drawer(),
+            Request::OpenApp { id, shelf, icon } => self.open_app(&id, shelf, icon),
+            Request::Pins(pins) => self.save_pins(pins),
             Request::MenuEvent { bus, path, id } => self.send_menu_event(bus, path, id),
             // Nothing to undo until the agent exists, and nothing behind the sample data.
             Request::AgentUndo | Request::Sampled(_) => {}
@@ -601,6 +604,8 @@ impl SpatilState {
 
     pub fn tick_familiar(&mut self, dt_ms: f32) {
         self.sync_hud();
+        self.tick_apps();
+        self.tick_drawer();
         self.tick_notifications();
         let modules = self.shell_modules();
         self.familiar_facts();
@@ -608,6 +613,11 @@ impl SpatilState {
         self.familiar.reach = self.reach();
         let was_whole = self.familiar.orb_whole();
         self.familiar.tick_orb(dt_ms);
+        if self.drawer_crossed() {
+            self.sync_hud();
+            self.familiar_facts();
+            self.familiar.tick_orb(0.0);
+        }
         if self.familiar.focused && self.familiar.orb_whole() != was_whole && self.familiar.reach == Reach::Free {
             self.point_if_still();
         }
@@ -627,6 +637,8 @@ impl SpatilState {
         self.familiar.draw(hud, warn);
         self.wgpu_state.orb_frame = self.familiar.frame.clone();
         self.wgpu_state.gap_line = self.familiar.rim();
+        let on = self.drawer_output().unwrap_or_default();
+        self.wgpu_state.drawer_dim = (on, self.familiar.drawer_dim());
         self.familiar.tick_tooltip(dt_ms);
         self.familiar.tick_chooser(dt_ms);
         self.familiar.tick_menu(dt_ms);
@@ -640,7 +652,8 @@ impl SpatilState {
         report["seconds_of_day"] = seconds_of_day().into();
         report["notifications"] = self.notify_report();
         report["crown"]["now_playing"] = self.now_playing.as_ref().map(|n| n.report()).into();
-        report["output"] = self.hud_slot().map(|s| s.name().to_string()).into();
+        report["output"] = self.orb_slot().map(|s| s.name().to_string()).into();
+        report["drawer"]["output"] = self.hud_slot().filter(|_| self.familiar.drawer.out()).map(|s| s.name().to_string()).into();
         report
     }
 

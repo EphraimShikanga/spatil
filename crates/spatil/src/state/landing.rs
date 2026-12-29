@@ -10,7 +10,7 @@ use crate::outputs::{model_lens, symmetric_lens};
 use crate::scene::WORLD_SCALE;
 use crate::scene::animation::AnimSnapshot;
 use crate::scene::components::{
-    Asked, Presentation, Spotlight, Transform, Unplaced, WaylandSurface,
+    Asked, PickedBy, Presentation, Spotlight, Transform, Unplaced, WaylandSurface,
 };
 use crate::state::SpatilState;
 
@@ -204,7 +204,11 @@ impl SpatilState {
             return;
         }
         let floors = self.layout().floors_shown(&screens, on, place.pose.position.y);
-        self.settle_at(entity, self.opening_at(&place, screen.centre, &floors));
+        let ahead = screen.centre;
+        if !self.take_kept_place(entity) {
+            let to = self.opening_beside_kept(entity, &place, ahead, &floors);
+            self.settle_at(entity, to);
+        }
         self.go_home(entity, 0.0);
     }
 
@@ -216,9 +220,11 @@ impl SpatilState {
         {
             return;
         }
+        let picked = self.picked_shows(entity);
         let fullscreen = self.fullscreen_here();
         if self.is_dialog(entity) {
-            if fullscreen.is_some_and(|window| window == self.family_root(entity)) {
+            let of = Some(self.family_root(entity));
+            if fullscreen == of || self.focused_entity() == of {
                 self.focus_entity(entity);
             }
             return;
@@ -228,6 +234,13 @@ impl SpatilState {
         if let Some(output) = output {
             self.glasses.show_on(&output, entity);
             return self.settle_glass();
+        }
+        if picked == Some(false) {
+            // You've gone to something else: it waits in its place, without the keyboard.
+            if self.focused_entity() == Some(entity) {
+                self.drop_focus();
+            }
+            return;
         }
         if let Some(window) = fullscreen
             && !self.asked_for(entity, window)
@@ -242,19 +255,30 @@ impl SpatilState {
     /// Nothing else has you: not a trip, not a window in your hands, not a choice.
     pub(crate) fn may_be_moved(&self) -> bool {
         !self.travel.going()
+            && !self.familiar.drawer.is_open()
             && !self.switching()
             && !self.handling_a_window()
             && !self.seat.get_pointer().is_some_and(|p| p.is_grabbed())
     }
 
     /// A window asks for you through an activation token. `asked`: you did something to bring it.
-    pub(crate) fn window_asks_for_you(&mut self, entity: Entity, asked: bool) {
+    /// `pick`: the app you picked in the drawer that it answers.
+    pub(crate) fn window_asks_for_you(&mut self, entity: Entity, asked: bool, pick: Option<u32>) {
         let entity = self.family_root(entity);
         if self.world.satisfies::<&Unplaced>(entity).unwrap_or(false) {
             // Not shown yet: `land_opened` decides.
             if asked {
                 let _ = self.world.insert_one(entity, Asked);
             }
+            if let Some(pick) = pick {
+                let _ = self.world.insert_one(entity, PickedBy(pick));
+                if self.villages.has(entity) && self.take_kept_place(entity) {
+                    self.go_home(entity, 0.0);
+                }
+            }
+            return;
+        }
+        if pick.is_some_and(|pick| self.picked_came_forward(entity, pick)) {
             return;
         }
         if !asked && self.fullscreen_here().is_some_and(|window| window != entity) {
@@ -305,7 +329,7 @@ impl SpatilState {
     }
 
     /// The body output `index` is seen by.
-    fn body_on(&mut self, index: usize) -> Option<&mut Body> {
+    pub(crate) fn body_on(&mut self, index: usize) -> Option<&mut Body> {
         let own = self.independent() && self.outputs.get(index).is_some_and(|s| s.name() != self.outputs.active);
         match own {
             true => self.outputs.get_mut(index).map(|s| &mut s.view),

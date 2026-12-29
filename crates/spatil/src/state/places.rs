@@ -156,13 +156,17 @@ impl SpatilState {
     /// The address someone there is at or nearest to, `ahead` on the plane one unit ahead being
     /// the middle of what they see. None in the open, and at a window that stands alone.
     pub(crate) fn address_at(&self, place: &Place, ahead: [f32; 2]) -> Option<Address> {
-        if let Some(entity) = place.window.and_then(|id| self.entity_for_window_id(id)).filter(|e| self.villages.has(*e)) {
-            return self.villages.address_of(entity);
+        self.address_among(&self.villages, place, ahead)
+    }
+
+    fn address_among(&self, villages: &Villages<Entity>, place: &Place, ahead: [f32; 2]) -> Option<Address> {
+        if let Some(entity) = place.window.and_then(|id| self.entity_for_window_id(id)).filter(|e| villages.has(*e)) {
+            return villages.address_of(entity);
         }
         let layout = self.layout();
         let pose = Pose { pitch: 0.0, ..place.pose };
-        let village = self.villages.standing_in(layout.on_land(pose.position))?;
-        layout.nearest_in(&self.villages, village, pose.position + pose.through(ahead) * layout.distance, layout.floor_at(pose.position.y))
+        let village = villages.standing_in(layout.on_land(pose.position))?;
+        layout.nearest_in(villages, village, pose.position + pose.through(ahead) * layout.distance, layout.floor_at(pose.position.y))
     }
 
     pub(crate) fn distances(&self) -> Distances {
@@ -171,17 +175,17 @@ impl SpatilState {
 
     /// Where a new window goes for someone there: the next free place, beside the window they are
     /// at or would cover, or in front of them on its own.
-    pub(crate) fn opening_at(&self, place: &Place, ahead: [f32; 2], floors: &[u8]) -> Destination<Entity> {
-        if let Some(near) = self.address_at(place, ahead) {
-            return Destination::Place(self.villages.next_free(near, floors));
+    pub(crate) fn opening_among(&self, villages: &Villages<Entity>, place: &Place, ahead: [f32; 2], floors: &[u8]) -> Destination<Entity> {
+        if let Some(near) = self.address_among(villages, place, ahead) {
+            return Destination::Place(villages.next_free(near, floors));
         }
         let layout = self.layout();
         let pose = Pose { pitch: 0.0, ..place.pose };
         let at = layout.on_land(pose.position + pose.through(ahead) * layout.distance);
         let floor = floors.first().copied().unwrap_or(0);
-        let here = place.window.and_then(|id| self.entity_for_window_id(id)).and_then(|e| Some((e, self.villages.stand_of(e)?)));
+        let here = place.window.and_then(|id| self.entity_for_window_id(id)).and_then(|e| Some((e, villages.stand_of(e)?)));
         let covered = || {
-            let near = self.villages.alone().iter().map(|(window, stand)| (*window, *stand, apart(stand.at, at)));
+            let near = villages.alone().iter().map(|(window, stand)| (*window, *stand, apart(stand.at, at)));
             let nearest = near.filter(|(.., away)| *away <= self.distances().pair * WIDTH).min_by(|a, b| a.2.total_cmp(&b.2));
             nearest.map(|(window, stand, _)| (window, stand))
         };
@@ -250,6 +254,7 @@ impl SpatilState {
         if !other_world {
             self.repose_raised();
         }
+        self.stand_there_again();
     }
 
     fn stand_again(&self, place: Place, old: &Layout, new: &Layout) -> Place {

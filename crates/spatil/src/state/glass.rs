@@ -85,9 +85,9 @@ impl SpatilState {
     /// wider strip a small clock stands in.
     pub(crate) fn glass_area(&self, output: &str) -> Area {
         let area = self.free_area(output).inset(GAP);
-        let strip = self.familiar.clock_strip().filter(|_| self.hud_slot().is_some_and(|hud| hud.name() == output));
-        let Some((strip, on_the_right)) = strip else { return area };
-        let more = ((strip as f64 * self.familiar_divisor()).round() as i32 - GAP).max(0);
+        let orb = self.orb_slot().filter(|orb| orb.name() == output);
+        let Some((slot, (strip, on_the_right))) = orb.zip(self.familiar.clock_strip()) else { return area };
+        let more = ((strip as f64 * slot.requested_scale.max(0.1) / slot.scale).round() as i32 - GAP).max(0);
         Area::new(if on_the_right { area.x } else { area.x + more }, area.y, area.w - more, area.h)
     }
 

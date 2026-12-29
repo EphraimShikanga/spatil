@@ -19,7 +19,7 @@ use super::pipeline;
 use super::shadow::LightUniform;
 use crate::scene::components::{ModalDim, OnGlass, Popup, Presentation, Tethered, Transform, WaylandSurface, WindowState};
 use crate::scene::systems::{POPUP_LIFT, update_world_matrices};
-use crate::state::window_back::LABEL_SCALE;
+use crate::state::window_back::{LABEL_SCALE, WAITING_SCALE};
 
 const POPUP_SORT_EPSILON: f32 = 1e-3;
 /// A dialog sorts this far in front of its parent: past any stack of the parent's menus.
@@ -32,7 +32,7 @@ const MAX_DIALOG_CHAIN: u32 = 16;
 /// The back of a window next to Familiar's body colour, as its card is.
 const BACK_LIFT: f32 = 1.3;
 /// The share of a window's back its label may take.
-const LABEL_ROOM: f32 = 0.7;
+pub(crate) const LABEL_ROOM: f32 = 0.7;
 
 /// What the last frame drew, for the session-lock report.
 #[derive(Debug, Clone, Copy, Default, serde::Serialize)]
@@ -125,6 +125,9 @@ enum Drawn {
     Label(usize),
     /// The name of the window you're choosing.
     Name,
+    /// Where a window is about to be, an index into `waiting`: the panel, and what it says.
+    Plate(usize),
+    Waiting(usize),
 }
 
 /// Visible surfaces with their sort keys, back to front.
@@ -276,6 +279,7 @@ impl WgpuState {
             (self.hud.accent, self.hud.body) = (self.orb.accent_color, self.orb.body_color);
             self.hud.upload();
         }
+        let icon_flies = self.prepare_flying_icon(target);
         let cursor_drawn = target.cursor && self.prepare_cursor(target);
 
         let names = if draw_scenery { self.prepare_scenery(&matrices, camera, presence) } else { Vec::new() };
@@ -302,7 +306,8 @@ impl WgpuState {
                 bytemuck::cast_slice(&[BackdropUniform { color: [clear[0], clear[1], clear[2], veil] }]),
             );
         }
-        let idle_dim = self.idle_dim.clamp(0.0, 1.0) * IDLE_DIM;
+        let drawer_dim = if self.drawer_dim.0 == target.name { self.drawer_dim.1 } else { 0.0 };
+        let idle_dim = 1.0 - (1.0 - self.idle_dim.clamp(0.0, 1.0) * IDLE_DIM) * (1.0 - drawer_dim);
         if idle_dim > 0.001 {
             self.queue.write_buffer(
                 &self.idle_backdrop.uniform_buffer,
@@ -353,6 +358,9 @@ impl WgpuState {
             if target.hud {
                 self.draw_orb(&mut pass);
                 self.hud.draw(&mut pass);
+            }
+            if icon_flies {
+                self.draw_flying_icon(&mut pass);
             }
             if cursor_drawn {
                 self.draw_cursor(&mut pass, target.size);
@@ -467,7 +475,8 @@ impl WgpuState {
             {
                 let model = transform.world_matrix;
                 let chosen = self.choosing && self.choice.as_ref().is_some_and(|(id, _)| *id == wayland_surface.id);
-                let lit = chosen || !self.choosing && self.focused_surface.as_ref() == Some(&wayland_surface.id);
+                // One that fills the screen is plainly the one you're using.
+                let lit = chosen || !self.choosing && state != Some(Raised::Fullscreen) && self.focused_surface.as_ref() == Some(&wayland_surface.id);
                 // A pixel of the screen, as far away as the window is.
                 let pixel = -view.nearness(&model) * screen.pixel;
                 let least = if chosen { CHOSEN_EDGE } else { LIT_EDGE };
@@ -527,6 +536,9 @@ impl WgpuState {
                 }
             }
         }
+        if !world_hidden {
+            self.prepare_waiting(view, screen, window_alpha, back_colour, &mut windows);
+        }
         let back_to_front =
             |a: &(Drawn, f32), b: &(Drawn, f32)| a.1.partial_cmp(&b.1).unwrap_or(std::cmp::Ordering::Equal);
         windows.ambient.sort_by(back_to_front);
@@ -536,20 +548,45 @@ impl WgpuState {
         windows
     }
 
-    /// Places the app's icon and name on a window's back, no larger than the window leaves room for.
+    /// The panels standing where windows are about to, each like the back of one.
+    fn prepare_waiting(&self, view: &View, screen: &Screen, alpha: f32, colour: [f32; 4], windows: &mut Windows) {
+        let eye = view.eye.to_vec();
+        for (index, panel) in self.waiting.iter().enumerate().filter(|(_, panel)| panel.shown > 0.001) {
+            // Just behind the window that takes its place.
+            let window = Window { centre: panel.window.centre - panel.window.normal() * POPUP_LIFT, ..panel.window };
+            let alpha = alpha * panel.shown * window.solidity(eye, screen);
+            let model = panel.model();
+            let plate = &panel.plate.quad;
+            let uniform = QuadUniform { model: model.into(), tint: colour, ..QuadUniform::flat(view.view_proj * model, plate, alpha) };
+            self.queue.write_buffer(&plate.uniform_buffer, 0, bytemuck::cast_slice(&[uniform]));
+            let key = view.nearness(&model) - 2.0 * POPUP_SORT_EPSILON;
+            let list = if alpha < 1.0 { &mut windows.fading } else { &mut windows.ambient };
+            list.push((Drawn::Plate(index), key));
+            if let Some(label) = panel.label() {
+                self.place_label(label, WAITING_SCALE, view, &window, !window.seen_from_behind(eye), alpha);
+                list.push((Drawn::Waiting(index), key + POPUP_SORT_EPSILON));
+            }
+        }
+    }
+
     fn prepare_back_label(&self, id: &ObjectId, view: &View, look: &Look, alpha: f32) -> Option<Drawn> {
         let index = self.backs.iter().position(|(qid, _)| qid == id)?;
-        let quad = &self.backs[index].1;
-        let window = &look.window;
-        let size = [quad.width, quad.height].map(|px| px as f32 / LABEL_SCALE as f32 * window.pixel);
+        self.place_label(&self.backs[index].1, LABEL_SCALE as f32, view, &look.window, false, alpha);
+        Some(Drawn::Label(index))
+    }
+
+    /// Places an app's icon and name on one side of a window, no larger than the window leaves room
+    /// for. `scale` is label pixels to one of the window's.
+    fn place_label(&self, quad: &TexturedQuad, scale: f32, view: &View, window: &Window, front: bool, alpha: f32) {
+        let size = [quad.width, quad.height].map(|px| px as f32 / scale * window.pixel);
         let fit = (window.size[0] * LABEL_ROOM / size[0]).min(window.size[1] * LABEL_ROOM / size[1]).min(1.0);
-        let model = Matrix4::from_translation(window.centre - window.normal() * POPUP_LIFT)
+        let (side, turn) = if front { (POPUP_LIFT, 0.0) } else { (-POPUP_LIFT, 180.0) };
+        let model = Matrix4::from_translation(window.centre + window.normal() * side)
             * Matrix4::from(window.rotation)
-            * Matrix4::from_angle_y(cgmath::Deg(180.0))
+            * Matrix4::from_angle_y(cgmath::Deg(turn))
             * Matrix4::from_nonuniform_scale(size[0] * fit, size[1] * fit, 1.0);
         let uniform = QuadUniform { model: model.into(), ..QuadUniform::flat(view.view_proj * model, quad, alpha) };
         self.queue.write_buffer(&quad.uniform_buffer, 0, bytemuck::cast_slice(&[uniform]));
-        Some(Drawn::Label(index))
     }
 
     /// Puts the chosen window's name under it, as large on the screen however far it is; on one
@@ -626,9 +663,12 @@ impl WgpuState {
         shadow_pass.set_bind_group(0, &self.shadow_pipeline.light_bind_group, &[]);
         self.hud.quads.bind(&mut shadow_pass);
         for (drawn, _) in windows.ambient.iter().chain(&windows.fading) {
-            if let Drawn::Surface(idx) = drawn {
-                self.hud.quads.draw(&mut shadow_pass, 1, &self.quads[*idx].1.shadow_bind_group);
-            }
+            let shadow = match drawn {
+                Drawn::Surface(idx) => &self.quads[*idx].1.shadow_bind_group,
+                Drawn::Plate(idx) => &self.waiting[*idx].plate.shadow_bind_group,
+                _ => continue,
+            };
+            self.hud.quads.draw(&mut shadow_pass, 1, shadow);
         }
     }
 
@@ -722,6 +762,11 @@ impl WgpuState {
                 Drawn::Label(idx) => &self.backs[idx].1.bind_group,
                 Drawn::Name => match &self.choice {
                     Some((_, name)) => &name.bind_group,
+                    None => continue,
+                },
+                Drawn::Plate(idx) => &self.waiting[idx].plate.quad.bind_group,
+                Drawn::Waiting(idx) => match self.waiting[idx].label() {
+                    Some(label) => &label.bind_group,
                     None => continue,
                 },
             };

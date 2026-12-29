@@ -78,6 +78,7 @@ impl SpatilState {
         match crate::familiar::launch::start(crate::children::own_group(&mut cmd)) {
             Ok(child) => {
                 tracing::info!("session lock: running {command:?} ({why})");
+                self.drop_drawer();
                 let child = self.children.track(&child, &command);
                 self.session_lock.starting = Some(Started { at: Instant::now(), child });
             }

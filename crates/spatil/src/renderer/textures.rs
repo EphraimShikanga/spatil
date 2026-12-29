@@ -82,7 +82,7 @@ impl WgpuState {
         self.backs.retain(|(qid, _)| qid != id);
     }
 
-    fn set_quad(&mut self, id: ObjectId, quad: TexturedQuad) {
+    pub(super) fn surface_quad(&self, quad: TexturedQuad) -> SurfaceQuad {
         let shadow_bind_group = self.device.create_bind_group(&wgpu::BindGroupDescriptor {
             label: Some("quad shadow bind group"),
             layout: &self.shadow_pipeline.quad_bind_group_layout,
@@ -91,7 +91,11 @@ impl WgpuState {
                 resource: quad.uniform_buffer.as_entire_binding(),
             }],
         });
-        let quad = SurfaceQuad { quad, shadow_bind_group };
+        SurfaceQuad { quad, shadow_bind_group }
+    }
+
+    fn set_quad(&mut self, id: ObjectId, quad: TexturedQuad) {
+        let quad = self.surface_quad(quad);
         if let Some(existing) = self.quads.iter_mut().find(|(qid, _)| *qid == id) {
             existing.1 = quad;
         } else {

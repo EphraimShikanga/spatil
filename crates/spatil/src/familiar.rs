@@ -2,6 +2,7 @@
 
 pub use spatil_familiar::{agent, banner, card, control, level, panels, sample};
 
+pub mod apps;
 pub mod audio;
 pub mod backlight;
 pub mod bluetooth;

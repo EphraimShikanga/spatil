@@ -5,6 +5,7 @@ use std::process::{Child, Command};
 use std::sync::Mutex;
 
 use spatil_config::Shell;
+use spatil_services::apps::{self, App};
 
 use crate::familiar::module::ModuleId;
 
@@ -153,6 +154,23 @@ pub fn shell_command(command: &str) -> Command {
     cmd.arg("-c").arg(command);
     apply_child_env(&mut cmd);
     cmd
+}
+
+/// An app's own command, started without a shell.
+pub fn app_command(app: &App) -> Result<Command, String> {
+    let own = current_child_env().overrides.get("TERMINAL").cloned().or_else(|| std::env::var("TERMINAL").ok());
+    let words = match app.terminal {
+        true => apps::in_terminal(&app.command, own.as_deref(), apps::on_path).ok_or("there is no terminal to run it in")?,
+        false => app.command.clone(),
+    };
+    let (program, arguments) = words.split_first().ok_or("it has no command")?;
+    let mut cmd = Command::new(program);
+    cmd.args(arguments);
+    if let Some(folder) = app.folder.as_deref().filter(|folder| folder.is_dir()) {
+        cmd.current_dir(folder);
+    }
+    apply_child_env(&mut cmd);
+    Ok(cmd)
 }
 
 fn candidates(id: &ModuleId) -> &'static [&'static str] {

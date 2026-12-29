@@ -14,13 +14,16 @@ pub mod frame_callbacks;
 pub mod giving;
 pub mod glass;
 pub mod landing;
+pub mod picks;
 pub mod places;
 pub mod scenery;
 pub mod stepping_back;
 pub mod stranded;
 pub mod docking;
+pub mod drawer;
 pub mod switching;
 pub mod village_switch;
+pub mod waiting;
 pub mod window_back;
 
 use std::collections::HashMap;
@@ -216,6 +219,7 @@ pub struct SpatilState {
     pub asking: asked::Asking,
     /// A new window in its place, about to come up.
     pub arriving: Option<stepping_back::Arriving>,
+    pub waiting: waiting::Waiting,
     pub hints: spatil_config::Hints,
     /// The orb, the control centre and the on-screen displays (familiar/host.rs feeds it).
     pub familiar: Familiar,
@@ -280,6 +284,10 @@ pub struct SpatilState {
     pub lid_inhibitor: bool,
     /// The output Familiar asked to live on (the orb's), by name; the primary when absent.
     pub hud_output: Option<String>,
+    pub drawer: drawer::DrawerHost,
+    pub apps: crate::familiar::apps::AppsRuntime,
+    /// Whether the key held now is a tap on a modifier.
+    pub tap: crate::input::tap::Tap,
     /// The output and size the HUD was last sized for.
     pub(crate) hud_host: (String, (u32, u32)),
     /// The effective xkb layout last seen, to notice a switch.
@@ -502,6 +510,7 @@ impl SpatilState {
             last_input: Instant::now(),
             asking: Default::default(),
             arriving: None,
+            waiting: Default::default(),
             hints: Default::default(),
             familiar,
             tray: Tray::default(),
@@ -550,6 +559,9 @@ impl SpatilState {
             lid_closed: false,
             lid_inhibitor: false,
             hud_output: None,
+            drawer: Default::default(),
+            apps: Default::default(),
+            tap: Default::default(),
             hud_host: (String::new(), (0, 0)),
             keyboard_layout: None,
             centred: CentredWindows::default(),
@@ -660,6 +672,7 @@ impl SpatilState {
         self.tick_dialogs(dt_ms);
         self.tick_switching(dt_ms);
         self.tick_arriving();
+        self.tick_waiting(dt_ms);
         self.tick_giving(dt_ms);
         self.tick_names_held(dt_ms);
         self.tick_village_switch(dt_ms);
@@ -697,6 +710,7 @@ impl SpatilState {
         self.familiar.publish_hud_text(&mut self.wgpu_state.hud);
         self.wgpu_state.pose_world(&mut self.world);
         self.derive_output_cameras();
+        self.tick_picked_icon(dt_ms);
         self.tick_window_backs();
         self.tick_scenery(dt_ms);
     }

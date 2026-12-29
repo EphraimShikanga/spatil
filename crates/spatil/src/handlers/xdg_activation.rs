@@ -36,8 +36,8 @@ impl XdgActivationHandler for SpatilState {
             tracing::debug!("ignoring an activation request while the session is locked");
             return;
         }
-        let launched = token_data.user_data.get::<Launched>().is_some();
-        let lifetime = if launched { LAUNCH_LIFETIME } else { TOKEN_LIFETIME };
+        let launched = token_data.user_data.get::<Launched>();
+        let lifetime = if launched.is_some() { LAUNCH_LIFETIME } else { TOKEN_LIFETIME };
         if token_data.timestamp.elapsed() > lifetime {
             tracing::debug!("ignoring stale activation token for {:?}", surface.id());
             return;
@@ -47,7 +47,7 @@ impl XdgActivationHandler for SpatilState {
         };
         // A token with no client is Spatil's own, made when you started or picked something.
         let asked = token_data.client_id.is_none() || token_data.user_data.get::<FromYou>().is_some();
-        self.window_asks_for_you(entity, asked);
+        self.window_asks_for_you(entity, asked, launched.and_then(|launched| launched.pick));
     }
 }
 

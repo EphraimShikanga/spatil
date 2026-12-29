@@ -25,6 +25,12 @@ pub struct Arriving {
     from_glass: bool,
 }
 
+impl Arriving {
+    pub(crate) fn came_from_glass(&self) -> bool {
+        self.from_glass
+    }
+}
+
 impl SpatilState {
     /// The windows on `entity`'s floor; one that stands alone has only itself.
     fn floor_of(&self, entity: Entity) -> Vec<Entity> {
@@ -90,7 +96,7 @@ impl SpatilState {
         let output = self.glass_here();
         let Some(on) = self.outputs.index_of(&output) else { return self.go_to_window(entity) };
         let before = self.arriving.take().is_some_and(|a| a.from_glass);
-        let from_glass = before || !self.glasses.shown(&output).is_empty();
+        let from_glass = before || self.waits_from_glass(&output) || !self.glasses.shown(&output).is_empty();
         if let Some(raised) = self.fullscreen_on(&output) {
             self.step_out(raised);
         }
@@ -104,11 +110,11 @@ impl SpatilState {
 
     /// The orb stays small between two windows that fill the screen.
     pub(crate) fn between_windows(&self, output: &str) -> bool {
-        self.arriving.as_ref().is_some_and(|a| a.from_glass && a.output == output)
+        self.waits_from_glass(output) || self.arriving.as_ref().is_some_and(|a| a.from_glass && a.output == output)
     }
 
     pub(crate) fn tick_arriving(&mut self) {
-        let Some(arriving) = &self.arriving else { return };
+        let Some(arriving) = self.arriving.as_ref().filter(|_| !self.familiar.drawer.is_open()) else { return };
         let window = arriving.window;
         let there = self.villages.has(window) && self.world.get::<&WaylandSurface>(window).is_ok_and(|s| !s.closing);
         if there && arriving.since.elapsed() < SHOWS_ITS_PLACE {
@@ -135,7 +141,7 @@ impl SpatilState {
         if hints.stepped_back || hints.step_back_shown >= HINTS || self.session_locked() || self.familiar.choosing() {
             return;
         }
-        if self.fullscreen_on(output).is_some() || self.hud_slot().is_none_or(|slot| slot.name() != output) {
+        if self.fullscreen_on(output).is_some() || self.orb_slot().is_none_or(|slot| slot.name() != output) {
             return;
         }
         let Some(hint) = self.keys_for("toggle_group").map(|keys| format!("{keys} to step back")) else { return };

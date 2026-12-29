@@ -15,6 +15,7 @@ mod reach;
 pub mod resize;
 pub mod shortcuts_inhibit;
 mod switches;
+pub mod tap;
 pub mod tile_line;
 pub mod touch;
 pub mod travel;

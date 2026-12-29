@@ -109,6 +109,8 @@ pub struct WgpuState {
     pub backdrop_dim: HashMap<String, f32>,
     /// The idle dim's weight, 0..1: the overlay and the eye's step back.
     pub idle_dim: f32,
+    /// The app drawer's monitor, and how dark everything behind it is.
+    pub drawer_dim: (String, f32),
     pub focused_surface: Option<ObjectId>,
     /// The window lit up while you choose one, and its name.
     pub choice: Option<(ObjectId, TexturedQuad)>,
@@ -121,6 +123,9 @@ pub struct WgpuState {
     pub quads: Vec<(ObjectId, SurfaceQuad)>,
     /// The label on the back of each window that has been seen from behind.
     pub backs: Vec<(ObjectId, TexturedQuad)>,
+    /// What stands where a picked app's window is about to.
+    pub waiting: Vec<super::WaitingPanel>,
+    pub flying_icon: Option<super::FlyingIcon>,
     pub dmabuf_textures: HashMap<ObjectId, (wgpu::Texture, u32, u32, [f32; 2], bool)>,
     pub main_device_id: Option<u64>,
     pub dmabuf_modifiers: Vec<Modifier>,
@@ -296,6 +301,7 @@ impl WgpuState {
             scene_transition: SceneTransition::idle(),
             backdrop_dim: HashMap::new(),
             idle_dim: 0.0,
+            drawer_dim: Default::default(),
             focused_surface: None,
             choice: None,
             choosing: false,
@@ -305,6 +311,8 @@ impl WgpuState {
             interaction,
             quads: Vec::new(),
             backs: Vec::new(),
+            waiting: Vec::new(),
+            flying_icon: None,
             dmabuf_textures: HashMap::new(),
             main_device_id,
             dmabuf_modifiers,

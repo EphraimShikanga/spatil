@@ -16,10 +16,10 @@ use crate::state::SpatilState;
 
 const WIDTH: u32 = 900;
 const HEIGHT: u32 = 600;
-const FRAME_MS: f32 = 1000.0 / 60.0;
+pub(super) const FRAME_MS: f32 = 1000.0 / 60.0;
 
 /// The time the design shows: hour hand at 76 degrees, minute hand at 192.
-const MOCKUP_TIME: f32 = 14.0 * 3600.0 + 32.0 * 60.0;
+pub(super) const MOCKUP_TIME: f32 = 14.0 * 3600.0 + 32.0 * 60.0;
 
 fn pump(state: &mut SpatilState, event_loop: &mut EventLoop<'static, SpatilState>, wall: Duration) {
     pump_with(state, event_loop, wall, |_, _| {});
@@ -124,13 +124,13 @@ fn agent_states(
 }
 
 /// A compositor renderer with no surface; the DRM path builds the same way.
-fn headless(config: &SpatilConfig, width: u32, height: u32) -> Result<WgpuState, String> {
+pub(super) fn headless(config: &SpatilConfig, width: u32, height: u32) -> Result<WgpuState, String> {
     let (adapter, device, queue) = gpu::headless(device_features)?;
     Ok(WgpuState::from_device(device, queue, &adapter, FORMAT, width, height, config))
 }
 
 /// Snapshots are compared with the design: never tinted, whatever the config says.
-fn capture_frame(shooter: &Snapshotter, state: &mut SpatilState, name: &str) -> Result<PathBuf, String> {
+pub(super) fn capture_frame(shooter: &Snapshotter, state: &mut SpatilState, name: &str) -> Result<PathBuf, String> {
     let (device, queue) = (state.wgpu_state.device.clone(), state.wgpu_state.queue.clone());
     shooter.capture(&device, &queue, name, |view| {
         let night_light = std::mem::replace(&mut state.wgpu_state.night_light, [1.0; 3]);
@@ -140,7 +140,7 @@ fn capture_frame(shooter: &Snapshotter, state: &mut SpatilState, name: &str) -> 
 }
 
 /// The fixture's one output: no window, no scanout.
-fn headless_output(state: &mut SpatilState, size: (u32, u32)) {
+pub(super) fn headless_output(state: &mut SpatilState, size: (u32, u32)) {
     state.add_output(crate::outputs::NewOutput {
         info: crate::output::OutputInfo::nested(size.0 as i32, size.1 as i32, 60_000),
         target: crate::backend::OutputTarget::Headless,

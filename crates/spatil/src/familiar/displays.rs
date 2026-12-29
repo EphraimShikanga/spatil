@@ -16,7 +16,7 @@ pub fn mode_label(mode: &smithay::output::Mode) -> String {
 
 impl SpatilState {
     pub fn displays_shown(&self) -> Displays {
-        let familiar = self.hud_slot().map(|s| s.name().to_string());
+        let familiar = self.orb_slot().map(|s| s.name().to_string());
         let screens: Vec<Screen> = self
             .outputs
             .iter()

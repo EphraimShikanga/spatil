@@ -8,6 +8,7 @@ use hecs::Entity;
 use smithay::reexports::wayland_server::Resource;
 use smithay::wayland::xdg_activation::XdgActivationTokenData;
 
+use crate::familiar::launch;
 use crate::familiar::privacy::lineage;
 use crate::scene::components::{Asked, WaylandSurface};
 use crate::state::SpatilState;
@@ -17,8 +18,11 @@ pub const LAUNCH_LIFETIME: Duration = Duration::from_secs(30);
 /// How long after a key or a click a window can still be the answer to it.
 pub const PRESS_LIFETIME: Duration = Duration::from_secs(10);
 
-/// On a token: Spatil made it for a program you started.
-pub(crate) struct Launched;
+/// On a token: Spatil made it for a program you started, perhaps by picking an app.
+#[derive(Debug, Clone, Copy, Default)]
+pub(crate) struct Launched {
+    pub pick: Option<u32>,
+}
 /// On a token: the app you were using made it, just after a key or a click.
 pub(crate) struct FromYou;
 
@@ -58,15 +62,21 @@ impl Asking {
 impl SpatilState {
     /// Starts a program for you: it carries a token, so its window can say you asked for it.
     pub(crate) fn launch(&mut self, command: &str) {
+        let cmd = crate::familiar::launch::shell_command(command);
+        if let Err(err) = self.start(cmd, None) {
+            tracing::warn!("failed to exec {command:?}: {err}");
+        }
+    }
+
+    /// The same, for a command that is ready. `pick` is told by its windows' token.
+    pub(crate) fn start(&mut self, mut cmd: Command, pick: Option<u32>) -> std::io::Result<u32> {
         self.xdg_activation_state.retain_tokens(|_, data| data.timestamp.elapsed() < LAUNCH_LIFETIME);
         let data = XdgActivationTokenData::default();
-        data.user_data.insert_if_missing_threadsafe(|| Launched);
+        data.user_data.insert_if_missing_threadsafe(|| Launched { pick });
         let token = self.xdg_activation_state.create_external_token(data).0.to_string();
-        let mut cmd: Command = crate::familiar::launch::shell_command(command);
-        match cmd.env("XDG_ACTIVATION_TOKEN", &token).env("DESKTOP_STARTUP_ID", &token).spawn() {
-            Ok(child) => self.asking.note_start(child.id(), Instant::now()),
-            Err(err) => tracing::warn!("failed to exec {command:?}: {err}"),
-        }
+        let pid = launch::start(cmd.env("XDG_ACTIVATION_TOKEN", &token).env("DESKTOP_STARTUP_ID", &token))?.id();
+        self.asking.note_start(pid, Instant::now());
+        Ok(pid)
     }
 
     /// Whether a client's token comes from something you just did in the window you're using.
@@ -80,8 +90,16 @@ impl SpatilState {
         u32::try_from(client.get_credentials(&self.display_handle).ok()?.pid).ok()
     }
 
+    /// The process of `entity`'s app, then its parents.
+    pub(crate) fn family_of(&self, entity: Entity) -> Vec<u32> {
+        self.pid_of(entity).map(|pid| lineage(Path::new("/proc"), pid)).unwrap_or_default()
+    }
+
     /// Whether you asked for `entity`, perhaps from the window `using`.
     pub(crate) fn asked_for(&mut self, entity: Entity, using: Entity) -> bool {
+        if let Some(comes_up) = self.picked_comes_up(entity) {
+            return comes_up;
+        }
         if self.world.satisfies::<&Asked>(entity).unwrap_or(false) {
             return true;
         }

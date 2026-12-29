@@ -213,8 +213,8 @@ impl SpatilState {
         if let Some(name) = self.idle_holds.names.get(app_id) {
             return name.clone();
         }
-        let locale = spatil_services::notifications::locale();
-        let name = spatil_services::notifications::load_desktop_entry(app_id, locale.as_deref())
+        let locale = spatil_services::apps::locale();
+        let name = spatil_services::apps::find(app_id, locale.as_deref())
             .and_then(|e| e.name)
             .unwrap_or_else(|| app_id.to_string());
         self.idle_holds.names.insert(app_id.to_string(), name.clone());

@@ -169,6 +169,7 @@ impl SpatilState {
         !self.busy_with_a_window()
             && !self.shortcuts_inhibited()
             && !self.familiar.menu_is_open()
+            && !self.familiar.drawer.is_open()
             && !self.renaming()
             && !self.familiar.hud_input_focused()
             && !self.familiar.orb_dragging()
@@ -204,6 +205,7 @@ impl SpatilState {
 
     /// Mouse motion by `delta`; true when it turned your head instead of moving the pointer.
     pub(crate) fn travel_motion(&mut self, delta: Point<f64, Logical>, at: Option<Point<f64, Logical>>) -> bool {
+        self.tap.moved(delta.x, delta.y);
         if let Phase::Going { at: seen } = &mut self.travel.phase {
             *seen = at.unwrap_or(*seen);
             self.note_input();

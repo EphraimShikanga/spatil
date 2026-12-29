@@ -106,8 +106,12 @@ impl SpatilState {
         if button_state == ButtonState::Pressed {
             self.asking.note_press(std::time::Instant::now());
         }
+        self.tap.spoil();
         if self.session_locked() {
             self.locked_pointer_button(button_code, button_state);
+            return;
+        }
+        if self.drawer_button(button_code, button_state) {
             return;
         }
         if self.travel_button(button_code, button_state) {
@@ -257,12 +261,16 @@ impl SpatilState {
             return;
         }
         self.note_input();
+        self.tap.spoil();
         let walked = self.travel.scroll_goes_on(&frame);
         if self.session_locked() {
             if let Some(pointer) = self.seat.get_pointer() {
                 pointer.axis(self, frame);
                 pointer.frame(self);
             }
+            return;
+        }
+        if self.drawer_axis(&frame) {
             return;
         }
         let (up, right) = wheel_notches(&frame);

@@ -12,15 +12,18 @@ pub use spatil_hud::world::particles;
 pub mod scene_params;
 mod state;
 mod textures;
+mod waiting;
 
 pub use dmabuf::{query_dmabuf_modifiers, query_render_modifiers};
 pub(crate) use dmabuf::query_render_node_dev_t;
+pub(crate) use frame::LABEL_ROOM;
 pub use frame::{FrameDraw, RenderTarget};
 pub use lock::LockView;
 pub use scenery::Scenery;
 pub(crate) use state::device_features;
 pub use state::{HudQuad, NestedSwapchain, WgpuState};
 pub use textures::SurfaceQuad;
+pub use waiting::{FlyingIcon, WaitingPanel};
 
 #[cfg(test)]
 #[path = "tests/renderer.rs"]

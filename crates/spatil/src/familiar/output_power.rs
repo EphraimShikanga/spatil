@@ -101,7 +101,7 @@ impl SpatilState {
     }
 
     pub fn outputs_report(&self) -> serde_json::Value {
-        let familiar = self.hud_slot().map(|s| s.name().to_string());
+        let familiar = self.orb_slot().map(|s| s.name().to_string());
         let outputs: Vec<_> = self
             .outputs
             .iter()

@@ -10,6 +10,7 @@ use spatil_config::{Action, KeyCombo, SpatilConfig, keybindings::Adjust};
 use crate::familiar::level::LevelKind;
 use crate::input::travel::walks;
 use crate::state::SpatilState;
+use crate::state::drawer::leaves_the_drawer_open;
 use crate::state::lock_phase::{self, KeyRoute, LockedKey};
 
 /// One `look` key's turn, in radians.
@@ -27,11 +28,15 @@ enum Handled {
     CancelSwitch,
     TileCandidate,
     PutBack,
+    StopWaiting,
     Rename(Keysym),
     Unheard,
     PowerKey,
     ReleaseGrab,
     Walk,
+    Drawer(Keysym, ModifiersState),
+    /// The drawer closes for this.
+    Instead(Action),
 }
 
 /// Which held keys Spatil kept to itself: an app that didn't hear a key go down must not hear it
@@ -107,6 +112,8 @@ impl SpatilState {
 
     /// Lets go of the held keys whose symbol passes `lost`.
     pub fn release_keys(&mut self, lost: impl Fn(Keysym) -> bool) {
+        // Nobody let go of them.
+        self.tap.spoil();
         let Some(keyboard) = self.seat.get_keyboard() else {
             return;
         };
@@ -136,8 +143,13 @@ impl SpatilState {
         let inhibited = self.shortcuts_inhibited();
         let reserved_only = inhibited || self.ime_keyboard_grabbed();
         let (may_travel, carrying) = (self.may_travel(), self.carrying());
+        let (now, held) = (std::time::Instant::now(), keyboard.modifier_state());
+        let alone = !(held.ctrl || held.alt || held.shift || held.logo);
+        let mut tapped = None;
         let (filtered, mods_changed) = keyboard.input_intercept::<FilterResult<Handled>, _>(self, keycode, key_state, |data, mods, handle| {
             if key_state != KeyState::Pressed {
+                tapped = data.tap.released(keycode.raw(), now);
+                data.drawer_key_up(keycode.raw());
                 let kept = data.kept_keys.released(keycode.raw());
                 if data.travel.took_key(keycode.raw()) {
                     return FilterResult::Intercept(Handled::Walk);
@@ -148,6 +160,7 @@ impl SpatilState {
                 return if kept { FilterResult::Intercept(Handled::Unheard) } else { FilterResult::Forward };
             }
             let sym = handle.modified_sym();
+            data.tap.pressed(keycode.raw(), sym.raw(), alone, now);
             // Nested with a grabbed touchpad, the way to get it back must work whatever else holds the keys.
             if data.is_grab_release_chord(mods, sym) {
                 return FilterResult::Intercept(Handled::ReleaseGrab);
@@ -167,6 +180,9 @@ impl SpatilState {
             }
             if (data.drag.is_some() || data.pull.is_some() || data.holding_a_line()) && sym.raw() == keysyms::KEY_Escape {
                 return FilterResult::Intercept(Handled::PutBack);
+            }
+            if data.familiar.drawer.is_open() {
+                return FilterResult::Intercept(data.drawer_key_route(mods, sym));
             }
             // Fixed, not configurable: the way out must not depend on the config being sane.
             if mods.logo && sym.raw() == keysyms::KEY_Escape && data.escapable() {
@@ -210,6 +226,9 @@ impl SpatilState {
             if data.familiar.orb_expanded() && sym.raw() == keysyms::KEY_Escape {
                 return FilterResult::Intercept(Handled::CloseCard);
             }
+            if data.waiting.you_wait() && sym.raw() == keysyms::KEY_Escape && !(mods.ctrl || mods.alt || mods.shift || mods.logo) {
+                return FilterResult::Intercept(Handled::StopWaiting);
+            }
             if let Some(vt) = vt_switch_target(sym) {
                 return FilterResult::Intercept(Handled::Act(Action::ChangeVt(vt)));
             }
@@ -220,6 +239,13 @@ impl SpatilState {
             }
         });
         let mods = keyboard.modifier_state();
+        let filtered = match filtered {
+            FilterResult::Intercept(Handled::Instead(action)) => {
+                self.familiar_do(|f| f.close_drawer());
+                FilterResult::Intercept(Handled::Act(action))
+            }
+            other => other,
+        };
         let kept = matches!(filtered, FilterResult::Intercept(_));
         if key_state == KeyState::Pressed {
             self.kept_keys.pressed(keycode.raw(), kept);
@@ -255,6 +281,7 @@ impl SpatilState {
             }
             Some(Handled::TileCandidate) => self.tile_candidate(),
             Some(Handled::PutBack) => self.cancel_drag(),
+            Some(Handled::StopWaiting) => self.stop_waiting(),
             Some(Handled::Rename(sym)) => self.rename_key(sym),
             Some(Handled::Unheard) => {}
             Some(Handled::Act(action)) => self.run_action(action),
@@ -269,18 +296,23 @@ impl SpatilState {
             Some(Handled::Escape) => self.escape_focused_window(),
             Some(Handled::PowerKey) => self.power_key_pressed(),
             Some(Handled::ReleaseGrab) => self.release_borrowed_grabs(),
+            Some(Handled::Drawer(sym, mods)) => self.drawer_keysym(keycode.raw(), sym, mods),
+            Some(Handled::Instead(_)) => {}
             Some(Handled::Walk) => self.travel_key(keycode.raw(), key_state == KeyState::Pressed),
             None => {}
         }
         self.switch_keys_released(&mods);
         self.travel_modifiers(&mods);
+        if let Some(sym) = tapped {
+            self.tapped(sym);
+        }
         // xkb's group options switch layouts inside the key itself.
         self.note_layout(true);
     }
 
     /// Tells the focused app of modifiers that changed under a kept key, once it has the keys again.
     pub(crate) fn tell_modifiers(&mut self) {
-        let typing = self.familiar.menu_is_open() || self.renaming() || self.familiar.hud_input_focused();
+        let typing = self.familiar.menu_is_open() || self.familiar.drawer.is_open() || self.renaming() || self.familiar.hud_input_focused();
         if !self.kept_keys.modifiers_due || typing || self.ime_keyboard_grabbed() {
             return;
         }
@@ -372,6 +404,7 @@ impl SpatilState {
             Action::Layout(step) => self.step_layout(step),
             Action::Screenshot => self.request_capture(crate::capture::Kind::Screenshot),
             Action::BugBundle => self.request_capture(crate::capture::Kind::BugBundle),
+            Action::AppDrawer => self.toggle_drawer(),
             Action::ScreenOff => self.set_output_power(false, crate::familiar::output_power::PowerCause::Action),
         }
     }
@@ -384,6 +417,21 @@ impl SpatilState {
         match reserved_action(bound, vt_switch_target(sym), switching) {
             Some(action) => FilterResult::Intercept(Handled::Act(action)),
             None => FilterResult::Forward,
+        }
+    }
+
+    /// With the drawer open no app hears a key: it types, it chooses, or it is a shortcut.
+    fn drawer_key_route(&self, mods: &ModifiersState, sym: Keysym) -> Handled {
+        if let Some(vt) = vt_switch_target(sym) {
+            return Handled::Act(Action::ChangeVt(vt));
+        }
+        if self.familiar.menu_is_open() {
+            return Handled::Menu(sym);
+        }
+        match self.keybindings.get(&key_combo(mods, sym)) {
+            Some(action) if leaves_the_drawer_open(action) => Handled::Act(action.clone()),
+            Some(action) if mods.logo || mods.ctrl || mods.alt => Handled::Instead(action.clone()),
+            _ => Handled::Drawer(sym, *mods),
         }
     }
 

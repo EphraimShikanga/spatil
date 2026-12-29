@@ -64,6 +64,9 @@ pub struct Unplaced;
 /// You asked for this window: an app you started, or were using, vouched for it.
 pub struct Asked;
 
+/// The app picked in the drawer, by its number, that this window's token names.
+pub struct PickedBy(pub u32);
+
 /// You left this window while it was fullscreen: switching back to it makes it fullscreen again.
 pub struct SteppedOut;
 

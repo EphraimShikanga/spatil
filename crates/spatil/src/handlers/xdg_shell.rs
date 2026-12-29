@@ -41,7 +41,8 @@ impl XdgShellHandler for SpatilState {
             crate::state::frame_callbacks::prefer_output(surface.wl_surface(), &output);
         }
         // Behind a fullscreen window it can't be seen: whether it gets the keyboard waits until it shows.
-        let focused = !self.session_locked() && self.fullscreen_here().is_none();
+        // So does one that may be an app you picked and then left.
+        let focused = !self.session_locked() && self.fullscreen_here().is_none() && !self.waiting.left_any();
         if focused {
             surface.with_pending_state(|state| {
                 state.states.set(xdg_toplevel::State::Activated);
@@ -90,6 +91,7 @@ impl XdgShellHandler for SpatilState {
             self.drop_drag_of(entity);
             self.leave_glass(entity);
             self.villages.close(entity);
+            self.picked_closed(entity);
             self.release_dialogs_of(entity);
             self.drop_resize_of(entity);
             self.despawn_popups_of(entity);

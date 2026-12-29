@@ -5,7 +5,7 @@ use std::collections::HashMap;
 use smithay::reexports::calloop::channel::{Event, Sender, channel};
 use smithay::reexports::wayland_server::Resource;
 use spatil_hud::text;
-use spatil_services::notifications::{DesktopEntry, load_desktop_entry, locale};
+use spatil_services::apps::{self, Entry, locale};
 use spatil_services::running::app_label;
 use spatil_services::tray::{TrayPixmap, icon};
 
@@ -22,6 +22,12 @@ const GAP: u32 = 18 * LABEL_SCALE;
 const TEXT_SIZE: f32 = 26.0 * LABEL_SCALE as f32;
 const TEXT_WIDTH: f32 = 460.0 * LABEL_SCALE as f32;
 const WEIGHT: u16 = 500;
+/// A waiting panel is only ever seen from a step back, so what it says is larger.
+const WAITING: f32 = 1.2;
+/// Label pixels per window pixel on a waiting panel.
+pub(crate) const WAITING_SCALE: f32 = 1.0;
+/// A waiting panel's icon, in label pixels.
+pub(crate) const WAITING_ICON: u32 = (ICON as f32 * WAITING) as u32;
 /// sRGB, blue first.
 const INK: [u8; 3] = [0xF8, 0xF4, 0xF2];
 const NO_ICON: &str = "application-x-executable";
@@ -47,7 +53,7 @@ impl SpatilState {
             return String::new();
         };
         let (title, id) = title_and_app_id(&surface);
-        let entry = (!id.is_empty()).then(|| load_desktop_entry(&id, locale().as_deref())).flatten();
+        let entry = (!id.is_empty()).then(|| apps::find(&id, locale().as_deref())).flatten();
         App { id, title }.name(entry.as_ref())
     }
 
@@ -110,7 +116,7 @@ impl SpatilState {
 }
 
 impl App {
-    fn name(&self, entry: Option<&DesktopEntry>) -> String {
+    fn name(&self, entry: Option<&Entry>) -> String {
         match (entry.and_then(|e| e.name.clone()), self.id.as_str(), self.title.as_str()) {
             (Some(name), ..) => name,
             (None, "", "") => "A window".to_string(),
@@ -121,17 +127,34 @@ impl App {
 }
 
 fn label(app: &App, font: &str) -> TrayPixmap {
-    let entry = (!app.id.is_empty()).then(|| load_desktop_entry(&app.id, locale().as_deref())).flatten();
+    let entry = (!app.id.is_empty()).then(|| apps::find(&app.id, locale().as_deref())).flatten();
     let name = app.name(entry.as_ref());
     let icon = entry
         .and_then(|e| e.icon)
         .and_then(|name| icon::icon_fitted(&name, ICON))
         .or_else(|| icon::icon_fitted(&app.id, ICON))
         .or_else(|| icon::icon_fitted(NO_ICON, ICON));
+    label_with(icon.as_ref(), &name, font, 1.0)
+}
+
+fn label_with(icon: Option<&TrayPixmap>, words: &str, font: &str, larger: f32) -> TrayPixmap {
     text::ensure_fonts();
-    let (name, _) = text::fit(&name, font, TEXT_SIZE, WEIGHT, TEXT_WIDTH);
-    let text_height = text::css_box(font, TEXT_SIZE, WEIGHT).0;
-    compose(icon.as_ref(), &text::shape(&name, font, TEXT_SIZE, WEIGHT), text_height.ceil() as u32)
+    let size = TEXT_SIZE * larger;
+    let (words, _) = text::fit(words, font, size, WEIGHT, TEXT_WIDTH * larger);
+    let text_height = text::css_box(font, size, WEIGHT).0;
+    compose(icon, &text::shape(&words, font, size, WEIGHT), text_height.ceil() as u32)
+}
+
+/// What stands in an app's place until its window comes, or for a moment once it hasn't.
+pub(crate) fn waiting_label(name: &str, icon: &str, opened: bool, font: &str) -> TrayPixmap {
+    let mut icon = icon::icon_fitted(icon, WAITING_ICON).or_else(|| icon::icon_fitted(NO_ICON, WAITING_ICON));
+    if opened {
+        return label_with(icon.as_ref(), &format!("Opening {name}"), font, WAITING);
+    }
+    if let Some(icon) = icon.as_mut() {
+        icon.bgra.iter_mut().for_each(|c| *c = (*c as u16 * 2 / 5) as u8);
+    }
+    label_with(icon.as_ref(), &format!("{name} didn\u{2019}t open"), font, WAITING)
 }
 
 /// One line of text on nothing.

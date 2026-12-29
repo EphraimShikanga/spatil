@@ -146,7 +146,7 @@ impl SpatilState {
         let output = self.raise_output(entity, output);
         match self.fullscreen_on(&output) {
             Some(raised) if raised != entity && self.focused_entity() != Some(entity) => !self.asked_for(entity, raised),
-            _ => false,
+            _ => self.picked_comes_up(entity) == Some(false),
         }
     }
 
@@ -326,6 +326,7 @@ impl SpatilState {
             "choosing": self.switching.as_ref().is_some_and(|s| s.choosing()),
             "arriving": self.arriving.as_ref()
                 .and_then(|a| self.world.get::<&WaylandSurface>(a.window).ok().map(|s| s.window_id)),
+            "waiting": self.waiting_report(),
             "focused": self.focused_window()
                 .and_then(|e| self.world.get::<&WaylandSurface>(e).ok().map(|s| s.window_id)),
             "windows": windows,

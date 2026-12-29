@@ -6,7 +6,7 @@ fn app(id: &str, title: &str) -> App {
 
 #[test]
 fn a_back_is_named_after_its_app_else_its_title() {
-    let entry = DesktopEntry { name: Some("Files".into()), ..Default::default() };
+    let entry = Entry { name: Some("Files".into()), ..Default::default() };
     assert_eq!(app("org.gnome.Nautilus", "").name(Some(&entry)), "Files");
     assert_eq!(app("org.gnome.Nautilus", "").name(None), "Nautilus");
     assert_eq!(app("", "notes v1.2").name(None), "notes v1.2");
