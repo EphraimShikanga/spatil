@@ -2,6 +2,7 @@
 
 mod bootstrap;
 mod corner;
+mod feel;
 mod focused_orb;
 pub mod edit;
 pub mod keybindings;
@@ -62,6 +63,9 @@ pub struct Shell {
     pub font_size: f32,
     pub familiar_clock: String,
     pub focused_orb: String,
+    /// How dark everything behind the app drawer gets, 0 to 0.9.
+    pub drawer_dim: f32,
+    pub hint_ms: f32,
     pub commands: Commands,
 }
 
@@ -90,6 +94,8 @@ impl Default for Shell {
             font_size: 12.0,
             familiar_clock: "analog".to_string(),
             focused_orb: "rim".to_string(),
+            drawer_dim: 0.55,
+            hint_ms: 2200.0,
             commands: Commands::default(),
         }
     }
@@ -105,6 +111,12 @@ pub struct Input {
     pub walk_speed: f32,
     /// "fly" | "fade": how you get from one window to another.
     pub travel: String,
+    /// The longest a tap on a modifier lasts.
+    pub tap_ms: f32,
+    /// How long a switching key is held before you step back to choose.
+    pub hold_ms: f32,
+    /// How dark what you haven't chosen gets, 0 to 0.8.
+    pub choice_dim: f32,
     pub drag_depth_speed: f32,
     pub invert_scroll: bool,
     pub focus_border_enabled: bool,
@@ -157,6 +169,9 @@ impl Default for Input {
             look_speed: 0.0025,
             walk_speed: 2.0,
             travel: "fly".to_string(),
+            tap_ms: 400.0,
+            hold_ms: 200.0,
+            choice_dim: 0.35,
             drag_depth_speed: 0.05,
             invert_scroll: false,
             focus_border_enabled: true,
@@ -467,6 +482,8 @@ pub struct Animation {
     pub switch_ms: f32,
     pub open_ms: f32,
     pub close_ms: f32,
+    pub travel_ms: f32,
+    pub drawer_ms: f32,
     pub damping: f32,
     pub spring_stiffness: f32,
     pub spring_damping: f32,
@@ -481,6 +498,8 @@ impl Default for Animation {
             switch_ms: 500.0,
             open_ms: 250.0,
             close_ms: 220.0,
+            travel_ms: 420.0,
+            drawer_ms: 620.0,
             damping: 0.02,
             spring_stiffness: 220.0,
             spring_damping: 22.0,
@@ -970,6 +989,11 @@ fn default_keybindings() -> HashMap<String, String> {
 }
 
 impl SpatilConfig {
+    /// Nothing flies, grows or slides: what changes fades, or with animations off is simply there.
+    pub fn reduced_motion(&self) -> bool {
+        !self.animation.enabled || self.input.travel_mode().0 == Travel::Fade
+    }
+
     pub fn config_path() -> Option<PathBuf> {
         dirs::config_dir().map(|dir| dir.join("spatil").join("spatil.toml"))
     }
@@ -1011,9 +1035,12 @@ impl SpatilConfig {
         for warning in removed::warnings(&table) {
             tracing::warn!("{warning}");
         }
-        let config: SpatilConfig = Value::Table(table)
+        let mut config: SpatilConfig = Value::Table(table)
             .try_into()
             .map_err(|err| format!("invalid config: {err}"))?;
+        for error in feel::check(&mut config) {
+            tracing::warn!("{error}");
+        }
         tracing::info!("loaded configuration from {}", path.display());
         Ok(config)
     }

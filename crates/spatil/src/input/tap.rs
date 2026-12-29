@@ -2,8 +2,6 @@
 
 use std::time::{Duration, Instant};
 
-/// Held longer, it was for something else, or you changed your mind.
-const SOON: Duration = Duration::from_millis(400);
 /// How far the mouse may drift meanwhile, in pixels.
 const SLACK: f64 = 4.0;
 
@@ -21,10 +19,11 @@ impl Tap {
         self.drift = (0.0, 0.0);
     }
 
-    /// A key came up. Its symbol, if that was a tap.
-    pub fn released(&mut self, code: u32, now: Instant) -> Option<u32> {
+    /// A key came up. Its symbol, if that was a tap: held longer than `soon`, it was for something
+    /// else, or you changed your mind.
+    pub fn released(&mut self, code: u32, now: Instant, soon: Duration) -> Option<u32> {
         let (down, sym, since) = self.down.take()?;
-        (down == code && now - since <= SOON).then_some(sym)
+        (down == code && now - since <= soon).then_some(sym)
     }
 
     pub fn moved(&mut self, x: f64, y: f64) {

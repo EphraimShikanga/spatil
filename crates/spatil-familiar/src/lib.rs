@@ -55,6 +55,12 @@ pub struct Theme {
     pub damping: f32,
     /// Animations are off: the orb changes size without moving.
     pub still: bool,
+    /// How long a hint stays.
+    pub hint_ms: f32,
+    /// How long the app drawer takes to open, in seconds.
+    pub drawer_s: f32,
+    /// How dark the drawer's monitor gets behind it.
+    pub drawer_dim: f32,
 }
 
 impl Theme {
@@ -65,6 +71,9 @@ impl Theme {
             stiffness: config.animation.spring_stiffness,
             damping: config.animation.spring_damping,
             still: !config.animation.enabled,
+            hint_ms: config.shell.hint_ms,
+            drawer_s: config.animation.drawer_ms / 1000.0,
+            drawer_dim: config.shell.drawer_dim,
         }
     }
 }

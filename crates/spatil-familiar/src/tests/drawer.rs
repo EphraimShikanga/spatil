@@ -1,5 +1,6 @@
 use super::*;
 
+const OPENS_S: f32 = 0.62;
 const SCREEN: [f32; 4] = [0.0, 0.0, 1920.0, 1080.0];
 
 fn orb_at(x: f32, y: f32) -> Tucked {
@@ -30,12 +31,12 @@ fn it_stays_on_a_small_screen() {
 #[test]
 fn a_change_of_mind_turns_it_round_from_where_it_is() {
     let mut drawer = DrawerRuntime { open: true, ..Default::default() };
-    drawer.tick(OPENS_S / 2.0, SCREEN, false, false);
+    drawer.tick(OPENS_S / 2.0, OPENS_S, SCREEN, false, false);
     assert!((drawer.clock - 0.5).abs() < 1e-3);
     drawer.open = false;
-    drawer.tick(CLOSES_S / 4.0, SCREEN, false, false);
+    drawer.tick(OPENS_S * CLOSES / 4.0, OPENS_S, SCREEN, false, false);
     assert!((drawer.clock - 0.25).abs() < 1e-3 && drawer.out());
-    drawer.tick(CLOSES_S, SCREEN, false, false);
+    drawer.tick(OPENS_S * CLOSES, OPENS_S, SCREEN, false, false);
     assert!(!drawer.out());
 }
 
@@ -54,7 +55,7 @@ fn six_apps_to_a_row_and_no_pinned_row_without_any() {
 fn a_small_orb_is_whole_before_it_leaves_its_corner() {
     let home = orb_at(20.0, 20.0);
     let mut drawer = DrawerRuntime { open: true, ..Default::default() };
-    drawer.tick(OPENS_S * GATHERS, SCREEN, false, false);
+    drawer.tick(OPENS_S * GATHERS, OPENS_S, SCREEN, false, false);
     assert_eq!(drawer.gathered(), 1.0);
     assert_eq!(pose(GATHERS, GATHERS, home, SCREEN, LIST, None).orb.rect, home.rect);
 }
@@ -65,13 +66,13 @@ fn only_the_bottom_edge_follows_what_was_found() {
     let mut drawer = DrawerRuntime { apps, open: true, clock: 1.0, list: LIST, ..Default::default() };
     drawer.input.insert("ze");
     drawer.found = vec![3, 9];
-    drawer.tick(0.016, SCREEN, false, false);
+    drawer.tick(0.016, OPENS_S, SCREEN, false, false);
     let two_rows = GAP * 3.0 + ROW * 2.0;
     assert!(drawer.list < LIST && drawer.list > two_rows, "it glides: {}", drawer.list);
     let full = pose(1.0, 0.0, orb_at(20.0, 20.0), SCREEN, LIST, None);
     let now = pose(1.0, 0.0, orb_at(20.0, 20.0), SCREEN, drawer.list, None);
     assert_eq!((now.orb, &now.card[..3]), (full.orb, &full.card[..3]));
-    (0..60).for_each(|_| drawer.tick(0.016, SCREEN, false, false));
+    (0..60).for_each(|_| drawer.tick(0.016, OPENS_S, SCREEN, false, false));
     assert_eq!(drawer.list, two_rows);
 }
 

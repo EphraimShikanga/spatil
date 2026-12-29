@@ -253,3 +253,16 @@ fn you_go_up_a_floor_and_leave_the_window_you_were_at() {
     run(&mut b, 1.5, Family::Open);
     assert!(near(b.pose().position, [0.0, 1.08, 0.0]), "{:?}", b.pose().position);
 }
+
+#[test]
+fn a_flight_takes_as_long_as_it_was_told_from_then_on() {
+    let mut body = Body::new(Pose::new(Vector3::zero(), 0.0, 0.0));
+    body.set_flight(1.0);
+    body.stand_at(Place { pose: Pose::new(Vector3::unit_x(), 0.0, 0.0), window: None });
+    body.go(Place { pose: Pose::new(Vector3::unit_x() * 5.0, 0.0, 0.0), window: None }, Travel::Fly);
+    let family = Family::Open;
+    (0..9).for_each(|_| body.tick(0.1, Walk::default(), family));
+    assert!(body.moving());
+    (0..2).for_each(|_| body.tick(0.1, Walk::default(), family));
+    assert!(!body.moving());
+}

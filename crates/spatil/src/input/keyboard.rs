@@ -1,4 +1,5 @@
 use std::collections::HashSet;
+use std::time::Duration;
 
 use smithay::backend::input::KeyState;
 use smithay::input::keyboard::{FilterResult, Keycode, KeyboardTarget, Keysym, ModifiersState, keysyms};
@@ -151,7 +152,7 @@ impl SpatilState {
         let mut tapped = None;
         let (filtered, mods_changed) = keyboard.input_intercept::<FilterResult<Handled>, _>(self, keycode, key_state, |data, mods, handle| {
             if key_state != KeyState::Pressed {
-                tapped = data.tap.released(keycode.raw(), now);
+                tapped = data.tap.released(keycode.raw(), now, Duration::from_secs_f32(data.config.input.tap_ms / 1000.0));
                 data.drawer_key_up(keycode.raw());
                 let kept = data.kept_keys.released(keycode.raw());
                 if data.travel.took_key(keycode.raw()) {

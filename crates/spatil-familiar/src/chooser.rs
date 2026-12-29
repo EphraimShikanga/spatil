@@ -8,7 +8,6 @@ use spatil_hud::text::{REGULAR, line_height, measure};
 
 use crate::Familiar;
 
-const HINT_MS: f64 = 2200.0;
 const PAD_X: f32 = 14.0;
 const PAD_Y: f32 = 9.0;
 /// Around each name.
@@ -77,7 +76,7 @@ impl Familiar {
     pub fn show_hint(&mut self, text: &str) {
         self.chooser.names = vec![text.to_string()];
         (self.chooser.chosen, self.chooser.open, self.chooser.low) = (None, true, false);
-        self.chooser.until = Some(self.now_ms + HINT_MS);
+        self.chooser.until = Some(self.now_ms + self.theme.hint_ms as f64);
     }
 
     /// One nobody asked for, over a window that has just come up: near the bottom of the screen.

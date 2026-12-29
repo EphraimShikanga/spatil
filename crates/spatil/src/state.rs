@@ -906,6 +906,9 @@ impl SpatilState {
                 &config.shell,
             );
         self.familiar.configure(&config);
+        let flight = config.animation.travel_ms / 1000.0;
+        self.wgpu_state.body.set_flight(flight);
+        self.outputs.iter_mut().for_each(|slot| slot.view.set_flight(flight));
         let new_mode = config.scene_graph.scene_mode();
         if old_mode != new_mode && config.animation.enabled {
             self.wgpu_state

@@ -12,7 +12,7 @@ use crate::input::name_handle::Typing;
 use crate::input::raycast::{Ray, plane_point};
 
 use super::WgpuState;
-use super::frame::{PASSED_OVER, View, lerp4};
+use super::frame::{View, lerp4};
 use super::solid::{SolidInstance, SolidPipeline, SolidUniform};
 
 /// How tall the name over a village is on a monitor, in pixels, from past `NAME_NEAR`.
@@ -142,7 +142,7 @@ impl WgpuState {
             },
         );
         let mut order: Vec<(usize, f32)> = Vec::new();
-        let dimmed = 1.0 - PASSED_OVER * self.choice_dim;
+        let dimmed = 1.0 - self.interaction.choice_dim * self.choice_dim;
         for (index, name) in self.scenery.names.iter().enumerate().filter(|(_, n)| n.now.shown > 0.0) {
             let now = &name.now;
             let distance = (now.sign.at - view.eye.to_vec()).magnitude();

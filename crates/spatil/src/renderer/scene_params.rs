@@ -7,6 +7,8 @@ pub struct InteractionParams {
     pub focus_border_color: [f32; 4],
     pub focus_border_width: f32,
     pub backdrop_dim_color: [f32; 4],
+    /// How dark what isn't chosen gets while you choose.
+    pub choice_dim: f32,
 }
 
 impl InteractionParams {
@@ -20,6 +22,7 @@ impl InteractionParams {
                 0.0
             },
             backdrop_dim_color: [dim[0], dim[1], dim[2], BACKDROP_DIM],
+            choice_dim: input.choice_dim,
         }
     }
 }

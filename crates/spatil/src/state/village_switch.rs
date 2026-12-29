@@ -12,9 +12,6 @@ use crate::scene::components::SteppedOut;
 use crate::state::SpatilState;
 use crate::state::switching::held;
 
-/// Held this long, one press shows the row too.
-const ROW_AFTER_MS: f32 = 400.0;
-
 /// Somewhere to go: a workspace, or a window that stands on its own.
 #[derive(Debug, Clone, Copy, PartialEq)]
 enum Stop {
@@ -92,7 +89,7 @@ impl SpatilState {
         }
         if let Some(switch) = self.village_switch.as_mut().filter(|s| !s.row) {
             switch.held_ms += dt_ms;
-            if switch.held_ms >= ROW_AFTER_MS {
+            if switch.held_ms >= self.config.input.hold_ms {
                 switch.row = true;
                 self.show_village_row();
             }

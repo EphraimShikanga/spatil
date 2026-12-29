@@ -1,7 +1,7 @@
 //! Alt+Tab: a tap goes straight to the last window; held, you step back and choose, and nothing
 //! comes up to you until you let go.
 
-use std::time::{Duration, Instant};
+use std::time::Instant;
 
 use hecs::Entity;
 use smithay::input::keyboard::ModifiersState;
@@ -15,8 +15,6 @@ use crate::scene::components::{Popup, SteppedOut, Tethered, WaylandSurface};
 use crate::state::SpatilState;
 use crate::state::window_back::name_plate;
 
-/// Held this long after its first press, a switch is a choice and no longer a tap.
-const CHOOSING_AFTER: Duration = Duration::from_millis(200);
 /// How long the windows you haven't chosen take to dim, and to brighten again.
 const DIMS_MS: f32 = 150.0;
 
@@ -276,7 +274,7 @@ impl SpatilState {
             if gone {
                 switching.session.step(true, |e| self.switch_candidate_alive(e));
             }
-            if switching.choosing && gone || !switching.choosing && switching.since.elapsed() >= CHOOSING_AFTER {
+            if switching.choosing && gone || !switching.choosing && switching.since.elapsed().as_secs_f32() * 1000.0 >= self.config.input.hold_ms {
                 self.show_candidate(&mut switching);
             }
             self.switching = Some(switching);

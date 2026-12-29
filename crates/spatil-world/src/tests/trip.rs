@@ -26,7 +26,7 @@ fn every_flight_takes_the_same_time_under_half_a_second() {
     for end in ends {
         let from = Pose::new(Vector3::zero(), 0.0, 0.0);
         let to = Pose::new(end, 1.0, 0.0);
-        let path = poses(Trip::fly(from, to, Speed::ZERO, None));
+        let path = poses(Trip::fly(from, to, Speed::ZERO, None, FLIGHT_S));
         assert_eq!(path[0], from);
         assert_eq!(*path.last().unwrap(), to);
     }
@@ -41,7 +41,7 @@ fn from_behind_you_go_around_the_window() {
         for (x, z) in [(0.0, -2.0), (0.0, -0.01), (0.5, -1.0), (-0.7, -0.2)] {
             let mut from = Pose::facing(w.normal(), Vector3::unit_y());
             from.position = w.centre + w.right() * x + w.normal() * z;
-            let path = poses(Trip::fly(from, front(&w), Speed::ZERO, Some(&w)));
+            let path = poses(Trip::fly(from, front(&w), Speed::ZERO, Some(&w), FLIGHT_S));
             for pair in path.windows(2) {
                 let depth = |p: &Pose| (p.position - w.centre).dot(w.normal());
                 if depth(&pair[0]) < 0.0 && depth(&pair[1]) >= 0.0 {
@@ -61,7 +61,7 @@ fn going_around_keeps_the_window_in_view() {
     for x in [-0.4, 0.4] {
         let mut from = Pose::facing(w.normal(), Vector3::unit_y());
         from.position = w.centre + Vector3::new(x, 0.0, -1.5);
-        let path = poses(Trip::fly(from, front(&w), Speed::ZERO, Some(&w)));
+        let path = poses(Trip::fly(from, front(&w), Speed::ZERO, Some(&w), FLIGHT_S));
         let halfway = &path[path.len() / 2];
         let to = (w.centre - halfway.position).normalize();
         assert!(halfway.forward().dot(to) > 0.5, "looks away from it: {halfway:?}");
@@ -73,7 +73,7 @@ fn a_window_you_can_pass_is_flown_past_straight() {
     let w = window(0.0);
     let mut from = Pose::new(w.centre + Vector3::new(6.0, 0.0, -0.5), 0.0, 0.0);
     from.heading = 1.0;
-    let trip = Trip::fly(from, front(&w), Speed::ZERO, Some(&w));
+    let trip = Trip::fly(from, front(&w), Speed::ZERO, Some(&w), FLIGHT_S);
     assert!(trip.beside.is_none());
 }
 
@@ -82,7 +82,7 @@ fn the_speed_you_had_is_carried_into_a_new_flight() {
     let from = Pose::new(Vector3::zero(), 0.0, 0.0);
     let to = Pose::new(Vector3::new(4.0, 0.0, 0.0), 0.0, 0.0);
     let speed = Speed { position: Vector3::new(0.0, 0.0, -3.0), ..Speed::ZERO };
-    let mut trip = Trip::fly(from, to, speed, None);
+    let mut trip = Trip::fly(from, to, speed, None, FLIGHT_S);
     trip.advance(0.001);
     let started = trip.pose().position / 0.001;
     assert!((started.z + 3.0).abs() < 0.1, "{started:?}");
@@ -93,7 +93,7 @@ fn an_old_flights_speed_never_flings_you_past_a_near_target() {
     let from = Pose::new(Vector3::zero(), 0.0, 0.0);
     let to = Pose::new(Vector3::new(1.0, 0.0, 0.0), 0.0, 0.0);
     let speed = Speed { position: Vector3::new(0.0, 0.0, -200.0), ..Speed::ZERO };
-    for pose in poses(Trip::fly(from, to, speed, None)) {
+    for pose in poses(Trip::fly(from, to, speed, None, FLIGHT_S)) {
         assert!(pose.position.z.abs() < 0.3, "{pose:?}");
     }
 }

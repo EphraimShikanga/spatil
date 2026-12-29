@@ -12,8 +12,8 @@ use crate::geom::Point;
 use crate::system::Request;
 use crate::tuck::Tucked;
 
-const OPENS_S: f32 = 0.62;
-const CLOSES_S: f32 = 0.42;
+/// Closing takes this much of the time that opening does.
+const CLOSES: f32 = 2.0 / 3.0;
 
 const WIDTH: f32 = 640.0;
 const BOX: f32 = 64.0;
@@ -26,8 +26,6 @@ const RADIUS: f32 = 22.0;
 /// The orb while it flies, and as the box's icon.
 const FLYING: f32 = 60.0;
 const RESTING: f32 = 44.0;
-/// How dark the rest of the monitor gets.
-const DIM: f32 = 0.55;
 
 const PAD: f32 = 16.0;
 const TEXT_X: f32 = 68.0;
@@ -395,15 +393,15 @@ impl DrawerRuntime {
         (self.scroll, self.scrolls_to) = (0.0, 0.0);
     }
 
-    pub(crate) fn tick(&mut self, dt: f32, zone: [f32; 4], still: bool, waits: bool) {
+    pub(crate) fn tick(&mut self, dt: f32, opens_s: f32, zone: [f32; 4], still: bool, waits: bool) {
         self.tick_list(dt, zone, still);
         let target = self.open as u8 as f32;
         self.clock = match self.open {
             _ if still => target,
             // A card still closing over the orb goes first.
             true if self.clock <= 0.0 && waits => 0.0,
-            true => (self.clock + dt / OPENS_S).min(1.0),
-            false => (self.clock - dt / CLOSES_S).max(0.0),
+            true => (self.clock + dt / opens_s).min(1.0),
+            false => (self.clock - dt / (opens_s * CLOSES)).max(0.0),
         };
         if !self.out() {
             self.forget();
@@ -678,7 +676,7 @@ impl Familiar {
 
     pub(crate) fn tick_drawer(&mut self, dt: f32) {
         let waits = self.orb.open_value() > 0.05;
-        self.drawer.tick(dt, self.zone.to_f32(), self.theme.still, waits);
+        self.drawer.tick(dt, self.theme.drawer_s, self.zone.to_f32(), self.theme.still, waits);
         let held = |p: &&Pressed| p.finger && !p.drags && self.now_ms - p.since_ms >= HELD_MS;
         if let Some((app, at)) = self.drawer.pressed.as_ref().filter(held).map(|p| (p.app, p.at)) {
             self.drawer.pressed = None;
@@ -717,7 +715,7 @@ impl Familiar {
 
     /// How dark the drawer's monitor is behind it.
     pub fn drawer_dim(&self) -> f32 {
-        DIM * self.orb_flown()
+        self.theme.drawer_dim * self.orb_flown()
     }
 
     /// How far the drawer has taken the orb from its corner.

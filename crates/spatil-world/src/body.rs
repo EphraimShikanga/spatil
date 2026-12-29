@@ -6,7 +6,7 @@ pub use spatil_config::Travel;
 use crate::camera::Camera;
 use crate::landing::Window;
 use crate::spring::critical_spring_step_scalar;
-use crate::trip::{Speed, Trip, wrap};
+use crate::trip::{FLIGHT_S, Speed, Trip, wrap};
 
 /// Just short of straight up and down, where a level horizon stops having a direction.
 pub const PITCH_LIMIT: f32 = 85.0 * std::f32::consts::PI / 180.0;
@@ -165,6 +165,8 @@ pub struct Body {
     speed: Speed,
     /// On the way back to eye height, at this many units per second.
     settling: Option<f32>,
+    /// How long a flight takes, in seconds.
+    flight: f32,
 }
 
 impl Body {
@@ -178,7 +180,12 @@ impl Body {
             turning: [0.0; 2],
             speed: Speed::ZERO,
             settling: None,
+            flight: FLIGHT_S,
         }
+    }
+
+    pub fn set_flight(&mut self, seconds: f32) {
+        self.flight = seconds;
     }
 
     pub fn pose(&self) -> &Pose {
@@ -230,7 +237,7 @@ impl Body {
 
     /// Skips whatever is left of the trip.
     pub fn stand_at(&mut self, place: Place) {
-        *self = Self::new(place.pose);
+        *self = Self { flight: self.flight, ..Self::new(place.pose) };
         self.arrive_at(place.window);
     }
 
@@ -248,7 +255,7 @@ impl Body {
             return;
         }
         let trip = match travel {
-            Travel::Fly => Trip::fly(self.pose, place.pose, speed, around),
+            Travel::Fly => Trip::fly(self.pose, place.pose, speed, around, self.flight),
             Travel::Fade => Trip::fade(self.pose, place.pose, veil),
         };
         self.trip = Some((trip, place.window));

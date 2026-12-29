@@ -7,6 +7,7 @@ use cgmath::{InnerSpace, Rotation, Vector3, Zero};
 use crate::body::{PITCH_LIMIT, Pose};
 use crate::landing::Window;
 
+/// How long a flight takes, unless it is told otherwise.
 pub const FLIGHT_S: f32 = 0.42;
 pub const FADE_S: f32 = 0.26;
 /// Room left beside a window when passing its edge.
@@ -51,11 +52,12 @@ pub struct Trip {
     carried: Speed,
     fades: bool,
     elapsed: f32,
+    length: f32,
 }
 
 impl Trip {
     /// `around` is the window being landed on, which the flight must not pass through.
-    pub fn fly(from: Pose, to: Pose, speed: Speed, around: Option<&Window>) -> Self {
+    pub fn fly(from: Pose, to: Pose, speed: Speed, around: Option<&Window>, length: f32) -> Self {
         let mut turn = wrap(to.heading - from.heading);
         let passing = around.and_then(|w| Some((w, side_to_pass(w, from.position, to.position)?)));
         let mut carried = Speed::ZERO;
@@ -71,17 +73,17 @@ impl Trip {
                 turn = other_way;
             }
         } else {
-            let reach = |v: f32, span: f32| v.clamp(-CARRY * span.abs(), CARRY * span.abs()) / FLIGHT_S;
+            let reach = |v: f32, span: f32| v.clamp(-CARRY * span.abs(), CARRY * span.abs()) / length;
             let far = (to.position - from.position).magnitude();
-            let moved = speed.position * FLIGHT_S;
+            let moved = speed.position * length;
             let too_fast = (moved.magnitude() / (CARRY * far).max(1e-6)).max(1.0);
             carried = Speed {
                 position: speed.position / too_fast,
-                heading: reach(speed.heading * FLIGHT_S, turn),
-                pitch: reach(speed.pitch * FLIGHT_S, to.pitch - from.pitch),
+                heading: reach(speed.heading * length, turn),
+                pitch: reach(speed.pitch * length, to.pitch - from.pitch),
             };
         }
-        Self { from, to, turn, beside, out, carried, fades: false, elapsed: 0.0 }
+        Self { from, to, turn, beside, out, carried, fades: false, elapsed: 0.0, length }
     }
 
     /// `veil` is how dark the view already is.
@@ -95,6 +97,7 @@ impl Trip {
             carried: Speed::ZERO,
             fades: true,
             elapsed: veil.clamp(0.0, 1.0) * FADE_S / 2.0,
+            length: FADE_S,
         }
     }
 
@@ -107,11 +110,7 @@ impl Trip {
     }
 
     pub fn done(&self) -> bool {
-        self.elapsed >= self.length()
-    }
-
-    fn length(&self) -> f32 {
-        if self.fades { FADE_S } else { FLIGHT_S }
+        self.elapsed >= self.length
     }
 
     /// How much of the view the fade covers, 0 to 1.
@@ -119,11 +118,11 @@ impl Trip {
         if !self.fades {
             return 0.0;
         }
-        1.0 - (1.0 - 2.0 * (self.elapsed / FADE_S).clamp(0.0, 1.0)).abs()
+        1.0 - (1.0 - 2.0 * (self.elapsed / self.length).clamp(0.0, 1.0)).abs()
     }
 
     pub fn pose(&self) -> Pose {
-        let t = (self.elapsed / self.length()).clamp(0.0, 1.0);
+        let t = (self.elapsed / self.length).clamp(0.0, 1.0);
         if self.fades {
             return if t < 0.5 { self.from } else { self.to };
         }
@@ -131,7 +130,7 @@ impl Trip {
             return self.to;
         }
         let s = t * t * (3.0 - 2.0 * t);
-        let coast = FLIGHT_S * t * (1.0 - t) * (1.0 - t);
+        let coast = self.length * t * (1.0 - t) * (1.0 - t);
         let pitch = self.from.pitch + (self.to.pitch - self.from.pitch) * s + self.carried.pitch * coast;
         Pose {
             position: self.place(s) + self.carried.position * coast,

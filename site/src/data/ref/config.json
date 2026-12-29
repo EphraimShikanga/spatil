@@ -584,7 +584,7 @@
           "description": [],
           "name": "open_ms",
           "optional": false,
-          "summary": "window open animation, and a window's way to the screen and back (ms)",
+          "summary": "how long a window takes to open, and to come to the screen or go back (ms)",
           "type": "integer",
           "value": "250"
         },
@@ -595,6 +595,22 @@
           "summary": "window close animation (ms)",
           "type": "integer",
           "value": "220"
+        },
+        {
+          "description": [],
+          "name": "travel_ms",
+          "optional": false,
+          "summary": "how long you take from one place to another: clicks, switching (150 to 1500)",
+          "type": "integer",
+          "value": "420"
+        },
+        {
+          "description": [],
+          "name": "drawer_ms",
+          "optional": false,
+          "summary": "how long the app drawer takes to open; it closes in two thirds (150 to 1500)",
+          "type": "integer",
+          "value": "620"
         },
         {
           "description": [
@@ -715,9 +731,33 @@
           "description": [],
           "name": "travel",
           "optional": false,
-          "summary": "fly | fade: how you get to a window (fade also when animations are off)",
+          "summary": "fly | fade. \"fade\" is for people who get dizzy, or don't like things moving: you, new windows and the app drawer fade from one place to the next, and holding Alt+Tab or Super+Tab shows a row of names while you stay where you are. With animations off nothing even fades",
           "type": "string",
           "value": "\"fly\""
+        },
+        {
+          "description": [],
+          "name": "tap_ms",
+          "optional": false,
+          "summary": "the longest a tap on Super lasts, in ms (150 to 1000)",
+          "type": "integer",
+          "value": "400"
+        },
+        {
+          "description": [],
+          "name": "hold_ms",
+          "optional": false,
+          "summary": "hold Alt+Tab or Super+Tab this long and you step back to choose, in ms (100 to 1000)",
+          "type": "integer",
+          "value": "200"
+        },
+        {
+          "description": [],
+          "name": "choice_dim",
+          "optional": false,
+          "summary": "how dark what you haven't chosen gets meanwhile: 0 (not at all) to 0.8",
+          "type": "float",
+          "value": "0.35"
         },
         {
           "description": [],
@@ -1191,6 +1231,22 @@
           "summary": "\"rim\" | \"clock\"",
           "type": "string",
           "value": "\"rim\""
+        },
+        {
+          "description": [],
+          "name": "drawer_dim",
+          "optional": false,
+          "summary": "how dark everything behind the app drawer gets: 0 (not at all) to 0.9",
+          "type": "float",
+          "value": "0.55"
+        },
+        {
+          "description": [],
+          "name": "hint_ms",
+          "optional": false,
+          "summary": "how long a small line such as \"Super+space to step back\" stays, in ms (1000 to 10000)",
+          "type": "integer",
+          "value": "2200"
         }
       ],
       "name": "shell"

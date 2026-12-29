@@ -246,7 +246,8 @@ impl WgpuState {
         let primary_height = height as f32 / WORLD_SCALE;
         let working_distance = mode::fit_distance(camera.fovy, primary_height, 1.0);
         let eye_height = family_of(scene_mode, strata.grid_level, primary_height).eye_height();
-        let body = Body::new(Pose::new(Vector3::new(0.0, eye_height, working_distance), 0.0, 0.0));
+        let mut body = Body::new(Pose::new(Vector3::new(0.0, eye_height, working_distance), 0.0, 0.0));
+        body.set_flight(config.animation.travel_ms / 1000.0);
         body.pose().aim(&mut camera, working_distance);
 
         let main_device_id = query_render_node_dev_t(adapter);

@@ -231,6 +231,8 @@ fn the_shipped_example_config_matches_the_built_in_defaults() {
     assert_eq!(example.night_light, defaults.night_light);
     assert_eq!(example.input.gestures, defaults.input.gestures);
     assert_eq!(example.workspaces, defaults.workspaces);
+    let feel = |c: &SpatilConfig| [c.input.tap_ms, c.input.hold_ms, c.input.choice_dim, c.animation.travel_ms, c.animation.drawer_ms, c.shell.drawer_dim, c.shell.hint_ms];
+    assert_eq!(feel(&example), feel(&defaults));
 
     // A subset, not equality: the example may demo extra bindings. What must not
     // happen is a default going undocumented, or documented differently.

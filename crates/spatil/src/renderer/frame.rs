@@ -56,8 +56,6 @@ pub struct FrameDraw {
 /// the one with the keyboard.
 const CHOSEN_EDGE: f32 = 5.0;
 const LIT_EDGE: f32 = 2.0;
-/// How dark the windows you haven't chosen get, and the workspaces' names.
-pub(super) const PASSED_OVER: f32 = 0.35;
 /// The idle dim's darkening at full weight: the design's rgba(0,0,0,0.55) over everything.
 pub const IDLE_DIM: f32 = 0.55;
 
@@ -481,7 +479,7 @@ impl WgpuState {
                 let pixel = -view.nearness(&model) * screen.pixel;
                 let least = if chosen { CHOSEN_EDGE } else { LIT_EDGE };
                 let passed_over = self.choice.as_ref().is_some_and(|(id, _)| Some(family(window).0) != surface_of(id));
-                let dimmed = if passed_over && state.is_none() { self.choice_dim * PASSED_OVER } else { 0.0 };
+                let dimmed = if passed_over && state.is_none() { self.choice_dim * self.interaction.choice_dim } else { 0.0 };
                 let quad = &self.quads[idx].1.quad;
                 self.queue.write_buffer(
                     &quad.uniform_buffer,
