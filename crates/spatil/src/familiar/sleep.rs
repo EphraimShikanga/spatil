@@ -63,6 +63,7 @@ impl SpatilState {
             match act {
                 LidAct::Lock if !self.session_locked() => self.lock_session(),
                 LidAct::Lock => {}
+                LidAct::ScreenOff if self.in_background() => {}
                 LidAct::ScreenOff => self.set_output_power(false, PowerCause::Lid),
             }
         }

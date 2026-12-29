@@ -73,6 +73,8 @@ pub struct Facts {
     /// An inhibitor counts or Keep awake is on: no stage runs.
     pub held: bool,
     pub keep_awake: bool,
+    /// Another desktop is in front: the screen, its brightness and sleep are not ours.
+    pub in_background: bool,
 }
 
 /// What the compositor is to do.
@@ -120,8 +122,16 @@ impl Machine {
         ORDER.iter().rev().copied().find(|s| self.has(*s))
     }
 
+    /// Nothing has run or been told since the last input, so input has nothing to undo.
+    pub fn at_rest(&self) -> bool {
+        *self == Self::default()
+    }
+
     pub fn tick(&mut self, plan: &Plan, facts: &Facts) -> Vec<Act> {
         let mut out = Vec::new();
+        if facts.in_background {
+            return self.tick_in_background(plan, facts);
+        }
         if facts.held {
             // Nothing is coming, so a countdown would be a lie.
             if self.has(Stage::Dim) {
@@ -164,6 +174,35 @@ impl Machine {
         out
     }
 
+    /// Only the lock runs. Idleness is still reported, so logind can tell.
+    fn tick_in_background(&mut self, plan: &Plan, facts: &Facts) -> Vec<Act> {
+        let mut out = Vec::new();
+        if facts.held {
+            return out;
+        }
+        let times = plan.times(facts.on_battery);
+        let due = |stage: Stage| times[stage.index()].is_some_and(|t| facts.idle_s >= t);
+        if !self.hinted && ORDER.into_iter().any(due) {
+            self.hinted = true;
+            out.push(Act::IdleHint(true));
+        }
+        if !self.has(Stage::Lock) && due(Stage::Lock) {
+            self.reached[Stage::Lock.index()] = true;
+            if !facts.locked {
+                out.push(Act::Lock);
+            }
+        }
+        out
+    }
+
+    /// The computer woke while another desktop is in front: the lock can run again. What was
+    /// done to the screen before you left is undone by `input`, once you are back.
+    pub fn input_in_background(&mut self) -> Vec<Act> {
+        self.reached[Stage::Lock.index()] = false;
+        self.reached[Stage::Suspend.index()] = false;
+        if std::mem::take(&mut self.hinted) { vec![Act::IdleHint(false)] } else { Vec::new() }
+    }
+
     /// Input: the stages not yet reached are cancelled and the reversible ones undone. The lock
     /// stays.
     pub fn input(&mut self) -> Vec<Act> {
@@ -190,7 +229,7 @@ impl Machine {
 
     /// While dimmed and nothing later has run: the stage the dim leads to.
     pub fn countdown(&self, plan: &Plan, facts: &Facts) -> Option<Countdown> {
-        if !self.has(Stage::Dim) || self.stage() != Some(Stage::Dim) || facts.locked {
+        if !self.has(Stage::Dim) || self.stage() != Some(Stage::Dim) || facts.locked || facts.in_background {
             return None;
         }
         let times = plan.times(facts.on_battery);
@@ -206,6 +245,10 @@ impl Machine {
             return None;
         }
         let times = plan.times(facts.on_battery);
+        if facts.in_background {
+            let lock = times[Stage::Lock.index()].filter(|_| !self.has(Stage::Lock) && !facts.locked);
+            return lock.map(|t| (Stage::Lock, t));
+        }
         ORDER.iter().copied().filter(|s| !self.has(*s) && !(*s == Stage::Dim && facts.locked)).find_map(|s| {
             let own = times[s.index()];
             let locked = (s == Stage::ScreenOff && facts.locked && !facts.keep_awake && plan.locked_screen_off > 0)

@@ -10,7 +10,8 @@ impl SpatilState {
         !self.backend.active()
     }
 
-    /// The screen is ours again, and the backend is already active.
+    /// The screen is ours again, and the backend is already active. It counts as input, so the
+    /// idle stages start from zero.
     pub fn back_in_front(&mut self) {
         self.handle_connector_hotplug();
         if self.screen_off() {
@@ -18,6 +19,7 @@ impl SpatilState {
         } else {
             self.restart_scanout();
         }
+        self.note_input();
     }
 
     /// Plays another desktop taking the screen, or giving it back.

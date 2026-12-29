@@ -178,3 +178,72 @@ fn next_names_the_coming_stage_and_when() {
     let locked = Facts { locked: true, locked_for_s: 5.0, ..at(100.0) };
     assert_eq!(m.next(&plan(), &locked), Some((Stage::Lock, 300.0)));
 }
+
+fn away(idle_s: f64) -> Facts {
+    Facts { in_background: true, on_battery: true, ..at(idle_s) }
+}
+
+#[test]
+fn in_the_background_it_locks_once_and_leaves_the_computer_alone() {
+    let mut m = Machine::default();
+    let p = Plan { suspend_ac: 900, ..plan() };
+    assert_eq!(m.next(&p, &away(10.0)), Some((Stage::Lock, 300.0)));
+    assert_eq!(run(&mut m, &p, away(270.0)), vec![Act::IdleHint(true)], "logind can tell, and nothing dims");
+    assert_eq!(m.stage(), None);
+    assert!(!m.at_rest(), "input still has that to take back");
+    assert_eq!(run(&mut m, &p, away(300.0)), vec![Act::Lock]);
+    assert_eq!(m.next(&p, &away(301.0)), None);
+    for s in [300.0, 330.0, 900.0, 1e6] {
+        let locked = Facts { locked: true, locked_for_s: s, ..away(s) };
+        assert_eq!(run(&mut m, &p, locked), vec![], "no screen off and no suspend after {s}s");
+        assert_eq!(run(&mut m, &p, away(s)), vec![], "and no second lock, were it still unlocked");
+    }
+    assert_eq!(m.stage(), Some(Stage::Lock));
+}
+
+#[test]
+fn already_locked_in_the_background_only_tells_logind() {
+    let mut m = Machine::default();
+    let locked = Facts { locked: true, locked_for_s: 5000.0, ..away(5000.0) };
+    assert_eq!(m.next(&plan(), &locked), None);
+    assert_eq!(run(&mut m, &plan(), locked), vec![Act::IdleHint(true)]);
+    assert_eq!(run(&mut m, &plan(), locked), vec![]);
+}
+
+#[test]
+fn a_hold_in_the_background_runs_nothing_and_touches_nothing() {
+    let mut m = Machine::default();
+    run(&mut m, &plan(), at(270.0));
+    assert!(m.has(Stage::Dim), "dimmed before you left");
+    assert_eq!(run(&mut m, &plan(), Facts { held: true, ..away(5000.0) }), vec![], "the brightness is not ours now");
+}
+
+#[test]
+fn a_dim_or_a_screen_off_from_before_waits_until_you_are_back() {
+    for (left_at, undone) in [
+        (270.0, vec![Act::Undim { restore: true }, Act::IdleHint(false)]),
+        (300.0, vec![Act::Undim { restore: true }, Act::IdleHint(false)]),
+        (330.0, vec![Act::Undim { restore: true }, Act::ScreenOn, Act::IdleHint(false)]),
+        (900.0, vec![Act::Undim { restore: true }, Act::ScreenOn, Act::IdleHint(false)]),
+    ] {
+        let mut m = Machine::default();
+        let p = plan();
+        run(&mut m, &p, Facts { on_battery: true, ..at(left_at) });
+        assert_eq!(m.countdown(&p, &away(left_at + 1.0)), None, "nothing is coming that a countdown could show");
+        run(&mut m, &p, away(left_at + 400.0));
+        assert_eq!(m.input(), undone, "left at {left_at}s");
+        assert_eq!(m, Machine::default());
+        assert_eq!(run(&mut m, &p, at(10.0)), vec![], "the stages start again from zero");
+        assert_eq!(run(&mut m, &p, at(270.0)), vec![Act::IdleHint(true), Act::Dim]);
+    }
+}
+
+#[test]
+fn waking_in_the_background_lets_it_lock_again_and_leaves_the_screen_alone() {
+    let mut m = Machine::default();
+    let p = plan();
+    run(&mut m, &p, at(330.0));
+    assert_eq!(m.input_in_background(), vec![Act::IdleHint(false)]);
+    assert_eq!(run(&mut m, &p, away(300.0)), vec![Act::IdleHint(true), Act::Lock]);
+    assert_eq!(m.input(), vec![Act::Undim { restore: true }, Act::ScreenOn, Act::IdleHint(false)]);
+}

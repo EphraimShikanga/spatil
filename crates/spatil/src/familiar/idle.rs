@@ -306,7 +306,7 @@ impl SpatilState {
     /// From `note_input`: the policy sees it once this dispatch is over, after any brightness
     /// key in it has run.
     pub fn idle_input(&mut self) {
-        if self.idle_policy.input_pending || self.idle_policy.machine.stage().is_none() {
+        if self.idle_policy.input_pending || self.idle_policy.machine.at_rest() {
             return;
         }
         self.idle_policy.input_pending = true;
@@ -316,8 +316,10 @@ impl SpatilState {
             if state.screen_off() {
                 return;
             }
+            let away = state.in_background();
             let before = state.idle_policy.machine.stage();
-            let acts = state.idle_policy.machine.input();
+            let machine = &mut state.idle_policy.machine;
+            let acts = if away { machine.input_in_background() } else { machine.input() };
             state.apply_idle(before, acts);
         });
     }
@@ -330,7 +332,9 @@ impl SpatilState {
 
     fn stage_facts(&mut self) -> StageFacts {
         let now = Instant::now();
-        let held = self.idle_held();
+        let in_background = self.in_background();
+        // No window of ours is in view there, so only your own wish holds the lock off.
+        let held = if in_background { self.familiar.card.keep_awake } else { self.idle_held() };
         if self.idle_policy.held && !held {
             self.idle_policy.released_at = Some(now);
         }
@@ -352,6 +356,7 @@ impl SpatilState {
             locked_for_s: self.idle_policy.locked_at.map_or(0.0, |at| now.duration_since(at).as_secs_f64()),
             held,
             keep_awake: self.familiar.card.keep_awake,
+            in_background,
         }
     }
 
@@ -484,7 +489,11 @@ impl SpatilState {
     }
 
     pub fn idle_report(&mut self) -> serde_json::Value {
-        let policy = if self.idle_policy_on() { "on" } else { "off (nested)" };
+        let policy = match self.idle_policy_on() {
+            true if self.in_background() => "lock only (another desktop is in front)",
+            true => "on",
+            false => "off (nested)",
+        };
         let facts = self.stage_facts();
         let plan = plan(&self.config.idle);
         let machine = &self.idle_policy.machine;
@@ -504,6 +513,7 @@ impl SpatilState {
             "countdown": countdown,
             "on_battery": facts.on_battery,
             "locked": facts.locked,
+            "in_background": facts.in_background,
             "inhibited": facts.held,
             "holds": self.idle_inhibitors_report(),
             "outputs": self.outputs.iter().map(|o| serde_json::json!({
