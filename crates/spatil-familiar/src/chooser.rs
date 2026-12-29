@@ -18,6 +18,8 @@ const CELL_RADIUS: f32 = 6.0;
 /// The most of the screen's width the row takes; the rest of the names wait beyond its ends.
 const WIDEST: f32 = 0.8;
 const QUIET: f32 = 0.55;
+/// Between a low hint and the bottom of the screen.
+const LOW: f32 = 56.0;
 
 #[derive(Default)]
 pub struct Chooser {
@@ -26,7 +28,15 @@ pub struct Chooser {
     open: bool,
     /// When the hint goes, in the clock's milliseconds.
     until: Option<f64>,
+    /// The hint is near the bottom, out of the way of what you're doing.
+    low: bool,
     alpha: Eased,
+}
+
+/// The top edge of a row this high, in a zone from `top`.
+fn row_top(top: f32, zone: f32, height: f32, low: bool) -> f32 {
+    let middle = (zone - height) / 2.0;
+    (top + if low { (zone - height - LOW).max(middle) } else { middle }).round()
 }
 
 /// The names around `chosen` that fit in `room`.
@@ -55,6 +65,7 @@ impl Familiar {
     pub fn show_choice(&mut self, names: Vec<String>, chosen: usize) {
         self.chooser.names = names;
         (self.chooser.chosen, self.chooser.open, self.chooser.until) = (Some(chosen), true, None);
+        self.chooser.low = false;
     }
 
     pub fn hide_choice(&mut self) {
@@ -65,8 +76,14 @@ impl Familiar {
 
     pub fn show_hint(&mut self, text: &str) {
         self.chooser.names = vec![text.to_string()];
-        (self.chooser.chosen, self.chooser.open) = (None, true);
+        (self.chooser.chosen, self.chooser.open, self.chooser.low) = (None, true, false);
         self.chooser.until = Some(self.now_ms + HINT_MS);
+    }
+
+    /// One nobody asked for, over a window that has just come up: near the bottom of the screen.
+    pub fn show_low_hint(&mut self, text: &str) {
+        self.show_hint(text);
+        self.chooser.low = true;
     }
 
     pub fn hide_hint(&mut self) {
@@ -102,7 +119,7 @@ impl Familiar {
         let line = line_height(size).ceil();
         let (width, height) = (row + PAD_X * 2.0, line + PAD_Y * 4.0);
         let x = (zone_x + (zone_w - width) / 2.0).round();
-        let y = (self.zone.y as f32 + (self.zone.h as f32 - height) / 2.0).round();
+        let y = row_top(self.zone.y as f32, self.zone.h as f32, height, chooser.low);
         panels.push(PanelInstance::new([x, y, width, height], RADIUS, alpha, PanelKind::Surface));
         let mut at = x + PAD_X;
         for index in sight {

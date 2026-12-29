@@ -56,8 +56,8 @@ pub struct FrameDraw {
 /// the one with the keyboard.
 const CHOSEN_EDGE: f32 = 5.0;
 const LIT_EDGE: f32 = 2.0;
-/// How dark the windows you haven't chosen get.
-const PASSED_OVER: f32 = 0.35;
+/// How dark the windows you haven't chosen get, and the workspaces' names.
+pub(super) const PASSED_OVER: f32 = 0.35;
 /// The idle dim's darkening at full weight: the design's rgba(0,0,0,0.55) over everything.
 pub const IDLE_DIM: f32 = 0.55;
 

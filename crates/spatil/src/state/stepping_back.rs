@@ -139,7 +139,7 @@ impl SpatilState {
             return;
         }
         let Some(hint) = self.keys_for("toggle_group").map(|keys| format!("{keys} to step back")) else { return };
-        self.familiar.show_hint(&hint);
+        self.familiar.show_low_hint(&hint);
         self.hints.step_back_shown += 1;
         self.save_hints();
     }

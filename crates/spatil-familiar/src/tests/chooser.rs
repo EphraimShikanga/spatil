@@ -11,3 +11,11 @@ fn a_long_row_keeps_the_chosen_name_in_sight() {
     assert_eq!(in_sight(&widths, 4, 10.0), 4..5, "it shows even where nothing fits");
     assert_eq!(in_sight(&[], 0, 100.0), 0..0);
 }
+
+#[test]
+fn a_low_hint_is_near_the_bottom_and_the_row_in_the_middle() {
+    assert_eq!(row_top(0.0, 1080.0, 60.0, false), 510.0);
+    assert_eq!(row_top(0.0, 1080.0, 60.0, true), 964.0);
+    assert_eq!(row_top(30.0, 1050.0, 60.0, true), 964.0, "above a panel's room, wherever the zone starts");
+    assert_eq!(row_top(0.0, 100.0, 60.0, true), 20.0, "never above the middle");
+}

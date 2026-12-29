@@ -12,7 +12,7 @@ use crate::input::name_handle::Typing;
 use crate::input::raycast::{Ray, plane_point};
 
 use super::WgpuState;
-use super::frame::{View, lerp4};
+use super::frame::{PASSED_OVER, View, lerp4};
 use super::solid::{SolidInstance, SolidPipeline, SolidUniform};
 
 /// How tall the name over a village is on a monitor, in pixels, from past `NAME_NEAR`.
@@ -142,6 +142,7 @@ impl WgpuState {
             },
         );
         let mut order: Vec<(usize, f32)> = Vec::new();
+        let dimmed = 1.0 - PASSED_OVER * self.choice_dim;
         for (index, name) in self.scenery.names.iter().enumerate().filter(|(_, n)| n.now.shown > 0.0) {
             let now = &name.now;
             let distance = (now.sign.at - view.eye.to_vec()).magnitude();
@@ -150,7 +151,7 @@ impl WgpuState {
             // Only as wide as it is written, from its first letter.
             let written = Matrix4::from_translation(Vector3::unit_x() * (now.written - 1.0) / 2.0)
                 * Matrix4::from_nonuniform_scale(now.written.max(1e-3), 1.0, 1.0);
-            let mut uniform = QuadUniform::flat(view.view_proj * model * written, &name.quad, alpha * now.shown);
+            let mut uniform = QuadUniform::flat(view.view_proj * model * written, &name.quad, alpha * now.shown * dimmed);
             uniform.uv_scale[0] *= now.written;
             self.queue.write_buffer(&name.quad.uniform_buffer, 0, bytemuck::cast_slice(&[uniform]));
             if let Some(dots) = &name.dots {
