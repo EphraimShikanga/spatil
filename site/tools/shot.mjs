@@ -107,7 +107,7 @@ if (throwable.length >= 2) {
   check('a throw moves a pane and it settles', after && Math.abs(after.x - p.x) > 60, { before: p, after });
 
   // The rightmost pane: sunk back, it stays in sight to be clicked.
-  const q = throwable.at(-1);
+  const q = { ...throwable.at(-1), ...(await settled(throwable.at(-1).i)) };
   await drag([q.x, q.y], [q.x, q.y + 200], 5, 12);
   await sleep(1500);
   const down = await settled(q.i);
