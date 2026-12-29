@@ -101,6 +101,8 @@ impl SpatilState {
 
     /// Nested: lets go of the modifiers the host no longer holds.
     pub fn follow_host_modifiers(&mut self, host: winit::keyboard::ModifiersState) {
+        // This comes with every key, before it or after it. If the key's own release still comes, it was a tap.
+        let tap = std::mem::take(&mut self.tap);
         self.release_keys(|sym| match sym.raw() {
             keysyms::KEY_Super_L | keysyms::KEY_Super_R => !host.super_key(),
             keysyms::KEY_Control_L | keysyms::KEY_Control_R => !host.control_key(),
@@ -108,6 +110,7 @@ impl SpatilState {
             keysyms::KEY_Shift_L | keysyms::KEY_Shift_R => !host.shift_key(),
             _ => false,
         });
+        self.tap = tap;
     }
 
     /// Lets go of the held keys whose symbol passes `lost`.
