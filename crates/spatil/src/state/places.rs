@@ -63,6 +63,7 @@ impl SpatilState {
     /// Off its place for now: over the world, or in your hands.
     fn away(&self, entity: Entity) -> bool {
         self.is_raised(entity)
+            || self.is_leaving(entity)
             || self.holding(entity)
             || self.resize.as_ref().is_some_and(|r| r.entity == entity)
     }

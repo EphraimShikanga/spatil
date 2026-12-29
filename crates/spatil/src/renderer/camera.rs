@@ -44,6 +44,11 @@ impl WgpuState {
         pose.position + pose.through(centre) * fit_distance(self.eye.fovy, height, fill)
     }
 
+    /// Whether nothing shows through a window that its app draws solid.
+    pub(crate) fn windows_are_solid(&self) -> bool {
+        self.scene_presence() == 0.0 || self.aether.glass_alpha >= 1.0
+    }
+
     pub(super) fn scene_presence(&self) -> f32 {
         let base = |m: SceneMode| if matches!(m, SceneMode::Aether) { 1.0 } else { 0.0 };
         if self.scene_transition.active {

@@ -5,7 +5,9 @@ use hecs::Entity;
 use smithay::reexports::wayland_server::Resource;
 use smithay::reexports::wayland_server::backend::ObjectId;
 use smithay::reexports::wayland_server::protocol::wl_surface::WlSurface;
+use spatil_world::body::Pose;
 use spatil_world::glass::Area;
+use spatil_world::growth::{Drawn, Growth};
 
 use crate::scene::animation::AnimSnapshot;
 
@@ -86,6 +88,24 @@ pub struct Presentation {
 pub struct OnGlass {
     pub output: String,
     pub tile: Area,
+}
+
+/// Growing into its tile. It stays a while after, for an app that is still finding its size.
+pub struct Opening(pub Growth);
+
+/// Was on the glass, and stays where it was drawn until the window over it hides it.
+pub struct Leaving {
+    pub output: String,
+    pub drawn: Drawn,
+    /// Where the eye was then.
+    pub from: Pose,
+    pub under: Entity,
+    /// 1 right under it, more further down.
+    pub depth: u32,
+    /// It was fullscreen, so never see-through.
+    pub solid: bool,
+    /// How much of it hasn't faded yet.
+    pub left: f32,
 }
 
 /// Pushed aside by a window that joined or left beside it; springs back. Applied to the world

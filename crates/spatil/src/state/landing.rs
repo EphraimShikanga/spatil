@@ -114,7 +114,7 @@ impl SpatilState {
     }
 
     /// The output a window not on the glass yet comes to: the pointer's, or one that shows it whole.
-    fn coming_to(&self, entity: Entity) -> usize {
+    pub(crate) fn coming_to(&self, entity: Entity) -> usize {
         let pointer = self.outputs.index_of(&self.glass_here()).unwrap_or(0);
         self.shown_whole_on(entity).unwrap_or(pointer)
     }
@@ -123,12 +123,12 @@ impl SpatilState {
     pub(crate) fn land_on(&mut self, entity: Entity) {
         let entity = self.family_root(entity);
         self.sync_active_view();
-        self.land_on_output(entity, self.coming_to(entity));
+        self.land_on_output(entity, self.coming_to(entity), self.travel());
     }
 
-    fn land_on_output(&mut self, entity: Entity, on: usize) {
+    fn land_on_output(&mut self, entity: Entity, on: usize, travel: Travel) {
         if let Some((landing, window)) = self.landing_before(entity, on) {
-            self.go_and_land(entity, landing, &window);
+            self.go_and_land(entity, landing, &window, travel);
         }
     }
 
@@ -151,7 +151,7 @@ impl SpatilState {
         if landing.screen == on {
             return self.familiar.show_hint("This window stands too low for the next monitor");
         }
-        self.go_and_land(entity, landing, &window);
+        self.go_and_land(entity, landing, &window, self.travel());
     }
 
     /// Takes a focused window to another output's glass, out of its group.
@@ -162,11 +162,10 @@ impl SpatilState {
         }
         self.glasses.show_alone(&output, entity);
         self.settle_glass();
-        self.land_on_output(entity, on);
+        self.land_on_output(entity, on, self.travel());
     }
 
-    pub(crate) fn go_and_land(&mut self, entity: Entity, landing: Landing, window: &Window) {
-        let travel = self.travel();
+    pub(crate) fn go_and_land(&mut self, entity: Entity, landing: Landing, window: &Window, travel: Travel) {
         let Ok(id) = self.world.get::<&WaylandSurface>(entity).map(|s| s.window_id) else {
             return;
         };
@@ -232,8 +231,10 @@ impl SpatilState {
         // It asked to be fullscreen before it had a place; leaving that takes it to its tile.
         let output = self.world.get::<&Presentation>(entity).ok().map(|p| p.output.clone());
         if let Some(output) = output {
+            let covered = self.hold_for(entity, &output);
             self.glasses.show_on(&output, entity);
-            return self.settle_glass();
+            self.settle_glass();
+            return self.grow(entity, &output, covered);
         }
         if picked == Some(false) {
             // You've gone to something else: it waits in its place, without the keyboard.
@@ -248,7 +249,7 @@ impl SpatilState {
             return;
         }
         if self.may_be_moved() {
-            self.arrive(entity);
+            self.open_up(entity);
         }
     }
 
@@ -292,14 +293,17 @@ impl SpatilState {
     /// group, and it, or its open dialog, has the keyboard. On the glass already, only the
     /// keyboard moves.
     pub(crate) fn go_to_window(&mut self, entity: Entity) {
+        self.go_to_window_by(entity, self.travel());
+    }
+
+    pub(crate) fn go_to_window_by(&mut self, entity: Entity, travel: Travel) {
         let entity = self.family_root(entity);
         self.sync_active_view();
-        self.arriving = None;
         if self.villages.has(entity) && !self.session_locked() {
             let own = self.glasses.monitor_of(entity).or(self.glasses.group_of(entity));
             let on = own.and_then(|name| self.outputs.index_of(name)).unwrap_or_else(|| self.coming_to(entity));
             if !self.on_glass(entity) {
-                self.land_on_output(entity, on);
+                self.land_on_output(entity, on, travel);
             }
             if let Some(output) = self.outputs.get(on).map(|s| s.name().to_string()) {
                 let filled = self.glasses.shown(&output).is_empty();

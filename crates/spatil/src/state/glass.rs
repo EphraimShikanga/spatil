@@ -18,13 +18,13 @@ use crate::input::resize::{size_limits, window_geometry};
 use crate::outputs::OutputSlot;
 use crate::scene::WORLD_SCALE;
 use crate::scene::animation::{AnimSnapshot, Tween};
-use crate::scene::components::{OnGlass, Presentation, SteppedOut, Transform, WaylandSurface};
+use crate::scene::components::{Leaving, OnGlass, Opening, Presentation, SteppedOut, Transform, WaylandSurface};
 use crate::state::SpatilState;
 
 /// The strip of world round the tiles and between them.
 pub(crate) const GAP: i32 = 8;
 /// A window within this of its tile's size fills it: terminals keep to whole letters.
-const NEARLY: i32 = 48;
+pub(crate) const NEARLY: i32 = 48;
 
 const NO_WINDOWS: &str = "There are no windows on this floor";
 
@@ -131,6 +131,7 @@ impl SpatilState {
             if was.iter().any(|(there, before)| *there == window && *before == on) {
                 continue;
             }
+            let _ = self.world.remove_one::<Leaving>(window);
             let follows = self.follows_a_line(&on.output);
             let _ = self.world.insert_one(window, on);
             if !follows {
@@ -266,8 +267,11 @@ impl SpatilState {
         }
     }
 
-    fn put_raised(&mut self, entity: Entity, pose: &Pose) {
+    pub(crate) fn put_raised(&mut self, entity: Entity, pose: &Pose) {
         let Some(end) = self.raised_pose(entity, pose) else { return };
+        if let Ok((transform, opening)) = self.world.query_one_mut::<(&mut Transform, &mut Opening)>(entity) {
+            return AnimSnapshot::from(opening.0.at(&end.into())).apply_to(transform);
+        }
         if let Ok((transform, tween)) = self.world.query_one_mut::<(&mut Transform, Option<&mut Tween>)>(entity) {
             match tween {
                 Some(tween) => (tween.end.translation, tween.end.rotation) = (end.translation, end.rotation),
@@ -293,6 +297,7 @@ impl SpatilState {
             let pose = *self.body_of(&output).pose();
             self.put_raised(entity, &pose);
         }
+        self.carry_leaving();
     }
 
     /// The outputs' layout, sizes or model changed under what is over the world.
@@ -327,7 +332,7 @@ impl SpatilState {
             && shown.iter().all(|window| {
                 let Ok(on) = self.world.get::<&OnGlass>(*window) else { return false };
                 let Some(toplevel) = self.toplevel_for(*window) else { return false };
-                let still = !self.world.satisfies::<&Tween>(*window).unwrap_or(true);
+                let still = !self.world.satisfies::<&Tween>(*window).unwrap_or(true) && !self.is_opening(*window);
                 let size = self.world.get::<&WaylandSurface>(*window).map_or((0, 0), |s| s.size);
                 let frame = window_geometry(toplevel.wl_surface(), size).size;
                 still && frame.w + NEARLY >= on.tile.w && frame.h + NEARLY >= on.tile.h
@@ -354,9 +359,7 @@ impl SpatilState {
         true
     }
 
-    /// You start to look, walk or carry something: a window about to come up doesn't.
     pub(crate) fn clear_glass_here(&mut self) -> bool {
-        self.arriving = None;
         self.clear_glass(&self.glass_here())
     }
 

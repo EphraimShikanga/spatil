@@ -10,7 +10,7 @@ use spatil_world::body::Pose;
 use crate::scene::WORLD_SCALE;
 use crate::scene::animation::{self, AnimSnapshot, OnComplete};
 use crate::scene::components::{
-    Modal, ModalDim, OnGlass, Popup, Presentation, SteppedOut, Tethered, Transform, Transient, WaylandSurface, WindowState,
+    Modal, ModalDim, OnGlass, Opening, Popup, Presentation, SteppedOut, Tethered, Transform, Transient, WaylandSurface, WindowState,
 };
 use crate::state::SpatilState;
 
@@ -100,6 +100,7 @@ impl SpatilState {
             Some(WindowState::Spotlit) => 3,
             Some(WindowState::Fullscreen) => 2,
             None if self.on_glass(window) => 1,
+            None if self.is_leaving(window) => return None,
             None => return Some(0),
         };
         let own = || presentation.map(|(_, on)| on).or(self.world.get::<&OnGlass>(window).ok().map(|on| on.output.clone()));
@@ -284,6 +285,8 @@ impl SpatilState {
                     "modal": self.world.satisfies::<&Modal>(entity).unwrap_or(false),
                     "dimmed": self.world.get::<&ModalDim>(entity).map(|d| d.0).unwrap_or(0.0),
                     "scale": [transform.scale.x, transform.scale.y],
+                    "opacity": transform.opacity,
+                    "leaving": self.is_leaving(entity),
                     "visible": surface.visible,
                     "closing": surface.closing,
                     "size": [surface.size.0, surface.size.1],
@@ -324,8 +327,7 @@ impl SpatilState {
             "switch_candidate": self.switching.as_ref().and_then(|s| s.session.candidate())
                 .and_then(|e| self.world.get::<&WaylandSurface>(e).ok().map(|s| s.window_id)),
             "choosing": self.switching.as_ref().is_some_and(|s| s.choosing()),
-            "arriving": self.arriving.as_ref()
-                .and_then(|a| self.world.get::<&WaylandSurface>(a.window).ok().map(|s| s.window_id)),
+            "opening": self.opening_report(),
             "waiting": self.waiting_report(),
             "focused": self.focused_window()
                 .and_then(|e| self.world.get::<&WaylandSurface>(e).ok().map(|s| s.window_id)),
@@ -367,6 +369,11 @@ impl SpatilState {
     }
 
     pub(crate) fn tween_to(&mut self, entity: Entity, end: AnimSnapshot) {
+        // One that is opening goes to wherever it belongs by itself, and one it replaces stays.
+        if self.is_opening(entity) && self.is_raised(entity) || self.is_leaving(entity) {
+            return;
+        }
+        let _ = self.world.remove_one::<Opening>(entity);
         let Ok(start) = self.world.get::<&Transform>(entity).map(|t| AnimSnapshot::of(&t)) else {
             return;
         };

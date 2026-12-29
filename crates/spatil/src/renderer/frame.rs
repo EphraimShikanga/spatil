@@ -17,7 +17,7 @@ use super::night_light::NightLightUniform;
 use super::particles::ParticleUniform;
 use super::pipeline;
 use super::shadow::LightUniform;
-use crate::scene::components::{ModalDim, OnGlass, Popup, Presentation, Tethered, Transform, WaylandSurface, WindowState};
+use crate::scene::components::{Leaving, ModalDim, OnGlass, Opening, Popup, Presentation, Tethered, Transform, WaylandSurface, WindowState};
 use crate::scene::systems::{POPUP_LIFT, update_world_matrices};
 use crate::state::window_back::{LABEL_SCALE, WAITING_SCALE};
 
@@ -52,6 +52,8 @@ pub struct FrameDraw {
     pub off: bool,
 }
 
+/// Further than anything on the glass is from anything else on it.
+const LEAVING_SORT_STEP: f32 = 100.0;
 /// The least width of the lit edge, in pixels of the screen: of the window you're choosing, and of
 /// the one with the keyboard.
 const CHOSEN_EDGE: f32 = 5.0;
@@ -229,7 +231,7 @@ impl WgpuState {
         let (raised, world_hidden) = {
             let mut world_hidden = false;
             let mut raised: HashMap<hecs::Entity, Raised> = HashMap::new();
-            for (entity, (presentation, on, surface)) in world.query::<(Option<&Presentation>, Option<&OnGlass>, &WaylandSurface)>().iter() {
+            for (entity, (presentation, on, surface, opening)) in world.query::<(Option<&Presentation>, Option<&OnGlass>, &WaylandSurface, Option<&Opening>)>().iter() {
                 let Some(output) = presentation.map(|p| &p.output).or(on.map(|on| &on.output)).filter(|_| surface.visible) else { continue };
                 let state = match presentation.map(|p| p.state) {
                     _ if target.own_view && output != target.name => Raised::Elsewhere,
@@ -237,7 +239,16 @@ impl WgpuState {
                     Some(WindowState::Spotlit) => Raised::Spotlit,
                     None => Raised::Tiled,
                 };
-                world_hidden |= state == Raised::Fullscreen && output == target.name;
+                let grows = opening.is_some_and(|opening| opening.0.grows());
+                world_hidden |= state == Raised::Fullscreen && output == target.name && !grows;
+                raised.insert(entity, state);
+            }
+            for (entity, leaving) in world.query::<&Leaving>().iter() {
+                let state = match leaving.solid {
+                    _ if target.own_view && leaving.output != target.name => Raised::Elsewhere,
+                    true => Raised::Fullscreen,
+                    false => Raised::Tiled,
+                };
                 raised.insert(entity, state);
             }
             (raised, world_hidden)
@@ -418,9 +429,10 @@ impl WgpuState {
             }
             (root, levels)
         };
+        let under = |root: hecs::Entity| world.get::<&Leaving>(root).map_or(0.0, |leaving| leaving.depth as f32 * LEAVING_SORT_STEP);
         let sort_key = |entity: hecs::Entity, own: f32| match family(entity) {
-            (_, 0) => own,
-            (root, levels) => depth_key.get(&root).copied().unwrap_or(own) + levels as f32 * DIALOG_SORT_STEP,
+            (root, 0) => own - under(root),
+            (root, levels) => depth_key.get(&root).copied().unwrap_or(own) + levels as f32 * DIALOG_SORT_STEP - under(root),
         };
         let dim_colour = self.interaction.backdrop_dim_color;
         let is_raised = |window: hecs::Entity| raised.contains_key(&family(window).0);

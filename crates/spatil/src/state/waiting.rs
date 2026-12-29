@@ -147,16 +147,10 @@ impl SpatilState {
 
     /// Before anything moves for a pick. If you were waiting already, it is what you did before that.
     fn what_you_were_doing(&mut self, output: &str) -> Before {
-        let arriving = self.arriving.take().is_some_and(|a| a.came_from_glass());
         if let Some(stood) = self.waiting.stood.take().filter(|stood| stood.output == output) {
             return stood.before;
         }
-        let glass = self.glasses.get(output);
-        let windows = match self.glasses.shown(output) {
-            shown if shown.is_empty() && arriving => glass.map(|glass| glass.last()).unwrap_or_default(),
-            shown => shown,
-        };
-        Before { place: self.body_of(output).place(), windows, used: self.focused_entity() }
+        Before { place: self.body_of(output).place(), windows: self.glasses.shown(output), used: self.focused_entity() }
     }
 
     /// The villages with every place that is kept for a window to come.

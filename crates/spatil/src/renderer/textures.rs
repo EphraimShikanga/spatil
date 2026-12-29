@@ -64,6 +64,11 @@ impl WgpuState {
         self.remove_back(id);
     }
 
+    /// Whether what a surface shows could be see-through in places.
+    pub(crate) fn has_alpha(&self, id: &ObjectId) -> bool {
+        self.quads.iter().find(|(qid, _)| qid == id).is_none_or(|(_, q)| q.quad.has_alpha)
+    }
+
     pub fn has_back(&self, id: &ObjectId) -> bool {
         self.backs.iter().any(|(qid, _)| qid == id)
     }

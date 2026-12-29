@@ -14,6 +14,7 @@ pub mod frame_callbacks;
 pub mod giving;
 pub mod glass;
 pub mod landing;
+pub mod opening;
 pub mod picks;
 pub mod places;
 pub mod scenery;
@@ -218,7 +219,6 @@ pub struct SpatilState {
     pub last_input: Instant,
     pub asking: asked::Asking,
     /// A new window in its place, about to come up.
-    pub arriving: Option<stepping_back::Arriving>,
     pub waiting: waiting::Waiting,
     pub hints: spatil_config::Hints,
     /// The orb, the control centre and the on-screen displays (familiar/host.rs feeds it).
@@ -509,7 +509,6 @@ impl SpatilState {
             resize: None,
             last_input: Instant::now(),
             asking: Default::default(),
-            arriving: None,
             waiting: Default::default(),
             hints: Default::default(),
             familiar,
@@ -627,7 +626,10 @@ impl SpatilState {
                 crate::scene::tether::rise_start(&mut self.world, entity);
                 continue;
             }
-            // In its tile already, if you went to it.
+            // It grows into its tile, if it came to you.
+            if self.is_opening(entity) {
+                continue;
+            }
             let Some(resting) = animation::resting_pose(&self.world, entity) else { continue };
             let start = animation::open_start(mode, &resting);
             if let Ok(transform) = self.world.query_one_mut::<&mut Transform>(entity) {
@@ -669,9 +671,9 @@ impl SpatilState {
         }
         let physics = self.physics();
         animation::integrate(&mut self.world, dt_ms, physics);
+        self.tick_opening(dt_ms);
         self.tick_dialogs(dt_ms);
         self.tick_switching(dt_ms);
-        self.tick_arriving();
         self.tick_waiting(dt_ms);
         self.tick_giving(dt_ms);
         self.tick_names_held(dt_ms);

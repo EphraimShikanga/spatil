@@ -35,8 +35,6 @@ pub struct Switching {
     fullscreen: Option<Entity>,
     /// The window you were at.
     at: Option<Entity>,
-    /// One that was about to come up to you.
-    coming: Option<Entity>,
 }
 
 impl Switching {
@@ -147,9 +145,9 @@ impl SpatilState {
             let Some(session) = Switch::begin(self.windows_to_choose_from(here, &group), at, place, owner) else {
                 return self.hint_other_villages();
             };
-            let (fullscreen, coming) = (self.fullscreen_on(&output), self.arriving.take().map(|a| a.window));
+            let fullscreen = self.fullscreen_on(&output);
             let since = Instant::now();
-            self.switching = Some(Switching { session, since, choosing: false, output, group, fullscreen, at, coming });
+            self.switching = Some(Switching { session, since, choosing: false, output, group, fullscreen, at });
         }
         let Some(mut switching) = self.switching.take() else {
             return;
@@ -246,9 +244,6 @@ impl SpatilState {
                     if let Some(raised) = switching.fullscreen.filter(|raised| self.switch_candidate_alive(*raised)) {
                         self.go_fullscreen(raised, Some(switching.output));
                     }
-                }
-                if let Some(window) = switching.coming.filter(|w| self.switch_candidate_alive(*w)) {
-                    self.go_to_window(window);
                 }
             }
         }
