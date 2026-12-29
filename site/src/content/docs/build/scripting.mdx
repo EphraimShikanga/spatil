@@ -46,7 +46,7 @@ spatil msg place 3 2 1 0 1        # workspace 2, building 1, ground floor, the m
 
 If a window already stands at that address, the two change places. A workspace that doesn't exist yet starts near you. `place_alone` stands a window on its own, outside any workspace. `move_cluster` takes a point in the world instead and picks the free place nearest to it.
 
-You stay where you are when a script places a window. Send `land` with its `window_id` to go to it. A window no script places opens in [the workspace you're in](/docs/start/workspaces/), and you go to it.
+You stay where you are when a script places a window. Send `land` with its `window_id` to go to it, and it comes up to your screen. A window no script places opens in [the workspace you're in](/docs/start/workspaces/), and you go to it.
 
 This is the shape of a placement hook. It listens for `window_committed` and starts a new workspace after every three windows:
 
@@ -82,6 +82,7 @@ exec = ["hooks/auto_place.py"]
 - **Gather an app on a key.** Ask `scene_state`, then send `place` for each window of that app with the same workspace. Bind the script with `hook` as above.
 - **Which workspace you're in.** `scene_state` has `workspace`, and `workspaces` with each one's number and name. Every window in one has its `address`; one on its own has `alone`, with where it stands.
 - **Tidy up.** `join_workspaces`, `move_workspace` and `delete_workspace` act on whole workspaces. `delete_workspace` asks every app in it to close at once. Only Delete in the workspace's menu asks you first.
+- **What's on your screen.** `scene_state` has `glass`: for each screen, the windows on it (`shown`), its `group`, and the area they fill. `spatil msg action toggle_group` and `spatil msg action tile_floor` do what the keys do.
 - **Where you are.** `scene_state` has a `body`: your position, where you look, whether you are moving, and the `window` you're at, if any.
 - **A status bar.** Ask `orb_state`, `night_light_state` or `session_state` on a timer and print what you need. [Your own shell](/docs/configure/your-own-shell/) covers turning Familiar off.
 - **A screenshot key.** `spatil msg screenshot` answers with the path of the PNG it wrote.

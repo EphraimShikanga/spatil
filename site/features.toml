@@ -21,7 +21,7 @@
 # `body` the two sentences under it.
 
 schema = 1
-as_of = "2026-12-27"
+as_of = "2026-12-28"
 
 [[chapter]]
 n = 0
@@ -232,6 +232,11 @@ until = 2026-12-27
 title = "Inside the world"
 line = "You stand in it: hold Super to look around and walk, let go on a window to land in front of it. Windows stand in workspaces, one for each thing you're doing, and keep their places."
 
+[[step]]
+until = 2026-12-28
+title = "Your screen, and the world behind it"
+line = "The window you go to fills your screen, alone or tiled with up to three others, and goes back to its place when you look away. The orb shrinks into its corner while you work."
+
 # ── 1 Space ─────────────────────────────────────────────────────────────────────────
 
 [[feature]]
@@ -338,17 +343,16 @@ docs = "start/first-session"
 
 [[feature]]
 slug = "minimize-into-depth"
-name = "Minimize into depth"
+name = "Minimize to its place"
 chapter = "space"
 status = "works"
 shipped = 2026-12-14
 phase = "A3"
 source = "A3"
-summary = "A minimized window sinks back into the world and keeps running. A click, Alt+Tab or IPC brings it forward."
+summary = "A minimized window goes back to its place in the world and keeps running. A click, Alt+Tab or IPC brings it to your screen."
 demo = "real"
 touch = "Flick a pane down and it sinks back."
-docs = "start/first-session"
-config = ["scene_graph.minimize_depth"]
+docs = "start/tiling"
 
 [[feature]]
 slug = "depth-of-field"
@@ -366,17 +370,16 @@ needs = "The blur engine (H4), which waits for render on demand (H1)."
 
 [[feature]]
 slug = "window-states"
-name = "Four window states"
+name = "The world or your screen"
 chapter = "focus"
 status = "works"
 shipped = 2026-09-08
 phase = "A3"
 source = "A3"
-summary = "Ambient, Spotlit, Presented and Fullscreen. Presenting brings a window forward at 1:1 and dims the world to 45%."
+summary = "A window you go to fills your screen, flat and sharp, with the world round its edges. Super+Space sends it back to its place. Fullscreen covers everything."
 demo = "real"
 touch = "Click a pane: it comes forward and the world dims. Esc returns it."
-docs = "start/first-session"
-config = ["animation.present_ms", "input.backdrop_dim"]
+docs = "start/tiling"
 
 [[feature]]
 slug = "dialogs-and-popups"
@@ -390,6 +393,18 @@ summary = "Popups are posed with their window. Dialogs float in front of their p
 demo = "real"
 touch = "Open a pane's menu, then drag the pane."
 docs = "start/first-session"
+
+[[feature]]
+slug = "tiling"
+name = "Tiling"
+chapter = "focus"
+status = "works"
+shipped = 2026-12-28
+phase = ""
+source = "world"
+summary = "Up to four windows share each screen. Bring up a whole floor with one key, drop a window at the screen's edge, or add one while you switch, and drag the gap to give one more room. Each keeps its place in the world."
+demo = "none"
+docs = "start/tiling"
 
 [[feature]]
 slug = "x-ray-peek"
@@ -521,6 +536,19 @@ demo = "real"
 touch = "Drag it to a corner."
 docs = "start/familiar"
 config = ["shell.familiar_corner", "shell.familiar_clock", "shell.familiar_accent"]
+
+[[feature]]
+slug = "small-orb"
+name = "An orb that gets out of the way"
+chapter = "familiar"
+status = "works"
+shipped = 2026-12-28
+phase = ""
+source = "Familiar"
+summary = "While windows fill the screen, only a piece of the orb's rim stays in its corner, or a small clock. It comes back when you reach for it, or when it has something to show."
+demo = "none"
+docs = "start/tiling"
+config = ["shell.focused_orb"]
 
 [[feature]]
 slug = "control-centre"
@@ -927,7 +955,7 @@ status = "works"
 shipped = 2026-12-21
 phase = "E6"
 source = "E6"
-summary = "Each screen at its own scale, fractional too. Apps are told the scale of the screen they are on and stay sharp; fullscreen and presented windows from apps that support fractional scaling land at one pixel per screen pixel."
+summary = "Each screen at its own scale, fractional too. Apps are told the scale of the screen they are on and stay sharp; windows filling the screen from apps that support fractional scaling land at one pixel per screen pixel."
 demo = "none"
 docs = "configure/outputs"
 config = ["output"]
@@ -1290,7 +1318,7 @@ chapter = "glass"
 status = "planned"
 phase = "H4"
 source = "H4"
-summary = "The world blurs behind a presented window, and panes can be frosted glass."
+summary = "The world blurs behind the window you're working in, and panes can be frosted glass."
 demo = "preview"
 touch = "A glass switch."
 needs = "Render on demand (H1), then the blur engine (H4)."

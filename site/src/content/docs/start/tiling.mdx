@@ -1,0 +1,73 @@
+---
+title: Work on your screen
+lead: The window you're working in fills your screen, flat and sharp, with the world showing round its edges. Up to four can share the screen, and each goes back to its place when you're done.
+order: 6
+---
+import Key from '../../../components/Key.astro';
+
+Go to a window and it comes up to your screen: click it, switch to it with <kbd>Alt</kbd>+<kbd>Tab</kbd>, or open it. It fills the screen except for a gap of 8 pixels, where you still see the world. Panels keep their room.
+
+Its place in the world stays its own. When the window leaves the screen it goes back to exactly there.
+
+A window in the world that is near enough to read takes your clicks and the keyboard where it stands, so you can press a button in it without bringing it up. <kbd>Super</kbd>+<kbd>Space</kbd> brings it up.
+
+## Back to the world, and up again
+
+- **<kbd>Super</kbd>+<kbd>Space</kbd>** sends what's on your screen back to its place. Press it again and it returns, all of it.
+- **Look around or walk,** and the windows step back by themselves, so they don't block your view.
+- **Minimize** sends one window back. It keeps running, and you can see it at its place. The `minimize` action has no key until you [bind one](/docs/configure/keybindings/); an app's own minimize button does the same.
+
+## Several windows at once
+
+Up to four windows share a screen as tiles. The one with the keyboard has the accent outline.
+
+| Windows | Are laid out |
+| --- | --- |
+| Two | Side by side |
+| Three | A larger one on the left, two on the right |
+| Four | Two above two |
+
+On a screen that is taller than it is wide, they stand one above the other.
+
+| To | Do this |
+| --- | --- |
+| Tile every window on the floor you're at | <kbd>Super</kbd>+<kbd>Shift</kbd>+<kbd>Space</kbd> |
+| Add a window you're carrying | Hold it at the left or right edge of the screen. Half the screen lights up: let go. |
+| Add one while switching | Keep <kbd>Alt</kbd> held, <kbd>Tab</kbd> to it and press <kbd>Enter</kbd> |
+| Give one more room | Drag the gap between two tiles |
+| Take one out | Pull it away with <kbd>Super</kbd> and the left button, or by its title bar. Or minimize it. |
+
+- **Let go early to tile, stay to turn.** If you keep a window at the edge for almost half a second, the light goes out and you turn that way instead, still carrying it.
+- **A careless drag does nothing.** A window comes off the screen after a pull of about 24 pixels.
+- **A fifth window** takes the place of the one you were typing in, which goes back to the world.
+- **A group can mix workspaces.** Each window still goes back to its own.
+- **Tiling a floor** replaces what was on that screen. The windows keep the order they stand in, and with three, the one you were using gets the large tile.
+
+## One of the group on its own
+
+Open an app, or switch to a window outside the group, and it has the screen to itself. The group is kept behind it: go to any of its windows and all of them come back.
+
+An app's maximize button does this for a window in the group. Press it again and the group returns.
+
+An app that can't grow, such as a calculator, sits in the middle of its tile at its own size.
+
+## Fullscreen
+
+<kbd>Super</kbd>+<kbd>f</kbd>, or the app itself, makes a window cover the whole screen, gap and panels included. Leave fullscreen and it is back in its tile.
+
+## More than one screen
+
+Each screen has its own group. Looking around or walking sends back only the windows on the screen your pointer is on; the others keep theirs. <kbd>Super</kbd>+<kbd>o</kbd> moves the window you're using to the next screen.
+
+With <Key k="outputs.model" /> set to `mirror`, all screens show the same group.
+
+## The orb gets out of the way
+
+While windows fill its screen, Familiar's orb shrinks into its corner. <Key k="shell.focused_orb" value /> picks how:
+
+- **`rim`** leaves a short piece of the orb's rim, curved round the corner in the gap. It takes no room.
+- **`clock`** is a small clock that always shows the time. The windows leave it a strip 32 pixels wide on the side it is on.
+
+The whole orb comes back when your pointer reaches its corner, and when it has something to show you, such as a notification or the volume. It then covers a corner of a window for a moment. The windows never move for it. Until it is back, clicks in that corner go to the window.
+
+You can also choose in Familiar's Settings, under Corner.

@@ -98,9 +98,9 @@ primary = "DP-1"
 
 Saving a new model eases the screens from one view to the other; leaving `independent`, each screen springs back to carrying on from the main one. You land on a new window on the screen under the pointer. A screen hung above another shows the floor above, so a window you open with the pointer up there opens [upstairs](/docs/start/workspaces/#where-a-new-window-opens). The space between floors follows your tallest screen.
 
-<kbd>Super</kbd>+<kbd>o</kbd> turns you until the window you're at is on the next screen. In Strata you stand on the floor, so a window can stand too low for a screen that hangs high. Spatil says so and leaves it where it is.
+<kbd>Super</kbd>+<kbd>o</kbd> moves the window you're using to the next screen. If the window is at its place in the world, you turn until it shows there. In Strata you stand on the floor, so a window can stand too low for a screen that hangs high. Spatil says so and leaves it where it is.
 
-Present and Fullscreen bring a window to the screen under the pointer, sized to that screen, and an app that asks to go fullscreen on a particular screen gets that one. Each screen can hold its own fullscreen window. Presenting a window dims the world only on its own screen, and the others carry on as before. In `mirror` they always use the main screen.
+Each screen has its own [group of windows](/docs/start/tiling/). A window you go to comes up on the screen under the pointer, at that screen's size, and the other screens keep theirs. Fullscreen covers the screen the window is on, and an app that asks for a particular screen gets that one. In `mirror` there is one group, and it uses the main screen.
 
 Familiar lives on one screen: the main one, until you drag the orb to a corner of another. It remembers that screen, and its card, Level, banners and crown open there. While a fullscreen window covers that screen, the orb stands aside; a fullscreen window on another screen doesn't move it.
 
@@ -116,7 +116,7 @@ Apps are told the scale of the screen they are on, and are told again when they 
 - Other apps draw at the scale rounded up, 2 for 1.25, and Spatil shrinks them to fit.
 - Apps that know nothing of scale draw at 1 and are stretched, so they look soft. They are still the right size.
 
-A window is the same size in the world at any scale, so dragging it from a 2x screen to a 1x one doesn't make it jump in size. A fullscreen or presented window from an app that supports fractional scaling lands at one of its pixels per screen pixel.
+A window is the same size in the world at any scale, so dragging it from a 2x screen to a 1x one doesn't make it jump in size. A window on your screen or fullscreen, from an app that supports fractional scaling lands at one of its pixels per screen pixel.
 
 The scale can change while Spatil runs: save the config, use a display tool or Familiar's Displays panel, or run `spatil msg output eDP-1 scale 1.5`. Apps on that screen are told the new scale straight away.
 
@@ -125,7 +125,7 @@ The scale can change while Spatil runs: save the config, use a display tool or F
 Plug a screen in and it lights up as its entry says, or else at its preferred mode, right of the others. Unplug it and Spatil carries on with the screens you still have:
 
 - Every window keeps its place. One that only that screen showed is still beside the others: turn or walk to it, or use <kbd>Super</kbd> with an arrow.
-- A fullscreen or presented window it showed goes back to its place in the world.
+- A window that filled it, fullscreen or tiled, goes back to its place in the world.
 - Bars and panels that asked for that screen close, as the protocol expects. Ones that didn't ask move to the main screen.
 - If it held Familiar, Familiar moves to the main screen. It goes back when that screen returns, if you had left it there.
 
