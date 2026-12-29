@@ -124,7 +124,7 @@ impl Familiar {
                     }
                 }
                 Section::Calm => {
-                    c.plate("calm.plate", [x0 + 16.0, top, 348.0, h], 14.0, hex("#1D2128"));
+                    widgets::group(c, "calm.plate", x0, top, h);
                     c.text("calm.title", "Calm world on battery", x0 + 28.0, top + 12.0, 13.0, 500, 0.0, hex("#F2F4F8"));
                     let text = "Pause particles, and render the world at 30 Hz while nothing moves.";
                     c.paragraph("calm.detail", text, x0 + 28.0, top + 32.0, 276.0, 11.5, 400, 16.1, hex("#9AA3AF"), Align::Left);

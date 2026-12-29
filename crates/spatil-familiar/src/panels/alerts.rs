@@ -204,12 +204,8 @@ impl Familiar {
                 let r = [bx, by, w, 30.0];
                 let t = Target::AlertAction(i, a);
                 let hover = self.hovering(&t);
-                if a == 0 {
-                    c.plate(&format!("alert.{i}.action.{a}"), r, 9.0, hex("#F2F4F8"));
-                    widgets::centred_text(c, &format!("alert.{i}.action.{a}"), label, r, 12.0, 500, hex("#0F1216"));
-                } else {
-                    widgets::button(c, &format!("alert.{i}.action.{a}"), r, 9.0, Style::Icon(Some("#2B3037")), label, 12.0, 500, hover);
-                }
+                let style = if a == 0 { Style::Primary } else { Style::Secondary };
+                widgets::button(c, &format!("alert.{i}.action.{a}"), r, 9.0, style, label, 12.0, 500, hover);
                 self.card.hits.push(t, r);
                 bx += w + 8.0;
             }

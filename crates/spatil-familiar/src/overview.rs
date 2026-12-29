@@ -188,11 +188,17 @@ impl Familiar {
         }
     }
 
-    #[allow(clippy::too_many_arguments)]
-    fn tile_text(&self, c: &mut Canvas, id: &str, x: f32, y: f32, title: &str, detail: &str, width: f32) {
+    /// What every tile has: its plate, icon, title and detail, and a chevron if it leads somewhere.
+    fn draw_tile(&mut self, c: &mut Canvas, [x, y]: [f32; 2], id: &str, title: &str, detail: &str, leads: bool, target: &Target) {
+        c.plate(&format!("tile.{id}.plate"), [x, y, 170.0, 58.0], 14.0, widgets::fill("#1D2128", self.hovering(target)));
+        c.icon(&format!("tile.{id}.icon"), id, x + 21.0, y + 21.0);
         c.text(&format!("tile.{id}.title"), title, x + 58.0, y + 12.5, 13.0, 500, 0.0, hex("#F2F4F8"));
+        let width = if leads { 82.0 } else { 102.0 };
         let (detail, _) = spatil_hud::text::fit(detail, &c.font, 11.5, 400, width);
         c.text(&format!("tile.{id}.detail"), &detail, x + 58.0, y + 30.5, 11.5, 400, 0.0, hex("#9AA3AF"));
+        if leads {
+            c.icon(&format!("tile.{id}.chevron"), "chevron", x + 146.0, y + 22.0);
+        }
     }
 
     fn draw_tiles(&mut self, c: &mut Canvas, x0: f32, top: f32, data: &ControlData) {
@@ -202,18 +208,14 @@ impl Familiar {
         // Wi-Fi: the chip toggles the radio (not when hard-blocked), the text pushes the panel.
         let (x, y) = at(0.0, 0.0);
         if self.panel_source(Panel::Wifi) == Source::Absent {
-            self.draw_absent_tile(c, "wifi", x, y, "Wi-Fi", "wifi", Target::WifiText);
+            self.draw_absent_tile(c, "wifi", x, y, "Wi-Fi", Target::WifiText);
         } else {
-            let text_hover = self.hovering(&Target::WifiText);
-            c.plate("tile.wifi.plate", [x, y, 170.0, 58.0], 14.0, widgets::fill("#1D2128", text_hover));
+            self.draw_tile(c, [x, y], "wifi", "Wi-Fi", &wifi_detail(data), true, &Target::WifiText);
             let ring_box = [x + 10.0, y + 10.0, 38.0, 38.0];
             let signal = data.current.as_ref().filter(|_| data.wifi_on).map_or(0.0, |n| n.strength as f32 / 100.0);
             widgets::ring(c, "tile.wifi.ring", ring_box, signal, hex("#F2F4F8"));
             let chip_hover = !data.wifi_blocked && self.hovering(&Target::WifiChip);
             widgets::chip(c, "tile.wifi.chip", ring_box, chip_color(data.wifi_on, chip_hover));
-            c.icon("tile.wifi.icon", "wifi", x + 21.0, y + 21.0);
-            self.tile_text(c, "wifi", x, y, "Wi-Fi", &wifi_detail(data), 82.0);
-            c.icon("tile.wifi.chevron", "chevron", x + 146.0, y + 22.0);
             if !data.wifi_blocked {
                 self.hit(c, "tile.wifi.chip.hit", Target::WifiChip, ring_box);
             }
@@ -223,22 +225,18 @@ impl Familiar {
         // Bluetooth: the chip toggles the adapter (not when hard-blocked), the text pushes the panel.
         let (x, y) = at(1.0, 0.0);
         if self.panel_source(Panel::Bluetooth) == Source::Absent {
-            self.draw_absent_tile(c, "bluetooth", x, y, "Bluetooth", "bluetooth", Target::BluetoothText);
+            self.draw_absent_tile(c, "bluetooth", x, y, "Bluetooth", Target::BluetoothText);
         } else {
-            let text_hover = self.hovering(&Target::BluetoothText);
-            c.plate("tile.bluetooth.plate", [x, y, 170.0, 58.0], 14.0, widgets::fill("#1D2128", text_hover));
-            let ring_box = [x + 10.0, y + 10.0, 38.0, 38.0];
             let on = data.bluetooth_on;
-            let chip_hover = !data.bluetooth_blocked && self.hovering(&Target::BluetoothChip);
-            widgets::chip(c, "tile.bluetooth.chip", ring_box, chip_color(on, chip_hover));
-            c.icon("tile.bluetooth.icon", "bluetooth", x + 21.0, y + 21.0);
             let detail = match (&data.bluetooth_device, on) {
                 (_, false) => "Off".to_string(),
                 (Some(device), true) => device.clone(),
                 (None, true) => "On".to_string(),
             };
-            self.tile_text(c, "bluetooth", x, y, "Bluetooth", &detail, 82.0);
-            c.icon("tile.bluetooth.chevron", "chevron", x + 146.0, y + 22.0);
+            self.draw_tile(c, [x, y], "bluetooth", "Bluetooth", &detail, true, &Target::BluetoothText);
+            let ring_box = [x + 10.0, y + 10.0, 38.0, 38.0];
+            let chip_hover = !data.bluetooth_blocked && self.hovering(&Target::BluetoothChip);
+            widgets::chip(c, "tile.bluetooth.chip", ring_box, chip_color(on, chip_hover));
             if !data.bluetooth_blocked {
                 self.hit(c, "tile.bluetooth.chip.hit", Target::BluetoothChip, ring_box);
             }
@@ -253,40 +251,28 @@ impl Familiar {
 
         // Focus: the whole tile toggles the orb's hollow ring.
         let (x, y) = at(1.0, 1.0);
-        let hover = self.hovering(&Target::Focus);
-        c.plate("tile.focus.plate", [x, y, 170.0, 58.0], 14.0, widgets::fill("#1D2128", hover));
-        let ring_box = [x + 10.0, y + 10.0, 38.0, 38.0];
         let focus = self.agent.focus;
+        self.draw_tile(c, [x, y], "focus", "Focus", if focus { "On" } else { "Off" }, false, &Target::Focus);
+        let ring_box = [x + 10.0, y + 10.0, 38.0, 38.0];
         widgets::chip(c, "tile.focus.chip", ring_box, chip_color(focus, false));
-        c.icon("tile.focus.icon", "focus", x + 21.0, y + 21.0);
-        self.tile_text(c, "focus", x, y, "Focus", if focus { "On" } else { "Off" }, 102.0);
         self.card.hits.push(Target::Focus, [x, y, 170.0, 58.0]);
     }
 
     /// A tile whose service is absent: "Unavailable" on a `#2B3037` chip with no ring; the chip
     /// takes no clicks, the text area still pushes `text`'s panel.
-    #[allow(clippy::too_many_arguments)]
-    pub(crate) fn draw_absent_tile(&mut self, c: &mut Canvas, id: &str, x: f32, y: f32, title: &str, icon: &str, text: Target) {
-        let hover = self.hovering(&text);
-        c.plate(&format!("tile.{id}.plate"), [x, y, 170.0, 58.0], 14.0, widgets::fill("#1D2128", hover));
+    fn draw_absent_tile(&mut self, c: &mut Canvas, id: &str, x: f32, y: f32, title: &str, text: Target) {
+        self.draw_tile(c, [x, y], id, title, "Unavailable", true, &text);
         widgets::chip(c, &format!("tile.{id}.chip"), [x + 10.0, y + 10.0, 38.0, 38.0], hex("#2B3037"));
-        c.icon(&format!("tile.{id}.icon"), icon, x + 21.0, y + 21.0);
-        self.tile_text(c, id, x, y, title, "Unavailable", 82.0);
-        c.icon(&format!("tile.{id}.chevron"), "chevron", x + 146.0, y + 22.0);
         self.hit(c, &format!("tile.{id}.text.hit"), text, [x + 48.0, y, 122.0, 58.0]);
     }
 
     fn draw_battery_tile(&mut self, c: &mut Canvas, x: f32, y: f32, battery: &crate::control::Battery) {
-        let hover = self.hovering(&Target::Battery);
-        c.plate("tile.battery.plate", [x, y, 170.0, 58.0], 14.0, widgets::fill("#1D2128", hover));
         let ring_box = [x + 10.0, y + 10.0, 38.0, 38.0];
         let (level, detail) = (battery.percent as f32 / 100.0, battery_detail(battery));
+        self.draw_tile(c, [x, y], "battery", "Battery", &detail, true, &Target::Battery);
         let arc = if level <= 0.10 { hex("#F5A524") } else { hex("#F2F4F8") };
         widgets::ring(c, "tile.battery.ring", ring_box, level, arc);
         widgets::chip(c, "tile.battery.chip", ring_box, hex("#2B3037"));
-        c.icon("tile.battery.icon", "battery", x + 21.0, y + 21.0);
-        self.tile_text(c, "battery", x, y, "Battery", &detail, 78.0);
-        c.icon("tile.battery.chevron", "chevron", x + 146.0, y + 22.0);
         self.card.hits.push(Target::Battery, [x, y, 170.0, 58.0]);
     }
 

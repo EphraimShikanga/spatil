@@ -102,8 +102,7 @@ impl Familiar {
                 }
                 Section::Primary => {
                     let rect = [x0 + 16.0, top, 348.0, 42.0];
-                    c.plate("primary", rect, 12.0, hex("#F2F4F8"));
-                    widgets::centred_text(c, "primary", cap.kind.primary(), rect, 13.0, 600, hex("#0F1216"));
+                    widgets::button(c, "primary", rect, 12.0, widgets::Style::Primary, cap.kind.primary(), 13.0, 600, false);
                     self.card.hits.push(Target::CapturePrimary, rect);
                     c.paragraph("hint", HINT, x0 + 16.0, top + 48.0, 348.0, 11.0, 400, 15.0, hex("#9AA3AF"), Align::Center);
                 }

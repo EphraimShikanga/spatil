@@ -166,22 +166,15 @@ impl Familiar {
         if data.wifi_blocked {
             return self.panel_head(c, x0, top, "Wi-Fi", HeadEnd::DisabledSwitch);
         }
-        let back = [x0 + 10.0, top + 4.0, 32.0, 32.0];
-        let hover = self.card.hovered == Some(Target::Back);
-        widgets::button(c, "head.back", back, 10.0, Style::Icon(None), "", 0.0, 0, hover);
-        c.icon("head.back.icon", "back", x0 + 17.0, top + 11.0);
-        self.card.hits.push(Target::Back, back);
-        c.text("head.title", "Wi-Fi", x0 + 50.0, top + 10.0, 15.0, 600, 0.0, hex("#F2F4F8"));
-        let switch = [x0 + 328.0, top + 10.0, widgets::SWITCH_W, widgets::SWITCH_H];
-        widgets::switch(c, "head.switch", switch, self.card.wifi_switch.value.clamp(0.0, 1.0));
-        self.card.hits.push(Target::WifiSwitch, switch);
+        let knob = self.card.wifi_switch.value.clamp(0.0, 1.0);
+        self.panel_head(c, x0, top, "Wi-Fi", HeadEnd::SwitchAt(knob, Target::WifiSwitch));
     }
 
     fn draw_wifi_current(&mut self, c: &mut Canvas, x0: f32, top: f32, data: &ControlData) {
         let Some(net) = data.current.as_ref() else {
             return;
         };
-        c.plate("current.plate", [x0 + 16.0, top, 348.0, 57.0], 14.0, hex("#1D2128"));
+        widgets::group(c, "current.plate", x0, top, 57.0);
         c.plate("current.chip", [x0 + 28.0, top + 12.5, 32.0, 32.0], 16.0, hex("#4A90E2"));
         c.icon("current.icon", "wifi-current", x0 + 35.5, top + 20.0);
         let (ssid, _) = spatil_hud::text::fit(&net.ssid, &c.font, 13.0, 500, 184.5);
@@ -213,7 +206,7 @@ impl Familiar {
             let open = expanded.as_deref() == Some(net.ssid.as_str());
             let x = x0 + 16.0;
             if open {
-                c.plate(&format!("row.{i}.group"), [x, y, 348.0, EXPANDED], 14.0, hex("#1D2128"));
+                widgets::group(c, &format!("row.{i}.group"), x0, y, EXPANDED);
             } else {
                 widgets::row(c, &format!("row.{i}"), [x, y, 348.0, ROW], self.card.hovered.as_ref() == Some(&target));
             }

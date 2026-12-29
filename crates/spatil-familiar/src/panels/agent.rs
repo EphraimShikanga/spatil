@@ -172,8 +172,7 @@ impl Familiar {
                     let change_w = c.measure("Change", 13.0, 500, 0.0) + 36.0;
                     let change = [x0 + 364.0 - change_w, top, change_w, 40.0];
                     let doit = [x0 + 16.0, top, change[0] - 8.0 - (x0 + 16.0), 40.0];
-                    c.plate("doit", doit, 12.0, hex("#F2F4F8"));
-                    widgets::centred_text(c, "doit", "Do it", doit, 13.0, 600, hex("#0F1216"));
+                    widgets::button(c, "doit", doit, 12.0, Style::Primary, "Do it", 13.0, 600, false);
                     let hover = self.hovering(&Target::PlanChange);
                     widgets::button(c, "change", change, 12.0, Style::Icon(Some("#2B3037")), "Change", 13.0, 500, hover);
                     self.card.hits.push(Target::PlanDoIt, doit);
@@ -239,14 +238,14 @@ impl Familiar {
         }
         c.end_clip();
         let send = [x0 + 324.0, top + 6.0, 34.0, 34.0];
-        c.plate("ask.send", send, 10.0, hex("#F2F4F8"));
+        widgets::button(c, "ask.send", send, 10.0, Style::Primary, "", 0.0, 0, false);
         c.icon("ask.send.icon", "send", send[0] + 9.0, send[1] + 9.0);
         self.card.hits.push(Target::AskSend, send);
         c.paragraph("ask.hint", ASK_HINT, x0 + 20.0, top + 52.0, 340.0, 11.0, 400, 15.0, hex("#9AA3AF"), Align::Left);
     }
 
     fn draw_plan(&mut self, c: &mut Canvas, x0: f32, top: f32, h: f32) {
-        c.plate("plan.plate", [x0 + 16.0, top, 348.0, h], 14.0, hex("#1D2128"));
+        widgets::group(c, "plan.plate", x0, top, h);
         widgets::section_label(c, "plan", x0 + 30.0, top + 14.0, x0 + 350.0, "Plan", false, None);
         let mut y = top + 41.0;
         let heights = self.plan_step_heights();
@@ -276,7 +275,7 @@ impl Familiar {
     }
 
     fn draw_run(&mut self, c: &mut Canvas, x0: f32, top: f32, h: f32) {
-        c.plate("run.plate", [x0 + 16.0, top, 348.0, h], 14.0, hex("#1D2128"));
+        widgets::group(c, "run.plate", x0, top, h);
         let total = self.demo.run.len();
         let current = self.run_step().min(total.saturating_sub(1));
         let label = format!("Working · {} of {}", current + 1, total);

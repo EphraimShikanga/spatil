@@ -86,7 +86,7 @@ impl Familiar {
             match section {
                 Section::Head => self.panel_head(c, x0, top, "Sound", HeadEnd::None),
                 Section::Outputs => {
-                    c.plate("outputs.group", [x0 + 16.0, top, 348.0, h], 14.0, hex("#1D2128"));
+                    widgets::group(c, "outputs.group", x0, top, h);
                     let rows = widgets::radio_rows([x0 + 16.0, top, 348.0, h], 4.0, 40.0, listing.outputs.len());
                     for (i, row) in rows.into_iter().enumerate() {
                         let output = &listing.outputs[i];
@@ -144,7 +144,7 @@ impl Familiar {
     }
 
     fn draw_spatial(&mut self, c: &mut Canvas, x0: f32, top: f32, h: f32) {
-        c.plate("spatial.plate", [x0 + 16.0, top, 348.0, h], 14.0, hex("#1D2128"));
+        widgets::group(c, "spatial.plate", x0, top, h);
         c.text("spatial.title", "Spatial audio", x0 + 28.0, top + 12.0, 13.0, 500, 0.0, hex("#F2F4F8"));
         c.text("spatial.detail", "Sound comes from where each window is", x0 + 28.0, top + 30.0, 11.5, 400, 0.0, hex("#9AA3AF"));
         let on = self.demo.spatial;

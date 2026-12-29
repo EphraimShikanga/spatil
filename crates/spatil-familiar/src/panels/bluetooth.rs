@@ -167,7 +167,7 @@ impl Familiar {
                 }
                 Section::NearbyEmpty => widgets::empty_line(c, "nearby.empty", x0 + LIST_TEXT, top, "No devices found nearby"),
                 Section::Connected => {
-                    c.plate("connected.group", [x0 + 16.0, top, 348.0, h], 14.0, hex("#1D2128"));
+                    widgets::group(c, "connected.group", x0, top, h);
                     for (n, device) in self.bt_rows(BtState::Connected).iter().enumerate() {
                         let y = top + (CONNECTED_ROW + 1.0) * n as f32;
                         if n > 0 {

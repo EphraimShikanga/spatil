@@ -57,6 +57,8 @@ pub enum HeadEnd<'a> {
     Switch(&'a str, bool),
     /// A switch in the Disabled style: off, 50% opacity, no hover or click.
     DisabledSwitch,
+    /// A switch the panel eases itself, and what it does.
+    SwitchAt(f32, Target),
     /// A text button (12/500 `#9AA3AF`, padding 10, 30 tall).
     Action(&'a str),
     /// A plain label in the same place (the Map's world mode).
@@ -83,16 +85,25 @@ impl Familiar {
     /// Back, the title (15/600), and the row's end.
     pub(crate) fn panel_head(&mut self, c: &mut Canvas, x0: f32, top: f32, title: &str, end: HeadEnd) {
         let back = [x0 + 10.0, top + 4.0, 32.0, 32.0];
-        let hover = self.hovering(&Target::Back);
-        widgets::button(c, "head.back", back, 10.0, Style::Icon(None), "", 0.0, 0, hover);
+        // The title is part of the button.
+        let whole = [back[0], back[1], 40.0 + c.measure(title, 15.0, 600, 0.0) + 12.0, back[3]];
+        c.hit("head.back", back);
+        if self.hovering(&Target::Back) {
+            c.plate("head.back.hover", whole, 10.0, hex("#1D2128"));
+        }
         c.icon("head.back.icon", "back", x0 + 17.0, top + 11.0);
-        self.card.hits.push(Target::Back, back);
+        self.card.hits.push(Target::Back, whole);
         c.text("head.title", title, x0 + 50.0, top + 10.0, 15.0, 600, 0.0, hex("#F2F4F8"));
         match end {
             HeadEnd::None => {}
             HeadEnd::Switch(key, on) => {
                 let rect = [x0 + 328.0, top + 10.0, widgets::SWITCH_W, widgets::SWITCH_H];
                 self.switch_at(c, "head.switch", key, rect, on, Target::HeadSwitch);
+            }
+            HeadEnd::SwitchAt(value, target) => {
+                let rect = [x0 + 328.0, top + 10.0, widgets::SWITCH_W, widgets::SWITCH_H];
+                widgets::switch(c, "head.switch", rect, value);
+                self.card.hits.push(target, rect);
             }
             HeadEnd::DisabledSwitch => {
                 let rect = [x0 + 328.0, top + 10.0, widgets::SWITCH_W, widgets::SWITCH_H];

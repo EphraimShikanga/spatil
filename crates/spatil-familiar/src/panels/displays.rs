@@ -247,7 +247,7 @@ impl Familiar {
     }
 
     fn draw_screen(&mut self, c: &mut Canvas, x0: f32, top: f32, screen: &Screen) {
-        c.plate("screen.group", [x0 + 16.0, top, 348.0, 136.0], 14.0, hex("#1D2128"));
+        widgets::group(c, "screen.group", x0, top, 136.0);
         c.text("screen.name", &screen.label, x0 + 28.0, top + 9.5, 13.0, 500, 0.0, hex("#F2F4F8"));
         c.text("screen.mode", &screen.mode, x0 + 28.0, top + 27.5, 11.5, 400, 0.0, hex("#9AA3AF"));
         let row = top + 48.0;

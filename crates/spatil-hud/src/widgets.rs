@@ -296,6 +296,8 @@ pub fn text_input(c: &mut Canvas, id: &str, rect: Rect, input: &TextInput, focus
 pub enum Style {
     Secondary,
     Accent,
+    /// The one thing a panel is for: dark text on white.
+    Primary,
     /// No plate; `#9AA3AF` text that brightens on hover.
     Text,
     /// A plate in this colour (or none until hovered), around an icon.
@@ -307,6 +309,7 @@ pub fn button(c: &mut Canvas, id: &str, rect: Rect, radius: f32, style: Style, l
     match style {
         Style::Secondary => c.plate(id, rect, radius, fill("#2B3037", hover)),
         Style::Accent => c.plate(id, rect, radius, fill("#4A90E2", hover)),
+        Style::Primary => c.plate(id, rect, radius, hex("#F2F4F8")),
         Style::Text => c.hit(id, rect),
         Style::Icon(Some(base)) => c.plate(id, rect, radius, fill(base, hover)),
         Style::Icon(None) if hover => c.plate(id, rect, radius, hex("#1D2128")),
@@ -317,6 +320,7 @@ pub fn button(c: &mut Canvas, id: &str, rect: Rect, radius: f32, style: Style, l
     }
     let color = match style {
         Style::Text => fill("#9AA3AF", hover),
+        Style::Primary => hex("#0F1216"),
         _ => hex("#F2F4F8"),
     };
     centred_text(c, id, label, rect, size, weight, color);
@@ -415,6 +419,11 @@ pub fn segmented(c: &mut Canvas, id: &str, track: Rect, radius: f32, track_color
 
 pub fn radio_rows(group: Rect, pad: f32, row_h: f32, n: usize) -> Vec<Rect> {
     (0..n).map(|i| [group[0], group[1] + pad + row_h * i as f32, group[2], row_h]).collect()
+}
+
+/// The plate behind a panel's group of rows: the card's width without its padding.
+pub fn group(c: &mut Canvas, id: &str, x0: f32, top: f32, height: f32) {
+    c.plate(id, [x0 + 16.0, top, 348.0, height], 14.0, hex("#1D2128"));
 }
 
 // ---- Selectable card: a plate with an inset outline when chosen ----

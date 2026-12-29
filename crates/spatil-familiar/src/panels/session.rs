@@ -114,7 +114,7 @@ impl Familiar {
                     }
                 }
                 Section::Rows => {
-                    c.plate("rows.group", [x0 + 16.0, top, 348.0, h], 14.0, hex("#1D2128"));
+                    widgets::group(c, "rows.group", x0, top, h);
                     let mut y = top + 4.0;
                     for action in SessionAction::ROWS {
                         let id = match action {
@@ -165,8 +165,7 @@ impl Familiar {
         let cancel = [ok[0] - 8.0 - cancel_w, by, cancel_w, 32.0];
         let hover_cancel = self.hovering(&Target::SessionCancel);
         widgets::button(c, "confirm.cancel", cancel, 9.0, Style::Icon(Some("#343A43")), "Cancel", 12.0, 500, hover_cancel);
-        c.plate("confirm.ok", ok, 9.0, hex("#F2F4F8"));
-        widgets::centred_text(c, "confirm.ok", verb, ok, 12.0, 600, hex("#0F1216"));
+        widgets::button(c, "confirm.ok", ok, 9.0, Style::Primary, verb, 12.0, 600, false);
         self.card.hits.push(Target::SessionCancel, cancel);
         self.card.hits.push(Target::SessionConfirm, ok);
     }
