@@ -14,6 +14,7 @@ use spatil_world::body::{Body, Family, Pose};
 use spatil_world::camera::Camera;
 use spatil_world::mode;
 
+use super::textures::Choice;
 use super::backdrop::BackdropPipeline;
 use super::cursor::CursorDraw;
 use super::dmabuf::{query_dmabuf_modifiers, query_render_node_dev_t};
@@ -113,7 +114,7 @@ pub struct WgpuState {
     pub drawer_dim: (String, f32),
     pub focused_surface: Option<ObjectId>,
     /// The window lit up while you choose one, and its name.
-    pub choice: Option<(ObjectId, TexturedQuad)>,
+    pub choice: Option<(Choice, TexturedQuad)>,
     pub choosing: bool,
     /// How far the others are dimmed for it, 0..1.
     pub choice_dim: f32,

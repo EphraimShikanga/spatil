@@ -11,7 +11,7 @@ pub(crate) mod scenery;
 pub use spatil_hud::world::particles;
 pub mod scene_params;
 mod state;
-mod textures;
+pub(crate) mod textures;
 mod waiting;
 
 pub use dmabuf::{query_dmabuf_modifiers, query_render_modifiers};

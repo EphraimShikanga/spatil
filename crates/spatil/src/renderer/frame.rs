@@ -1,6 +1,6 @@
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
-use cgmath::{EuclideanSpace, InnerSpace, Matrix4, SquareMatrix, Vector3};
+use cgmath::{EuclideanSpace, InnerSpace, Matrix4, SquareMatrix, Vector3, Vector4};
 use spatil_hud::render::gpu::begin_pass;
 use spatil_hud::render::quad::{QuadUniform, hud_mvp, projected_mvp};
 use spatil_hud::render::texture::TexturedQuad;
@@ -457,10 +457,11 @@ impl WgpuState {
                 (entity, Look { window, solidity: window.solidity(eye, screen), behind: window.seen_from_behind(eye) })
             })
             .collect();
-        let chosen_window = self.choice.as_ref().and_then(|(id, _)| {
-            world.query::<&WaylandSurface>().iter().find(|(_, s)| s.id == *id).map(|(entity, _)| (id.clone(), family(entity).0))
-        });
-        let surface_of = |id: &ObjectId| chosen_window.as_ref().filter(|(chosen, _)| chosen == id).map(|(_, root)| *root);
+        let lit_by_choice = |id: &ObjectId| self.choice.as_ref().is_some_and(|(choice, _)| choice.lit.contains(id));
+        let chosen_ones: HashSet<hecs::Entity> =
+            world.query::<&WaylandSurface>().iter().filter(|(_, s)| lit_by_choice(&s.id)).map(|(entity, _)| family(entity).0).collect();
+        let below_all = self.choice.as_ref().is_some_and(|(choice, _)| choice.below_all_on.is_some());
+        let mut around: Vec<Matrix4<f32>> = Vec::new();
         let back_colour = [self.orb.body_color[0] * BACK_LIFT, self.orb.body_color[1] * BACK_LIFT, self.orb.body_color[2] * BACK_LIFT, 1.0];
         let mut windows = Windows::default();
         for (entity, (transform, wayland_surface, popup, modal_dim)) in world
@@ -494,13 +495,13 @@ impl WgpuState {
                 .position(|(qid, _)| *qid == wayland_surface.id)
             {
                 let model = transform.world_matrix;
-                let chosen = self.choosing && self.choice.as_ref().is_some_and(|(id, _)| *id == wayland_surface.id);
+                let chosen = self.choosing && lit_by_choice(&wayland_surface.id);
                 // One that fills the screen is plainly the one you're using.
                 let lit = chosen || !self.choosing && state != Some(Raised::Fullscreen) && self.focused_surface.as_ref() == Some(&wayland_surface.id);
                 // A pixel of the screen, as far away as the window is.
                 let pixel = -view.nearness(&model) * screen.pixel;
                 let least = if chosen { CHOSEN_EDGE } else { LIT_EDGE };
-                let passed_over = self.choice.as_ref().is_some_and(|(id, _)| Some(family(window).0) != surface_of(id));
+                let passed_over = self.choice.is_some() && !chosen_ones.contains(&family(window).0);
                 let dimmed = if passed_over && state.is_none() { self.choice_dim * self.interaction.choice_dim } else { 0.0 };
                 let quad = &self.quads[idx].1.quad;
                 self.queue.write_buffer(
@@ -546,7 +547,9 @@ impl WgpuState {
                     None => &mut windows.ambient,
                 };
                 list.push((Drawn::Surface(idx), key));
-                if chosen && let Some(name) = self.prepare_name(view, screen, &model, state.is_some()) {
+                if below_all && lit_by_choice(&wayland_surface.id) {
+                    around.push(model);
+                } else if chosen && let Some(name) = self.prepare_name(view, screen, &model, state.is_some()) {
                     windows.names.push((name, key));
                 }
                 if let Some(look) = look.filter(|l| l.behind && popup.is_none())
@@ -555,6 +558,9 @@ impl WgpuState {
                     list.push((label, key + POPUP_SORT_EPSILON));
                 }
             }
+        }
+        if below_all && let Some(name) = self.prepare_name_below(view, target, &around) {
+            windows.names.push((name, 0.0));
         }
         if !world_hidden {
             self.prepare_waiting(view, target, window_alpha, back_colour, &mut windows);
@@ -647,6 +653,32 @@ impl WgpuState {
             * Matrix4::from_nonuniform_scale(size[0], size[1], 1.0);
         let uniform = QuadUniform { model: model.into(), ..QuadUniform::flat(view.view_proj * model, quad, self.choice_dim) };
         self.queue.write_buffer(&quad.uniform_buffer, 0, bytemuck::cast_slice(&[uniform]));
+        Some(Drawn::Name)
+    }
+
+    /// Puts the name of what you're choosing on the screen itself, below all of `around`.
+    fn prepare_name_below(&self, view: &View, target: &RenderTarget, around: &[Matrix4<f32>]) -> Option<Drawn> {
+        const BELOW: f32 = 16.0;
+        const INSIDE: f32 = 12.0;
+        let (_, quad) = self.choice.as_ref().filter(|(choice, _)| choice.below_all_on.as_deref() == Some(target.name))?;
+        let (w, h) = target.logical();
+        let corners = [(-0.5, -0.5), (0.5, -0.5), (0.5, 0.5), (-0.5, 0.5)];
+        let seen = around.iter().flat_map(|model| corners.map(|(x, y)| view.view_proj * model * Vector4::new(x, y, 0.0, 1.0)));
+        let seen = seen.filter(|at| at.w > 1e-3).map(|at| [(at.x / at.w + 1.0) / 2.0 * w, (1.0 - at.y / at.w) / 2.0 * h]);
+        let across = seen.fold(None, |all: Option<[f32; 3]>, [x, y]| {
+            let [left, right, bottom] = all.unwrap_or([x, x, y]);
+            Some([left.min(x), right.max(x), bottom.max(y)])
+        });
+        // An empty one: about where its first window will stand.
+        let [left, right, bottom] = across.unwrap_or([0.0, w, h / 2.0]);
+        let size = [quad.width, quad.height].map(|px| px as f32 / LABEL_SCALE as f32);
+        let within = |at: f32, side: f32, whole: f32| at.min(whole - side - INSIDE).max(INSIDE);
+        let x = within((left + right - size[0]) / 2.0, size[0], w);
+        let y = within(bottom + BELOW, size[1], h);
+        let scale = target.scale.max(0.1) as f32;
+        let pixel = |at: f32| (at * scale).round() / scale;
+        let mvp = hud_mvp([pixel(x), pixel(y), size[0], size[1]], w, h);
+        self.queue.write_buffer(&quad.uniform_buffer, 0, bytemuck::cast_slice(&[QuadUniform::flat(mvp, quad, self.choice_dim)]));
         Some(Drawn::Name)
     }
 

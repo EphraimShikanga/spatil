@@ -20,7 +20,7 @@ impl SpatilState {
     }
 
     /// Every window standing in its place, but for `these`.
-    fn standing_but(&self, these: &[Entity]) -> Vec<Window> {
+    pub(crate) fn standing_but(&self, these: &[Entity]) -> Vec<Window> {
         let everyone = self.villages.everyone().into_iter();
         everyone.filter(|w| !these.contains(w) && !self.is_raised(*w)).filter_map(|w| self.landing_window(w)).collect()
     }

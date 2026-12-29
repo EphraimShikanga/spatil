@@ -24,7 +24,7 @@ pub mod stranded;
 pub mod docking;
 pub mod drawer;
 pub mod switching;
-pub mod village_switch;
+pub mod villages;
 pub mod waiting;
 pub mod window_back;
 
@@ -157,7 +157,6 @@ pub struct SpatilState {
     /// Windows by when they last had keyboard focus, most recent first.
     pub mru: Vec<hecs::Entity>,
     pub switching: Option<switching::Switching>,
-    pub village_switch: Option<village_switch::VillageSwitch>,
     /// What the pointer, a menu or the keyboard is doing to a workspace's name.
     pub names: crate::input::name_handle::NameHandle,
     pub kept_keys: crate::input::keyboard::KeptKeys,
@@ -457,7 +456,6 @@ impl SpatilState {
             escaped: None,
             mru: Vec::new(),
             switching: None,
-            village_switch: None,
             names: Default::default(),
             kept_keys: Default::default(),
             villages: Default::default(),
@@ -678,7 +676,6 @@ impl SpatilState {
         self.tick_waiting();
         self.tick_giving(dt_ms);
         self.tick_names_held(dt_ms);
-        self.tick_village_switch(dt_ms);
         self.follow_layout();
         self.tick_carrying(dt_ms);
         let family = self.standing_family();

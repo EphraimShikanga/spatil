@@ -10,6 +10,16 @@ pub struct SurfaceQuad {
     pub shadow_bind_group: wgpu::BindGroup,
 }
 
+/// What you're choosing.
+pub struct Choice {
+    /// Its windows' surfaces.
+    pub lit: Vec<ObjectId>,
+    /// If it is a workspace.
+    pub village: Option<u32>,
+    /// The output whose screen has the name, below all of it. None: under the window, in the world.
+    pub below_all_on: Option<String>,
+}
+
 impl WgpuState {
     pub fn upload_shm_texture(
         &mut self,
@@ -78,9 +88,9 @@ impl WgpuState {
         self.backs.push((id, quad));
     }
 
-    pub fn set_choice(&mut self, id: ObjectId, name: &TrayPixmap) {
+    pub fn set_choice(&mut self, choice: Choice, name: &TrayPixmap) {
         let quad = self.hud.quads.texture(&self.device, &self.queue, name.width, name.height, name.width * 4, &name.bgra, true);
-        (self.choice, self.choosing) = (Some((id, quad)), true);
+        (self.choice, self.choosing) = (Some((choice, quad)), true);
     }
 
     pub fn remove_back(&mut self, id: &ObjectId) {

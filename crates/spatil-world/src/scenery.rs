@@ -179,6 +179,15 @@ pub fn constellations<W: Copy + PartialEq>(layout: &Layout, villages: &Villages<
         .collect()
 }
 
+/// Where a village's stars are, for one that has them.
+pub fn stars<W: Copy + PartialEq>(layout: &Layout, villages: &Villages<W>, village: u32) -> Vec<Vector3<f32>> {
+    let square = villages.village(village).and_then(|v| v.squares.first()).filter(|_| layout.family == Family::Open);
+    let Some(foot) = square.map(|square| constellation_at(layout, square)) else { return Vec::new() };
+    // They turn with you, so each is somewhere on a ring; this is the box round that.
+    let ring = |[a, up, _]: [f32; 3]| [(-a, -a), (-a, a), (a, -a), (a, a)].map(|(x, z)| foot + Vector3::new(x, up, z));
+    Constellation::of(village).stars.into_iter().flat_map(|(at, _)| ring(at)).collect()
+}
+
 /// At the corner to the left of a square's first building, out of sight from any window.
 fn constellation_at(layout: &Layout, square: &Square) -> Vector3<f32> {
     let heading = square.heading + FRAC_PI_4;

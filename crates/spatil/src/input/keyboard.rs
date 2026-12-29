@@ -279,10 +279,7 @@ impl SpatilState {
             Some(Handled::Act(Action::FocusPrev)) => self.switch_windows(false, &mods),
             Some(Handled::Act(Action::NextVillage)) => self.switch_villages(true, &mods),
             Some(Handled::Act(Action::PrevVillage)) => self.switch_villages(false, &mods),
-            Some(Handled::CancelSwitch) => {
-                self.finish_switch(false);
-                self.finish_village_switch(false);
-            }
+            Some(Handled::CancelSwitch) => self.finish_switch(false),
             Some(Handled::TileCandidate) => self.tile_candidate(),
             Some(Handled::PutBack) => self.cancel_drag(),
             Some(Handled::StopWaiting) => self.stop_waiting(),
@@ -367,7 +364,7 @@ impl SpatilState {
             Action::FocusNext | Action::FocusPrev => {}
             Action::NextVillage | Action::PrevVillage => {
                 self.switch_villages(action == Action::NextVillage, &ModifiersState::default());
-                self.finish_village_switch(true);
+                self.finish_switch(true);
             }
             Action::Village(number) => self.go_to_village(number),
             Action::WorkspaceMenu => self.open_workspace_menu(),

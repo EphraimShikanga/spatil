@@ -99,9 +99,9 @@ impl WgpuState {
         self.hud.quads.texture(&self.device, &self.queue, label.width, label.height, label.width * 4, &label.bgra, true)
     }
 
-    /// `lit` is drawn over the finished world, each with how much of it shows.
-    pub fn set_scenery(&mut self, blocks: impl Iterator<Item = Block>, lit: impl Iterator<Item = (Block, f32)>) {
-        let drawn = [blocks.map(|b| self.instance(&b, 1.0)).collect(), lit.map(|(b, shown)| self.instance(&b, shown)).collect()];
+    /// `blocks` each with how bright it is, `lit` with how much of it shows over the finished world.
+    pub fn set_scenery(&mut self, blocks: impl Iterator<Item = (Block, f32)>, lit: impl Iterator<Item = (Block, f32)>) {
+        let drawn = [blocks.map(|(b, bright)| self.instance(&b, bright, 1.0)).collect(), lit.map(|(b, shown)| self.instance(&b, 1.0, shown)).collect()];
         let bytes = |all: &[Vec<SolidInstance>; 2]| all.each_ref().map(|some| bytemuck::cast_slice::<_, u8>(some).to_vec());
         if bytes(&drawn) != bytes(&self.scenery.drawn) {
             self.scenery.solid.set(&self.device, &self.queue, &drawn[0], &drawn[1]);
@@ -109,11 +109,11 @@ impl WgpuState {
         }
     }
 
-    fn instance(&self, block: &Block, shown: f32) -> SolidInstance {
+    fn instance(&self, block: &Block, bright: f32, shown: f32) -> SolidInstance {
         let (star, space) = (self.aether.particle_color, self.aether.void_color);
         let (color, look) = match block.part {
-            Part::Star => (lerp4(space, star, 0.75), [0.6, 1.0]),
-            Part::Line => (lerp4(space, star, 0.22), [0.6, 0.0]),
+            Part::Star => (lerp4(space, star, (0.75 * bright).min(1.0)), [0.6, 1.0]),
+            Part::Line => (lerp4(space, star, (0.22 * bright).min(1.0)), [0.6, 0.0]),
             Part::Pane | Part::Edge => (self.orb.accent_color, [1.0, 0.0]),
         };
         let alpha = match block.part {
@@ -143,6 +143,7 @@ impl WgpuState {
         );
         let mut order: Vec<(usize, f32)> = Vec::new();
         let dimmed = 1.0 - self.interaction.choice_dim * self.choice_dim;
+        let chosen = self.choice.as_ref().and_then(|(choice, _)| choice.village);
         for (index, name) in self.scenery.names.iter().enumerate().filter(|(_, n)| n.now.shown > 0.0) {
             let now = &name.now;
             let distance = (now.sign.at - view.eye.to_vec()).magnitude();
@@ -151,6 +152,8 @@ impl WgpuState {
             // Only as wide as it is written, from its first letter.
             let written = Matrix4::from_translation(Vector3::unit_x() * (now.written - 1.0) / 2.0)
                 * Matrix4::from_nonuniform_scale(now.written.max(1e-3), 1.0, 1.0);
+            // The one you're choosing has its name below it instead.
+            let dimmed = if chosen == Some(now.sign.village) { 1.0 - self.choice_dim } else { dimmed };
             let mut uniform = QuadUniform::flat(view.view_proj * model * written, &name.quad, alpha * now.shown * dimmed);
             uniform.uv_scale[0] *= now.written;
             self.queue.write_buffer(&name.quad.uniform_buffer, 0, bytemuck::cast_slice(&[uniform]));
@@ -164,6 +167,16 @@ impl WgpuState {
         }
         order.sort_by(|a, b| b.1.total_cmp(&a.1));
         order.into_iter().map(|(index, _)| index).collect()
+    }
+
+    /// How bright a village's stars are, while you choose where to go.
+    pub fn starlight(&self, village: u32) -> f32 {
+        let chosen = self.choice.as_ref().and_then(|(choice, _)| choice.village);
+        match chosen {
+            None => 1.0,
+            Some(chosen) if chosen == village => 1.0 + self.choice_dim,
+            Some(_) => 1.0 - self.interaction.choice_dim * self.choice_dim,
+        }
     }
 
     /// Where a name is drawn for this eye, and how strongly at rest.

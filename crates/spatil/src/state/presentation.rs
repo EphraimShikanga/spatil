@@ -324,8 +324,8 @@ impl SpatilState {
             "chooser": self.familiar.chooser_report(),
             "drag": self.drag_report(),
             "names": self.names_report(),
-            "switch_candidate": self.switching.as_ref().and_then(|s| s.session.candidate())
-                .and_then(|e| self.world.get::<&WaylandSurface>(e).ok().map(|s| s.window_id)),
+            "switch_candidate": self.switch_candidate().0,
+            "switch_workspace": self.switch_candidate().1,
             "choosing": self.switching.as_ref().is_some_and(|s| s.choosing()),
             "opening": self.opening_report(),
             "waiting": self.waiting_report(),

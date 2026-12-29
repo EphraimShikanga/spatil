@@ -99,9 +99,10 @@ impl SpatilState {
             }
             s.grown > 0.0
         });
-        let blocks: Vec<Block> = standing
-            .values()
-            .flat_map(|s| drawing(&s.blocks, Easing::EaseOutCubic.apply(s.grown)))
+        let blocks: Vec<(Block, f32)> = standing
+            .iter()
+            .map(|(village, s)| (self.wgpu_state.starlight(*village), drawing(&s.blocks, Easing::EaseOutCubic.apply(s.grown))))
+            .flat_map(|(bright, blocks)| blocks.into_iter().map(move |block| (block, bright)))
             .collect();
         self.light_the_landing(dt_ms);
         let lit = self.standings.lit.iter().flat_map(|l| l.blocks.iter().map(|b| (*b, l.shown)));

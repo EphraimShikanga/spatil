@@ -1,6 +1,6 @@
 //! Where you end up in front of a window, on the screen it should land on.
 
-use cgmath::{InnerSpace, Matrix3, Matrix4, Quaternion, Rotation, Vector3};
+use cgmath::{InnerSpace, Matrix, Matrix3, Matrix4, Quaternion, Rotation, Vector3};
 
 use crate::body::{FLOOR_GAP, Family, Pose};
 
@@ -86,13 +86,17 @@ impl Window {
         (eye - self.centre).dot(self.normal()) < 0.0
     }
 
-    /// How solid it is for an eye at `eye`: 1, down to 0 as you walk through it.
-    pub fn solidity(&self, eye: Vector3<f32>, screen: &Screen) -> f32 {
-        let to = eye - self.centre;
+    /// From a point to the nearest part of it.
+    pub(crate) fn distance(&self, point: Vector3<f32>) -> f32 {
+        let to = point - self.centre;
         let aside = (to.dot(self.right()).abs() - self.size[0] / 2.0).max(0.0);
         let above = (to.dot(self.up()).abs() - self.size[1] / 2.0).max(0.0);
-        let distance = Vector3::new(aside, above, to.dot(self.normal())).magnitude();
-        let near = distance * screen.pixel / self.pixel;
+        Vector3::new(aside, above, to.dot(self.normal())).magnitude()
+    }
+
+    /// How solid it is for an eye at `eye`: 1, down to 0 as you walk through it.
+    pub fn solidity(&self, eye: Vector3<f32>, screen: &Screen) -> f32 {
+        let near = self.distance(eye) * screen.pixel / self.pixel;
         ((near - GONE_AT) / (SOLID_FROM - GONE_AT)).clamp(0.0, 1.0)
     }
 
@@ -122,12 +126,12 @@ impl Window {
         self.centre + self.right() * (x * self.size[0] / 2.0) + self.up() * (y * self.size[1] / 2.0)
     }
 
-    fn corners(&self) -> [Vector3<f32>; 4] {
+    pub(crate) fn corners(&self) -> [Vector3<f32>; 4] {
         [(-1.0, -1.0), (1.0, -1.0), (1.0, 1.0), (-1.0, 1.0)].map(|(x, y)| self.point(x, y))
     }
 
     /// Where someone at `from`, going to `to`, comes through it: how far along, 0 to 1.
-    fn crossed(&self, from: Vector3<f32>, to: Vector3<f32>, room: f32) -> Option<f32> {
+    pub(crate) fn crossed(&self, from: Vector3<f32>, to: Vector3<f32>, room: f32) -> Option<f32> {
         let (a, b) = ((from - self.centre).dot(self.normal()), (to - self.centre).dot(self.normal()));
         if a * b >= 0.0 {
             return None;
@@ -232,35 +236,58 @@ fn before_all(windows: &[Window], others: &[Window], screen: &Screen) -> Option<
     let facing = level(windows.iter().map(Window::normal).sum());
     let facing = if facing.magnitude() > 1e-3 { facing } else { first.normal() };
     let mut pose = Pose::facing(-facing, first.up());
-    let axes = pose.axes();
-    // Right, up and towards you, from the first window.
-    let seen = |point: Vector3<f32>| {
-        let to = point - first.centre;
-        [to.dot(axes.x), to.dot(axes.y), to.dot(axes.z)]
-    };
-    let corners: Vec<[f32; 3]> = windows.iter().flat_map(Window::corners).map(seen).collect();
-    // For an eye `d` towards you, a corner is on the screen while the eye is between two lines
-    // that part as `d` grows: the furthest lines of all corners say where they have parted.
-    let sides = [BESIDE, ABOVE].map(|share| 1.0 - 2.0 * share);
-    let lines = [0, 1].map(|i| {
-        let (low, high) = (screen.centre[i] - screen.half[i] * sides[i], screen.centre[i] + screen.half[i] * sides[i]);
-        let least = corners.iter().map(|c| c[i] + high * c[2]).fold(f32::MIN, f32::max);
-        let most = corners.iter().map(|c| c[i] + low * c[2]).fold(f32::MAX, f32::min);
-        (low, high, least, most)
-    });
-    let in_view = lines.iter().map(|(low, high, least, most)| (least - most) / (high - low));
-    let small = windows.iter().map(|w| seen(w.centre)[2] + w.stood_back(screen));
-    let away = in_view.chain(small).fold(0.0, f32::max);
-    let eye_at = |away: f32| {
-        let [x, y] = lines.map(|(low, high, least, most)| (least + most - (low + high) * away) / 2.0);
-        first.centre + axes.x * x + axes.y * y + axes.z * away
-    };
+    let points: Vec<Vector3<f32>> = windows.iter().flat_map(Window::corners).collect();
+    let fit = Fit::new(&points, &pose, screen, [[BESIDE; 2], [ABOVE; 2]])?;
+    let small = windows.iter().map(|w| fit.nearer(w.centre) + w.stood_back(screen));
+    let away = small.fold(fit.away.max(0.0), f32::max);
     // From just off the windows straight back; what stands in that way stops you before it.
-    let near = corners.iter().map(|c| c[2]).fold(0.0, f32::max) + BEHIND;
-    let (from, to) = (eye_at(near), eye_at(away + BEHIND));
+    let near = points.iter().map(|p| fit.nearer(*p)).fold(0.0, f32::max) + BEHIND;
+    let (from, to) = (fit.eye(near), fit.eye(away + BEHIND));
     let stopped = others.iter().filter_map(|w| w.crossed(from, to, EDGE)).fold(1.0, f32::min);
-    pose.position = eye_at(near + (away + BEHIND - near) * stopped - BEHIND);
+    pose.position = fit.eye(near + (away + BEHIND - near) * stopped - BEHIND);
     Some(pose)
+}
+
+/// Where an eye turned like `pose` has all of some points in view: along a line, from `away` on.
+#[derive(Debug, Clone, Copy)]
+pub(crate) struct Fit {
+    about: Vector3<f32>,
+    axes: Matrix3<f32>,
+    /// Across and up: a point of the line, and how far it moves for each unit away.
+    line: [(f32, f32); 2],
+    /// How far towards the eye from the first point it has to be.
+    pub away: f32,
+}
+
+impl Fit {
+    /// `free` are the shares of the screen left free at the left and right, and below and above.
+    pub fn new(points: &[Vector3<f32>], pose: &Pose, screen: &Screen, free: [[f32; 2]; 2]) -> Option<Self> {
+        let mut fit = Self { about: *points.first()?, axes: pose.axes(), line: [(0.0, 0.0); 2], away: f32::MIN };
+        let seen: Vec<[f32; 3]> = points.iter().map(|p| (fit.axes.transpose() * (p - fit.about)).into()).collect();
+        for i in 0..2 {
+            let whole = 2.0 * screen.half[i];
+            let low = screen.centre[i] - screen.half[i] + whole * free[i][0];
+            let high = screen.centre[i] + screen.half[i] - whole * free[i][1];
+            // For an eye `d` towards you, a point is on the screen while the eye is between two
+            // lines that part as `d` grows: the furthest lines of all points say where they have
+            // parted.
+            let least = seen.iter().map(|c| c[i] + high * c[2]).fold(f32::MIN, f32::max);
+            let most = seen.iter().map(|c| c[i] + low * c[2]).fold(f32::MAX, f32::min);
+            fit.line[i] = ((least + most) / 2.0, -(low + high) / 2.0);
+            fit.away = fit.away.max((least - most) / (high - low));
+        }
+        Some(fit)
+    }
+
+    /// How far towards the eye a point is.
+    pub fn nearer(&self, point: Vector3<f32>) -> f32 {
+        (point - self.about).dot(self.axes.z)
+    }
+
+    pub fn eye(&self, away: f32) -> Vector3<f32> {
+        let [x, y] = self.line.map(|(at, by)| at + by * away);
+        self.about + self.axes * Vector3::new(x, y, away)
+    }
 }
 
 /// The distance at which one window pixel is one screen pixel, or further if it won't fit.
