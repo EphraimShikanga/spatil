@@ -8,7 +8,7 @@
 #   planned   a roadmap step, or a README pillar not yet in a phase
 #   idea      not planned yet
 # phase:  the roadmap step ("C2", "E1-E4"), "" when there is none
-# source: where it is recorded ("A3", "Ideas #7", "S1", "core", "pillar")
+# source: where it is recorded ("A3", "Ideas #7", "Ideas #11, #14", "S1", "core", "pillar")
 # demo:   real | capture | preview | none (how the site shows it)
 # docs:   docs page under /docs/, required for works
 # needs:  what must exist first, required for everything but works
@@ -475,6 +475,17 @@ demo = "none"
 docs = "start/app-drawer"
 
 [[feature]]
+slug = "first-steps"
+name = "A first level, not a tour"
+chapter = "find"
+status = "idea"
+phase = ""
+source = "Ideas #13"
+summary = "One line at a time, when it's useful: tap Super to open an app, hold it to look around. Do it once and the line never comes back."
+demo = "none"
+needs = "The map, after which the controls stop changing."
+
+[[feature]]
 slug = "overview"
 name = "Overview"
 chapter = "find"
@@ -753,7 +764,7 @@ chapter = "ask"
 status = "idea"
 phase = ""
 source = "Ideas #1"
-summary = "No history panel. Ask for \"the link I copied before lunch\" and it's back on the clipboard."
+summary = "Ask for \"the link I copied before lunch\" and it's back on the clipboard. What you copied stays on your computer, and passwords are never kept."
 demo = "preview"
 needs = "The agent (I7), and a local matcher so the model sees as little as possible."
 
@@ -792,7 +803,7 @@ chapter = "worlds"
 status = "idea"
 phase = ""
 source = "Ideas #2"
-summary = "A 360° image as the sky. It shifts as you orbit, and Aether's glass reflects it."
+summary = "A 360° image as the sky. It shifts as you look around, and Aether's glass reflects it."
 demo = "preview"
 needs = "Worlds."
 
@@ -902,15 +913,15 @@ needs = "World undo, and a decision on keeping history on disk."
 
 [[feature]]
 slug = "places"
-name = "Saved layouts"
+name = "The right workspace, offered"
 chapter = "time"
 status = "idea"
 phase = ""
 source = "Ideas #8"
-summary = "Named layouts, like Writing or Debugging, offered when the time, the network or the monitor fits."
+summary = "You reach the office Wi-Fi or plug in the big monitor, and the orb asks: open Work? It offers, and never opens anything by itself."
 demo = "preview"
 touch = "Save this arrangement as a place, and share it as a link."
-needs = "Session restore."
+needs = "Session restore, so a workspace can come back with its apps."
 
 [[feature]]
 slug = "session-restore"
@@ -1087,11 +1098,55 @@ name = "spatil-lock"
 chapter = "laptop"
 status = "idea"
 phase = ""
-source = "Ideas #11"
-summary = "A locker of our own: the orb grows to the centre as a large clock, over a picture of the world with no window contents."
+source = "Ideas #11, #14"
+summary = "A locker of our own. You drift back, the windows go dark, and the orb grows into a large clock in the middle. Each letter of your password lights a mark on it, and nothing of your windows shows."
 demo = "preview"
 touch = "An animation only. It never shows a field that looks like it takes a password."
 needs = "A design, and PAM in its own process."
+
+[[feature]]
+slug = "login-screen"
+name = "A login screen that matches"
+chapter = "laptop"
+status = "idea"
+phase = ""
+source = "Ideas #17"
+summary = "The orb is the first light on. Your name stands under its clock, and when the password is right the lights come on in your own world."
+demo = "none"
+needs = "spatil-lock, whose clock and password box it shares."
+
+[[feature]]
+slug = "closing-down"
+name = "Shutting down asks your apps first"
+chapter = "laptop"
+status = "idea"
+phase = ""
+source = "Ideas #17"
+summary = "Each app is asked to close, and its light goes out as it does. One with unsaved work stays lit, and you choose: go to it, or shut down anyway."
+demo = "none"
+needs = "A way to tell which app is still holding on to unsaved work."
+
+[[feature]]
+slug = "low-battery"
+name = "A warning before the battery runs out"
+chapter = "laptop"
+status = "idea"
+phase = ""
+source = "Ideas #16"
+summary = "The orb tells you in good time, in words, while there is still enough left to find the charger."
+demo = "none"
+needs = "A design for how it looks over a fullscreen film."
+
+[[feature]]
+slug = "safe-start"
+name = "A safe start"
+chapter = "laptop"
+status = "idea"
+phase = ""
+source = "Ideas #16"
+summary = "If your settings or an update break something, Spatil starts with plain defaults, so you can put it right."
+demo = "none"
+needs = "A way to notice that the last start went wrong."
 
 [[feature]]
 slug = "session-integration"
@@ -1119,6 +1174,17 @@ demo = "preview"
 touch = "This page dims itself after a minute without input."
 docs = "configure/session"
 config = ["idle.dim_after", "idle.lock_after", "idle.screen_off_after", "idle.suspend_after", "idle.suspend_on_battery_after", "idle.locked_screen_off_after", "idle.dim_to"]
+
+[[feature]]
+slug = "world-asleep"
+name = "The world falls asleep"
+chapter = "laptop"
+status = "idea"
+phase = ""
+source = "Ideas #15"
+summary = "Left alone, the light fades like dusk, the fog comes closer and everything stops. The orb is the last thing lit, counting down to the lock."
+demo = "none"
+needs = "Render on demand (H1), so a world that stands still costs nothing."
 
 [[feature]]
 slug = "kept-awake"
@@ -1250,10 +1316,76 @@ chapter = "others"
 status = "idea"
 phase = ""
 source = "Ideas #12"
-summary = "Share a window, a workspace or the view. Your accent and dark mode reach GTK and Qt apps."
+summary = "Share a window, a workspace or the view. Your accent and dark mode reach GTK and Qt apps, and an app can ask for a shortcut of its own."
 demo = "preview"
 touch = "The share picker."
 needs = "Screen sharing (F2) first."
+
+[[feature]]
+slug = "tablet-monitor"
+name = "A tablet as a second monitor"
+chapter = "screens"
+status = "idea"
+phase = ""
+source = "Ideas #12"
+summary = "Connect an Android tablet and it becomes one more pane of glass onto the world. Touch it, and you touch the world."
+demo = "none"
+needs = "A monitor that exists only in Spatil, and a decision on what runs on the tablet."
+
+[[feature]]
+slug = "password-prompts"
+name = "Password prompts for apps"
+chapter = "others"
+status = "idea"
+phase = ""
+source = "Ideas #16"
+summary = "When an app needs administrator rights, Spatil asks for your password. Today you need another program for that, or the app fails."
+demo = "none"
+needs = "A polkit agent, and a prompt no app can imitate."
+
+[[feature]]
+slug = "frozen-apps"
+name = "When an app stops responding"
+chapter = "others"
+status = "idea"
+phase = ""
+source = "Ideas #16"
+summary = "Spatil notices and asks you: wait for it, or close it?"
+demo = "none"
+needs = "A ping to each app, and a rule for how long is too long."
+
+[[feature]]
+slug = "crash-survival"
+name = "Apps that outlive a crash"
+chapter = "others"
+status = "idea"
+phase = ""
+source = "Ideas #16"
+summary = "If Spatil itself crashes, your apps and their unsaved work are still there when it comes back."
+demo = "none"
+needs = "Session restore, and a small process that keeps the apps connected meanwhile."
+
+[[feature]]
+slug = "usb-sticks"
+name = "USB sticks"
+chapter = "others"
+status = "idea"
+phase = ""
+source = "Ideas #16"
+summary = "Plug one in and the orb offers to open it, or to eject it safely."
+demo = "none"
+needs = "A service that hears about new drives."
+
+[[feature]]
+slug = "accessibility"
+name = "Easier to see and hear"
+chapter = "others"
+status = "idea"
+phase = ""
+source = "Ideas #16"
+summary = "A magnifier that is just a step closer, larger text, stronger contrast, and later a screen reader."
+demo = "none"
+needs = "A place for these in Settings, and the accessibility bus for the screen reader."
 
 [[feature]]
 slug = "xwayland"
