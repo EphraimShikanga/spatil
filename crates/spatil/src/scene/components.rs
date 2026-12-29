@@ -69,6 +69,9 @@ pub struct Asked;
 /// The app picked in the drawer, by its number, that this window's token names.
 pub struct PickedBy(pub u32);
 
+/// When you were last in this window, in milliseconds since 1970.
+pub struct LastUsed(pub u64);
+
 /// You left this window while it was fullscreen: switching back to it makes it fullscreen again.
 pub struct SteppedOut;
 

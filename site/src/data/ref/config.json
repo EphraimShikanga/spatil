@@ -1302,6 +1302,80 @@
       "description": [
         {
           "kind": "p",
+          "text": "Searching, in the app drawer. What you type is never kept."
+        }
+      ],
+      "keys": [
+        {
+          "description": [],
+          "name": "finds",
+          "optional": false,
+          "summary": "what the box finds, besides timers. Leave one out and it is never found",
+          "type": "array",
+          "value": "[\"windows\", \"apps\", \"workspaces\", \"panels\"]"
+        },
+        {
+          "description": [],
+          "name": "remember_days",
+          "optional": false,
+          "summary": "apps you pick often come first among those that fit as well. Picks count for this many days (0 to 365; 0 keeps nothing). Only how much you pick each app is kept, on this computer",
+          "type": "integer",
+          "value": "90"
+        },
+        {
+          "description": [],
+          "name": "forgive_typos",
+          "optional": false,
+          "summary": "when little else fits, find names with a typing mistake too",
+          "type": "bool",
+          "value": "true"
+        }
+      ],
+      "name": "search"
+    },
+    {
+      "array": false,
+      "commented": false,
+      "description": [
+        {
+          "kind": "p",
+          "text": "A timer: type \"timer 10\" in the app drawer."
+        }
+      ],
+      "keys": [
+        {
+          "description": [],
+          "name": "line",
+          "optional": false,
+          "summary": "a line round the screen's edge that gets shorter as time passes",
+          "type": "bool",
+          "value": "true"
+        },
+        {
+          "description": [],
+          "name": "line_width",
+          "optional": false,
+          "summary": "how thick it is, in pixels (2 to 6)",
+          "type": "integer",
+          "value": "3"
+        },
+        {
+          "description": [],
+          "name": "interrupts",
+          "optional": false,
+          "summary": "a finished timer also shows over a fullscreen window and with Focus on. If false, it waits until those end",
+          "type": "bool",
+          "value": "true"
+        }
+      ],
+      "name": "timer"
+    },
+    {
+      "array": false,
+      "commented": false,
+      "description": [
+        {
+          "kind": "p",
           "text": "Autostart: commands run once when Spatil starts, via `sh -c`. The working directory is this config dir, so a relative path like \"hooks/auto_place.py\" resolves to ~/.config/spatil/hooks/auto_place.py (scripts must be executable). Use this for bars, wallpaper, and event-driven hooks. Children inherit WAYLAND_DISPLAY and SPATIL_SOCKET. Uncomment to enable the bundled example hook."
         }
       ],

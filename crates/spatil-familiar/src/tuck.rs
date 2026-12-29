@@ -131,7 +131,10 @@ impl Familiar {
         let room = (self.params.margin + half) * std::f32::consts::SQRT_2 + half;
         self.tuck.near = stays_near(self.tuck.near, far, room, self.reach);
 
-        let whole = !self.focused || self.tuck.near || self.orb_held() || self.orb_needed();
+        let whole = match self.stands_aside && self.timer_shows() {
+            true => !self.timer.leaves || self.banner.shows(),
+            false => !self.focused || self.tuck.near || self.orb_held() || self.orb_needed(),
+        };
         let target = !whole as u8 as f32;
         if self.theme.fades {
             self.tuck.small.snap(target);
@@ -165,18 +168,36 @@ impl Familiar {
         let whole = whole.to_f32();
         match self.small() {
             small if small < 1e-3 => Tucked::whole(whole),
-            small => tucked(whole, self.zone.to_f32(), self.orb_corner(), self.params.focused, self.gap, small),
+            small => {
+                // Over a fullscreen window nothing of it stays.
+                let look = if self.stands_aside { FocusedOrb::Rim } else { self.params.focused };
+                tucked(whole, self.zone.to_f32(), self.orb_corner(), look, self.gap, small)
+            }
         }
+    }
+
+    /// How wide the gap is, for what is drawn for the usual one.
+    pub(crate) fn gaps(&self) -> f32 {
+        self.gap / RIM_GAP
+    }
+
+    pub(crate) fn gone_into_the_corner(&self) -> bool {
+        self.tuck.small.value > 0.99
+    }
+
+    /// Off the screen until now, it grows out of its corner.
+    pub(crate) fn come_from_the_corner(&mut self) {
+        self.tuck.small.snap(1.0);
     }
 
     /// The piece of its rim the orb leaves in the gap, wrapped round its corner.
     pub fn rim(&self) -> Option<GapLine> {
         let small = self.small();
         self.frame.as_ref()?;
-        if self.params.focused != FocusedOrb::Rim || small * RIM_LEN <= 1.0 {
+        if self.params.focused != FocusedOrb::Rim || self.stands_aside || small * RIM_LEN <= 1.0 {
             return None;
         }
-        let gaps = self.gap / RIM_GAP;
+        let gaps = self.gaps();
         let round = Round::new(self.zone.to_f32(), self.gap);
         // A camera or microphone in use shows on the rim, as its light does on the orb.
         let color = mix(hex("#AEB6C2"), self.params.palette.amber, self.agent.privacy_light());

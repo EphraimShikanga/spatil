@@ -940,6 +940,9 @@ impl SpatilState {
         if old.output != self.config.output {
             self.apply_output_config();
         }
+        if old.search.remember_days != self.config.search.remember_days {
+            self.weigh_apps();
+        }
         if old_outputs.model != self.config.outputs.model {
             if let Some(error) = self.config.outputs.model_mode().1 {
                 tracing::warn!("{error}");

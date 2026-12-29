@@ -19,13 +19,14 @@ forbid() {
     done
 }
 
-expected="spatil spatil-config spatil-familiar spatil-hud spatil-ipc spatil-services spatil-settings spatil-web spatil-world"
+expected="spatil spatil-config spatil-familiar spatil-find spatil-hud spatil-ipc spatil-services spatil-settings spatil-web spatil-world"
 if [[ $(xargs <<<"$members") != "$expected" ]]; then
     echo "FAIL: the workspace members are: $(xargs <<<"$members"); give a new one its rules here" >&2
     failed=1
 fi
 
 forbid spatil-config   smithay wgpu winit calloop zbus spatil spatil-hud spatil-familiar spatil-ipc spatil-services spatil-settings spatil-world
+forbid spatil-find     smithay wgpu winit calloop zbus tracing serde spatil spatil-config spatil-hud spatil-familiar spatil-ipc spatil-services spatil-settings spatil-web spatil-world
 forbid spatil-ipc      smithay wgpu winit calloop zbus tracing spatil spatil-config spatil-hud spatil-familiar spatil-services spatil-settings spatil-world
 forbid spatil-world    smithay wgpu winit calloop zbus hecs spatil spatil-hud spatil-familiar spatil-ipc spatil-services spatil-settings spatil-web
 forbid spatil-hud      smithay winit calloop zbus spatil spatil-familiar spatil-ipc spatil-services spatil-settings

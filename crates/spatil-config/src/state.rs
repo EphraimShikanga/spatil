@@ -2,6 +2,8 @@ use std::path::PathBuf;
 
 use serde::{Deserialize, Serialize};
 
+use crate::Habits;
+
 #[derive(Debug, Clone, Default, Deserialize, Serialize)]
 #[serde(default)]
 pub struct SessionState {
@@ -30,6 +32,9 @@ pub struct ShellState {
     /// The apps pinned in the drawer, by the name of their desktop file, in the order they were.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub pinned_apps: Vec<String>,
+    /// How much each app is picked in the drawer.
+    #[serde(skip_serializing_if = "Habits::is_empty")]
+    pub picked_apps: Habits,
 }
 
 impl SessionState {

@@ -1,7 +1,7 @@
 //! Familiar's host: the system's facts and data go in, its requests come out.
 
 use std::collections::HashSet;
-use std::time::{SystemTime, UNIX_EPOCH};
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use smithay::desktop::layer_map_for_output;
 use smithay::reexports::calloop::timer::{TimeoutAction, Timer};
@@ -34,11 +34,23 @@ fn source(present: bool) -> Source {
     if present { Source::Live } else { Source::Absent }
 }
 
-const SCAN_EVERY: std::time::Duration = std::time::Duration::from_secs(15);
-const DISCOVERY_CHECK: std::time::Duration = std::time::Duration::from_millis(500);
+const SCAN_EVERY: Duration = Duration::from_secs(15);
+const DISCOVERY_CHECK: Duration = Duration::from_millis(500);
 
 pub fn at(point: Point<f64, Logical>) -> geom::Point {
     geom::Point { x: point.x, y: point.y }
+}
+
+pub(crate) fn since_1970() -> Duration {
+    SystemTime::now().duration_since(UNIX_EPOCH).unwrap_or_default()
+}
+
+/// Milliseconds on a clock nobody sets, which goes on while the computer sleeps.
+fn boot_ms() -> u64 {
+    let mut now = libc::timespec { tv_sec: 0, tv_nsec: 0 };
+    // SAFETY: clock_gettime writes only into `now`, which outlives the call.
+    unsafe { libc::clock_gettime(libc::CLOCK_BOOTTIME, &mut now) };
+    now.tv_sec as u64 * 1000 + now.tv_nsec as u64 / 1_000_000
 }
 
 fn seconds_of_day() -> f32 {
@@ -156,6 +168,7 @@ impl SpatilState {
         (familiar.focused, familiar.gap) = (focused, gap);
         familiar.now_ms = self.start_time.elapsed().as_secs_f64() * 1000.0;
         familiar.seconds_of_day = seconds_of_day();
+        familiar.timer.now = boot_ms();
         familiar.idle_for_ms = self.last_input.elapsed().as_secs_f32() * 1000.0;
         familiar.zone = zone;
         familiar.pointer = pointer;
@@ -392,6 +405,9 @@ impl SpatilState {
             }
             Request::AppDrawer => self.toggle_drawer(),
             Request::OpenApp { id, shelf, icon } => self.open_app(&id, shelf, icon),
+            Request::GoToWindow(id) => self.found_window(id),
+            Request::GoToWorkspace(number) => self.go_to_village(number),
+            Request::OpenPanel(panel) => self.open_when_home(panel),
             Request::Pins(pins) => self.save_pins(pins),
             Request::MenuEvent { bus, path, id } => self.send_menu_event(bus, path, id),
             // Nothing to undo until the agent exists, and nothing behind the sample data.
@@ -610,6 +626,7 @@ impl SpatilState {
         let modules = self.shell_modules();
         self.familiar_facts();
         self.fill_familiar(&modules);
+        self.show_what_is_open();
         self.familiar.reach = self.reach();
         let was_whole = self.familiar.orb_whole();
         self.familiar.tick_orb(dt_ms);
@@ -636,7 +653,7 @@ impl SpatilState {
         hud.segments.clear();
         self.familiar.draw(hud, warn);
         self.wgpu_state.orb_frame = self.familiar.frame.clone();
-        self.wgpu_state.gap_line = self.familiar.rim();
+        self.wgpu_state.gap_lines = [self.familiar.timer_line(), self.familiar.rim()];
         let on = self.drawer_output().unwrap_or_default();
         self.wgpu_state.drawer_dim = (on, self.familiar.drawer_dim());
         self.familiar.tick_tooltip(dt_ms);

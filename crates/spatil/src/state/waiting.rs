@@ -72,6 +72,7 @@ impl SpatilState {
     /// An app picked in the drawer. `icon` is where it was on the screen, in Familiar's pixels.
     pub(crate) fn open_app(&mut self, id: &str, shelf: Shelf, icon: Option<[f32; 4]>) {
         let Some(app) = self.apps.list.iter().find(|app| app.id == id).cloned() else { return };
+        self.count_pick(id);
         let number = self.waiting.picks.next_number();
         let started = app_command(&app).and_then(|cmd| self.start(cmd, Some(number)).map_err(|err| err.to_string()));
         if let Err(err) = &started {

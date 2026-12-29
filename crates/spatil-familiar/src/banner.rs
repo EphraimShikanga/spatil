@@ -36,6 +36,8 @@ const SEMIBOLD: u16 = 600;
 enum Kind {
     /// A notification arriving.
     Alert,
+    /// A timer is over.
+    TimeUp,
     Listening,
     Thinking,
     Plan,
@@ -127,7 +129,12 @@ impl Default for BannerRuntime {
 impl BannerRuntime {
     /// A banner is on show, or still on its way in or out.
     pub fn out(&self) -> bool {
-        self.shown.is_some() || self.arrival.is_some() || self.opacity.value() > 0.01
+        self.shows() || self.arrival.is_some()
+    }
+
+    /// The same, but for a notification that waits.
+    pub(crate) fn shows(&self) -> bool {
+        self.shown.is_some() || self.opacity.value() > 0.01
     }
 }
 
@@ -199,7 +206,8 @@ impl Familiar {
         if self.orb_expanded() || self.card_rect().is_some() || self.banner.held_back || self.drawer.out() {
             return None;
         }
-        Kind::of(self.agent.phase()).or(self.banner.arrival.as_ref().map(|_| Kind::Alert))
+        let arrival = self.banner.arrival.as_ref().filter(|_| !self.stands_aside).map(|_| Kind::Alert);
+        Kind::of(self.agent.phase()).or(arrival).or(self.timer_over().map(|_| Kind::TimeUp))
     }
 
     /// `familiar_demo_alert`: the next demo notification arrives. With Focus on nothing
@@ -234,8 +242,9 @@ impl Familiar {
     pub fn tick_banner(&mut self, dt_ms: f32) {
         let kind = self.banner_kind();
         let card_open = self.card_rect().is_some();
-        // One that comes while the drawer is open waits behind it.
-        if let Some((alert, ms)) = self.banner.arrival.as_mut().filter(|_| !self.drawer.out()) {
+        // One that comes behind the open drawer or a fullscreen window waits.
+        let waits = self.drawer.out() || self.stands_aside;
+        if let Some((alert, ms)) = self.banner.arrival.as_mut().filter(|_| !waits) {
             *ms += dt_ms;
             if *ms >= self.banner.arrival_hold_ms || card_open || self.dimmed {
                 // A live notification's dot follows the model (tick_notifications).
@@ -247,7 +256,7 @@ impl Familiar {
         }
         let kind = if kind == Some(Kind::Alert) && self.banner.arrival.is_none() { None } else { kind };
         let target = match kind {
-            Some(Kind::Alert) => ALERT,
+            Some(Kind::Alert | Kind::TimeUp) => ALERT,
             Some(Kind::Plan) => [PLAN_W, self.banner_plan().height, PLAN_R],
             Some(Kind::Answering) => [ANSWER_W, PILL[1], PILL[2]],
             Some(_) => PILL,
@@ -267,11 +276,14 @@ impl Familiar {
         } else {
             banner.content_ms += dt_ms;
         }
+        if kind == Some(Kind::TimeUp) {
+            self.timer_seen();
+        }
     }
 
-    /// An agent banner (not an arrival) is out or on its way.
+    /// An agent banner (not an arrival or a timer) is out or on its way.
     pub fn voice_banner_out(&self) -> bool {
-        !self.banner.held_back && self.banner_kind().is_some_and(|k| k != Kind::Alert)
+        !self.banner.held_back && self.banner_kind().is_some_and(|k| !matches!(k, Kind::Alert | Kind::TimeUp))
     }
 
     /// Ends an arrival's hold now: it folds into its rim dot on the next tick.
@@ -302,6 +314,10 @@ impl Familiar {
         if self.banner.shown == Some(Kind::Alert) {
             self.banner.arrival = None;
             self.open_alerts();
+            return true;
+        }
+        if self.banner.shown == Some(Kind::TimeUp) {
+            self.close_timer();
             return true;
         }
         let hit = self.banner.buttons.iter().find(|(_, r)| inside(*r, point)).map(|(b, _)| *b);
@@ -350,7 +366,7 @@ impl Familiar {
             frame.card_radius = r;
             frame.blend = 96.0 * opacity * (1.0 - opacity);
             frame.surface_alpha = opacity;
-            frame.shadow = if self.banner.shown == Some(Kind::Alert) {
+            frame.shadow = if matches!(self.banner.shown, Some(Kind::Alert | Kind::TimeUp)) {
                 // CSS `0 18px 44px rgba(0,0,0,0.55)`
                 [0.55 * opacity, 18.0, 44.0]
             } else {
@@ -372,7 +388,7 @@ impl Familiar {
         }
         let rise = APPEAR_RISE * (1.0 - appear);
         let rect = anchor(corner, orb, tw, th);
-        if kind == Kind::Alert {
+        if matches!(kind, Kind::Alert | Kind::TimeUp) {
             self.draw_arrival(hud, corner, rect, alpha, rise);
             return;
         }
@@ -384,7 +400,7 @@ impl Familiar {
         let paint = Paint { font: &font, alpha };
 
         match kind {
-            Kind::Alert => {}
+            Kind::Alert | Kind::TimeUp => {}
             Kind::Listening | Kind::Thinking => {
                 let listening = kind == Kind::Listening;
                 let label = if listening { "Listening · let go to send" } else { "Thinking" };
@@ -484,12 +500,17 @@ impl Familiar {
         self.banner.buttons = buttons;
     }
 
-    /// The arrival's content: padding 20 at the far end and 84 at the orb's, a 30px chip
+    /// An arrival's content, and that of a timer that is over: padding 20 at the far end and 84 at the orb's, a 30px chip
     /// with the app's icon, the title and one ellipsised line of the body.
     fn draw_arrival(&mut self, hud: &mut HudRenderer, corner: Corner, rect: [f32; 4], alpha: f32, rise: f32) {
         use spatil_hud::widgets::hex;
-        let Some((alert, _)) = self.banner.arrival.clone() else {
-            return;
+        let alert = match (self.banner.shown, &self.banner.arrival) {
+            (Some(Kind::TimeUp), _) => {
+                let what = self.timer_over().unwrap_or_default().to_string();
+                crate::sample::Alert { icon: "timer", title: "Time is up".to_string(), body: what, ..Default::default() }
+            }
+            (_, Some((alert, _))) => alert.clone(),
+            _ => return,
         };
         let right = matches!(corner, Corner::TopRight | Corner::BottomRight);
         let (pad_far, pad_orb) = (20.0, 84.0);
@@ -599,6 +620,21 @@ impl Paint<'_> {
         let w = spatil_hud::text::measure(label, self.font, size, weight);
         let y = line_y(rect[1], rect[3], size);
         self.line(runs, label, rect[0] + (rect[2] - w) * 0.5, y, size, weight, text);
+    }
+}
+
+#[cfg(test)]
+impl Familiar {
+    /// Presses the end away from the orb of the banner as it would be drawn.
+    pub(crate) fn press_banner(&mut self) -> bool {
+        let orb = self.orb_rect().unwrap_or_default().to_f32();
+        let rect = anchor(self.orb_corner(), orb, ALERT[0], ALERT[1]);
+        self.banner.rect = Some(rect);
+        self.banner_press(Point { x: (rect[0] + 30.0) as f64, y: (rect[1] + rect[3] * 0.5) as f64 })
+    }
+
+    pub(crate) fn banner_shows_timer(&self) -> bool {
+        self.banner.shown == Some(Kind::TimeUp)
     }
 }
 

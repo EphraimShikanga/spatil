@@ -7,10 +7,16 @@ use smithay::input::keyboard::{Keysym, ModifiersState, keysyms};
 use smithay::input::pointer::AxisFrame;
 use smithay::utils::{Logical, Point, Rectangle};
 use spatil_config::{Action, KeyCombo};
+use spatil_familiar::card::Panel;
 use spatil_familiar::drawer::{Crossing, DrawerKey};
+use spatil_familiar::finds::{DrawerWindow, DrawerWorkspace};
+use spatil_services::running::app_label;
+use spatil_services::sanitize::sanitize;
 
+use crate::handlers::foreign_toplevel_list::title_and_app_id;
 use crate::input::drag::BTN_RIGHT;
 use crate::outputs::OutputSlot;
+use crate::scene::components::{LastUsed, WaylandSurface};
 use crate::state::SpatilState;
 
 #[derive(Default)]
@@ -23,6 +29,8 @@ pub struct DrawerHost {
     /// Where a held pointer was when it opened, to give back.
     held_at: Option<Point<f64, Logical>>,
     repeat: Option<Repeat>,
+    /// The panel to open once the orb is back in its corner.
+    then: Option<Panel>,
 }
 
 /// A key held down in the drawer.
@@ -117,6 +125,7 @@ impl SpatilState {
         if !self.familiar.drawer.out() {
             self.drawer.on = here.filter(|name| self.orb_slot().is_some_and(|orb| orb.name() != name));
         }
+        self.drawer.then = None;
         self.drawer.held_at = self.pointer_locked().then_some(self.pointer_location);
         self.familiar_do(|f| f.open_drawer(way));
         self.follow_drawer();
@@ -150,6 +159,12 @@ impl SpatilState {
         let crossed = self.familiar.drawer.crossed();
         if !self.familiar.drawer.out() {
             self.drawer.on = None;
+            if let Some(panel) = self.drawer.then.take().filter(|_| !self.session_locked()) {
+                self.familiar_do(|f| {
+                    f.open_orb();
+                    f.card_push(panel);
+                });
+            }
         }
         std::mem::replace(&mut self.drawer.crossed, crossed) != crossed
     }
@@ -171,6 +186,60 @@ impl SpatilState {
         (self.drawer.on, self.drawer.crossed) = (None, false);
         self.sync_hud();
         self.follow_drawer();
+    }
+
+    /// Every frame while the drawer is out: the windows and workspaces there are to find.
+    pub(crate) fn show_what_is_open(&mut self) {
+        if !self.familiar.drawer.out() {
+            return;
+        }
+        let windows = self.window_order().into_iter().filter_map(|window| self.window_in_drawer(window)).collect();
+        let villages = self.villages.villages().iter();
+        let workspaces = villages
+            .map(|village| DrawerWorkspace {
+                number: village.number,
+                name: sanitize(&village.name()),
+                windows: self.villages.in_village(village.number).len(),
+            })
+            .collect();
+        self.familiar.set_open(windows, workspaces);
+    }
+
+    fn window_in_drawer(&self, window: hecs::Entity) -> Option<DrawerWindow> {
+        let (surface, id) = self.world.get::<&WaylandSurface>(window).map(|s| (s.surface.clone(), s.window_id)).ok()?;
+        let (title, app_id) = title_and_app_id(&surface);
+        let app = self.apps.list.iter().find(|app| app.is_called(&app_id));
+        let app_name = match app {
+            Some(app) => app.name.clone(),
+            None if app_id.is_empty() => "A window".to_string(),
+            None => app_label(Some(&app_id)),
+        };
+        let village = self.villages.address_of(window).and_then(|address| self.villages.village(address.village));
+        Some(DrawerWindow {
+            id,
+            title: sanitize(&title),
+            app: app.map(|app| app.id.clone()),
+            app_name: sanitize(&app_name),
+            workspace: village.map(|village| sanitize(&village.name())),
+            used: self.world.get::<&LastUsed>(window).ok().map(|used| used.0),
+        })
+    }
+
+    /// Goes to a window that was picked, as it was when you left it.
+    pub(crate) fn found_window(&mut self, id: u32) {
+        let Some(window) = self.entity_for_window_id(id) else { return };
+        if self.fullscreen_here() != Some(window) {
+            self.take_up(window);
+        }
+    }
+
+    /// The card opens on `panel` as soon as the orb is home. A fullscreen window there steps back.
+    pub(crate) fn open_when_home(&mut self, panel: Panel) {
+        self.drawer.then = Some(panel);
+        let home = self.orb_slot().map(|slot| slot.name().to_string());
+        if let Some(window) = home.and_then(|home| self.fullscreen_on(&home)) {
+            self.step_out(window);
+        }
     }
 
     fn follow_drawer(&mut self) {

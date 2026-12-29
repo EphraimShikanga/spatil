@@ -200,7 +200,7 @@ pub struct PrivacyRow {
 
 // ---- Alerts ----
 
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, Default, PartialEq)]
 pub struct Alert {
     /// The notification server's id; 0 for demo cards.
     pub id: u32,

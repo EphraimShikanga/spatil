@@ -14,6 +14,7 @@ repository = "https://github.com/EphraimShikanga/spatil"
 [workspace.dependencies]
 spatil-config = { path = "crates/spatil-config" }
 spatil-familiar = { path = "crates/spatil-familiar", default-features = false }
+spatil-find = { path = "crates/spatil-find" }
 # Off by default here so that each binary's own `design-fixture` decides.
 spatil-hud = { path = "crates/spatil-hud", default-features = false }
 spatil-ipc = { path = "crates/spatil-ipc" }
@@ -59,6 +60,7 @@ png = "0.18"
 resvg = { version = "0.45", default-features = false }
 cosmic-text = { version = "0.17.0", features = ["shape-run-cache"] }
 futures-util = "0.3"
+memchr = "2"
 # Settings edits spatil.toml in place, keeping the user's comments and layout.
 toml_edit = "0.25"
 # Make, model and serial of DRM outputs from their EDID.

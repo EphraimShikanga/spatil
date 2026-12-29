@@ -1,5 +1,6 @@
 //! The app drawer: the orb leaves its corner, widens into a search box, and unfolds every app under it.
 
+use spatil_find::Kind;
 use spatil_hud::canvas::Canvas;
 use spatil_hud::render::HudRenderer;
 use spatil_hud::text;
@@ -7,9 +8,10 @@ use spatil_hud::menu::MenuNode;
 use spatil_hud::widgets::{InputKey, TextInput, hex, section_label};
 
 use crate::{Familiar, Theme};
-use crate::find::{self, Words};
+use crate::finds::{self, DrawerWindow, DrawerWorkspace, Finds, Picture, Row, Target};
 use crate::geom::Point;
 use crate::system::Request;
+use crate::timer::{TimerRow, TimerRuntime};
 use crate::tuck::Tucked;
 
 /// Closing takes this much of the time that opening does.
@@ -37,6 +39,7 @@ const ICON: f32 = 52.0;
 const HEADING: f32 = 34.0;
 const ROW: f32 = 56.0;
 const ROW_ICON: f32 = 38.0;
+const GLYPH: f32 = 20.0;
 const PLATE_RADIUS: f32 = 14.0;
 /// Under the last row, so a list scrolled to its end looks finished.
 const LAST: f32 = 24.0;
@@ -140,6 +143,8 @@ struct Pressed {
 enum Item {
     Heading(&'static str),
     App { shelf: Shelf, app: usize },
+    /// The one at this place among what was found.
+    Row(usize),
     Nothing,
 }
 
@@ -151,7 +156,9 @@ pub struct DrawerRuntime {
     fades: bool,
     open: bool,
     apps: Vec<DrawerApp>,
-    words: Vec<Words>,
+    finds: Finds,
+    kinds: Vec<Kind>,
+    forgiving: bool,
     /// The apps have been read, if there are any.
     known: bool,
     /// By id, also of apps that aren't there now.
@@ -159,9 +166,9 @@ pub struct DrawerRuntime {
     /// Indexes into `apps`.
     pinned: Vec<usize>,
     /// What the typed text finds, best first.
-    found: Vec<usize>,
+    found: Vec<Target>,
     input: TextInput,
-    /// The app Enter opens: its shelf and its place on it.
+    /// What Enter picks: its shelf and its place on it.
     chosen: Option<(Shelf, usize)>,
     scroll: f32,
     scrolls_to: f32,
@@ -323,34 +330,49 @@ impl DrawerRuntime {
         (self.items(width).1 - self.list_in(zone).0).max(0.0)
     }
 
-    /// Every app in the list: its shelf, its place on that and its rect.
+    /// Everything in the list that can be picked: its shelf, its place on that and its rect.
     fn places(&self, width: f32) -> Vec<((Shelf, usize), [f32; 4])> {
         let mut out: Vec<((Shelf, usize), [f32; 4])> = Vec::new();
         for (item, rect) in self.items(width).0 {
-            if let Item::App { shelf, .. } = item {
-                let place = out.last().filter(|((last, _), _)| *last == shelf).map_or(0, |((_, place), _)| place + 1);
-                out.push(((shelf, place), rect));
-            }
+            let at = match item {
+                Item::App { shelf, .. } => (shelf, out.last().filter(|((last, _), _)| *last == shelf).map_or(0, |((_, place), _)| place + 1)),
+                Item::Row(place) => (Shelf::Found, place),
+                Item::Heading(_) | Item::Nothing => continue,
+            };
+            out.push((at, rect));
         }
         out
     }
 
     fn app_at(&self, (shelf, place): (Shelf, usize)) -> Option<&DrawerApp> {
-        let index = match shelf {
-            Shelf::Pinned => *self.pinned.get(place)?,
-            Shelf::All => place,
-            Shelf::Found => *self.found.get(place)?,
-        };
-        self.apps.get(index)
+        match shelf {
+            Shelf::Pinned => self.apps.get(*self.pinned.get(place)?),
+            Shelf::All => self.apps.get(place),
+            Shelf::Found => match self.found.get(place)? {
+                Target::App(id) => self.apps.iter().find(|app| app.id == *id),
+                _ => None,
+            },
+        }
+    }
+
+    fn target_at(&self, at: (Shelf, usize)) -> Option<Target> {
+        match at {
+            (Shelf::Found, place) => self.found.get(place).cloned(),
+            _ => self.app_at(at).map(|app| Target::App(app.id.clone())),
+        }
     }
 
     fn searching(&self) -> bool {
         !self.input.text.trim().is_empty()
     }
 
+    fn find(&mut self, timer: &TimerRuntime) {
+        self.found = self.finds.ask(&self.input.text, &self.kinds, self.forgiving, timer);
+    }
+
     /// The text changed: what fits, the best chosen.
-    fn search(&mut self) {
-        self.found = find::find(&self.input.text, &self.words);
+    fn search(&mut self, timer: &TimerRuntime) {
+        self.find(timer);
         self.chosen = self.found.first().map(|_| (Shelf::Found, 0));
         (self.scroll, self.scrolls_to) = (0.0, 0.0);
     }
@@ -359,19 +381,19 @@ impl DrawerRuntime {
         self.pinned = self.pins.iter().filter_map(|id| self.apps.iter().position(|app| app.id == *id)).collect();
     }
 
-    /// Changes the apps or pins, keeping the choice on the app it was on.
-    fn keeping_choice(&mut self, change: impl FnOnce(&mut Self)) {
-        let was = self.chosen.and_then(|at| Some((at.0, self.app_at(at)?.id.clone())));
+    /// Changes what there is, keeping the choice on what it was on.
+    fn keeping_choice(&mut self, timer: &TimerRuntime, change: impl FnOnce(&mut Self)) {
+        let was = self.chosen.and_then(|at| Some((at.0, self.target_at(at)?)));
         change(self);
         self.find_pinned();
-        self.found = find::find(&self.input.text, &self.words);
-        let chosen = was.and_then(|(shelf, id)| {
+        self.find(timer);
+        let chosen = was.and_then(|(shelf, target)| {
             let count = match shelf {
                 Shelf::Pinned => self.pinned.len(),
                 Shelf::All => self.apps.len(),
                 Shelf::Found => self.found.len(),
             };
-            (0..count).map(|place| (shelf, place)).find(|at| self.app_at(*at).is_some_and(|app| app.id == id))
+            (0..count).map(|place| (shelf, place)).find(|at| self.target_at(*at).as_ref() == Some(&target))
         });
         self.chosen = chosen.or_else(|| self.found.first().map(|_| (Shelf::Found, 0)));
     }
@@ -414,6 +436,10 @@ impl DrawerRuntime {
     pub(crate) fn tick(&mut self, dt: f32, theme: &Theme, zone: [f32; 4], waits: bool) {
         let (still, opens_s) = (theme.still, theme.drawer_s);
         self.fades = theme.fades;
+        self.forgiving = theme.forgive_typos;
+        if self.kinds != theme.finds {
+            self.kinds.clone_from(&theme.finds);
+        }
         self.tick_list(dt, zone, theme.fades);
         let target = self.open as u8 as f32;
         self.clock = match self.open {
@@ -437,8 +463,8 @@ impl DrawerRuntime {
             if self.found.is_empty() && self.known {
                 items.push((Item::Nothing, [PAD, GAP, room, ROW]));
             }
-            for (i, app) in self.found.iter().enumerate() {
-                items.push((Item::App { shelf: Shelf::Found, app: *app }, [PAD, GAP + ROW * i as f32, room, ROW]));
+            for i in 0..self.found.len() {
+                items.push((Item::Row(i), [PAD, GAP + ROW * i as f32, room, ROW]));
             }
             let rows = items.len() as f32;
             return (items, GAP + ROW * rows + GAP * 2.0);
@@ -493,6 +519,7 @@ impl Familiar {
         self.close_menu();
         self.drawer.forget();
         self.drawer.open = true;
+        self.close_timer();
         self.drawer.left_at = Some(self.pointer);
         if self.drawer.clock <= 0.0 {
             self.drawer.crossing = crossing;
@@ -515,12 +542,26 @@ impl Familiar {
 
     /// Every app there is, by name.
     pub fn set_apps(&mut self, apps: Vec<DrawerApp>) {
-        let words = apps.iter().map(|app| Words::new(&app.name, std::iter::once(app.kind.as_str()).chain(app.keywords.iter().map(String::as_str)))).collect();
-        self.drawer.keeping_choice(|drawer| (drawer.apps, drawer.words, drawer.known) = (apps, words, true));
+        self.drawer.keeping_choice(&self.timer, |drawer| {
+            drawer.finds.put_apps(&apps);
+            (drawer.apps, drawer.known) = (apps, true);
+        });
+    }
+
+    /// What is open now, for the search.
+    pub fn set_open(&mut self, windows: Vec<DrawerWindow>, workspaces: Vec<DrawerWorkspace>) {
+        if self.drawer.finds.put_open(windows, workspaces, &self.sources) {
+            self.drawer.keeping_choice(&self.timer, |_| {});
+        }
+    }
+
+    /// How much each app was picked, by id: among those that fit as well, the most first.
+    pub fn set_habits(&mut self, habits: Vec<(String, f32)>) {
+        self.drawer.keeping_choice(&self.timer, |drawer| drawer.finds.put_habits(habits, &drawer.apps));
     }
 
     pub fn set_pins(&mut self, pins: Vec<String>) {
-        self.drawer.keeping_choice(|drawer| drawer.pins = pins);
+        self.drawer.keeping_choice(&self.timer, |drawer| drawer.pins = pins);
     }
 
     /// Lights an app in the list of all, as pointing at it does.
@@ -536,7 +577,7 @@ impl Familiar {
         }
         self.drawer.left_at = Some(self.pointer);
         self.drawer.input.insert(&text);
-        self.drawer.search();
+        self.drawer.search(&self.timer);
     }
 
     pub fn drawer_key(&mut self, key: DrawerKey) {
@@ -558,7 +599,7 @@ impl Familiar {
             let before = self.drawer.input.text.clone();
             self.drawer.input.key(edit);
             if self.drawer.input.text != before {
-                self.drawer.search();
+                self.drawer.search(&self.timer);
             }
             return;
         }
@@ -566,7 +607,7 @@ impl Familiar {
             DrawerKey::Escape => self.close_drawer(),
             DrawerKey::Enter => {
                 if let Some(chosen) = self.drawer.chosen {
-                    self.pick_app(chosen);
+                    self.pick(chosen);
                 }
             }
             DrawerKey::PageUp => self.drawer.scrolls_to -= page,
@@ -585,12 +626,30 @@ impl Familiar {
         self.drawer.scrolls_to = self.drawer.scrolls_to.clamp(0.0, self.drawer.furthest(zone));
     }
 
-    /// Opens the app at `at`, and the drawer goes.
-    fn pick_app(&mut self, at: (Shelf, usize)) {
-        let Some(id) = self.drawer.app_at(at).map(|app| app.id.clone()) else { return };
-        let icon = self.app_rect(at).map(|rect| icon_rect(at.0, rect));
-        self.ask(Request::OpenApp { id, shelf: at.0, icon });
+    /// Does what the row or app at `at` is for, and the drawer goes.
+    fn pick(&mut self, at: (Shelf, usize)) {
+        let Some(target) = self.drawer.target_at(at) else { return };
+        match target {
+            Target::App(id) => {
+                let icon = self.app_rect(at).map(|rect| icon_rect(at.0, rect));
+                self.ask(Request::OpenApp { id, shelf: at.0, icon });
+            }
+            Target::Window(id) => self.ask(Request::GoToWindow(id)),
+            Target::Workspace(number) => self.ask(Request::GoToWorkspace(number)),
+            Target::Panel(panel) => self.ask(Request::OpenPanel(panel)),
+            Target::Timer(TimerRow::How { .. }) => return self.type_timer(),
+            Target::Timer(row) => self.pick_timer(row),
+        }
         self.close_drawer();
+    }
+
+    /// The word is typed for you, and how long comes next.
+    fn type_timer(&mut self) {
+        if self.drawer.input.text.split_whitespace().nth(1).is_none() {
+            self.drawer.input = TextInput::default();
+            self.drawer.input.insert("timer ");
+            self.drawer.search(&self.timer);
+        }
     }
 
     /// Where an app of the list is on the screen, if it is in sight.
@@ -658,7 +717,7 @@ impl Familiar {
     pub fn drawer_release(&mut self, point: Point) -> bool {
         let Some(pressed) = self.drawer.pressed.take() else { return false };
         if let Some(app) = pressed.app.filter(|app| !pressed.drags && self.app_under(point) == Some(*app)) {
-            self.pick_app(app);
+            self.pick(app);
         }
         true
     }
@@ -723,7 +782,14 @@ impl Familiar {
         let width = drawer.pose.map_or(WIDTH, |pose| pose.card[2]);
         let row = |at: (Shelf, usize)| {
             let app = drawer.app_at(at);
-            serde_json::json!({ "shelf": at.0.name(), "id": app.map(|a| &a.id), "name": app.map(|a| &a.name), "rect": self.app_rect(at) })
+            let mut row = serde_json::json!({ "shelf": at.0.name(), "id": app.map(|a| &a.id), "name": app.map(|a| &a.name), "rect": self.app_rect(at) });
+            if let Some(found) = drawer.found.get(at.1).filter(|_| at.0 == Shelf::Found)
+                && let Some(said) = drawer.finds.row(found, &drawer.apps, &self.timer)
+            {
+                row["to"] = finds::name_of(found).into();
+                (row["name"], row["does"], row["kind"]) = (said.name.into(), said.does.into(), said.kind.into());
+            }
+            row
         };
         serde_json::json!({
             "text": drawer.input.text,
@@ -747,7 +813,7 @@ impl Familiar {
         let zone = self.zone.to_f32();
         let mut home = home;
         let mut leaves = if self.tucked_away() { GATHERS } else { 0.0 };
-        if self.stands_aside {
+        if self.stands_aside && self.drawer.out() {
             // Hidden with nothing of it on the screen: it slides in from its corner before it leaves.
             leaves = GATHERS;
             let hidden = (1.0 - self.drawer.gathered()) * (self.params.size + self.params.margin + 2.0);
@@ -791,7 +857,7 @@ impl Familiar {
         let caret = c.measure(&before, TEXT_SIZE, 400, 0.0);
         c.begin_clip([x - 1.0, y, room + 1.0, BOX]);
         if input.text.is_empty() {
-            c.text("drawer.hint", "Find an app", x + 3.0, top, TEXT_SIZE, 400, 0.0, hex("#9AA3AF"));
+            c.text("drawer.hint", finds::hint(&self.drawer.kinds), x + 3.0, top, TEXT_SIZE, 400, 0.0, hex("#9AA3AF"));
         } else {
             // A long search keeps the caret in sight.
             c.text("drawer.text", &input.text, x - (caret + 2.0 - room).max(0.0), top, TEXT_SIZE, 400, 0.0, hex("#F2F4F8"));
@@ -830,17 +896,19 @@ impl Familiar {
                     section_label(c, &format!("drawer.{title}"), rect[0] + 4.0, rect[1] + 10.0, rect[0] + rect[2] - 4.0, title, true, None);
                 }
                 Item::Nothing => {
-                    let line = format!("No app is called \u{201c}{}\u{201d}", self.drawer.input.text.trim());
+                    let line = format!("Nothing is called \u{201c}{}\u{201d}", self.drawer.input.text.trim());
                     let (line, _) = text::fit(&line, &c.font, 14.0, 400, rect[2] - TEXT_X + PAD);
                     let (h, _) = text::css_box(&c.font, 14.0, 400);
                     c.text("drawer.nothing", &line, x + TEXT_X, rect[1] + (ROW - h) * 0.5, 14.0, 400, 0.0, hex("#9AA3AF"));
                 }
                 Item::App { shelf, app } => {
                     let chosen = self.drawer.chosen == Some((*shelf, place));
-                    let app = &self.drawer.apps[*app];
-                    match shelf {
-                        Shelf::Found => draw_row(c, hud, rect, app, chosen),
-                        _ => draw_cell(c, hud, rect, *shelf, app, chosen),
+                    draw_cell(c, hud, rect, *shelf, &self.drawer.apps[*app], chosen);
+                }
+                Item::Row(place) => {
+                    let chosen = self.drawer.chosen == Some((Shelf::Found, *place));
+                    if let Some(row) = self.drawer.finds.row(&self.drawer.found[*place], &self.drawer.apps, &self.timer) {
+                        draw_row(c, hud, rect, &row, chosen);
                     }
                 }
             }
@@ -861,15 +929,22 @@ fn icon_rect(shelf: Shelf, [x, y, w, _]: [f32; 4]) -> [f32; 4] {
     }
 }
 
-/// The app's icon, or its first letter until there is one.
-fn draw_icon(c: &mut Canvas, hud: &HudRenderer, rect: [f32; 4], shelf: Shelf, app: &DrawerApp) {
-    let key = icon_key(shelf, &app.id);
+/// An app's icon, or its first letter until there is one.
+fn draw_icon(c: &mut Canvas, hud: &HudRenderer, rect: [f32; 4], shelf: Shelf, id: Option<&str>, name: &str) {
+    let key = icon_key(shelf, id.unwrap_or_default());
     if hud.has_tray_icon(&key) {
         return c.picture(&key, &key, rect);
     }
     c.plate(&key, rect, rect[2] * 0.27, hex(TILE));
-    let letter = app.name.chars().next().map(|l| l.to_uppercase().to_string()).unwrap_or_default();
+    let letter = name.chars().next().map(|l| l.to_uppercase().to_string()).unwrap_or_default();
     spatil_hud::widgets::centred_text(c, &key, &letter, rect, rect[2] * 0.42, 500, hex("#C9CFD8"));
+}
+
+/// One of Familiar's own icons, on a plate the size of an app's.
+fn draw_glyph(c: &mut Canvas, rect: [f32; 4], icon: &str) {
+    let inset = (rect[2] - GLYPH) * 0.5;
+    c.plate("drawer.plate", rect, rect[2] * 0.27, hex(TILE));
+    c.icon_in("drawer.icon", icon, [rect[0] + inset, rect[1] + inset, GLYPH, GLYPH], &[("currentColor", "#F2F4F8")]);
 }
 
 fn draw_cell(c: &mut Canvas, hud: &HudRenderer, rect: [f32; 4], shelf: Shelf, app: &DrawerApp, chosen: bool) {
@@ -879,7 +954,7 @@ fn draw_cell(c: &mut Canvas, hud: &HudRenderer, rect: [f32; 4], shelf: Shelf, ap
     if chosen {
         c.plate("drawer.chosen", rect, PLATE_RADIUS, hex(CHOSEN));
     }
-    draw_icon(c, hud, icon_rect(shelf, rect), shelf, app);
+    draw_icon(c, hud, icon_rect(shelf, rect), shelf, Some(&app.id), &app.name);
     let ink = hex(if chosen { "#F2F4F8" } else { "#C9CFD8" });
     for (i, line) in text::wrap(&app.name, &c.font, SIZE, 400, w - 8.0, 2).iter().enumerate() {
         let wide = c.measure(line, SIZE, 400, 0.0);
@@ -887,19 +962,24 @@ fn draw_cell(c: &mut Canvas, hud: &HudRenderer, rect: [f32; 4], shelf: Shelf, ap
     }
 }
 
-fn draw_row(c: &mut Canvas, hud: &HudRenderer, rect: [f32; 4], app: &DrawerApp, chosen: bool) {
+fn draw_row(c: &mut Canvas, hud: &HudRenderer, rect: [f32; 4], row: &Row, chosen: bool) {
     let [x, y, w, _] = rect;
     if chosen {
         c.plate("drawer.chosen", rect, PLATE_RADIUS, hex(CHOSEN));
     }
-    draw_icon(c, hud, icon_rect(Shelf::Found, rect), Shelf::Found, app);
+    let at = icon_rect(Shelf::Found, rect);
+    match row.picture {
+        Picture::App(id, name) => draw_icon(c, hud, at, Shelf::Found, id, name),
+        Picture::Icon(icon) => draw_glyph(c, at, icon),
+    }
     let (left, right) = (x + 12.0 + ROW_ICON + 14.0, x + w - 14.0);
-    let (kind, wide) = text::fit(&app.kind, &c.font, 12.5, 400, w * 0.35);
+    let (kind, wide) = text::fit(&row.kind, &c.font, 12.5, 400, w * 0.35);
     let (h, _) = text::css_box(&c.font, 12.5, 400);
     c.text("drawer.kind", &kind, right - wide, y + (ROW - h) * 0.5, 12.5, 400, 0.0, hex("#9AA3AF"));
-    let (name, _) = text::fit(&app.name, &c.font, 14.0, 500, right - wide - 14.0 - left);
+    let (name, _) = text::fit(&row.name, &c.font, 14.0, 500, right - wide - 14.0 - left);
     c.text("drawer.name", &name, left, y + 9.0, 14.0, 500, 0.0, hex("#F2F4F8"));
-    c.text("drawer.does", "New window", left, y + 30.0, 12.5, 400, 0.0, hex("#9AA3AF"));
+    let (does, _) = text::fit(&row.does, &c.font, 12.5, 400, right - wide - 14.0 - left);
+    c.text("drawer.does", &does, left, y + 30.0, 12.5, 400, 0.0, hex("#9AA3AF"));
 }
 
 #[cfg(test)]

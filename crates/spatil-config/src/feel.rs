@@ -6,6 +6,7 @@ use crate::SpatilConfig;
 pub(crate) fn check(config: &mut SpatilConfig) -> Vec<String> {
     let usual = SpatilConfig::default();
     let (input, animation, shell) = (&mut config.input, &mut config.animation, &mut config.shell);
+    let (search, timer) = (&mut config.search, &mut config.timer);
     [
         ("[input] tap_ms", &mut input.tap_ms, [150.0, 1000.0], usual.input.tap_ms),
         ("[input] hold_ms", &mut input.hold_ms, [100.0, 1000.0], usual.input.hold_ms),
@@ -14,6 +15,8 @@ pub(crate) fn check(config: &mut SpatilConfig) -> Vec<String> {
         ("[animation] drawer_ms", &mut animation.drawer_ms, [150.0, 1500.0], usual.animation.drawer_ms),
         ("[shell] drawer_dim", &mut shell.drawer_dim, [0.0, 0.9], usual.shell.drawer_dim),
         ("[shell] hint_ms", &mut shell.hint_ms, [1000.0, 10000.0], usual.shell.hint_ms),
+        ("[search] remember_days", &mut search.remember_days, [0.0, 365.0], usual.search.remember_days),
+        ("[timer] line_width", &mut timer.line_width, [2.0, 6.0], usual.timer.line_width),
     ]
     .into_iter()
     .filter(|(_, value, [low, high], _)| !(low..=high).contains(&&**value))

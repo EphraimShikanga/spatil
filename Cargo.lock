@@ -3033,8 +3033,16 @@ dependencies = [
  "resvg",
  "serde_json",
  "spatil-config",
+ "spatil-find",
  "spatil-hud",
  "tracing",
+]
+
+[[package]]
+name = "spatil-find"
+version = "0.1.0"
+dependencies = [
+ "memchr",
 ]
 
 [[package]]

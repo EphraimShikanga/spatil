@@ -7,7 +7,7 @@ pub mod chooser;
 pub mod control;
 pub mod crown;
 pub mod drawer;
-pub mod find;
+pub mod finds;
 pub mod frame;
 pub mod geom;
 pub mod idle;
@@ -20,6 +20,7 @@ pub mod overview;
 pub mod panels;
 pub mod sample;
 pub mod system;
+pub mod timer;
 pub mod tooltip;
 pub mod tuck;
 pub mod wifi_panel;
@@ -63,6 +64,13 @@ pub struct Theme {
     pub drawer_s: f32,
     /// How dark the drawer's monitor gets behind it.
     pub drawer_dim: f32,
+    /// What the drawer's box finds besides timers.
+    pub finds: Vec<spatil_find::Kind>,
+    pub forgive_typos: bool,
+    pub timer_line: bool,
+    pub timer_line_width: f32,
+    /// A finished timer also shows over a fullscreen window and with Focus on.
+    pub timer_interrupts: bool,
 }
 
 impl Theme {
@@ -77,6 +85,11 @@ impl Theme {
             hint_ms: config.shell.hint_ms,
             drawer_s: config.animation.drawer_ms / 1000.0,
             drawer_dim: config.shell.drawer_dim,
+            finds: finds::KINDS.into_iter().filter(|(name, _)| config.search.finds(name)).map(|(_, kind)| kind).collect(),
+            forgive_typos: config.search.forgive_typos,
+            timer_line: config.timer.line,
+            timer_line_width: config.timer.line_width,
+            timer_interrupts: config.timer.interrupts,
         }
     }
 }
@@ -128,6 +141,7 @@ pub struct Familiar {
     pub crown: CrownRuntime,
     pub drawer: DrawerRuntime,
     pub level: LevelRuntime,
+    pub timer: timer::TimerRuntime,
     pub menu: MenuRuntime,
     pub tooltip: TooltipRuntime,
     chooser: Chooser,
@@ -176,6 +190,7 @@ impl Familiar {
             crown: CrownRuntime::default(),
             drawer: DrawerRuntime::default(),
             level: LevelRuntime::default(),
+            timer: timer::TimerRuntime::default(),
             menu: MenuRuntime::default(),
             tooltip: TooltipRuntime::default(),
             chooser: Chooser::default(),
@@ -201,9 +216,10 @@ impl Familiar {
         self.demo = Demo::design();
     }
 
-    /// Off the screen, as something else has all of it. An open drawer comes out over that.
+    /// Off the screen, as something else has all of it. An open drawer comes out over that, and so does a
+    /// timer that is over.
     pub(crate) fn away(&self) -> bool {
-        self.stands_aside && !self.drawer.out()
+        self.stands_aside && !self.drawer.out() && !self.timer_shows()
     }
 
     pub fn panel_source(&self, panel: Panel) -> Source {
@@ -239,6 +255,7 @@ impl Familiar {
             || self.crown_flashing()
             || self.tooltip.waiting()
             || self.drawer.out()
+            || self.timer.is_running()
     }
 
     /// Draws everything but the overlay into the HUD's base layer; `warn` lights the amber arc.

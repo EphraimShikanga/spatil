@@ -7,7 +7,9 @@ use smithay::reexports::calloop::EventLoop;
 use smithay::reexports::wayland_server::Display;
 use smithay::reexports::wayland_server::backend::ObjectId;
 use spatil_config::{Corner, SpatilConfig, parse_hex_color};
-use spatil_familiar::drawer::{DrawerApp, Shelf, icon_key, icon_size};
+use spatil_familiar::drawer::{DrawerApp, DrawerKey, Shelf, icon_key, icon_size};
+use spatil_familiar::finds::{DrawerWindow, DrawerWorkspace};
+use spatil_familiar::sample::Source;
 use spatil_hud::render::snapshot::{Snapshotter, write_png};
 use spatil_services::tray::icon::icon_fitted;
 
@@ -74,6 +76,7 @@ fn pictures(out_dir: &Path, behind: Option<&Path>) -> Result<(), String> {
     state.rearrange_layers();
     fill(&mut state);
 
+    let clock = std::cell::Cell::new(0);
     let (whole, rim) = (Corner::BottomRight, Corner::TopLeft);
     let mut shoot = |name: &str, scene: &str, corner: Corner, ms: f32, set: &dyn Fn(&mut SpatilState)| {
         let _ = event_loop.dispatch(Some(Duration::ZERO), &mut state);
@@ -85,6 +88,7 @@ fn pictures(out_dir: &Path, behind: Option<&Path>) -> Result<(), String> {
             while left > 0.01 {
                 state.last_input = std::time::Instant::now();
                 state.familiar_facts();
+                state.familiar.timer.now = clock.get();
                 state.familiar.pointer = spatil_familiar::geom::Point::new(960.0, 900.0);
                 state.familiar.focused = scene == "focused";
                 state.familiar.stands_aside = scene == "fullscreen";
@@ -124,7 +128,30 @@ fn pictures(out_dir: &Path, behind: Option<&Path>) -> Result<(), String> {
     shoot("open-fullscreen", "fullscreen", whole, OPEN, &|_| {});
     shoot("search", "world", whole, OPEN, &type_in("ze"));
     shoot("search-more", "world", whole, OPEN, &type_in("man"));
+    shoot("search-windows", "world", whole, OPEN, &type_in("ze"));
+    shoot("search-workspace", "world", whole, OPEN, &type_in("wri"));
+    shoot("search-panel", "world", whole, OPEN, &type_in("so"));
+    shoot("search-typo", "world", whole, OPEN, &type_in("doplhin"));
+    shoot("timer-how", "world", whole, OPEN, &type_in("tim"));
+    shoot("timer-start", "world", whole, OPEN, &type_in("timer 10 tea"));
     shoot("search-nothing", "world", whole, OPEN, &type_in("blender"));
+
+    // Shut again, to show the line and what is said at the end.
+    let at = |ms: u64| {
+        let clock = &clock;
+        move |state: &mut SpatilState| {
+            state.familiar.timer = Default::default();
+            state.familiar.drawer_text("timer 10");
+            state.familiar.drawer_key(DrawerKey::Enter);
+            clock.set(ms);
+        }
+    };
+    const MINUTE: u64 = 60_000;
+    for (name, ms) in [("start", MINUTE / 2), ("near-the-end", 9 * MINUTE), ("over", 10 * MINUTE)] {
+        shoot(&format!("timer-{name}-world"), "world", whole, 2.5 * OPEN, &at(ms));
+        shoot(&format!("timer-{name}-focused"), "focused", whole, 2.5 * OPEN, &at(ms));
+    }
+    shoot("timer-over-fullscreen", "fullscreen", whole, 2.5 * OPEN, &at(10 * MINUTE));
 
     for (name, opened) in [("waiting", true), ("didnt-open", false)] {
         panel(&out_dir.join(format!("panel-{name}.png")), opened, &font)?;
@@ -132,7 +159,27 @@ fn pictures(out_dir: &Path, behind: Option<&Path>) -> Result<(), String> {
     Ok(())
 }
 
+/// Open windows: the title, the app and the workspace.
+const WINDOWS: &[(&str, &str, Option<&str>)] = &[
+    ("Why houses face the street", "Zen Browser", Some("Reading")),
+    ("landing.rs, spatil", "Zed", Some("Spatil")),
+    ("Zenith and nadir, an encyclopedia article with a long title", "Zen Browser", Some("Writing")),
+    ("Downloads", "Dolphin", None),
+];
+
 fn fill(state: &mut SpatilState) {
+    let windows = WINDOWS.iter().enumerate().map(|(i, (title, app, workspace))| DrawerWindow {
+        id: i as u32,
+        title: title.to_string(),
+        app: Some(app.to_string()),
+        app_name: app.to_string(),
+        workspace: workspace.map(String::from),
+        used: Some(i as u64),
+    });
+    let workspaces = [("Reading", 1), ("Spatil", 3), ("Writing", 1)].into_iter().zip(1..);
+    let workspaces = workspaces.map(|((name, windows), number)| DrawerWorkspace { number, name: name.to_string(), windows });
+    (state.familiar.sources.wifi, state.familiar.sources.sound) = (Source::Live, Source::Live);
+    state.familiar.set_open(windows.collect(), workspaces.collect());
     let app = |(name, _, kind): &(&str, &str, &str)| DrawerApp { id: name.to_string(), name: name.to_string(), kind: kind.to_string(), keywords: Vec::new() };
     state.familiar.set_apps(APPS.iter().map(app).collect());
     state.familiar.set_pins(PINNED.map(String::from).to_vec());
@@ -185,7 +232,7 @@ impl SpatilState {
         hud.segments.clear();
         self.familiar.draw(hud, false);
         self.wgpu_state.orb_frame = self.familiar.frame.clone();
-        self.wgpu_state.gap_line = self.familiar.rim();
+        self.wgpu_state.gap_lines = [self.familiar.timer_line(), self.familiar.rim()];
         self.wgpu_state.drawer_dim = (self.drawer_output().unwrap_or_default(), self.familiar.drawer_dim());
     }
 }

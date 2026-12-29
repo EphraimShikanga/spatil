@@ -1,4 +1,4 @@
-//! Finding an app by what was typed: how well a name fits, whatever its capitals and accents.
+//! Text as it is searched: capitals and accents make no difference.
 
 /// Lower case, without accents, and with one space between words.
 pub fn fold(text: &str) -> String {
@@ -40,50 +40,3 @@ pub fn fold(text: &str) -> String {
     out.truncate(out.trim_end().len());
     out
 }
-
-/// What an app can be found by, folded.
-#[derive(Debug, Clone, Default, PartialEq)]
-pub struct Words {
-    name: String,
-    /// What kind of app it is, and its own keywords.
-    others: Vec<String>,
-}
-
-impl Words {
-    pub fn new<'a>(name: &str, others: impl IntoIterator<Item = &'a str>) -> Self {
-        Self { name: fold(name), others: others.into_iter().map(fold).collect() }
-    }
-
-    /// How well it fits `typed`, which is folded; the best is 0. None if it doesn't.
-    fn rank(&self, typed: &str) -> Option<u8> {
-        if self.name.starts_with(typed) {
-            Some(0)
-        } else if a_word_starts(&self.name, typed) {
-            Some(1)
-        } else if self.name.contains(typed) {
-            Some(2)
-        } else {
-            self.others.iter().any(|other| a_word_starts(other, typed)).then_some(3)
-        }
-    }
-}
-
-/// Whether `typed` stands at the start of a word of `text`.
-fn a_word_starts(text: &str, typed: &str) -> bool {
-    text.match_indices(typed).any(|(at, _)| !text[..at].ends_with(char::is_alphanumeric))
-}
-
-/// The places in `all` of what fits `typed`, the best first, else in the order they are in.
-pub fn find<'a>(typed: &str, all: impl IntoIterator<Item = &'a Words>) -> Vec<usize> {
-    let typed = fold(typed);
-    if typed.is_empty() {
-        return Vec::new();
-    }
-    let mut hits: Vec<(u8, usize)> = all.into_iter().enumerate().filter_map(|(i, words)| Some((words.rank(&typed)?, i))).collect();
-    hits.sort();
-    hits.into_iter().map(|(_, i)| i).collect()
-}
-
-#[cfg(test)]
-#[path = "tests/find.rs"]
-mod tests;

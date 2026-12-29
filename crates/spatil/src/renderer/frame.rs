@@ -701,9 +701,7 @@ impl WgpuState {
     fn prepare_orb(&self, size: (u32, u32)) {
         let Some(frame) = &self.orb_frame else { return };
         let screen = [size.0.max(1) as f32, size.1.max(1) as f32];
-        if let Some(line) = &self.gap_line {
-            self.gap_line_pipeline.prepare(&self.queue, line, screen, self.hud.scale);
-        }
+        self.gap_line_pipeline.prepare(&self.queue, &self.gap_lines, screen, self.hud.scale);
         self.queue.write_buffer(
             &self.orb_pipeline.uniform_buffer,
             0,
@@ -878,9 +876,7 @@ impl WgpuState {
         if self.orb_frame.is_none() {
             return;
         }
-        if self.gap_line.is_some() {
-            self.gap_line_pipeline.draw(pass);
-        }
+        self.gap_line_pipeline.draw(pass, &self.gap_lines);
         pass.set_pipeline(&self.orb_pipeline.pipeline);
         pass.set_bind_group(0, &self.orb_pipeline.uniform_bind_group, &[]);
         pass.draw(0..6, 0..1);

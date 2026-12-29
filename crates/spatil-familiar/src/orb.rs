@@ -153,6 +153,7 @@ fn clamp_orb(pos: (f32, f32), size: f32, zone: Rect) -> (f32, f32) {
 impl Familiar {
     pub fn tick_orb(&mut self, dt_ms: f32) {
         self.tick_drawer(dt_ms / 1000.0);
+        self.tick_timer();
         if !self.params.enabled || self.away() {
             if self.orb.expanded {
                 self.close_orb();
@@ -392,6 +393,8 @@ impl Familiar {
     }
 
     pub fn open_orb(&mut self) {
+        self.close_timer();
+        self.timer.leaves = false;
         self.orb.expanded = true;
         self.ask(Request::CardOpened);
     }
@@ -479,6 +482,7 @@ impl Familiar {
             "crown": self.crown_report(),
             "card": self.card_report(),
             "drawer": self.drawer_report(),
+            "timer": self.timer.report(),
         })
     }
 
@@ -546,6 +550,8 @@ impl Familiar {
             }
             Press::Hold => {}
             Press::Pending if self.orb.expanded => self.close_orb(),
+            // Over a fullscreen window the orb is only there with what is over.
+            Press::Pending if self.stands_aside => self.close_timer(),
             Press::Pending => self.open_orb(),
             Press::Drag => {
                 if let Some(pos) = self.orb.pos {

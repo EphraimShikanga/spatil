@@ -26,6 +26,13 @@ fn what_is_not_is_as_usual_and_named() {
 }
 
 #[test]
+fn picks_can_be_forgotten_at_once_and_a_line_has_a_least_width() {
+    let (config, errors) = read("[search]\nremember_days = 0\n[timer]\nline_width = 1\n");
+    assert_eq!((config.search.remember_days, config.timer.line_width), (0.0, 3.0));
+    assert!(errors.len() == 1 && errors[0].contains("[timer] line_width = 1") && errors[0].contains("2 to 6"), "{errors:?}");
+}
+
+#[test]
 fn the_usual_ones_are_in_range() {
     assert!(check(&mut SpatilConfig::default()).is_empty());
 }

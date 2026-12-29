@@ -111,10 +111,12 @@ pub struct GapLineUniform {
     screen: [f32; 4],
 }
 
+/// How many lines can be in the gap at once.
+pub const LINES: usize = 2;
+
 pub struct GapLinePipeline {
     pipeline: wgpu::RenderPipeline,
-    uniform: wgpu::Buffer,
-    bind_group: wgpu::BindGroup,
+    lines: [(wgpu::Buffer, wgpu::BindGroup); LINES],
 }
 
 impl GapLinePipeline {
@@ -169,28 +171,38 @@ impl GapLinePipeline {
             multiview_mask: None,
             cache: None,
         });
-        let uniform = device.create_buffer(&wgpu::BufferDescriptor {
-            label: Some("gap line uniform buffer"),
-            size: std::mem::size_of::<GapLineUniform>() as u64,
-            usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
-            mapped_at_creation: false,
+        let lines = std::array::from_fn(|_| {
+            let uniform = device.create_buffer(&wgpu::BufferDescriptor {
+                label: Some("gap line uniform buffer"),
+                size: std::mem::size_of::<GapLineUniform>() as u64,
+                usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
+                mapped_at_creation: false,
+            });
+            let bind_group = device.create_bind_group(&wgpu::BindGroupDescriptor {
+                label: Some("gap line bind group"),
+                layout: &layout,
+                entries: &[wgpu::BindGroupEntry { binding: 0, resource: uniform.as_entire_binding() }],
+            });
+            (uniform, bind_group)
         });
-        let bind_group = device.create_bind_group(&wgpu::BindGroupDescriptor {
-            label: Some("gap line bind group"),
-            layout: &layout,
-            entries: &[wgpu::BindGroupEntry { binding: 0, resource: uniform.as_entire_binding() }],
-        });
-        Self { pipeline, uniform, bind_group }
+        Self { pipeline, lines }
     }
 
-    pub fn prepare(&self, queue: &wgpu::Queue, line: &GapLine, screen: [f32; 2], k: f32) {
-        queue.write_buffer(&self.uniform, 0, bytemuck::bytes_of(&line.uniform(screen, k)));
+    pub fn prepare(&self, queue: &wgpu::Queue, lines: &[Option<GapLine>; LINES], screen: [f32; 2], k: f32) {
+        for (line, (uniform, _)) in lines.iter().zip(&self.lines) {
+            if let Some(line) = line {
+                queue.write_buffer(uniform, 0, bytemuck::bytes_of(&line.uniform(screen, k)));
+            }
+        }
     }
 
-    pub fn draw(&self, pass: &mut wgpu::RenderPass<'_>) {
+    /// The later ones over the earlier.
+    pub fn draw(&self, pass: &mut wgpu::RenderPass<'_>, lines: &[Option<GapLine>; LINES]) {
         pass.set_pipeline(&self.pipeline);
-        pass.set_bind_group(0, &self.bind_group, &[]);
-        pass.draw(0..24, 0..1);
+        for (_, (_, bind_group)) in lines.iter().zip(&self.lines).filter(|(line, _)| line.is_some()) {
+            pass.set_bind_group(0, bind_group, &[]);
+            pass.draw(0..24, 0..1);
+        }
     }
 }
 

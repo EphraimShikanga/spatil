@@ -4,18 +4,22 @@ mod bootstrap;
 mod corner;
 mod feel;
 mod focused_orb;
+mod habits;
 pub mod edit;
 pub mod keybindings;
 mod loader;
 mod removed;
 mod scene_mode;
+mod search;
 mod state;
 
 pub use bootstrap::{EXAMPLE_CONFIG, bootstrap_config_dir};
 pub use corner::Corner;
 pub use focused_orb::FocusedOrb;
+pub use habits::Habits;
 pub use keybindings::{Action, Direction, KeyCombo, MediaCommand, Modifier};
 pub use scene_mode::SceneMode;
+pub use search::{Search, Timer};
 pub use state::{Hints, SessionState};
 
 use std::collections::{BTreeMap, HashMap};
@@ -39,6 +43,8 @@ pub struct SpatilConfig {
     pub input: Input,
     pub workspaces: Workspaces,
     pub shell: Shell,
+    pub search: Search,
+    pub timer: Timer,
     pub autostart: Autostart,
     pub session: Session,
     pub night_light: NightLightConfig,
@@ -935,6 +941,8 @@ impl Default for SpatilConfig {
             session: Session::default(),
             night_light: NightLightConfig::default(),
             idle: IdleConfig::default(),
+            search: Search::default(),
+            timer: Timer::default(),
             debug: DebugOptions::default(),
             keybindings: default_keybindings(),
         }
@@ -1038,7 +1046,7 @@ impl SpatilConfig {
         let mut config: SpatilConfig = Value::Table(table)
             .try_into()
             .map_err(|err| format!("invalid config: {err}"))?;
-        for error in feel::check(&mut config) {
+        for error in feel::check(&mut config).into_iter().chain(search::check(&mut config)) {
             tracing::warn!("{error}");
         }
         tracing::info!("loaded configuration from {}", path.display());

@@ -295,6 +295,11 @@ pub enum Request {
     AppDrawer,
     /// An app was picked in the drawer. `icon` is where it was on the screen.
     OpenApp { id: String, shelf: crate::drawer::Shelf, icon: Option<[f32; 4]> },
+    /// An open window was picked in the drawer, by its number.
+    GoToWindow(u32),
+    GoToWorkspace(u32),
+    /// Open Familiar's card on this panel.
+    OpenPanel(Panel),
     /// The pinned apps changed.
     Pins(Vec<String>),
     MenuEvent { bus: String, path: String, id: i32 },

@@ -96,6 +96,7 @@ const ICONS: &[(&str, &str)] = &[
     ("chevron-down-12", svg!("chevron-down-12.svg")),
     ("lock-small", svg!("lock-small.svg")),
     ("face-analog", svg!("face-analog.svg")),
+    ("timer", svg!("timer.svg")),
     ("level-muted", svg!("level-muted.svg")),
     ("level-mic-off", svg!("level-mic-off.svg")),
     ("level-keyboard", svg!("level-keyboard.svg")),

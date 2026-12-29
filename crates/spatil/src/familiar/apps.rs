@@ -13,6 +13,7 @@ use spatil_services::apps::{self, App};
 use spatil_services::tray::TrayPixmap;
 use spatil_services::tray::icon::icon_fitted;
 
+use crate::familiar::host::since_1970;
 use crate::state::SpatilState;
 
 /// An install touches many files; the folders are read again once they have been still this long.
@@ -49,6 +50,7 @@ impl SpatilState {
         }
         if self.apps.worker.is_none() {
             self.familiar.set_pins(SessionState::load().shell.pinned_apps);
+            self.weigh_apps();
             self.apps.worker = Some(self.start_reading_apps());
         }
         // The sharpest of the monitors, so opening on another one draws nothing again.
@@ -101,11 +103,36 @@ impl SpatilState {
         self.apps.list = list;
     }
 
+    /// How much each app counts today. What is too old is forgotten.
+    pub(crate) fn weigh_apps(&mut self) {
+        let (today, days) = (today(), self.config.search.remember_days);
+        let mut state = SessionState::load();
+        if state.shell.picked_apps.forget(today, days) {
+            state.save();
+        }
+        self.familiar.set_habits(state.shell.picked_apps.weights(today, days));
+    }
+
+    pub(crate) fn count_pick(&mut self, id: &str) {
+        let (today, days) = (today(), self.config.search.remember_days);
+        if days <= 0.0 {
+            return;
+        }
+        let mut state = SessionState::load();
+        state.shell.picked_apps.pick(id, today, days);
+        state.save();
+        self.familiar.set_habits(state.shell.picked_apps.weights(today, days));
+    }
+
     pub(crate) fn save_pins(&mut self, pins: Vec<String>) {
         let mut state = SessionState::load();
         state.shell.pinned_apps = pins;
         state.save();
     }
+}
+
+fn today() -> u32 {
+    (since_1970().as_secs() / 86_400) as u32
 }
 
 fn work(asks: &Receiver<Ask>, to_itself: Sender<Ask>, reports: &Reports<Report>) {

@@ -21,7 +21,7 @@ use super::dmabuf::{query_dmabuf_modifiers, query_render_node_dev_t};
 use super::grid::GridPipeline;
 use super::night_light::NightLightPipeline;
 use spatil_familiar::frame::OrbFrame;
-use spatil_hud::gap_line::{GapLine, GapLinePipeline};
+use spatil_hud::gap_line::{GapLine, GapLinePipeline, LINES};
 use spatil_hud::orb::{OrbParams, OrbPipeline};
 use super::particles::{self, ParticlePipeline};
 use super::pipeline::QuadPipeline;
@@ -85,7 +85,8 @@ pub struct WgpuState {
     pub orb: OrbParams,
     pub orb_frame: Option<OrbFrame>,
     pub gap_line_pipeline: GapLinePipeline,
-    pub gap_line: Option<GapLine>,
+    /// The timer's line, and the orb's rim over it.
+    pub gap_lines: [Option<GapLine>; LINES],
     pub night_light_pipeline: NightLightPipeline,
     pub rotate_pipeline: super::rotate::RotatePipeline,
     #[cfg(feature = "fence-race")]
@@ -286,7 +287,7 @@ impl WgpuState {
             orb: OrbParams::from_config(&config.shell),
             orb_frame: None,
             gap_line_pipeline,
-            gap_line: None,
+            gap_lines: [None; LINES],
             night_light_pipeline,
             rotate_pipeline,
             #[cfg(feature = "fence-race")]

@@ -96,7 +96,7 @@ fn only_the_bottom_edge_follows_what_was_found() {
     let apps = (0..40).map(|i| DrawerApp { id: i.to_string(), ..Default::default() }).collect();
     let mut drawer = DrawerRuntime { apps, open: true, clock: 1.0, list: LIST, ..Default::default() };
     drawer.input.insert("ze");
-    drawer.found = vec![3, 9];
+    drawer.found = [3, 9].map(|i: u32| Target::App(i.to_string())).to_vec();
     drawer.tick(0.016, &theme(false), SCREEN, false);
     let two_rows = GAP * 3.0 + ROW * 2.0;
     assert!(drawer.list < LIST && drawer.list > two_rows, "it glides: {}", drawer.list);
@@ -296,4 +296,83 @@ fn on_another_monitor_it_leaves_over_one_edge_and_comes_in_over_the_other() {
     assert!((middle(at(CROSSES - 1e-4))[0] - way.out[0]).abs() < 1.0);
     assert!((middle(at(CROSSES))[0] - way.into[0]).abs() < 1.0);
     assert_eq!(pose(1.0, 0.0, home, SCREEN, LIST, Some(way)).card, open_rect(SCREEN));
+}
+
+fn windows(titles: &[(u32, &str)]) -> Vec<DrawerWindow> {
+    titles.iter().map(|(id, title)| DrawerWindow { id: *id, title: title.to_string(), app_name: "Zed".into(), ..Default::default() }).collect()
+}
+
+fn picked(familiar: &mut Familiar) -> Option<Target> {
+    familiar.drawer.target_at(familiar.drawer.chosen?)
+}
+
+#[test]
+fn enter_goes_to_a_window_a_workspace_or_a_panel() {
+    let mut familiar = familiar(&LETTERS);
+    familiar.sources.wifi = crate::sample::Source::Live;
+    familiar.set_open(windows(&[(12, "Notes")]), vec![DrawerWorkspace { number: 3, name: "Music".into(), windows: 0 }]);
+    for (text, request) in [
+        ("notes", Request::GoToWindow(12)),
+        ("music", Request::GoToWorkspace(3)),
+        ("wifi", Request::OpenPanel(crate::card::Panel::Wifi)),
+    ] {
+        familiar.open_drawer(None);
+        familiar.requests.clear();
+        familiar.drawer_text(text);
+        familiar.drawer_key(DrawerKey::Enter);
+        assert_eq!((familiar.requests.pop(), familiar.drawer.is_open()), (Some(request), false));
+    }
+}
+
+#[test]
+fn the_list_follows_windows_that_open_and_close() {
+    let mut familiar = familiar(&LETTERS);
+    familiar.set_open(windows(&[(1, "Notes one"), (2, "Notes two")]), vec![]);
+    familiar.drawer_text("notes");
+    familiar.drawer_key(DrawerKey::Down);
+    assert_eq!(picked(&mut familiar), Some(Target::Window(2)));
+    familiar.set_open(windows(&[(5, "Notes new"), (1, "Notes one"), (2, "Notes two")]), vec![]);
+    assert_eq!((picked(&mut familiar), familiar.drawer.found.len()), (Some(Target::Window(2)), 3), "the choice stays on its window");
+    familiar.set_open(windows(&[(1, "Notes one")]), vec![]);
+    assert_eq!((picked(&mut familiar), familiar.drawer.found.len()), (Some(Target::Window(1)), 1));
+    familiar.set_open(vec![], vec![]);
+    assert_eq!(picked(&mut familiar), None);
+}
+
+#[test]
+fn only_an_app_has_a_menu() {
+    let mut familiar = familiar(&LETTERS);
+    familiar.set_open(windows(&[(1, "Mm notes")]), vec![]);
+    familiar.drawer_text("mm n");
+    familiar.tick_orb(16.0);
+    familiar.drawer_press(middle_of(&familiar, (Shelf::Found, 0)), true, false);
+    assert!(familiar.menu.open.is_none() && familiar.drawer.is_open());
+}
+
+#[test]
+fn a_timer_is_started_and_stopped_by_typing() {
+    let mut familiar = familiar(&LETTERS);
+    familiar.drawer_text("tim");
+    familiar.drawer_key(DrawerKey::Enter);
+    assert_eq!((familiar.drawer.input.text.as_str(), familiar.drawer.is_open()), ("timer ", true), "it types the word");
+    familiar.drawer_key(DrawerKey::Enter);
+    assert!(familiar.drawer.is_open() && !familiar.timer.is_running());
+    familiar.drawer_text("10");
+    familiar.drawer_key(DrawerKey::Enter);
+    assert!(familiar.timer.is_running() && !familiar.drawer.is_open());
+    familiar.open_drawer(None);
+    familiar.drawer_text("timer");
+    familiar.drawer_key(DrawerKey::Enter);
+    assert!(!familiar.timer.is_running());
+}
+
+#[test]
+fn a_typing_mistake_is_forgiven_unless_told_not_to() {
+    let mut familiar = familiar(&["Firefox", "Files"]);
+    familiar.drawer_text("fierfox");
+    assert_eq!(chosen(&familiar).as_deref(), Some("Firefox"));
+    familiar.theme.forgive_typos = false;
+    familiar.tick_orb(16.0);
+    familiar.drawer_key(DrawerKey::Backspace);
+    assert_eq!(chosen(&familiar), None);
 }

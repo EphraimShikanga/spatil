@@ -337,6 +337,22 @@ bluetooth = ""                    # default: blueman-manager, overskride, bluebe
 audio = ""                        # default: pwvucontrol, pavucontrol
 battery = ""                      # default: gnome-power-statistics
 
+# Searching, in the app drawer. What you type is never kept.
+[search]
+finds = ["windows", "apps", "workspaces", "panels"]  # what the box finds, besides timers. Leave
+                                  # one out and it is never found
+remember_days = 90                # apps you pick often come first among those that fit as well.
+                                  # Picks count for this many days (0 to 365; 0 keeps nothing).
+                                  # Only how much you pick each app is kept, on this computer
+forgive_typos = true              # when little else fits, find names with a typing mistake too
+
+# A timer: type "timer 10" in the app drawer.
+[timer]
+line = true                       # a line round the screen's edge that gets shorter as time passes
+line_width = 3                    # how thick it is, in pixels (2 to 6)
+interrupts = true                 # a finished timer also shows over a fullscreen window and with
+                                  # Focus on. If false, it waits until those end
+
 # Autostart: commands run once when Spatil starts, via `sh -c`. The working
 # directory is this config dir, so a relative path like "hooks/auto_place.py"
 # resolves to ~/.config/spatil/hooks/auto_place.py (scripts must be executable).

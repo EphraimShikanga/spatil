@@ -61,6 +61,9 @@ pub struct HudRenderer {
     pub rgba_icons: bool,
 }
 
+/// Between an icon's key and which of its copies one is.
+const AGAIN: char = '\u{1}';
+
 impl HudRenderer {
     pub fn new(
         device: &wgpu::Device,
@@ -242,11 +245,35 @@ impl HudRenderer {
         } else {
             self.quads.texture(&self.device, &self.queue, width, height, width * 4, bgra, true)
         };
+        self.remove_tray_icon(&key);
         self.tray_icons.insert(key, quad);
     }
 
     pub fn remove_tray_icon(&mut self, key: &str) {
         self.tray_icons.remove(key);
+        self.tray_icons.retain(|other, _| other.strip_prefix(key).is_none_or(|end| !end.starts_with(AGAIN)));
+    }
+
+    /// The key under which an uploaded icon can be drawn in one more place this frame: a quad of
+    /// its own over the same texture.
+    pub(crate) fn icon_again(&mut self, key: &str, nth: usize) -> String {
+        if nth == 0 {
+            return key.to_string();
+        }
+        let again = format!("{key}{AGAIN}{nth}");
+        if !self.tray_icons.contains_key(&again)
+            && let Some(first) = self.tray_icons.get(key)
+        {
+            let (texture, width, height) = (first.texture.clone(), first.width, first.height);
+            let quad = TexturedQuad::from_wgpu_texture(&self.device, &self.quads.bind_group_layout, texture, width, height, first.uv_scale, first.has_alpha);
+            if let Some(pixels) = &mut self.icon_pixels
+                && let Some(same) = pixels.get(key).cloned()
+            {
+                pixels.insert(again.clone(), same);
+            }
+            self.tray_icons.insert(again.clone(), quad);
+        }
+        again
     }
 
     pub fn has_tray_icon(&self, key: &str) -> bool {

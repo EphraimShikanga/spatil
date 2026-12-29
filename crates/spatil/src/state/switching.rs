@@ -14,9 +14,10 @@ use spatil_world::scenery;
 use spatil_world::switching::{Ending, Held, Owner, Switch, group_first, switch_order};
 use spatil_world::village::{Address, PLACES};
 
+use crate::familiar::host::since_1970;
 use crate::handlers::foreign_toplevel_list::title_and_app_id;
 use crate::renderer::textures::Choice;
-use crate::scene::components::{Popup, SteppedOut, Tethered, WaylandSurface};
+use crate::scene::components::{LastUsed, Popup, SteppedOut, Tethered, WaylandSurface};
 use crate::state::SpatilState;
 use crate::state::window_back::name_plate;
 
@@ -82,6 +83,7 @@ impl SpatilState {
         self.mru.retain(|e| *e != window && world.contains(*e));
         self.mru.insert(0, window);
         let _ = self.world.remove_one::<SteppedOut>(window);
+        let _ = self.world.insert_one(window, LastUsed(since_1970().as_millis() as u64));
         if let Some(address) = self.villages.address_of(window) {
             self.villages.visit(address.village);
         }

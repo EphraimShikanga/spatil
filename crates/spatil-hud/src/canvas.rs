@@ -530,7 +530,10 @@ pub fn commit(hud: &mut HudRenderer, log: &mut HudLog, canvas: Canvas) {
         let mut seen: std::collections::HashMap<String, usize> = std::collections::HashMap::new();
         for icon in canvas.icons {
             if icon.uploaded {
-                hud.tray_layout.push(TrayQuad { key: icon.name, rect: icon.rect, alpha: icon.alpha, corners: None });
+                let n = seen.entry(icon.name.clone()).or_insert(0);
+                let key = hud.icon_again(&icon.name, *n);
+                *n += 1;
+                hud.tray_layout.push(TrayQuad { key, rect: icon.rect, alpha: icon.alpha, corners: None });
                 continue;
             }
             let variant = crate::icons::variant_key(&icon.name, scale, &icon.recolor, icon.fit.then_some((icon.rect[2], icon.rect[3])));
