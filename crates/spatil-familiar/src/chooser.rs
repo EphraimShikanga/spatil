@@ -101,7 +101,7 @@ impl Familiar {
         if self.chooser.until.is_some_and(|until| self.now_ms >= until) {
             (self.chooser.open, self.chooser.until) = (false, None);
         }
-        let target = if self.chooser.open && !self.locked { 1.0 } else { 0.0 };
+        let target = if self.chooser.open && !self.locked && !self.drawer.is_open() { 1.0 } else { 0.0 };
         self.chooser.alpha.tick(target, 420.0, 40.0, dt_ms / 1000.0);
     }
 

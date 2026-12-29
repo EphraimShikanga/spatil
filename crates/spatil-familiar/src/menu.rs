@@ -116,7 +116,11 @@ impl Familiar {
             return;
         }
 
-        let (bus, path, id) = (open.bus.clone(), open.path.clone(), node.id);
+        let (key, bus, path, id) = (open.key.clone(), open.bus.clone(), open.path.clone(), node.id);
+        if bus == crate::drawer::PIN_MENU {
+            self.close_menu();
+            return self.toggle_pin(&key);
+        }
         if bus == "familiar:workspace" {
             return self.ask(Request::WorkspaceMenu(id));
         }

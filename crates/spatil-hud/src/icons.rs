@@ -33,6 +33,7 @@ const ICONS: &[(&str, &str)] = &[
     ("volume", svg!("volume.svg")),
     ("chevron-small", svg!("chevron-small.svg")),
     ("brightness", svg!("brightness.svg")),
+    ("apps", svg!("apps.svg")),
     ("settings", svg!("settings.svg")),
     ("power", svg!("power.svg")),
     ("back", svg!("back.svg")),

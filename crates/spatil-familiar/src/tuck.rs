@@ -98,6 +98,15 @@ impl Familiar {
         ]
     }
 
+    /// The way out of the screen over the orb's corner.
+    pub(crate) fn corner_way(&self) -> [f32; 2] {
+        let corner = self.orb_corner();
+        [
+            if matches!(corner, Corner::TopRight | Corner::BottomRight) { 1.0 } else { -1.0 },
+            if matches!(corner, Corner::BottomLeft | Corner::BottomRight) { 1.0 } else { -1.0 },
+        ]
+    }
+
     /// The orb has something to show or is being used, so it is whole wherever the pointer is.
     fn orb_needed(&self) -> bool {
         self.agent.phase() != AgentPhase::Idle
@@ -136,8 +145,14 @@ impl Familiar {
         self.orb_whole() && self.orb.hovered() && self.reach != Reach::Away
     }
 
+    /// How small it is. The drawer has it whole before it takes it from its corner.
     fn small(&self) -> f32 {
-        self.tuck.small.value.clamp(0.0, 1.0)
+        self.tuck.small.value.clamp(0.0, 1.0) * (1.0 - self.drawer.gathered())
+    }
+
+    /// It has to become whole before it can go anywhere.
+    pub(crate) fn tucked_away(&self) -> bool {
+        self.tuck.small.value > 1e-3
     }
 
     /// The orb is there to be clicked. While it is small, its corner is the window's.

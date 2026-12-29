@@ -291,6 +291,12 @@ pub enum Request {
     SaveCorner(spatil_config::Corner),
     /// A line of a workspace's menu. It stays open: the answer may be another question.
     WorkspaceMenu(i32),
+    /// Open the drawer: the host knows whether it may, and on which monitor.
+    AppDrawer,
+    /// An app was picked in the drawer. `icon` is where it was on the screen.
+    OpenApp { id: String, shelf: crate::drawer::Shelf, icon: Option<[f32; 4]> },
+    /// The pinned apps changed.
+    Pins(Vec<String>),
     MenuEvent { bus: String, path: String, id: i32 },
     /// The answer's Undo button.
     AgentUndo,

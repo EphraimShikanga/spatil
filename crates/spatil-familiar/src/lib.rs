@@ -6,6 +6,8 @@ pub mod card;
 pub mod chooser;
 pub mod control;
 pub mod crown;
+pub mod drawer;
+pub mod find;
 pub mod frame;
 pub mod geom;
 pub mod idle;
@@ -32,6 +34,7 @@ use banner::BannerRuntime;
 use card::{CardRuntime, Panel};
 use control::ControlData;
 use crown::CrownRuntime;
+use drawer::DrawerRuntime;
 use frame::OrbFrame;
 use geom::{Point, Rect};
 use level::LevelRuntime;
@@ -111,6 +114,7 @@ pub struct Familiar {
     pub banner: BannerRuntime,
     pub card: CardRuntime,
     pub crown: CrownRuntime,
+    pub drawer: DrawerRuntime,
     pub level: LevelRuntime,
     pub menu: MenuRuntime,
     pub tooltip: TooltipRuntime,
@@ -158,6 +162,7 @@ impl Familiar {
             banner: BannerRuntime::default(),
             card: CardRuntime::default(),
             crown: CrownRuntime::default(),
+            drawer: DrawerRuntime::default(),
             level: LevelRuntime::default(),
             menu: MenuRuntime::default(),
             tooltip: TooltipRuntime::default(),
@@ -182,6 +187,11 @@ impl Familiar {
         self.sources = Sources::DEMO;
         self.control = sample::control();
         self.demo = Demo::design();
+    }
+
+    /// Off the screen, as something else has all of it. An open drawer comes out over that.
+    pub(crate) fn away(&self) -> bool {
+        self.stands_aside && !self.drawer.out()
     }
 
     pub fn panel_source(&self, panel: Panel) -> Source {
@@ -216,6 +226,7 @@ impl Familiar {
             || self.orb_dragging()
             || self.crown_flashing()
             || self.tooltip.waiting()
+            || self.drawer.out()
     }
 
     /// Draws everything but the overlay into the HUD's base layer; `warn` lights the amber arc.
@@ -226,6 +237,9 @@ impl Familiar {
         }
         self.module_slots.clear();
         hud.tray_layout.clear();
+        if self.drawer.flown() {
+            return self.draw_drawer(hud);
+        }
         self.draw_card(hud, open);
         self.draw_banner(hud);
         self.draw_crown(hud);

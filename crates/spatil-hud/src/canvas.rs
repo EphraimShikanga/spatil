@@ -21,6 +21,8 @@ pub struct IconDraw {
     pub corners: Option<[[f32; 2]; 4]>,
     /// Markup built at runtime (a diagram), in place of a named asset.
     pub markup: Option<String>,
+    /// `name` is the key of a texture already uploaded.
+    pub uploaded: bool,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -331,6 +333,7 @@ impl Canvas {
             fit: false,
             corners: None,
             markup: None,
+            uploaded: false,
         });
         self.log.shape(id, "icon", rect, None, 0.0);
     }
@@ -345,6 +348,7 @@ impl Canvas {
             fit: true,
             corners: None,
             markup: None,
+            uploaded: false,
         });
         self.log.shape(id, "icon", rect, None, 0.0);
     }
@@ -362,6 +366,22 @@ impl Canvas {
             fit: true,
             corners: None,
             markup: Some(markup),
+            uploaded: false,
+        });
+        self.log.shape(id, "icon", rect, None, 0.0);
+    }
+
+    /// A texture already uploaded under `key`, in order with the icons and clipped like them.
+    pub fn picture(&mut self, id: &str, key: &str, rect: [f32; 4]) {
+        self.icons.push(IconDraw {
+            name: key.to_string(),
+            rect,
+            alpha: self.alpha,
+            recolor: Vec::new(),
+            fit: true,
+            corners: None,
+            markup: None,
+            uploaded: true,
         });
         self.log.shape(id, "icon", rect, None, 0.0);
     }
@@ -376,6 +396,7 @@ impl Canvas {
             fit: true,
             corners: Some(corners),
             markup: None,
+            uploaded: false,
         });
         self.log.shape(id, "icon", bounds(&corners), None, 0.0);
     }
@@ -508,6 +529,10 @@ pub fn commit(hud: &mut HudRenderer, log: &mut HudLog, canvas: Canvas) {
         // A textured quad carries one uniform, so each placement of an icon gets its own quad.
         let mut seen: std::collections::HashMap<String, usize> = std::collections::HashMap::new();
         for icon in canvas.icons {
+            if icon.uploaded {
+                hud.tray_layout.push(TrayQuad { key: icon.name, rect: icon.rect, alpha: icon.alpha, corners: None });
+                continue;
+            }
             let variant = crate::icons::variant_key(&icon.name, scale, &icon.recolor, icon.fit.then_some((icon.rect[2], icon.rect[3])));
             let n = seen.entry(variant.clone()).or_insert(0);
             let key = format!("{variant}#{n}");

@@ -152,7 +152,8 @@ fn clamp_orb(pos: (f32, f32), size: f32, zone: Rect) -> (f32, f32) {
 
 impl Familiar {
     pub fn tick_orb(&mut self, dt_ms: f32) {
-        if !self.params.enabled || self.stands_aside {
+        self.tick_drawer(dt_ms / 1000.0);
+        if !self.params.enabled || self.away() {
             if self.orb.expanded {
                 self.close_orb();
             }
@@ -165,6 +166,7 @@ impl Familiar {
         // Locked, the idle flight would hide the real cursor over the locker.
         let idle = !self.kept_awake()
             && !self.locked
+            && !self.drawer.out()
             && self.idle_for_ms >= params.idle_ms;
         let (stiffness, damping) = (
             self.theme.stiffness,
@@ -198,7 +200,8 @@ impl Familiar {
 
         let secs = self.orb.frozen_clock.unwrap_or(self.seconds_of_day);
         let ambient = self.orb.ambient.value.clamp(0.0, 1.0);
-        let drawn = self.tucked(rect);
+        let home = self.tucked(rect);
+        let drawn = self.pose_drawer(home);
         let half = drawn.rect[2] * 0.5;
         let flight = flight_pose(
             ambient,
@@ -330,7 +333,7 @@ impl Familiar {
     }
 
     fn orb_resting_rect(&self) -> Option<Rect> {
-        if self.stands_aside || !self.params.enabled {
+        if self.away() || !self.params.enabled {
             return None;
         }
         corner_rect(self.zone, self.orb_corner(), self.params.size, self.params.margin)
@@ -403,6 +406,14 @@ impl Familiar {
         if self.menu_is_open() {
             self.menu_hover(point);
         }
+        if self.drawer.is_open() {
+            if !self.menu_is_open() {
+                self.drawer_motion(point);
+            }
+            self.orb.hovered = false;
+            self.set_hovered_module(None);
+            return Hover { on_orb: true, over_hud: true };
+        }
         let module = self.module_at(point);
         let on_orb = self.orb_contains(point)
             || self.card_contains(point)
@@ -425,6 +436,7 @@ impl Familiar {
     /// Anything of Familiar's is at `point`.
     pub fn hud_at(&self, point: Point) -> bool {
         self.menu_is_open()
+            || self.drawer.is_open()
             || self.orb_contains(point)
             || self.card_contains(point)
             || self.banner_contains(point)
@@ -466,6 +478,7 @@ impl Familiar {
             "banner": self.banner_report(),
             "crown": self.crown_report(),
             "card": self.card_report(),
+            "drawer": self.drawer_report(),
         })
     }
 

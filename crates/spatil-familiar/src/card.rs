@@ -103,6 +103,7 @@ pub enum Target {
     /// The brightness row's "Built-in ›" link.
     Display,
     Settings,
+    Apps,
     Power,
     Back,
     WifiSwitch,

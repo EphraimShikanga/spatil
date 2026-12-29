@@ -196,7 +196,7 @@ fn plan_text(font: &str, said: &str, steps: &[String]) -> PlanText {
 
 impl Familiar {
     fn banner_kind(&self) -> Option<Kind> {
-        if self.orb_expanded() || self.card_rect().is_some() || self.banner.held_back {
+        if self.orb_expanded() || self.card_rect().is_some() || self.banner.held_back || self.drawer.out() {
             return None;
         }
         Kind::of(self.agent.phase()).or(self.banner.arrival.as_ref().map(|_| Kind::Alert))
@@ -234,7 +234,8 @@ impl Familiar {
     pub fn tick_banner(&mut self, dt_ms: f32) {
         let kind = self.banner_kind();
         let card_open = self.card_rect().is_some();
-        if let Some((alert, ms)) = self.banner.arrival.as_mut() {
+        // One that comes while the drawer is open waits behind it.
+        if let Some((alert, ms)) = self.banner.arrival.as_mut().filter(|_| !self.drawer.out()) {
             *ms += dt_ms;
             if *ms >= self.banner.arrival_hold_ms || card_open || self.dimmed {
                 // A live notification's dot follows the model (tick_notifications).

@@ -338,7 +338,7 @@ impl Familiar {
         self.card.hits.push(target, link);
     }
 
-    /// The Foot: time and date beside the orb, with Settings and Power when `actions`.
+    /// The Foot: time and date beside the orb, with Apps, Settings and Power when `actions`.
     pub fn draw_foot(&mut self, c: &mut Canvas, x0: f32, top: f32, corner: Corner, date: &str, actions: bool) {
         // Under the voice flow the transcript takes the Foot's place (`draw_voice_foot`).
         if self.voice_in_card() {
@@ -348,10 +348,12 @@ impl Familiar {
         let secs = self.frame.as_ref().map_or(0, |f| f.seconds_of_day as u32);
         let time = format!("{:02}:{:02}", (secs / 3600) % 24, (secs / 60) % 60);
         // Mirrored on left corners: orb, buttons, time block.
+        let apps = self.drawer.has_apps();
         let buttons_x = if left { x0 + 80.0 } else { x0 + 222.0 };
         let block_x = match (left, actions) {
             (false, _) => x0 + 16.0,
             // The user asked for the buttons-to-orb 12px on the time's side too.
+            (true, true) if apps => x0 + 212.0,
             (true, true) => x0 + 170.0,
             (true, false) => x0 + 80.0,
         };
@@ -366,11 +368,10 @@ impl Familiar {
             c.alpha = saved;
             return;
         }
-        for (i, (id, icon, target)) in [("foot.settings", "settings", Target::Settings), ("foot.power", "power", Target::Power)]
-            .into_iter()
-            .enumerate()
-        {
-            let rect = [buttons_x + 42.0 * i as f32, top + 10.0, 36.0, 36.0];
+        let apps = apps.then_some((if left { 2.0 } else { -1.0 }, "foot.apps", "apps", Target::Apps));
+        let others = [(0.0, "foot.settings", "settings", Target::Settings), (1.0, "foot.power", "power", Target::Power)];
+        for (place, id, icon, target) in others.into_iter().chain(apps) {
+            let rect = [buttons_x + 42.0 * place, top + 10.0, 36.0, 36.0];
             let hover = self.hovering(&target);
             widgets::button(c, id, rect, 11.0, Style::Icon(Some("#1D2128")), "", 0.0, 0, hover);
             c.icon(&format!("{id}.icon"), icon, rect[0] + 9.5, rect[1] + 9.5);
@@ -395,6 +396,7 @@ impl Familiar {
             Target::Output => self.card_push(Panel::Sound),
             Target::Display => self.card_push(Panel::Displays),
             Target::Settings => self.ask(Request::Settings),
+            Target::Apps => self.ask(Request::AppDrawer),
             Target::Power => self.card_push(Panel::Session),
             Target::Toggle(Toggle::Capture) => self.card_push(Panel::Capture),
             Target::Toggle(Toggle::NightLight) => self.ask(Request::NightLight(!self.card.night_light)),
