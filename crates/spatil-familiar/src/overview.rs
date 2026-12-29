@@ -68,6 +68,16 @@ pub fn tops(corner: Corner, card: [f32; 4], data: &ControlData, privacy: usize) 
         .collect()
 }
 
+/// The four tiles to go somewhere. Where there are apps to open, they come first and the Foot's date leads to the
+/// calendar instead.
+pub fn destinations(apps: bool) -> [Target; 4] {
+    if apps {
+        [Target::Apps, Target::Destination(Destination::Windows), Target::Destination(Destination::Map), Target::Destination(Destination::Alerts)]
+    } else {
+        Destination::ALL.map(Target::Destination)
+    }
+}
+
 pub fn wifi_detail(data: &ControlData) -> String {
     match (&data.current, data.wifi_on) {
         (_, false) => "Off".to_string(),
@@ -162,16 +172,18 @@ impl Familiar {
     }
 
     fn draw_destinations(&mut self, c: &mut Canvas, x0: f32, top: f32) {
-        for (i, dest) in Destination::ALL.into_iter().enumerate() {
+        for (i, target) in destinations(self.drawer.has_apps()).into_iter().enumerate() {
             let x = x0 + 16.0 + 89.0 * i as f32;
             let rect = [x, top, 81.0, 60.0];
-            let name = dest.icon();
-            let target = Target::Destination(dest);
+            let (name, label) = match target {
+                Target::Destination(dest) => (dest.icon(), dest.label()),
+                _ => ("apps", "Apps"),
+            };
             let fill = widgets::fill("#1D2128", self.hovering(&target));
             c.plate(&format!("dest.{name}.plate"), rect, 14.0, fill);
             c.icon(&format!("dest.{name}.icon"), name, x + 31.0, top + 10.0);
-            let w = c.measure(dest.label(), 11.5, 500, 0.0);
-            c.text(&format!("dest.{name}.label"), dest.label(), x + (81.0 - w) * 0.5, top + 35.0, 11.5, 500, 0.0, hex("#9AA3AF"));
+            let w = c.measure(label, 11.5, 500, 0.0);
+            c.text(&format!("dest.{name}.label"), label, x + (81.0 - w) * 0.5, top + 35.0, 11.5, 500, 0.0, hex("#9AA3AF"));
             self.card.hits.push(target, rect);
         }
     }
@@ -338,7 +350,7 @@ impl Familiar {
         self.card.hits.push(target, link);
     }
 
-    /// The Foot: time and date beside the orb, with Apps, Settings and Power when `actions`.
+    /// The Foot: time and date beside the orb, with Settings and Power when `actions`.
     pub fn draw_foot(&mut self, c: &mut Canvas, x0: f32, top: f32, corner: Corner, date: &str, actions: bool) {
         // Under the voice flow the transcript takes the Foot's place (`draw_voice_foot`).
         if self.voice_in_card() {
@@ -348,12 +360,10 @@ impl Familiar {
         let secs = self.frame.as_ref().map_or(0, |f| f.seconds_of_day as u32);
         let time = format!("{:02}:{:02}", (secs / 3600) % 24, (secs / 60) % 60);
         // Mirrored on left corners: orb, buttons, time block.
-        let apps = self.drawer.has_apps();
         let buttons_x = if left { x0 + 80.0 } else { x0 + 222.0 };
         let block_x = match (left, actions) {
             (false, _) => x0 + 16.0,
             // The user asked for the buttons-to-orb 12px on the time's side too.
-            (true, true) if apps => x0 + 212.0,
             (true, true) => x0 + 170.0,
             (true, false) => x0 + 80.0,
         };
@@ -363,14 +373,22 @@ impl Familiar {
         let saved = c.alpha;
         c.alpha *= 1.0 - covered;
         c.text("foot.time", &time, block_x, top - 0.19, 28.0, 300, 0.5, hex("#F2F4F8"));
-        c.text("foot.date", date, block_x, top + 35.17, 12.5, 400, 0.0, hex("#9AA3AF"));
+        let calendar = Target::Destination(Destination::Calendar);
+        let leads = actions && self.drawer.has_apps();
+        let color = widgets::fill("#9AA3AF", leads && self.hovering(&calendar));
+        c.text("foot.date", date, block_x, top + 35.17, 12.5, 400, 0.0, color);
+        if leads {
+            let w = c.measure(date, 12.5, 400, 0.0);
+            c.icon("foot.date.chevron", "chevron-small", block_x + w + 3.0, top + 37.17);
+            if covered < 0.5 {
+                self.card.hits.push(calendar, [block_x, top, w + 16.0, 56.0]);
+            }
+        }
         if !actions {
             c.alpha = saved;
             return;
         }
-        let apps = apps.then_some((if left { 2.0 } else { -1.0 }, "foot.apps", "apps", Target::Apps));
-        let others = [(0.0, "foot.settings", "settings", Target::Settings), (1.0, "foot.power", "power", Target::Power)];
-        for (place, id, icon, target) in others.into_iter().chain(apps) {
+        for (place, id, icon, target) in [(0.0, "foot.settings", "settings", Target::Settings), (1.0, "foot.power", "power", Target::Power)] {
             let rect = [buttons_x + 42.0 * place, top + 10.0, 36.0, 36.0];
             let hover = self.hovering(&target);
             widgets::button(c, id, rect, 11.0, Style::Icon(Some("#1D2128")), "", 0.0, 0, hover);

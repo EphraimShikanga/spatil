@@ -33,3 +33,10 @@ fn battery_detail_reads_like_the_design() {
     assert_eq!(battery_detail(&Battery { percent: 72, seconds: Some(15000) }), "72% · 4h 10m");
     assert_eq!(battery_detail(&Battery { percent: 72, seconds: None }), "72%");
 }
+
+#[test]
+fn apps_come_first_and_every_place_is_still_reached() {
+    assert_eq!(destinations(true)[0], Target::Apps);
+    assert!(!destinations(true).contains(&Target::Destination(Destination::Calendar)), "the date leads there");
+    assert_eq!(destinations(false), Destination::ALL.map(Target::Destination));
+}
