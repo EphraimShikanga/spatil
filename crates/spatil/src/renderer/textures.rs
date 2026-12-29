@@ -73,6 +73,11 @@ impl WgpuState {
         self.backs.push((id, quad));
     }
 
+    pub fn set_choice(&mut self, id: ObjectId, name: &TrayPixmap) {
+        let quad = self.hud.quads.texture(&self.device, &self.queue, name.width, name.height, name.width * 4, &name.bgra, true);
+        (self.choice, self.choosing) = (Some((id, quad)), true);
+    }
+
     pub fn remove_back(&mut self, id: &ObjectId) {
         self.backs.retain(|(qid, _)| qid != id);
     }

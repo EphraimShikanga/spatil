@@ -290,7 +290,7 @@ impl SpatilState {
         let mut input = TextInput::default();
         input.insert(&name);
         let here = self.glass_here();
-        let over = (self.name_on_screen(village).is_none() && self.step_back(&here)).then_some(here);
+        let over = (self.name_on_screen(village).is_none() && self.clear_glass(&here)).then_some(here);
         let before = if self.name_on_screen(village).is_none() { self.go_and_see_name(village) } else { None };
         self.names.renaming = Some(Renaming { village, input, selected: true, before, over });
         self.names.over = None;

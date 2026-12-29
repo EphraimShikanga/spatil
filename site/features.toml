@@ -49,7 +49,7 @@ n = 3
 slug = "find"
 title = "Find anything"
 line = "However many windows you have, they're in one place, and you can always see the whole of it."
-body = "Alt+Tab doesn't open a list. You fly to each window in turn, most recent first. Super+Tab takes you to another workspace, where the windows for something else are."
+body = "Alt+Tab doesn't open a list. Tap it for the last window, or hold it: you step back until your windows are in view, and pick one. Super+Tab takes you to another workspace, where the windows for something else are."
 
 [[chapter]]
 n = 4
@@ -204,7 +204,7 @@ line = "The orb opens into a control centre that runs on the real system: sound,
 [[step]]
 until = 2026-12-15
 title = "Apps feel at home"
-line = "Real display modes, dialogs held to their window, input methods, and Alt+Tab as a camera move."
+line = "Real display modes, dialogs held to their window, input methods, and Alt+Tab as a step back."
 
 [[step]]
 until = 2026-12-17
@@ -298,7 +298,7 @@ status = "works"
 shipped = 2026-12-27
 phase = ""
 source = "world"
-summary = "A new window takes the next free place in the workspace you're in, or stands on its own in the open. You go to it, and it has the keyboard. One that opens by itself never takes you out of fullscreen."
+summary = "A new window takes the next free place in the workspace you're in, or stands on its own in the open. It shows there first, then comes up to you, with the keyboard. One that opens by itself never takes you out of fullscreen."
 demo = "none"
 docs = "start/workspaces"
 
@@ -440,7 +440,7 @@ status = "works"
 shipped = 2026-12-15
 phase = "A6"
 source = "A6"
-summary = "Alt+Tab with no switcher panel: you land on each window of the workspace in turn, most recent first. Super with an arrow goes to the window beside this one, or the floor above or below."
+summary = "Alt+Tab with no switcher panel: a tap goes to the last window, and holding it steps you back to choose, with the next one lit and named. Super with an arrow goes to the window beside this one, or the floor above or below."
 demo = "real"
 touch = "Use the arrow keys: the camera frames each pane in turn."
 docs = "start/first-session"

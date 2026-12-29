@@ -72,7 +72,7 @@ impl SpatilState {
         // Any of its windows on the glass goes back to its place first.
         let mut over = vec![self.glass_at(at)];
         over.extend(self.villages.in_village(number).into_iter().filter_map(|window| self.glasses.monitor_of(window).map(str::to_string)));
-        over.retain(|output| self.step_back(output));
+        over.retain(|output| self.clear_glass(output));
         let stood = self
             .villages
             .in_village(number)

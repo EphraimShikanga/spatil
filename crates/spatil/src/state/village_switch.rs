@@ -142,7 +142,7 @@ impl SpatilState {
         if let Some(window) = self.fullscreen_here() {
             self.step_out(window);
         }
-        self.step_back_here();
+        self.clear_glass_here();
         let window = layout.window(&layout.site(&square, first), layout.main, 1.0 / crate::scene::WORLD_SCALE);
         let screens = self.screens();
         let on = self.outputs.index_at(self.pointer_location).unwrap_or(0);

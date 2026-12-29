@@ -64,7 +64,7 @@ impl SpatilState {
     }
 
     /// Where `entity` stands, as something to land on.
-    fn landing_window(&self, entity: Entity) -> Option<Window> {
+    pub(crate) fn landing_window(&self, entity: Entity) -> Option<Window> {
         let spotlit = self.world.get::<&Presentation>(entity).ok().map(|p| p.ambient);
         let AnimSnapshot { translation, rotation, scale, .. } = self.home(entity).or(spotlit).or_else(|| self.resting(entity))?;
         let width = self.world.get::<&WaylandSurface>(entity).ok()?.size.0;
@@ -74,7 +74,7 @@ impl SpatilState {
 
     /// Another output than the one you'd land on that shows `entity` whole from where you stand,
     /// with nothing on its glass.
-    fn shown_whole_on(&self, entity: Entity) -> Option<usize> {
+    pub(crate) fn shown_whole_on(&self, entity: Entity) -> Option<usize> {
         let window = self.landing_window(entity)?;
         let here = self.wgpu_state.body.place();
         let at_another = here.window.is_some_and(|id| self.entity_for_window_id(id) != Some(entity));
@@ -165,7 +165,7 @@ impl SpatilState {
         self.land_on_output(entity, on);
     }
 
-    fn go_and_land(&mut self, entity: Entity, landing: Landing, window: &Window) {
+    pub(crate) fn go_and_land(&mut self, entity: Entity, landing: Landing, window: &Window) {
         let travel = self.travel();
         let Ok(id) = self.world.get::<&WaylandSurface>(entity).map(|s| s.window_id) else {
             return;
@@ -208,7 +208,7 @@ impl SpatilState {
         self.go_home(entity, 0.0);
     }
 
-    /// A new window shows: you go to it, unless you're in the middle of something.
+    /// A new window shows: it comes to you, unless you're in the middle of something.
     pub(crate) fn land_opened(&mut self, entity: Entity) {
         self.place_opening(entity);
         if self.world.remove_one::<Unplaced>(entity).is_err()
@@ -235,13 +235,14 @@ impl SpatilState {
             return;
         }
         if self.may_be_moved() {
-            self.go_to_window(entity);
+            self.arrive(entity);
         }
     }
 
-    /// Nothing else has you: not a trip, not a window in your hands.
+    /// Nothing else has you: not a trip, not a window in your hands, not a choice.
     pub(crate) fn may_be_moved(&self) -> bool {
         !self.travel.going()
+            && !self.switching()
             && !self.handling_a_window()
             && !self.seat.get_pointer().is_some_and(|p| p.is_grabbed())
     }
@@ -269,6 +270,7 @@ impl SpatilState {
     pub(crate) fn go_to_window(&mut self, entity: Entity) {
         let entity = self.family_root(entity);
         self.sync_active_view();
+        self.arriving = None;
         if self.villages.has(entity) && !self.session_locked() {
             let own = self.glasses.monitor_of(entity).or(self.glasses.group_of(entity));
             let on = own.and_then(|name| self.outputs.index_of(name)).unwrap_or_else(|| self.coming_to(entity));
@@ -276,16 +278,30 @@ impl SpatilState {
                 self.land_on_output(entity, on);
             }
             if let Some(output) = self.outputs.get(on).map(|s| s.name().to_string()) {
+                let filled = self.glasses.shown(&output).is_empty();
                 self.glasses.focus(&output, entity);
                 if let Some(other) = self.fullscreen_on(&output).filter(|other| *other != entity) {
                     self.step_out(other);
                 }
                 self.settle_glass();
+                if filled {
+                    self.hint_the_way_out(&output);
+                }
             }
         } else if !self.is_raised(entity) {
             self.land_on(entity);
         }
         self.focus_entity(entity);
+    }
+
+    /// Whether you are at `entity` as you stood back from it, too far to read it.
+    pub(crate) fn stood_back_from(&self, entity: Entity) -> bool {
+        let on = self.landed_on.as_deref().and_then(|name| self.outputs.index_of(name)).unwrap_or(0);
+        let (screens, pose) = (self.screens(), self.wgpu_state.body.place().pose);
+        match (self.landing_window(entity), screens.get(on)) {
+            (Some(window), Some(screen)) => !window.readable(&pose, screen),
+            _ => false,
+        }
     }
 
     /// The body output `index` is seen by.
@@ -304,20 +320,20 @@ impl SpatilState {
 
     /// Turns to face `point` without taking a step.
     pub(crate) fn look_at_point(&mut self, point: Vector3<f32>) {
-        self.step_back_here();
+        self.clear_glass_here();
         let (ahead, travel) = (self.pointer_ahead(), self.travel());
         self.wgpu_state.body.look_at(point, ahead, travel);
     }
 
     /// Turns by radians to the right and up.
     pub(crate) fn look_by(&mut self, right: f32, up: f32) {
-        self.step_back_here();
+        self.clear_glass_here();
         self.wgpu_state.body.look(right, up);
     }
 
     /// Walks so many world units, forward being the middle of the pointer's output.
     pub(crate) fn walk_by(&mut self, forward: f32, right: f32) {
-        self.step_back_here();
+        self.clear_glass_here();
         let (ahead, family) = (self.pointer_ahead(), self.wgpu_state.family());
         self.wgpu_state.body.walk(Walk { forward, right, ahead }, family);
     }

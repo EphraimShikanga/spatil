@@ -22,10 +22,10 @@ You stand in the world, and each monitor shows what you see from there.
 
 * **Looking & Walking:** Hold Super: the mouse looks around, and the wheel, two fingers or W A S D walk. In Strata you stay on the floor at eye height; in Aether you fly where you look.
 * **Landing:** Let go of Super, or click, on a window and it comes up to your screen, flat, with one of its pixels to each screen pixel. The world shows in a thin gap round it.
-* **Tiling:** Up to four windows share each monitor. Super+Shift+Space brings up the whole floor you're at; letting go of a window at the screen's edge adds it. Super+Space sends them all back to their places, and up again.
-* **Workspaces:** Bring two windows together and they become a workspace, one for each thing you're doing: three side by side in a gentle curve, up to three floors, and another building next door. Pull a window out, carry the whole workspace by its name as a small model, or bring two together to join them. A new window takes the next free place where you are, and comes up to your screen. Opening or closing a window never moves another.
+* **Tiling:** Up to four windows share each monitor. Super+Shift+Space brings up the whole floor you're at; letting go of a window at the screen's edge adds it. Super+Space steps back until the whole floor is in view, and brings them up again.
+* **Workspaces:** Bring two windows together and they become a workspace, one for each thing you're doing: three side by side in a gentle curve, up to three floors, and another building next door. Pull a window out, carry the whole workspace by its name as a small model, or bring two together to join them. A new window takes the next free place where you are, shows there first, and then comes up to your screen. Opening or closing a window never moves another.
 * **Carrying:** Hold Super and pick a window up, then walk, turn or change floors with it. The place it would land on lights up. Let go and it settles there; throw it and it takes the next free place that way.
-* **Switching:** Alt+Tab goes round the windows of a workspace, Super+Tab goes between workspaces, and Super with an arrow goes to the window beside or the floor above.
+* **Switching:** A tap of Alt+Tab goes to the last window; held, you step back and choose, and nothing comes up until you let go. Super+Tab goes between workspaces, and Super with an arrow goes to the window beside or the floor above.
 * **Minimizing:** A minimized window goes back to its place in the world, where you can see it still running.
 
 ### 3. Spatial Audio Mapping

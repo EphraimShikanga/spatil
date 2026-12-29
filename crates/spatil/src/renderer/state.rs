@@ -110,8 +110,11 @@ pub struct WgpuState {
     /// The idle dim's weight, 0..1: the overlay and the eye's step back.
     pub idle_dim: f32,
     pub focused_surface: Option<ObjectId>,
-    /// The window whose edge is lit instead, while you choose one.
-    pub highlight: Option<ObjectId>,
+    /// The window lit up while you choose one, and its name.
+    pub choice: Option<(ObjectId, TexturedQuad)>,
+    pub choosing: bool,
+    /// How far the others are dimmed for it, 0..1.
+    pub choice_dim: f32,
     pub strata: StrataParams,
     pub aether: AetherParams,
     pub interaction: InteractionParams,
@@ -294,7 +297,9 @@ impl WgpuState {
             backdrop_dim: HashMap::new(),
             idle_dim: 0.0,
             focused_surface: None,
-            highlight: None,
+            choice: None,
+            choosing: false,
+            choice_dim: 0.0,
             strata,
             aether,
             interaction,

@@ -15,7 +15,7 @@ pub use corner::Corner;
 pub use focused_orb::FocusedOrb;
 pub use keybindings::{Action, Direction, KeyCombo, MediaCommand, Modifier};
 pub use scene_mode::SceneMode;
-pub use state::SessionState;
+pub use state::{Hints, SessionState};
 
 use std::collections::{BTreeMap, HashMap};
 use std::path::{Path, PathBuf};

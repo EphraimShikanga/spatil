@@ -224,7 +224,7 @@ tap = true
 # left_handed = false
 
 # Touchpad gestures (native session only). Three fingers sideways step you to the side. Four
-# fingers left and right go through your windows (Alt+Tab); lifting picks the one in view.
+# fingers left and right go through your windows (Alt+Tab); lifting picks the lit one.
 # Two fingers pinch to step closer or back over empty space; over a window the pinch is the
 # app's (hold the world modifier to step anyway). While a window is presented or
 # fullscreen, or a game holds the pointer, gestures go to the app.
@@ -479,17 +479,18 @@ temperature = 4000
 #   "workspace_menu" — rename or delete the workspace you are in. A right click on its
 #                      name opens the same menu.
 #   "next_monitor"   — turn until the focused window is on the next monitor.
-#   "toggle_group"   — send the focused windows on this monitor back to their places
-#                      in the world, or bring the last ones forward again.
+#   "toggle_group"   — step back: the focused windows on this monitor go to their places
+#                      and you move away until the whole floor is in view. Again: they
+#                      come forward.
 #   "tile_floor"     — tile every window on the floor you're at, side by side.
 #   "fullscreen"     — toggle real xdg fullscreen (apps can also request it).
 #   "minimize"       — send the focused window alone back to its place, still
 #                      running. Unbound by default.
-#   "focus_next" / "focus_prev" — switch between the focused windows, then the rest of
-#                      this workspace, most recent first; outside every workspace,
-#                      between all windows. Hold the binding's modifier (Alt) and press
-#                      again (Tab) to step: you go to each window in turn. Letting go
-#                      focuses it; Escape takes you back.
+#   "focus_next" / "focus_prev" — a tap goes to the last window you used. Hold the
+#                      binding's modifier (Alt) and you step back to choose: the focused
+#                      windows first, then the rest of this workspace, most recent first;
+#                      outside every workspace, all windows. Press again (Tab) to light the
+#                      next. Letting go brings it up; Escape puts everything back.
 #                      Taken by an app holding a shortcuts inhibitor.
 #   "step <closer|back>" — walk one step forward or back.
 #   "look <up|down>" — look up or down one step.

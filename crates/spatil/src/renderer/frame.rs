@@ -52,6 +52,12 @@ pub struct FrameDraw {
     pub off: bool,
 }
 
+/// The least width of the lit edge, in pixels of the screen: of the window you're choosing, and of
+/// the one with the keyboard.
+const CHOSEN_EDGE: f32 = 5.0;
+const LIT_EDGE: f32 = 2.0;
+/// How dark the windows you haven't chosen get.
+const PASSED_OVER: f32 = 0.35;
 /// The idle dim's darkening at full weight: the design's rgba(0,0,0,0.55) over everything.
 pub const IDLE_DIM: f32 = 0.55;
 
@@ -117,6 +123,8 @@ enum Drawn {
     Surface(usize),
     /// An index into `backs`.
     Label(usize),
+    /// The name of the window you're choosing.
+    Name,
 }
 
 /// Visible surfaces with their sort keys, back to front.
@@ -130,6 +138,8 @@ struct Windows {
     raised: Vec<(Drawn, f32)>,
     /// Over all of those.
     spotlit: Vec<(Drawn, f32)>,
+    /// The name of the one you're choosing.
+    names: Vec<(Drawn, f32)>,
 }
 
 /// What a window over the world is there as.
@@ -331,6 +341,7 @@ impl WgpuState {
                 self.draw_backdrop(&mut pass);
             }
             self.draw_windows(&mut pass, &self.quad_pipeline.over, &windows.spotlit);
+            self.draw_windows(&mut pass, &self.quad_pipeline.over, &windows.names);
             self.draw_layers(&mut pass, &layers);
             // Idle: every window and layer darkens, even fullscreen; the orb and its strip stay
             // bright, and Familiar shows nothing else while dimmed.
@@ -418,6 +429,10 @@ impl WgpuState {
                 (entity, Look { window, solidity: window.solidity(eye, screen), behind: window.seen_from_behind(eye) })
             })
             .collect();
+        let chosen_window = self.choice.as_ref().and_then(|(id, _)| {
+            world.query::<&WaylandSurface>().iter().find(|(_, s)| s.id == *id).map(|(entity, _)| (id.clone(), family(entity).0))
+        });
+        let surface_of = |id: &ObjectId| chosen_window.as_ref().filter(|(chosen, _)| chosen == id).map(|(_, root)| *root);
         let back_colour = [self.orb.body_color[0] * BACK_LIFT, self.orb.body_color[1] * BACK_LIFT, self.orb.body_color[2] * BACK_LIFT, 1.0];
         let mut windows = Windows::default();
         for (entity, (transform, wayland_surface, popup, modal_dim)) in world
@@ -451,11 +466,13 @@ impl WgpuState {
                 .position(|(qid, _)| *qid == wayland_surface.id)
             {
                 let model = transform.world_matrix;
-                let focused = self
-                    .highlight
-                    .as_ref()
-                    .or(self.focused_surface.as_ref())
-                    .is_some_and(|id| *id == wayland_surface.id);
+                let chosen = self.choosing && self.choice.as_ref().is_some_and(|(id, _)| *id == wayland_surface.id);
+                let lit = chosen || !self.choosing && self.focused_surface.as_ref() == Some(&wayland_surface.id);
+                // A pixel of the screen, as far away as the window is.
+                let pixel = -view.nearness(&model) * screen.pixel;
+                let least = if chosen { CHOSEN_EDGE } else { LIT_EDGE };
+                let passed_over = self.choice.as_ref().is_some_and(|(id, _)| Some(family(window).0) != surface_of(id));
+                let dimmed = if passed_over && state.is_none() { self.choice_dim * PASSED_OVER } else { 0.0 };
                 let quad = &self.quads[idx].1.quad;
                 self.queue.write_buffer(
                     &quad.uniform_buffer,
@@ -465,8 +482,8 @@ impl WgpuState {
                         model: model.into(),
                         uv_scale: quad.uv().1,
                         alpha: alpha * transform.opacity * solidity,
-                        border_width: if focused {
-                            self.interaction.focus_border_width
+                        border_width: if lit && self.interaction.focus_border_width > 0.0 {
+                            self.interaction.focus_border_width.max(pixel * least)
                         } else {
                             0.0
                         },
@@ -475,8 +492,9 @@ impl WgpuState {
                             Some(dim) if dim.0 > 0.0 => dim_tint(
                                 window_tint,
                                 [dim_colour[0], dim_colour[1], dim_colour[2]],
-                                MODAL_PARENT_DIM * dim.0,
+                                (MODAL_PARENT_DIM * dim.0).max(dimmed),
                             ),
+                            _ if dimmed > 0.0 => dim_tint(window_tint, [0.0; 3], dimmed),
                             _ => window_tint,
                         },
                         border_color: faded(self.interaction.focus_border_color, solidity),
@@ -499,6 +517,9 @@ impl WgpuState {
                     None => &mut windows.ambient,
                 };
                 list.push((Drawn::Surface(idx), key));
+                if chosen && let Some(name) = self.prepare_name(view, screen, &model, state.is_some()) {
+                    windows.names.push((name, key));
+                }
                 if let Some(look) = look.filter(|l| l.behind && popup.is_none())
                     && let Some(label) = self.prepare_back_label(&wayland_surface.id, view, look, alpha * transform.opacity * solidity)
                 {
@@ -529,6 +550,23 @@ impl WgpuState {
         let uniform = QuadUniform { model: model.into(), ..QuadUniform::flat(view.view_proj * model, quad, alpha) };
         self.queue.write_buffer(&quad.uniform_buffer, 0, bytemuck::cast_slice(&[uniform]));
         Some(Drawn::Label(index))
+    }
+
+    /// Puts the chosen window's name under it, as large on the screen however far it is; on one
+    /// that fills a monitor, inside its bottom edge.
+    fn prepare_name(&self, view: &View, screen: &Screen, window: &Matrix4<f32>, raised: bool) -> Option<Drawn> {
+        const BELOW: f32 = 10.0;
+        let (_, quad) = self.choice.as_ref()?;
+        let shown = Window::drawn(window, 1);
+        let pixel = -view.nearness(window) * screen.pixel;
+        let size = [quad.width, quad.height].map(|px| px as f32 / LABEL_SCALE as f32 * pixel);
+        let down = shown.size[1] / 2.0 + (size[1] / 2.0 + BELOW * pixel) * if raised { -1.0 } else { 1.0 };
+        let model = Matrix4::from_translation(shown.centre - shown.up() * down)
+            * Matrix4::from(shown.rotation)
+            * Matrix4::from_nonuniform_scale(size[0], size[1], 1.0);
+        let uniform = QuadUniform { model: model.into(), ..QuadUniform::flat(view.view_proj * model, quad, self.choice_dim) };
+        self.queue.write_buffer(&quad.uniform_buffer, 0, bytemuck::cast_slice(&[uniform]));
+        Some(Drawn::Name)
     }
 
     /// Writes the layer-shell surfaces' uniforms; returns their quads, back to front.
@@ -682,6 +720,10 @@ impl WgpuState {
             let bind_group = match drawn {
                 Drawn::Surface(idx) => &self.quads[idx].1.quad.bind_group,
                 Drawn::Label(idx) => &self.backs[idx].1.bind_group,
+                Drawn::Name => match &self.choice {
+                    Some((_, name)) => &name.bind_group,
+                    None => continue,
+                },
             };
             self.hud.quads.draw(pass, 0, bind_group);
         }

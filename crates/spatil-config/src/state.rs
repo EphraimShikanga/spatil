@@ -6,6 +6,17 @@ use serde::{Deserialize, Serialize};
 #[serde(default)]
 pub struct SessionState {
     pub shell: ShellState,
+    pub hints: Hints,
+}
+
+/// What a newcomer has been shown, and no longer needs to be.
+#[derive(Debug, Clone, Default, PartialEq, Deserialize, Serialize)]
+#[serde(default)]
+pub struct Hints {
+    /// How often the way out of a window that fills the screen was shown.
+    pub step_back_shown: u8,
+    /// They have used it.
+    pub stepped_back: bool,
 }
 
 #[derive(Debug, Clone, Default, Deserialize, Serialize)]

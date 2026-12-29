@@ -941,7 +941,7 @@
       "description": [
         {
           "kind": "p",
-          "text": "Touchpad gestures (native session only). Three fingers sideways step you to the side. Four fingers left and right go through your windows (Alt+Tab); lifting picks the one in view. Two fingers pinch to step closer or back over empty space; over a window the pinch is the app's (hold the world modifier to step anyway). While a window is presented or fullscreen, or a game holds the pointer, gestures go to the app."
+          "text": "Touchpad gestures (native session only). Three fingers sideways step you to the side. Four fingers left and right go through your windows (Alt+Tab); lifting picks the lit one. Two fingers pinch to step closer or back over empty space; over a window the pinch is the app's (hold the world modifier to step anyway). While a window is presented or fullscreen, or a game holds the pointer, gestures go to the app."
         }
       ],
       "keys": [

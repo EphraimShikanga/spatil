@@ -140,7 +140,32 @@ pub(crate) fn line(text: &str, font: &str, size: f32, weight: u16) -> TrayPixmap
     compose(None, &text::shape(text, font, size, weight), height.ceil() as u32)
 }
 
-/// The same while it is being typed: with a caret, or all of it marked.
+/// A window's name on a dark plate, `LABEL_SCALE` pixels to one of the screen's.
+pub(crate) fn name_plate(name: &str, font: &str) -> TrayPixmap {
+    const SIZE: f32 = 15.0 * LABEL_SCALE as f32;
+    const WIDEST: f32 = 320.0 * LABEL_SCALE as f32;
+    const PAD: (u32, u32) = (14 * LABEL_SCALE, 7 * LABEL_SCALE);
+    const PLATE: [u8; 4] = [30, 25, 22, 225];
+    text::ensure_fonts();
+    let (name, _) = text::fit(name, font, SIZE, WEIGHT, WIDEST);
+    let words = line(&name, font, SIZE, WEIGHT);
+    let (width, height) = (words.width + 2 * PAD.0, words.height + 2 * PAD.1);
+    let radius = (height as f32 / 2.0).min(10.0 * LABEL_SCALE as f32);
+    let mut out = TrayPixmap { width, height, bgra: vec![0; (width * height * 4) as usize] };
+    for (y, x) in (0..height).flat_map(|y| (0..width).map(move |x| (y, x))) {
+        let past = |at: u32, side: u32| ((at as f32 + 0.5 - side as f32 / 2.0).abs() - side as f32 / 2.0 + radius).max(0.0);
+        let covered = (radius + 0.5 - past(x, width).hypot(past(y, height))).clamp(0.0, 1.0) * PLATE[3] as f32 / 255.0;
+        let colour = |c: u8| (c as f32 * covered) as u8;
+        over(&mut out, x as i32, y as i32, [colour(PLATE[0]), colour(PLATE[1]), colour(PLATE[2]), (covered * 255.0) as u8]);
+    }
+    for (i, px) in words.bgra.as_chunks::<4>().0.iter().enumerate() {
+        let (x, y) = (i as u32 % words.width, i as u32 / words.width);
+        over(&mut out, (PAD.0 + x) as i32, (PAD.1 + y) as i32, *px);
+    }
+    out
+}
+
+/// One line of text while it is being typed: with a caret, or all of it marked.
 pub(crate) fn typed_line(text: &str, typing: &Typing, font: &str, size: f32, weight: u16) -> TrayPixmap {
     const CARET: i32 = 4;
     let glyphs = line(text, font, size, weight);

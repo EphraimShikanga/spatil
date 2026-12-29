@@ -7,7 +7,7 @@ use hecs::{Entity, World};
 use spatil_world::spring::{critical_spring_step, critical_spring_step_scalar};
 
 use crate::scene::animation::Tween;
-use crate::scene::components::{Give, Lift, Popup, Tethered, Transform, WaylandSurface};
+use crate::scene::components::{Give, Popup, Tethered, Transform, WaylandSurface};
 use crate::scene::systems::{POPUP_LIFT, local_matrix};
 
 /// How far in front of its parent a dialog floats, in world units.
@@ -34,10 +34,9 @@ impl ParentPose {
     fn of(world: &World, entity: Entity) -> Option<Self> {
         let transform = world.get::<&Transform>(entity).ok()?;
         let surface = world.get::<&WaylandSurface>(entity).ok()?;
-        let lift = world.get::<&Lift>(entity).map(|l| l.amount).unwrap_or(0.0);
         let give = world.get::<&Give>(entity).map_or(Vector3::zero(), |g| g.offset);
         (surface.size.0 > 0 && surface.size.1 > 0).then(|| Self {
-            translation: transform.translation + give + transform.rotation.rotate_vector(Vector3::unit_z()) * lift,
+            translation: transform.translation + give,
             rotation: transform.rotation,
             scale: transform.scale,
             size: surface.size,

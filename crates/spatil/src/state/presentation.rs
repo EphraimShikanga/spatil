@@ -323,6 +323,9 @@ impl SpatilState {
             "names": self.names_report(),
             "switch_candidate": self.switching.as_ref().and_then(|s| s.session.candidate())
                 .and_then(|e| self.world.get::<&WaylandSurface>(e).ok().map(|s| s.window_id)),
+            "choosing": self.switching.as_ref().is_some_and(|s| s.choosing()),
+            "arriving": self.arriving.as_ref()
+                .and_then(|a| self.world.get::<&WaylandSurface>(a.window).ok().map(|s| s.window_id)),
             "focused": self.focused_window()
                 .and_then(|e| self.world.get::<&WaylandSurface>(e).ok().map(|s| s.window_id)),
             "windows": windows,

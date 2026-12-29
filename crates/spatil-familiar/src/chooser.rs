@@ -69,6 +69,17 @@ impl Familiar {
         self.chooser.until = Some(self.now_ms + HINT_MS);
     }
 
+    pub fn hide_hint(&mut self) {
+        if self.chooser.chosen.is_none() {
+            (self.chooser.open, self.chooser.until) = (false, None);
+        }
+    }
+
+    /// Whether the row of names is open.
+    pub fn choosing(&self) -> bool {
+        self.chooser.open && self.chooser.chosen.is_some()
+    }
+
     pub fn tick_chooser(&mut self, dt_ms: f32) {
         if self.chooser.until.is_some_and(|until| self.now_ms >= until) {
             (self.chooser.open, self.chooser.until) = (false, None);

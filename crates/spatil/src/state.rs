@@ -16,6 +16,7 @@ pub mod glass;
 pub mod landing;
 pub mod places;
 pub mod scenery;
+pub mod stepping_back;
 pub mod stranded;
 pub mod docking;
 pub mod switching;
@@ -213,6 +214,9 @@ pub struct SpatilState {
     pub resize: Option<crate::input::resize::Resize>,
     pub last_input: Instant,
     pub asking: asked::Asking,
+    /// A new window in its place, about to come up.
+    pub arriving: Option<stepping_back::Arriving>,
+    pub hints: spatil_config::Hints,
     /// The orb, the control centre and the on-screen displays (familiar/host.rs feeds it).
     pub familiar: Familiar,
     pub tray: Tray,
@@ -497,6 +501,8 @@ impl SpatilState {
             resize: None,
             last_input: Instant::now(),
             asking: Default::default(),
+            arriving: None,
+            hints: Default::default(),
             familiar,
             tray: Tray::default(),
             pending_menu: None,
@@ -549,7 +555,9 @@ impl SpatilState {
             centred: CentredWindows::default(),
             window_id_counter: 1,
         };
-        state.restore_orb_corner(&SessionState::load());
+        let remembered = SessionState::load();
+        state.restore_orb_corner(&remembered);
+        state.hints = remembered.hints;
         let input = state.config.input.clone();
         state.load_device_settings(&input, true);
         state.load_gesture_config(&input.gestures, true);
@@ -651,6 +659,7 @@ impl SpatilState {
         animation::integrate(&mut self.world, dt_ms, physics);
         self.tick_dialogs(dt_ms);
         self.tick_switching(dt_ms);
+        self.tick_arriving();
         self.tick_giving(dt_ms);
         self.tick_names_held(dt_ms);
         self.tick_village_switch(dt_ms);

@@ -74,7 +74,7 @@
       ]
     },
     {
-      "description": "send the focused windows on this monitor back to their places in the world, or bring the last ones forward again.",
+      "description": "step back: the focused windows on this monitor go to their places and you move away until the whole floor is in view. Again: they come forward.",
       "names": [
         "toggle_group"
       ]
@@ -98,7 +98,7 @@
       ]
     },
     {
-      "description": "switch between the focused windows, then the rest of this workspace, most recent first; outside every workspace, between all windows. Hold the binding's modifier (Alt) and press again (Tab) to step: you go to each window in turn. Letting go focuses it; Escape takes you back. Taken by an app holding a shortcuts inhibitor.",
+      "description": "a tap goes to the last window you used. Hold the binding's modifier (Alt) and you step back to choose: the focused windows first, then the rest of this workspace, most recent first; outside every workspace, all windows. Press again (Tab) to light the next. Letting go brings it up; Escape puts everything back. Taken by an app holding a shortcuts inhibitor.",
       "names": [
         "focus_next",
         "focus_prev"

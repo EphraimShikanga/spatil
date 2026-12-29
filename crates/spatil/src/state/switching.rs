@@ -1,19 +1,24 @@
-//! Alt+Tab-style switching: you land on each candidate in turn.
+//! Alt+Tab: a tap goes straight to the last window; held, you step back and choose, and nothing
+//! comes up to you until you let go.
+
+use std::time::{Duration, Instant};
 
 use hecs::Entity;
 use smithay::input::keyboard::ModifiersState;
 use smithay::reexports::wayland_server::Resource;
 use smithay::reexports::wayland_server::protocol::wl_surface::WlSurface;
 use spatil_world::glass::Side;
-use spatil_world::spring::critical_spring_step_scalar;
 use spatil_world::switching::{Ending, Held, Owner, Switch, group_first, switch_order};
 
-use crate::scene::components::{Lift, Popup, SteppedOut, Tethered, WaylandSurface};
+use crate::handlers::foreign_toplevel_list::title_and_app_id;
+use crate::scene::components::{Popup, SteppedOut, Tethered, WaylandSurface};
 use crate::state::SpatilState;
+use crate::state::window_back::name_plate;
 
-/// As far toward the viewer as a dragged window lifts.
-pub const CANDIDATE_LIFT: f32 = 0.06;
-const LIFT_STIFFNESS: f32 = 300.0;
+/// Held this long after its first press, a switch is a choice and no longer a tap.
+const CHOOSING_AFTER: Duration = Duration::from_millis(200);
+/// How long the windows you haven't chosen take to dim, and to brighten again.
+const DIMS_MS: f32 = 150.0;
 
 pub(crate) fn held(mods: &ModifiersState) -> Held {
     Held { ctrl: mods.ctrl, alt: mods.alt, logo: mods.logo }
@@ -22,11 +27,24 @@ pub(crate) fn held(mods: &ModifiersState) -> Held {
 /// An open switch, and what was over the world here when it began: Esc brings it back.
 pub struct Switching {
     pub session: Switch<Entity>,
+    since: Instant,
+    /// You have stepped back to choose. Until then nothing has moved.
+    choosing: bool,
     /// The output whose glass you're choosing on.
     output: String,
     /// The windows on it then.
     group: Vec<Entity>,
     fullscreen: Option<Entity>,
+    /// The window you were at.
+    at: Option<Entity>,
+    /// One that was about to come up to you.
+    coming: Option<Entity>,
+}
+
+impl Switching {
+    pub fn choosing(&self) -> bool {
+        self.choosing
+    }
 }
 
 impl SpatilState {
@@ -80,6 +98,7 @@ impl SpatilState {
                 Owner::Gesture => "gesture",
             },
             "order": switching.session.candidates().iter().filter_map(id).collect::<Vec<_>>(),
+            "choosing": switching.choosing(),
             "candidate": switching.session.candidate().as_ref().and_then(id),
         })
     }
@@ -100,7 +119,7 @@ impl SpatilState {
     }
 
     /// The keys bound to `action`, for a hint.
-    fn keys_for(&self, action: &str) -> Option<&str> {
+    pub(crate) fn keys_for(&self, action: &str) -> Option<&str> {
         self.config.keybindings.iter().filter(|(_, bound)| bound.trim() == action).map(|(keys, _)| keys.as_str()).min()
     }
 
@@ -117,62 +136,72 @@ impl SpatilState {
         if self.session_locked() || self.village_switch.is_some() {
             return;
         }
-        if self.switching.is_none() {
+        let again = self.switching.is_some();
+        if !again {
+            self.sync_active_view();
             let place = self.wgpu_state.body.place();
             let here = self.village_here();
             let output = self.glass_here();
             let group = self.glasses.shown(&output);
             // Out in the open, the last window you used is the one to go back to.
             let at_one = here.is_some() || place.window.is_some() || !group.is_empty();
-            let focused = self.focused_entity().filter(|_| at_one).map(|e| self.family_root(e));
-            let Some(session) = Switch::begin(self.windows_to_choose_from(here, &group), focused, place, owner) else {
+            let at = self.focused_entity().filter(|_| at_one).map(|e| self.family_root(e));
+            let Some(session) = Switch::begin(self.windows_to_choose_from(here, &group), at, place, owner) else {
                 return self.hint_other_villages();
             };
-            let fullscreen = self.fullscreen_on(&output);
-            self.switching = Some(Switching { session, output, group, fullscreen });
+            let (fullscreen, coming) = (self.fullscreen_on(&output), self.arriving.take().map(|a| a.window));
+            let since = Instant::now();
+            self.switching = Some(Switching { session, since, choosing: false, output, group, fullscreen, at, coming });
         }
         let Some(mut switching) = self.switching.take() else {
             return;
         };
-        let step = switching.session.step(forward, |e| self.switch_candidate_alive(e));
-        if let Some(step) = step {
-            if let Some(left) = step.left.filter(|l| *l != step.entered) {
-                self.set_lift(left, 0.0);
-            }
-            self.enter_candidate(&switching, step.entered);
+        switching.session.step(forward, |e| self.switch_candidate_alive(e));
+        if again {
+            self.show_candidate(&mut switching);
         }
         self.switching = Some(switching);
     }
 
-    /// One on the glass only takes the highlight. For any other the glass clears, so you can see
-    /// it at its place.
-    fn enter_candidate(&mut self, switching: &Switching, entity: Entity) {
-        if let Some(raised) = switching.fullscreen.filter(|raised| self.is_fullscreen(*raised)) {
-            self.step_out(raised);
-        }
-        let in_group = switching.group.contains(&entity);
-        if in_group || self.on_glass(entity) {
-            if !switching.group.is_empty() && self.glasses.shown(&switching.output).is_empty() {
-                self.bring_back(switching);
-                self.go_to_place(switching.session.start());
+    /// Lights the candidate up at its place. You move only if you can't see all of it from where
+    /// you are; the first time, what is on the glass goes back and you step back with it.
+    fn show_candidate(&mut self, switching: &mut Switching) {
+        let Some(candidate) = switching.session.candidate() else { return };
+        let Some(on) = self.outputs.index_of(&switching.output) else { return };
+        let first = !std::mem::replace(&mut switching.choosing, true);
+        if first {
+            self.familiar.hide_hint();
+            if let Some(raised) = switching.fullscreen.filter(|raised| self.is_fullscreen(*raised)) {
+                self.step_out(raised);
             }
-            self.highlight(Some(entity));
-            return;
+            self.clear_glass(&switching.output);
         }
-        self.highlight(None);
-        self.step_back(&switching.output);
-        self.set_lift(entity, CANDIDATE_LIFT);
-        self.land_on(entity);
+        self.choose(Some((candidate, switching.session.candidates())));
+        if !self.on_glass(candidate) {
+            if !self.shows_whole(candidate) {
+                self.step_back_from(candidate, on);
+            }
+        } else if let Some(at) = switching.at.filter(|at| first && !self.on_glass(*at)) {
+            // It fills another monitor: only this one changes.
+            self.step_back_from(at, on);
+        }
+    }
+
+    /// Lights up the window you're choosing, of `among`, and puts its name under it.
+    fn choose(&mut self, choice: Option<(Entity, &[Entity])>) {
+        let Some((entity, among)) = choice else {
+            self.wgpu_state.choosing = false;
+            return;
+        };
+        let Ok(id) = self.world.get::<&WaylandSurface>(entity).map(|s| s.id.clone()) else { return };
+        let name = self.name_among(entity, among);
+        let label = name_plate(&name, &self.config.shell.font);
+        self.wgpu_state.set_choice(id, &label);
     }
 
     fn bring_back(&mut self, switching: &Switching) {
         self.glasses.come_back(&switching.output);
         self.settle_glass();
-    }
-
-    /// The window whose edge is lit in place of the one with the keyboard.
-    fn highlight(&mut self, entity: Option<Entity>) {
-        self.wgpu_state.highlight = entity.and_then(|e| self.world.get::<&WaylandSurface>(e).ok().map(|s| s.id.clone()));
     }
 
     /// After every key: once the binding's modifiers are all up, a key-owned switch commits.
@@ -194,26 +223,34 @@ impl SpatilState {
         let Some(switching) = self.switching.take() else {
             return;
         };
-        self.highlight(None);
-        if let Some(candidate) = switching.session.candidate() {
-            self.set_lift(candidate, 0.0);
-        }
-        let stepped_back = !switching.group.is_empty() && self.glasses.shown(&switching.output).is_empty();
+        self.choose(None);
+        let cleared = |state: &Self| {
+            switching.choosing && !switching.group.is_empty() && state.glasses.shown(&switching.output).is_empty()
+        };
         match switching.session.clone().end(commit, |e| self.switch_candidate_alive(e)) {
             Ending::Focus(window) => {
+                let elsewhere = self.on_glass(window) && switching.choosing;
                 self.take_up(window);
                 // It came up on another output: this one keeps what it had.
-                if stepped_back && self.glasses.shown(&switching.output).is_empty() {
+                if cleared(self) {
                     self.bring_back(&switching);
+                }
+                if elsewhere {
+                    self.go_to_place(switching.session.start());
                 }
             }
             Ending::Return(place) => {
-                if stepped_back {
+                if cleared(self) {
                     self.bring_back(&switching);
                 }
-                self.go_to_place(place);
-                if let Some(raised) = switching.fullscreen.filter(|raised| self.switch_candidate_alive(*raised)) {
-                    self.go_fullscreen(raised, Some(switching.output));
+                if switching.choosing {
+                    self.go_to_place(place);
+                    if let Some(raised) = switching.fullscreen.filter(|raised| self.switch_candidate_alive(*raised)) {
+                        self.go_fullscreen(raised, Some(switching.output));
+                    }
+                }
+                if let Some(window) = switching.coming.filter(|w| self.switch_candidate_alive(*w)) {
+                    self.go_to_window(window);
                 }
             }
         }
@@ -230,36 +267,34 @@ impl SpatilState {
         self.tile_beside(&output, window, Side::Right);
     }
 
-    fn set_lift(&mut self, entity: Entity, target: f32) {
-        if let Ok(mut lift) = self.world.get::<&mut Lift>(entity) {
-            lift.target = target;
-            return;
-        }
-        if target != 0.0 {
-            let _ = self.world.insert_one(entity, Lift { amount: 0.0, velocity: 0.0, target });
-        }
-    }
-
     pub fn tick_switching(&mut self, dt_ms: f32) {
         if self.session_locked() && self.switching.is_some() {
             self.finish_switch(false);
         }
-        let animate = self.config.animation.enabled;
-        let dt = dt_ms / 1000.0;
-        let mut settled = Vec::new();
-        for (entity, lift) in self.world.query_mut::<&mut Lift>() {
-            if animate {
-                (lift.amount, lift.velocity) = critical_spring_step_scalar(lift.amount, lift.velocity, lift.target, LIFT_STIFFNESS, dt);
-            } else {
-                (lift.amount, lift.velocity) = (lift.target, 0.0);
+        if let Some(mut switching) = self.switching.take() {
+            let gone = switching.session.candidate().is_some_and(|e| !self.switch_candidate_alive(e));
+            if gone {
+                switching.session.step(true, |e| self.switch_candidate_alive(e));
             }
-            if lift.target == 0.0 && lift.amount.abs() < 1e-4 && lift.velocity.abs() < 1e-3 {
-                settled.push(entity);
+            if switching.choosing && gone || !switching.choosing && switching.since.elapsed() >= CHOOSING_AFTER {
+                self.show_candidate(&mut switching);
             }
+            self.switching = Some(switching);
         }
-        for entity in settled {
-            let _ = self.world.remove_one::<Lift>(entity);
-        }
+        let step = if self.config.animation.enabled { dt_ms / DIMS_MS } else { 1.0 };
+        let target = if self.wgpu_state.choosing { 1.0 } else { 0.0 };
+        let dim = &mut self.wgpu_state.choice_dim;
+        *dim += (target - *dim).clamp(-step, step);
+    }
+
+    /// What tells it apart from the others you can choose: its app's name, or its title if several
+    /// are of that app.
+    fn name_among(&self, entity: Entity, among: &[Entity]) -> String {
+        let told = |e: Entity| self.world.get::<&WaylandSurface>(e).ok().filter(|s| !s.closing).map(|s| title_and_app_id(&s.surface));
+        let (title, app) = told(entity).unwrap_or_default();
+        let title = spatil_services::sanitize::sanitize(&title);
+        let alike = among.iter().any(|e| *e != entity && told(*e).is_some_and(|(_, other)| other == app));
+        if alike && !title.is_empty() { title } else { self.name_of_app(entity) }
     }
 }
 

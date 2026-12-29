@@ -346,7 +346,7 @@ impl SpatilState {
     }
 
     /// What is on the glass here goes back to its place, so you can see past it.
-    pub(crate) fn step_back(&mut self, output: &str) -> bool {
+    pub(crate) fn clear_glass(&mut self, output: &str) -> bool {
         if self.glasses.step_back(output).is_empty() {
             return false;
         }
@@ -354,12 +354,14 @@ impl SpatilState {
         true
     }
 
-    pub(crate) fn step_back_here(&mut self) -> bool {
-        self.step_back(&self.glass_here())
+    /// You start to look, walk or carry something: a window about to come up doesn't.
+    pub(crate) fn clear_glass_here(&mut self) -> bool {
+        self.arriving = None;
+        self.clear_glass(&self.glass_here())
     }
 
     /// The window of these you used last.
-    fn last_used(&self, of: &[Entity]) -> Option<Entity> {
+    pub(crate) fn last_used(&self, of: &[Entity]) -> Option<Entity> {
         self.window_order().into_iter().find(|window| of.contains(window))
     }
 
@@ -371,17 +373,20 @@ impl SpatilState {
         }
     }
 
-    /// `toggle_group`: what is on the glass goes back to its places; or what was there last comes
-    /// forward, and you with it.
+    /// `toggle_group`: what is on the glass goes back to its places and you step back; or what was
+    /// there last comes forward, and you with it.
     pub(crate) fn toggle_group(&mut self) {
-        if self.handling_a_window() {
+        if self.handling_a_window() || self.switching() {
             return;
         }
+        self.learned_to_step_back();
+        self.sync_active_view();
         let here = self.glass_here();
         let used = self.focused_entity();
-        if self.step_back(&here) {
-            if let Some(window) = used {
-                self.land_on(window);
+        let shown = self.glasses.shown(&here);
+        if self.clear_glass(&here) {
+            if let Some(window) = used.filter(|w| shown.contains(w)).or(self.last_used(&shown)) {
+                self.step_back_after(window, &here);
             }
             return;
         }
@@ -459,7 +464,8 @@ impl SpatilState {
             return self.settle_glass();
         }
         if let Some(output) = self.glasses.monitor_of(entity).map(str::to_string) {
-            self.step_back(&output);
+            self.clear_glass(&output);
+            self.step_back_after(entity, &output);
         }
         toplevel.with_pending_state(|state| {
             state.states.unset(State::Maximized);
@@ -467,7 +473,8 @@ impl SpatilState {
         answer(&toplevel);
     }
 
-    /// One window goes back to its place, still running, and leaves its group.
+    /// One window goes back to its place, still running, and leaves its group. If it was the last,
+    /// you step back from it, and it keeps the keyboard.
     pub(crate) fn send_back(&mut self, entity: Entity) {
         let entity = self.family_root(entity);
         let output = self.glasses.monitor_of(entity).map(str::to_string);
@@ -479,8 +486,10 @@ impl SpatilState {
         self.glasses.send_back(entity);
         self.settle_glass();
         let _ = self.world.remove_one::<SteppedOut>(entity);
-        if used {
-            self.pass_keyboard_on(&output.unwrap_or_default());
+        match output {
+            Some(output) if used && self.glasses.shown(&output).is_empty() => self.step_back_after(entity, &output),
+            output if used => self.pass_keyboard_on(&output.unwrap_or_default()),
+            _ => {}
         }
     }
 

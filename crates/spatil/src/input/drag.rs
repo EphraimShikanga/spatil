@@ -266,7 +266,7 @@ impl SpatilState {
     /// where to put it.
     fn clear_the_way(&mut self, cursor: Point<f64, Logical>) {
         let output = self.glass_at(cursor);
-        if self.step_back(&output)
+        if self.clear_glass(&output)
             && let Some(drag) = &mut self.drag
         {
             drag.over.push(output);
@@ -537,16 +537,18 @@ impl SpatilState {
             Destination::Together { with, .. } => self.villages.stand_of(with).map(|stand| (with, self.layout().stand(&stand))),
             _ => None,
         };
+        let id = self.world.get::<&WaylandSurface>(entity).ok().map(|s| s.window_id);
+        let at_it = self.wgpu_state.body.place().window == id;
+        let before_it = at_it && !self.stood_back_from(entity);
         // It has left its group for a place in the world.
         self.glasses.forget(entity);
         self.settle_at(entity, thrown.map_or(lands, Destination::Place));
         self.spring_home(entity, throw);
 
-        let id = self.world.get::<&WaylandSurface>(entity).ok().map(|s| s.window_id);
-        let left = self.wgpu_state.body.place().window == id && home(&self.villages) != was;
+        let left = at_it && home(&self.villages) != was;
         // Two windows that needed more room glided off together: you go along.
         let glided = beside.is_some_and(|(with, stood)| self.layout().home(&self.villages, with) != Some(stood));
-        if thrown.is_none() && (drag.carried || left || glided) {
+        if thrown.is_none() && (drag.carried || left && before_it || glided) {
             self.land_on(entity);
         } else if left {
             self.wgpu_state.body.stay_behind();
@@ -722,7 +724,7 @@ impl SpatilState {
         };
         if self.settle_at(entity, Destination::Place(to)) {
             // Where it goes can only be seen with the glass clear.
-            self.step_back_here();
+            self.clear_glass_here();
             self.go_home(entity, self.config.animation.open_ms);
             self.land_on(entity);
         }

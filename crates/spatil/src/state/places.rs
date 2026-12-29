@@ -253,7 +253,19 @@ impl SpatilState {
     }
 
     fn stand_again(&self, place: Place, old: &Layout, new: &Layout) -> Place {
+        /// Further than this from a window you're at, in reading distances, you stood back from it.
+        const STOOD_BACK: f32 = 1.5;
         let at = place.window.and_then(|id| self.entity_for_window_id(id));
+        let far = |entity: Entity| {
+            let to = old.home(&self.villages, entity).map(|site| site.foot - place.pose.position);
+            to.is_some_and(|to| to.x.hypot(to.z) > STOOD_BACK * old.distance)
+        };
+        if let Some(entity) = at.filter(|e| far(*e)) {
+            let on = self.landed_on.as_deref().and_then(|name| self.outputs.index_of(name)).unwrap_or(0);
+            if let Some(landing) = self.stepped_back_from(entity, on) {
+                return Place { pose: landing.pose, window: place.window };
+            }
+        }
         if let Some(before) = at.filter(|e| self.villages.has(*e)).and_then(|e| self.place_before(e)) {
             return before;
         }
