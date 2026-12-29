@@ -1,7 +1,7 @@
 ---
 title: Familiar
 lead: Familiar is Spatil's shell. It is one orb in a corner of the screen. The orb tells the time, and when you click it, it opens into the control centre.
-order: 7
+order: 8
 ---
 import Key from '../../../components/Key.astro';
 
@@ -16,6 +16,7 @@ There's no taskbar and no status bar. The orb sits in a corner (<Key k="shell.fa
 - **An amber arc means trouble**, such as a critical battery or no network. Otherwise the orb shows nothing extra.
 - **An amber light means the microphone is on.** It stays lit while any app records, and the control centre says which app it is.
 - **It shows what's playing.** A crown on the orb shows the track from any MPRIS player, and the media keys control it.
+- **It becomes the app drawer.** Tap <kbd>Super</kbd> and it flies to the middle of the screen and opens into [every app you have](/docs/start/app-drawer/).
 - **Its rim turns blue while something keeps the screen awake**, such as a video you're watching or Keep awake. Hover it to see who ([Idle and Keep awake](/docs/configure/session/#idle-and-keep-awake)).
 - **It's the volume and brightness display.** Press those keys and the hands fold away while the orb's twelve marks fill to the new level.
 
@@ -30,7 +31,7 @@ Click the orb. One card opens beside it. <kbd>Esc</kbd> or a click outside close
 - **Wi-Fi, Bluetooth, Battery, Focus.** Click a tile's switch to turn it on or off, and its name to open its panel. The Wi-Fi panel lists networks and connects, with the password right in the list. No app hears what you type there.
 - **Night light, Keep awake, the scene, Capture.** Keep awake stops the system from idling or sleeping while it's on. The scene toggle switches between [Strata and Aether](/docs/start/strata-and-aether/).
 - **Volume and brightness** sliders. The link at the end of the brightness row opens Displays, where you arrange your screens and set each one's brightness and scale ([Outputs](/docs/configure/outputs/#in-familiar)).
-- **The time and date**, the Settings button, and the power button for lock, suspend and the rest.
+- **The time and date**, a button for [every app](/docs/start/app-drawer/), the Settings button, and the power button for lock, suspend and the rest.
 
 Panels open the system's own app when you need more than the card offers, such as `nm-connection-editor` for Wi-Fi. [`[shell.commands]`](/docs/configure/reference/#shell.commands) chooses which app.
 

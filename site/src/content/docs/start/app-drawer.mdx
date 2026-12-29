@@ -1,0 +1,59 @@
+---
+title: Open an app
+lead: Tap Super and start typing. The orb flies to the middle of the screen and becomes a drawer with every app on your computer.
+order: 5
+---
+import Key from '../../../components/Key.astro';
+
+## Find it and open it
+
+1. **Tap <kbd>Super</kbd>:** press it and let go, with nothing in between.
+2. **Type a few letters.** You don't have to wait for the drawer: what you type from the first moment lands in it.
+3. **Press <kbd>Enter</kbd>** to open the first app it found, or choose another with the arrow keys.
+
+You can also click an app, or scroll through all of them. The drawer opens on the screen your pointer is on, over whatever you're doing, fullscreen included. Nothing behind it moves. <kbd>Esc</kbd>, a second tap or a click outside closes it, and you're back where you were.
+
+Typing finds apps by name first, then by what they are: "browser" finds your browser. Capitals and accents don't matter.
+
+If you'd rather use the mouse, click [the orb](/docs/start/familiar/) and then the button with four squares at the bottom of its card.
+
+## Pin the ones you use most
+
+Right click an app, or hold a finger on it, and choose **Pin**. Pinned apps come first, above all the others. **Unpin** takes one out again.
+
+## What happens when you pick one
+
+Picking an app counts as opening it yourself, so you go to its window. If you were in fullscreen, you step out of it.
+
+**If the app is slow,** you see its place first. You step back, and a panel stands where the window is going to be, with the app's icon and "Opening" with its name. The window takes the panel's place as soon as it is there, and comes up to you.
+
+- **Don't feel like waiting?** Go and do something else. The app opens in its place and doesn't take your keyboard.
+- **<kbd>Esc</kbd>** takes you back to what you were doing. The app still opens.
+- **After 15 seconds without a window,** the panel says the app didn't open, and you go back to what you were doing. If the app turns up later, it opens as usual.
+- **An app that is already open** may bring its window forward instead of opening a new one. Then you go to that window.
+
+An app that only works on X11 can't open a window yet, because Spatil doesn't have Xwayland.
+
+## When a tap does nothing
+
+A tap is <kbd>Super</kbd> down and up within 0.4 seconds, with no other key, click, scroll or mouse movement. Anything longer is [looking around](/docs/start/first-session/#walk-around) or a shortcut.
+
+It also does nothing while the screen is locked, while you carry a window or choose one with <kbd>Alt</kbd>+<kbd>Tab</kbd>, in an app that has taken every key for itself, such as a virtual machine, and while Familiar is off.
+
+If you're trying Spatil [in a window](/docs/start/try-nested/), your own desktop may keep <kbd>Super</kbd> for itself. Two things are different there: a tap only arrives if that desktop lets it through, and an app that already runs on your desktop, such as your browser, may open its window there.
+
+## Use another key, or another launcher
+
+The tap is a key like any other in <Key k="keybindings" />:
+
+```toml
+[keybindings]
+"Super+d" = "app_drawer"    # another key for the drawer
+"Super" = "none"            # a tap does nothing
+```
+
+Give the tap to your own launcher with `"Super" = "exec fuzzel"`. If your table doesn't mention `"Super"`, a tap opens the drawer.
+
+## Which apps are in it
+
+Every app with a `.desktop` file, in your language: the ones in `~/.local/share/applications` first, then the system's. Install one and it shows up by itself, even while the drawer is open. A file of your own with the same name replaces the system's, and `Hidden=true` in it hides the app.

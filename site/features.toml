@@ -21,7 +21,7 @@
 # `body` the two sentences under it.
 
 schema = 1
-as_of = "2026-12-28"
+as_of = "2026-12-29"
 
 [[chapter]]
 n = 0
@@ -236,6 +236,11 @@ line = "You stand in it: hold Super to look around and walk, let go on a window 
 until = 2026-12-28
 title = "Your screen, and the world behind it"
 line = "The window you go to fills your screen, alone or tiled with up to three others, and goes back to its place when you look away. The orb shrinks into its corner while you work."
+
+[[step]]
+until = 2026-12-29
+title = "Open anything"
+line = "Tap Super and the orb becomes a drawer with every app you have. Type two letters, press Enter, and you see where its window is going to stand."
 
 # ── 1 Space ─────────────────────────────────────────────────────────────────────────
 
@@ -456,6 +461,18 @@ source = "world"
 summary = "Super+Tab takes you to the workspace you were last in. Hold Super and a row of their names shows, and you travel when you let go. Super+1 to 9 go to one by its number."
 demo = "none"
 docs = "start/workspaces"
+
+[[feature]]
+slug = "app-drawer"
+name = "App drawer"
+chapter = "find"
+status = "works"
+shipped = 2026-12-29
+phase = ""
+source = "world"
+summary = "Tap Super and type. The orb flies to the middle of the screen and opens into every app, over whatever you're doing. A slow app shows where its window will stand until it is there."
+demo = "none"
+docs = "start/app-drawer"
 
 [[feature]]
 slug = "overview"

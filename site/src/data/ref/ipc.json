@@ -776,6 +776,24 @@
         },
         {
           "aliases": [],
+          "args": null,
+          "example": "spatil msg debug_drawer",
+          "json": {
+            "args": [],
+            "command": "debug_drawer",
+            "lines": [],
+            "text": null,
+            "window_id": null
+          },
+          "lines": null,
+          "name": "debug_drawer",
+          "reply": "debug_drawer",
+          "summary": "Nested only: what is typed in the drawer, what it lists and what is chosen, with where each is on the screen.",
+          "text": null,
+          "window": null
+        },
+        {
+          "aliases": [],
           "args": "x, y: a point in the layout of every screen, in logical pixels; with by, a delta; with wheel, notches right and up; with fingers, pixels right and up, and 0 0 lifts them",
           "example": "spatil msg debug_pointer 1900 300",
           "json": {

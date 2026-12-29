@@ -13,6 +13,12 @@
       ]
     },
     {
+      "description": "open the drawer with every app, or close it. Type to find one. Not there while Familiar is off (familiar_enabled = false).",
+      "names": [
+        "app_drawer"
+      ]
+    },
+    {
       "description": "close the focused window.",
       "names": [
         "close_window"
@@ -186,6 +192,14 @@
     }
   ],
   "bindings": [
+    {
+      "action": "app_drawer",
+      "builtin": true,
+      "combo": "Super",
+      "commented": false,
+      "lead": [],
+      "note": ""
+    },
     {
       "action": "exec kitty",
       "builtin": true,
@@ -673,7 +687,7 @@
     },
     {
       "kind": "p",
-      "text": "NOTE: defining this table replaces the built-in defaults entirely."
+      "text": "NOTE: defining this table replaces the built-in defaults entirely, but for a tap on Super: it opens the drawer unless \"Super\" is in the table. Give it to another launcher with \"Super\" = \"exec <launcher>\", or to nothing with \"Super\" = \"none\"."
     }
   ],
   "source": "assets/spatil.toml",
@@ -688,7 +702,7 @@
     },
     {
       "kind": "pre",
-      "text": "Modifiers: Super (aliases: Logo/Win/Mod/Mod4), Ctrl (Control), Alt (Mod1/Meta), Shift.\nKeys: any xkb keysym name, case-insensitive (Return, space, q, F1, Left, ...).\nLetter keys are matched case-folded: \"Super+Q\" means Super+q; require Shift\nexplicitly with \"Super+Shift+q\"."
+      "text": "Modifiers: Super (aliases: Logo/Win/Mod/Mod4), Ctrl (Control), Alt (Mod1/Meta), Shift.\nKeys: any xkb keysym name, case-insensitive (Return, space, q, F1, Left, ...).\nLetter keys are matched case-folded: \"Super+Q\" means Super+q; require Shift\nexplicitly with \"Super+Shift+q\".\nA modifier alone, such as \"Super\", is a tap on it: down and up again within 0.4 seconds\nwith no key, click, scroll or mouse movement in between.\n\"none\" as the action leaves a key to the apps, or a tap without effect."
     }
   ]
 }

@@ -70,7 +70,7 @@ export class DocsMap {
   private pose(n = this.at): Pose {
     const g = this.groups[n];
     const fovy = (2 * Math.atan(TAN) * 180) / Math.PI;
-    const d = Math.max(1.4, (g.wide * 0.68) / (TAN * (innerWidth / innerHeight)));
+    const d = Math.max(1.4, (g.wide * 0.64) / (TAN * (innerWidth / innerHeight)));
     return [g.x, (EYE_Y * d) / DIST, g.z + d - 0.1, 0, 0, SHIFT, fovy];
   }
 
