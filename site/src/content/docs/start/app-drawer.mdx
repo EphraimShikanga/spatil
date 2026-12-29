@@ -1,6 +1,6 @@
 ---
-title: Open an app
-lead: Tap Super and start typing. The orb flies to the middle of the screen and becomes a drawer with every app on your computer.
+title: Open and find anything
+lead: Tap Super and start typing. The orb flies to the middle of the screen and becomes a drawer. Its one box finds your apps, open windows, workspaces and settings, and starts a timer.
 order: 5
 ---
 import Key from '../../../components/Key.astro';
@@ -9,15 +9,45 @@ import Key from '../../../components/Key.astro';
 
 1. **Tap <kbd>Super</kbd>:** press it and let go, with nothing in between.
 2. **Type a few letters.** You don't have to wait for the drawer: what you type from the first moment lands in it.
-3. **Press <kbd>Enter</kbd>** to open the first app it found, or choose another with the arrow keys.
+3. **Press <kbd>Enter</kbd>** for the first thing it found, or choose another with the arrow keys. Each row says what it will do.
 
-You can also click an app, or scroll through all of them. The drawer opens on the screen your pointer is on, over whatever you're doing, fullscreen included. Nothing behind it moves. <kbd>Esc</kbd>, a second tap or a click outside closes it, and you're back where you were.
-
-Typing finds apps by name first, then by what they are: "browser" finds your browser. Capitals and accents don't matter.
+Before you type, the drawer shows all your apps. Click one, or scroll through all of them. The drawer opens on the screen your pointer is on, over whatever you're doing, fullscreen included. Nothing behind it moves. <kbd>Esc</kbd>, a second tap or a click outside closes it, and you're back where you were.
 
 If you'd rather use the mouse, click [the orb](/docs/start/familiar/) and then **Apps**, at the top of its card.
 
-## Pin the ones you use most
+## What you can type
+
+| Type | And you can |
+| --- | --- |
+| an app's name, or what it is, such as "browser" | open a new window of it |
+| the name of an open window, or of its app | go to that window |
+| a workspace's name | go to that workspace |
+| "wifi", "bluetooth", "sound", "battery", "displays", "calendar", "alerts" or "power" | open that panel of [Familiar](/docs/start/familiar/) |
+| "timer 10" | [start a 10 minute timer](#start-a-timer) |
+
+- **Windows that are already open come first**, so you don't open a second one by accident. "New window" is right below them.
+- **A few letters are enough**, from the start of any word and in any order. Capitals and accents don't matter.
+- **Typing mistakes are forgiven** when little else fits: "doplhin" finds Dolphin. That starts at four letters.
+- **What you pick often comes first** among names that fit as well.
+- **A panel is only listed when it works here.** A computer without Bluetooth has no Bluetooth row.
+
+Spatil never keeps what you typed. It keeps only how much you pick each app, on this computer, in `~/.local/state/spatil/state.toml`, and forgets an app you haven't picked for <Key k="search.remember_days" value /> days. Set <Key k="search.remember_days" /> to 0 and it keeps nothing. <Key k="search.finds" /> chooses what the box finds, and <Key k="search.forgive_typos" /> turns off forgiving mistakes.
+
+## Start a timer
+
+Type "timer" and how long, and press <kbd>Enter</kbd>:
+
+- **"timer 10"** is 10 minutes. "timer 90s", "timer 1h" and "timer 1h 30m" work too, up to 24 hours.
+- **"timer 10 tea"** gives it a name.
+- **"timer"** alone, while one runs, says how much is left and stops it.
+
+A thin line runs round the edge of the screen the orb is on, and gets shorter towards the orb. A fullscreen window hides it, and the timer goes on. It also goes on while the computer sleeps, but not after Spatil restarts.
+
+**When the time is up,** the orb says so, and it stays until you click it or open the drawer. There is no sound, and a screen that is off stays off. It also shows over a fullscreen window and with Focus on, unless you set <Key k="timer.interrupts" /> to `false`: then it waits until those end.
+
+There is one timer at a time, and a new one replaces it. <Key k="timer.line" /> turns off the line, and <Key k="timer.line_width" /> makes it thicker. With [less motion](/docs/start/first-session/#if-movement-makes-you-dizzy) it gets shorter in steps.
+
+## Pin the apps you use most
 
 Right click an app, or hold a finger on it, and choose **Pin**. Pinned apps come first, above all the others. **Unpin** takes one out again.
 

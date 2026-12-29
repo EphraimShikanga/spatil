@@ -21,7 +21,7 @@
 # `body` the two sentences under it.
 
 schema = 1
-as_of = "2026-12-29"
+as_of = "2026-12-30"
 
 [[chapter]]
 n = 0
@@ -238,9 +238,9 @@ title = "Your screen, and the world behind it"
 line = "The window you go to fills your screen, alone or tiled with up to three others, and goes back to its place when you look away. The orb shrinks into its corner while you work."
 
 [[step]]
-until = 2026-12-29
-title = "Open anything"
-line = "Tap Super and the orb becomes a drawer with every app you have. Type two letters, press Enter, and you see where its window is going to stand."
+until = 2026-12-30
+title = "Open and find anything"
+line = "Tap Super and the orb becomes a drawer. Type two letters for an app, an open window, a workspace or a setting, or type timer 10 and a line round the screen counts down."
 
 # ── 1 Space ─────────────────────────────────────────────────────────────────────────
 
@@ -470,7 +470,7 @@ status = "works"
 shipped = 2026-12-29
 phase = ""
 source = "world"
-summary = "Tap Super and type. The orb flies to the middle of the screen and opens into every app, over whatever you're doing. The app you pick grows out of its icon onto your screen."
+summary = "Tap Super and type. The orb flies to the middle of the screen, and one box finds apps, open windows, workspaces and settings, over whatever you're doing. The app you pick grows out of its icon onto your screen."
 demo = "none"
 docs = "start/app-drawer"
 
@@ -628,6 +628,18 @@ summary = "Spatil is the notification server. A banner grows out of the orb, ale
 demo = "real"
 touch = "Send a notification."
 docs = "start/familiar"
+
+[[feature]]
+slug = "timers"
+name = "Timers round the screen"
+chapter = "familiar"
+status = "works"
+shipped = 2026-12-30
+phase = ""
+source = "world"
+summary = "Type timer 10 in the app drawer. A thin line runs round the screen and gets shorter, and the orb tells you when the time is up."
+demo = "none"
+docs = "start/app-drawer"
 
 [[feature]]
 slug = "notifications-in-place"
