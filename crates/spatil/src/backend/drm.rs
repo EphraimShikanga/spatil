@@ -299,12 +299,7 @@ fn try_run(config: SpatilConfig) -> Result<(), String> {
                         tracing::error!("failed to re-activate DRM device: {err}");
                     }
                     drm.active = true;
-                    state.handle_connector_hotplug();
-                    if state.screen_off() {
-                        state.set_output_power(true, crate::familiar::output_power::PowerCause::Session);
-                    } else {
-                        state.restart_scanout();
-                    }
+                    state.back_in_front();
                 }
             }
         })
@@ -362,6 +357,7 @@ fn try_run(config: SpatilConfig) -> Result<(), String> {
     tracing::info!("DRM backend up; entering event loop");
     calloop
         .run(None, &mut state, |state| {
+            state.send_answers();
             if state.should_quit {
                 state.loop_signal.stop();
             }
@@ -521,9 +517,6 @@ impl SpatilState {
         self.poll_capture();
 
         self.send_frame_callbacks(index);
-        if let Err(err) = self.display_handle.flush_clients() {
-            tracing::warn!("failed to flush clients: {err}");
-        }
     }
 
     /// Starts scanout again from a fresh frame: after a VT switch back, the screen coming on,

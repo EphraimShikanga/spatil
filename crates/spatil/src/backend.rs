@@ -66,7 +66,8 @@ impl OutputTarget {
 
 /// The device behind every output: nothing nested, the seat session and DRM device native.
 pub enum BackendState {
-    Nested,
+    /// `away`: a test plays another desktop in front.
+    Nested { away: bool },
     Drm(Box<drm::DrmBackend>),
 }
 
@@ -77,7 +78,7 @@ impl BackendState {
 
     pub fn name(&self) -> &'static str {
         match self {
-            Self::Nested => "winit",
+            Self::Nested { .. } => "winit",
             Self::Drm(_) => "drm",
         }
     }
@@ -85,7 +86,7 @@ impl BackendState {
     /// False while switched away to another VT: nothing of the session is on screen.
     pub fn active(&self) -> bool {
         match self {
-            Self::Nested => true,
+            Self::Nested { away } => !away,
             Self::Drm(drm) => drm.is_active(),
         }
     }
@@ -93,14 +94,24 @@ impl BackendState {
     pub fn drm(&self) -> Option<&drm::DrmBackend> {
         match self {
             Self::Drm(drm) => Some(drm),
-            Self::Nested => None,
+            Self::Nested { .. } => None,
         }
     }
 
     pub fn drm_mut(&mut self) -> Option<&mut drm::DrmBackend> {
         match self {
             Self::Drm(drm) => Some(drm),
-            Self::Nested => None,
+            Self::Nested { .. } => None,
+        }
+    }
+}
+
+impl SpatilState {
+    /// After every turn of the event loop: apps get their answers whether or not anything is
+    /// drawn. Never waits, and a client that can't be written to costs nobody else theirs.
+    pub fn send_answers(&mut self) {
+        if let Err(err) = self.display_handle.flush_clients() {
+            tracing::warn!("failed to flush clients: {err}");
         }
     }
 }

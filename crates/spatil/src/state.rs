@@ -1,4 +1,5 @@
 pub mod asked;
+pub mod background;
 pub mod client;
 pub mod layers;
 pub mod lock;
@@ -477,7 +478,7 @@ impl SpatilState {
             seat,
             pointer_location: (0.0, 0.0).into(),
             outputs: Default::default(),
-            backend: crate::backend::BackendState::Nested,
+            backend: crate::backend::BackendState::Nested { away: false },
             start_time,
             world: hecs::World::new(),
             config,

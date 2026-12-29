@@ -738,6 +738,24 @@
         },
         {
           "aliases": [],
+          "args": null,
+          "example": "spatil msg debug_background on",
+          "json": {
+            "args": [],
+            "command": "debug_background",
+            "lines": [],
+            "text": "on",
+            "window_id": null
+          },
+          "lines": null,
+          "name": "debug_background",
+          "reply": null,
+          "summary": "Nested only: on puts Spatil in the background, as if you had switched to another desktop: it draws nothing and hears no input. off brings it back.",
+          "text": "on or off",
+          "window": null
+        },
+        {
+          "aliases": [],
           "args": "code: an evdev key or button code; 125 is the left Super key, 272 the left mouse button",
           "example": "spatil msg debug_key down 125",
           "json": {

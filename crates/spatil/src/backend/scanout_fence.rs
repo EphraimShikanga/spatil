@@ -275,15 +275,8 @@ impl SpatilState {
     }
 
     fn frame_finished(&mut self, id: u64) {
-        let free = self.scanout_fences.in_flight.finish(id);
-        if free.is_empty() {
-            return;
-        }
-        for buffer in free {
+        for buffer in self.scanout_fences.in_flight.finish(id) {
             buffer.release();
-        }
-        if let Err(err) = self.display_handle.flush_clients() {
-            tracing::warn!("failed to flush clients: {err}");
         }
     }
 

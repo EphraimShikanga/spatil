@@ -476,6 +476,15 @@ pub const COMMANDS: &[CommandDoc] = &[
         )
     },
     CommandDoc {
+        text: "on or off",
+        ..cmd(
+            "debug_background",
+            "State",
+            "Nested only: on puts Spatil in the background, as if you had switched to another desktop: it draws nothing and hears no input. off brings it back.",
+            "debug_background on",
+        )
+    },
+    CommandDoc {
         text: "down or up",
         args: "code: an evdev key or button code; 125 is the left Super key, 272 the left mouse button",
         ..cmd(

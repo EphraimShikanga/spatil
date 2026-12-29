@@ -180,6 +180,17 @@ impl SpatilApp {
     }
 }
 
+fn is_input(event: &WindowEvent) -> bool {
+    matches!(
+        event,
+        WindowEvent::KeyboardInput { .. }
+            | WindowEvent::CursorMoved { .. }
+            | WindowEvent::MouseInput { .. }
+            | WindowEvent::MouseWheel { .. }
+            | WindowEvent::Touch(_)
+    )
+}
+
 fn note_scale(state: &mut SpatilState, name: &str, spec: OutputSpec) {
     state.set_output_scale(name, spec.scale);
     state.outputs_rearranged();
@@ -233,6 +244,9 @@ impl ApplicationHandler for SpatilApp {
     fn device_event(&mut self, _event_loop: &ActiveEventLoop, _device: DeviceId, event: DeviceEvent) {
         // The host's raw mouse delta: what relative-pointer clients see, nested.
         if let (Some(state), DeviceEvent::MouseMotion { delta }) = (&mut self.state, event) {
+            if state.in_background() {
+                return;
+            }
             let utime = Instant::now().duration_since(state.start_time).as_micros() as u64;
             match state.travel.host_locked() {
                 true => state.dispatch_pointer_motion_relative(delta.into(), delta.into(), utime),
@@ -250,6 +264,9 @@ impl ApplicationHandler for SpatilApp {
             return;
         };
         let Some(index) = state.nested_slot(id) else { return };
+        if state.in_background() && is_input(&event) {
+            return;
+        }
 
         match event {
             WindowEvent::CloseRequested if state.outputs.len() > 1 => {
@@ -321,14 +338,15 @@ impl ApplicationHandler for SpatilApp {
                 state.borrow_focus(focused);
             }
             WindowEvent::RedrawRequested => {
-                let dark = state
+                let dark = state.in_background() || state
                     .outputs
                     .get(index)
                     .is_some_and(|s| !s.power.on && s.target.nested().is_some_and(|t| t.dark_shown));
-                // Off: one black frame, then nothing is presented and no frame callbacks go out.
+                // In the background, or off once a black frame has shown: nothing is presented and
+                // no frame callbacks go out.
                 if dark {
                     self.calloop.dispatch(Some(std::time::Duration::from_millis(16)), state).unwrap();
-                    state.display_handle.flush_clients().unwrap();
+                    state.send_answers();
                     if state.should_quit {
                         event_loop.exit();
                         return;
@@ -421,7 +439,7 @@ impl ApplicationHandler for SpatilApp {
                 self.calloop
                     .dispatch(Some(std::time::Duration::from_millis(1)), state)
                     .unwrap();
-                state.display_handle.flush_clients().unwrap();
+                state.send_answers();
                 if state.should_quit {
                     event_loop.exit();
                     return;
