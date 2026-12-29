@@ -193,7 +193,8 @@ walk_speed = 2.0              # world units per second with W A S D; steps and s
 travel = "fly"                # fly | fade. "fade" is for people who get dizzy, or don't like things
                               # moving: you, new windows and the app drawer fade from one place to the
                               # next, and holding Alt+Tab or Super+Tab shows a row of names while you
-                              # stay where you are. With animations off nothing even fades
+                              # stay where you are. With animations off it is the same, but
+                              # windows and the drawer are there at once
 tap_ms = 400                  # the longest a tap on Super lasts, in ms (150 to 1000)
 hold_ms = 200                 # hold Alt+Tab or Super+Tab this long and you step back to choose, in ms
                               # (100 to 1000)

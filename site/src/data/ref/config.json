@@ -731,7 +731,7 @@
           "description": [],
           "name": "travel",
           "optional": false,
-          "summary": "fly | fade. \"fade\" is for people who get dizzy, or don't like things moving: you, new windows and the app drawer fade from one place to the next, and holding Alt+Tab or Super+Tab shows a row of names while you stay where you are. With animations off nothing even fades",
+          "summary": "fly | fade. \"fade\" is for people who get dizzy, or don't like things moving: you, new windows and the app drawer fade from one place to the next, and holding Alt+Tab or Super+Tab shows a row of names while you stay where you are. With animations off it is the same, but windows and the drawer are there at once",
           "type": "string",
           "value": "\"fly\""
         },

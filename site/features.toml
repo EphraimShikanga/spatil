@@ -458,7 +458,7 @@ status = "works"
 shipped = 2026-12-27
 phase = ""
 source = "world"
-summary = "Super+Tab takes you to the workspace you were last in. Hold Super and a row of their names shows, and you travel when you let go. Super+1 to 9 go to one by its number."
+summary = "Super+Tab takes you to the workspace you were last in. Hold Super and you rise until a whole one is in view, lit and named, and you come down when you let go. Super+1 to 9 go to one by its number."
 demo = "none"
 docs = "start/workspaces"
 
@@ -470,7 +470,7 @@ status = "works"
 shipped = 2026-12-29
 phase = ""
 source = "world"
-summary = "Tap Super and type. The orb flies to the middle of the screen and opens into every app, over whatever you're doing. A slow app shows where its window will stand until it is there."
+summary = "Tap Super and type. The orb flies to the middle of the screen and opens into every app, over whatever you're doing. The app you pick grows out of its icon onto your screen."
 demo = "none"
 docs = "start/app-drawer"
 

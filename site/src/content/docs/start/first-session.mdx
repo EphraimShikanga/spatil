@@ -13,7 +13,7 @@ Moving through it always starts with the **world modifier**, <kbd>Super</kbd> by
 
 Tap <kbd>Super</kbd>, type the first letters of an app's name and press <kbd>Enter</kbd>. [Open an app](/docs/start/app-drawer/) has the rest.
 
-A new window takes the next free place in the [workspace](/docs/start/workspaces/) you're in: a small group of windows, up to three side by side. If you're at a window that stands on its own, the two become a workspace. Out in the open, it stands on its own. Either way it comes up to your screen, on its own, and has the keyboard. [Work on your screen](/docs/start/tiling/) shows how to put several side by side, and <kbd>Super</kbd>+<kbd>Space</kbd> sends them back to the world. If you're travelling when it opens, you stay where you are. If a window is fullscreen, it depends on [who opened the new one](#a-window-opens-while-another-is-fullscreen).
+A new window takes the next free place in the [workspace](/docs/start/workspaces/) you're in: a small group of windows, up to three side by side. If you're at a window that stands on its own, the two become a workspace. Out in the open, it stands on its own. Either way it grows onto your screen, over what you had there, and has the keyboard. What it covers goes back to its place. [Work on your screen](/docs/start/tiling/) shows how to put several side by side, and <kbd>Super</kbd>+<kbd>Space</kbd> sends them back to the world. If you're travelling when it opens, you stay where you are. If a window is fullscreen, it depends on [who opened the new one](#a-window-opens-while-another-is-fullscreen).
 
 ## Move a window
 
@@ -53,7 +53,17 @@ If you stay in the open, no window has the keyboard until you land on one or cli
 
 From the keyboard, <kbd>Super</kbd>+<kbd>=</kbd> and <kbd>-</kbd> take a step closer or back, <kbd>Super</kbd>+<kbd>Page Up</kbd> and <kbd>Page Down</kbd> look up and down, and <kbd>Super</kbd>+<kbd>0</kbd> levels your view at eye height. On a touchpad, three fingers sidestep and a pinch over empty space steps closer or back ([gestures](/docs/configure/input/#gestures)).
 
-<Key k="input.look_speed" /> and <Key k="input.walk_speed" /> set how fast you turn and walk. If flying between places makes you queasy, set <Key k="input.travel" value /> to `fade`: a short fade replaces every flight.
+<Key k="input.look_speed" /> and <Key k="input.walk_speed" /> set how fast you turn and walk. <Key k="animation.travel_ms" value /> is how long a trip takes.
+
+### If movement makes you dizzy
+
+Set <Key k="input.travel" value /> to `fade`. Then neither you nor your windows fly, zoom or slide:
+
+- A short fade takes you from one place to another.
+- Windows and the app drawer fade in where they belong, at full size.
+- Holding <kbd>Alt</kbd>+<kbd>Tab</kbd> or <kbd>Super</kbd>+<kbd>Tab</kbd> doesn't move you. A row of names shows instead, with a line under the chosen one.
+
+With <Key k="animation.enabled" /> off it is the same, except that windows and the drawer are there at once. The card and panels of the orb still open with a small movement.
 
 ### Windows seen from far away, and from behind
 
@@ -77,7 +87,9 @@ Click a window to go to it. If you can already read it, the click goes to the ap
 
 **Hold <kbd>Alt</kbd>** to choose. You step back until the windows are in view. One is lit, with its name under it, and everything else dims. Each <kbd>Tab</kbd> lights the next: the windows on your screen first, then the rest of the workspace, most recent first. You only move if the next one isn't in view. Let go to bring the lit one up, press <kbd>Enter</kbd> to add it to the ones that were on your screen, or press <kbd>Esc</kbd> to put everything back.
 
-<kbd>Super</kbd>+<kbd>Tab</kbd> takes you straight across. Keep <kbd>Super</kbd> held and a row of workspace names shows instead: press <kbd>Tab</kbd> to step along it, and let go to travel. You don't move until then.
+**<kbd>Super</kbd>+<kbd>Tab</kbd>** does the same one size larger. A tap takes you straight to the last workspace. Hold <kbd>Super</kbd> and you rise until you see [the whole of it](/docs/start/workspaces/#moving-between-them) from above.
+
+Holding counts after <Key k="input.hold_ms" value /> milliseconds. How dark the others get is <Key k="input.choice_dim" />.
 
 ## At its place, or on your screen
 

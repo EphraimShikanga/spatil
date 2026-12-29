@@ -25,9 +25,9 @@ Right click an app, or hold a finger on it, and choose **Pin**. Pinned apps come
 
 Picking an app counts as opening it yourself, so you go to its window. If you were in fullscreen, you step out of it.
 
-**If the app is slow,** you see its place first. You step back, and a panel stands where the window is going to be, with the app's icon and "Opening" with its name. The window takes the panel's place as soon as it is there, and comes up to you.
+The app's icon grows into a panel that fills your screen, and the window appears in it as soon as it is there. **If the app is slow,** the panel says "Opening" and the app's name while you wait.
 
-- **Don't feel like waiting?** Go and do something else. The app opens in its place and doesn't take your keyboard.
+- **Don't feel like waiting?** Go and do something else. The panel waits in the world, at the window's place. The app opens there and doesn't take your keyboard.
 - **<kbd>Esc</kbd>** takes you back to what you were doing. The app still opens.
 - **After 15 seconds without a window,** the panel says the app didn't open, and you go back to what you were doing. If the app turns up later, it opens as usual.
 - **An app that is already open** may bring its window forward instead of opening a new one. Then you go to that window.
@@ -36,7 +36,7 @@ An app that only works on X11 can't open a window yet, because Spatil doesn't ha
 
 ## When a tap does nothing
 
-A tap is <kbd>Super</kbd> down and up within 0.4 seconds, with no other key, click, scroll or mouse movement. Anything longer is [looking around](/docs/start/first-session/#walk-around) or a shortcut.
+A tap is <kbd>Super</kbd> down and up within <Key k="input.tap_ms" value /> milliseconds, with no other key, click, scroll or mouse movement. Anything longer is [looking around](/docs/start/first-session/#walk-around) or a shortcut.
 
 It also does nothing while the screen is locked, while you carry a window or choose one with <kbd>Alt</kbd>+<kbd>Tab</kbd>, in an app that has taken every key for itself, such as a virtual machine, and while Familiar is off.
 
