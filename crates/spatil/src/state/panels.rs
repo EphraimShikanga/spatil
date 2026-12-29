@@ -150,12 +150,17 @@ impl SpatilState {
         })
     }
 
-    /// What is on the glass for a window to come goes to its place, seen all the way.
+    /// What is on the glass for a window to come goes to its place, seen all the way; with less
+    /// motion it fades in there.
     pub(super) fn panels_go_home(&mut self) {
+        let fades = self.config.reduced_motion();
         for panel in self.waiting.panels.iter_mut().filter(|panel| panel.window.is_none()) {
             if matches!(panel.way, Way::Glass(_) | Way::Under { .. }) {
-                let drawn = self.wgpu_state.waiting.iter().find(|drawn| drawn.number == panel.number);
-                panel.way = Way::World { from: drawn.map(|drawn| as_drawn(&drawn.window, drawn.shown)), ms: 0.0 };
+                let mut drawn = self.wgpu_state.waiting.iter_mut().find(|drawn| drawn.number == panel.number);
+                if let Some(drawn) = drawn.as_mut().filter(|_| fades) {
+                    drawn.shown = 0.0;
+                }
+                panel.way = Way::World { from: drawn.filter(|_| !fades).map(|drawn| as_drawn(&drawn.window, drawn.shown)), ms: 0.0 };
             }
         }
         self.stop_flight();

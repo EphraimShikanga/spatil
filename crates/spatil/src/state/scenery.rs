@@ -88,14 +88,15 @@ impl SpatilState {
         }
         let animation = &self.config.animation;
         let step = if animation.enabled { dt_ms / animation.open_ms.max(1.0) } else { 1.0 };
+        let draws = if self.config.reduced_motion() { 1.0 } else { step };
         let standing = &mut self.standings.constellations;
         for village in wanted.keys() {
             standing.entry(*village).or_insert(Standing { blocks: Vec::new(), grown: 0.0 });
         }
         standing.retain(|village, s| {
             match wanted.remove(village) {
-                Some(blocks) => (s.blocks, s.grown) = (blocks, (s.grown + step).min(1.0)),
-                None => s.grown -= step,
+                Some(blocks) => (s.blocks, s.grown) = (blocks, (s.grown + draws).min(1.0)),
+                None => s.grown -= draws,
             }
             s.grown > 0.0
         });
@@ -154,7 +155,8 @@ impl SpatilState {
         }
         let eye = self.wgpu_state.body.pose().position;
         let near: BTreeMap<u32, f32> = named.keys().map(|n| (*n, name_above(layout, villages, *n, eye))).collect();
-        let writes = if self.config.animation.enabled { dt_ms / NAME_MS } else { 1.0 };
+        let brightens = if self.config.animation.enabled { dt_ms / NAME_MS } else { 1.0 };
+        let writes = if self.config.reduced_motion() { 1.0 } else { brightens };
         let handle = &self.names;
         let Standings { names, bright, .. } = &mut self.standings;
         let known: Vec<u32> = names.keys().map(|(_, village, _)| *village).collect();
@@ -175,7 +177,7 @@ impl SpatilState {
             name.shown > 0.0
         });
         bright.retain(|_, done| {
-            *done += writes;
+            *done += brightens;
             *done < 1.0
         });
         let drawn = names
