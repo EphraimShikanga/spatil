@@ -143,3 +143,16 @@ fn modifier_aliases_resolve() {
     assert_eq!(Modifier::parse("control"), Some(Modifier::Ctrl));
     assert_eq!(Modifier::parse("hyper"), None);
 }
+
+#[test]
+fn a_modifier_alone_is_a_tap_on_either_side_of_it() {
+    let tap = KeyCombo::parse("Super").unwrap();
+    assert!(!tap.logo && !tap.ctrl && !tap.alt && !tap.shift);
+    assert_eq!(KeyCombo::tap(keysyms::KEY_Super_L), Some(tap));
+    assert_eq!(KeyCombo::tap(keysyms::KEY_Super_R), Some(tap));
+    assert_eq!(KeyCombo::tap(keysyms::KEY_Alt_R), KeyCombo::parse("alt"));
+    assert_eq!(KeyCombo::tap(keysyms::KEY_ISO_Level3_Shift), None);
+    assert_eq!(KeyCombo::tap(keysyms::KEY_q), None);
+    assert_ne!(KeyCombo::parse("Super"), KeyCombo::parse("Super+q"));
+    assert_eq!(Action::parse("app_drawer"), Some(Action::AppDrawer));
+}

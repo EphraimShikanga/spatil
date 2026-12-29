@@ -925,6 +925,7 @@ impl Default for SpatilConfig {
 fn default_keybindings() -> HashMap<String, String> {
     let workspaces = (1..=9).map(|n| (format!("Super+{n}"), format!("workspace {n}")));
     let keys = [
+        ("Super".to_string(), "app_drawer".to_string()),
         ("Super+Return".to_string(), "exec kitty".to_string()),
         ("Super+q".to_string(), "close_window".to_string()),
         ("Super+Shift+q".to_string(), "quit".to_string()),
@@ -1022,11 +1023,18 @@ impl SpatilConfig {
     /// shell instead") `lock` is left unbound, so the user's shell owns Super+L.
     pub fn compile_keybindings(&self) -> HashMap<KeyCombo, Action> {
         let mut out = HashMap::with_capacity(self.keybindings.len());
+        // A table from before a tap on Super did anything still opens the drawer with it.
+        let super_tap = KeyCombo::parse("Super");
+        let mut says_super = false;
         for (combo_str, action_str) in &self.keybindings {
             let Some(combo) = KeyCombo::parse(combo_str) else {
                 tracing::warn!("ignoring keybinding with unknown key combo: {combo_str:?}");
                 continue;
             };
+            says_super |= Some(combo) == super_tap;
+            if action_str.trim() == "none" {
+                continue;
+            }
             let Some(action) = Action::parse(action_str) else {
                 match removed::action(action_str) {
                     Some(instead) => tracing::warn!("ignoring keybinding {combo_str:?}: the action {action_str:?} was removed; {instead}"),
@@ -1034,10 +1042,13 @@ impl SpatilConfig {
                 }
                 continue;
             };
-            if action == Action::Lock && !self.shell.familiar_enabled {
+            if matches!(action, Action::Lock | Action::AppDrawer) && !self.shell.familiar_enabled {
                 continue;
             }
             out.insert(combo, action);
+        }
+        if let Some(tap) = super_tap.filter(|_| !says_super && self.shell.familiar_enabled) {
+            out.insert(tap, Action::AppDrawer);
         }
         out
     }

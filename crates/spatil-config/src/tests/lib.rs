@@ -184,8 +184,24 @@ fn compiles_keybindings_skipping_bad_entries() {
     )
     .unwrap();
     let compiled = cfg.compile_keybindings();
-    assert_eq!(compiled.len(), 1);
+    assert_eq!(compiled.len(), 2, "the one that is right, and the tap on Super");
     assert!(compiled.values().any(|a| matches!(a, Action::Exec(_))));
+}
+
+#[test]
+fn a_tap_on_super_opens_the_drawer_unless_the_table_says_otherwise() {
+    let tap = |table: &str| {
+        let config: SpatilConfig = toml::from_str(table).unwrap();
+        config.compile_keybindings().get(&KeyCombo::parse("Super").unwrap()).cloned()
+    };
+    assert_eq!(tap(""), Some(Action::AppDrawer));
+    assert_eq!(tap("[keybindings]\n\"Super+q\" = \"close_window\"\n"), Some(Action::AppDrawer));
+    assert_eq!(tap("[keybindings]\n\"Super\" = \"none\"\n"), None);
+    assert_eq!(tap("[keybindings]\n\"win\" = \"none\"\n"), None);
+    assert_eq!(tap("[keybindings]\n\"Super\" = \"exec fuzzel\"\n"), Some(Action::Exec("fuzzel".into())));
+    assert_eq!(tap("[keybindings]\n\"Super\" = \"a_typo\"\n"), None);
+    assert_eq!(tap("[shell]\nfamiliar_enabled = false\n"), None);
+    assert_eq!(tap("[shell]\nfamiliar_enabled = false\n[keybindings]\n\"Super\" = \"exec fuzzel\"\n"), Some(Action::Exec("fuzzel".into())));
 }
 
 /// The shipped example is both our documentation and what first-run writes, so

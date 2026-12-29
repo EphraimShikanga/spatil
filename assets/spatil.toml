@@ -457,12 +457,17 @@ temperature = 4000
 #   Keys: any xkb keysym name, case-insensitive (Return, space, q, F1, Left, ...).
 #   Letter keys are matched case-folded: "Super+Q" means Super+q; require Shift
 #   explicitly with "Super+Shift+q".
+#   A modifier alone, such as "Super", is a tap on it: down and up again within 0.4 seconds
+#   with no key, click, scroll or mouse movement in between.
+#   "none" as the action leaves a key to the apps, or a tap without effect.
 #
 # Actions:
 #   "exec <command>" — run <command> via `sh -c`.
 #   "hook <name>"    — run hooks/<name> (a script under this config's hooks/ dir).
 #                      Meant for one-shot hooks that do a thing and exit; a
 #                      long-running hook belongs in [autostart] instead.
+#   "app_drawer"     — open the drawer with every app, or close it. Type to find one. Not
+#                      there while Familiar is off (familiar_enabled = false).
 #   "close_window"   — close the focused window.
 #   "quit"           — exit the compositor.
 #   "toggle_scene"   — switch between the Strata and Aether scene graphs.
@@ -529,8 +534,11 @@ temperature = 4000
 # the window lets go of both until you focus it again. While an app takes every key,
 # only the "lock" binding and VT switches still reach Spatil.
 #
-# NOTE: defining this table replaces the built-in defaults entirely.
+# NOTE: defining this table replaces the built-in defaults entirely, but for a tap on Super:
+# it opens the drawer unless "Super" is in the table. Give it to another launcher with
+# "Super" = "exec <launcher>", or to nothing with "Super" = "none".
 [keybindings]
+"Super" = "app_drawer"
 "Super+Return" = "exec kitty"
 "Super+e" = "exec dolphin"
 "Super+b" = "exec zen-browser"

@@ -33,7 +33,8 @@ fn each_removed_setting_is_named_once_and_the_rest_still_loads() {
         assert_eq!(warnings.iter().filter(|w| w.contains(&format!("{key}:"))).count(), 1, "{key}");
     }
     let config: SpatilConfig = Value::Table(table).try_into().unwrap();
-    let bound = config.compile_keybindings();
+    let mut bound = config.compile_keybindings();
+    bound.retain(|_, action| *action != Action::AppDrawer);
     assert_eq!(bound.into_values().collect::<Vec<_>>(), vec![Action::CloseWindow]);
 }
 

@@ -117,6 +117,8 @@ pub enum Action {
     BugBundle,
     /// Every output off until input or an explicit power-on.
     ScreenOff,
+    /// Opens the drawer with every app, or closes it.
+    AppDrawer,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -193,6 +195,7 @@ impl Action {
             "screenshot" => Some(Action::Screenshot),
             "bug_bundle" => Some(Action::BugBundle),
             "screen_off" => Some(Action::ScreenOff),
+            "app_drawer" => Some(Action::AppDrawer),
             _ => None,
         }
     }
@@ -216,6 +219,16 @@ impl Modifier {
             _ => None,
         }
     }
+
+    /// The key that stands for it when it is tapped on its own.
+    fn key(self) -> u32 {
+        match self {
+            Self::Shift => KEY_SHIFT_L,
+            Self::Ctrl => KEY_CONTROL_L,
+            Self::Alt => KEY_ALT_L,
+            Self::Logo => KEY_SUPER_L,
+        }
+    }
 }
 
 /// A normalized modifier + keysym chord used as the keybinding lookup key.
@@ -232,7 +245,8 @@ pub struct KeyCombo {
 
 impl KeyCombo {
     /// Parses `"Super+Shift+Return"`: the last `+`-token is the key, the rest are
-    /// modifiers. Case-insensitive. `None` if a name is unrecognized.
+    /// modifiers. A modifier's name alone is a tap on it. Case-insensitive. `None` if a name is
+    /// unrecognized.
     pub fn parse(s: &str) -> Option<Self> {
         let mut ctrl = false;
         let mut alt = false;
@@ -255,12 +269,19 @@ impl KeyCombo {
             }
         }
 
-        let sym = keysym_from_name(key);
+        let alone = Modifier::parse(key).filter(|_| mods.is_empty()).map(Modifier::key);
+        let sym = alone.unwrap_or_else(|| keysym_from_name(key));
         if sym == 0 {
             return None;
         }
 
         Some(Self { ctrl, alt, shift, logo, sym }.normalized())
+    }
+
+    /// A tap on this key, if it is a modifier: down and up with nothing else in between.
+    pub fn tap(sym: u32) -> Option<Self> {
+        let combo = Self { ctrl: false, alt: false, shift: false, logo: false, sym }.normalized();
+        matches!(combo.sym, KEY_SHIFT_L | KEY_CONTROL_L | KEY_ALT_L | KEY_SUPER_L).then_some(combo)
     }
 
     pub fn normalized(mut self) -> Self {
@@ -271,12 +292,28 @@ impl KeyCombo {
         if self.sym == KEY_ISO_LEFT_TAB {
             self.sym = KEY_TAB;
         }
+        // Either side's modifier is the same key to a tap. AltGr is no Alt.
+        self.sym = match self.sym {
+            KEY_SHIFT_R => KEY_SHIFT_L,
+            KEY_CONTROL_R => KEY_CONTROL_L,
+            KEY_ALT_R => KEY_ALT_L,
+            KEY_SUPER_R => KEY_SUPER_L,
+            sym => sym,
+        };
         self
     }
 }
 
 const KEY_TAB: u32 = 0xff09;
 const KEY_ISO_LEFT_TAB: u32 = 0xfe20;
+const KEY_SHIFT_L: u32 = 0xffe1;
+const KEY_SHIFT_R: u32 = 0xffe2;
+const KEY_CONTROL_L: u32 = 0xffe3;
+const KEY_CONTROL_R: u32 = 0xffe4;
+const KEY_ALT_L: u32 = 0xffe9;
+const KEY_ALT_R: u32 = 0xffea;
+const KEY_SUPER_L: u32 = 0xffeb;
+const KEY_SUPER_R: u32 = 0xffec;
 
 #[cfg(not(target_arch = "wasm32"))]
 fn keysym_from_name(name: &str) -> u32 {

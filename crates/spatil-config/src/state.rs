@@ -27,6 +27,9 @@ pub struct ShellState {
     /// The output the orb was left on.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub familiar_output: Option<String>,
+    /// The apps pinned in the drawer, by the name of their desktop file, in the order they were.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub pinned_apps: Vec<String>,
 }
 
 impl SessionState {

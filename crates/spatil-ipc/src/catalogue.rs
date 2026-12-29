@@ -495,6 +495,15 @@ pub const COMMANDS: &[CommandDoc] = &[
         )
     },
     CommandDoc {
+        reply: Some("debug_drawer"),
+        ..cmd(
+            "debug_drawer",
+            "State",
+            "Nested only: what is typed in the drawer, what it lists and what is chosen, with where each is on the screen.",
+            "debug_drawer",
+        )
+    },
+    CommandDoc {
         text: "by: move by a mouse delta instead, as the real screen's mouse does; wheel: turn the wheel instead; fingers: scroll with two fingers instead",
         args: "x, y: a point in the layout of every screen, in logical pixels; with by, a delta; with wheel, notches right and up; with fingers, pixels right and up, and 0 0 lifts them",
         ..cmd(
