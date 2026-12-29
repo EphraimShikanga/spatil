@@ -13,6 +13,18 @@ pub const READABLE_SCALE: f32 = 0.6;
 const SOLID_FROM: f32 = 0.5;
 const GONE_AT: f32 = 0.2;
 
+/// From a step back, no window is drawn larger than this share of its real size, nor takes more
+/// than this share of the view's height.
+const STOOD_BACK: f32 = 0.5;
+/// The shares of the view a step back leaves free at each side, and above and below, where a
+/// name goes.
+const BESIDE: f32 = 0.04;
+const ABOVE: f32 = 0.1;
+/// Room beside a window you pass when stepping back.
+const EDGE: f32 = 0.15;
+/// How far you stay from a window behind you when you step back.
+const BEHIND: f32 = 0.4;
+
 /// A screen as the body sees through it, on the plane one unit ahead (x right, y up).
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Screen {
@@ -105,6 +117,55 @@ impl Window {
             && whole(axes.y, 1)
     }
 
+    /// The middle of it, or a point `x` and `y` half-widths and half-heights from there.
+    fn point(&self, x: f32, y: f32) -> Vector3<f32> {
+        self.centre + self.right() * (x * self.size[0] / 2.0) + self.up() * (y * self.size[1] / 2.0)
+    }
+
+    fn corners(&self) -> [Vector3<f32>; 4] {
+        [(-1.0, -1.0), (1.0, -1.0), (1.0, 1.0), (-1.0, 1.0)].map(|(x, y)| self.point(x, y))
+    }
+
+    /// Where someone at `from`, going to `to`, comes through it: how far along, 0 to 1.
+    fn crossed(&self, from: Vector3<f32>, to: Vector3<f32>, room: f32) -> Option<f32> {
+        let (a, b) = ((from - self.centre).dot(self.normal()), (to - self.centre).dot(self.normal()));
+        if a * b >= 0.0 {
+            return None;
+        }
+        let along = a / (a - b);
+        let through = from + (to - from) * along - self.centre;
+        let within = |axis: Vector3<f32>, side: f32| through.dot(axis).abs() <= side / 2.0 + room;
+        (within(self.right(), self.size[0]) && within(self.up(), self.size[1])).then_some(along)
+    }
+
+    fn hidden_by(&self, other: &Window, eye: Vector3<f32>) -> bool {
+        const SPOTS: [f32; 3] = [-0.97, 0.0, 0.97];
+        SPOTS.iter().any(|x| SPOTS.iter().any(|y| other.crossed(eye, self.point(*x, *y), 0.0).is_some_and(|along| along < 0.99)))
+    }
+
+    /// Whether all of it shows from the front at `pose`, as small as from a step back, with
+    /// nothing before it.
+    pub fn seen_whole<'a>(&self, pose: &Pose, screen: &Screen, others: impl IntoIterator<Item = &'a Window>) -> bool {
+        const NEAR: f32 = 0.02;
+        let axes = pose.axes();
+        let on_screen = |corner: Vector3<f32>| {
+            let to = corner - pose.position;
+            let depth = to.dot(pose.forward());
+            let within = |axis: Vector3<f32>, i: usize| (to.dot(axis) / depth - screen.centre[i]).abs() <= screen.half[i] * (1.0 + NEAR);
+            depth > 0.0 && within(axes.x, 0) && within(axes.y, 1)
+        };
+        let depth = (self.centre - pose.position).dot(pose.forward());
+        !self.seen_from_behind(pose.position)
+            && depth >= self.stood_back(screen) * (1.0 - NEAR)
+            && self.corners().into_iter().all(on_screen)
+            && !others.into_iter().any(|other| self.hidden_by(other, pose.position))
+    }
+
+    /// The least distance a step back keeps from it.
+    fn stood_back(&self, screen: &Screen) -> f32 {
+        (self.pixel / screen.pixel).max(self.size[1] / (2.0 * screen.half[1])) / STOOD_BACK
+    }
+
     pub fn readable(&self, pose: &Pose, screen: &Screen) -> bool {
         !self.seen_from_behind(pose.position) && self.drawn_scale(pose, screen) >= READABLE_SCALE
     }
@@ -146,6 +207,60 @@ pub fn land(window: &Window, screens: &[Screen], on: usize, family: Family) -> L
     let mut pose = in_front_of(window, &screens[screen]);
     pose.position.y = pose.position.y.max(lowest_eye);
     Landing { pose, screen }
+}
+
+/// The end pose of stepping back from `windows`, all of them in view on `screens[on]`: level with
+/// them, before their middle. `others` are never walked into. None without a window.
+pub fn step_back(windows: &[Window], others: &[Window], screens: &[Screen], on: usize, family: Family) -> Option<Landing> {
+    let pose = before_all(windows, others, &screens[on])?;
+    let Family::Ground { floor, .. } = family else {
+        return Some(Landing { pose, screen: on });
+    };
+    let lowest_eye = floor + EYE_CLEARANCE;
+    if pose.position.y >= lowest_eye {
+        return Some(Landing { pose, screen: on });
+    }
+    let screen = lowest(screens, on);
+    let mut pose = before_all(windows, others, &screens[screen])?;
+    pose.position.y = pose.position.y.max(lowest_eye);
+    Some(Landing { pose, screen })
+}
+
+fn before_all(windows: &[Window], others: &[Window], screen: &Screen) -> Option<Pose> {
+    let first = windows.first()?;
+    let level = |v: Vector3<f32>| Vector3::new(v.x, 0.0, v.z);
+    let facing = level(windows.iter().map(Window::normal).sum());
+    let facing = if facing.magnitude() > 1e-3 { facing } else { first.normal() };
+    let mut pose = Pose::facing(-facing, first.up());
+    let axes = pose.axes();
+    // Right, up and towards you, from the first window.
+    let seen = |point: Vector3<f32>| {
+        let to = point - first.centre;
+        [to.dot(axes.x), to.dot(axes.y), to.dot(axes.z)]
+    };
+    let corners: Vec<[f32; 3]> = windows.iter().flat_map(Window::corners).map(seen).collect();
+    // For an eye `d` towards you, a corner is on the screen while the eye is between two lines
+    // that part as `d` grows: the furthest lines of all corners say where they have parted.
+    let sides = [BESIDE, ABOVE].map(|share| 1.0 - 2.0 * share);
+    let lines = [0, 1].map(|i| {
+        let (low, high) = (screen.centre[i] - screen.half[i] * sides[i], screen.centre[i] + screen.half[i] * sides[i]);
+        let least = corners.iter().map(|c| c[i] + high * c[2]).fold(f32::MIN, f32::max);
+        let most = corners.iter().map(|c| c[i] + low * c[2]).fold(f32::MAX, f32::min);
+        (low, high, least, most)
+    });
+    let in_view = lines.iter().map(|(low, high, least, most)| (least - most) / (high - low));
+    let small = windows.iter().map(|w| seen(w.centre)[2] + w.stood_back(screen));
+    let away = in_view.chain(small).fold(0.0, f32::max);
+    let eye_at = |away: f32| {
+        let [x, y] = lines.map(|(low, high, least, most)| (least + most - (low + high) * away) / 2.0);
+        first.centre + axes.x * x + axes.y * y + axes.z * away
+    };
+    // From just off the windows straight back; what stands in that way stops you before it.
+    let near = corners.iter().map(|c| c[2]).fold(0.0, f32::max) + BEHIND;
+    let (from, to) = (eye_at(near), eye_at(away + BEHIND));
+    let stopped = others.iter().filter_map(|w| w.crossed(from, to, EDGE)).fold(1.0, f32::min);
+    pose.position = eye_at(near + (away + BEHIND - near) * stopped - BEHIND);
+    Some(pose)
 }
 
 /// The distance at which one window pixel is one screen pixel, or further if it won't fit.

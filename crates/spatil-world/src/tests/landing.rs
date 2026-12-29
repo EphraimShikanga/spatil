@@ -187,3 +187,133 @@ fn a_window_brought_to_you_is_sharp_and_in_front() {
         assert!((w.normal() + pose.forward()).magnitude() < 1e-4);
     }
 }
+
+const TALL: [f32; 4] = [0.0, 0.0, 1080.0, 1920.0];
+const GROUND: Family = Family::Ground { floor: 0.0, eye: 0.58 };
+
+/// `count` windows of a floor, in the order they open there: the middle, the right, the left.
+fn floor_of(count: usize, px: [f32; 2], radius: f32, foot: f32) -> Vec<Window> {
+    [0.0f32, -25.0, 25.0][..count]
+        .iter()
+        .map(|turn| {
+            let (sin, cos) = turn.to_radians().sin_cos();
+            window([-sin * radius, foot + px[1] * UNIT / 2.0, -cos * radius], *turn, px)
+        })
+        .collect()
+}
+
+fn share_of_height(w: &Window, s: &Screen, pose: &Pose) -> f32 {
+    w.size[1] / (seen(pose, w.centre)[2] * 2.0 * s.half[1])
+}
+
+#[test]
+fn a_step_back_has_every_window_in_view_and_none_over_half() {
+    for (rect, px, radius) in [(MAIN, [1904.0, 1064.0], 4.51), (TALL, [1064.0, 1904.0], 2.62), (MAIN, [600.0, 400.0], 4.51)] {
+        let s = Screen::new(lens_for(FOVY, rect, rect), rect[3]);
+        for family in [GROUND, Family::Open] {
+            for count in 1..=3 {
+                let floor = floor_of(count, px, radius, 0.04);
+                let landing = step_back(&floor, &[], &[s], 0, family).unwrap();
+                let pose = landing.pose;
+                assert_eq!(pose.pitch, 0.0, "level");
+                for w in &floor {
+                    assert!(w.seen_whole(&pose, &s, floor.iter().filter(|o| *o != w)), "{count} of {px:?}: {pose:?}");
+                    assert!(share_of_height(w, &s, &pose) <= 0.5 + 1e-3);
+                    assert!(w.drawn_scale(&pose, &s) <= 0.5 + 1e-3);
+                }
+                assert_eq!(step_back(&floor, &[], &[s], 0, family).unwrap(), landing, "the same floor, the same pose");
+            }
+        }
+    }
+}
+
+#[test]
+fn a_lone_full_size_window_is_half_the_view_high() {
+    let s = screen(MAIN);
+    let w = window([3.0, 0.58, -2.0], 40.0, [1920.0, 1080.0]);
+    let pose = step_back(&[w], &[], &[s], 0, GROUND).unwrap().pose;
+    assert!((share_of_height(&w, &s, &pose) - 0.5).abs() < 1e-3);
+    assert_squarely_in_front(&w, &s, &pose);
+}
+
+#[test]
+fn three_windows_are_about_a_third_of_the_view() {
+    let s = screen(MAIN);
+    let floor = floor_of(3, [1904.0, 1064.0], 4.51, 0.04);
+    let pose = step_back(&floor, &[], &[s], 0, GROUND).unwrap().pose;
+    let share = share_of_height(&floor[0], &s, &pose);
+    assert!((0.22..0.4).contains(&share), "{share}");
+    assert!(pose.heading.abs() < 1e-4 && pose.position.x.abs() < 1e-3, "before their middle: {pose:?}");
+}
+
+#[test]
+fn the_order_the_windows_come_in_changes_nothing() {
+    let s = screen(MAIN);
+    let floor = floor_of(3, [1904.0, 1064.0], 4.51, 0.04);
+    let turned = [floor[2], floor[0], floor[1]];
+    let (a, b) = (step_back(&floor, &[], &[s], 0, GROUND).unwrap(), step_back(&turned, &[], &[s], 0, GROUND).unwrap());
+    assert!((a.pose.position - b.pose.position).magnitude() < 1e-4 && (a.pose.heading - b.pose.heading).abs() < 1e-5);
+}
+
+#[test]
+fn an_upper_floor_and_a_monitor_above_are_stepped_back_from_too() {
+    let upper = [0.0, -1080.0, 1920.0, 1080.0];
+    let screens = [screen(MAIN), screen(upper)];
+    let above = floor_of(3, [1904.0, 1064.0], 4.51, 1.12);
+    for on in 0..2 {
+        let landing = step_back(&above, &[], &screens, on, Family::Open).unwrap();
+        assert_eq!(landing.screen, on);
+        assert!(above.iter().all(|w| w.seen_whole(&landing.pose, &screens[on], [])));
+    }
+    let ground = floor_of(1, [1904.0, 1064.0], 4.51, 0.04);
+    let landing = step_back(&ground, &[], &screens, 1, GROUND).unwrap();
+    assert_eq!(landing.screen, 0, "from the upper monitor you would stand under the floor");
+    assert!(landing.pose.position.y >= 0.05 && ground[0].seen_whole(&landing.pose, &screens[0], []));
+}
+
+#[test]
+fn you_never_step_into_a_window_behind_you() {
+    let s = screen(MAIN);
+    let floor = floor_of(1, [1920.0, 1080.0], 4.51, 0.04);
+    let free = step_back(&floor, &[], &[s], 0, GROUND).unwrap().pose;
+    for (gap, turn) in [(2.0, 0.0), (2.0, 180.0), (2.8, 180.0)] {
+        let behind = window([0.0, 0.58, -4.51 + gap], turn, [1920.0, 1080.0]);
+        let pose = step_back(&floor, &[behind], &[s], 0, GROUND).unwrap().pose;
+        let left = behind.centre.z - pose.position.z;
+        assert!(left >= 0.4 - 1e-3, "{gap}: {left} from it");
+        assert!(pose.position.z <= free.position.z + 1e-4);
+    }
+    let far = window([0.0, 0.58, 4.51], 180.0, [1920.0, 1080.0]);
+    assert_eq!(step_back(&floor, &[far], &[s], 0, GROUND).unwrap().pose, free, "a square's far side is out of the way");
+    let aside = window([3.0, 0.58, -2.5], 0.0, [1920.0, 1080.0]);
+    assert_eq!(step_back(&floor, &[aside], &[s], 0, GROUND).unwrap().pose, free);
+}
+
+#[test]
+fn a_window_behind_another_is_not_seen_whole() {
+    let s = screen(MAIN);
+    let (near, far) = (window([0.0, 0.58, 0.0], 0.0, [1920.0, 1080.0]), window([0.0, 0.58, -3.0], 0.0, [1920.0, 1080.0]));
+    let from_near = step_back(&[near], &[far], &[s], 0, GROUND).unwrap().pose;
+    assert!(near.seen_whole(&from_near, &s, [&far]) && !far.seen_whole(&from_near, &s, [&near]));
+    let from_far = step_back(&[far], &[near], &[s], 0, GROUND).unwrap().pose;
+    assert!(from_far.position.z < near.centre.z, "between the two");
+    assert!(far.seen_whole(&from_far, &s, [&near]), "{from_far:?}");
+}
+
+#[test]
+fn a_window_partly_out_of_view_too_near_or_turned_away_is_not_seen_whole() {
+    let s = screen(MAIN);
+    let w = window([0.0, 0.58, 0.0], 0.0, [1920.0, 1080.0]);
+    let pose = step_back(&[w], &[], &[s], 0, GROUND).unwrap().pose;
+    assert!(w.seen_whole(&pose, &s, []));
+    let turned = Pose { heading: pose.heading + 0.5, ..pose };
+    assert!(!w.seen_whole(&turned, &s, []));
+    assert!(!w.seen_whole(&land(&w, &[s], 0, GROUND).pose, &s, []), "at reading distance it fills the view");
+    let behind = window([0.0, 0.58, 0.0], 180.0, [1920.0, 1080.0]);
+    assert!(!behind.seen_whole(&pose, &s, []));
+}
+
+#[test]
+fn there_is_no_step_back_from_nothing() {
+    assert_eq!(step_back(&[], &[], &[screen(MAIN)], 0, GROUND), None);
+}
