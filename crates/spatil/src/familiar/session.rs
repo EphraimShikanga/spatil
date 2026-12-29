@@ -76,9 +76,13 @@ impl SpatilState {
     }
 
     fn logind_event(&mut self, event: LogindEvent) {
+        let nested = self.nested();
         match event {
             LogindEvent::Unavailable => self.logind.gates = None,
             LogindEvent::Gates(gates) => self.logind.gates = Some(gates),
+            // Nested, these are about the host's session, whose own lock covers the window.
+            LogindEvent::Lock if nested => tracing::info!("nested: the host locks itself; not locking"),
+            LogindEvent::PrepareForSleep(true) if nested => self.going_to_sleep(),
             LogindEvent::Lock => self.lock_session(),
             LogindEvent::Unlock => self.unlock_session(),
             LogindEvent::PrepareForSleep(true) => {
