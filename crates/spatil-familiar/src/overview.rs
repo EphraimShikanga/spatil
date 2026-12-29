@@ -359,29 +359,30 @@ impl Familiar {
         let left = matches!(corner, Corner::TopLeft | Corner::BottomLeft);
         let secs = self.frame.as_ref().map_or(0, |f| f.seconds_of_day as u32);
         let time = format!("{:02}:{:02}", (secs / 3600) % 24, (secs / 60) % 60);
-        // Mirrored on left corners: orb, buttons, time block.
+        // Mirrored on left corners: orb, buttons, and the time at the card's other edge.
         let buttons_x = if left { x0 + 80.0 } else { x0 + 222.0 };
-        let block_x = match (left, actions) {
-            (false, _) => x0 + 16.0,
-            // The user asked for the buttons-to-orb 12px on the time's side too.
-            (true, true) => x0 + 170.0,
-            (true, false) => x0 + 80.0,
+        let leads = actions && self.drawer.has_apps();
+        let (time_w, date_w) = (c.measure(&time, 28.0, 300, 0.5) - 0.5, c.measure(date, 12.5, 400, 0.0));
+        // In line with the arrows of the sliders' links above it.
+        let chevron_x = if left { x0 + 347.0 } else { x0 + 16.0 + date_w + 3.0 };
+        let (time_x, date_x) = match (left, leads) {
+            (false, _) => (x0 + 16.0, x0 + 16.0),
+            (true, true) => (x0 + 360.0 - time_w, chevron_x - 3.0 - date_w),
+            (true, false) => (x0 + 360.0 - time_w, x0 + 360.0 - date_w),
         };
         // A drawn-out strip (the crown's, or Level's) lies over the foot while it is out;
         // the buttons draw above the orb shader's strip, so they step back with the time.
         let covered = self.foot_covered();
         let saved = c.alpha;
         c.alpha *= 1.0 - covered;
-        c.text("foot.time", &time, block_x, top - 0.19, 28.0, 300, 0.5, hex("#F2F4F8"));
+        c.text("foot.time", &time, time_x, top - 0.19, 28.0, 300, 0.5, hex("#F2F4F8"));
         let calendar = Target::Destination(Destination::Calendar);
-        let leads = actions && self.drawer.has_apps();
         let color = widgets::fill("#9AA3AF", leads && self.hovering(&calendar));
-        c.text("foot.date", date, block_x, top + 35.17, 12.5, 400, 0.0, color);
+        c.text("foot.date", date, date_x, top + 35.17, 12.5, 400, 0.0, color);
         if leads {
-            let w = c.measure(date, 12.5, 400, 0.0);
-            c.icon("foot.date.chevron", "chevron-small", block_x + w + 3.0, top + 37.17);
+            c.icon("foot.date.chevron", "chevron-small", chevron_x, top + 37.17);
             if covered < 0.5 {
-                self.card.hits.push(calendar, [block_x, top, w + 16.0, 56.0]);
+                self.card.hits.push(calendar, [date_x, top, chevron_x + 13.0 - date_x, 56.0]);
             }
         }
         if !actions {
