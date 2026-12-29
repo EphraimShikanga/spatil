@@ -339,7 +339,9 @@ exec = [
 # lock-session`. While locked only the locker is drawn and it gets every key except the
 # volume, mic-mute and brightness keys and Ctrl+Alt+F1..F12. If the locker crashes the
 # screen stays locked (near-black) and Spatil runs it once more; after that press
-# Super+L, or unlock from another terminal with `loginctl unlock-session`.
+# Super+L, or unlock from another terminal with `loginctl unlock-session`. A locker that
+# hasn't locked after 10 seconds is ended and run again. hyprlock 0.9.8 needs
+# `general { disable_screencopy = true }` in its config, or it crashes before it locks.
 [session]
 lock_command = "hyprlock"   # any ext-session-lock client: hyprlock, swaylock, gtklock
 lock_before_sleep = true    # lock first when the system goes to sleep
@@ -388,6 +390,7 @@ on_lid_open = ""            #   "lock", "exec <cmd>", "hook <script>". Empty doe
 # Once locked, the screen goes off `locked_screen_off_after` seconds after the later of
 # your last input and the lock. Battery or AC comes from UPower. `spatil msg idle_status`
 # shows where you are, and the IPC socket emits an "idle" event at every stage.
+# While another desktop is in front (Ctrl+Alt+F1..F12), only the lock runs.
 #
 # Using swayidle or hypridle instead? Set every stage here to 0 and let them do it:
 # Spatil speaks ext-idle-notify-v1 and honours idle inhibitors for them too.

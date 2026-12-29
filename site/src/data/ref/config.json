@@ -1267,7 +1267,7 @@
       "description": [
         {
           "kind": "p",
-          "text": "The lock screen. Spatil speaks ext-session-lock-v1: `lock_command` is the locker it runs for the \"lock\" action (Super+L), the Power panel's Lock and `loginctl lock-session`. While locked only the locker is drawn and it gets every key except the volume, mic-mute and brightness keys and Ctrl+Alt+F1..F12. If the locker crashes the screen stays locked (near-black) and Spatil runs it once more; after that press Super+L, or unlock from another terminal with `loginctl unlock-session`."
+          "text": "The lock screen. Spatil speaks ext-session-lock-v1: `lock_command` is the locker it runs for the \"lock\" action (Super+L), the Power panel's Lock and `loginctl lock-session`. While locked only the locker is drawn and it gets every key except the volume, mic-mute and brightness keys and Ctrl+Alt+F1..F12. If the locker crashes the screen stays locked (near-black) and Spatil runs it once more; after that press Super+L, or unlock from another terminal with `loginctl unlock-session`. A locker that hasn't locked after 10 seconds is ended and run again. hyprlock 0.9.8 needs `general { disable_screencopy = true }` in its config, or it crashes before it locks."
         }
       ],
       "keys": [
@@ -1365,7 +1365,7 @@
       "description": [
         {
           "kind": "p",
-          "text": "Spatil's own idle stages, each in seconds since your last input (0 skips the stage): the screen dims and the world steps back, with a countdown on the orb, then it locks (with `lock_command`), the screen goes off, and the system suspends. Any input brings everything back; input while dimmed reaches the window as usual. A video you can see (an app's idle inhibitor) or Keep awake in the control centre holds every stage off. Once locked, the screen goes off `locked_screen_off_after` seconds after the later of your last input and the lock. Battery or AC comes from UPower. `spatil msg idle_status` shows where you are, and the IPC socket emits an \"idle\" event at every stage."
+          "text": "Spatil's own idle stages, each in seconds since your last input (0 skips the stage): the screen dims and the world steps back, with a countdown on the orb, then it locks (with `lock_command`), the screen goes off, and the system suspends. Any input brings everything back; input while dimmed reaches the window as usual. A video you can see (an app's idle inhibitor) or Keep awake in the control centre holds every stage off. Once locked, the screen goes off `locked_screen_off_after` seconds after the later of your last input and the lock. Battery or AC comes from UPower. `spatil msg idle_status` shows where you are, and the IPC socket emits an \"idle\" event at every stage. While another desktop is in front (Ctrl+Alt+F1..F12), only the lock runs."
         },
         {
           "kind": "p",

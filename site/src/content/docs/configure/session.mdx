@@ -31,7 +31,23 @@ Spatil speaks `ext-session-lock-v1`, so any locker built on it works: hyprlock, 
 
 - While the screen is locked, only the locker is drawn, and it gets every key except volume, mic mute, brightness and <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>F1</kbd> through <kbd>F12</kbd>.
 - **If the locker crashes, the screen stays locked.** Spatil runs the locker once more. If that also fails, press <kbd>Super</kbd>+<kbd>L</kbd>, or unlock from another console with `loginctl unlock-session`.
+- **Only one locker starts at a time.** One that hasn't locked the screen after 10 seconds is ended, and Spatil runs another.
+- **A locker that quits before it locks leaves your session open.** Spatil's log says `the session is NOT locked`. Try <kbd>Super</kbd>+<kbd>L</kbd> once after you set up a new locker.
 - <Key k="session.lock_before_sleep" value /> locks before the system sleeps.
+
+**hyprlock** 0.9.8 crashes before it locks, because it takes a picture of the screen for its fade-in and Spatil has no screen capture protocol yet. Turn the picture off in a config of its own:
+
+```ini title="~/.config/spatil/hyprlock.conf"
+source = ~/.config/hypr/hyprlock.conf
+general {
+    disable_screencopy = true
+}
+```
+
+```toml
+[session]
+lock_command = "hyprlock -c ~/.config/spatil/hyprlock.conf"
+```
 
 ## The power key
 
@@ -83,6 +99,12 @@ Once the screen is off, the key, click or touch that wakes it only wakes it: it 
 Once the screen is locked, there's no dim, and the screen goes off after <Key k="idle.locked_screen_off_after" value /> without input, unless Keep awake is on.
 
 `spatil msg idle_status` shows how long you've been idle, the stage you're at, what's next and when, and anything holding it off. A script connected to Spatil's socket gets an `idle` event at every stage.
+
+### While you're in another desktop
+
+When you switch away with <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>F1</kbd> and work somewhere else, Spatil can't see your input, so it leaves the computer to the desktop in front: it doesn't dim, turn the screen off or suspend. It still locks itself after <Key k="idle.lock_after" />, and before the computer sleeps. An app's hold doesn't count while you're away, but Keep awake does.
+
+Coming back counts as input, so the stages start again from zero. If a locker is still starting at that moment, the screen stays black until it's ready, so your desktop doesn't show first.
 
 ### Turning the screen off yourself
 
