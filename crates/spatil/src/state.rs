@@ -776,7 +776,7 @@ impl SpatilState {
             if let Some(dir) = &config_dir {
                 cmd.current_dir(dir);
             }
-            match cmd.spawn() {
+            match crate::familiar::launch::start(&mut cmd) {
                 Ok(child) => {
                     tracing::info!("autostart: launched {entry:?}");
                     self.children.track(&child, &entry);

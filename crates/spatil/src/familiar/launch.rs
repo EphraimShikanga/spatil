@@ -1,7 +1,7 @@
 use std::collections::BTreeMap;
 use std::os::unix::process::CommandExt;
 use std::path::Path;
-use std::process::Command;
+use std::process::{Child, Command};
 use std::sync::Mutex;
 
 use spatil_config::Shell;
@@ -117,6 +117,22 @@ pub fn apply_child_env(cmd: &mut Command) {
     }
 }
 
+/// Starts a program that may not exist. When it can't be started, std waits for the child it made and panics if
+/// the kernel has reaped it already, as it does while SIGCHLD is ignored.
+pub fn start(cmd: &mut Command) -> std::io::Result<Child> {
+    static ONE_AT_A_TIME: Mutex<()> = Mutex::new(());
+    let _one = ONE_AT_A_TIME.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+    // SAFETY: only the default and the handler that was there are ever set.
+    let before = unsafe { libc::signal(libc::SIGCHLD, libc::SIG_DFL) };
+    let started = cmd.spawn();
+    unsafe { libc::signal(libc::SIGCHLD, before) };
+    if let (Ok(child), libc::SIG_IGN) = (&started, before) {
+        // One that ended in between would stay a zombie.
+        unsafe { libc::waitpid(child.id() as i32, std::ptr::null_mut(), libc::WNOHANG) };
+    }
+    started
+}
+
 /// The IPC `child_env` reply.
 pub fn child_env_report() -> serde_json::Value {
     let mut set = serde_json::Map::new();
@@ -190,7 +206,7 @@ pub fn resolve(id: &ModuleId, shell: &Shell) -> Option<String> {
 }
 
 pub fn spawn(command: &str) -> bool {
-    match shell_command(command).spawn() {
+    match start(&mut shell_command(command)) {
         Ok(_) => {
             tracing::info!("familiar launched {command:?}");
             true

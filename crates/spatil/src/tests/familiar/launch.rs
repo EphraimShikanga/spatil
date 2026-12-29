@@ -111,3 +111,10 @@ fn applying_the_environment_follows_the_merge_order() {
     let last = list.iter().rev().find(|(k, _)| k == "XDG_CURRENT_DESKTOP").unwrap();
     assert_eq!(last.1.as_deref(), Some("spatil:wlroots"), "the override comes after the built-in, so it wins");
 }
+
+#[test]
+fn a_program_that_is_not_there_is_an_error() {
+    let mut cmd = Command::new("/nowhere/at/all");
+    apply_child_env(&mut cmd);
+    assert_eq!(start(&mut cmd).unwrap_err().kind(), std::io::ErrorKind::NotFound);
+}

@@ -64,7 +64,7 @@ fn run(program: &str, args: &[String]) -> bool {
     let mut cmd = Command::new(program);
     cmd.args(args).stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::piped());
     crate::familiar::launch::apply_child_env(&mut cmd);
-    let mut child = match cmd.spawn() {
+    let mut child = match crate::familiar::launch::start(&mut cmd) {
         Ok(child) => child,
         Err(err) => {
             tracing::warn!("session: could not run {program}: {err}");
@@ -85,7 +85,7 @@ fn run(program: &str, args: &[String]) -> bool {
 fn show_environment() -> Option<String> {
     let mut cmd = Command::new("systemctl");
     cmd.args(["--user", "show-environment"]).stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::null());
-    let mut child = cmd.spawn().ok()?;
+    let mut child = crate::familiar::launch::start(&mut cmd).ok()?;
     let mut out = String::new();
     child.stdout.take()?.read_to_string(&mut out).ok()?;
     Some(out)

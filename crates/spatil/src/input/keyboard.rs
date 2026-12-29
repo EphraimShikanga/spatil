@@ -444,7 +444,7 @@ impl SpatilState {
         };
         let mut cmd = crate::familiar::launch::shell_command(spec);
         crate::children::own_group(&mut cmd).current_dir(&hooks_dir);
-        match cmd.spawn() {
+        match crate::familiar::launch::start(&mut cmd) {
             Ok(child) => {
                 self.children.track(&child, spec);
             }
