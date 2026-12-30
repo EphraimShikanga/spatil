@@ -100,6 +100,9 @@ fn the_label_shows_after_its_time_and_a_line_goes_with_its_sign() {
     run(&mut f, 50.0);
     assert_eq!(f.tooltip.lines().len(), 4, "while it is open");
     assert_eq!(f.tooltip.lines()[0].0, Some(Mark::Watched));
+    f.open_orb();
+    run(&mut f, 800.0);
+    assert!(!f.tooltip.visible(), "the control centre has opened over it, and the pointer didn't move");
 }
 
 #[test]

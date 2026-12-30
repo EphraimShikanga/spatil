@@ -457,9 +457,7 @@ impl Familiar {
             on_orb || self.level_contains(point) || module.is_some() || (self.menu_is_open() && self.menu_contains(point));
         // No hover tooltips on card items.
         let in_card = self.card_contains(point);
-        // The volume, a message and the music strip are where the label would be.
-        let taken = self.level_out() || self.banner.out() || self.crown_out() || self.orb_dragging();
-        let orb_tip = !self.orb.expanded && !taken && self.orb_contains(point) && !self.signs().is_empty();
+        let orb_tip = self.label_has_room() && self.orb_contains(point) && !self.signs().is_empty();
         let tray_tip = module.filter(|id| matches!(id, crate::module::ModuleId::Tray(_)) && !in_card);
         self.set_hovered_module(if orb_tip { Some(crate::module::ModuleId::Orb) } else { tray_tip });
         Hover { on_orb, over_hud }
@@ -513,6 +511,11 @@ impl Familiar {
             "drawer": self.drawer_report(),
             "timer": self.timer.report(),
         })
+    }
+
+    /// The control centre, the volume, a message and the music strip are where the label would be.
+    pub(crate) fn label_has_room(&self) -> bool {
+        !(self.orb.expanded || self.level_out() || self.banner.out() || self.crown_out() || self.orb_dragging())
     }
 
     pub fn orb_press(&mut self, point: Point) -> bool {

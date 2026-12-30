@@ -123,7 +123,7 @@ impl Familiar {
             .tooltip
             .hovered
             .as_ref()
-            .filter(|(_, since)| self.now_ms - since >= self.theme.label_ms as f64)
+            .filter(|(id, since)| self.now_ms - since >= self.theme.label_ms as f64 && (*id != ModuleId::Orb || self.label_has_room()))
             .map(|(id, _)| id.clone());
         let now = match &due {
             Some(ModuleId::Orb) => {
