@@ -11,7 +11,9 @@ use crate::geom::Rect;
 
 /// The small clock's side, and the strip of screen it stands in.
 const CLOCK: f32 = 24.0;
-pub const CLOCK_STRIP: f32 = 32.0;
+const CLOCK_STRIP: f32 = 36.0;
+/// How far its middle is from the edge the strip is on: the widest timer line passes beside it.
+const CLOCK_IN: f32 = 20.0;
 /// The gap the rim is drawn for, and the rim's length in it.
 const RIM_GAP: f32 = 8.0;
 const RIM_LEN: f32 = 92.0;
@@ -60,7 +62,7 @@ impl Tucked {
 fn tucked(whole: [f32; 4], zone: [f32; 4], corner: Corner, look: FocusedOrb, gap: f32, small: f32) -> Tucked {
     let (side, x, y) = match look {
         FocusedOrb::Rim => (gap, gap, gap),
-        FocusedOrb::Clock => (CLOCK, CLOCK_STRIP * 0.5, CLOCK),
+        FocusedOrb::Clock => (CLOCK, CLOCK_IN, CLOCK),
     };
     let right = matches!(corner, Corner::TopRight | Corner::BottomRight);
     let bottom = matches!(corner, Corner::BottomLeft | Corner::BottomRight);

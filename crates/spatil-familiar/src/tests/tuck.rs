@@ -62,6 +62,27 @@ fn the_small_clock_stands_in_its_strip_in_every_corner() {
 }
 
 #[test]
+fn a_timers_line_passes_the_small_clock_without_touching_it() {
+    for corner in ALL {
+        for width in [2.0, 3.0, 6.0] {
+            let mut f = familiar(FocusedOrb::Clock);
+            f.theme.timer_line_width = width;
+            f.preview_orb_corner(corner);
+            f.pick_timer(crate::timer::TimerRow::Start { ms: 600_000, name: String::new() });
+            run(&mut f, 2.0);
+            let [x, y, side, _] = f.frame.as_ref().unwrap().rect;
+            let line = f.timer_line().unwrap();
+            let far = |along: usize| {
+                let [px, py] = line.round.at(along as f32);
+                (px - x - side * 0.5).hypot(py - y - side * 0.5) - side * 0.5 - line.width * 0.5
+            };
+            let nearest = (0..line.round.length() as usize).map(far).fold(f32::INFINITY, f32::min);
+            assert!(nearest > 0.9, "{corner:?}, {width} wide: {nearest} between them");
+        }
+    }
+}
+
+#[test]
 fn nothing_focused_leaves_the_orb_whole_and_no_rim() {
     let mut f = familiar(FocusedOrb::Rim);
     f.focused = false;
