@@ -19,6 +19,7 @@ pub mod module;
 pub mod orb;
 pub mod overview;
 pub mod panels;
+pub mod picker;
 pub mod sample;
 pub mod signs;
 pub mod system;
@@ -122,6 +123,8 @@ pub struct Familiar {
     pub reach: Reach,
     /// The apps whose idle inhibitors count now, by name.
     pub kept_by: Vec<String>,
+    /// Messages wait, as with Focus, because somebody sees your screen.
+    pub messages_wait: bool,
     /// The world is dimmed for idle: arrivals fold straight into the rim dot.
     pub dimmed: bool,
     /// The dim's countdown, while one runs.
@@ -182,6 +185,7 @@ impl Familiar {
             gap: 8.0,
             reach: Reach::Free,
             kept_by: Vec::new(),
+            messages_wait: false,
             dimmed: false,
             idle_countdown: None,
             world: "Strata",

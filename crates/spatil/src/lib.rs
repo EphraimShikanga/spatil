@@ -16,6 +16,8 @@ pub mod log_ring;
 pub mod output;
 pub mod output_config;
 pub mod outputs;
+pub mod pick_share;
+pub mod portal;
 pub mod renderer;
 pub mod scene;
 pub mod state;

@@ -37,6 +37,7 @@ pub struct RotatePipeline {
     pipeline: wgpu::RenderPipeline,
     layout: wgpu::BindGroupLayout,
     sampler: wgpu::Sampler,
+    smooth: wgpu::Sampler,
 }
 
 /// One output's upright frame and how it turns onto the screen.
@@ -114,7 +115,13 @@ impl RotatePipeline {
             min_filter: wgpu::FilterMode::Nearest,
             ..Default::default()
         });
-        Self { pipeline, layout, sampler }
+        let smooth = device.create_sampler(&wgpu::SamplerDescriptor {
+            label: Some("shrink sampler"),
+            mag_filter: wgpu::FilterMode::Linear,
+            min_filter: wgpu::FilterMode::Linear,
+            ..Default::default()
+        });
+        Self { pipeline, layout, sampler, smooth }
     }
 
     /// The offscreen frame for an output that shows `size` upright, turned by `transform`.
@@ -131,11 +138,11 @@ impl RotatePipeline {
             view_formats: &[],
         });
         let view = texture.create_view(&wgpu::TextureViewDescriptor::default());
-        let bind_group = self.bind_group(device, &view, sample_matrix(transform), false);
+        let bind_group = self.bind_group(device, &view, &self.sampler, sample_matrix(transform), false);
         Rotated { view, size: (w, h), transform, bind_group }
     }
 
-    fn bind_group(&self, device: &wgpu::Device, view: &wgpu::TextureView, map: [f32; 6], opaque: bool) -> wgpu::BindGroup {
+    fn bind_group(&self, device: &wgpu::Device, view: &wgpu::TextureView, sampler: &wgpu::Sampler, map: [f32; 6], opaque: bool) -> wgpu::BindGroup {
         let [m00, m01, m10, m11, ox, oy] = map;
         let uniform = RotateUniform { m: [m00, m01, m10, m11], o: [ox, oy, f32::from(opaque), 0.0] };
         let buffer = wgpu::util::DeviceExt::create_buffer_init(
@@ -151,7 +158,7 @@ impl RotatePipeline {
             layout: &self.layout,
             entries: &[
                 wgpu::BindGroupEntry { binding: 0, resource: wgpu::BindingResource::TextureView(view) },
-                wgpu::BindGroupEntry { binding: 1, resource: wgpu::BindingResource::Sampler(&self.sampler) },
+                wgpu::BindGroupEntry { binding: 1, resource: wgpu::BindingResource::Sampler(sampler) },
                 wgpu::BindGroupEntry { binding: 2, resource: buffer.as_entire_binding() },
             ],
         })
@@ -164,7 +171,14 @@ impl RotatePipeline {
 
     /// Fills `target` with the part of the frame in `from` that `map` finds, and submits it.
     pub fn copy(&self, device: &wgpu::Device, queue: &wgpu::Queue, from: &wgpu::TextureView, map: [f32; 6], target: &wgpu::TextureView) {
-        self.fill(device, queue, &self.bind_group(device, from, map, true), target);
+        self.fill(device, queue, &self.bind_group(device, from, &self.sampler, map, true), target);
+    }
+
+    /// Fills `target` with all of `from`, see-through where that is. At half its size every pixel is
+    /// the mean of four; at less, some are left out.
+    pub fn shrink(&self, device: &wgpu::Device, queue: &wgpu::Queue, from: &wgpu::TextureView, target: &wgpu::TextureView) {
+        let whole = sample_matrix(Transform::Normal);
+        self.fill(device, queue, &self.bind_group(device, from, &self.smooth, whole, false), target);
     }
 
     fn fill(&self, device: &wgpu::Device, queue: &wgpu::Queue, bind_group: &wgpu::BindGroup, target: &wgpu::TextureView) {

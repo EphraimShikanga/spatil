@@ -1328,12 +1328,14 @@ docs = "start/screenshots"
 slug = "screen-sharing"
 name = "Screen sharing"
 chapter = "others"
-status = "planned"
-phase = "F2"
-source = "F2"
-summary = "Share your screen from browsers, OBS and Discord through the standard portals."
+status = "works"
+shipped = 2026-12-30
+phase = ""
+source = "world"
+summary = "Apps ask before they see your screen, and you choose a window or a screen. While one is shared, a light and a line say who sees it, with Stop beside it."
 demo = "none"
-needs = "Spatil's own picker, and the settings for the portal."
+docs = "start/screen-sharing"
+config = ["capture.hold_messages", "capture.share_again"]
 
 [[feature]]
 slug = "spatil-portal"
@@ -1342,10 +1344,10 @@ chapter = "others"
 status = "idea"
 phase = ""
 source = "Ideas #12"
-summary = "Share a window, a workspace or the view. Your accent and dark mode reach GTK and Qt apps, and an app can ask for a shortcut of its own."
+summary = "Share a workspace or an area too. Your accent and dark mode reach GTK and Qt apps, and an app can ask for a shortcut of its own."
 demo = "preview"
 touch = "The share picker."
-needs = "Screen sharing (F2) first."
+needs = "A portal of our own beside the one the system has."
 
 [[feature]]
 slug = "tablet-monitor"

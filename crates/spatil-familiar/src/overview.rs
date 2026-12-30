@@ -436,6 +436,17 @@ impl Familiar {
         if self.agent.privacy { &self.demo.privacy } else { &self.system.privacy }
     }
 
+    pub(crate) fn privacy_report(&self) -> Vec<serde_json::Value> {
+        let line = |(i, row): (usize, &PrivacyRow)| {
+            serde_json::json!({
+                "app": row.app, "does": row.does,
+                "at": self.card.hits.rect_of(|t| *t == Target::PrivacyApp(i)),
+                "stop": self.card.hits.rect_of(|t| *t == Target::PrivacyStop(i)),
+            })
+        };
+        self.privacy_shown().iter().enumerate().map(line).collect()
+    }
+
     fn privacy_stop(&mut self, i: usize) {
         if !self.agent.privacy {
             self.ask(Request::PrivacyStop(i));

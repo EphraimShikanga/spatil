@@ -1384,7 +1384,7 @@
       "description": [
         {
           "kind": "p",
-          "text": "Screenshots."
+          "text": "Screenshots, and apps that see your screen."
         }
       ],
       "keys": [
@@ -1395,6 +1395,22 @@
           "summary": "the folder for pictures. Empty: Spatil in your system's Pictures folder",
           "type": "string",
           "value": "\"\""
+        },
+        {
+          "description": [],
+          "name": "hold_messages",
+          "optional": false,
+          "summary": "while an app sees a whole screen, messages wait in the control centre, as in Focus. Urgent ones still show. false: they show, and the app sees them too",
+          "type": "bool",
+          "value": "true"
+        },
+        {
+          "description": [],
+          "name": "share_again",
+          "optional": false,
+          "summary": "true: an app you shared a screen with may see the same screen again without asking, if it remembers. A window is always asked about",
+          "type": "bool",
+          "value": "false"
         }
       ],
       "name": "capture"

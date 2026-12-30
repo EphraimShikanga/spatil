@@ -23,6 +23,8 @@ pub enum Target {
     /// By number.
     Workspace(u32),
     Panel(Panel),
+    /// While somebody sees your screen.
+    StopSharing,
     Timer(TimerRow),
 }
 
@@ -33,6 +35,7 @@ pub(crate) fn name_of(target: &Target) -> String {
         Target::Window(id) => format!("window:{id}"),
         Target::Workspace(number) => format!("workspace:{number}"),
         Target::Panel(panel) => format!("panel:{panel:?}"),
+        Target::StopSharing => "stop_sharing".to_string(),
         Target::Timer(_) => "timer".to_string(),
     }
 }
@@ -72,6 +75,10 @@ const PANELS: [PanelWords; 9] = [
     PanelWords(Panel::Session, "Power", "power", &["shut down", "restart", "reboot", "log out", "sleep", "suspend", "lock"]),
 ];
 
+const STOP_SHARING: &str = "Stop sharing";
+/// On every line about somebody who sees your screen.
+pub const SCREEN_ICON: &str = "privacy-screen";
+
 fn words_of(panel: Panel) -> Option<&'static PanelWords> {
     PANELS.iter().find(|words| words.0 == panel)
 }
@@ -97,6 +104,7 @@ pub(crate) struct Finds {
     windows: Vec<DrawerWindow>,
     workspaces: Vec<DrawerWorkspace>,
     panels: Vec<Panel>,
+    sharing: bool,
     /// How much each app was picked, by id.
     habits: Vec<(String, f32)>,
     apps_shelf: Shelf<Target>,
@@ -147,12 +155,12 @@ impl Finds {
     }
 
     /// False if nothing changed.
-    pub fn put_open(&mut self, windows: Vec<DrawerWindow>, workspaces: Vec<DrawerWorkspace>, sources: &Sources) -> bool {
+    pub fn put_open(&mut self, windows: Vec<DrawerWindow>, workspaces: Vec<DrawerWorkspace>, sources: &Sources, sharing: bool) -> bool {
         let panels: Vec<Panel> = PANELS.iter().map(|words| words.0).filter(|panel| sources.of(*panel) == Source::Live).collect();
-        if (&windows, &workspaces, &panels) == (&self.windows, &self.workspaces, &self.panels) {
+        if (&windows, &workspaces, &panels, sharing) == (&self.windows, &self.workspaces, &self.panels, self.sharing) {
             return false;
         }
-        (self.windows, self.workspaces, self.panels) = (windows, workspaces, panels);
+        (self.windows, self.workspaces, self.panels, self.sharing) = (windows, workspaces, panels, sharing);
         self.write_windows();
         self.places_shelf.clear();
         let entry = |kind: Kind, name: &str, words: &[&str]| Entry {
@@ -168,6 +176,9 @@ impl Finds {
         }
         for PanelWords(panel, name, _, words) in self.panels.iter().filter_map(|panel| words_of(*panel)) {
             self.places_shelf.add(Target::Panel(*panel), &entry(Kind::Panel, name, words));
+        }
+        if self.sharing {
+            self.places_shelf.add(Target::StopSharing, &entry(Kind::Panel, STOP_SHARING, &["screen", "share", "cast", "present", "call"]));
         }
         true
     }
@@ -212,6 +223,9 @@ impl Finds {
             Target::Panel(panel) => {
                 let PanelWords(_, name, icon, _) = words_of(*panel)?;
                 Row { picture: Picture::Icon(icon), name: name.to_string(), does: "Open this panel".into(), kind: "Familiar".into() }
+            }
+            Target::StopSharing => {
+                Row { picture: Picture::Icon(SCREEN_ICON), name: STOP_SHARING.into(), does: "No app sees your screen any more".into(), kind: String::new() }
             }
             Target::Timer(row) => {
                 let [name, does] = timer.says(row);

@@ -4,7 +4,9 @@ pub mod area;
 pub mod choosing;
 pub mod orders;
 pub mod sessions;
+pub mod sharing;
 pub mod shots;
+pub mod watchers;
 pub mod window;
 
 use std::path::{Path, PathBuf};
@@ -78,6 +80,8 @@ pub struct Capture {
     shots: Vec<shots::Shot>,
     bundle_wanted: bool,
     pub asking: choosing::Asking,
+    pub(crate) sharing: sharing::Sharing,
+    pub(crate) watchers: watchers::Watchers,
     in_flight: Option<InFlight>,
     /// One offscreen target per output name, kept between captures.
     targets: std::collections::HashMap<String, Target>,
@@ -306,7 +310,7 @@ impl SpatilState {
     /// After an output's frame: draws what waits, offscreen, now. For a bundle that is every output:
     /// drawing changes no state, so they show the same moment. True: it did.
     pub fn render_capture(&mut self) -> bool {
-        let shot = self.freeze_a_screen() | self.serve_shots();
+        let shot = self.freeze_a_screen() | self.draw_offers() | self.serve_shots();
         if !self.capture.bundle_wanted || self.capture.in_flight.is_some() {
             return shot;
         }

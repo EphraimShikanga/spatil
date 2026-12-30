@@ -7,6 +7,6 @@ import Protocols from '../../../components/Protocols.astro';
 
 Apps ask for a protocol by its global's name. If a name isn't here, Spatil doesn't advertise it, and an app that needs it will say so or fall back.
 
-**An app in a sandbox sees fewer of them.** Flatpak and other sandboxes mark their apps with `wp_security_context_v1`. Those apps aren't shown the protocols that reach past their own windows, such as capturing the screen, drawing a bar over everything, changing your monitors, typing for you or locking the screen. An app outside a sandbox sees them all, and can capture the screen without asking.
+**An app in a sandbox sees fewer of them.** Flatpak and other sandboxes mark their apps with `wp_security_context_v1`. Those apps aren't shown the protocols that reach past their own windows, such as capturing the screen, drawing a bar over everything, changing your monitors, typing for you or locking the screen. An app outside a sandbox sees them all, and can capture the screen without asking. Apps in a sandbox ask through the desktop's portal instead, and [you choose what they see](/docs/start/screen-sharing/).
 
 <Protocols />

@@ -1,0 +1,64 @@
+---
+title: Share your screen
+lead: When an app wants to see your screen, Spatil asks you which window or screen it may have. While it sees one, a light and a line say so, with Stop beside it.
+order: 10
+---
+import Key from '../../../components/Key.astro';
+
+## Say what it may see
+
+Press the share button in your call. Spatil opens a picker: **An app wants to see your screen**. It shows every window and every screen with a small picture.
+
+- **With the mouse:** click one, then **Share this window** or **Share this screen**.
+- **With the keyboard:** the arrow keys or <kbd>Tab</kbd> choose one, and <kbd>Enter</kbd> shares it.
+- **No** is <kbd>Esc</kbd>, or the button beside it.
+
+Nothing is chosen for you, so an <kbd>Enter</kbd> you were just typing shares nothing. The app sees nothing before you answer. It isn't named here, because Spatil isn't told who asks. If an app only wants a screen, the picker shows only screens.
+
+## What the others see
+
+- **A window stays shared wherever it is.** Walk away, cover it or turn it round, and they still see it flat and sharp. They never see your other windows.
+- **A screen** is everything on it, as you see it, but without [night light](/docs/configure/night-light/).
+- **While your screen is locked** they see black. When you unlock, the picture is back.
+
+You can't share a workspace or an area yet.
+
+## You always know
+
+An amber dot with a ring shows on [the orb](/docs/start/familiar/#the-orb) for as long as anything is shared, and it can't be turned off. Rest the pointer on the orb, or open the control centre, and a line says who it is, such as "Google Chrome sees your screen". Click the name to go to that app's window.
+
+Programs that capture the screen without asking are listed the same way, such as a screen recorder. A single screenshot isn't.
+
+## Stop
+
+Any of these ends it at once, and the app is told:
+
+- **Stop** on its line in the control centre.
+- Tap <kbd>Super</kbd>, type "stop sharing" and press <kbd>Enter</kbd>. This stops everything that is shared.
+- A key of your own for the same:
+
+```toml
+[keybindings]
+"Super+Shift+s" = "stop_sharing"
+```
+
+## Messages wait
+
+While a whole screen is shared, new messages don't pop up, so the others can't read them. They wait under **Alerts** in the control centre. Urgent ones still show, and so do all of them while you share only a window. Focus stays as you set it.
+
+```toml
+[capture]
+hold_messages = false
+```
+
+<Key k="capture.hold_messages" /> turns this off.
+
+## Apps that ask again
+
+Some apps remember a screen you shared and ask for it again the next time. Spatil then asks you too, and shows only what the app had. With <Key k="capture.share_again" /> an app gets the same screen again without a question. A window is always asked about.
+
+## What it needs
+
+`xdg-desktop-portal`, `xdg-desktop-portal-wlr` and PipeWire, and two small files that tell them to ask Spatil. [Install](/docs/start/install/#sharing-your-screen) has the commands. It works in a real session, not in a nested window.
+
+**If your other session shares its screen,** for example on another console, apps in Spatil can't share until that has ended. The system has only one portal for each user. Spatil tells you when this happens.

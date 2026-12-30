@@ -90,3 +90,14 @@ That puts `spatil`, `spatil-settings` and `spatil-session` in `/usr/local/bin`, 
 On the real screen, however it is started, Spatil exports `WAYLAND_DISPLAY`, `XDG_CURRENT_DESKTOP=spatil`, `XDG_SESSION_TYPE=wayland` and your cursor theme to systemd and to D-Bus activation, and removes `DISPLAY` there. Apps that D-Bus starts on demand (a file manager answering "show this folder", a portal) then open on Spatil. When Spatil quits, each variable goes back to what it was before. If another session of yours is still running (say on another console), its values come back. A nested Spatil never changes any of this.
 
 The session's log is in the journal: `journalctl --user -u spatil`.
+
+### Sharing your screen
+
+Apps ask to see your screen through `xdg-desktop-portal`. For this Spatil needs that, `xdg-desktop-portal-wlr`, PipeWire, and two files that `scripts/install-session.sh` also prints the commands for:
+
+| File | What it says |
+|---|---|
+| `/usr/share/xdg-desktop-portal/spatil-portals.conf` | which program answers which question |
+| `/etc/xdg/xdg-desktop-portal-wlr/spatil` | that Spatil is the one that asks you |
+
+Both are only read in a Spatil session, so your other desktops keep their own. Install the new `spatil` first: these files start it to ask you, and an older one doesn't know how. See [Share your screen](/docs/start/screen-sharing/).

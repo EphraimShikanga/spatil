@@ -65,12 +65,14 @@ pub struct Order {
     /// The app's; None: it stays here, for a file.
     pub buffer: Option<WlBuffer>,
     pub asker: Asker,
+    /// Nobody said yes to it yet: it waits.
+    pub held: bool,
 }
 
 impl Order {
     /// It is filled from output `name`'s frame.
     fn wants(&self, name: &str) -> bool {
-        !self.of_cursor && matches!(&self.source, Source::Output(output) if output == name)
+        !self.held && !self.of_cursor && matches!(&self.source, Source::Output(output) if output == name)
     }
 }
 
@@ -99,10 +101,12 @@ struct Master {
 
 #[derive(Default)]
 pub struct Orders {
-    waiting: Vec<Order>,
+    pub(super) waiting: Vec<Order>,
     flights: Vec<Flight>,
     pub(super) sessions: Vec<Session>,
     pub(super) cursors: Vec<CursorSession>,
+    /// Ended here, and told so with their next frame, or after `TOLD_WITHIN` without one.
+    pub(super) ending: Vec<(ExtImageCopyCaptureSessionV1, Instant)>,
     /// Each captured output's frame, before the cursor and night light.
     masters: HashMap<String, Master>,
     textures: Vec<wgpu::Texture>,
@@ -118,7 +122,7 @@ pub struct Orders {
 impl Orders {
     /// Something is being captured, or was asked for.
     pub fn busy(&self) -> bool {
-        !(self.sessions.is_empty() && self.waiting.is_empty() && self.flights.is_empty() && self.cursors.is_empty())
+        !(self.sessions.is_empty() && self.waiting.is_empty() && self.flights.is_empty() && self.cursors.is_empty() && self.ending.is_empty())
     }
 
     pub fn forget_buffer(&mut self, buffer: &ObjectId) {
@@ -130,8 +134,17 @@ impl Orders {
         self.waiting.retain(|order| !asker(&order.asker));
     }
 
+    /// Every order of `asker`, those being drawn too.
     pub(super) fn drain(&mut self, asker: impl Fn(&Asker) -> bool) -> Vec<Order> {
-        self.take(|order| asker(&order.asker))
+        let mut out = self.take(|order| asker(&order.asker));
+        out.extend(self.flights.extract_if(.., |flight| asker(&flight.order.asker)).map(|flight| flight.order));
+        out
+    }
+
+    /// The app waits for a picture of this session now.
+    pub(super) fn awaits(&self, session: &ExtImageCopyCaptureSessionV1) -> bool {
+        let orders = self.waiting.iter().chain(self.flights.iter().map(|flight| &flight.order));
+        orders.into_iter().any(|order| matches!(&order.asker, Asker::Session(a) if a.session == *session))
     }
 
     pub(super) fn captures(&self, window: &ObjectId) -> bool {
@@ -153,7 +166,7 @@ impl Orders {
         }
     }
 
-    fn take(&mut self, wanted: impl Fn(&Order) -> bool) -> Vec<Order> {
+    pub(super) fn take(&mut self, wanted: impl Fn(&Order) -> bool) -> Vec<Order> {
         self.waiting.extract_if(.., |order| wanted(order)).collect()
     }
 
@@ -161,21 +174,38 @@ impl Orders {
         self.sessions.iter().find(|s| s.object == *object)
     }
 
+    /// You said yes to it.
+    pub(super) fn let_go(&mut self, object: &ExtImageCopyCaptureSessionV1) {
+        for session in self.sessions.iter_mut().filter(|s| s.object == *object) {
+            session.held = false;
+        }
+        for order in &mut self.waiting {
+            order.held &= !matches!(&order.asker, Asker::Session(a) if a.session == *object);
+        }
+    }
+
     pub fn end_session(&mut self, object: &ExtImageCopyCaptureSessionV1) {
         self.sessions.retain(|s| s.object != *object);
+        self.ending.retain(|(ending, _)| ending != object);
     }
 
     /// False: the session's last frame is still there.
     pub fn begin_frame(&mut self, session: &ExtImageCopyCaptureSessionV1, frame: ExtImageCopyCaptureFrameV1) -> bool {
-        match self.sessions.iter_mut().find(|s| s.object == *session) {
-            Some(session) if session.frame.is_some() => false,
-            Some(session) => {
-                session.frame = Some(frame);
-                true
-            }
-            // Stopped: its frames only fail.
-            None => true,
+        // Stopped: its frames only fail.
+        let Some(session) = self.sessions.iter_mut().find(|s| s.object == *session) else { return true };
+        if session.frame.is_some() && !session.portal {
+            return false;
         }
+        // The portal's backend leaves a frame behind when its stream pauses. An error would end
+        // everything it shares, and an answer to the old frame would be taken for the new one's.
+        if let Some(left) = session.frame.replace(frame) {
+            // What the stream held is lost with the pause, so even a still window is drawn again.
+            session.dirty = true;
+            let of_left = |order: &Order| matches!(&order.asker, Asker::Session(a) if a.frame == left);
+            self.waiting.retain(|order| !of_left(order));
+            self.flights.retain(|flight| !of_left(&flight.order));
+        }
+        true
     }
 
     pub fn end_frame(&mut self, frame: &ExtImageCopyCaptureFrameV1) {
@@ -266,6 +296,9 @@ pub fn buffer_fits(buffer: &WlBuffer, size: (u32, u32)) -> bool {
 
 impl SpatilState {
     pub fn order_picture(&mut self, order: Order) {
+        if !self.note_asked(&order) {
+            return self.picture_failed(order, false);
+        }
         self.capture.orders.waiting.push(order);
         self.capture.orders.used_at = Some(Instant::now());
         self.watch_the_dark();
@@ -338,6 +371,10 @@ impl SpatilState {
         self.refresh_sessions();
         let locked = self.session_locked();
         for order in std::mem::take(&mut self.capture.orders.waiting) {
+            if order.held {
+                self.capture.orders.waiting.push(order);
+                continue;
+            }
             let session = self.session_of(&order.asker);
             let dark = locked
                 || matches!(&order.source, Source::Output(name) if self.outputs.by_name(name).is_some_and(|s| !s.power.on));

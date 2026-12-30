@@ -21,6 +21,11 @@ pub(crate) fn title_and_app_id(surface: &WlSurface) -> (String, String) {
     })
 }
 
+/// Lists are read line by line, so a title stays on its own.
+fn on_one_line(title: String) -> String {
+    title.replace(char::is_control, " ")
+}
+
 impl SpatilState {
     /// Listed once it is mapped (its first buffer), so lists never show a window not yet drawn.
     pub fn list_toplevel(&mut self, surface_id: &ObjectId) {
@@ -31,7 +36,7 @@ impl SpatilState {
             return;
         };
         let (title, app_id) = title_and_app_id(toplevel.wl_surface());
-        let handle = self.foreign_toplevel_list_state.new_toplevel::<Self>(title, app_id);
+        let handle = self.foreign_toplevel_list_state.new_toplevel::<Self>(on_one_line(title), app_id);
         self.foreign_toplevels.insert(surface_id.clone(), handle);
     }
 
@@ -40,7 +45,7 @@ impl SpatilState {
             return;
         };
         let (title, app_id) = title_and_app_id(toplevel.wl_surface());
-        handle.send_title(&title);
+        handle.send_title(&on_one_line(title));
         handle.send_app_id(&app_id);
         handle.send_done();
     }

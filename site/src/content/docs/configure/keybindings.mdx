@@ -25,6 +25,8 @@ A modifier on its own, such as `"Super"`, is a tap: down and up within <Key k="i
 
 <kbd>Print</kbd>, <kbd>Shift</kbd>+<kbd>Print</kbd> and <kbd>Alt</kbd>+<kbd>Print</kbd> take the screen, an area and the window in use. The action `screenshot workspace` has no key of its own yet. See [Take a screenshot](/docs/start/screenshots/).
 
+The action `stop_sharing` has no key either. It stops everyone who [sees your screen](/docs/start/screen-sharing/#stop).
+
 ## Programs on a key
 
 To start programs with the session rather than on a key, use <Key k="autostart.exec" />. Commands run through `sh -c` from the config directory, with [the environment Spatil gives its children](/docs/configure/session/#the-environment-apps-get). When Spatil quits, autostart programs, hooks still running and the locker are sent SIGTERM, and SIGKILL two seconds later if they are still there. Apps started with `exec` are Wayland clients, so they close when Spatil does.

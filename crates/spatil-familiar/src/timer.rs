@@ -234,7 +234,7 @@ impl Familiar {
 
     /// What is over, once it may be shown.
     pub(crate) fn timer_over(&self) -> Option<&str> {
-        let waits = !self.theme.timer_interrupts && (self.stands_aside || self.agent.focus);
+        let waits = !self.theme.timer_interrupts && (self.stands_aside || self.agent.focus || self.messages_wait);
         self.timer.over.as_deref().filter(|_| !waits)
     }
 

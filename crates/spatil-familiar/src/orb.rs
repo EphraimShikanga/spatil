@@ -505,6 +505,8 @@ impl Familiar {
             "cursor_flying": self.flight.is_some_and(|f| f.arrow_alpha > 0.002),
             "seconds_of_day": self.seconds_of_day,
             "agent": self.agent.report(),
+            "watching": self.privacy_report(),
+            "messages_wait": self.messages_wait,
             "banner": self.banner_report(),
             "crown": self.crown_report(),
             "card": self.card_report(),

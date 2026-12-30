@@ -277,6 +277,9 @@ impl SpatilState {
             return;
         }
         if self.choosing_a_picture() {
+            if let Some(steps) = wheel_steps(&frame) {
+                self.choosing_wheel(steps);
+            }
             self.travel.scroll_began(&frame);
             return;
         }

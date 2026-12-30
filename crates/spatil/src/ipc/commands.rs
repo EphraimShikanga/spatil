@@ -204,6 +204,7 @@ impl SpatilState {
             }
             "screenshot" => self.ipc_capture(crate::capture::Kind::Screenshot, cmd.text.as_deref()),
             "bug_bundle" => self.ipc_capture(crate::capture::Kind::BugBundle, cmd.text.as_deref()),
+            "stop_sharing" => self.stop_sharing(),
             "frame_stats_reset" => self.reset_frame_stats(),
             "night_light" => self.set_night_light(cmd.args.first().is_some_and(|v| *v > 0.5)),
             "night_light_state" => {

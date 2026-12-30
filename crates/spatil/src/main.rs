@@ -6,6 +6,9 @@ fn main() {
     if args.first().is_some_and(|a| a == "msg") {
         std::process::exit(msg(&args[1..]));
     }
+    if args.first().is_some_and(|a| a == "pick-share") {
+        std::process::exit(spatil::pick_share::run());
+    }
     log_ring::init();
     // The DRM backend blanks the screen, so a panic on stderr is invisible on a TTY.
     // Route it through tracing to land in the same redirectable log stream

@@ -290,6 +290,8 @@ pub enum Request {
     SaveCapture,
     PrivacyStop(usize),
     PrivacyFly(usize),
+    /// Nobody sees your screen any more.
+    StopSharing,
     /// The system's own settings for a module.
     Launch(crate::module::ModuleId),
     Settings,

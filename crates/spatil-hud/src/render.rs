@@ -260,6 +260,14 @@ impl HudRenderer {
         self.tray_icons.insert(key, quad);
     }
 
+    /// A picture that is on the GPU already, drawn by its key like an icon.
+    pub fn place_picture(&mut self, key: String, texture: wgpu::Texture) {
+        let (width, height) = (texture.width(), texture.height());
+        let quad = TexturedQuad::from_wgpu_texture(&self.device, &self.quads.bind_group_layout, texture, width, height, [1.0, 1.0], true);
+        self.remove_tray_icon(&key);
+        self.tray_icons.insert(key, quad);
+    }
+
     pub fn remove_tray_icon(&mut self, key: &str) {
         self.tray_icons.remove(key);
         self.tray_icons.retain(|other, _| other.strip_prefix(key).is_none_or(|end| !end.starts_with(AGAIN)));

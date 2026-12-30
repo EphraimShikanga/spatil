@@ -37,6 +37,11 @@ sudo install -Dm755 $repo/target/release/spatil-settings /usr/local/bin/spatil-s
 sudo install -Dm755 $repo/resources/spatil-session /usr/local/bin/spatil-session
 sudo install -Dm644 $repo/resources/spatil.desktop /usr/share/wayland-sessions/spatil.desktop
 
+# Sharing your screen from apps, through xdg-desktop-portal and xdg-desktop-portal-wlr. Without
+# these two files apps in Spatil can't ask to see your screen.
+sudo install -Dm644 $repo/resources/spatil-portals.conf /usr/share/xdg-desktop-portal/spatil-portals.conf
+sudo install -Dm644 $repo/resources/xdg-desktop-portal-wlr.ini /etc/xdg/xdg-desktop-portal-wlr/spatil
+
 EOF
 
 if $user_units; then
@@ -57,6 +62,6 @@ cat <<EOF
 
 # Then pick "Spatil" in your display manager, or from a text console run: spatil-session
 # To remove it again:
-#   sudo rm /usr/local/bin/spatil /usr/local/bin/spatil-settings /usr/local/bin/spatil-session /usr/share/wayland-sessions/spatil.desktop
+#   sudo rm /usr/local/bin/spatil /usr/local/bin/spatil-settings /usr/local/bin/spatil-session /usr/share/wayland-sessions/spatil.desktop /usr/share/xdg-desktop-portal/spatil-portals.conf /etc/xdg/xdg-desktop-portal-wlr/spatil
 #   rm $units/spatil.service $units/spatil-shutdown.target && systemctl --user daemon-reload
 EOF

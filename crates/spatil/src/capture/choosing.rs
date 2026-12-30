@@ -1,4 +1,4 @@
-//! From asking for a picture to taking it: choosing what it is of, and counting down.
+//! Choosing with the whole screen: what a picture is of, or what an app may see. And counting down.
 
 use std::time::{Duration, Instant};
 
@@ -9,11 +9,13 @@ use smithay::utils::{Logical, Point, SERIAL_COUNTER};
 use spatil_config::keybindings::Shot as Key;
 use spatil_config::{CaptureState, SessionState};
 use spatil_familiar::choosing::{draw_area, draw_count, draw_keys};
+use spatil_familiar::picker::{Hit, Way};
 use spatil_familiar::sample::CaptureTarget;
 use spatil_hud::canvas::Canvas;
 use spatil_hud::render::HudContents;
 
 use super::area::{Area, Arrow, Sides};
+use super::sharing::Share;
 use super::shots::{Of, Shot};
 use crate::input::drag::BTN_LEFT;
 use crate::outputs::OutputSlot;
@@ -44,17 +46,18 @@ pub struct Frozen {
     pub with_cursor: Option<wgpu::Texture>,
 }
 
-enum What {
-    Area { frozen: Box<Frozen>, area: Area },
-    Between(Between),
+pub(super) enum What {
+    Area { frozen: Box<Frozen>, area: Area, wanted: Wanted },
+    Between { between: Between, wanted: Wanted },
+    /// What an app may see.
+    Share(Box<Share>),
 }
 
 /// Choosing: every key and the pointer are for it.
 pub struct Choosing {
     /// The screen it is on.
-    output: String,
-    what: What,
-    wanted: Wanted,
+    pub(super) output: String,
+    pub(super) what: What,
     /// Pressed since it began: their releases are nobody else's.
     buttons: Vec<u32>,
     repeat: Option<Repeat>,
@@ -81,7 +84,7 @@ pub struct Counting {
 
 #[derive(Default)]
 pub struct Asking {
-    choosing: Option<Choosing>,
+    pub(super) choosing: Option<Choosing>,
     counting: Option<Counting>,
     /// An area is wanted of this screen's next frame.
     freeze: Option<(String, Wanted)>,
@@ -155,7 +158,7 @@ impl SpatilState {
             let hint = if between == Between::Windows { "There is no window yet" } else { "There is no workspace yet" };
             return self.familiar.show_hint(hint);
         }
-        self.begin_choosing(output, What::Between(between), wanted);
+        self.begin_choosing(output, What::Between { between, wanted });
     }
 
     fn after(&mut self, delay: Duration, then: Then) {
@@ -190,11 +193,11 @@ impl SpatilState {
         let frozen = Frozen { plain: picture(false), with_cursor: wanted.cursor.then(|| picture(true)) };
         self.wgpu_state.frozen = Some((output.clone(), frozen.plain.clone()));
         let area = Area::new(size, self.capture.asking.last_area);
-        self.begin_choosing(output, What::Area { frozen: Box::new(frozen), area }, wanted);
+        self.begin_choosing(output, What::Area { frozen: Box::new(frozen), area, wanted });
         true
     }
 
-    fn begin_choosing(&mut self, output: String, what: What, wanted: Wanted) {
+    pub(super) fn begin_choosing(&mut self, output: String, what: What) {
         if self.familiar.drawer.out() {
             self.drop_drawer();
         }
@@ -205,7 +208,7 @@ impl SpatilState {
         });
         self.release_pointer_constraint();
         let pointed = self.pointer_location;
-        self.capture.asking.choosing = Some(Choosing { output, what, wanted, buttons: Vec::new(), repeat: None, pointed });
+        self.capture.asking.choosing = Some(Choosing { output, what, buttons: Vec::new(), repeat: None, pointed });
         self.sync_hud();
         self.familiar_facts();
         self.point_nowhere();
@@ -235,13 +238,15 @@ impl SpatilState {
     pub(crate) fn stop_choosing(&mut self) {
         self.capture.asking.counting = None;
         self.capture.asking.freeze = None;
-        self.end_choosing();
+        if let Some(Choosing { what: What::Share(share), .. }) = self.end_choosing() {
+            self.answer_share(*share, false);
+        }
     }
 
-    fn end_choosing(&mut self) -> Option<Choosing> {
+    pub(super) fn end_choosing(&mut self) -> Option<Choosing> {
         let choosing = self.capture.asking.choosing.take()?;
         self.wgpu_state.frozen = None;
-        if matches!(choosing.what, What::Between(_)) {
+        if matches!(choosing.what, What::Between { .. }) {
             self.finish_switch(false);
         }
         self.sync_hud();
@@ -255,21 +260,21 @@ impl SpatilState {
 
     fn take_chosen(&mut self) {
         let stop = self.picked();
-        let Some(Choosing { output, what, wanted, .. }) = self.end_choosing() else { return };
-        let Wanted { cursor, copy, delay, .. } = wanted;
-        let of = match what {
-            What::Area { frozen, area } => {
+        let Some(Choosing { output, what, .. }) = self.end_choosing() else { return };
+        let (of, Wanted { cursor, copy, delay, .. }) = match what {
+            What::Share(share) => return self.answer_share(*share, true),
+            What::Area { frozen, area, wanted } => {
                 self.capture.asking.last_area = Some(area.rect);
                 let mut state = SessionState::load();
                 state.capture.area = Some(area.rect);
                 state.save();
                 let of = frozen.with_cursor.unwrap_or(frozen.plain);
-                return self.take_shot(Shot { of: Of::Piece { of, piece: area.rect }, cursor, copy });
+                return self.take_shot(Shot { of: Of::Piece { of, piece: area.rect }, cursor: wanted.cursor, copy: wanted.copy });
             }
-            What::Between(_) => match stop {
-                Some(Stop::Village(number)) => Of::Workspace { number, output },
+            What::Between { wanted, .. } => match stop {
+                Some(Stop::Village(number)) => (Of::Workspace { number, output }, wanted),
                 Some(Stop::Window(window)) => match self.world.get::<&WaylandSurface>(window) {
-                    Ok(surface) => Of::Window(surface.id.clone()),
+                    Ok(surface) => (Of::Window(surface.id.clone()), wanted),
                     Err(_) => return,
                 },
                 None => return,
@@ -280,11 +285,13 @@ impl SpatilState {
 
     /// Every frame: what ends choosing, a key held in it, and the count.
     pub(crate) fn tick_choosing(&mut self) {
+        self.tick_share();
         let asking = &self.capture.asking;
         let gone = asking.choosing.as_ref().is_some_and(|choosing| match (&choosing.what, self.outputs.by_name(&choosing.output)) {
             (_, None) => true,
             (What::Area { frozen, .. }, Some(slot)) => (frozen.plain.width(), frozen.plain.height()) != slot.render_size,
-            (What::Between(_), _) => !self.switching() || self.picked().is_none(),
+            (What::Between { .. }, _) => !self.switching() || self.picked().is_none(),
+            (What::Share(_), _) => false,
         });
         let busy = asking.choosing.is_some() || asking.counting.is_some() || asking.freeze.is_some();
         if gone || busy && self.may_capture().is_err() {
@@ -318,16 +325,26 @@ impl SpatilState {
     }
 
     fn press_while_choosing(&mut self, sym: Keysym, mods: &ModifiersState) {
+        let screen = self.choosing_screen();
         let Some(choosing) = &mut self.capture.asking.choosing else { return };
         match (&mut choosing.what, sym.raw()) {
             (_, keysyms::KEY_Escape) => self.stop_choosing(),
+            (What::Share(share), keysyms::KEY_Return | keysyms::KEY_KP_Enter) if share.picker.chosen.is_none() => {}
             (_, keysyms::KEY_Return | keysyms::KEY_KP_Enter) => self.take_chosen(),
+            (What::Share(share), _) => {
+                let Some((screen, _)) = screen else { return };
+                match arrow_of(sym) {
+                    Some(arrow) => share.picker.arrow(way_of(arrow), screen),
+                    None if is_tab(sym) => share.picker.step(!mods.shift, screen),
+                    None => {}
+                }
+            }
             (What::Area { area, .. }, _) => {
                 if let Some(arrow) = arrow_of(sym) {
                     area.arrow(arrow, mods.shift, mods.ctrl);
                 }
             }
-            (What::Between(_), _) => {
+            (What::Between { .. }, _) => {
                 let back = matches!(arrow_of(sym), Some(Arrow::Left | Arrow::Up)) || is_tab(sym) && mods.shift;
                 if arrow_of(sym).is_some() || is_tab(sym) {
                     self.step_on(!back);
@@ -343,6 +360,33 @@ impl SpatilState {
         Some(([at.x, at.y], slot.scale))
     }
 
+    /// The screen you choose on, in the HUD's own pixels, and how many of the screen's make one.
+    pub(super) fn choosing_screen(&self) -> Option<([f32; 4], f32)> {
+        let slot = self.choosing_slot()?;
+        let k = self.wgpu_state.hud.scale.max(0.1);
+        Some(([0.0, 0.0, slot.render_size.0 as f32 / k, slot.render_size.1 as f32 / k], k))
+    }
+
+    /// What of the picker the pointer is on.
+    fn pointed_offer(&self) -> Option<Hit> {
+        let What::Share(share) = &self.capture.asking.choosing.as_ref()?.what else { return None };
+        let ((at, _), (screen, k)) = (self.at_in_area()?, self.choosing_screen()?);
+        share.picker.hit(at.map(|v| v as f32 / k), screen, &self.config.shell.font)
+    }
+
+    /// The wheel while you choose: it goes through what doesn't fit.
+    pub(crate) fn choosing_wheel(&mut self, notches: f32) {
+        let screen = self.choosing_screen();
+        if let Some(Choosing { what: What::Share(share), .. }) = &mut self.capture.asking.choosing
+            && let Some((screen, _)) = screen
+        {
+            share.wheel += notches;
+            let lines = share.wheel.trunc();
+            share.wheel -= lines;
+            share.picker.scroll(-lines as i32, screen);
+        }
+    }
+
     /// True while you choose: the pointer moved, and only choosing hears of it.
     pub(crate) fn choosing_motion(&mut self) -> bool {
         if !self.choosing_a_picture() {
@@ -354,7 +398,7 @@ impl SpatilState {
         let moved = std::mem::replace(&mut choosing.pointed, here) != here;
         match (&mut choosing.what, at) {
             (What::Area { area, .. }, Some((at, scale))) => area.drag(at, SLACK * scale),
-            (What::Between(between), _) if moved => {
+            (What::Between { between, .. }, _) if moved => {
                 let between = *between;
                 self.pick_at(here, between);
             }
@@ -365,7 +409,8 @@ impl SpatilState {
 
     /// True when a button is for choosing.
     pub(crate) fn choosing_button(&mut self, code: u32, state: ButtonState) -> bool {
-        let (at, here) = (self.at_in_area(), self.pointer_location);
+        let (at, here, offer) = (self.at_in_area(), self.pointer_location, self.pointed_offer());
+        let screen = self.choosing_screen();
         let Some(choosing) = &mut self.capture.asking.choosing else { return false };
         if state == ButtonState::Released {
             let Some(i) = choosing.buttons.iter().position(|b| *b == code) else { return false };
@@ -384,7 +429,18 @@ impl SpatilState {
                 }
             }
             // On the release, so that nothing else hears one.
-            (What::Between(between), _, ButtonState::Released) => {
+            (What::Share(share), _, ButtonState::Pressed) => share.pressed = offer,
+            (What::Share(share), _, ButtonState::Released) => match share.pressed.take().filter(|pressed| offer == Some(*pressed)) {
+                Some(Hit::Offer(index)) => {
+                    if let Some((screen, _)) = screen {
+                        share.picker.choose(index, screen);
+                    }
+                }
+                Some(Hit::Share) if share.picker.chosen.is_some() => self.take_chosen(),
+                Some(Hit::No) => self.stop_choosing(),
+                _ => {}
+            },
+            (What::Between { between, .. }, _, ButtonState::Released) => {
                 let between = *between;
                 if self.pick_at(here, between) {
                     self.take_chosen();
@@ -406,9 +462,7 @@ impl SpatilState {
     pub(crate) fn draw_choosing(&mut self) {
         let mut canvas = Canvas::new(&self.config.shell.font, false);
         if let Some(choosing) = &self.capture.asking.choosing {
-            let Some(slot) = self.outputs.by_name(&choosing.output) else { return };
-            let k = self.wgpu_state.hud.scale.max(0.1);
-            let screen = [0.0, 0.0, slot.render_size.0 as f32 / k, slot.render_size.1 as f32 / k];
+            let Some((screen, k)) = self.choosing_screen() else { return };
             let elsewhere = self.orb_slot().is_some_and(|orb| orb.name() != choosing.output);
             let over = match &choosing.what {
                 What::Area { area, .. } => {
@@ -418,7 +472,11 @@ impl SpatilState {
                     draw_keys(&mut canvas, screen, "An area", AREA_KEYS, Some(rect));
                     true
                 }
-                What::Between(between) => {
+                What::Share(share) => {
+                    share.picker.draw(&mut canvas, screen, self.config.input.choice_dim, self.pointed_offer());
+                    true
+                }
+                What::Between { between, .. } => {
                     let what = if *between == Between::Windows { "A window" } else { "A workspace" };
                     draw_keys(&mut canvas, screen, what, POINT_KEYS, None);
                     elsewhere
@@ -450,14 +508,24 @@ impl SpatilState {
         let choosing = asking.choosing.as_ref().map(|choosing| {
             let (what, area) = match &choosing.what {
                 What::Area { area, .. } => ("area", Some(area.rect)),
-                What::Between(Between::Windows) => ("window", None),
-                What::Between(Between::Workspaces) => ("workspace", None),
+                What::Between { between: Between::Windows, .. } => ("window", None),
+                What::Between { between: Between::Workspaces, .. } => ("workspace", None),
+                What::Share(_) => ("share", None),
             };
             let (window, workspace) = self.switch_candidate();
             serde_json::json!({ "what": what, "output": choosing.output, "area": area, "window": window, "workspace": workspace })
         });
         let left = asking.counting.as_ref().map(|c| seconds_left(c.until.saturating_duration_since(Instant::now())));
-        serde_json::json!({ "choosing": choosing, "count": left, "panel": self.familiar.capture_report() })
+        serde_json::json!({ "choosing": choosing, "count": left, "share": self.share_report(), "panel": self.familiar.capture_report() })
+    }
+}
+
+fn way_of(arrow: Arrow) -> Way {
+    match arrow {
+        Arrow::Left => Way::Left,
+        Arrow::Right => Way::Right,
+        Arrow::Up => Way::Up,
+        Arrow::Down => Way::Down,
     }
 }
 

@@ -1233,6 +1233,42 @@
         {
           "aliases": [],
           "args": null,
+          "example": "spatil msg pick_share",
+          "json": {
+            "args": [],
+            "command": "pick_share",
+            "lines": [],
+            "text": null,
+            "window_id": null
+          },
+          "lines": "optional: what may be chosen, each `Monitor: NAME …` or `Window: TITLE (IDENTIFIER)`. Without any: every screen and window",
+          "name": "pick_share",
+          "reply": "share_picked",
+          "summary": "Asks you what an app may see. The answer has the chosen `line`, or null if you said no. The question closes when the socket does.",
+          "text": null,
+          "window": null
+        },
+        {
+          "aliases": [],
+          "args": null,
+          "example": "spatil msg stop_sharing",
+          "json": {
+            "args": [],
+            "command": "stop_sharing",
+            "lines": [],
+            "text": null,
+            "window_id": null
+          },
+          "lines": null,
+          "name": "stop_sharing",
+          "reply": null,
+          "summary": "Stops everyone who sees your screen or a window now.",
+          "text": null,
+          "window": null
+        },
+        {
+          "aliases": [],
+          "args": null,
           "example": "spatil msg bug_bundle",
           "json": {
             "args": [],

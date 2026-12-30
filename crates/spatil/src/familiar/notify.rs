@@ -184,7 +184,7 @@ impl SpatilState {
                 let font = self.familiar.theme.font.clone();
                 self.notify.fitted.insert(n.id, markup::fit_body(&spans(&n.body), &font));
                 let urgency = n.urgency;
-                match self.notify.model.notify(n, self.familiar.agent.focus) {
+                match self.notify.model.notify(n, self.holds_messages()) {
                     Arrival::Banner { id, hold_ms } => {
                         let showing = self.familiar.banner.arrival.as_ref().and_then(|(a, _)| self.notify.model.get(a.id)).map(|n| n.urgency);
                         if notify_model::takes_banner(showing, urgency)
@@ -206,6 +206,15 @@ impl SpatilState {
                 }
                 self.arm_notification_expiry();
             }
+        }
+    }
+
+    /// Somebody begins to see a whole screen: a message on show goes to the control centre, unless
+    /// it is urgent.
+    pub(crate) fn hold_a_banner(&mut self) {
+        let shown = self.familiar.banner.arrival.as_ref().and_then(|(alert, _)| self.notify.model.get(alert.id)).map(|n| n.urgency);
+        if self.holds_messages() && shown.is_some_and(|urgency| urgency != Urgency::Critical) {
+            self.familiar.banner.arrival = None;
         }
     }
 

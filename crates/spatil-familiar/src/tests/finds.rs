@@ -18,7 +18,7 @@ fn finds() -> (Finds, Vec<DrawerApp>) {
     finds.put_apps(&apps);
     let windows = vec![window(4, "Trip to Zanzibar", "Zen", 10), window(7, "main.rs", "Zed", 30), window(9, "lib.rs", "Zed", 20)];
     let workspaces = vec![DrawerWorkspace { number: 1, name: "Writing".into(), windows: 3 }, DrawerWorkspace { number: 2, name: "Workspace 2".into(), windows: 0 }];
-    assert!(finds.put_open(windows, workspaces, &live()));
+    assert!(finds.put_open(windows, workspaces, &live(), false));
     (finds, apps)
 }
 
@@ -93,7 +93,18 @@ fn a_row_says_what_enter_does() {
 fn nothing_is_written_again_while_nothing_changes() {
     let (mut finds, _) = finds();
     let (windows, workspaces) = (finds.windows.clone(), finds.workspaces.clone());
-    assert!(!finds.put_open(windows.clone(), workspaces.clone(), &live()));
-    assert!(finds.put_open(windows[1..].to_vec(), workspaces, &live()));
+    assert!(!finds.put_open(windows.clone(), workspaces.clone(), &live(), false));
+    assert!(finds.put_open(windows[1..].to_vec(), workspaces, &live(), false));
     assert!(ask(&finds, "zanz").is_empty());
+}
+
+#[test]
+fn stop_sharing_is_found_only_while_something_is_shared() {
+    let (mut finds, _) = finds();
+    assert!(!ask(&finds, "stop sharing").contains(&"stop_sharing".to_string()));
+    let (windows, workspaces) = (finds.windows.clone(), finds.workspaces.clone());
+    assert!(finds.put_open(windows, workspaces, &live(), true));
+    for typed in ["stop", "stop sharing", "sharing", "share"] {
+        assert_eq!(ask(&finds, typed)[0], "stop_sharing", "{typed}");
+    }
 }

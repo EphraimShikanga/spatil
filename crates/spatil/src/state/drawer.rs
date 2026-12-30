@@ -56,6 +56,7 @@ pub(crate) fn leaves_the_drawer_open(action: &Action) -> bool {
             | Action::Lock
             | Action::Screenshot(_)
             | Action::BugBundle
+            | Action::StopSharing
             | Action::ScreenOff
     )
 }

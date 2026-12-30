@@ -408,6 +408,7 @@ impl SpatilState {
             Request::OpenLink(link) => crate::familiar::calendar::open_link(&link),
             Request::PrivacyStop(i) => self.privacy_stop(i),
             Request::PrivacyFly(i) => self.privacy_fly(i),
+            Request::StopSharing => self.stop_sharing(),
             Request::Launch(id) => self.launch_module(&id),
             Request::Settings => self.launch_settings(),
             Request::KeepAwake(on) => self.set_keep_awake(on),

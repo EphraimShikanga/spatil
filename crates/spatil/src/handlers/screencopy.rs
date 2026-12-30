@@ -125,6 +125,7 @@ impl Dispatch<ZwlrScreencopyFrameV1, FrameData> for SpatilState {
             size: wanted.size,
             buffer: Some(buffer),
             asker: Asker::Screencopy { frame: object.clone(), damage },
+            held: false,
         });
     }
 

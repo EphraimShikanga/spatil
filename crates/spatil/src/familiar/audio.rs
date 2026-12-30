@@ -145,7 +145,13 @@ impl SpatilState {
         self.audio = status.as_ref().map(module);
         self.audio_status = status;
         self.sound = sound;
-        self.sync_privacy();
+        self.name_users();
+        self.name_watchers();
+        let seen = self.portal_viewed();
+        if self.portal_seen.as_ref() != Some(&seen) {
+            self.portal_seen = Some(seen);
+            self.claim_portal();
+        }
     }
 
     /// Re-derives the Audio module after a local change to `sound`.

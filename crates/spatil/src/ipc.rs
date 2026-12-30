@@ -14,6 +14,27 @@ use crate::state::SpatilState;
 /// Reject an unterminated command line longer than this, bounding the buffer.
 const MAX_COMMAND_SIZE: usize = 64 * 1024;
 
+/// A connected script.
+pub struct IpcClient {
+    pub id: u64,
+    stream: UnixStream,
+    /// It waits for the answer to its question, and for nothing else.
+    pub asks: bool,
+}
+
+impl IpcClient {
+    /// False: it is gone.
+    fn write(&mut self, line: &[u8]) -> bool {
+        self.stream.write_all(line).inspect_err(|err| tracing::debug!("dropping IPC client after write error: {err}")).is_ok()
+    }
+}
+
+fn line_of(event: &SpatilEvent) -> Option<Vec<u8>> {
+    let mut line = serde_json::to_vec(event).inspect_err(|err| tracing::warn!("failed to serialize IPC event: {err}")).ok()?;
+    line.push(b'\n');
+    Some(line)
+}
+
 /// Binds the control socket (0600, owner-only) and registers it — plus every
 /// accepted connection — with `calloop`. A stale socket from a prior run is
 /// removed first.
@@ -65,17 +86,25 @@ fn accept_ipc_client(state: &mut SpatilState, stream: UnixStream) {
         return;
     }
     match stream.try_clone() {
-        Ok(write_half) => state.ipc_clients.push(write_half),
+        Ok(stream) => {
+            state.ipc_next += 1;
+            state.ipc_clients.push(IpcClient { id: state.ipc_next, stream, asks: false });
+        }
         Err(err) => {
             tracing::warn!("IPC: failed to clone client stream: {err}");
             return;
         }
     }
 
+    let id = state.ipc_next;
     let mut buffer: Vec<u8> = Vec::with_capacity(256);
     let source = Generic::new(stream, Interest::READ, Mode::Level);
     let registered = state.loop_handle.insert_source(source, move |_, stream, state| {
-        Ok(state.pump_ipc_client(&**stream, &mut buffer))
+        let action = state.pump_ipc_client(stream, id, &mut buffer);
+        if matches!(action, PostAction::Remove) {
+            state.ipc_client_gone(id);
+        }
+        Ok(action)
     });
     if let Err(err) = registered {
         tracing::warn!("IPC: failed to register client connection: {err}");
@@ -88,26 +117,24 @@ impl SpatilState {
         if self.ipc_clients.is_empty() {
             return;
         }
-        let mut line = match serde_json::to_vec(event) {
-            Ok(line) => line,
-            Err(err) => {
-                tracing::warn!("failed to serialize IPC event: {err}");
-                return;
-            }
-        };
-        line.push(b'\n');
-        self.ipc_clients.retain_mut(|client| match client.write_all(&line) {
-            Ok(()) => true,
-            Err(err) => {
-                tracing::debug!("dropping IPC client after write error: {err}");
-                false
-            }
-        });
+        let Some(line) = line_of(event) else { return };
+        self.ipc_clients.retain_mut(|client| client.asks || client.write(&line));
+    }
+
+    /// Answers one connection only.
+    pub(crate) fn tell_ipc_client(&mut self, id: u64, event: &SpatilEvent) {
+        let Some(line) = line_of(event) else { return };
+        self.ipc_clients.retain_mut(|client| client.id != id || client.write(&line));
+    }
+
+    fn ipc_client_gone(&mut self, id: u64) {
+        self.ipc_clients.retain(|client| client.id != id);
+        self.asker_gone(id);
     }
 
     /// Drains a client stream, applying each complete command line. `buffer`
     /// carries a partial trailing line between wakeups.
-    pub fn pump_ipc_client(&mut self, mut stream: &UnixStream, buffer: &mut Vec<u8>) -> PostAction {
+    fn pump_ipc_client(&mut self, mut stream: &UnixStream, id: u64, buffer: &mut Vec<u8>) -> PostAction {
         let mut chunk = [0u8; 4096];
         loop {
             match stream.read(&mut chunk) {
@@ -120,7 +147,7 @@ impl SpatilState {
                     }
                     while let Some(pos) = buffer.iter().position(|&b| b == b'\n') {
                         let line: Vec<u8> = buffer.drain(..=pos).collect();
-                        self.process_ipc_line(&line[..line.len() - 1]);
+                        self.process_ipc_line(id, &line[..line.len() - 1]);
                     }
                 }
                 Err(err) if err.kind() == ErrorKind::WouldBlock => return PostAction::Continue,
@@ -133,11 +160,17 @@ impl SpatilState {
         }
     }
 
-    fn process_ipc_line(&mut self, line: &[u8]) {
+    fn process_ipc_line(&mut self, id: u64, line: &[u8]) {
         if line.iter().all(u8::is_ascii_whitespace) {
             return;
         }
         match serde_json::from_slice::<SpatilCommand>(line) {
+            Ok(cmd) if cmd.command == "pick_share" => {
+                if let Some(client) = self.ipc_clients.iter_mut().find(|client| client.id == id) {
+                    client.asks = true;
+                }
+                self.ask_to_share(id, cmd.lines);
+            }
             Ok(cmd) => self.apply_ipc_command(cmd),
             Err(err) => tracing::warn!("ignoring malformed IPC command: {err}"),
         }

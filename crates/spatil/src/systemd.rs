@@ -6,6 +6,9 @@ use std::process::{Command, Stdio};
 /// What the session exports, so services started by systemd or D-Bus find this Spatil.
 pub const EXPORTED: [&str; 5] = ["WAYLAND_DISPLAY", "XDG_CURRENT_DESKTOP", "XDG_SESSION_TYPE", "XCURSOR_THEME", "XCURSOR_SIZE"];
 
+/// Lets the portal's backend remember what it was allowed to show.
+pub const PERSIST: &str = "XDPW_PERSIST_MODE";
+
 /// The activation environment as Spatil found it, to put back on exit.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ActivationEnv {
@@ -100,7 +103,7 @@ impl ActivationEnv {
     /// was there. Blocks until both managers have it, so nothing activates too early.
     pub fn import() -> Self {
         let mut names: Vec<&str> = EXPORTED.to_vec();
-        names.push("DISPLAY");
+        names.extend(["DISPLAY", PERSIST]);
         let before = match show_environment() {
             Some(text) => parse_show_environment(&text, &names),
             None => {
@@ -143,6 +146,21 @@ impl ActivationEnv {
         }
         tracing::info!("session: activation environment restored");
     }
+}
+
+/// Sets or removes one variable for what systemd starts from now on.
+pub fn export(name: &str, value: Option<&str>) {
+    match value {
+        Some(value) => run("systemctl", &strings(&["--user", "set-environment", &format!("{name}={value}")])),
+        None => run("systemctl", &strings(&["--user", "unset-environment", name])),
+    };
+}
+
+/// Stops user units and waits for them. D-Bus starts them again when somebody asks.
+pub fn stop_units(units: &[String]) {
+    let mut args = strings(&["--user", "stop"]);
+    args.extend_from_slice(units);
+    run("systemctl", &args);
 }
 
 /// Tells systemd the session is up (`Type=notify`), when started as a service.

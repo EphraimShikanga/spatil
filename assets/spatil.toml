@@ -355,9 +355,13 @@ line_width = 3                    # how thick it is, in pixels (2 to 6)
 interrupts = true                 # a finished timer also shows over a fullscreen window and with
                                   # Focus on. If false, it waits until those end
 
-# Screenshots.
+# Screenshots, and apps that see your screen.
 [capture]
 pictures = ""                     # the folder for pictures. Empty: Spatil in your system's Pictures folder
+hold_messages = true              # while an app sees a whole screen, messages wait in the control centre, as in
+                                  # Focus. Urgent ones still show. false: they show, and the app sees them too
+share_again = false               # true: an app you shared a screen with may see the same screen again without
+                                  # asking, if it remembers. A window is always asked about
 
 # Autostart: commands run once when Spatil starts, via `sh -c`. The working
 # directory is this config dir, so a relative path like "hooks/auto_place.py"
@@ -564,6 +568,8 @@ temperature = 4000
 #   "screenshot window" — the window you are using, flat and sharp, at its own size.
 #   "screenshot workspace" — the whole workspace you are in, seen from above. Unbound by
 #                      default.
+#   "stop_sharing"   — stop everyone who sees your screen or a window now. Works while you
+#                      choose something. Unbound by default; the drawer finds it too.
 #   "bug_bundle"     — save a bug report folder under $XDG_STATE_HOME/spatil/bugs/
 #                      (else ~/.local/state/spatil/bugs/): frame.png, scene.json (windows,
 #                      your place, focus, devices, gestures, touch, build) and log.txt (the

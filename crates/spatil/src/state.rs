@@ -30,7 +30,6 @@ pub mod waiting;
 pub mod window_back;
 
 use std::collections::HashMap;
-use std::os::unix::net::UnixStream;
 use std::time::Instant;
 
 use std::time::Duration;
@@ -203,10 +202,16 @@ pub struct SpatilState {
     pub world: hecs::World,
     pub config: SpatilConfig,
     pub keybindings: HashMap<KeyCombo, Action>,
-    pub ipc_clients: Vec<UnixStream>,
+    pub ipc_clients: Vec<crate::ipc::IpcClient>,
+    pub ipc_next: u64,
     pub should_quit: bool,
     /// DRM: the systemd/D-Bus activation environment as found, put back on exit.
     pub activation_env: Option<crate::systemd::ActivationEnv>,
+    /// The processes that handed a picture to somebody when the portal was last looked at.
+    pub portal_seen: Option<Vec<u32>>,
+    /// `[capture] share_again` as the portal was last told.
+    pub portal_persists: Option<bool>,
+    pub portal_told: bool,
     /// Autostart entries, hooks and the locker, ended on exit.
     pub children: crate::children::Children,
     pub last_frame: std::time::Instant,
@@ -502,8 +507,12 @@ impl SpatilState {
             config,
             keybindings,
             ipc_clients: Vec::new(),
+            ipc_next: 0,
             should_quit: false,
             activation_env: None,
+            portal_seen: None,
+            portal_persists: None,
+            portal_told: false,
             children: Default::default(),
             last_frame: std::time::Instant::now(),
             vblank_clock: None,
@@ -617,7 +626,8 @@ impl SpatilState {
     /// without it real clients freeze after their first.
     pub fn reveal_pending(&mut self) {
         let timeout = Duration::from_millis(self.config.windows.map_timeout_ms);
-        let has_ipc = !self.ipc_clients.is_empty();
+        // One that only waits for an answer places no windows.
+        let has_ipc = self.ipc_clients.iter().any(|client| !client.asks);
         let revealed = update_map_visibility(&mut self.world, has_ipc, timeout);
         for &entity in &revealed {
             self.land_opened(entity);
@@ -684,6 +694,7 @@ impl SpatilState {
         self.tick_dialogs(dt_ms);
         self.tick_switching(dt_ms);
         self.tick_choosing();
+        self.tick_watchers();
         self.tick_waiting();
         self.tick_giving(dt_ms);
         self.tick_names_held(dt_ms);
@@ -792,6 +803,7 @@ impl SpatilState {
     pub fn shutdown(&mut self) {
         if let Some(env) = self.activation_env.take() {
             env.restore();
+            crate::portal::let_go(&std::env::var("WAYLAND_DISPLAY").unwrap_or_default());
         }
         self.children.terminate(crate::children::GRACE);
     }
@@ -961,6 +973,10 @@ impl SpatilState {
         if old_outputs.primary != self.config.outputs.primary {
             self.reorder_outputs();
         }
+        if old.capture.share_again != self.config.capture.share_again {
+            self.claim_portal();
+        }
+        self.sync_privacy();
         self.sync_lid_inhibitor();
         tracing::info!("configuration reloaded");
     }

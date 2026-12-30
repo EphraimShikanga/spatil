@@ -1,5 +1,7 @@
 //! What an app captures over time: a screen, a window or the cursor, and what it was last told.
 
+use std::time::{Duration, Instant};
+
 use smithay::output::Output;
 use smithay::reexports::wayland_protocols::ext::image_copy_capture::v1::server::{
     ext_image_copy_capture_cursor_session_v1::ExtImageCopyCaptureCursorSessionV1,
@@ -18,6 +20,13 @@ use crate::state::SpatilState;
 
 /// The cursor picture's size while there is no cursor to measure.
 const NO_CURSOR: (u32, u32) = (24, 24);
+
+/// The portal gets a window that stands still again this often: its stream drops what it held
+/// whenever it pauses.
+const STILL_AGAIN: Duration = Duration::from_millis(500);
+
+/// How long the portal's backend has to ask for one more frame before it is told of the end anyway.
+const TOLD_WITHIN: Duration = Duration::from_secs(1);
 
 /// One frame of a session, and the session it is for.
 #[derive(Debug, Clone, PartialEq)]
@@ -38,8 +47,13 @@ pub struct Session {
     pub dirty: bool,
     /// Its last picture was black, because the session is locked or the screen is off.
     pub black: bool,
+    filled_at: Option<Instant>,
     /// Where the window's parts, or which cursor, its last picture showed.
     drawn: Option<Drawn>,
+    /// The portal's backend asked for it, for an app.
+    pub portal: bool,
+    /// It gets no picture before you said yes to it.
+    pub held: bool,
     pub frame: Option<ExtImageCopyCaptureFrameV1>,
 }
 
@@ -61,6 +75,28 @@ impl CursorSession {
     pub fn new(object: ExtImageCopyCaptureCursorSessionV1, source: Source) -> Self {
         Self { object, source, given: false, told: None }
     }
+}
+
+/// The process whose object this is.
+pub(super) fn pid_of(object: &impl Resource) -> Option<i32> {
+    let handle = smithay::reexports::wayland_server::DisplayHandle::from(object.handle().upgrade()?);
+    object.client()?.get_credentials(&handle).ok().map(|who| who.pid)
+}
+
+/// The system's own way of sharing asks for it, for an app.
+fn by_portal(object: &ExtImageCopyCaptureSessionV1) -> bool {
+    pid_of(object).and_then(program_of).is_some_and(|program| program == PORTAL)
+}
+
+/// The backend of the portal, by its program's name.
+pub(crate) const PORTAL: &str = "xdg-desktop-portal-wlr";
+
+/// The name of the program that runs as `pid`.
+pub(crate) fn program_of(pid: i32) -> Option<String> {
+    let path = std::fs::read_link(format!("/proc/{pid}/exe")).ok()?;
+    let name = path.file_name()?.to_string_lossy().into_owned();
+    // Updated while it runs.
+    Some(name.strip_suffix(" (deleted)").map_or(name.clone(), str::to_string))
 }
 
 impl SpatilState {
@@ -88,6 +124,12 @@ impl SpatilState {
             return object.stopped();
         };
         crate::handlers::image_copy_capture::tell_constraints(&object, size, &self.wgpu_state);
+        if self.capture.watchers.refuses(&object) {
+            return object.stopped();
+        }
+        let portal = !of_cursor && by_portal(&object);
+        let held = portal && !self.take_grant(&source) && !self.config.capture.share_again;
+        let session = object.clone();
         self.capture.orders.sessions.push(Session {
             object,
             source,
@@ -96,10 +138,18 @@ impl SpatilState {
             size,
             dirty: true,
             black: false,
+            filled_at: None,
             drawn: None,
+            portal,
+            held,
             frame: None,
         });
         self.watch_the_dark();
+        match (held, of_cursor) {
+            (true, _) => self.ask_about(session),
+            (false, false) if portal => self.portal_shows(&session),
+            _ => {}
+        }
     }
 
     pub(super) fn session_of(&self, asker: &Asker) -> Option<&Session> {
@@ -110,7 +160,8 @@ impl SpatilState {
     /// The picture a window's or a cursor's session waits for, when it has something new.
     pub(super) fn due_picture(&self, order: &Order) -> Option<WindowPicture> {
         let session = self.session_of(&order.asker)?;
-        if !session.dirty {
+        let still = !session.of_cursor && session.portal && session.filled_at.is_none_or(|at| at.elapsed() >= STILL_AGAIN);
+        if !session.dirty && !still {
             return None;
         }
         match (&session.source, session.of_cursor) {
@@ -133,6 +184,7 @@ impl SpatilState {
             // After black, the real thing is new.
             session.dirty = black;
             session.black = black;
+            session.filled_at = Some(Instant::now());
         }
     }
 
@@ -142,8 +194,7 @@ impl SpatilState {
         let mut sessions = std::mem::take(&mut self.capture.orders.sessions);
         sessions.retain_mut(|session| {
             let Some(size) = self.picture_size(&session.source, session.of_cursor) else {
-                session.object.stopped();
-                self.stop_orders(&session.object);
+                self.end(&session.object, session.portal);
                 return false;
             };
             if size != session.size {
@@ -166,10 +217,36 @@ impl SpatilState {
         });
         sessions.append(&mut self.capture.orders.sessions);
         self.capture.orders.sessions = sessions;
+        self.end_the_silent();
         self.refresh_cursor_sessions();
     }
 
-    fn stop_orders(&mut self, session: &ExtImageCopyCaptureSessionV1) {
+    /// Ends one from here. Its app is told.
+    pub(super) fn stop_session(&mut self, object: &ExtImageCopyCaptureSessionV1) {
+        let sessions = &mut self.capture.orders.sessions;
+        if let Some(at) = sessions.iter().position(|s| s.object == *object) {
+            let portal = sessions.remove(at).portal;
+            self.end(object, portal);
+        }
+    }
+
+    /// Tells an app that its session is over. xdg-desktop-portal-wlr 0.8.4 can crash on `stopped`
+    /// unless it waits for a frame just then, and take every other share with it.
+    fn end(&mut self, object: &ExtImageCopyCaptureSessionV1, portal: bool) {
+        if portal && !self.capture.orders.awaits(object) {
+            return self.capture.orders.ending.push((object.clone(), Instant::now()));
+        }
+        object.stopped();
+        self.stop_orders(object);
+    }
+
+    fn end_the_silent(&mut self) {
+        for (object, _) in self.capture.orders.ending.extract_if(.., |(_, since)| since.elapsed() >= TOLD_WITHIN) {
+            object.stopped();
+        }
+    }
+
+    pub(super) fn stop_orders(&mut self, session: &ExtImageCopyCaptureSessionV1) {
         let of_session = |asker: &Asker| matches!(asker, Asker::Session(a) if a.session == *session);
         for order in self.capture.orders.drain(of_session) {
             if let Asker::Session(asker) = &order.asker {
@@ -235,8 +312,7 @@ impl SpatilState {
             .extract_if(.., |s| matches!(&s.source, Source::Window(id) if id == window))
             .collect();
         for session in gone {
-            session.object.stopped();
-            self.stop_orders(&session.object);
+            self.end(&session.object, session.portal);
         }
     }
 }

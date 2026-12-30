@@ -8,6 +8,8 @@ fn handled() -> Vec<String> {
         .map(str::trim)
         .filter(|l| l.starts_with('"') && l.contains("=>"))
         .flat_map(|l| l[..l.find("=>").unwrap()].split('|').map(|n| n.trim().trim_matches('"').to_string()).collect::<Vec<_>>())
+        // The one that is answered to who asked, before the others are looked at.
+        .chain(include_str!("../../ipc.rs").contains("cmd.command == \"pick_share\"").then(|| "pick_share".to_string()))
         .collect()
 }
 

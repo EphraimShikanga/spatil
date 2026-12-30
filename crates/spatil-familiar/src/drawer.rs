@@ -8,7 +8,7 @@ use spatil_hud::menu::MenuNode;
 use spatil_hud::widgets::{InputKey, TextInput, hex, section_label};
 
 use crate::{Familiar, Theme};
-use crate::finds::{self, DrawerWindow, DrawerWorkspace, Finds, Picture, Row, Target};
+use crate::finds::{SCREEN_ICON, self, DrawerWindow, DrawerWorkspace, Finds, Picture, Row, Target};
 use crate::geom::Point;
 use crate::system::Request;
 use crate::timer::{TimerRow, TimerRuntime};
@@ -550,7 +550,8 @@ impl Familiar {
 
     /// What is open now, for the search.
     pub fn set_open(&mut self, windows: Vec<DrawerWindow>, workspaces: Vec<DrawerWorkspace>) {
-        if self.drawer.finds.put_open(windows, workspaces, &self.sources) {
+        let sharing = self.privacy_shown().iter().any(|row| row.icon == SCREEN_ICON);
+        if self.drawer.finds.put_open(windows, workspaces, &self.sources, sharing) {
             self.drawer.keeping_choice(&self.timer, |_| {});
         }
     }
@@ -637,6 +638,7 @@ impl Familiar {
             Target::Window(id) => self.ask(Request::GoToWindow(id)),
             Target::Workspace(number) => self.ask(Request::GoToWorkspace(number)),
             Target::Panel(panel) => self.ask(Request::OpenPanel(panel)),
+            Target::StopSharing => self.ask(Request::StopSharing),
             Target::Timer(TimerRow::How { .. }) => return self.type_timer(),
             Target::Timer(row) => self.pick_timer(row),
         }

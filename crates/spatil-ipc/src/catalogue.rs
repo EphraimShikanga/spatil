@@ -414,6 +414,22 @@ pub const COMMANDS: &[CommandDoc] = &[
         )
     },
     CommandDoc {
+        lines: "optional: what may be chosen, each `Monitor: NAME …` or `Window: TITLE (IDENTIFIER)`. Without any: every screen and window",
+        reply: Some("share_picked"),
+        ..cmd(
+            "pick_share",
+            "Capture",
+            "Asks you what an app may see. The answer has the chosen `line`, or null if you said no. The question closes when the socket does.",
+            "pick_share",
+        )
+    },
+    cmd(
+        "stop_sharing",
+        "Capture",
+        "Stops everyone who sees your screen or a window now.",
+        "stop_sharing",
+    ),
+    CommandDoc {
         text: "optional: a deadline, in Unix milliseconds, after which the request is dropped",
         reply: Some("bug_bundle"),
         ..cmd(

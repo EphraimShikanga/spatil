@@ -178,8 +178,9 @@ impl SpatilState {
 
         if !self.wgpu_state.hud.tray_icons.is_empty() {
             let live: Vec<String> = modules.iter().map(|m| m.id.key()).collect();
+            let others = ["dest:", "app:", crate::capture::sharing::KEY];
             self.wgpu_state.hud.tray_icons
-                .retain(|key, _| key.starts_with("dest:") || key.starts_with("app:") || live.iter().any(|k| k == key));
+                .retain(|key, _| others.iter().any(|kind| key.starts_with(kind)) || live.iter().any(|k| k == key));
         }
 
         for module in modules.iter().filter(|m| m.drawable()) {

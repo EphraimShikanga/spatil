@@ -7,7 +7,8 @@ use smithay::reexports::calloop::EventLoop;
 use smithay::reexports::wayland_server::Display;
 use spatil_config::{Corner, SpatilConfig, parse_hex_color};
 use spatil_familiar::card::Panel;
-use spatil_familiar::choosing::{Offer, draw_area, draw_keys, draw_picker};
+use spatil_familiar::choosing::{draw_area, draw_keys};
+use spatil_familiar::picker::{Hit, Offer, Picker};
 use spatil_familiar::sample::{CaptureTarget, Source};
 use spatil_hud::canvas::Canvas;
 use spatil_hud::render::snapshot::Snapshotter;
@@ -67,6 +68,13 @@ fn pictures(out_dir: &Path, behind: &Path) -> Result<(), String> {
         offers.push(Offer { name: name.into(), about: about.into(), picture: Some((key, size)), screen });
     }
 
+    let picker = |chosen: Option<usize>, again: bool| {
+        let mut picker = Picker::new(if again { offers[5..6].to_vec() } else { offers.clone() }, again, true);
+        if let Some(chosen) = chosen {
+            picker.choose(chosen, SCREEN);
+        }
+        picker
+    };
     let mut settle = |state: &mut SpatilState, ms: f32| {
         let _ = event_loop.dispatch(Some(Duration::ZERO), state);
         for _ in 0..(ms / FRAME_MS) as usize {
@@ -101,12 +109,14 @@ fn pictures(out_dir: &Path, behind: &Path) -> Result<(), String> {
                 draw_keys(c, SCREEN, what, POINT_KEYS, None)
             });
         }
-        over(&mut state, &format!("{mode}-picker"), &format!("{mode}-world"), &|c| draw_picker(c, SCREEN, &offers, 1, dim));
+        over(&mut state, &format!("{mode}-picker"), &format!("{mode}-world"), &|c| picker(Some(1), false).draw(c, SCREEN, dim, None));
     }
     over(&mut state, "area-on-white", "focused", &|c| {
         draw_area(c, SCREEN, [420.0, 120.0, 900.0, 960.0], (900, 960), dim, accent);
     });
-    over(&mut state, "picker-screen", "focused", &|c| draw_picker(c, SCREEN, &offers, 5, dim));
+    over(&mut state, "picker-screen", "focused", &|c| picker(Some(5), false).draw(c, SCREEN, dim, None));
+    over(&mut state, "picker-first", "focused", &|c| picker(None, false).draw(c, SCREEN, dim, Some(Hit::Offer(3))));
+    over(&mut state, "picker-again", "focused", &|c| picker(Some(0), true).draw(c, SCREEN, dim, None));
     for (mode, target) in [("strata", CaptureTarget::Window), ("aether", CaptureTarget::Workspace), ("strata", CaptureTarget::Area), ("aether", CaptureTarget::View)] {
         state.open_card_for_fixture();
         settle(&mut state, 1200.0);

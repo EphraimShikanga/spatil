@@ -206,7 +206,7 @@ impl SpatilState {
         self.world.get::<&WaylandSurface>(over?).ok().map(|s| s.window_id)
     }
 
-    fn app_name(&mut self, app_id: &str) -> String {
+    pub(crate) fn app_name(&mut self, app_id: &str) -> String {
         if app_id.is_empty() {
             return "an app".to_string();
         }

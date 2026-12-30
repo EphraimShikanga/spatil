@@ -4,11 +4,21 @@ use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
 
-#[derive(Debug, Clone, Default, PartialEq, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Deserialize)]
 #[serde(default)]
 pub struct Capture {
     /// The folder for pictures; empty: `Spatil` in the system's Pictures folder.
     pub pictures: String,
+    /// Messages wait while an app sees a whole screen.
+    pub hold_messages: bool,
+    /// An app may see the same screen again without asking.
+    pub share_again: bool,
+}
+
+impl Default for Capture {
+    fn default() -> Self {
+        Self { pictures: String::new(), hold_messages: true, share_again: false }
+    }
 }
 
 impl Capture {

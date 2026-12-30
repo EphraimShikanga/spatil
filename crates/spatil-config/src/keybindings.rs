@@ -115,6 +115,8 @@ pub enum Action {
     Screenshot(Shot),
     /// The next frame, the scene and the log, in a folder under the state dir.
     BugBundle,
+    /// Nobody sees your screen any more.
+    StopSharing,
     /// Every output off until input or an explicit power-on.
     ScreenOff,
     /// Opens the drawer with every app, or closes it.
@@ -213,6 +215,7 @@ impl Action {
             "lock" => Some(Action::Lock),
             "screenshot" => Some(Action::Screenshot(Shot::View)),
             "bug_bundle" => Some(Action::BugBundle),
+            "stop_sharing" => Some(Action::StopSharing),
             "screen_off" => Some(Action::ScreenOff),
             "app_drawer" => Some(Action::AppDrawer),
             _ => None,

@@ -129,6 +129,7 @@ impl SpatilState {
             size: (piece[2], piece[3]),
             buffer: None,
             asker: Asker::Own(own),
+            held: false,
         };
         let name = match of {
             Of::Window(id) => {

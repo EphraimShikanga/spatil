@@ -72,7 +72,7 @@ impl KeptKeys {
 fn reserved_action(bound: Option<&Action>, vt: Option<i32>, switching: bool) -> Option<Action> {
     match (vt, bound) {
         (Some(vt), _) => Some(Action::ChangeVt(vt)),
-        (None, Some(Action::Lock)) => Some(Action::Lock),
+        (None, Some(action @ (Action::Lock | Action::StopSharing))) => Some(action.clone()),
         (None, Some(action @ (Action::FocusNext | Action::FocusPrev | Action::NextVillage | Action::PrevVillage))) if switching => Some(action.clone()),
         _ => None,
     }
@@ -89,6 +89,7 @@ fn works_while_choosing(action: &Action) -> bool {
             | Action::Lock
             | Action::ScreenOff
             | Action::BugBundle
+            | Action::StopSharing
     )
 }
 
@@ -435,6 +436,7 @@ impl SpatilState {
             Action::Layout(step) => self.step_layout(step),
             Action::Screenshot(shot) => self.capture_key(shot),
             Action::BugBundle => self.request_bundle(),
+            Action::StopSharing => self.stop_sharing(),
             Action::AppDrawer => self.toggle_drawer(),
             Action::ScreenOff => self.set_output_power(false, crate::familiar::output_power::PowerCause::Action),
         }

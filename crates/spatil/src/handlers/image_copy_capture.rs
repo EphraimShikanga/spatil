@@ -312,6 +312,7 @@ impl Dispatch<ExtImageCopyCaptureFrameV1, FrameData> for SpatilState {
                     size: session.size,
                     buffer: Some(buffer),
                     asker: Asker::Session(SessionFrame { frame: object.clone(), session: data.session.clone() }),
+                    held: session.held,
                 };
                 state.order_picture(order);
             }
