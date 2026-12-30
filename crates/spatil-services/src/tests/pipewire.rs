@@ -275,3 +275,27 @@ fn direct_camera_users_merge_without_duplicating_a_pid() {
     let svg = include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/../../assets/icons/familiar/privacy-camera.svg"));
     assert!(svg.contains(r#"viewBox="0 0 24 24""#) && svg.contains("#F2F4F8"));
 }
+
+#[test]
+fn a_shared_screen_is_a_cast_with_its_viewer_and_no_camera() {
+    let source = |id: u32, serial: u32, props: Value| {
+        let mut all = json!({"object.serial": serial, "application.process.id": 900});
+        all.as_object_mut().unwrap().extend(props.as_object().unwrap().clone());
+        node(id, "Video/Source", "running", all)
+    };
+    let viewer = |id: u32, name: &str| node(id, "Stream/Input/Video", "running", json!({"application.name": name, "application.process.id": id}));
+    let g = with(vec![
+        source(701, 52, json!({})),
+        source(700, 51, json!({})),
+        source(702, 53, json!({"device.api": "v4l2"})),
+        viewer(710, "Call"),
+        viewer(711, "Mirror"),
+        link(720, 700, 710),
+        link(721, 702, 711),
+    ]);
+    let s = g.model();
+    let casts: Vec<_> = s.casts.iter().map(|c| (c.serial, c.pid, c.viewers.clone())).collect();
+    assert_eq!(casts, vec![(51, Some(900), vec![("Call".to_string(), Some(710))]), (52, Some(900), vec![])], "the oldest first");
+    let cameras: Vec<_> = s.privacy.iter().map(|u| (u.kind, u.app.as_str())).collect();
+    assert_eq!(cameras, vec![(PrivacyKind::Camera, "Mirror")]);
+}

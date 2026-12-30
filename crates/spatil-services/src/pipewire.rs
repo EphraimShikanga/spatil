@@ -129,6 +129,16 @@ pub struct PrivacyUser {
     pub node_ids: Vec<u32>,
 }
 
+/// A picture of a screen or a window that one process hands to others, as the portal does.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Cast {
+    /// Never used twice, unlike an id.
+    pub serial: u32,
+    pub pid: Option<u32>,
+    /// Who takes it: the app's name and process.
+    pub viewers: Vec<(String, Option<u32>)>,
+}
+
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct SoundState {
     pub sinks: Vec<Sink>,
@@ -137,6 +147,8 @@ pub struct SoundState {
     pub default_source: Option<usize>,
     pub apps: Vec<AppStream>,
     pub privacy: Vec<PrivacyUser>,
+    /// The oldest first.
+    pub casts: Vec<Cast>,
     /// Bluetooth addresses whose sink has a running playback stream.
     pub bluez_playing: Vec<String>,
 }
@@ -423,6 +435,12 @@ impl Graph {
         (name, pid)
     }
 
+    /// A camera, and not a picture that some process makes of the screen: those have no device.
+    fn is_camera(&self, node: &Node) -> bool {
+        let named = |key| str_prop(&node.props, key).is_some();
+        named("device.api") || u32_prop(&node.props, "device.id").is_some() || str_prop(&node.props, "media.role") == Some("Camera")
+    }
+
     fn pick_default(&self, ids: &[u32], keys: [&str; 2]) -> Option<usize> {
         let by_name = |name: &str| ids.iter().position(|id| str_prop(&self.nodes[id].props, "node.name") == Some(name));
         keys.iter().find_map(|k| self.default_name(k).and_then(by_name)).or_else(|| {
@@ -507,12 +525,22 @@ impl Graph {
                 add(PrivacyKind::Microphone, self.app_of(n), id);
             }
         }
-        for camera in ids_of(&["Video/Source"]) {
-            let consumers: Vec<u32> = self.downstream(camera).filter(|c| self.running(*c)).collect();
+        let mut casts: Vec<Cast> = Vec::new();
+        for id in ids_of(&["Video/Source"]) {
+            let node = &self.nodes[&id];
+            if !self.is_camera(node) {
+                let mut viewers: Vec<_> = self.downstream(id).filter_map(|viewer| Some(self.app_of(self.nodes.get(&viewer)?))).collect();
+                viewers.dedup();
+                casts.push(Cast { serial: u32_prop(&node.props, "object.serial").unwrap_or(id), pid: self.app_of(node).1, viewers });
+                continue;
+            }
+            let consumers: Vec<u32> = self.downstream(id).filter(|c| self.running(*c)).collect();
             for consumer in consumers {
                 add(PrivacyKind::Camera, self.app_of(&self.nodes[&consumer]), consumer);
             }
         }
+
+        casts.sort_by_key(|cast| cast.serial);
 
         let mut bluez_playing: Vec<String> = sinks
             .iter()
@@ -530,6 +558,7 @@ impl Graph {
             sources,
             apps,
             privacy,
+            casts,
             bluez_playing,
         }
     }
