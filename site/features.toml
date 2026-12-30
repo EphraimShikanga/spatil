@@ -1559,7 +1559,7 @@ status = "works"
 shipped = 2026-12-16
 phase = "S1"
 source = "S1"
-summary = "Develop Spatil inside Spatil's own window, with the real touchpad, touchscreen and lid borrowed from the host."
+summary = "Develop Spatil inside Spatil's own window, with the real touchpad, touchscreen and lid borrowed from the host. Or run it with no window at all, for tests."
 demo = "none"
 docs = "contribute/dev-loop"
 

@@ -14,6 +14,18 @@ scripts/run-nested.sh --devices touchpad    # and borrow the real touchpad
 
 [Try it nested](/docs/start/try-nested/) covers the basics. `--devices` takes any of `touchpad`, `touchscreen`, `switches` (the lid and tablet mode) and `power_button`, the same list as <Key k="debug.nested_devices" />. A borrowed device is grabbed only while Spatil's window has focus. <kbd>Super</kbd>+<kbd>Alt</kbd>+<kbd>F6</kbd> gives them all back at once.
 
+### Without a window
+
+```sh
+SPATIL_BACKEND=headless cargo run -p spatil
+```
+
+Everything runs, but nothing is shown: each monitor is drawn into a picture in memory, 60 times a second. Use it for scripts and tests, so they don't take your screen while you work. It hears no mouse or keyboard and never connects to the desktop you started it from. Drive it with `spatil msg`, and look at it with `spatil msg screenshot`. <Key k="debug.nested_outputs" /> sets its monitors, as it does for windows.
+
+It still talks to your session's D-Bus and sound. For a test that must touch nothing of yours, give it its own `XDG_RUNTIME_DIR` and `DBUS_SESSION_BUS_ADDRESS`.
+
+### On the real screen
+
 On a text console, `scripts/run-tty.sh` runs Spatil on the hardware.
 
 ## Try the scanout fence
