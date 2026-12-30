@@ -129,6 +129,8 @@ impl SpatilState {
         self.drawer.then = None;
         self.drawer.held_at = self.pointer_locked().then_some(self.pointer_location);
         self.familiar_do(|f| f.open_drawer(way));
+        // Before the first letter: what comes later leaves the lit row where it was.
+        self.show_what_is_open();
         self.follow_drawer();
     }
 
