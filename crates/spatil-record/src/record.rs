@@ -1,5 +1,6 @@
 //! The thread that turns pictures and sounds into the file, in the order they come.
 
+use std::ops::Range;
 use std::path::Path;
 use std::sync::Arc;
 use std::sync::mpsc::Receiver;
@@ -15,7 +16,7 @@ use crate::video::{Encoder, TICKS};
 const BETWEEN_KEYS: i64 = TICKS as i64;
 /// A still picture isn't written again this soon after itself.
 const SAME: i64 = TICKS as i64 / 200;
-/// How long a sound may take to begin before the person is told that it is missing.
+/// How long a sound may be away before the person is told. One that is pulled out only falls silent.
 const SILENT_NS: i64 = 3_000_000_000;
 
 /// Every `at` is in nanoseconds of the monotonic clock, which Spatil and PipeWire both use.
@@ -26,6 +27,9 @@ pub enum Work {
     Sound { index: usize, at: i64, samples: Vec<Sample> },
     /// One sound ended by itself; None: all of them.
     SoundLost(Option<usize>),
+    /// Every sound is silence from `at` on, until `Aloud`.
+    Quiet { at: i64 },
+    Aloud { at: i64 },
     Stop { at: i64 },
 }
 
@@ -34,6 +38,8 @@ pub enum News {
     SoundLost(Option<usize>),
     /// Nothing has come from this sound since the beginning.
     Silent(usize),
+    /// One that was told to be away is heard after all.
+    SoundBack(usize),
     /// It is over, and this is why if nobody asked for it.
     Ended(Option<Error>),
 }
@@ -48,21 +54,66 @@ pub struct Recorder {
     last_key: Option<i64>,
     shown: Option<(Arc<Pool>, usize)>,
     sounds: Vec<Heard>,
+    quiet: Quiet,
 }
 
-#[derive(Clone, Copy, PartialEq, Eq)]
-enum Heard {
-    NotYet,
+/// The times in which nothing may be heard.
+#[derive(Default)]
+pub struct Quiet(Vec<Range<i64>>);
+
+impl Quiet {
+    fn begin(&mut self, at: i64) {
+        if self.0.last().is_none_or(|last| last.end != i64::MAX) {
+            self.0.push(at..i64::MAX);
+        }
+    }
+
+    fn end(&mut self, at: i64) {
+        if let Some(last) = self.0.last_mut().filter(|last| last.end == i64::MAX) {
+            last.end = at;
+        }
+    }
+
+    /// `at`: when the first of `samples` was heard.
+    fn hush(&self, at: i64, samples: &mut [Sample]) {
+        for time in &self.0 {
+            let place = |time: i64| (i128::from(time) - i128::from(at)) * i128::from(RATE) / 1_000_000_000;
+            let [from, until] = [place(time.start), place(time.end)].map(|place| place.clamp(0, samples.len() as i128) as usize);
+            samples[from..until.max(from)].fill([0.0; 2]);
+        }
+    }
+}
+
+#[derive(Clone, Copy, Default)]
+struct Heard {
+    last: Option<i64>,
     /// And the person was told so.
-    Missing,
-    Yes,
+    away: bool,
+}
+
+impl Heard {
+    /// Whether it was away.
+    fn hear(&mut self, at: i64) -> bool {
+        self.last = Some(at);
+        std::mem::take(&mut self.away)
+    }
+
+    /// What to tell of number `index`, once.
+    fn leave(&mut self, index: usize) -> Option<News> {
+        let told = std::mem::replace(&mut self.away, true);
+        (!told).then_some(if self.last.is_some() { News::SoundLost(Some(index)) } else { News::Silent(index) })
+    }
+
+    fn check(&mut self, index: usize, begin: i64, now: i64) -> Option<News> {
+        if now - self.last.unwrap_or(begin) > SILENT_NS { self.leave(index) } else { None }
+    }
 }
 
 impl Recorder {
     pub fn new(path: &Path, video: Encoder, sounds: usize, begin: i64) -> Result<Self, Error> {
         let sound = if sounds > 0 { Some((Mixer::new(sounds)?, Aac::open()?)) } else { None };
         let file = File::create(path, video.codec(), sound.as_ref().map(|(_, aac)| aac.codec()))?;
-        Ok(Self { file, video, sound, begin, last: -1, last_key: None, shown: None, sounds: vec![Heard::NotYet; sounds] })
+        Ok(Self { file, video, sound, begin, last: -1, last_key: None, shown: None, sounds: vec![Heard::default(); sounds], quiet: Quiet::default() })
     }
 
     /// Works until told to stop or something fails. `news` is called from this thread.
@@ -75,7 +126,18 @@ impl Recorder {
                     self.tell_silent(at, news);
                     self.still(at)
                 }
-                Work::Sound { index, at, samples } => self.hear(index, at, &samples),
+                Work::Sound { index, at, mut samples } => {
+                    self.quiet.hush(at, &mut samples);
+                    self.hear(index, at, &samples, news)
+                }
+                Work::Quiet { at } => {
+                    self.quiet.begin(at);
+                    Ok(())
+                }
+                Work::Aloud { at } => {
+                    self.quiet.end(at);
+                    Ok(())
+                }
                 Work::SoundLost(index) => {
                     self.lost(index, news);
                     Ok(())
@@ -114,25 +176,18 @@ impl Recorder {
     }
 
     fn tell_silent(&mut self, at: i64, news: &dyn Fn(News)) {
-        if at - self.begin > SILENT_NS {
-            for index in 0..self.sounds.len() {
-                self.missing(index, news);
-            }
-        }
-    }
-
-    fn missing(&mut self, index: usize, news: &dyn Fn(News)) {
-        if self.sounds[index] == Heard::NotYet {
-            self.sounds[index] = Heard::Missing;
-            news(News::Silent(index));
+        for (index, sound) in self.sounds.iter_mut().enumerate() {
+            sound.check(index, self.begin, at).into_iter().for_each(news);
         }
     }
 
     fn lost(&mut self, index: Option<usize>, news: &dyn Fn(News)) {
         match index {
-            // One that never began wasn't there, and is only told once.
-            Some(index) if self.sounds[index] != Heard::Yes => self.missing(index, news),
-            _ => news(News::SoundLost(index)),
+            Some(index) => self.sounds[index].leave(index).into_iter().for_each(news),
+            None => {
+                self.sounds.iter_mut().for_each(|sound| sound.away = true);
+                news(News::SoundLost(None));
+            }
         }
     }
 
@@ -155,8 +210,10 @@ impl Recorder {
         self.video.give(&pool.picture(*index), at, key, &mut |packet| file.write(Track::Video, packet, base))
     }
 
-    fn hear(&mut self, index: usize, at: i64, samples: &[Sample]) -> Result<(), Error> {
-        self.sounds[index] = Heard::Yes;
+    fn hear(&mut self, index: usize, at: i64, samples: &[Sample], news: &dyn Fn(News)) -> Result<(), Error> {
+        if self.sounds[index].hear(at) {
+            news(News::SoundBack(index));
+        }
         let place = self.place(at);
         if let Some((mixer, _)) = &mut self.sound {
             mixer.push(index, place, samples)?;
@@ -194,3 +251,7 @@ impl Recorder {
 fn into(file: &mut File) -> impl FnMut(&mut Packet) -> Result<(), Error> {
     |packet| file.write(Track::Sound, packet, ffi::AVRational { num: 1, den: RATE as i32 })
 }
+
+#[cfg(test)]
+#[path = "tests/record.rs"]
+mod tests;

@@ -21,6 +21,8 @@ Usage: spatil-record --file FILE.mp4 [options]
   --fps-processor N     the same, when the processor makes the video (30)
   --quality N           16 is the sharpest and largest, 34 the smallest (24)
   --encoder WHAT        any, or processor
+  --orders              take orders on stdin, a line each: quiet NS and aloud NS (silence between
+                        these times of the monotonic clock), and stop
 
 Ctrl+C stops it and finishes the file. What it does is said on stdout, a line of JSON each.";
 
@@ -42,6 +44,27 @@ pub struct Asked {
     pub fps_processor: u32,
     pub quality: u8,
     pub encoding: Encoding,
+    pub orders: bool,
+}
+
+/// What whoever started us may say while it runs.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Order {
+    /// No sound from this time on, until `Aloud`.
+    Quiet(i64),
+    Aloud(i64),
+    Stop,
+}
+
+pub fn order(line: &str) -> Option<Order> {
+    let mut words = line.split_whitespace();
+    let (what, mut time) = (words.next()?, || words.next()?.parse().ok());
+    match what {
+        "quiet" => time().map(Order::Quiet),
+        "aloud" => time().map(Order::Aloud),
+        "stop" => Some(Order::Stop),
+        _ => None,
+    }
 }
 
 pub fn read(mut args: impl Iterator<Item = OsString>) -> Result<Asked, String> {
@@ -56,6 +79,7 @@ pub fn read(mut args: impl Iterator<Item = OsString>) -> Result<Asked, String> {
         fps_processor: 30,
         quality: 24,
         encoding: Encoding::Any,
+        orders: false,
     };
     while let Some(arg) = args.next() {
         let arg = arg.into_string().map_err(|arg| format!("{} isn't an option", arg.display()))?;
@@ -64,6 +88,7 @@ pub fn read(mut args: impl Iterator<Item = OsString>) -> Result<Asked, String> {
         match arg.as_str() {
             "--list" => asked.list = true,
             "--cursor" => asked.cursor = true,
+            "--orders" => asked.orders = true,
             "--file" => asked.file = value()?.into(),
             "--screen" => asked.target = Target::Screen(Some(word()?)),
             "--window" => asked.target = Target::Window(word()?),

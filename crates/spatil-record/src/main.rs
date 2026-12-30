@@ -19,7 +19,7 @@ use std::sync::mpsc::{Receiver, Sender, channel};
 use serde_json::json;
 use wayland_client::backend::WaylandError;
 
-use asked::{Asked, Encoding};
+use asked::{Asked, Encoding, Order};
 use pace::Pace;
 use pictures::{Chip, Pool};
 use record::{News, Recorder, Work};
@@ -66,8 +66,9 @@ fn say(line: serde_json::Value) {
     let _ = writeln!(std::io::stdout(), "{line}");
 }
 
-fn note(text: &str) {
-    say(json!({ "what": "note", "text": text }));
+/// Something that doesn't end it. `about` is processor, sound, computer or microphone.
+fn note(about: &str, text: &str) {
+    say(json!({ "what": "note", "about": about, "text": text }));
 }
 
 fn list() -> Result<(), String> {
@@ -135,7 +136,7 @@ fn find_way(screen: &mut Screen, asked: &Asked, wanted: Wanted) -> Result<(Ways,
             }
         };
         eprintln!("spatil-record: no encoder on the graphics chip: {why}");
-        note("Your graphics chip can't make videos here, so the processor does it. That is slower and uses more power.");
+        note("processor", "Your graphics chip can't make videos here, so the processor does it. That is slower and uses more power.");
     }
     let pool = screen.in_memory()?;
     let wanted = Wanted { fps: asked.fps_processor, ..wanted };
@@ -163,11 +164,11 @@ fn record(asked: &Asked) -> Result<(), String> {
         && let Err(err) = sound::listen(sounds.clone(), work.clone())
     {
         eprintln!("spatil-record: no sound: {err}");
-        note("The sound server didn't answer, so this recording has no sound.");
+        note("sound", "The sound server didn't answer, so this recording has no sound.");
         sounds.clear();
     }
     let worker = Worker { work, works: Some(works), news, bell: bell.clone(), encoder: Some(encoder) };
-    let mut run = Run { asked, screen, ways, pool: Arc::new(pool), fps, sounds, worker, waiting: None, told: 1, last: None, pace: Pace::new(fps) };
+    let mut run = Run { asked, screen, ways, pool: Arc::new(pool), fps, sounds, worker, waiting: None, told: 1, last: None, pace: Pace::new(fps), orders: asked.orders.then(Orders::default) };
     run.go(&stop, &bell, &newses)
 }
 
@@ -195,6 +196,28 @@ struct Run<'a> {
     /// When the last picture was drawn or written again.
     last: Option<i64>,
     pace: Pace,
+    /// None: nobody gives any, or no longer.
+    orders: Option<Orders>,
+}
+
+/// Stdin, of which a line may come in parts.
+#[derive(Default)]
+struct Orders(Vec<u8>);
+
+impl Orders {
+    /// What came, once poll says that something did. None: whoever gave them is gone.
+    fn read(&mut self) -> Option<Vec<Order>> {
+        let mut bytes = [0u8; 256];
+        // SAFETY: as many bytes as there is room for.
+        let came = unsafe { libc::read(0, bytes.as_mut_ptr().cast(), bytes.len()) };
+        if came <= 0 {
+            return None;
+        }
+        self.0.extend(&bytes[..came as usize]);
+        let whole = self.0.iter().rposition(|byte| *byte == b'\n').map_or(0, |at| at + 1);
+        let lines: Vec<u8> = self.0.drain(..whole).collect();
+        Some(String::from_utf8_lossy(&lines).lines().filter_map(asked::order).collect())
+    }
 }
 
 /// Why it ends, in a word for the program and a sentence for a person.
@@ -227,6 +250,7 @@ impl Run<'_> {
                     News::Free => {}
                     News::SoundLost(index) => self.sound_lost(index),
                     News::Silent(index) => self.sound_missing(index),
+                    News::SoundBack(index) => self.sound_back(index),
                     News::Ended(err) => return self.ended(why, err),
                 }
             }
@@ -253,18 +277,28 @@ impl Run<'_> {
     }
 
     fn sound_lost(&self, index: Option<usize>) {
-        note(match index.and_then(|index| self.sounds.get(index)) {
-            Some(sound::Source::Microphone) => "The microphone stopped. The recording goes on without it.",
-            Some(sound::Source::Computer) => "The computer's sound stopped. The recording goes on without it.",
-            None => "The sound server stopped. The recording goes on without sound.",
-        });
+        let (about, text) = match index.and_then(|index| self.sounds.get(index)) {
+            Some(sound::Source::Microphone) => ("microphone", "The microphone stopped. The recording goes on without it."),
+            Some(sound::Source::Computer) => ("computer", "The computer's sound stopped. The recording goes on without it."),
+            None => ("sound", "The sound server stopped. The recording goes on without sound."),
+        };
+        note(about, text);
     }
 
     fn sound_missing(&self, index: usize) {
-        note(match self.sounds[index] {
-            sound::Source::Microphone => "No microphone was found, so your voice isn't in this recording.",
-            sound::Source::Computer => "The computer's sound wasn't found, so it isn't in this recording.",
-        });
+        let (about, text) = match self.sounds[index] {
+            sound::Source::Microphone => ("microphone", "No microphone was found, so your voice isn't in this recording."),
+            sound::Source::Computer => ("computer", "The computer's sound wasn't found, so it isn't in this recording."),
+        };
+        note(about, text);
+    }
+
+    fn sound_back(&self, index: usize) {
+        let (about, text) = match self.sounds[index] {
+            sound::Source::Microphone => ("microphone", "Your microphone is there now, and it is in the recording."),
+            sound::Source::Computer => ("computer", "The computer's sound is there now, and it is in the recording."),
+        };
+        say(json!({ "what": "heard", "about": about, "text": text }));
     }
 
     /// Takes the picture that is ready and asks for the next one when it is time.
@@ -348,7 +382,7 @@ impl Run<'_> {
         let until = if self.screen.state.drawn.is_some() { 0 } else { until };
         let time = libc::timespec { tv_sec: 0, tv_nsec: until };
         let fd = |fd: i32| libc::pollfd { fd, events: libc::POLLIN, revents: 0 };
-        let mut fds = [fd(guard.connection_fd().as_fd().as_raw_fd()), fd(stop.as_raw_fd()), fd(bell.as_raw_fd())];
+        let mut fds = [fd(guard.connection_fd().as_fd().as_raw_fd()), fd(stop.as_raw_fd()), fd(bell.as_raw_fd()), fd(if self.orders.is_some() { 0 } else { -1 })];
         // SAFETY: the array and the time live through the call.
         unsafe { libc::ppoll(fds.as_mut_ptr(), fds.len() as u64, &time, std::ptr::null()) };
         if fds[2].revents != 0 {
@@ -365,7 +399,24 @@ impl Run<'_> {
         if let Err(err) = self.screen.queue.dispatch_pending(&mut self.screen.state) {
             return Ok(crashed(&err));
         }
-        Ok((fds[1].revents != 0).then(|| ("asked", String::new())))
+        let stop = fds[3].revents != 0 && self.obey();
+        Ok((stop || fds[1].revents != 0).then(|| ("asked", String::new())))
+    }
+
+    /// Whether to stop.
+    fn obey(&mut self) -> bool {
+        let Some(orders) = self.orders.as_mut().and_then(Orders::read) else {
+            self.orders = None;
+            return false;
+        };
+        for order in &orders {
+            let _ = match *order {
+                Order::Quiet(at) => self.worker.work.send(Work::Quiet { at }),
+                Order::Aloud(at) => self.worker.work.send(Work::Aloud { at }),
+                Order::Stop => Ok(()),
+            };
+        }
+        orders.contains(&Order::Stop)
     }
 }
 

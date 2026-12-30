@@ -20,3 +20,11 @@ fn what_makes_no_sense_is_refused() {
     }
     assert!(asked("--list").is_ok());
 }
+
+#[test]
+fn an_order_is_a_word_and_its_time() {
+    assert_eq!(order("quiet 12"), Some(Order::Quiet(12)));
+    assert_eq!(order("aloud 9000000000"), Some(Order::Aloud(9_000_000_000)));
+    assert_eq!(order("stop"), Some(Order::Stop));
+    assert_eq!([order("quiet"), order("quiet soon"), order("louder 3"), order("")], [None; 4]);
+}
