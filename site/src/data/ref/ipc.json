@@ -739,6 +739,24 @@
         {
           "aliases": [],
           "args": null,
+          "example": "spatil msg debug_output_resize nested 1000x700",
+          "json": {
+            "args": [],
+            "command": "debug_output_resize",
+            "lines": [],
+            "text": "nested 1000x700",
+            "window_id": null
+          },
+          "lines": null,
+          "name": "debug_output_resize",
+          "reply": "outputs",
+          "summary": "Nested only: gives an output another size. A window asks its desktop, which may choose its own.",
+          "text": "the output's name and a size, `NAME WIDTHxHEIGHT`",
+          "window": null
+        },
+        {
+          "aliases": [],
+          "args": null,
           "example": "spatil msg debug_background on",
           "json": {
             "args": [],

@@ -137,6 +137,41 @@
       "group": "Shells"
     },
     {
+      "does": "A sandbox such as Flatpak marking its apps, which then can't see the screen, the other windows or the screen settings.",
+      "globals": [
+        "wp_security_context_manager_v1"
+      ],
+      "group": "Shells"
+    },
+    {
+      "does": "Apps taking pictures of a screen or a window, for screenshots, recording and sharing. Not for sandboxed apps.",
+      "globals": [
+        "ext_image_copy_capture_manager_v1"
+      ],
+      "group": "Screen"
+    },
+    {
+      "does": "A screen to take pictures of.",
+      "globals": [
+        "ext_output_image_capture_source_manager_v1"
+      ],
+      "group": "Screen"
+    },
+    {
+      "does": "A single window to take pictures of: flat and whole, wherever it stands.",
+      "globals": [
+        "ext_foreign_toplevel_image_capture_source_manager_v1"
+      ],
+      "group": "Screen"
+    },
+    {
+      "does": "The older way to take pictures of a screen, for tools such as grim and wf-recorder. Not for sandboxed apps.",
+      "globals": [
+        "zwlr_screencopy_manager_v1"
+      ],
+      "group": "Screen"
+    },
+    {
       "does": "Scaling and cropping a buffer, as video players do.",
       "globals": [
         "wp_viewporter"

@@ -175,6 +175,11 @@ const PROTOCOLS: &[(&str, &[&str], &str, &str)] = &[
     ("IdleInhibitManagerState", &["zwp_idle_inhibit_manager_v1"], "Drawing", "A video you can see keeps the screen on; one you can't see doesn't."),
     ("OutputPowerManagerState", &["zwlr_output_power_manager_v1"], "Shells", "Letting idle daemons such as swayidle turn the screen off and on. Refused while locked, except to turn it on."),
     ("OutputManagementState", &["zwlr_output_manager_v1"], "Shells", "Display tools such as wlr-randr, kanshi and wdisplays listing the monitors and changing their mode, place, rotation, scale and on/off, all at once or not at all."),
+    ("SecurityContextState", &["wp_security_context_manager_v1"], "Shells", "A sandbox such as Flatpak marking its apps, which then can't see the screen, the other windows or the screen settings."),
+    ("ExtImageCopyCaptureManagerV1", &["ext_image_copy_capture_manager_v1"], "Screen", "Apps taking pictures of a screen or a window, for screenshots, recording and sharing. Not for sandboxed apps."),
+    ("ExtOutputImageCaptureSourceManagerV1", &["ext_output_image_capture_source_manager_v1"], "Screen", "A screen to take pictures of."),
+    ("ExtForeignToplevelImageCaptureSourceManagerV1", &["ext_foreign_toplevel_image_capture_source_manager_v1"], "Screen", "A single window to take pictures of: flat and whole, wherever it stands."),
+    ("ZwlrScreencopyManagerV1", &["zwlr_screencopy_manager_v1"], "Screen", "The older way to take pictures of a screen, for tools such as grim and wf-recorder. Not for sandboxed apps."),
     ("ViewporterState", &["wp_viewporter"], "Drawing", "Scaling and cropping a buffer, as video players do."),
     ("FractionalScaleManagerState", &["wp_fractional_scale_manager_v1"], "Drawing", "Apps drawing sharp at 125%, 150% and other fractional scales, told the scale of the screen they are on."),
     ("SinglePixelBufferState", &["wp_single_pixel_buffer_manager_v1"], "Drawing", "Plain colour surfaces without a buffer to fill."),
@@ -189,8 +194,8 @@ const PROTOCOLS: &[(&str, &[&str], &str, &str)] = &[
     ("VirtualKeyboardManagerState", &["zwp_virtual_keyboard_manager_v1"], "Input", "On-screen keyboards and input methods typing keys."),
 ];
 
-/// States in the source that are not protocols.
-const NOT_PROTOCOLS: &[&str] = &["ModuleState", "SpatilState", "WgpuState"];
+/// States in the source that are not protocols, and globals listed under their state's name.
+const NOT_PROTOCOLS: &[&str] = &["ModuleState", "SpatilState", "WgpuState", "ZwlrOutputPowerManagerV1", "ZwlrOutputManagerV1"];
 
 fn compositor_sources() -> Result<Vec<String>, String> {
     fn walk(dir: &Path, out: &mut Vec<String>) -> Result<(), String> {
@@ -211,13 +216,19 @@ fn compositor_sources() -> Result<Vec<String>, String> {
     Ok(out)
 }
 
-/// Every `SomethingState::new…` in the compositor's source, as its name.
+/// Every `SomethingState::new…` in the compositor's source, as its name, and every global Spatil makes itself.
 fn states_created(sources: &[String]) -> Vec<String> {
     let mut out: Vec<String> = Vec::new();
     for source in sources {
         for (at, _) in source.match_indices("State::new") {
             let start = source[..at].rfind(|c: char| !c.is_ascii_alphanumeric() && c != '_').map_or(0, |i| i + 1);
             let name = format!("{}State", &source[start..at]);
+            if !out.contains(&name) {
+                out.push(name);
+            }
+        }
+        for made in source.split("create_global::<SpatilState, ").skip(1) {
+            let name = made.split([',', '>']).next().unwrap_or_default().trim().to_string();
             if !out.contains(&name) {
                 out.push(name);
             }
