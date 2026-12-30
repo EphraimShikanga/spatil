@@ -67,3 +67,14 @@ fn the_line_stays_clear_of_a_square_windows_corner() {
         assert!((x - window[0]).hypot(y - window[1]) >= 2.0, "{corner:?}: half the line's width fits between");
     }
 }
+
+#[test]
+fn a_stretch_of_edge_is_measured_from_the_screens_own_corner() {
+    for gap in [2.0, 8.0, 24.0] {
+        let round = Round::new(ZONE, gap);
+        for away in [gap * 2.0, 60.0] {
+            let at = round.at(round.corner(Corner::TopLeft) + round.from_corner(away));
+            assert!((at[0] - away).abs() < 0.01 || (at[1] - 40.0 - away).abs() < 0.01, "{gap} {away}: {at:?}");
+        }
+    }
+}

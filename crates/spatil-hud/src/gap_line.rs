@@ -12,13 +12,15 @@ const RADIUS: f32 = 1.1;
 pub struct Round {
     rect: [f32; 4],
     radius: f32,
+    /// From the edge of what it runs round.
+    inset: f32,
 }
 
 impl Round {
     pub fn new(zone: [f32; 4], gap: f32) -> Self {
         let [x, y, w, h] = zone;
         let (w, h) = ((w - gap).max(1.0), (h - gap).max(1.0));
-        Self { rect: [x + gap * 0.5, y + gap * 0.5, w, h], radius: (gap * RADIUS).min(w * 0.5).min(h * 0.5) }
+        Self { rect: [x + gap * 0.5, y + gap * 0.5, w, h], radius: (gap * RADIUS).min(w * 0.5).min(h * 0.5), inset: gap * 0.5 }
     }
 
     fn sides(&self) -> (f32, f32, f32) {
@@ -39,6 +41,12 @@ impl Round {
             Corner::BottomLeft => 2.0 * w + h + bend * 2.5,
             Corner::TopLeft => 2.0 * (w + h) + bend * 3.5,
         }
+    }
+
+    /// How far along from the middle of a corner the path is `away` from the screen's edge there.
+    pub fn from_corner(&self, away: f32) -> f32 {
+        let bend_ends = self.inset + self.radius;
+        self.sides().2 * 0.5 + (away - bend_ends).max(0.0)
     }
 
     /// The point this far along, going round again past the end.
@@ -112,7 +120,7 @@ pub struct GapLineUniform {
 }
 
 /// How many lines can be in the gap at once.
-pub const LINES: usize = 2;
+pub const LINES: usize = 3;
 
 pub struct GapLinePipeline {
     pipeline: wgpu::RenderPipeline,

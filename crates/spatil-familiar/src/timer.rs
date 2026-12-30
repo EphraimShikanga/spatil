@@ -219,6 +219,11 @@ impl Familiar {
         }
     }
 
+    /// How long it still runs, in words.
+    pub(crate) fn timer_left(&self) -> Option<String> {
+        self.timer.left().map(|(ms, _)| left(ms))
+    }
+
     pub(crate) fn pick_timer(&mut self, row: TimerRow) {
         match row {
             TimerRow::Start { ms, name } => self.timer.start(ms, name),

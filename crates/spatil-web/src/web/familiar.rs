@@ -205,7 +205,7 @@ impl FamiliarView {
         hud.text_runs.clear();
         hud.segments.clear();
         let familiar = &mut self.desk.familiar;
-        familiar.draw(hud, false);
+        familiar.draw(hud);
         familiar.publish_hud_text(hud);
         let look = self.fingerprint();
         if look == self.drawn {

@@ -75,6 +75,8 @@ pub struct Shell {
     /// How dark everything behind the app drawer gets, 0 to 0.9.
     pub drawer_dim: f32,
     pub hint_ms: f32,
+    /// How long the pointer rests on something before its label shows.
+    pub label_ms: f32,
     pub commands: Commands,
 }
 
@@ -105,6 +107,7 @@ impl Default for Shell {
             focused_orb: "rim".to_string(),
             drawer_dim: 0.55,
             hint_ms: 2200.0,
+            label_ms: 450.0,
             commands: Commands::default(),
         }
     }

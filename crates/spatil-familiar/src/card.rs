@@ -133,6 +133,7 @@ pub enum Target {
     SessionConfirm,
     PrivacyStop(usize),
     PrivacyApp(usize),
+    TimerStop,
     AlertAction(usize, usize),
     AlertStack(usize),
     AlertBody(usize),
@@ -593,7 +594,7 @@ impl Familiar {
     pub fn panel_height(&self, panel: Panel) -> f32 {
         let data = self.control_data();
         match panel {
-            Panel::Overview => crate::overview::height(&data, self.privacy_shown().len()),
+            Panel::Overview => crate::overview::height(&data, self.sign_rows().len()),
             Panel::Wifi => self.wifi_panel_height(&data),
             Panel::Bluetooth => self.bluetooth_height(),
         Panel::Sound => self.sound_height(),

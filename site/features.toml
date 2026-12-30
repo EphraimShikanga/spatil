@@ -687,7 +687,7 @@ status = "works"
 shipped = 2026-11-29
 phase = ""
 source = "Familiar backends"
-summary = "An amber light on the orb while any app uses the microphone, and the card names which."
+summary = "A ringed amber dot on the orb while any app hears or sees you. Rest the pointer on the orb and it says which."
 demo = "real"
 docs = "start/familiar"
 

@@ -161,7 +161,6 @@ pub struct AgentLook {
     pub marks: [f32; MARKS],
     pub alert: f32,
     pub focus: f32,
-    pub privacy: f32,
 }
 
 #[derive(Default)]
@@ -380,7 +379,6 @@ impl AgentRuntime {
             marks: self.marks(),
             alert: unit(&self.alert),
             focus: unit(&self.focus_ring),
-            privacy: unit(&self.privacy_light),
         }
     }
 

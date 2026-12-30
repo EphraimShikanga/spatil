@@ -20,7 +20,7 @@ pub struct OrbFrame {
     pub blend: f32,
     /// A native module in trouble: the amber arc at six.
     pub warn: f32,
-    /// Dial angle pointing from the orb toward the screen, where the alert pip sits.
+    /// Dial angle pointing from the orb toward the screen, where the alerts dot sits.
     pub facing: f32,
     pub agent: crate::agent::AgentLook,
     pub crown: crate::crown::CrownLook,
@@ -52,13 +52,13 @@ pub fn uniform(frame: &OrbFrame, params: &OrbParams, screen: [f32; 2], k: f32) -
         ambient: frame.ambient,
         hand: frame.hand,
         dial: frame.dial,
-        alert: a.alert,
         warn: frame.warn,
-        shape: [frame.card_radius * k, frame.blend * k, frame.facing, a.focus],
+        pad: 0.0,
+        shape: [frame.card_radius * k, frame.blend * k, 0.0, 0.0],
         // Level folds the hands with Listening's fold.
         agent_a: [a.fold.max(frame.level.dial), a.park, a.voice, a.tint],
         agent_b: [a.dim, a.step_alpha, a.step_angle, a.ring_hub],
-        agent_c: [a.solid_hub, a.arc, a.progress, a.privacy],
+        agent_c: [a.solid_hub, a.arc, a.progress, 0.0],
         marks: std::array::from_fn(|i| std::array::from_fn(|j| a.marks[i * 4 + j])),
         ink: palette.ink,
         hand_ink: palette.hand_ink,

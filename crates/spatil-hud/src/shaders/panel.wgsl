@@ -29,6 +29,7 @@ const RING: u32 = 11u;
 const BORDER: u32 = 12u;
 const STROKE: u32 = 13u;
 const TRIANGLE: u32 = 14u;
+const DOT: u32 = 15u;
 const RING_WIDTH_PX: f32 = 2.5;
 const TAU: f32 = 6.28318530718;
 const PI: f32 = 3.14159265359;
@@ -92,6 +93,8 @@ fn vs_main(
         pad = params.w * panel.screen.z + 1.0;
     } else if (kind == STROKE) {
         pad = extra.x;
+    } else if (kind == DOT) {
+        pad = params.w * panel.screen.z + 1.0;
     }
     let size = vec2<f32>(rect.z, rect.w);
     let corner = quad_corner(vertex_index);
@@ -378,6 +381,15 @@ fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
             lit = cover;
         }
         color = vec4<f32>(in.fill.rgb, in.fill.a * lit);
+    } else if (in.kind == DOT) {
+        let r = length(in.local);
+        let full = in.half_size.x;
+        let ring_w = in.extra.y * full;
+        let behind = 1.0 - smoothstep(-0.6, 0.6, r - full - in.level * k);
+        let core = (1.0 - smoothstep(-0.6, 0.6, r - in.extra.x * full)) * step(0.001, in.extra.x);
+        let ring = (1.0 - smoothstep(-0.6, 0.6, abs(r - full + ring_w * 0.5) - ring_w * 0.5)) * step(0.001, ring_w);
+        color = vec4<f32>(in.fill2.rgb, in.fill2.a * behind);
+        color = over(color, vec4<f32>(in.fill.rgb, in.fill.a * max(core, ring)));
     } else {
         let r = length(in.local);
         let outer = min(in.half_size.x, in.half_size.y);

@@ -1,19 +1,20 @@
 //! The orb while windows fill its screen: small in its corner, and whole again when it is needed.
 
 use spatil_config::{Corner, FocusedOrb};
-use spatil_hud::gap_line::{GapLine, Round};
+use spatil_hud::gap_line::{GapLine, LINES, Round};
 use spatil_hud::motion::Eased;
 use spatil_hud::widgets::{hex, mix};
 
 use crate::Familiar;
 use crate::agent::AgentPhase;
 use crate::geom::Rect;
+use crate::signs::LIGHT;
 
 /// The small clock's side, and the strip of screen it stands in.
-const CLOCK: f32 = 24.0;
+pub(crate) const CLOCK: f32 = 24.0;
 const CLOCK_STRIP: f32 = 36.0;
 /// How far its middle is from the edge the strip is on: the widest timer line passes beside it.
-const CLOCK_IN: f32 = 20.0;
+pub(crate) const CLOCK_IN: f32 = 20.0;
 /// The gap the rim is drawn for, and the rim's length in it.
 const RIM_GAP: f32 = 8.0;
 const RIM_LEN: f32 = 92.0;
@@ -91,7 +92,7 @@ fn stays_near(near: bool, far: f32, room: f32, reach: Reach) -> bool {
 }
 
 impl Familiar {
-    fn corner_point(&self) -> [f32; 2] {
+    pub(crate) fn corner_point(&self) -> [f32; 2] {
         let zone = self.zone.to_f32();
         let corner = self.orb_corner();
         [
@@ -151,7 +152,7 @@ impl Familiar {
     }
 
     /// How small it is. The drawer has it whole before it takes it from its corner.
-    fn small(&self) -> f32 {
+    pub(crate) fn small(&self) -> f32 {
         self.tuck.small.value.clamp(0.0, 1.0) * (1.0 - self.drawer.gathered())
     }
 
@@ -192,18 +193,30 @@ impl Familiar {
         self.tuck.small.snap(1.0);
     }
 
-    /// The piece of its rim the orb leaves in the gap, wrapped round its corner.
-    pub fn rim(&self) -> Option<GapLine> {
+    /// The piece of its rim the orb leaves in the gap, wrapped round its corner. The light has the corner while
+    /// it is on, and the rim is on both sides of it.
+    pub fn rim(&self) -> [Option<GapLine>; 2] {
         let small = self.small();
-        self.frame.as_ref()?;
-        if self.params.focused != FocusedOrb::Rim || self.stands_aside || small * RIM_LEN <= 1.0 {
-            return None;
+        if self.frame.is_none() || self.params.focused != FocusedOrb::Rim || self.stands_aside || small * RIM_LEN <= 1.0 {
+            return [None; 2];
         }
-        let gaps = self.gaps();
         let round = Round::new(self.zone.to_f32(), self.gap);
-        // A camera or microphone in use shows on the rim, as its light does on the orb.
-        let color = mix(hex("#AEB6C2"), self.params.palette.amber, self.agent.privacy_light());
-        Some(GapLine::about(round, round.corner(self.orb_corner()), RIM_LEN * gaps * small, self.gap * 0.5, color))
+        let (middle, len, width) = (round.corner(self.orb_corner()), RIM_LEN * self.gaps() * small, self.gap * 0.5);
+        let lit = self.agent.privacy_light();
+        let color = mix(hex("#AEB6C2"), self.params.palette.amber, lit);
+        // Its round ends are under the light's edge, so no timer's line shows between them.
+        let open = round.from_corner((LIGHT.max(self.gap) + LIGHT) * 0.5) * lit;
+        if open < 0.5 {
+            return [Some(GapLine::about(round, middle, len, width, color)), None];
+        }
+        let side = (len * 0.5 - open).max(0.0);
+        [-1.0, 1.0].map(|way| Some(GapLine::about(round, middle + way * (open + side * 0.5), side, width, color)))
+    }
+
+    /// The timer's line, and the rim over it.
+    pub fn gap_lines(&self) -> [Option<GapLine>; LINES] {
+        let [one, other] = self.rim();
+        [self.timer_line(), one, other]
     }
 
     /// The strip of its screen the small clock stands in: how wide, and whether it is on the right.
@@ -219,7 +232,7 @@ impl Familiar {
             "small": self.small(),
             "whole": self.orb_whole(),
             "near": self.tuck.near,
-            "rim": self.rim().map(|line| {
+            "rim": self.rim()[0].map(|line| {
                 let (from, to) = (line.round.at(line.from), line.round.at(line.from + line.len));
                 serde_json::json!({ "from": from, "to": to, "middle": line.round.at(line.from + line.len * 0.5), "len": line.len, "width": line.width })
             }),

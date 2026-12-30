@@ -23,6 +23,12 @@ fn run(familiar: &mut Familiar, seconds: f32) {
     }
 }
 
+/// The rim in one piece, as it is while nobody sees or hears you.
+fn whole(familiar: &Familiar) -> GapLine {
+    let [Some(line), None] = familiar.rim() else { panic!("one piece") };
+    line
+}
+
 fn in_corner(familiar: &Familiar, by: f64) -> Point {
     let [x, y] = familiar.corner_point().map(f64::from);
     Point::new(if x > 0.0 { x - by } else { by }, if y > 0.0 { y - by } else { by })
@@ -34,7 +40,7 @@ fn the_rim_wraps_the_orbs_own_corner_and_the_orb_is_gone() {
         let mut f = familiar(FocusedOrb::Rim);
         f.preview_orb_corner(corner);
         run(&mut f, 2.0);
-        let line = f.rim().expect("a rim");
+        let line = whole(&f);
         assert!((line.len - RIM_LEN).abs() < 0.5, "{corner:?}: {}", line.len);
         let [x, y] = line.round.at(line.from + line.len * 0.5);
         let [cx, cy] = f.corner_point();
@@ -50,7 +56,7 @@ fn the_small_clock_stands_in_its_strip_in_every_corner() {
         let mut f = familiar(FocusedOrb::Clock);
         f.preview_orb_corner(corner);
         run(&mut f, 2.0);
-        assert!(f.rim().is_none());
+        assert_eq!(f.rim(), [None, None]);
         let frame = f.frame.as_ref().unwrap();
         assert!((frame.rect[2] - CLOCK).abs() < 0.2);
         assert_eq!(frame.small[0], 1.0);
@@ -87,7 +93,7 @@ fn nothing_focused_leaves_the_orb_whole_and_no_rim() {
     let mut f = familiar(FocusedOrb::Rim);
     f.focused = false;
     run(&mut f, 1.0);
-    assert!(f.rim().is_none() && f.orb_whole());
+    assert!(f.rim() == [None, None] && f.orb_whole());
     assert_eq!(f.frame.as_ref().unwrap().rect, f.orb_rect().unwrap().to_f32());
 }
 
@@ -136,7 +142,7 @@ fn a_pointer_on_a_panel_beside_the_corner_is_not_at_it() {
     f.pointer = Point::new(1910.0, 30.0);
     run(&mut f, 1.0);
     assert!(!f.orb_whole());
-    let line = f.rim().unwrap();
+    let line = whole(&f);
     let [_, y] = line.round.at(line.from + line.len * 0.5);
     assert!(y > 40.0, "and the rim is inside what the panel leaves: {y}");
 }
@@ -192,9 +198,12 @@ fn with_animations_off_it_changes_at_once() {
 fn a_camera_in_use_shows_on_the_rim() {
     let mut f = familiar(FocusedOrb::Rim);
     run(&mut f, 2.0);
-    let quiet = f.rim().unwrap().color;
+    let quiet = whole(&f).color;
     f.agent.privacy = true;
     run(&mut f, 2.0);
-    let lit = f.rim().unwrap().color;
-    assert!(lit != quiet && (lit[0] - f.params.palette.amber[0]).abs() < 0.02);
+    let [Some(one), Some(other)] = f.rim() else { panic!("a piece on both sides of the light") };
+    for piece in [one, other] {
+        assert!(piece.color != quiet && (piece.color[0] - f.params.palette.amber[0]).abs() < 0.02);
+    }
+    assert!((one.len - other.len).abs() < 0.01 && one.from + one.len < other.from, "with room for the light between them");
 }

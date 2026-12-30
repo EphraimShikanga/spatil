@@ -270,7 +270,7 @@ fn direct_camera_users_merge_without_duplicating_a_pid() {
     let merged = merge_direct_camera(&[mic.clone(), cam.clone()], &direct);
     let discord = PrivacyUser { kind: PrivacyKind::Camera, app: "Discord".into(), pid: Some(4242), node_ids: vec![] };
     assert_eq!(merged, vec![mic, cam, discord]);
-    assert_eq!(PrivacyKind::Camera.what(), "Camera");
+    assert_eq!(PrivacyKind::Camera.does(), "sees you");
     assert_eq!((PrivacyKind::Microphone.icon(), PrivacyKind::Camera.icon()), ("privacy-mic", "privacy-camera"));
     let svg = include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/../../assets/icons/familiar/privacy-camera.svg"));
     assert!(svg.contains(r#"viewBox="0 0 24 24""#) && svg.contains("#F2F4F8"));

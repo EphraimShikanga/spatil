@@ -1189,7 +1189,7 @@
           "description": [
             {
               "kind": "p",
-              "text": "Text, for the control centre, tooltips and menus. Hover a background app's icon for ~450ms and its name appears. `font` takes a generic family (sans-serif, monospace, serif) or a concrete face name; anything your system has, including non-Latin scripts and colour emoji, since shaping falls back across the whole font database."
+              "text": "Text, for the control centre, tooltips and menus. Rest the pointer on a background app's icon and its name appears; `label_ms` says how soon. `font` takes a generic family (sans-serif, monospace, serif) or a concrete face name; anything your system has, including non-Latin scripts and colour emoji, since shaping falls back across the whole font database."
             }
           ],
           "name": "font",
@@ -1247,6 +1247,14 @@
           "summary": "how long a small line such as \"Super+space to step back\" stays, in ms (1000 to 10000)",
           "type": "integer",
           "value": "2200"
+        },
+        {
+          "description": [],
+          "name": "label_ms",
+          "optional": false,
+          "summary": "how long the pointer rests on the orb or on an icon before its label shows, in ms (150 to 3000)",
+          "type": "integer",
+          "value": "450"
         }
       ],
       "name": "shell"

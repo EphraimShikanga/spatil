@@ -208,7 +208,8 @@ impl Default for Capture {
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct PrivacyRow {
-    pub what: String,
+    /// What the app does, after its name: "hears you".
+    pub does: &'static str,
     pub app: String,
     pub icon: &'static str,
     /// The camera has no safe stop, so its row has no button.
@@ -510,8 +511,8 @@ impl Demo {
             calm_world: true,
             confirm: Some(SessionAction::ShutDown),
             privacy: vec![
-                PrivacyRow { what: s("Microphone"), app: s("Discord"), icon: "privacy-mic", stoppable: true },
-                PrivacyRow { what: s("Sharing your screen"), app: s("Firefox"), icon: "privacy-screen", stoppable: true },
+                PrivacyRow { does: "hears you", app: s("Discord"), icon: "privacy-mic", stoppable: true },
+                PrivacyRow { does: "sees your screen", app: s("Firefox"), icon: "privacy-screen", stoppable: true },
             ],
             alerts: vec![
                 alert(
@@ -685,7 +686,7 @@ impl Demo {
     pub fn stop_privacy(&mut self, index: usize) -> bool {
         if index < self.privacy.len() {
             let row = self.privacy.remove(index);
-            log(&format!("stop {} for {}", row.what.to_lowercase(), row.app));
+            log(&format!("stop: {} {}", row.app, row.does));
         }
         self.privacy.is_empty()
     }

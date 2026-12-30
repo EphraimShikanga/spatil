@@ -103,10 +103,11 @@ pub enum PrivacyKind {
 }
 
 impl PrivacyKind {
-    pub fn what(self) -> &'static str {
+    /// Said after the app's name.
+    pub fn does(self) -> &'static str {
         match self {
-            Self::Microphone => "Microphone",
-            Self::Camera => "Camera",
+            Self::Microphone => "hears you",
+            Self::Camera => "sees you",
         }
     }
 

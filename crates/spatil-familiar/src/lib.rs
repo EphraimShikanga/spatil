@@ -20,6 +20,7 @@ pub mod orb;
 pub mod overview;
 pub mod panels;
 pub mod sample;
+pub mod signs;
 pub mod system;
 pub mod timer;
 pub mod tooltip;
@@ -61,6 +62,8 @@ pub struct Theme {
     pub fades: bool,
     /// How long a hint stays.
     pub hint_ms: f32,
+    /// How long the pointer rests before a label shows.
+    pub label_ms: f32,
     /// How long the app drawer takes to open, in seconds.
     pub drawer_s: f32,
     /// How dark the drawer's monitor gets behind it.
@@ -84,6 +87,7 @@ impl Theme {
             still: !config.animation.enabled,
             fades: config.reduced_motion(),
             hint_ms: config.shell.hint_ms,
+            label_ms: config.shell.label_ms,
             drawer_s: config.animation.drawer_ms / 1000.0,
             drawer_dim: config.shell.drawer_dim,
             finds: finds::KINDS.into_iter().filter(|(name, _)| config.search.finds(name)).map(|(_, kind)| kind).collect(),
@@ -113,6 +117,8 @@ pub struct Familiar {
     pub focused: bool,
     /// The gap round them, in Familiar's units.
     pub gap: f32,
+    /// What the amber arc is about.
+    pub trouble: Vec<String>,
     pub reach: Reach,
     /// The apps whose idle inhibitors count now, by name.
     pub kept_by: Vec<String>,
@@ -187,6 +193,7 @@ impl Familiar {
             capture: sample::Capture::default(),
             module_names: Vec::new(),
             orb: OrbRuntime::default(),
+            trouble: Vec::new(),
             tuck: Tuck::default(),
             agent: AgentRuntime::default(),
             banner: BannerRuntime::default(),
@@ -263,20 +270,22 @@ impl Familiar {
             || self.timer.is_running()
     }
 
-    /// Draws everything but the overlay into the HUD's base layer; `warn` lights the amber arc.
-    pub fn draw(&mut self, hud: &mut HudRenderer, warn: bool) {
+    /// Draws everything but the overlay into the HUD's base layer.
+    pub fn draw(&mut self, hud: &mut HudRenderer) {
         let open = self.frame.as_ref().map_or(0.0, |frame| frame.open);
         if let Some(frame) = self.frame.as_mut() {
-            frame.warn = warn as u8 as f32;
+            frame.warn = !self.trouble.is_empty() as u8 as f32;
         }
         self.module_slots.clear();
         hud.tray_layout.clear();
         if self.drawer.flown() {
-            return self.draw_drawer(hud);
+            self.draw_drawer(hud);
+            return self.draw_dots(hud);
         }
         self.draw_card(hud, open);
         self.draw_banner(hud);
         self.draw_crown(hud);
         self.draw_level(hud);
+        self.draw_dots(hud);
     }
 }

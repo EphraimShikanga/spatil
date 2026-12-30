@@ -13,12 +13,14 @@ There's no taskbar and no status bar. The orb sits in a corner (<Key k="shell.fa
 - **Put it anywhere.** Drag it to any corner of any screen and Spatil remembers both in `~/.local/state/spatil/state.toml`. Its card, Level, banners and crown open on the screen it is on. Delete that file, or change <Key k="shell.familiar_corner" /> yourself, and your setting wins again.
 - **It shrinks while you work.** When windows fill its screen, only a piece of its rim stays, or a small clock (<Key k="shell.focused_orb" value />). Move to its corner and the whole orb is back. See [The orb gets out of the way](/docs/start/tiling/#the-orb-gets-out-of-the-way).
 - **The second hand is your cursor.** Leave the mouse alone for <Key k="shell.idle_ms" value /> ms and the cursor glides onto the orb and sweeps as its second hand. It doesn't while the orb is small. Touch the mouse and it's yours again.
-- **An amber arc means trouble**, such as a critical battery or no network. Otherwise the orb shows nothing extra.
-- **An amber light means the microphone is on.** It stays lit while any app records, and the control centre says which app it is.
+- **It tells you what is going on.** Rest the pointer on it and a small label lists everything the orb shows now, such as "Google Chrome hears you", "3 new alerts" or "Timer: 4 minutes left". Each line starts with the same sign the orb shows. <Key k="shell.label_ms" value /> ms is how long you rest first.
+- **An amber dot with a ring means someone hears or sees you.** It stays lit while any app uses the microphone or the camera. It is there on the small clock, on the rim and over a fullscreen window too.
+- **An amber arc means trouble**: a nearly empty battery, or no network.
+- **A small dot means new alerts.** It is hollow while Focus is on.
 - **It shows what's playing.** A crown on the orb shows the track from any MPRIS player, and the media keys control it.
 - **It becomes the app drawer.** Tap <kbd>Super</kbd> and it flies to the middle of the screen and opens into [every app you have](/docs/start/app-drawer/), with one box that finds apps, windows, workspaces and these panels.
 - **It tells you when a timer is over.** Type ["timer 10"](/docs/start/app-drawer/#start-a-timer) in the drawer, and a line round the screen shows what is left.
-- **Its rim turns blue while something keeps the screen awake**, such as a video you're watching or Keep awake. Hover it to see who ([Idle and Keep awake](/docs/configure/session/#idle-and-keep-awake)).
+- **Its rim turns blue while something keeps the screen awake**, such as a video you're watching or Keep awake. Its label says who ([Idle and Keep awake](/docs/configure/session/#idle-and-keep-awake)).
 - **It's the volume and brightness display.** Press those keys and the hands fold away while the orb's twelve marks fill to the new level.
 
 The orb's colour, accent and size are <Key k="shell.familiar_color" />, <Key k="shell.familiar_accent" /> and <Key k="shell.familiar_size" />.
@@ -27,8 +29,9 @@ The orb's colour, accent and size are <Key k="shell.familiar_color" />, <Key k="
 
 Click the orb. One card opens beside it. <kbd>Esc</kbd> or a click outside closes it.
 
-- **Running in background:** your tray apps. Click one for its menu.
-- **Apps, Windows, Map, Alerts:** the places the card can go. Apps opens [the app drawer](/docs/start/app-drawer/), and Alerts is live. Windows and Map show sample data until they are built.
+- **Who hears and sees you** is at the top, one line each, with the same ringed dot as the orb. **Stop** ends it for the microphone. Below it are a running timer and what keeps the screen awake. With nothing going on, these lines aren't there.
+- **Running in background:** your tray apps. Click one for its menu. It hides when there are none.
+- **Apps, Windows, Map, Alerts:** the places the card can go. Apps opens [the app drawer](/docs/start/app-drawer/), and Alerts shows your messages, with how many are new. Windows and Map show sample data until they are built.
 - **Wi-Fi, Bluetooth, Battery, Focus.** Click a tile's switch to turn it on or off, and its name to open its panel. The Wi-Fi panel lists networks and connects, with the password right in the list. No app hears what you type there.
 - **Night light, Keep awake, the scene, Capture.** Capture [takes screenshots](/docs/start/screenshots/) of a window, an area, a workspace or the whole view. Keep awake stops the system from idling or sleeping while it's on. The scene toggle switches between [Strata and Aether](/docs/start/strata-and-aether/).
 - **Volume and brightness** sliders. The link at the end of the brightness row opens Displays, where you arrange your screens and set each one's brightness and scale ([Outputs](/docs/configure/outputs/#in-familiar)).

@@ -11,15 +11,15 @@ struct OrbUniform {
     ambient: f32,
     hand: f32,
     dial: f32,
-    alert: f32,
     warn: f32,
-    // x: card corner radius px, y: smooth-union blend px, z: dial angle facing the screen, w: focus.
+    pad: f32,
+    // x: card corner radius px, y: smooth-union blend px
     shape: vec4<f32>,
     // fold, park, voice, tint
     agent_a: vec4<f32>,
     // dim, step alpha, step angle, ring hub
     agent_b: vec4<f32>,
-    // solid hub, arc alpha, arc fraction, privacy
+    // solid hub, arc alpha, arc fraction
     agent_c: vec4<f32>,
     marks: array<vec4<f32>, 3>,
     ink: vec4<f32>,
@@ -496,21 +496,6 @@ fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
         f = over(f, vec4<f32>(dark, fill(d - hub_inner, aa) * smoothstep(0.0, 0.2 * UNIT, hub_inner)));
 
         color = over(color, f);
-    }
-
-    if (orb.alert > 0.001) {
-        let focus = orb.shape.w;
-        let pip_d = length(p - dial(orb.shape.z) * (24.04 * UNIT));
-        color = over(color, vec4<f32>(dark, fill(pip_d - 6.0 * UNIT, aa) * orb.alert));
-        color = over(color, vec4<f32>(accent, fill(pip_d - 4.2 * UNIT, aa) * orb.alert * (1.0 - focus)));
-        let hollow = abs(pip_d - 3.4 * UNIT) - 0.7 * UNIT;
-        color = over(color, vec4<f32>(orb.quiet.rgb, fill(hollow, aa) * orb.alert * focus));
-    }
-
-    if (orb.agent_c.w > 0.001) {
-        let light_d = length(p - dial(0.0) * (21.5 * UNIT));
-        color = over(color, vec4<f32>(dark, fill(light_d - 5.4 * UNIT, aa) * orb.agent_c.w));
-        color = over(color, vec4<f32>(orb.amber.rgb, fill(light_d - 3.6 * UNIT, aa) * orb.agent_c.w));
     }
 
     color.a *= orb.small.x;

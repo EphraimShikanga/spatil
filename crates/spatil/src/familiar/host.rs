@@ -81,6 +81,19 @@ fn local_date() -> Option<(i32, i32, i32)> {
     Some((tm.tm_wday, tm.tm_mday, tm.tm_mon))
 }
 
+/// What the orb's amber arc is about, in words.
+fn trouble(modules: &[ModuleState]) -> Vec<String> {
+    modules
+        .iter()
+        .filter(|m| m.urgent)
+        .filter_map(|m| match m.id {
+            ModuleId::Network => Some("No network".to_string()),
+            ModuleId::Battery => Some(format!("Battery low: {}%", (m.level.unwrap_or(0.0) * 100.0).round())),
+            ModuleId::Bluetooth | ModuleId::Audio | ModuleId::Tray(_) | ModuleId::Orb => None,
+        })
+        .collect()
+}
+
 pub fn date_line() -> String {
     const DAYS: [&str; 7] = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
     const MONTHS: [&str; 12] = [
@@ -663,14 +676,14 @@ impl SpatilState {
             shrink: flight.arrow_shrink,
         });
         self.sync_module_icons(&modules);
-        let warn = modules.iter().any(|m| m.urgent && !matches!(m.id, ModuleId::Tray(_)));
+        self.familiar.trouble = trouble(&modules);
         let hud = &mut self.wgpu_state.hud;
         hud.panels.clear();
         hud.text_runs.clear();
         hud.segments.clear();
-        self.familiar.draw(hud, warn);
+        self.familiar.draw(hud);
         self.wgpu_state.orb_frame = self.familiar.frame.clone();
-        self.wgpu_state.gap_lines = [self.familiar.timer_line(), self.familiar.rim()];
+        self.wgpu_state.gap_lines = self.familiar.gap_lines();
         let on = self.drawer_output().unwrap_or_default();
         self.wgpu_state.drawer_dim = (on, self.familiar.drawer_dim());
         self.familiar.tick_tooltip(dt_ms);

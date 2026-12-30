@@ -71,7 +71,7 @@ impl SpatilState {
         self.live_privacy()
             .iter()
             .map(|u| PrivacyRow {
-                what: u.kind.what().to_string(),
+                does: u.kind.does(),
                 app: spatil_services::sanitize::sanitize(&u.app),
                 icon: u.kind.icon(),
                 stoppable: u.kind != PrivacyKind::Camera,

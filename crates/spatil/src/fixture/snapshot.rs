@@ -806,7 +806,7 @@ fn hud_frame(gpu: &WgpuState) -> String {
 
 impl SpatilState {
     /// Toggle states and stand-in tray pixmaps the design's sample data implies.
-    fn prepare_fixture(&mut self) {
+    pub(super) fn prepare_fixture(&mut self) {
         self.familiar.card.keep_awake = true;
         self.familiar.agent.focus = false;
         let scale = self.wgpu_state.hud.scale;

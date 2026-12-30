@@ -9,6 +9,7 @@ use crate::control::ControlData;
 use crate::sample::Source;
 use crate::Familiar;
 use crate::sample::PrivacyRow;
+use crate::signs::{IN_A_LINE, Mark};
 use crate::system::Request;
 
 const GAP: f32 = 14.0;
@@ -18,7 +19,7 @@ const PAD_NEAR: f32 = 12.0;
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Section {
     /// Who is using the microphone, camera or screen, while it is on.
-    Privacy,
+    Signs,
     Tray,
     Destinations,
     Tiles,
@@ -28,11 +29,11 @@ pub enum Section {
 }
 
 /// Far edge to orb, with each section's height; the tray and brightness drop out when absent,
-/// and `privacy` rows (46 tall, 6 apart) come above everything while privacy is on.
-pub fn sections(data: &ControlData, privacy: usize) -> Vec<(Section, f32)> {
+/// and what is going on, `rows` of it (46 tall, 6 apart), comes above everything.
+pub fn sections(data: &ControlData, rows: usize) -> Vec<(Section, f32)> {
     let mut out = Vec::new();
-    if privacy > 0 {
-        out.push((Section::Privacy, 46.0 * privacy as f32 + 6.0 * (privacy - 1) as f32));
+    if rows > 0 {
+        out.push((Section::Signs, 46.0 * rows as f32 + 6.0 * (rows - 1) as f32));
     }
     if !data.tray.is_empty() {
         out.push((Section::Tray, 32.0));
@@ -46,15 +47,15 @@ pub fn sections(data: &ControlData, privacy: usize) -> Vec<(Section, f32)> {
     out
 }
 
-pub fn height(data: &ControlData, privacy: usize) -> f32 {
-    let s = sections(data, privacy);
+pub fn height(data: &ControlData, rows: usize) -> f32 {
+    let s = sections(data, rows);
     PAD_FAR + s.iter().map(|(_, h)| h).sum::<f32>() + GAP * (s.len() as f32 - 1.0) + PAD_NEAR
 }
 
 /// Each section's top: stacked from the far edge for bottom corners, from the orb for top ones.
-pub fn tops(corner: Corner, card: [f32; 4], data: &ControlData, privacy: usize) -> Vec<(Section, f32)> {
+pub fn tops(corner: Corner, card: [f32; 4], data: &ControlData, rows: usize) -> Vec<(Section, f32)> {
     let bottom = matches!(corner, Corner::BottomLeft | Corner::BottomRight);
-    let mut s = sections(data, privacy);
+    let mut s = sections(data, rows);
     if !bottom {
         s.reverse();
     }
@@ -103,10 +104,10 @@ impl Familiar {
 
     pub fn draw_overview(&mut self, c: &mut Canvas, card: [f32; 4], corner: Corner, data: &ControlData) {
         let x0 = card[0];
-        let privacy = self.privacy_shown().len();
-        for (section, top) in tops(corner, card, data, privacy) {
+        let rows = self.sign_rows().len();
+        for (section, top) in tops(corner, card, data, rows) {
             match section {
-                Section::Privacy => self.draw_privacy(c, x0, top),
+                Section::Signs => self.draw_signs(c, x0, top),
                 Section::Tray => self.draw_tray(c, x0, top, data),
                 Section::Destinations => self.draw_destinations(c, x0, top),
                 Section::Tiles => self.draw_tiles(c, x0, top, data),
@@ -117,34 +118,41 @@ impl Familiar {
         }
     }
 
-    fn draw_privacy(&mut self, c: &mut Canvas, x0: f32, top: f32) {
+    /// A line for each sign without a tile: who sees or hears you, a timer, who keeps the screen awake.
+    fn draw_signs(&mut self, c: &mut Canvas, x0: f32, top: f32) {
         use spatil_hud::canvas::{Align, Run};
         use spatil_hud::render::panel::PanelInstance;
-        for (i, row) in self.privacy_shown().to_vec().into_iter().enumerate() {
+        for (i, sign) in self.sign_rows().into_iter().enumerate() {
             let y = top + 52.0 * i as f32;
             let rect = [x0 + 16.0, y, 348.0, 46.0];
-            c.plate(&format!("privacy.{i}"), rect, 13.0, hex("#231E16"));
-            // `inset 0 0 0 1px rgba(245,165,36,.22)` over the row's own #231E16.
-            let ring = widgets::over("#F5A524", 0.22, "#231E16");
-            c.panel(&format!("privacy.{i}.ring"), "outline", PanelInstance::outline(rect, 13.0, 1.0, widgets::with_canvas_alpha(c, ring)), Some(ring));
-            c.plate(&format!("privacy.{i}.dot"), [x0 + 28.0, y + 19.0, 8.0, 8.0], 4.0, hex("#F5A524"));
-            c.icon(&format!("privacy.{i}.icon"), row.icon, x0 + 46.0, y + 15.0);
-            let runs = [
-                Run::text(format!("{} · ", row.what), 400, hex("#F2F4F8")).id(format!("privacy.{i}.what")),
-                Run::text(row.app.clone(), 500, hex("#F2F4F8")).id(format!("privacy.{i}.app")).underline(),
-            ];
-            let what_w = c.measure(&format!("{} · ", row.what), 12.5, 400, 0.0);
-            let app_w = c.measure(&row.app, 12.5, 500, 0.0);
-            c.flow(&format!("privacy.{i}.what"), &runs, x0 + 72.0, y + 14.5, 226.0, 12.5, 17.0, Align::Left);
-            self.card.hits.push(Target::PrivacyApp(i), [x0 + 72.0 + what_w, y + 14.5, app_w, 17.0]);
-            if !row.stoppable {
-                continue;
+            let watched = sign.mark == Mark::Watched;
+            c.plate(&format!("sign.{i}"), rect, 13.0, hex(if watched { "#231E16" } else { "#1D2128" }));
+            if watched {
+                // `inset 0 0 0 1px rgba(245,165,36,.22)` over the row's own #231E16.
+                let ring = widgets::over("#F5A524", 0.22, "#231E16");
+                c.panel(&format!("sign.{i}.ring"), "outline", PanelInstance::outline(rect, 13.0, 1.0, widgets::with_canvas_alpha(c, ring)), Some(ring));
             }
+            c.panel(&format!("sign.{i}.mark"), "sign", self.mark(sign.mark, [x0 + 32.0, y + 23.0], IN_A_LINE), None);
+            c.icon_in(&format!("sign.{i}.icon"), sign.icon, [x0 + 48.0, y + 15.0, 16.0, 16.0], &[]);
+            let (color, left) = (hex("#F2F4F8"), x0 + 74.0);
+            let mut runs = Vec::new();
+            if let Some(app) = &sign.app {
+                let room = 224.0 - c.measure(&format!(" {}", sign.text), 12.5, 400, 0.0);
+                let (app, _) = spatil_hud::text::fit(app, &c.font, 12.5, 500, room);
+                runs.push(Run::text(app.clone(), 500, color).id(format!("sign.{i}.app")).underline());
+                if let Some(goes) = sign.goes {
+                    self.card.hits.push(goes, [left, y + 14.5, c.measure(&app, 12.5, 500, 0.0), 17.0]);
+                }
+            }
+            let text = if runs.is_empty() { sign.text } else { format!(" {}", sign.text) };
+            runs.push(Run::text(text, 400, color).id(format!("sign.{i}.text")));
+            c.flow(&format!("sign.{i}.line"), &runs, left, y + 14.5, 224.0, 12.5, 17.0, Align::Left);
+            let Some(stops) = sign.stops else { continue };
             let w = c.measure("Stop", 12.0, 500, 0.0) + 24.0;
             let stop = [x0 + 358.0 - w, y + 6.0, w, 34.0];
-            c.plate(&format!("privacy.{i}.stop"), stop, 9.0, hex("#3A3120"));
-            widgets::centred_text(c, &format!("privacy.{i}.stop"), "Stop", stop, 12.0, 500, hex("#F2F4F8"));
-            self.card.hits.push(Target::PrivacyStop(i), stop);
+            c.plate(&format!("sign.{i}.stop"), stop, 9.0, hex(if watched { "#3A3120" } else { "#2B3037" }));
+            widgets::centred_text(c, &format!("sign.{i}.stop"), "Stop", stop, 12.0, 500, color);
+            self.card.hits.push(stops, stop);
         }
     }
 
@@ -182,8 +190,14 @@ impl Familiar {
             let fill = widgets::fill("#1D2128", self.hovering(&target));
             c.plate(&format!("dest.{name}.plate"), rect, 14.0, fill);
             c.icon(&format!("dest.{name}.icon"), name, x + 31.0, top + 10.0);
-            let w = c.measure(label, 11.5, 500, 0.0);
-            c.text(&format!("dest.{name}.label"), label, x + (81.0 - w) * 0.5, top + 35.0, 11.5, 500, 0.0, hex("#9AA3AF"));
+            let alerts = if target == Target::Destination(Destination::Alerts) { self.agent.alerts } else { 0 };
+            let label = if alerts > 0 { format!("{alerts} new") } else { label.to_string() };
+            if alerts > 0 {
+                let mark = self.mark(Mark::Alerts { held: self.agent.focus }, [x + 50.0, top + 13.0], IN_A_LINE);
+                c.panel(&format!("dest.{name}.mark"), "sign", mark, None);
+            }
+            let w = c.measure(&label, 11.5, 500, 0.0);
+            c.text(&format!("dest.{name}.label"), &label, x + (81.0 - w) * 0.5, top + 35.0, 11.5, 500, 0.0, hex("#9AA3AF"));
             self.card.hits.push(target, rect);
         }
     }
@@ -408,6 +422,7 @@ impl Familiar {
             Target::Toggle(Toggle::KeepAwake) => self.ask(Request::KeepAwake(!self.card.keep_awake)),
             Target::PrivacyStop(i) => self.privacy_stop(i),
             Target::PrivacyApp(i) => self.privacy_fly(i),
+            Target::TimerStop => self.pick_timer(crate::timer::TimerRow::Stop),
             Target::Toggle(Toggle::World) => self.ask(Request::ToggleScene),
             Target::Focus => self.agent.focus = !self.agent.focus,
             Target::WifiChip => self.set_wireless_enabled(!self.control_data().wifi_on),

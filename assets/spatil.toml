@@ -302,9 +302,9 @@ spotlight_fill = 0.55             # how much of the view a shell-launched window
 icon_theme = ""                   # tray icon theme; empty = follow your GTK setting,
                                   # then fall back to Adwaita / breeze / Papirus / hicolor
 
-# Text, for the control centre, tooltips and menus. Hover a background app's icon
-# for ~450ms and its name appears. `font` takes a generic family (sans-serif, monospace, serif) or a
-# concrete face name; anything your system has, including non-Latin scripts and
+# Text, for the control centre, tooltips and menus. Rest the pointer on a background
+# app's icon and its name appears; `label_ms` says how soon. `font` takes a generic
+# family (sans-serif, monospace, serif) or a concrete face name; anything your system has, including non-Latin scripts and
 # colour emoji, since shaping falls back across the whole font database.
 font = "sans-serif"
 font_size = 12
@@ -324,6 +324,8 @@ focused_orb = "rim"               # "rim" | "clock"
 drawer_dim = 0.55                 # how dark everything behind the app drawer gets: 0 (not at all) to 0.9
 hint_ms = 2200                    # how long a small line such as "Super+space to step back" stays, in
                                   # ms (1000 to 10000)
+label_ms = 450                    # how long the pointer rests on the orb or on an icon before its
+                                  # label shows, in ms (150 to 3000)
 
 # Clicking a status tile (wifi, bluetooth, volume, battery) opens the control
 # application you already have installed -- Spatil does not reimplement them. It opens

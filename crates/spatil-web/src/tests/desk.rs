@@ -40,7 +40,7 @@ fn frame(d: &mut Desk, ms: f64) {
         hud.panels.clear();
         hud.text_runs.clear();
         hud.segments.clear();
-        d.familiar.draw(hud, false);
+        d.familiar.draw(hud);
         d.familiar.publish_hud_text(hud);
     });
 }

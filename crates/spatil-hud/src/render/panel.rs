@@ -45,6 +45,8 @@ pub enum PanelKind {
     /// `clip-path: polygon(50% 100%, 0 0, 100% 0)`: a triangle on the rect's top edge with
     /// its apex at the bottom centre.
     Triangle = 14,
+    /// A [`Dot`]: a core and a ring round it, on a dark disc.
+    Dot = 15,
 }
 
 #[repr(C)]
@@ -185,6 +187,15 @@ impl PanelInstance {
         Self::base(rect, 0.0, PanelKind::Triangle, 0.0, color)
     }
 
+    /// `dot` with its middle at `centre`.
+    pub fn dot(centre: [f32; 2], dot: Dot) -> Self {
+        let rect = [centre[0] - dot.size * 0.5, centre[1] - dot.size * 0.5, dot.size, dot.size];
+        let mut p = Self::base(rect, dot.size * 0.5, PanelKind::Dot, dot.edge, dot.color);
+        p.color2 = dot.behind;
+        p.extra = [dot.core, dot.ring, 0.0, 0.0];
+        p
+    }
+
     pub fn alpha(mut self, alpha: f32) -> Self {
         self.params[1] *= alpha;
         self
@@ -262,9 +273,43 @@ impl PanelInstance {
 
     pub fn kind(&self) -> Option<PanelKind> {
         use PanelKind::*;
-        [Surface, Highlight, Rule, Fill, Arc, Outline, Drop, Gradient, Grid, Dots, Ring, Border, Stroke, Triangle]
+        [Surface, Highlight, Rule, Fill, Arc, Outline, Drop, Gradient, Grid, Dots, Ring, Border, Stroke, Triangle, Dot]
             .into_iter()
             .find(|k| *k as u8 as f32 == self.params[2])
+    }
+}
+
+/// Every round sign: only its size, its colours and these shares change.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Dot {
+    /// Across, without the edge.
+    pub size: f32,
+    pub color: [f32; 4],
+    /// How much of the size the filled middle takes: 1 is a plain dot, 0 is hollow.
+    pub core: f32,
+    /// How thick the ring is, as a share of the radius: 0 is none.
+    pub ring: f32,
+    /// The disc behind it, `edge` pixels larger all round.
+    pub behind: [f32; 4],
+    pub edge: f32,
+}
+
+impl Dot {
+    pub fn plain(size: f32, color: [f32; 4]) -> Self {
+        Self { size, color, core: 1.0, ring: 0.0, behind: [0.0; 4], edge: 0.0 }
+    }
+
+    pub fn ringed(size: f32, color: [f32; 4]) -> Self {
+        Self { core: 0.5, ring: 0.23, ..Self::plain(size, color) }
+    }
+
+    pub fn hollow(size: f32, color: [f32; 4]) -> Self {
+        Self { core: 0.0, ring: 0.34, ..Self::plain(size, color) }
+    }
+
+    /// On a disc of `color`, which shows between the middle and the ring too.
+    pub fn on(self, color: [f32; 4], edge: f32) -> Self {
+        Self { behind: color, edge, ..self }
     }
 }
 

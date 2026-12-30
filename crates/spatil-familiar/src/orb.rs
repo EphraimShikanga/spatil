@@ -457,7 +457,9 @@ impl Familiar {
             on_orb || self.level_contains(point) || module.is_some() || (self.menu_is_open() && self.menu_contains(point));
         // No hover tooltips on card items.
         let in_card = self.card_contains(point);
-        let orb_tip = self.kept_awake() && !self.orb.expanded && self.orb_contains(point);
+        // The volume, a message and the music strip are where the label would be.
+        let taken = self.level_out() || self.banner.out() || self.crown_out() || self.orb_dragging();
+        let orb_tip = !self.orb.expanded && !taken && self.orb_contains(point) && !self.signs().is_empty();
         let tray_tip = module.filter(|id| matches!(id, crate::module::ModuleId::Tray(_)) && !in_card);
         self.set_hovered_module(if orb_tip { Some(crate::module::ModuleId::Orb) } else { tray_tip });
         Hover { on_orb, over_hud }

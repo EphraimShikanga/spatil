@@ -230,9 +230,9 @@ impl SpatilState {
         hud.panels.clear();
         hud.text_runs.clear();
         hud.segments.clear();
-        self.familiar.draw(hud, false);
+        self.familiar.draw(hud);
         self.wgpu_state.orb_frame = self.familiar.frame.clone();
-        self.wgpu_state.gap_lines = [self.familiar.timer_line(), self.familiar.rim()];
+        self.wgpu_state.gap_lines = self.familiar.gap_lines();
         self.wgpu_state.drawer_dim = (self.drawer_output().unwrap_or_default(), self.familiar.drawer_dim());
     }
 }

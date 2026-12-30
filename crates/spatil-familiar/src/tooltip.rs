@@ -1,4 +1,4 @@
-//! The tooltip beside a tray icon or module, and the HUD's overlay layer it shares with menus and choices.
+//! The orb's label, the tooltip beside a tray icon, and the HUD's overlay layer it shares with menus and choices.
 
 use crate::geom::{Point, Rect};
 use spatil_hud::motion::spring_step;
@@ -8,19 +8,27 @@ use spatil_hud::render::text::TextRun;
 
 use crate::module::ModuleId;
 use crate::Familiar;
+use crate::signs::{IN_A_LINE, Mark};
 
-pub const DWELL_MS: f64 = 450.0;
 const PAD_X: f32 = 9.0;
 const PAD_Y: f32 = 5.0;
 const GAP: f32 = 10.0;
 const RADIUS: f32 = 6.0;
 const MAX_WIDTH: f32 = 320.0;
+/// The orb's label: its own padding, a line, and from a sign to its words.
+const LABEL_PAD: [f32; 2] = [13.0, 9.0];
+const LINE: f32 = 23.0;
+const TO_WORDS: f32 = 9.0;
+const LABEL_RADIUS: f32 = 12.0;
+/// Clear of the tab that music puts on the orb's side.
+const LABEL_GAP: f32 = 14.0;
 
 #[derive(Default)]
 pub struct TooltipRuntime {
     hovered: Option<(ModuleId, f64)>,
     shown: Option<ModuleId>,
-    text: String,
+    /// With a sign each in the orb's label.
+    lines: Vec<(Option<Mark>, String)>,
     rect: [f32; 4],
     alpha: f32,
     velocity: f32,
@@ -28,7 +36,17 @@ pub struct TooltipRuntime {
 
 impl TooltipRuntime {
     pub fn visible(&self) -> bool {
-        self.alpha > 0.01 && !self.text.is_empty()
+        self.alpha > 0.01 && !self.lines.is_empty()
+    }
+
+    #[cfg(test)]
+    pub fn lines(&self) -> &[(Option<Mark>, String)] {
+        &self.lines
+    }
+
+    #[cfg(test)]
+    pub fn rect(&self) -> [f32; 4] {
+        self.rect
     }
 
     /// Hovering, and not shown yet.
@@ -60,6 +78,18 @@ fn place(anchor: [f32; 4], width: f32, height: f32, zone: Rect) -> [f32; 4] {
     ]
 }
 
+/// The orb's label beside it, towards the screen: level with one line, and growing away from the edge with more.
+fn beside(orb: [f32; 4], width: f32, height: f32, zone: Rect) -> [f32; 4] {
+    let mut out = place(orb, width, height, zone);
+    let (left, middle) = (orb[0] - zone.x as f32, zone.y as f32 + zone.h as f32 * 0.5);
+    let on_the_right = left + orb[2] * 0.5 > zone.w as f32 * 0.5;
+    out[0] = if on_the_right { orb[0] - LABEL_GAP - width } else { orb[0] + orb[2] + LABEL_GAP };
+    if height > orb[3] {
+        out[1] = if orb[1] + orb[3] * 0.5 > middle { orb[1] + orb[3] - height } else { orb[1] };
+    }
+    out
+}
+
 /// Places the tooltip beyond whichever edge of `card` is nearer `anchor`, centred on the
 /// anchor, so it never lands on the card's own text.
 pub fn outside(anchor: [f32; 4], card: [f32; 4], width: f32, height: f32, zone: Rect) -> [f32; 4] {
@@ -87,30 +117,27 @@ impl Familiar {
     }
 
     pub fn tick_tooltip(&mut self, dt_ms: f32) {
-        if !self.kept_awake() && self.tooltip.hovered.as_ref().is_some_and(|(id, _)| *id == ModuleId::Orb) {
-            self.tooltip.hovered = None;
-        }
         let dt = dt_ms / 1000.0;
         let font_size = self.theme.font_size;
         let due = self
             .tooltip
             .hovered
             .as_ref()
-            .filter(|(_, since)| self.now_ms - since >= DWELL_MS)
+            .filter(|(_, since)| self.now_ms - since >= self.theme.label_ms as f64)
             .map(|(id, _)| id.clone());
-
-        if self.tooltip.shown != due {
-            self.tooltip.shown = due.clone();
-            self.tooltip.text.clear();
-            if let Some(id) = &due {
-                self.tooltip.text = self.module_tooltip(id);
+        let now = match &due {
+            Some(ModuleId::Orb) => {
+                let room = MAX_WIDTH - LABEL_PAD[0] * 2.0 - IN_A_LINE - TO_WORDS;
+                self.signs().iter().map(|sign| (Some(sign.mark), sign.line(&self.theme.font, font_size, room))).collect()
             }
-        } else if due == Some(ModuleId::Orb) {
-            // The holders can change while it shows.
-            self.tooltip.text = self.module_tooltip(&ModuleId::Orb);
+            Some(id) => self.module_tooltip(id).filter(|text| !text.is_empty()).map(|text| (None, text)).into_iter().collect(),
+            None => Vec::new(),
+        };
+        // What it said stays while it fades.
+        let target = !now.is_empty() as u8 as f32;
+        if !now.is_empty() {
+            (self.tooltip.shown, self.tooltip.lines) = (due, now);
         }
-
-        let target = if self.tooltip.text.is_empty() { 0.0 } else { 1.0 };
         let (alpha, velocity) = spring_step(
             self.tooltip.alpha,
             self.tooltip.velocity,
@@ -133,19 +160,20 @@ impl Familiar {
         };
 
         let font = self.theme.font.clone();
-        let (fitted, width) = spatil_hud::text::fit(
-            &self.tooltip.text,
-            &font,
-            font_size,
-            spatil_hud::text::REGULAR,
-            MAX_WIDTH - PAD_X * 2.0,
-        );
-        if fitted != self.tooltip.text {
-            self.tooltip.text = fitted;
+        let orb = id == ModuleId::Orb;
+        let (pad, before) = if orb { (LABEL_PAD, IN_A_LINE + TO_WORDS) } else { ([PAD_X, PAD_Y], 0.0) };
+        let mut widest: f32 = 0.0;
+        for (_, text) in &mut self.tooltip.lines {
+            let room = MAX_WIDTH - pad[0] * 2.0 - before;
+            let (fitted, width) = spatil_hud::text::fit(text, &font, font_size, spatil_hud::text::REGULAR, room);
+            *text = fitted;
+            widest = widest.max(width);
         }
-        let height = spatil_hud::text::line_height(font_size).ceil() + PAD_Y * 2.0;
-        let width = width + PAD_X * 2.0;
+        let line = if orb { LINE } else { spatil_hud::text::line_height(font_size).ceil() };
+        let height = line * self.tooltip.lines.len() as f32 + pad[1] * 2.0;
+        let width = widest + before + pad[0] * 2.0;
         self.tooltip.rect = match self.card_rect() {
+            _ if orb => beside(anchor, width, height, self.zone),
             Some(card) => outside(anchor, card, width, height, self.zone),
             None => place(anchor, width, height, self.zone),
         };
@@ -163,11 +191,11 @@ impl Familiar {
             "atlas_glyphs": atlas_glyphs,
             "atlas_resets": atlas_resets,
             "runs": hud.text_runs.len(),
-            "dwell_ms": DWELL_MS as u64,
+            "dwell_ms": self.theme.label_ms as u64,
             "hovered": self.tooltip.hovered.as_ref().map(|(id, _)| id.key()),
             "tooltip": {
                 "visible": self.tooltip.visible(),
-                "text": self.tooltip.text,
+                "text": self.tooltip.lines.iter().map(|(_, text)| text.as_str()).collect::<Vec<_>>().join("\n"),
                 "rect": self.tooltip.rect,
                 "alpha": self.tooltip.alpha,
                 "module": self.tooltip.shown.as_ref().map(|id| id.key()),
@@ -175,11 +203,8 @@ impl Familiar {
         })
     }
 
-    fn module_tooltip(&self, id: &ModuleId) -> String {
-        if *id == ModuleId::Orb {
-            return self.kept_awake_tooltip();
-        }
-        self.module_names.iter().find(|(m, _)| m == id).map(|(_, text)| text.clone()).unwrap_or_default()
+    fn module_tooltip(&self, id: &ModuleId) -> Option<String> {
+        self.module_names.iter().find(|(m, _)| m == id).map(|(_, text)| text.clone())
     }
 
     /// The module drawn under `point`.
@@ -210,10 +235,7 @@ impl Familiar {
         let mut runs = std::mem::take(&mut hud.overlay_runs);
         panels.clear();
         runs.clear();
-        if let Some((panel, run)) = self.tooltip_draw() {
-            panels.push(panel);
-            runs.push(run);
-        }
+        self.tooltip_draw(&mut panels, &mut runs);
         self.menu_draw(&mut panels, &mut runs);
         self.chooser_draw(&mut panels, &mut runs);
         hud.overlay_panels = panels;
@@ -245,24 +267,26 @@ impl Familiar {
         })
     }
 
-    pub fn tooltip_draw(&self) -> Option<(PanelInstance, TextRun)> {
+    fn tooltip_draw(&self, panels: &mut Vec<PanelInstance>, runs: &mut Vec<TextRun>) {
         if !self.tooltip.visible() {
-            return None;
+            return;
         }
-        let rect = self.tooltip.rect;
-        let panel = PanelInstance::new(rect, RADIUS, self.tooltip.alpha, PanelKind::Surface);
+        let (rect, alpha) = (self.tooltip.rect, self.tooltip.alpha);
+        let orb = self.tooltip.shown == Some(ModuleId::Orb);
+        let (pad, line, radius) = if orb { (LABEL_PAD, LINE, LABEL_RADIUS) } else { ([PAD_X, PAD_Y], 0.0, RADIUS) };
+        panels.push(PanelInstance::new(rect, radius, alpha, PanelKind::Surface));
         let mut color = spatil_config::parse_hex_color("#F2F4F8");
-        color[3] = self.tooltip.alpha;
-        let run = TextRun {
-            text: self.tooltip.text.clone(),
-            x: rect[0] + PAD_X,
-            y: rect[1] + PAD_Y,
-            size: self.theme.font_size,
-            weight: spatil_hud::text::REGULAR,
-            color,
-            tracking: 0.0,
-        };
-        Some((panel, run))
+        color[3] = alpha;
+        let size = self.theme.font_size;
+        let drop = if orb { (LINE - spatil_hud::text::line_height(size)) * 0.5 } else { 0.0 };
+        for (i, (mark, text)) in self.tooltip.lines.iter().enumerate() {
+            let (mut x, y) = (rect[0] + pad[0], rect[1] + pad[1] + line * i as f32);
+            if let Some(mark) = mark {
+                panels.push(self.mark(*mark, [x + IN_A_LINE * 0.5, y + LINE * 0.5 + 1.0], IN_A_LINE).alpha(alpha));
+                x += IN_A_LINE + TO_WORDS;
+            }
+            runs.push(TextRun { text: text.clone(), x, y: y + drop, size, weight: spatil_hud::text::REGULAR, color, tracking: 0.0 });
+        }
     }
 }
 
