@@ -17,6 +17,7 @@ use crate::handlers::compositor::tree_contains;
 use crate::renderer::SurfaceQuad;
 use crate::scene::components::WaylandSurface;
 use crate::state::SpatilState;
+use crate::state::client::trusted;
 
 pub struct InputMethodStates {
     pub text_input: TextInputManagerState,
@@ -36,9 +37,9 @@ impl InputMethodStates {
         let filter = blocked.clone();
         Self {
             text_input: TextInputManagerState::new::<SpatilState>(dh),
-            input_method: InputMethodManagerState::new::<SpatilState, _>(dh, |_| true),
-            virtual_keyboard: VirtualKeyboardManagerState::new::<SpatilState, _>(dh, move |_| {
-                !filter.load(Ordering::Relaxed)
+            input_method: InputMethodManagerState::new::<SpatilState, _>(dh, trusted),
+            virtual_keyboard: VirtualKeyboardManagerState::new::<SpatilState, _>(dh, move |client| {
+                trusted(client) && !filter.load(Ordering::Relaxed)
             }),
             virtual_keyboards_blocked: blocked,
             popup: None,
