@@ -4,7 +4,7 @@ use smithay::reexports::wayland_server::protocol::wl_surface::WlSurface;
 use smithay::reexports::wayland_server::{Client, Resource};
 use smithay::wayland::buffer::BufferHandler;
 use smithay::wayland::compositor::{
-    CompositorClientState, CompositorHandler, CompositorState, SurfaceAttributes,
+    BufferAssignment, CompositorClientState, CompositorHandler, CompositorState, SurfaceAttributes,
     TraversalAction, is_sync_subsurface, with_states, with_surface_tree_downward,
 };
 use smithay::backend::allocator::Buffer;
@@ -120,7 +120,11 @@ impl SpatilState {
         };
 
         let has_buffer = with_states(surface, |states| {
-            let assigned = states.cached_state.get::<SurfaceAttributes>().current().buffer.is_some();
+            // `Removed` is no buffer: a first commit may attach nothing in so many words.
+            let assigned = matches!(
+                states.cached_state.get::<SurfaceAttributes>().current().buffer,
+                Some(BufferAssignment::NewBuffer(_))
+            );
             assigned || attached_buffer(states).is_some()
         });
 
