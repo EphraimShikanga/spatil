@@ -115,7 +115,8 @@ await sleep(1200);
 check('Enter brings the tile forward', await js("document.querySelector('.tile.chosen.presented') !== null"));
 for (let i = 0; i < 3; i++) {
   await key('Escape');
-  await sleep(500);
+  // Without a graphics card each step out takes a while to draw.
+  await sleep(1500);
 }
 check('Esc steps back out to the whole field', await js("!document.querySelector('.tile.chosen, .tile.presented')"));
 
