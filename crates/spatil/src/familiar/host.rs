@@ -216,6 +216,7 @@ impl SpatilState {
             calendar: source(self.calendar.model.is_live()),
             session: source(self.logind.gates.is_some()),
             alerts: source(self.notify.live()),
+            capture: spatil_familiar::sample::Source::Demo,
         };
         self.familiar.control = self.live_control_data(modules);
         self.familiar.system.sound = self.sound_shown();

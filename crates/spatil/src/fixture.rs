@@ -1,8 +1,9 @@
+pub mod capture;
 pub mod drawer;
 pub mod snapshot;
 
 /// Handles `--hud-snapshot DIR [--fixture design [--screen NAME] [--hud-frame]]` and
-/// `--hud-snapshot DIR --fixture drawer [--behind DIR]`; false when it was not asked for.
+/// `--hud-snapshot DIR --fixture drawer|capture [--behind DIR]`; false when it was not asked for.
 pub fn run_from_args() -> bool {
     let Some(dir) = std::env::args().skip_while(|a| a != "--hud-snapshot").nth(1) else {
         return false;
@@ -18,7 +19,11 @@ pub fn run_from_args() -> bool {
             let behind = std::env::args().skip_while(|a| a != "--behind").nth(1);
             drawer::run(std::path::Path::new(&dir), behind.as_deref().map(std::path::Path::new))
         }
-        Some(other) => eprintln!("hud-snapshot: unknown fixture {other:?}; try `design` or `drawer`"),
+        Some("capture") => {
+            let behind = std::env::args().skip_while(|a| a != "--behind").nth(1).unwrap_or_else(|| dir.clone());
+            capture::run(std::path::Path::new(&dir), std::path::Path::new(&behind))
+        }
+        Some(other) => eprintln!("hud-snapshot: unknown fixture {other:?}; try `design`, `drawer` or `capture`"),
         None => snapshot::run(std::path::Path::new(&dir)),
     }
     true

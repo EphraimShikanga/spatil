@@ -818,12 +818,12 @@ impl SpatilState {
         }
     }
 
-    fn open_card_for_fixture(&mut self) {
+    pub(super) fn open_card_for_fixture(&mut self) {
         self.familiar_do(|f| f.open_orb());
     }
 
     /// Back to a closed orb with the design's demo data and nothing pending.
-    fn reset_for_fixture(&mut self) {
+    pub(super) fn reset_for_fixture(&mut self) {
         self.familiar.close_orb();
         self.familiar.card.reset();
         self.familiar.use_samples();

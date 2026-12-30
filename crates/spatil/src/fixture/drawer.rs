@@ -18,7 +18,7 @@ use crate::renderer::HudQuad;
 use crate::state::SpatilState;
 use crate::state::window_back::waiting_label;
 
-const SIZE: (u32, u32) = (1920, 1080);
+pub(super) const SIZE: (u32, u32) = (1920, 1080);
 /// A focused window's size on that screen.
 const WINDOW: (u32, u32) = (1904, 1064);
 
@@ -192,7 +192,7 @@ fn fill(state: &mut SpatilState) {
     }
 }
 
-fn backdrop(state: &mut SpatilState, behind: Option<&Path>, scene: &str) {
+pub(super) fn backdrop(state: &mut SpatilState, behind: Option<&Path>, scene: &str) {
     state.wgpu_state.hud_layout.clear();
     let Some(bytes) = behind.and_then(|dir| std::fs::read(dir.join(format!("{scene}.bgra"))).ok()) else { return };
     if bytes.len() != (SIZE.0 * SIZE.1 * 4) as usize {
@@ -225,7 +225,7 @@ fn panel(path: &Path, opened: bool, font: &str) -> Result<(), String> {
 
 impl SpatilState {
     /// Familiar as it stands, without ticking anything else.
-    fn draw_familiar_for_fixture(&mut self) {
+    pub(super) fn draw_familiar_for_fixture(&mut self) {
         let hud = &mut self.wgpu_state.hud;
         hud.panels.clear();
         hud.text_runs.clear();

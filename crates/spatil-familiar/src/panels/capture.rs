@@ -7,7 +7,7 @@ use spatil_hud::render::panel::PanelInstance;
 use spatil_hud::widgets::{self, hex, over, with_canvas_alpha};
 
 use crate::card::Target;
-use crate::sample::{CaptureKind, CaptureTarget, DELAYS};
+use crate::sample::{CaptureKind, CaptureTarget, DELAYS, Source};
 use crate::panels::{self, HeadEnd};
 use crate::Familiar;
 
@@ -23,25 +23,46 @@ enum Section {
     Foot,
 }
 
+/// The design's line, and its word for a workspace, for its fixture.
 const HINT: &str = "Then click the window you want · Print skips this panel · saved to ~/Pictures/Spatil";
+const DESIGN_WORKSPACE: &str = "A constellation";
+
+/// What the button leads to, and what happens then.
+fn leads_to(target: CaptureTarget) -> (&'static str, &'static str) {
+    match target {
+        CaptureTarget::Window => ("Choose a window", "Point at it in the world and click, or use Tab and Enter"),
+        CaptureTarget::Area => ("Choose an area", "Drag a box, or use the arrows and Enter"),
+        CaptureTarget::Workspace => ("Choose a workspace", "Point at it in the world and click, or use Tab and Enter"),
+        CaptureTarget::View => ("Take screenshot", "This whole screen, without this card. The Print key does it at once"),
+    }
+}
 
 impl Familiar {
+    fn capture_live(&self) -> bool {
+        self.sources.capture == Source::Live
+    }
+
+    fn capture_hint(&self) -> &'static str {
+        if self.capture_live() { leads_to(self.demo.capture.target).1 } else { HINT }
+    }
+
     fn capture_hint_lines(&self) -> usize {
         let font = self.theme.font.clone();
-        spatil_hud::canvas::layout_flow(&[spatil_hud::canvas::Run::text(HINT, 400, [1.0; 4])], &font, 11.0, 348.0)
+        spatil_hud::canvas::layout_flow(&[spatil_hud::canvas::Run::text(self.capture_hint(), 400, [1.0; 4])], &font, 11.0, 348.0)
             .last()
             .map_or(1, |f| f.line + 1)
     }
 
     fn capture_sections(&self) -> Vec<(Section, f32)> {
-        vec![
-            (Section::Head, 40.0),
-            (Section::Kind, 38.0),
+        // Recording isn't there yet, so there is nothing to switch between.
+        let kind = (!self.capture_live()).then_some((Section::Kind, 38.0));
+        let rest = [
             (Section::Targets, 216.0),
             (Section::Options, 134.0),
             (Section::Primary, 42.0 + 6.0 + 15.0 * self.capture_hint_lines() as f32),
             (Section::Foot, 56.0),
-        ]
+        ];
+        [(Section::Head, 40.0)].into_iter().chain(kind).chain(rest).collect()
     }
 
     pub fn capture_height(&self) -> f32 {
@@ -75,7 +96,10 @@ impl Familiar {
                         let ring = chosen.then(|| (2.0, hex("#F2F4F8")));
                         widgets::card(c, &format!("target.{i}"), rect, 14.0, widgets::fill("#1D2128", hover), ring);
                         self.draw_capture_art(c, i, target, rect);
-                        let label = target.label();
+                        let label = match target {
+                            CaptureTarget::Workspace if !self.capture_live() => DESIGN_WORKSPACE,
+                            _ => target.label(),
+                        };
                         let w = c.measure(label, 12.0, 500, 0.0);
                         let color = hex(if chosen { "#F2F4F8" } else { "#C9CFD8" });
                         c.text(&format!("target.{i}.label"), label, rect[0] + (170.0 - w) * 0.5, rect[1] + 71.5, 12.0, 500, 0.0, color);
@@ -102,9 +126,10 @@ impl Familiar {
                 }
                 Section::Primary => {
                     let rect = [x0 + 16.0, top, 348.0, 42.0];
-                    widgets::button(c, "primary", rect, 12.0, widgets::Style::Primary, cap.kind.primary(), 13.0, 600, false);
+                    let primary = if self.capture_live() { leads_to(cap.target).0 } else { cap.kind.primary() };
+                    widgets::button(c, "primary", rect, 12.0, widgets::Style::Primary, primary, 13.0, 600, false);
                     self.card.hits.push(Target::CapturePrimary, rect);
-                    c.paragraph("hint", HINT, x0 + 16.0, top + 48.0, 348.0, 11.0, 400, 15.0, hex("#9AA3AF"), Align::Center);
+                    c.paragraph("hint", self.capture_hint(), x0 + 16.0, top + 48.0, 348.0, 11.0, 400, 15.0, hex("#9AA3AF"), Align::Center);
                 }
                 Section::Foot => self.draw_foot(c, x0, top, corner, &date, false),
             }
@@ -134,7 +159,7 @@ impl Familiar {
                 mark(c, &format!("target.{i}.corner.0"), [bx + 4.0, by, 12.0, 12.0], 1 | 8);
                 mark(c, &format!("target.{i}.corner.1"), [bx + 54.0, by + 34.0, 12.0, 12.0], 2 | 4);
             }
-            CaptureTarget::Constellation => {
+            CaptureTarget::Workspace => {
                 let (bx, by) = (card[0] + 45.0, top);
                 let p = M4::translate(bx as f64, by as f64, 0.0).mul(&css3d::perspective(160.0, [40.0, 23.0]));
                 let side = |x: f64, deg: f64| p.mul(&css3d::element([x, 9.0], M4::rotate_y(deg), [12.0, 14.0]));

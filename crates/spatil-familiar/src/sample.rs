@@ -159,18 +159,18 @@ impl CaptureKind {
 pub enum CaptureTarget {
     Window,
     Area,
-    Constellation,
+    Workspace,
     View,
 }
 
 impl CaptureTarget {
-    pub const ALL: [Self; 4] = [Self::Window, Self::Area, Self::Constellation, Self::View];
+    pub const ALL: [Self; 4] = [Self::Window, Self::Area, Self::Workspace, Self::View];
 
     pub fn label(self) -> &'static str {
         match self {
             Self::Window => "A window",
             Self::Area => "An area",
-            Self::Constellation => "A constellation",
+            Self::Workspace => "A workspace",
             Self::View => "The whole view",
         }
     }

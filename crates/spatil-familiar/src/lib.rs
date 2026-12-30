@@ -4,6 +4,7 @@ pub mod agent;
 pub mod banner;
 pub mod card;
 pub mod chooser;
+pub mod choosing;
 pub mod control;
 pub mod crown;
 pub mod drawer;

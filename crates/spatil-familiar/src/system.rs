@@ -15,6 +15,7 @@ pub struct Sources {
     pub calendar: Source,
     pub session: Source,
     pub alerts: Source,
+    pub capture: Source,
 }
 
 impl Sources {
@@ -27,6 +28,7 @@ impl Sources {
         calendar: Source::Demo,
         session: Source::Demo,
         alerts: Source::Demo,
+        capture: Source::Demo,
     };
 
     pub fn of(&self, panel: Panel) -> Source {
