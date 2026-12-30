@@ -12,12 +12,13 @@ const W = 0.3;
 const H = 0.17;
 const PLACES: [number, number][] = [[0, 0], [2.2, -2.6], [-2.5, -3.6], [0.4, -6.4], [-3.2, -7.6]];
 const place = (n: number): [number, number] => PLACES[n] ?? [Math.sin(n * 2.4) * 3, -n * 1.7];
-/** A page's spot in its constellation: a sunflower spiral, wider than deep; the further back, the higher it floats. */
-const spot = (k: number): [number, number, number] => {
+/** A page's spot in its constellation: a sunflower spiral, wider than deep; the further back, the higher it floats. With ten or more it turns less from one to the next, or they'd cover each other. */
+const spot = (k: number, count: number): [number, number, number] => {
+  const [turn, rise] = count > 9 ? [1.8, 0.6] : [2.39996, 0.5];
   const r = 0.24 * Math.sqrt(k + 1);
-  const a = (k + 1) * 2.39996;
+  const a = (k + 1) * turn;
   const back = Math.sin(a) * r * 0.8;
-  return [Math.cos(a) * r * 1.35, 0.03 + Math.max(0, back + 0.3) * 0.5 + (k % 2) * 0.02, -0.3 - back];
+  return [Math.cos(a) * r * 1.35, 0.03 + Math.max(0, back + 0.3) * rise + (k % 2) * 0.02, -0.3 - back];
 };
 const LABEL: [number, number] = [0.34, 0.05];
 const panes: { title: string; w: number; h: number; pos: [number, number, number]; shadow?: boolean }[] = [];
@@ -29,7 +30,7 @@ const groups: { title: string; x: number; z: number; wide: number }[] = [];
 const sections = nav.map((s, n) => {
   const [cx, cz] = place(n);
   const count = Math.max(1, s.pages.length + s.coming.length);
-  const spots = Array.from({ length: count }, (_, k) => spot(k));
+  const spots = Array.from({ length: count }, (_, k) => spot(k, count));
   const at = (k: number): [number, number, number] => [cx + spots[k][0], spots[k][1], cz + spots[k][2]];
   const pages = s.pages.map((p, k) => ({ p, style: put(p.data.title, W, H, at(k)) }));
   const coming = s.coming.map((c, k) => ({ c, style: put(c.title, W, H, at(s.pages.length + k)) }));
