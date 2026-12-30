@@ -93,7 +93,7 @@ pub fn wants_claim(nested: bool, own_flag: bool, familiar_enabled: bool) -> bool
 }
 
 fn claim_now(config: &SpatilConfig) -> bool {
-    let nested = crate::backend::select() == crate::backend::Backend::Winit;
+    let nested = !crate::backend::real_session();
     wants_claim(nested, std::env::args().any(|a| a == "--own-notifications"), config.shell.familiar_enabled)
 }
 

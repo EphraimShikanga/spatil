@@ -33,9 +33,9 @@ pub fn action(command: SessionCommand) -> Option<Action> {
     }
 }
 
-/// Nested (winit) always dry-runs; `SPATIL_SESSION_DRY_RUN=1` forces it on DRM.
+/// Off the real screen it always dry-runs; `SPATIL_SESSION_DRY_RUN=1` forces it on DRM.
 pub fn dry_run_now() -> bool {
-    let nested = crate::backend::select() == crate::backend::Backend::Winit;
+    let nested = !crate::backend::real_session();
     logind::dry_run(nested, std::env::var("SPATIL_SESSION_DRY_RUN").ok().as_deref())
 }
 

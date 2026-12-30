@@ -449,10 +449,7 @@ impl SpatilState {
 
     /// What a bug bundle's scene.json holds.
     pub fn bundle_report(&self) -> serde_json::Value {
-        let backend = match crate::backend::select() {
-            crate::backend::Backend::Winit => "nested",
-            crate::backend::Backend::Drm => "drm",
-        };
+        let backend = if crate::backend::real_session() { "drm" } else { "nested" };
         serde_json::json!({
             "scene": self.scene_report(),
             "orb": self.orb_report(),

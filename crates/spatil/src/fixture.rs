@@ -8,6 +8,8 @@ pub fn run_from_args() -> bool {
     let Some(dir) = std::env::args().skip_while(|a| a != "--hud-snapshot").nth(1) else {
         return false;
     };
+    crate::backend::choose_headless();
+    crate::backend::leave_the_desktop();
     let fixture = std::env::args().skip_while(|a| a != "--fixture").nth(1);
     match fixture.as_deref() {
         Some("design") => {

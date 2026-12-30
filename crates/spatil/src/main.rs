@@ -41,6 +41,7 @@ fn main() {
         return;
     }
 
+    backend::leave_the_desktop();
     let config = SpatilConfig::load();
 
     // Autostart entries and keybinding `exec`s inherit this so hooks find the

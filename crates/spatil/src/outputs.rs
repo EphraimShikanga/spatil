@@ -327,6 +327,7 @@ pub fn union(rects: &[Rectangle<i32, Logical>]) -> Option<Rectangle<i32, Logical
 pub enum OutputRequest {
     Add(OutputSpec),
     Remove(String),
+    Resize(String, u32, u32),
 }
 
 pub struct LensEase {
@@ -704,6 +705,18 @@ impl SpatilState {
             return tracing::warn!("debug_output_remove is nested only");
         }
         self.outputs.requests.push(OutputRequest::Remove(name.to_string()));
+    }
+
+    /// IPC: another size for a nested output. Nested only.
+    pub fn debug_output_resize(&mut self, what: &str) {
+        if self.backend.native() {
+            return tracing::warn!("debug_output_resize is nested only");
+        }
+        let parsed = what.trim().split_once(' ').ok_or_else(|| "needs a name and WIDTHxHEIGHT".to_string());
+        match parsed.and_then(|(name, size)| Ok((name, parse_output_spec(size)?))) {
+            Ok((name, spec)) => self.outputs.requests.push(OutputRequest::Resize(name.to_string(), spec.width, spec.height)),
+            Err(err) => tracing::warn!("debug_output_resize: {err}"),
+        }
     }
 
     /// After the backend served the requests: what the outputs are now.

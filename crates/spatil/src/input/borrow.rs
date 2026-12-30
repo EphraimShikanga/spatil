@@ -374,10 +374,10 @@ impl SpatilState {
         self.set_borrowed_kinds(wanted.kinds);
     }
 
-    /// DRM start-up: the setting only means something nested.
+    /// The setting only means something in a window.
     pub fn note_borrowing_ignored(&self) {
         if std::env::var_os(ENV).is_some() || !self.config.debug.nested_devices.is_empty() {
-            tracing::info!("[debug] nested_devices and {ENV} are ignored on the real screen");
+            tracing::info!("[debug] nested_devices and {ENV} are ignored: only a nested window borrows devices");
         }
     }
 

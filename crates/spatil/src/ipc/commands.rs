@@ -273,6 +273,7 @@ impl SpatilState {
             },
             "debug_output_add" => self.debug_output_add(cmd.text.as_deref().unwrap_or("")),
             "debug_output_remove" => self.debug_output_remove(cmd.text.as_deref().unwrap_or("").trim()),
+            "debug_output_resize" => self.debug_output_resize(cmd.text.as_deref().unwrap_or("")),
             "debug_key" => match (cmd.text.as_deref().map(str::trim), &cmd.args[..]) {
                 _ if self.backend.native() => tracing::warn!("debug_key is nested only"),
                 (Some(way @ ("down" | "up")), [code]) => self.debug_key(*code as u32, way == "down"),

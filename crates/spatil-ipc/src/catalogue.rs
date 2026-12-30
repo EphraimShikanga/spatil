@@ -476,6 +476,16 @@ pub const COMMANDS: &[CommandDoc] = &[
         )
     },
     CommandDoc {
+        text: "the output's name and a size, `NAME WIDTHxHEIGHT`",
+        reply: Some("outputs"),
+        ..cmd(
+            "debug_output_resize",
+            "State",
+            "Nested only: gives an output another size. A window asks its desktop, which may choose its own.",
+            "debug_output_resize nested 1000x700",
+        )
+    },
+    CommandDoc {
         text: "on or off",
         ..cmd(
             "debug_background",

@@ -10,10 +10,9 @@ use winit::platform::wayland::WindowAttributesExtWayland;
 use winit::window::{Window, WindowId};
 use spatil_config::SpatilConfig;
 
-use crate::backend::{self, OutputTarget};
-use crate::frame_stats::FrameSample;
+use crate::backend::{self, OutputTarget, nested};
 use crate::output::OutputInfo;
-use crate::outputs::{NewOutput, OutputRequest, OutputSpec, nested_name, parse_output_specs};
+use crate::outputs::{NewOutput, OutputRequest, OutputSpec};
 use crate::renderer::WgpuState;
 use crate::state::SpatilState;
 
@@ -40,28 +39,13 @@ pub struct NestedTarget {
     surface_config: wgpu::SurfaceConfiguration,
     needs_reconfigure: bool,
     /// The screen is off and its black frame has been presented.
-    dark_shown: bool,
+    pub(super) dark_shown: bool,
 }
 
 impl SpatilState {
     fn nested_slot(&self, id: WindowId) -> Option<usize> {
         self.outputs.iter().position(|s| s.target.nested().is_some_and(|t| t.window.id() == id))
     }
-
-    /// The lowest window number no output uses.
-    fn next_nested_name(&self) -> String {
-        (1..).map(nested_name).find(|name| !self.outputs.known(name)).unwrap()
-    }
-}
-
-/// `SPATIL_NESTED_OUTPUTS`, else `[debug] nested_outputs`.
-fn nested_specs(config: &SpatilConfig) -> Vec<OutputSpec> {
-    let list = std::env::var("SPATIL_NESTED_OUTPUTS").unwrap_or_else(|_| config.debug.nested_outputs.clone());
-    let (specs, errors) = parse_output_specs(&list);
-    for err in errors {
-        tracing::warn!("nested_outputs: {err}; skipped");
-    }
-    specs
 }
 
 fn open_window(event_loop: &ActiveEventLoop, name: &str, spec: Option<OutputSpec>) -> Result<Arc<Window>, String> {
@@ -98,6 +82,19 @@ impl NestedTarget {
 }
 
 impl SpatilState {
+    fn window_resized(&mut self, index: usize, size: winit::dpi::PhysicalSize<u32>) {
+        let device = self.wgpu_state.device.clone();
+        let Some(slot) = self.outputs.get_mut(index) else { return };
+        let name = slot.info.name.clone();
+        let Some(target) = slot.target.nested_mut() else { return };
+        target.surface_config.width = size.width.max(1);
+        target.surface_config.height = size.height.max(1);
+        target.surface.configure(&device, &target.surface_config);
+        // Its new monitor may have another rate.
+        let refresh = refresh_of(&target.window);
+        self.nested_resized(&name, size.width, size.height, refresh);
+    }
+
     /// A nested output came back: the window may have been resized meanwhile.
     pub(crate) fn nested_rejoin(&mut self, index: usize) {
         let device = self.wgpu_state.device.clone();
@@ -143,7 +140,7 @@ impl SpatilApp {
             target: OutputTarget::Nested(nested_target(window.clone(), surface, surface_config)),
             target_size: render_size,
         });
-        note_scale(state, &name, spec);
+        state.note_scale(&name, spec);
         window.request_redraw();
     }
 
@@ -172,6 +169,19 @@ impl SpatilApp {
                         Err(err) => tracing::warn!("debug_output_remove: {err}"),
                     }
                 }
+                OutputRequest::Resize(name, width, height) => {
+                    let Some(state) = self.state.as_mut() else { continue };
+                    let index = state.outputs.index_of(&name);
+                    let window = index.and_then(|i| state.outputs.get(i)).and_then(|s| s.target.nested()).map(|t| t.window.clone());
+                    let (Some(index), Some(window)) = (index, window) else {
+                        tracing::warn!("debug_output_resize: no output called {name}");
+                        continue;
+                    };
+                    // Granted at once, or the host answers with a size of its own later.
+                    if let Some(size) = window.request_inner_size(winit::dpi::PhysicalSize::new(width, height)) {
+                        state.window_resized(index, size);
+                    }
+                }
             }
         }
         if let Some(state) = self.state.as_mut() {
@@ -191,15 +201,10 @@ fn is_input(event: &WindowEvent) -> bool {
     )
 }
 
-fn note_scale(state: &mut SpatilState, name: &str, spec: OutputSpec) {
-    state.set_output_scale(name, spec.scale);
-    state.outputs_rearranged();
-}
-
 impl ApplicationHandler for SpatilApp {
     fn resumed(&mut self, event_loop: &ActiveEventLoop) {
         if self.state.is_none() {
-            let specs = nested_specs(&self.config);
+            let specs = nested::specs(&self.config);
             let window = open_window(event_loop, "nested", specs.first().copied()).unwrap();
 
             let (wgpu_state, swapchain) = pollster::block_on(WgpuState::new_winit(window.clone(), &self.config));
@@ -222,7 +227,7 @@ impl ApplicationHandler for SpatilApp {
                 target_size: render_size,
             });
             if let Some(&spec) = specs.first() {
-                note_scale(&mut state, "nested", spec);
+                state.note_scale("nested", spec);
             }
             state.begin_session();
             state.start_borrowing();
@@ -286,17 +291,7 @@ impl ApplicationHandler for SpatilApp {
                 event_loop.exit();
             }
             WindowEvent::Resized(size) => {
-                let device = state.wgpu_state.device.clone();
-                let Some(slot) = state.outputs.get_mut(index) else { return };
-                let name = slot.info.name.clone();
-                let Some(target) = slot.target.nested_mut() else { return };
-                target.surface_config.width = size.width.max(1);
-                target.surface_config.height = size.height.max(1);
-                target.surface.configure(&device, &target.surface_config);
-                let mode = nested_output(&target.window).current;
-                state.resize_output(&name, size.width, size.height);
-                state.set_output_mode(&name, mode);
-                state.outputs.relayout();
+                state.window_resized(index, size);
             }
             WindowEvent::KeyboardInput { event, .. } => {
                 state.handle_keyboard(event);
@@ -338,113 +333,17 @@ impl ApplicationHandler for SpatilApp {
                 state.borrow_focus(focused);
             }
             WindowEvent::RedrawRequested => {
-                let dark = state.in_background() || state
-                    .outputs
-                    .get(index)
-                    .is_some_and(|s| !s.power.on && s.target.nested().is_some_and(|t| t.dark_shown));
-                // In the background, or off once a black frame has shown: nothing is presented and
-                // no frame callbacks go out.
-                if dark {
-                    self.calloop.dispatch(Some(std::time::Duration::from_millis(16)), state).unwrap();
-                    state.send_answers();
-                    if state.should_quit {
-                        event_loop.exit();
-                        return;
-                    }
-                    if let Some(target) = state.nested_slot(id).and_then(|i| state.outputs.get(i)).and_then(|s| s.target.nested()) {
-                        target.window.request_redraw();
-                    }
-                    return;
+                let dark = state.output_dark(index);
+                if !dark {
+                    state.draw_frame(index, acquire_window, present_window);
                 }
-                let started = Instant::now();
-                state.reveal_pending();
-                let dt_ms = state.cpu_dt_ms();
-                state.tick_animations(dt_ms);
-                if let Some(slot) = state.outputs.get_mut(index) {
-                    slot.frame_stats.record_interval(dt_ms);
-                }
-                let ticked = Instant::now();
-
-                let mut lost = None;
-                let acquired = {
-                    let device = &state.wgpu_state.device;
-                    let Some(slot) = state.outputs.get_mut(index) else { return };
-                    let name = slot.info.name.clone();
-                    let Some(target) = slot.target.nested_mut() else { return };
-                    match target.surface.get_current_texture() {
-                        wgpu::CurrentSurfaceTexture::Success(t) => Some(t),
-                        wgpu::CurrentSurfaceTexture::Suboptimal(t) => {
-                            // Drawable this frame; reconfigure after present.
-                            target.needs_reconfigure = true;
-                            Some(t)
-                        }
-                        wgpu::CurrentSurfaceTexture::Outdated => {
-                            target.surface.configure(device, &target.surface_config);
-                            None
-                        }
-                        wgpu::CurrentSurfaceTexture::Timeout
-                        | wgpu::CurrentSurfaceTexture::Occluded
-                        | wgpu::CurrentSurfaceTexture::Validation => None,
-                        wgpu::CurrentSurfaceTexture::Lost => {
-                            target.surface.configure(device, &target.surface_config);
-                            lost = Some((name, target.surface_config.width, target.surface_config.height));
-                            None
-                        }
-                    }
-                };
-                if let Some((name, w, h)) = lost {
-                    state.resize_output(&name, w, h);
-                }
-
-                if let Some(surface_texture) = acquired {
-                    let view = surface_texture
-                        .texture
-                        .create_view(&wgpu::TextureViewDescriptor::default());
-                    state.render_output(index, &view);
-                    let feedback = state.take_frame_feedback(index);
-                    // Measured before present: it blocks on the host compositor's vsync.
-                    let sample = FrameSample {
-                        tick: ticked - started,
-                        render_cpu: ticked.elapsed(),
-                        gpu_wait: None,
-                        fenced: false,
-                        total: started.elapsed(),
-                    };
-                    if let Some(slot) = state.outputs.get_mut(index) {
-                        slot.frame_stats.record_frame(sample, &state.commit_stats);
-                    }
-                    state.wgpu_state.queue.present(surface_texture);
-                    let device = state.wgpu_state.device.clone();
-                    if let Some(slot) = state.outputs.get_mut(index) {
-                        let off = !slot.power.on;
-                        if let Some(target) = slot.target.nested_mut() {
-                            target.dark_shown = off;
-                        }
-                    }
-                    state.frame_submitted(index, feedback);
-                    state.lock_frame_presented(index);
-                    state.send_frame_callbacks(index);
-
-                    if let Some(target) = state.outputs.get_mut(index).and_then(|s| s.target.nested_mut())
-                        && std::mem::take(&mut target.needs_reconfigure)
-                    {
-                        target.surface.configure(&device, &target.surface_config);
-                    }
-                } else if let Some(slot) = state.outputs.get_mut(index) {
-                    slot.frame_stats.record_skipped();
-                }
-                state.render_capture();
-                state.poll_capture();
-
-                self.calloop
-                    .dispatch(Some(std::time::Duration::from_millis(1)), state)
-                    .unwrap();
+                let wait = if dark { 16 } else { 1 };
+                self.calloop.dispatch(Some(std::time::Duration::from_millis(wait)), state).unwrap();
                 state.send_answers();
                 if state.should_quit {
                     event_loop.exit();
                     return;
                 }
-
                 // By window: the dispatch may have removed an output and moved the slots.
                 if let Some(target) = state.nested_slot(id).and_then(|i| state.outputs.get(i)).and_then(|s| s.target.nested()) {
                     target.window.request_redraw();
@@ -455,15 +354,59 @@ impl ApplicationHandler for SpatilApp {
     }
 }
 
-fn nested_output(window: &Window) -> OutputInfo {
-    let size = window.inner_size();
-    let refresh = window
+/// The window's next picture; None when the host has none to give.
+fn acquire_window(state: &mut SpatilState, index: usize) -> Option<(wgpu::SurfaceTexture, wgpu::TextureView)> {
+    let device = state.wgpu_state.device.clone();
+    let slot = state.outputs.get_mut(index)?;
+    let name = slot.info.name.clone();
+    let target = slot.target.nested_mut()?;
+    let texture = match target.surface.get_current_texture() {
+        wgpu::CurrentSurfaceTexture::Success(texture) => texture,
+        wgpu::CurrentSurfaceTexture::Suboptimal(texture) => {
+            // Drawable this frame; reconfigure after present.
+            target.needs_reconfigure = true;
+            texture
+        }
+        wgpu::CurrentSurfaceTexture::Outdated => {
+            target.surface.configure(&device, &target.surface_config);
+            return None;
+        }
+        wgpu::CurrentSurfaceTexture::Timeout
+        | wgpu::CurrentSurfaceTexture::Occluded
+        | wgpu::CurrentSurfaceTexture::Validation => return None,
+        wgpu::CurrentSurfaceTexture::Lost => {
+            target.surface.configure(&device, &target.surface_config);
+            let (width, height) = (target.surface_config.width, target.surface_config.height);
+            state.resize_output(&name, width, height);
+            return None;
+        }
+    };
+    let view = texture.texture.create_view(&wgpu::TextureViewDescriptor::default());
+    Some((texture, view))
+}
+
+fn present_window(state: &mut SpatilState, index: usize, texture: wgpu::SurfaceTexture) {
+    state.wgpu_state.queue.present(texture);
+    let device = state.wgpu_state.device.clone();
+    if let Some(target) = state.outputs.get_mut(index).and_then(|s| s.target.nested_mut())
+        && std::mem::take(&mut target.needs_reconfigure)
+    {
+        target.surface.configure(&device, &target.surface_config);
+    }
+}
+
+fn refresh_of(window: &Window) -> i32 {
+    window
         .current_monitor()
         // Wayland hosts name the monitor only once the window is mapped.
         .or_else(|| window.available_monitors().next())
         .and_then(|m| m.refresh_rate_millihertz())
-        .unwrap_or(60_000);
-    OutputInfo::nested(size.width as i32, size.height as i32, refresh as i32)
+        .unwrap_or(60_000) as i32
+}
+
+fn nested_output(window: &Window) -> OutputInfo {
+    let size = window.inner_size();
+    OutputInfo::nested(size.width as i32, size.height as i32, refresh_of(window))
 }
 
 pub fn run(config: SpatilConfig) {

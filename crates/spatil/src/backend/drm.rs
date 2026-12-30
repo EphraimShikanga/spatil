@@ -696,7 +696,7 @@ impl SpatilState {
                 // The monitor may be another one: built afresh below, from its own EDID and modes.
                 (true, false) => {
                     tracing::info!("output {name} reconnected");
-                    slot.target = OutputTarget::Headless;
+                    slot.target = OutputTarget::OnRequest;
                     changed = true;
                 }
                 _ => {}

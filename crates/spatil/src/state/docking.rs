@@ -133,7 +133,11 @@ impl SpatilState {
                 target.show_black(&self.wgpu_state.device, &self.wgpu_state.queue);
                 true
             }
-            OutputTarget::Headless => true,
+            OutputTarget::Headless(target) => {
+                self.park_headless(target);
+                true
+            }
+            OutputTarget::OnRequest => true,
         }
     }
 
@@ -142,6 +146,7 @@ impl SpatilState {
         match self.outputs.get(index).map(|s| &s.target) {
             Some(OutputTarget::Drm(_)) => self.drm_rejoin(index),
             Some(OutputTarget::Nested(_)) => self.nested_rejoin(index),
+            Some(OutputTarget::Headless(_)) => self.headless_rejoin(index),
             _ => {}
         }
     }

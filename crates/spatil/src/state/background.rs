@@ -30,7 +30,7 @@ impl SpatilState {
 
     /// Plays another desktop taking the screen, or giving it back.
     pub fn debug_background(&mut self, on: bool) {
-        let BackendState::Nested { away } = &mut self.backend else {
+        let BackendState::Nested { away, .. } = &mut self.backend else {
             return tracing::warn!("debug_background is nested only");
         };
         if std::mem::replace(away, on) == on {

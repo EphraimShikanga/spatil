@@ -143,7 +143,7 @@ pub(super) fn capture_frame(shooter: &Snapshotter, state: &mut SpatilState, name
 pub(super) fn headless_output(state: &mut SpatilState, size: (u32, u32)) {
     state.add_output(crate::outputs::NewOutput {
         info: crate::output::OutputInfo::nested(size.0 as i32, size.1 as i32, 60_000),
-        target: crate::backend::OutputTarget::Headless,
+        target: crate::backend::OutputTarget::OnRequest,
         target_size: size,
     });
 }

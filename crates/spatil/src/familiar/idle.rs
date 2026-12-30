@@ -291,7 +291,7 @@ fn plan(config: &spatil_config::IdleConfig) -> Plan {
 
 impl SpatilState {
     pub(crate) fn nested(&self) -> bool {
-        crate::backend::select() == crate::backend::Backend::Winit
+        !crate::backend::real_session()
     }
 
     /// Off nested unless `[debug] nested_idle`; the protocols run regardless.

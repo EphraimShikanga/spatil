@@ -495,7 +495,7 @@ impl SpatilState {
             seat,
             pointer_location: (0.0, 0.0).into(),
             outputs: Default::default(),
-            backend: crate::backend::BackendState::Nested { away: false },
+            backend: crate::backend::BackendState::nested(),
             start_time,
             world: hecs::World::new(),
             config,

@@ -2,9 +2,11 @@ pub mod drm;
 pub mod scanout_fence;
 #[cfg(feature = "fence-race")]
 pub mod fence_race;
+pub mod headless;
+pub mod nested;
 pub mod winit;
 
-use std::sync::Arc;
+use std::sync::{Arc, OnceLock};
 
 use calloop::signals::{Signal, Signals};
 use smithay::reexports::calloop::EventLoop as CalloopEventLoop;
@@ -22,16 +24,44 @@ use crate::state::client::ClientState;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Backend {
+    /// In a window of another desktop.
     Winit,
+    /// Shown nowhere, for tests.
+    Headless,
     Drm,
+}
+
+impl Backend {
+    fn named(name: &str) -> Option<Self> {
+        match name {
+            "winit" => Some(Self::Winit),
+            "headless" => Some(Self::Headless),
+            "drm" => Some(Self::Drm),
+            _ => None,
+        }
+    }
+
+    /// The computer is Spatil's to put to sleep, dim and speak for.
+    fn real(self) -> bool {
+        match self {
+            Self::Drm => true,
+            Self::Winit | Self::Headless => false,
+        }
+    }
+}
+
+/// Whether this is the user's own session: ask here before anything reaches past our clients.
+pub fn real_session() -> bool {
+    select().real()
 }
 
 /// What one output draws into.
 pub enum OutputTarget {
     Nested(winit::NestedTarget),
     Drm(Box<drm::DrmTarget>),
-    /// Frames rendered on request only (the design fixture).
-    Headless,
+    Headless(headless::HeadlessTarget),
+    /// Frames rendered on request only (the design fixture), or none any more.
+    OnRequest,
 }
 
 impl OutputTarget {
@@ -67,18 +97,22 @@ impl OutputTarget {
 /// The device behind every output: nothing nested, the seat session and DRM device native.
 pub enum BackendState {
     /// `away`: a test plays another desktop in front.
-    Nested { away: bool },
+    Nested { away: bool, name: &'static str },
     Drm(Box<drm::DrmBackend>),
 }
 
 impl BackendState {
+    pub fn nested() -> Self {
+        Self::Nested { away: false, name: if select() == Backend::Headless { "headless" } else { "winit" } }
+    }
+
     pub fn native(&self) -> bool {
         matches!(self, Self::Drm(_))
     }
 
     pub fn name(&self) -> &'static str {
         match self {
-            Self::Nested { .. } => "winit",
+            Self::Nested { name, .. } => name,
             Self::Drm(_) => "drm",
         }
     }
@@ -86,7 +120,7 @@ impl BackendState {
     /// False while switched away to another VT: nothing of the session is on screen.
     pub fn active(&self) -> bool {
         match self {
-            Self::Nested { away } => !away,
+            Self::Nested { away, .. } => !away,
             Self::Drm(drm) => drm.is_active(),
         }
     }
@@ -116,15 +150,31 @@ impl SpatilState {
     }
 }
 
+static CHOSEN: OnceLock<Backend> = OnceLock::new();
+
+/// Decided once: `export_socket` sets the variable that `autodetect` reads.
 pub fn select() -> Backend {
-    match std::env::var("SPATIL_BACKEND").ok().as_deref() {
-        Some("winit") => Backend::Winit,
-        Some("drm") => Backend::Drm,
-        Some(other) => {
-            tracing::warn!("unknown SPATIL_BACKEND={other:?}; auto-detecting");
+    *CHOSEN.get_or_init(|| match std::env::var("SPATIL_BACKEND").ok() {
+        Some(name) => Backend::named(&name).unwrap_or_else(|| {
+            tracing::warn!("unknown SPATIL_BACKEND={name:?}; auto-detecting");
             autodetect()
-        }
+        }),
         None => autodetect(),
+    })
+}
+
+/// For a run that draws pictures and starts no session, whatever started it.
+pub fn choose_headless() {
+    let _ = CHOSEN.set(Backend::Headless);
+}
+
+/// Headless: forgets the desktop it was started from, which Mesa's device picker would connect to.
+/// Before any thread starts.
+pub fn leave_the_desktop() {
+    if select() == Backend::Headless {
+        for name in ["WAYLAND_DISPLAY", "WAYLAND_SOCKET", "DISPLAY"] {
+            unsafe { std::env::remove_var(name) };
+        }
     }
 }
 
@@ -143,6 +193,10 @@ pub fn run(config: SpatilConfig) {
         Backend::Winit => {
             tracing::info!("backend: winit (nested dev)");
             winit::run(config);
+        }
+        Backend::Headless => {
+            tracing::info!("backend: headless (nothing is shown)");
+            headless::run(config);
         }
         Backend::Drm => {
             tracing::info!("backend: drm (native)");
