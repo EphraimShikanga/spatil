@@ -67,14 +67,12 @@ await sleep(900);
 await shot('familiar-windows');
 await key('Escape');
 await sleep(600);
-// Night light's tile warms the page itself.
+// Night light's tile warms the page itself, when the next frame is drawn: without a graphics card that takes a while.
+const veil = "document.querySelector('[data-night-veil]').hasAttribute('data-on')";
 await click([1084, 663]);
-await sleep(500);
-const lit = () => js("document.querySelector('[data-night-veil]').hasAttribute('data-on')");
-const warm = await lit();
+const warm = await until(veil, 3000);
 await click([1084, 663]);
-await sleep(400);
-check('the Night light tile warms the page, and lets go', warm && !(await lit()));
+check('the Night light tile warms the page, and lets go', warm && (await until(`!${veil}`, 3000)));
 await click([1262, 663]);
 const aether = await until("document.documentElement.dataset.scene === 'aether'", 3000);
 await sleep(900);
