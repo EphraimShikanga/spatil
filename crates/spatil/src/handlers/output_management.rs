@@ -355,6 +355,10 @@ impl GlobalDispatch<ZwlrOutputManagerV1, ()> for SpatilState {
             manager.done(state.output_management_state.serial);
         }
     }
+
+    fn can_view(client: Client, _data: &()) -> bool {
+        crate::state::client::trusted(&client)
+    }
 }
 
 impl Dispatch<ZwlrOutputManagerV1, ()> for SpatilState {

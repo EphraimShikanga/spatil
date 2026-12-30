@@ -131,6 +131,9 @@ pub struct WgpuState {
     pub dmabuf_textures: HashMap<ObjectId, (wgpu::Texture, u32, u32, [f32; 2], bool)>,
     pub main_device_id: Option<u64>,
     pub dmabuf_modifiers: Vec<Modifier>,
+    /// Those an app's buffer may have for a capture to be drawn into it; empty: shared memory only.
+    pub draw_modifiers: Vec<Modifier>,
+    pub flat_pipeline: super::picture::FlatPipeline,
     /// The colour format every pipeline renders into.
     pub format: wgpu::TextureFormat,
     pub adapter_name: String,
@@ -254,6 +257,8 @@ impl WgpuState {
 
         let main_device_id = query_render_node_dev_t(adapter);
         let dmabuf_modifiers = query_dmabuf_modifiers(adapter);
+        let draw_modifiers = super::picture::draw_modifiers(adapter, format, &dmabuf_modifiers);
+        let flat_pipeline = super::picture::FlatPipeline::new(&device, format, &hud.quads);
         match main_device_id {
             Some(dev) => tracing::info!(
                 "adapter DRM render node: dev_t {}:{}",
@@ -319,6 +324,8 @@ impl WgpuState {
             dmabuf_textures: HashMap::new(),
             main_device_id,
             dmabuf_modifiers,
+            draw_modifiers,
+            flat_pipeline,
             format,
             adapter_name: adapter.get_info().name,
         }

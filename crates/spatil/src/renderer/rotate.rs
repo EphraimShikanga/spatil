@@ -131,8 +131,13 @@ impl RotatePipeline {
             view_formats: &[],
         });
         let view = texture.create_view(&wgpu::TextureViewDescriptor::default());
-        let [m00, m01, m10, m11, ox, oy] = sample_matrix(transform);
-        let uniform = RotateUniform { m: [m00, m01, m10, m11], o: [ox, oy, 0.0, 0.0] };
+        let bind_group = self.bind_group(device, &view, sample_matrix(transform), false);
+        Rotated { view, size: (w, h), transform, bind_group }
+    }
+
+    fn bind_group(&self, device: &wgpu::Device, view: &wgpu::TextureView, map: [f32; 6], opaque: bool) -> wgpu::BindGroup {
+        let [m00, m01, m10, m11, ox, oy] = map;
+        let uniform = RotateUniform { m: [m00, m01, m10, m11], o: [ox, oy, f32::from(opaque), 0.0] };
         let buffer = wgpu::util::DeviceExt::create_buffer_init(
             device,
             &wgpu::util::BufferInitDescriptor {
@@ -141,20 +146,28 @@ impl RotatePipeline {
                 usage: wgpu::BufferUsages::UNIFORM,
             },
         );
-        let bind_group = device.create_bind_group(&wgpu::BindGroupDescriptor {
+        device.create_bind_group(&wgpu::BindGroupDescriptor {
             label: Some("rotate bind group"),
             layout: &self.layout,
             entries: &[
-                wgpu::BindGroupEntry { binding: 0, resource: wgpu::BindingResource::TextureView(&view) },
+                wgpu::BindGroupEntry { binding: 0, resource: wgpu::BindingResource::TextureView(view) },
                 wgpu::BindGroupEntry { binding: 1, resource: wgpu::BindingResource::Sampler(&self.sampler) },
                 wgpu::BindGroupEntry { binding: 2, resource: buffer.as_entire_binding() },
             ],
-        });
-        Rotated { view, size: (w, h), transform, bind_group }
+        })
     }
 
     /// Turns `rotated`'s frame onto `target` and submits it.
     pub fn draw(&self, device: &wgpu::Device, queue: &wgpu::Queue, rotated: &Rotated, target: &wgpu::TextureView) {
+        self.fill(device, queue, &rotated.bind_group, target);
+    }
+
+    /// Fills `target` with the part of the frame in `from` that `map` finds, and submits it.
+    pub fn copy(&self, device: &wgpu::Device, queue: &wgpu::Queue, from: &wgpu::TextureView, map: [f32; 6], target: &wgpu::TextureView) {
+        self.fill(device, queue, &self.bind_group(device, from, map, true), target);
+    }
+
+    fn fill(&self, device: &wgpu::Device, queue: &wgpu::Queue, bind_group: &wgpu::BindGroup, target: &wgpu::TextureView) {
         let mut encoder = device.create_command_encoder(&wgpu::CommandEncoderDescriptor { label: Some("rotate") });
         {
             let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
@@ -171,11 +184,20 @@ impl RotatePipeline {
                 multiview_mask: None,
             });
             pass.set_pipeline(&self.pipeline);
-            pass.set_bind_group(0, &rotated.bind_group, &[]);
+            pass.set_bind_group(0, bind_group, &[]);
             pass.draw(0..3, 0..1);
         }
         queue.submit(std::iter::once(encoder.finish()));
     }
+}
+
+/// `sample_matrix` for one piece of the upright frame, `[x, y, w, h]` of its `size` pixels.
+pub fn piece_matrix(transform: Transform, piece: [u32; 4], size: (u32, u32)) -> [f32; 6] {
+    let [m00, m01, m10, m11, ox, oy] = sample_matrix(transform);
+    let (w, h) = (size.0.max(1) as f32, size.1.max(1) as f32);
+    let [x, y, pw, ph] = piece.map(|v| v as f32);
+    let (sx, sy) = (pw / w, ph / h);
+    [m00 * sx, m01 * sx, m10 * sy, m11 * sy, x / w + ox * sx, y / h + oy * sy]
 }
 
 #[cfg(test)]

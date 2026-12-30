@@ -331,6 +331,7 @@ pub struct FlightCursor {
     pub shrink: f32,
 }
 
+#[derive(Clone)]
 pub enum Pixels {
     Theme(Arc<XCursor>, usize),
     Shm(Arc<Vec<u8>>),
@@ -349,6 +350,7 @@ impl Pixels {
 }
 
 /// One cursor image, ready for the plane or the HUD quad.
+#[derive(Clone)]
 pub struct CursorImage {
     pub source: CursorSource,
     /// Identifies the content, so the plane is only rewritten when it changes.
@@ -381,6 +383,8 @@ pub struct CursorRuntime {
     pub flight: Option<FlightCursor>,
     /// A finger touched the screen since the pointer last moved.
     pub touched: bool,
+    /// What the pointer looks like now, for captures; None: hidden.
+    pub shown: Option<CursorImage>,
     /// The last committed cursor surface.
     pub surface: Option<SurfaceCursor>,
 }
@@ -401,6 +405,7 @@ impl CursorRuntime {
             theme: CursorTheme::load(settings),
             client: CursorImageStatus::default_named(),
             hud_hover: false,
+            shown: None,
             inside: true,
             flight: None,
             touched: false,
@@ -487,12 +492,14 @@ impl SpatilState {
     /// Runs every tick on both backends: decides the cursor and puts it on the plane or in the HUD.
     pub fn update_cursor(&mut self) {
         if self.screen_off() {
+            self.cursor.shown = None;
             self.show_hw_cursor(None);
             self.wgpu_state.cursor_draw = None;
             self.wgpu_state.cursor_plane_draw = None;
             return;
         }
         if let Some(flight) = self.cursor.flight {
+            self.cursor.shown = None;
             self.show_hw_cursor(None);
             self.wgpu_state.cursor_plane_draw = None;
             let hud = self.hud_slot().map_or((Point::default(), 1.0), |s| (s.position.to_f64(), s.scale));
@@ -522,6 +529,7 @@ impl SpatilState {
             Choice::Named(icon) => Some(self.theme_image(icon, scale)),
             Choice::ClientSurface => self.client_cursor_image(),
         };
+        self.cursor.shown.clone_from(&image);
         let on_plane = self.show_hw_cursor(image.as_ref());
         let draw = image.map(|image| {
             let (size, hotspot) = image.logical();

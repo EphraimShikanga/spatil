@@ -129,6 +129,27 @@ pub fn begin_pass<'e>(
     depth: &wgpu::TextureView,
     clear: [f32; 4],
 ) -> wgpu::RenderPass<'e> {
+    let [r, g, b, a] = clear.map(f64::from);
+    pass_onto(encoder, label, view, depth, wgpu::LoadOp::Clear(wgpu::Color { r, g, b, a }))
+}
+
+/// A pass over what `view` already shows.
+pub fn begin_pass_over<'e>(
+    encoder: &'e mut wgpu::CommandEncoder,
+    label: &str,
+    view: &wgpu::TextureView,
+    depth: &wgpu::TextureView,
+) -> wgpu::RenderPass<'e> {
+    pass_onto(encoder, label, view, depth, wgpu::LoadOp::Load)
+}
+
+fn pass_onto<'e>(
+    encoder: &'e mut wgpu::CommandEncoder,
+    label: &str,
+    view: &wgpu::TextureView,
+    depth: &wgpu::TextureView,
+    load: wgpu::LoadOp<wgpu::Color>,
+) -> wgpu::RenderPass<'e> {
     encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
         label: Some(label),
         color_attachments: &[Some(wgpu::RenderPassColorAttachment {
@@ -136,12 +157,7 @@ pub fn begin_pass<'e>(
             depth_slice: None,
             resolve_target: None,
             ops: wgpu::Operations {
-                load: wgpu::LoadOp::Clear(wgpu::Color {
-                    r: clear[0] as f64,
-                    g: clear[1] as f64,
-                    b: clear[2] as f64,
-                    a: clear[3] as f64,
-                }),
+                load,
                 store: wgpu::StoreOp::Store,
             },
         })],

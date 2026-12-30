@@ -114,6 +114,55 @@ impl WgpuState {
     }
 }
 
+/// A one-plane `Bgra8UnormSrgb` buffer to draw into: a screen's, or an app's. What it holds now is
+/// not kept.
+pub(crate) fn import_target(
+    device: &wgpu::Device,
+    fd: std::os::fd::OwnedFd,
+    (width, height): (u32, u32),
+    modifier: Modifier,
+    stride: u32,
+    offset: u32,
+) -> Result<wgpu::Texture, String> {
+    let size = wgpu::Extent3d { width, height, depth_or_array_layers: 1 };
+    let hal_desc = wgpu_hal::TextureDescriptor {
+        label: Some("dmabuf render target"),
+        size,
+        mip_level_count: 1,
+        sample_count: 1,
+        dimension: wgpu::TextureDimension::D2,
+        format: wgpu::TextureFormat::Bgra8UnormSrgb,
+        usage: wgpu::TextureUses::COLOR_TARGET,
+        memory_flags: wgpu_hal::MemoryFlags::empty(),
+        view_formats: vec![],
+    };
+    // SAFETY: the instance is Backends::VULKAN, so the HAL downcast is correct; `fd` is an
+    // OwnedFd whose ownership transfers to Vulkan; modifier, stride and offset are the plane
+    // layout its allocator chose.
+    let hal_texture = unsafe {
+        let hal_device =
+            device.as_hal::<wgpu_hal::api::Vulkan>().ok_or_else(|| "device is not Vulkan-backed".to_string())?;
+        hal_device
+            .texture_from_dmabuf_fd(fd, &hal_desc, modifier.into(), u64::from(stride), u64::from(offset))
+            .map_err(|e| format!("texture_from_dmabuf_fd: {e:?}"))?
+    };
+    let desc = wgpu::TextureDescriptor {
+        label: Some("dmabuf render target"),
+        size,
+        mip_level_count: 1,
+        sample_count: 1,
+        dimension: wgpu::TextureDimension::D2,
+        format: wgpu::TextureFormat::Bgra8UnormSrgb,
+        usage: wgpu::TextureUsages::RENDER_ATTACHMENT,
+        view_formats: &[],
+    };
+    // SAFETY: hal_texture was created from this device and matches `desc`. Every pass into it
+    // starts with a clear, so UNINITIALIZED is correct.
+    Ok(unsafe {
+        device.create_texture_from_hal::<wgpu_hal::api::Vulkan>(hal_texture, &desc, wgpu::TextureUses::UNINITIALIZED)
+    })
+}
+
 pub(crate) fn query_render_node_dev_t(adapter: &wgpu::Adapter) -> Option<u64> {
     // SAFETY: read-only property queries against the adapter's physical device;
     // the `as_hal` guard is dropped before returning.

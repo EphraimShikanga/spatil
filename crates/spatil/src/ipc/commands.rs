@@ -293,7 +293,11 @@ impl SpatilState {
                 [dx, dy] if !self.backend.native() && cmd.text.as_deref() == Some("by") => {
                     self.dispatch_pointer_motion_relative((dx as f64, dy as f64).into(), (dx as f64, dy as f64).into(), 0)
                 }
-                [x, y] if !self.backend.native() => self.dispatch_constrained_motion((x as f64, y as f64).into()),
+                [x, y] if !self.backend.native() => {
+                    // Moved here, so it is here, wherever the host's own pointer is.
+                    self.cursor.inside = true;
+                    self.dispatch_constrained_motion((x as f64, y as f64).into())
+                }
                 [_, _] => tracing::warn!("debug_pointer is nested only"),
                 _ => tracing::warn!("debug_pointer needs args [x, y]; got {cmd:?}"),
             },

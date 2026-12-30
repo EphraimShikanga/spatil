@@ -66,6 +66,13 @@ impl CompositorHandler for SpatilState {
         if self.commit_cursor_surface(surface) {
             return;
         }
+        self.commit_shown(surface);
+        self.picture_changed(surface);
+    }
+}
+
+impl SpatilState {
+    fn commit_shown(&mut self, surface: &WlSurface) {
         if is_subsurface(surface) {
             note_subsurface_commit(surface);
             // A synchronized subsurface's state waits for its parent's commit.
@@ -77,9 +84,7 @@ impl CompositorHandler for SpatilState {
         self.commit_root(surface);
         self.apply_subsurfaces(surface, surface);
     }
-}
 
-impl SpatilState {
     fn commit_root(&mut self, surface: &WlSurface) {
         let lock_target = self.lock_commit_target(surface);
         let mut target_toplevel = None;
@@ -311,6 +316,7 @@ impl BufferHandler for SpatilState {
         // so this only drops our cache entry, but without it we'd leak one
         // GPU texture per destroyed dmabuf buffer.
         self.wgpu_state.remove_dmabuf_texture(&buffer.id());
+        self.capture.orders.forget_buffer(&buffer.id());
     }
 }
 

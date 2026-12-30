@@ -34,8 +34,16 @@ impl Readback {
     }
 
     pub fn copy_from(&self, encoder: &mut wgpu::CommandEncoder, texture: &wgpu::Texture) {
+        self.copy_piece(encoder, texture, (0, 0));
+    }
+
+    /// Copies the piece of `texture` whose top left corner is `at`, as large as this is.
+    pub fn copy_piece(&self, encoder: &mut wgpu::CommandEncoder, texture: &wgpu::Texture, at: (u32, u32)) {
         encoder.copy_texture_to_buffer(
-            texture.as_image_copy(),
+            wgpu::TexelCopyTextureInfo {
+                origin: wgpu::Origin3d { x: at.0, y: at.1, z: 0 },
+                ..texture.as_image_copy()
+            },
             wgpu::TexelCopyBufferInfo {
                 buffer: &self.buffer,
                 layout: wgpu::TexelCopyBufferLayout {
@@ -54,12 +62,17 @@ impl Readback {
 
     /// The mapped bytes, still padded; unmaps the buffer.
     pub fn take_padded(&self) -> Result<Vec<u8>, String> {
-        let bytes = {
+        self.with_padded(<[u8]>::to_vec)
+    }
+
+    /// `read` sees the mapped bytes, still padded; unmaps the buffer.
+    pub fn with_padded<T>(&self, read: impl FnOnce(&[u8]) -> T) -> Result<T, String> {
+        let result = {
             let data = self.buffer.slice(..).get_mapped_range().map_err(|e| format!("map: {e:?}"))?;
-            data.to_vec()
+            read(&data)
         };
         self.buffer.unmap();
-        Ok(bytes)
+        Ok(result)
     }
 }
 

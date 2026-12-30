@@ -1353,56 +1353,6 @@ fn import_scanout_texture(
         .ok_or_else(|| "dmabuf has no plane fd".to_string())?
         .try_clone_to_owned()
         .map_err(|e| format!("dup dmabuf fd: {e}"))?;
-    let stride = u64::from(dmabuf.strides().next().unwrap_or(0));
-    let offset = u64::from(dmabuf.offsets().next().unwrap_or(0));
-    let modifier: u64 = dmabuf.format().modifier.into();
-
-    let size = wgpu::Extent3d {
-        width,
-        height,
-        depth_or_array_layers: 1,
-    };
-    let hal_desc = wgpu_hal::TextureDescriptor {
-        label: Some("scanout render target"),
-        size,
-        mip_level_count: 1,
-        sample_count: 1,
-        dimension: wgpu::TextureDimension::D2,
-        format: wgpu::TextureFormat::Bgra8UnormSrgb,
-        usage: wgpu::TextureUses::COLOR_TARGET,
-        memory_flags: wgpu_hal::MemoryFlags::empty(),
-        view_formats: vec![],
-    };
-    // SAFETY: instance is Backends::VULKAN so the HAL downcast is correct; `fd` is a
-    // freshly dup'd OwnedFd whose ownership transfers to Vulkan on success;
-    // modifier/stride/offset are the GBM-chosen plane layout from the export.
-    let hal_texture = unsafe {
-        let hal_device = device
-            .as_hal::<wgpu_hal::api::Vulkan>()
-            .ok_or_else(|| "device is not Vulkan-backed".to_string())?;
-        hal_device
-            .texture_from_dmabuf_fd(fd, &hal_desc, modifier, stride, offset)
-            .map_err(|e| format!("texture_from_dmabuf_fd: {e:?}"))?
-    };
-    let desc = wgpu::TextureDescriptor {
-        label: Some("scanout render target"),
-        size,
-        mip_level_count: 1,
-        sample_count: 1,
-        dimension: wgpu::TextureDimension::D2,
-        format: wgpu::TextureFormat::Bgra8UnormSrgb,
-        usage: wgpu::TextureUsages::RENDER_ATTACHMENT,
-        view_formats: &[],
-    };
-    // SAFETY: hal_texture was created from this device and matches `desc`. It is
-    // fresh scanout memory we Clear before the first flip, so UNINITIALIZED is
-    // correct (wgpu transitions it from UNDEFINED on first use).
-    let texture = unsafe {
-        device.create_texture_from_hal::<wgpu_hal::api::Vulkan>(
-            hal_texture,
-            &desc,
-            wgpu::TextureUses::UNINITIALIZED,
-        )
-    };
-    Ok(texture)
+    let (stride, offset) = (dmabuf.strides().next().unwrap_or(0), dmabuf.offsets().next().unwrap_or(0));
+    renderer::dmabuf::import_target(device, fd, (width, height), dmabuf.format().modifier, stride, offset)
 }

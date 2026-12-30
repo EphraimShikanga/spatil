@@ -21,9 +21,11 @@ use crate::state::SpatilState;
 
 /// A surface on no output, or hidden behind focused windows, still hears this often.
 pub const SLOW_FRAME_INTERVAL: Duration = Duration::from_millis(250);
+/// The same surface while an app captures it: about 60 pictures a second.
+const CAPTURED_FRAME_INTERVAL: Duration = Duration::from_millis(16);
 
 /// Marks `area` pixels of `surface`'s tree as shown on `output`, then sends the callbacks due.
-fn send_tree(surface: &WlSurface, output: &Output, area: usize, time: Duration) {
+fn send_tree(surface: &WlSurface, output: &Output, area: usize, time: Duration, throttle: Duration) {
     let mut states = RenderElementStates::default();
     if area > 0 {
         with_surface_tree_downward(
@@ -57,7 +59,7 @@ fn send_tree(surface: &WlSurface, output: &Output, area: usize, time: Duration) 
         },
         |_, _, _| true,
     );
-    send_frames_surface_tree(surface, output, time, Some(SLOW_FRAME_INTERVAL), surface_primary_scanout_output);
+    send_frames_surface_tree(surface, output, time, Some(throttle), surface_primary_scanout_output);
 }
 
 /// The scale `output` asks `surface` to draw at: `preferred_buffer_scale` (rounded up) and
@@ -96,6 +98,24 @@ pub fn forget_output_on(surface: &WlSurface, output: &Output) {
 }
 
 impl SpatilState {
+    /// A captured window keeps drawing where nobody sees it.
+    fn throttle_of(&self, root: &WlSurface, locked: bool) -> Duration {
+        let captured = !locked && self.capture.orders.busy() && self.captures_surface(root);
+        if captured { CAPTURED_FRAME_INTERVAL } else { SLOW_FRAME_INTERVAL }
+    }
+
+    /// With every screen off, captured windows still hear from the output they were last on.
+    pub(crate) fn wake_captured_windows(&self) {
+        if self.session_locked() {
+            return;
+        }
+        let time = self.start_time.elapsed();
+        let Some(output) = self.outputs.primary().map(|s| s.output.clone()) else { return };
+        for root in self.toplevels.iter().map(|t| t.wl_surface()).filter(|root| self.captures_surface(root)) {
+            send_frames_surface_tree(root, &output, time, Some(CAPTURED_FRAME_INTERVAL), |_, _| None);
+        }
+    }
+
     /// After output `index`'s frame. Nothing goes out while it is off.
     pub fn send_frame_callbacks(&self, index: usize) {
         let Some(slot) = self.outputs.get(index) else { return };
@@ -126,27 +146,28 @@ impl SpatilState {
                 let window = self.family_root(e);
                 self.is_modelled(window) || covered && !self.is_raised(window)
             });
-            send_tree(root, &output, area(root, hidden), time);
+            let throttle = self.throttle_of(root, locked);
+            send_tree(root, &output, area(root, hidden), time, throttle);
             for (popup, _) in PopupManager::popups_for_surface(root) {
                 let surface = popup.wl_surface();
-                send_tree(surface, &output, area(surface, hidden), time);
+                send_tree(surface, &output, area(surface, hidden), time, throttle);
             }
         }
         let primary = index == 0;
         let here = crate::state::layers::layer_surfaces_on(&output);
         for surface in self.layer_surfaces() {
             let shown = here.contains(&surface) && !locked;
-            send_tree(&surface, &output, if shown { full } else { 0 }, time);
+            send_tree(&surface, &output, if shown { full } else { 0 }, time, SLOW_FRAME_INTERVAL);
         }
         if let Some(surface) = slot.lock.surface.as_ref().map(|l| l.wl_surface().clone()) {
-            send_tree(&surface, &output, if locked { full } else { 0 }, time);
+            send_tree(&surface, &output, if locked { full } else { 0 }, time, SLOW_FRAME_INTERVAL);
         }
         if let Some(surface) = self.client_cursor_surface() {
             let here = self.outputs.index_at(self.pointer_location) == Some(index);
-            send_tree(&surface, &output, if here { full } else { 0 }, time);
+            send_tree(&surface, &output, if here { full } else { 0 }, time, SLOW_FRAME_INTERVAL);
         }
         if let Some(surface) = self.ime_popup_surface() {
-            send_tree(&surface, &output, if primary { full } else { 0 }, time);
+            send_tree(&surface, &output, if primary { full } else { 0 }, time, SLOW_FRAME_INTERVAL);
         }
     }
 }

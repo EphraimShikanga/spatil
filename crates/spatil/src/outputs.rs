@@ -717,6 +717,16 @@ impl SpatilState {
     /// Draws output `index`'s frame and keeps what it drew; a turned output draws upright, then
     /// turns onto `view`.
     pub fn render_output(&mut self, index: usize, view: &wgpu::TextureView) -> FrameDraw {
+        let frame = self.draw_shared(index, view).unwrap_or_else(|| self.draw_turned(index, view));
+        if let Some(slot) = self.outputs.get_mut(index) {
+            slot.last_frame = frame;
+        }
+        self.pictures_drawn();
+        self.serve_pictures();
+        frame
+    }
+
+    fn draw_turned(&mut self, index: usize, view: &wgpu::TextureView) -> FrameDraw {
         let upright = self.outputs.get_mut(index).and_then(|s| s.rotated.take());
         let frame = match &upright {
             Some(rotated) => {
@@ -730,17 +740,26 @@ impl SpatilState {
         if let Some(slot) = self.outputs.get_mut(index) {
             slot.rotated = upright;
         }
-        if let Some(slot) = self.outputs.get_mut(index) {
-            slot.last_frame = frame;
-        }
         frame
     }
 
     /// Draws output `index` into `view`: its camera, its lock surface, the HUD on the primary.
     pub fn draw_output(&mut self, index: usize, view: &wgpu::TextureView) -> FrameDraw {
+        self.with_target(index, view, true, |gpu, world, target| gpu.render(world, target)).unwrap_or_default()
+    }
+
+    /// `draw` gets output `index` as a target on `view`; `finished`: with its cursor and night
+    /// light.
+    pub(crate) fn with_target<T>(
+        &mut self,
+        index: usize,
+        view: &wgpu::TextureView,
+        finished: bool,
+        draw: impl FnOnce(&mut crate::renderer::WgpuState, &hecs::World, &RenderTarget) -> T,
+    ) -> Option<T> {
         let locked = self.session_locked();
         let cursor_here = self.outputs.index_at(self.pointer_location) == Some(index);
-        let Some(slot) = self.outputs.get(index) else { return FrameDraw::default() };
+        let slot = self.outputs.get(index)?;
         let lock = locked.then(|| LockView { surface: slot.lock.surface.as_ref().map(|s| s.wl_surface().id()) });
         let target = RenderTarget {
             name: slot.name(),
@@ -755,10 +774,11 @@ impl SpatilState {
             veil: self.body_of(slot.name()).veil(),
             hud: self.hud_slot().is_some_and(|h| h.name() == slot.name()),
             cursor: cursor_here,
+            finished,
             off: !slot.power.on,
             lock: lock.as_ref(),
         };
-        self.wgpu_state.render(&self.world, &target)
+        Some(draw(&mut self.wgpu_state, &self.world, &target))
     }
 
     /// The output's render target changed size (a nested window resize, a mode change) or

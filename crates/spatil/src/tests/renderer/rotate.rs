@@ -56,3 +56,20 @@ fn a_quarter_turn_swaps_the_sides() {
     assert_eq!(turned((1920, 1080), Transform::_180), (1920, 1080));
     assert_eq!(turned(turned((800, 600), Transform::_270), Transform::_270), (800, 600));
 }
+
+#[test]
+fn a_piece_maps_the_buffer_onto_only_that_piece() {
+    let size = (200, 100);
+    for t in ALL {
+        let [a, b, c, d, ox, oy] = piece_matrix(t, [50, 20, 100, 40], size);
+        let mut corners: Vec<(i32, i32)> = [(0.0, 0.0), (1.0, 0.0), (0.0, 1.0), (1.0, 1.0)]
+            .iter()
+            .map(|&(u, v)| {
+                let (x, y) = (a * u + b * v + ox, c * u + d * v + oy);
+                ((x * 200.0).round() as i32, (y * 100.0).round() as i32)
+            })
+            .collect();
+        corners.sort();
+        assert_eq!(corners, vec![(50, 20), (50, 60), (150, 20), (150, 60)], "{t:?}");
+    }
+}

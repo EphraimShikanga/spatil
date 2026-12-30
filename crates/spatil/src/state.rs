@@ -178,6 +178,7 @@ pub struct SpatilState {
     pub session_lock_state: smithay::wayland::session_lock::SessionLockManagerState,
     pub idle_notifier_state: smithay::wayland::idle_notify::IdleNotifierState<SpatilState>,
     pub idle_inhibit_manager_state: smithay::wayland::idle_inhibit::IdleInhibitManagerState,
+    pub security_context_state: smithay::wayland::security_context::SecurityContextState,
     pub output_power_state: crate::handlers::output_power::OutputPowerManagerState,
     pub output_management_state: crate::handlers::output_management::OutputManagementState,
     pub idle_holds: crate::familiar::idle::IdleHolds,
@@ -308,7 +309,7 @@ impl SpatilState {
         let compositor_state = CompositorState::new_v6::<Self>(&display_handle);
         let shm_state = ShmState::new::<Self>(&display_handle, vec![]);
         let xdg_shell_state = XdgShellState::new::<Self>(&display_handle);
-        let layer_shell_state = WlrLayerShellState::new::<Self>(&display_handle);
+        let layer_shell_state = WlrLayerShellState::new_with_filter::<Self, _>(&display_handle, client::trusted);
         let data_device_state = DataDeviceState::new::<Self>(&display_handle);
         let mut seat_state = SeatState::new();
         let mut seat = seat_state.new_wl_seat(&display_handle, "seat0");
@@ -319,7 +320,7 @@ impl SpatilState {
         let xdg_activation_state = XdgActivationState::new::<Self>(&display_handle);
         let ime = crate::input::input_method::InputMethodStates::new(&display_handle);
         let foreign_toplevel_list_state =
-            smithay::wayland::foreign_toplevel_list::ForeignToplevelListState::new::<Self>(&display_handle);
+            smithay::wayland::foreign_toplevel_list::ForeignToplevelListState::new_with_filter::<Self>(&display_handle, client::trusted);
         let xdg_dialog_state = smithay::wayland::shell::xdg::dialog::XdgDialogState::new::<Self>(&display_handle);
         let xdg_foreign_state = smithay::wayland::xdg_foreign::XdgForeignState::new::<Self>(&display_handle);
         let xdg_decoration_state =
@@ -345,11 +346,15 @@ impl SpatilState {
             smithay::wayland::keyboard_shortcuts_inhibit::KeyboardShortcutsInhibitState::new::<Self>(&display_handle);
         let cursor_shape_state = smithay::wayland::cursor_shape::CursorShapeManagerState::new::<Self>(&display_handle);
         let session_lock_state =
-            smithay::wayland::session_lock::SessionLockManagerState::new::<Self, _>(&display_handle, |_| true);
+            smithay::wayland::session_lock::SessionLockManagerState::new::<Self, _>(&display_handle, client::trusted);
         let idle_notifier_state =
             smithay::wayland::idle_notify::IdleNotifierState::new(&display_handle, loop_handle.clone());
         let idle_inhibit_manager_state =
             smithay::wayland::idle_inhibit::IdleInhibitManagerState::new::<Self>(&display_handle);
+        crate::handlers::image_copy_capture::create_globals(&display_handle);
+        crate::handlers::screencopy::create_global(&display_handle);
+        let security_context_state =
+            smithay::wayland::security_context::SecurityContextState::new::<Self, _>(&display_handle, client::trusted);
         let output_power_state = crate::handlers::output_power::OutputPowerManagerState::new(&display_handle);
         let output_management_state = crate::handlers::output_management::OutputManagementState::new(&display_handle);
 
@@ -470,6 +475,7 @@ impl SpatilState {
             session_lock_state,
             idle_notifier_state,
             idle_inhibit_manager_state,
+            security_context_state,
             output_power_state,
             output_management_state,
             idle_holds: Default::default(),

@@ -1,5 +1,9 @@
 //! Screenshots and bug bundles: the next frame rendered offscreen, read back, written off the loop.
 
+pub mod orders;
+pub mod sessions;
+pub mod window;
+
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
@@ -65,6 +69,8 @@ struct InFlight {
 
 #[derive(Default)]
 pub struct Capture {
+    /// Pictures for apps.
+    pub orders: orders::Orders,
     pending: Vec<Request>,
     in_flight: Option<InFlight>,
     /// One offscreen target per output name, kept between captures.
@@ -370,6 +376,7 @@ impl SpatilState {
 
     /// Every frame: hands the mapped readbacks to a writer thread, without waiting on the GPU.
     pub fn poll_capture(&mut self) {
+        self.deliver_pictures();
         let Some(flight) = self.capture.in_flight.as_ref() else { return };
         let _ = self.wgpu_state.device.poll(wgpu::PollType::Poll);
         let states: Vec<Option<Result<(), String>>> =

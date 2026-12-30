@@ -74,6 +74,7 @@ impl XdgShellHandler for SpatilState {
     fn toplevel_destroyed(&mut self, surface: ToplevelSurface) {
         let id_to_remove = surface.wl_surface().id();
         self.unlist_toplevel(&id_to_remove);
+        self.stop_capturing(&id_to_remove);
         self.toplevels
             .retain(|t| t.wl_surface().id() != id_to_remove);
             

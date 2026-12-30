@@ -194,6 +194,8 @@ pub struct RenderTarget<'a> {
     pub hud: bool,
     /// The cursor quad.
     pub cursor: bool,
+    /// Drawn for the screen itself: with the cursor and night light.
+    pub finished: bool,
     /// The screen is off: black.
     pub off: bool,
     /// The session is locked: only this output's lock surface.
@@ -224,7 +226,7 @@ impl WgpuState {
         if let Some(lock) = target.lock {
             return self.render_locked(lock, target);
         }
-        let night_light = self.prepare_night_light();
+        let night_light = target.finished && self.prepare_night_light();
         let mut encoder = self
             .device
             .create_command_encoder(&wgpu::CommandEncoderDescriptor {
@@ -298,7 +300,7 @@ impl WgpuState {
             self.hud.upload();
         }
         let icon_flies = self.prepare_flying_icon(target);
-        let cursor_drawn = target.cursor && self.prepare_cursor(target);
+        let cursor_drawn = target.finished && target.cursor && self.prepare_cursor(target);
 
         let names = if draw_scenery { self.prepare_scenery(&matrices, camera, presence) } else { Vec::new() };
 
@@ -883,7 +885,11 @@ impl WgpuState {
     }
 
     fn cursor_quad(&self) -> Option<&TexturedQuad> {
-        match &self.cursor_draw.as_ref()?.source {
+        self.cursor_texture(&self.cursor_draw.as_ref()?.source)
+    }
+
+    pub(super) fn cursor_texture(&self, source: &CursorSource) -> Option<&TexturedQuad> {
+        match source {
             CursorSource::Theme(key) => self.cursor_images.get(key),
             CursorSource::Surface(id) => self.quads.iter().find(|(qid, _)| qid == id).map(|(_, q)| &q.quad),
         }

@@ -62,6 +62,10 @@ impl GlobalDispatch<ZwlrOutputPowerManagerV1, ()> for SpatilState {
     ) {
         data_init.init(resource, ());
     }
+
+    fn can_view(client: Client, _data: &()) -> bool {
+        crate::state::client::trusted(&client)
+    }
 }
 
 impl Dispatch<ZwlrOutputPowerManagerV1, ()> for SpatilState {

@@ -1,6 +1,7 @@
 struct Rotate {
     // src.x = m.x * u + m.y * v + o.x; src.y = m.z * u + m.w * v + o.y
     m: vec4<f32>,
+    // o.z: nothing in the picture is see-through.
     o: vec4<f32>,
 };
 @group(0) @binding(0) var frame: texture_2d<f32>;
@@ -28,5 +29,6 @@ fn fs_main(in: VsOut) -> @location(0) vec4<f32> {
         rotate.m.x * in.uv.x + rotate.m.y * in.uv.y + rotate.o.x,
         rotate.m.z * in.uv.x + rotate.m.w * in.uv.y + rotate.o.y,
     );
-    return textureSample(frame, frame_sampler, src);
+    let color = textureSample(frame, frame_sampler, src);
+    return vec4<f32>(color.rgb, max(color.a, rotate.o.z));
 }
