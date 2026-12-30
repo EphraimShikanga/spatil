@@ -66,6 +66,13 @@ toml_edit = "0.25"
 # Make, model and serial of DRM outputs from their EDID.
 libdisplay-info = "0.3"
 xcursor = "0.3"
+# Only spatil-record: ffmpeg's libraries, the sound server and the capture protocols' client side.
+bindgen = "0.72"
+pkg-config = "0.3"
+pipewire = { version = "0.10", features = ["v0_3_50"] }
+gbm = { version = "0.18", default-features = false }
+wayland-client = "0.31"
+wayland-protocols = { version = "0.32", features = ["client", "staging", "unstable"] }
 # The version smithay 0.7 uses, so the tree has one copy.
 xkbcommon = { version = "0.8", default-features = false }
 naga = { version = "30", features = ["wgsl-in"] }

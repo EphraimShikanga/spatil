@@ -1,0 +1,20 @@
+[package]
+name = "spatil-record"
+description = "Spatil's recorder, a Wayland client that writes a window, an area or a screen to a video"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+
+[dependencies]
+gbm.workspace = true
+libc.workspace = true
+pipewire.workspace = true
+serde_json.workspace = true
+wayland-client.workspace = true
+wayland-protocols.workspace = true
+
+[build-dependencies]
+bindgen.workspace = true
+pkg-config.workspace = true

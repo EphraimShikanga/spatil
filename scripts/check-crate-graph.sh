@@ -19,7 +19,7 @@ forbid() {
     done
 }
 
-expected="spatil spatil-config spatil-familiar spatil-find spatil-hud spatil-ipc spatil-services spatil-settings spatil-web spatil-world"
+expected="spatil spatil-config spatil-familiar spatil-find spatil-hud spatil-ipc spatil-record spatil-services spatil-settings spatil-web spatil-world"
 if [[ $(xargs <<<"$members") != "$expected" ]]; then
     echo "FAIL: the workspace members are: $(xargs <<<"$members"); give a new one its rules here" >&2
     failed=1
@@ -33,13 +33,22 @@ forbid spatil-hud      smithay winit calloop zbus spatil spatil-familiar spatil-
 forbid spatil-familiar smithay winit calloop zbus spatil spatil-ipc spatil-services spatil-settings
 forbid spatil-services smithay wgpu winit spatil spatil-config spatil-hud spatil-familiar spatil-ipc spatil-settings spatil-world
 forbid spatil-settings smithay zbus spatil spatil-familiar spatil-services
-forbid spatil          spatil-settings
+# Only the recorder links ffmpeg's libraries and PipeWire's, and it knows nothing of Spatil's.
+forbid spatil-record   smithay wgpu winit zbus spatil spatil-config spatil-hud spatil-familiar spatil-find spatil-ipc spatil-services spatil-settings spatil-web spatil-world
+forbid spatil          spatil-settings spatil-record pipewire
 forbid spatil-web      smithay winit calloop zbus spatil spatil-services spatil-settings
 forbid xtask           smithay wgpu winit calloop zbus spatil spatil-hud spatil-familiar spatil-services spatil-settings
 
 xkb=$(cargo tree -p spatil -e normal --prefix none --format '{p}' | grep -E '^xkbcommon v' | awk '{print $1, $2}' | sort -u)
 if [[ $(wc -l <<<"$xkb") != 1 ]]; then
     echo "FAIL: more than one xkbcommon: $(xargs <<<"$xkb")" >&2
+    failed=1
+fi
+
+# ffmpeg's libraries come in through a build script, which the tree above doesn't show.
+users=$(grep -lE 'libav|libsw|ffmpeg' crates/*/build.rs xtask/build.rs 2>/dev/null | xargs || true)
+if [[ $users != crates/spatil-record/build.rs ]]; then
+    echo "FAIL: ffmpeg's libraries are linked by: $users" >&2
     failed=1
 fi
 

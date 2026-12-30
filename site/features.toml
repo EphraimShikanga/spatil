@@ -739,9 +739,9 @@ chapter = "familiar"
 status = "planned"
 phase = "F1"
 source = "F1"
-summary = "Record a window, an area, a workspace or the whole view from the Capture panel, with sound."
+summary = "Record a window, an area or the whole view from the Capture panel, with sound."
 demo = "none"
-needs = "A choice of what does the recording."
+needs = "The panel. The recorder itself is built."
 
 [[feature]]
 slug = "settings-app"
