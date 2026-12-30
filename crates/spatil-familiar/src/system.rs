@@ -41,6 +41,7 @@ impl Sources {
             Panel::Calendar => self.calendar,
             Panel::Session => self.session,
             Panel::Alerts => self.alerts,
+            Panel::Capture => self.capture,
             _ => Source::Demo,
         }
     }
@@ -280,8 +281,13 @@ pub enum Request {
     ReadRunning,
     Session(SessionCommand),
     Alerts(AlertRequest),
+    /// The banner of this notification was clicked, and it opens something.
+    AlertOpened(u32),
     Media(MediaRequest),
     OpenLink(String),
+    /// Take the picture the Capture panel is set to.
+    Capture,
+    SaveCapture,
     PrivacyStop(usize),
     PrivacyFly(usize),
     /// The system's own settings for a module.

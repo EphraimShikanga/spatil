@@ -142,7 +142,7 @@ fn keeps_travelling(action: &Action) -> bool {
             | Action::MicMute
             | Action::Brightness(_)
             | Action::Media(_)
-            | Action::Screenshot
+            | Action::Screenshot(_)
             | Action::BugBundle
     )
 }
@@ -157,6 +157,7 @@ impl SpatilState {
     pub(crate) fn handling_a_window(&self) -> bool {
         self.session_locked()
             || self.switching()
+            || self.choosing_a_picture()
             || self.drag.is_some()
             || self.pull.is_some()
             || self.holding_a_line()

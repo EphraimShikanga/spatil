@@ -4,6 +4,8 @@ use spatil_hud::canvas::Canvas;
 use spatil_hud::render::panel::PanelInstance;
 use spatil_hud::widgets::{hex, with_alpha};
 
+use crate::geom::Rect;
+
 const INK: &str = "#F2F4F8";
 const QUIET: &str = "#B4BCC8";
 const SURFACE: &str = "#171B22";
@@ -23,6 +25,8 @@ const LABEL_H: f32 = 30.0;
 /// Between the row of keys and the bottom of the screen.
 const LOW: f32 = 40.0;
 const ROW_H: f32 = 48.0;
+/// Between two lines of keys.
+const LINE_H: f32 = 32.0;
 const PAD: f32 = 18.0;
 const TEXT: f32 = 14.0;
 const CAP: f32 = 12.5;
@@ -106,32 +110,69 @@ fn surface(c: &mut Canvas, id: &str, rect: [f32; 4], radius: f32) {
     c.panel(&format!("{id}.ring"), "outline", PanelInstance::outline(rect, radius, 1.0, ring), None);
 }
 
-/// One row near the bottom of the screen: what you're choosing, and what each key does.
-pub fn draw_keys(c: &mut Canvas, screen: [f32; 4], what: &str, keys: &[(&str, &str)]) {
+/// Where the keys go: near the bottom of the screen, or near its top when what you're choosing is
+/// under them there and not up there.
+pub fn keys_spot(size: [f32; 2], screen: [f32; 4], clear_of: Option<[f32; 4]>) -> [f32; 2] {
+    let x = (screen[0] + (screen[2] - size[0]) / 2.0).round();
+    let low = (screen[1] + screen[3] - LOW - size[1]).round();
+    let high = screen[1] + LOW;
+    // With the size that stands beside it.
+    let around = NEAR + LABEL_H + NEAR;
+    let covers = |y: f32| {
+        clear_of.is_some_and(|[ax, ay, aw, ah]| {
+            x < ax + aw && ax < x + size[0] && y < ay + ah + around && ay - around < y + size[1]
+        })
+    };
+    [x, if covers(low) && !covers(high) { high } else { low }]
+}
+
+/// Near the bottom of the screen: what you're choosing, and what each key does, on as many lines
+/// as the screen needs. `clear_of` is what they shouldn't cover.
+pub fn draw_keys(c: &mut Canvas, screen: [f32; 4], what: &str, keys: &[(&str, &str)], clear_of: Option<[f32; 4]>) {
     const GAP: f32 = 20.0;
     let cap_w = |c: &Canvas, key: &str| (c.measure(key, CAP, 600, 0.0) + 16.0).max(CAP_H);
     let title = c.measure(what, TEXT, 600, 0.0);
-    let width = PAD * 2.0
-        + title
-        + keys.iter().map(|(key, does)| GAP + cap_w(c, key) + 8.0 + c.measure(does, TEXT, 400, 0.0)).sum::<f32>();
-    let x = (screen[0] + (screen[2] - width) / 2.0).round();
-    let y = (screen[1] + screen[3] - LOW - ROW_H).round();
+    let widths: Vec<f32> = keys.iter().map(|(key, does)| GAP + cap_w(c, key) + 8.0 + c.measure(does, TEXT, 400, 0.0)).collect();
+    let room = screen[2] - 2.0 * LOW - 2.0 * PAD;
+    // Each key's line, and how far along it it starts.
+    let (mut line, mut at, mut widest) = (0, title, title);
+    let mut places = Vec::new();
+    for width in &widths {
+        if at + width > room && at > title {
+            (line, at) = (line + 1, title);
+        }
+        places.push((line, at));
+        at += width;
+        widest = widest.max(at);
+    }
+    let size = [PAD * 2.0 + widest, ROW_H + LINE_H * line as f32];
+    let [x, y] = keys_spot(size, screen, clear_of);
     c.layer();
-    surface(c, "keys", [x, y, width, ROW_H], 14.0);
+    surface(c, "keys", [x, y, size[0], size[1]], 14.0);
     let (title_h, _) = spatil_hud::text::css_box(&c.font, TEXT, 600);
     let (cap_h, _) = spatil_hud::text::css_box(&c.font, CAP, 600);
-    let middle = |h: f32| y + (ROW_H - h) / 2.0;
-    c.text("keys.what", what, x + PAD, middle(title_h), TEXT, 600, 0.0, hex(INK));
-    let mut at = x + PAD + title;
-    for (i, (key, does)) in keys.iter().enumerate() {
-        at += GAP;
+    let middle = |line: usize, h: f32| y + LINE_H * line as f32 + (ROW_H - h) / 2.0;
+    c.text("keys.what", what, x + PAD, middle(0, title_h), TEXT, 600, 0.0, hex(INK));
+    for (i, ((key, does), (line, start))) in keys.iter().zip(places).enumerate() {
+        let mut at = x + PAD + start + GAP;
         let cap = cap_w(c, key);
-        c.plate(&format!("keys.{i}.cap"), [at, middle(CAP_H), cap, CAP_H], 6.0, hex(KEY));
+        c.plate(&format!("keys.{i}.cap"), [at, middle(line, CAP_H), cap, CAP_H], 6.0, hex(KEY));
         let text = c.measure(key, CAP, 600, 0.0);
-        c.text(&format!("keys.{i}.key"), key, at + (cap - text) / 2.0, middle(cap_h), CAP, 600, 0.0, hex(INK));
+        c.text(&format!("keys.{i}.key"), key, at + (cap - text) / 2.0, middle(line, cap_h), CAP, 600, 0.0, hex(INK));
         at += cap + 8.0;
-        at += c.text(&format!("keys.{i}.does"), does, at, middle(title_h), TEXT, 400, 0.0, hex(QUIET));
+        c.text(&format!("keys.{i}.does"), does, at, middle(line, title_h), TEXT, 400, 0.0, hex(QUIET));
     }
+}
+
+/// The seconds until the picture, where the orb is.
+pub fn draw_count(c: &mut Canvas, orb: Rect, left: u32) {
+    let [x, y, w, h] = orb.to_f32();
+    c.layer();
+    surface(c, "count", [x, y, w, h], w / 2.0);
+    let (label, size) = (left.to_string(), w * 0.5);
+    let (box_h, _) = spatil_hud::text::css_box(&c.font, size, 600);
+    let text = c.measure(&label, size, 600, 0.0);
+    c.text("count.text", &label, x + (w - text) / 2.0, y + (h - box_h) / 2.0, size, 600, 0.0, hex(INK));
 }
 
 /// Something an app may be shown.

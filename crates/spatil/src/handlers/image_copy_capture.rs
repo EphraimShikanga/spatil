@@ -91,6 +91,7 @@ impl SpatilState {
                 }
                 frame.ready(hi, lo, nanos);
             }
+            Asker::Own(_) => {}
         }
     }
 
@@ -100,6 +101,7 @@ impl SpatilState {
                 frame.failed(if wrong_buffer { FailureReason::BufferConstraints } else { FailureReason::Unknown })
             }
             Asker::Screencopy { frame, .. } => frame.failed(),
+            Asker::Own(_) => self.shot_failed("the GPU did not hand the picture over".into()),
         }
     }
 }
@@ -308,7 +310,7 @@ impl Dispatch<ExtImageCopyCaptureFrameV1, FrameData> for SpatilState {
                     turned: false,
                     cursor: session.cursor,
                     size: session.size,
-                    buffer,
+                    buffer: Some(buffer),
                     asker: Asker::Session(SessionFrame { frame: object.clone(), session: data.session.clone() }),
                 };
                 state.order_picture(order);

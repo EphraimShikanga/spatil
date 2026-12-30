@@ -1,6 +1,7 @@
 //! Spatil's configuration: the schema, loading and editing it, and keybinding parsing.
 
 mod bootstrap;
+mod capture;
 mod corner;
 mod feel;
 mod focused_orb;
@@ -14,6 +15,7 @@ mod search;
 mod state;
 
 pub use bootstrap::{EXAMPLE_CONFIG, bootstrap_config_dir};
+pub use capture::{Capture, CaptureState};
 pub use corner::Corner;
 pub use focused_orb::FocusedOrb;
 pub use habits::Habits;
@@ -45,6 +47,7 @@ pub struct SpatilConfig {
     pub shell: Shell,
     pub search: Search,
     pub timer: Timer,
+    pub capture: Capture,
     pub autostart: Autostart,
     pub session: Session,
     pub night_light: NightLightConfig,
@@ -943,6 +946,7 @@ impl Default for SpatilConfig {
             idle: IdleConfig::default(),
             search: Search::default(),
             timer: Timer::default(),
+            capture: Capture::default(),
             debug: DebugOptions::default(),
             keybindings: default_keybindings(),
         }
@@ -991,6 +995,8 @@ fn default_keybindings() -> HashMap<String, String> {
         ("XF86AudioStop".to_string(), "media stop".to_string()),
         ("Super+L".to_string(), "lock".to_string()),
         ("Print".to_string(), "screenshot".to_string()),
+        ("Shift+Print".to_string(), "screenshot area".to_string()),
+        ("Alt+Print".to_string(), "screenshot window".to_string()),
         ("Super+Print".to_string(), "bug_bundle".to_string()),
     ];
     keys.into_iter().chain(workspaces).collect()

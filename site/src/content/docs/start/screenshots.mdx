@@ -1,0 +1,73 @@
+---
+title: Take a screenshot
+lead: Press Print for the whole screen, or choose a window, an area or a workspace first. The picture is saved and copied, so you can paste it straight into a chat.
+order: 9
+---
+import Key from '../../../components/Key.astro';
+
+## The quick way
+
+| Press | You get |
+|---|---|
+| <kbd>Print</kbd> | the screen your pointer is on |
+| <kbd>Shift</kbd>+<kbd>Print</kbd> | a piece of it that you choose |
+| <kbd>Alt</kbd>+<kbd>Print</kbd> | the window you are using |
+
+The orb then says **Screenshot saved**. Click that to open the picture. It is also on your clipboard, until you copy something else.
+
+If you wrote your own `[keybindings]` table, add the last two lines yourself. A fourth action, for the workspace you are in, has no key until you give it one:
+
+```toml
+[keybindings]
+"Print" = "screenshot"
+"Shift+Print" = "screenshot area"
+"Alt+Print" = "screenshot window"
+"Super+Shift+Print" = "screenshot workspace"
+```
+
+## The Capture panel
+
+Click the orb, then **Capture**. Or tap <kbd>Super</kbd>, type "screenshot" and press <kbd>Enter</kbd>. The panel has everything in one place:
+
+- **A window** comes out flat and sharp, at its own size. It doesn't matter how far away it is, how it is turned or what stands in front of it. Its rounded corners stay see-through.
+- **An area** is a piece of one screen.
+- **A workspace** is all of its windows in one picture, seen from above. You stay where you are.
+- **The whole view** is one screen, as you see it.
+- **Delay** waits 3, 5 or 10 seconds, and the orb counts down. Use it to open a menu first.
+- **Show the cursor** and **Also copy to clipboard**. The keys above follow these two as well.
+
+The panel remembers what you chose. With the keyboard, <kbd>Tab</kbd> and the arrow keys move around in it when you opened it from the app drawer, and <kbd>Enter</kbd> chooses.
+
+## Choose an area
+
+The screen freezes, so an open menu stays open.
+
+- **With the mouse:** drag a box. Drag an edge or a corner to change it, and click inside the box to take it.
+- **With the keyboard:** the arrow keys move the box, and <kbd>Shift</kbd> with an arrow changes its size. Hold <kbd>Ctrl</kbd> as well to go one pixel at a time. <kbd>Enter</kbd> takes it.
+
+The size beside the box is in real pixels. The box starts where you left it last time. <kbd>Esc</kbd> cancels.
+
+## Choose a window or a workspace
+
+Point at it in the world. Its edge lights up and its name shows, as with <kbd>Alt</kbd>+<kbd>Tab</kbd>. Click to take it. <kbd>Tab</kbd> goes to the next one, and <kbd>Enter</kbd> takes the one that is lit.
+
+## What is never in a picture
+
+- The orb's card, its messages and the choosing itself. An open app drawer is in it, because then that is what you are looking at.
+- [Night light](/docs/configure/night-light/). It is for your eyes, not for the picture.
+- Anything while the screen is locked. Nothing can be captured then.
+
+## Where pictures go
+
+Into a folder called `Spatil` in your system's Pictures folder, whatever that is called in your language. Each is named after the moment you took it, such as `spatil-2026-12-30_14-05-09.png`. <Key k="capture.pictures" /> chooses another folder:
+
+```toml
+[capture]
+pictures = "~/Desktop"
+```
+
+## Other apps
+
+Screenshot tools and recorders made for Wayland work too: `grim`, `slurp` and `wf-recorder` have been tried. An app outside a sandbox can capture the screen **without asking you**, as on most Wayland desktops. Apps in a sandbox, such as Flatpak apps, can't.
+
+Sharing your screen in a video call and recording from the Capture panel aren't built yet.

@@ -1,7 +1,7 @@
 use std::collections::{HashMap, HashSet};
 
 use cgmath::{EuclideanSpace, InnerSpace, Matrix4, SquareMatrix, Vector3, Vector4};
-use spatil_hud::render::gpu::begin_pass;
+use spatil_hud::render::gpu::{begin_pass, begin_pass_over};
 use spatil_hud::render::quad::{QuadUniform, hud_mvp, projected_mvp};
 use spatil_hud::render::texture::TexturedQuad;
 use spatil_world::camera::Camera;
@@ -15,6 +15,7 @@ use super::cursor::CursorSource;
 use super::grid::GridUniform;
 use super::night_light::NightLightUniform;
 use super::particles::ParticleUniform;
+use super::rotate::piece_matrix;
 use super::pipeline;
 use super::shadow::LightUniform;
 use crate::scene::components::{Leaving, ModalDim, OnGlass, Opening, Popup, Presentation, Tethered, Transform, WaylandSurface, WindowState};
@@ -196,6 +197,8 @@ pub struct RenderTarget<'a> {
     pub cursor: bool,
     /// Drawn for the screen itself: with the cursor and night light.
     pub finished: bool,
+    /// Only what stands in the world: nothing on the glass, and nothing over it.
+    pub world_only: bool,
     /// The screen is off: black.
     pub off: bool,
     /// The session is locked: only this output's lock surface.
@@ -226,6 +229,9 @@ impl WgpuState {
         if let Some(lock) = target.lock {
             return self.render_locked(lock, target);
         }
+        if let Some((_, picture)) = self.frozen.clone().filter(|(name, _)| name == target.name) {
+            return self.render_frozen(&picture, target);
+        }
         let night_light = target.finished && self.prepare_night_light();
         let mut encoder = self
             .device
@@ -242,7 +248,7 @@ impl WgpuState {
         let (raised, world_hidden) = {
             let mut world_hidden = false;
             let mut raised: HashMap<hecs::Entity, Raised> = HashMap::new();
-            for (entity, (presentation, on, surface, opening)) in world.query::<(Option<&Presentation>, Option<&OnGlass>, &WaylandSurface, Option<&Opening>)>().iter() {
+            for (entity, (presentation, on, surface, opening)) in world.query::<(Option<&Presentation>, Option<&OnGlass>, &WaylandSurface, Option<&Opening>)>().iter().filter(|_| !target.world_only) {
                 let Some(output) = presentation.map(|p| &p.output).or(on.map(|on| &on.output)).filter(|_| surface.visible) else { continue };
                 let state = match presentation.map(|p| p.state) {
                     _ if target.own_view && output != target.name => Raised::Elsewhere,
@@ -254,7 +260,7 @@ impl WgpuState {
                 world_hidden |= state == Raised::Fullscreen && output == target.name && !grows;
                 raised.insert(entity, state);
             }
-            for (entity, leaving) in world.query::<&Leaving>().iter() {
+            for (entity, leaving) in world.query::<&Leaving>().iter().filter(|_| !target.world_only) {
                 let state = match leaving.solid {
                     _ if target.own_view && leaving.output != target.name => Raised::Elsewhere,
                     true => Raised::Fullscreen,
@@ -271,7 +277,7 @@ impl WgpuState {
         let draw_grid = grid_alpha > 0.001 && !flat;
         let draw_scenery = !world_hidden && !flat;
         let dim = self.backdrop_dim.get(target.name).copied().unwrap_or(0.0) * self.interaction.backdrop_dim_color[3];
-        let draw_backdrop = dim > 0.001 && !world_hidden;
+        let draw_backdrop = dim > 0.001 && !world_hidden && !target.world_only;
         let clear = self
             .flat_backdrop
             .unwrap_or_else(|| lerp4(self.strata.void_color, self.aether.void_color, presence));
@@ -292,14 +298,12 @@ impl WgpuState {
         };
 
         let windows = self.prepare_windows(world, &matrices, target, &raised, world_hidden, presence);
-        let layers = self.prepare_layers(target);
+        let layers = if target.world_only { Vec::new() } else { self.prepare_layers(target) };
         if target.hud {
-            self.hud.shape();
             self.prepare_orb(target.size);
-            (self.hud.accent, self.hud.body) = (self.orb.accent_color, self.orb.body_color);
-            self.hud.upload();
+            self.prepare_hud();
         }
-        let icon_flies = self.prepare_flying_icon(target);
+        let icon_flies = !target.world_only && self.prepare_flying_icon(target);
         let cursor_drawn = target.finished && target.cursor && self.prepare_cursor(target);
 
         let names = if draw_scenery { self.prepare_scenery(&matrices, camera, presence) } else { Vec::new() };
@@ -328,6 +332,7 @@ impl WgpuState {
         }
         let drawer_dim = if self.drawer_dim.0 == target.name { self.drawer_dim.1 } else { 0.0 };
         let idle_dim = 1.0 - (1.0 - self.idle_dim.clamp(0.0, 1.0) * IDLE_DIM) * (1.0 - drawer_dim);
+        let idle_dim = if target.world_only { 0.0 } else { idle_dim };
         if idle_dim > 0.001 {
             self.queue.write_buffer(
                 &self.idle_backdrop.uniform_buffer,
@@ -404,6 +409,38 @@ impl WgpuState {
             night_light,
             ..FrameDraw::default()
         }
+    }
+
+    fn prepare_hud(&mut self) {
+        self.hud.shape();
+        (self.hud.accent, self.hud.body) = (self.orb.accent_color, self.orb.body_color);
+        self.hud.upload();
+    }
+
+    /// A screen that stands still while you choose a piece of it: `picture`, and the HUD over it.
+    fn render_frozen(&mut self, picture: &wgpu::Texture, target: &RenderTarget) -> FrameDraw {
+        let (size, view) = ((picture.width(), picture.height()), picture.create_view(&wgpu::TextureViewDescriptor::default()));
+        let whole = piece_matrix(smithay::utils::Transform::Normal, [0, 0, size.0, size.1], size);
+        self.rotate_pipeline.copy(&self.device, &self.queue, &view, whole, target.view);
+        if target.hud {
+            self.prepare_hud();
+        }
+        let night_light = target.finished && self.prepare_night_light();
+        let cursor = target.finished && target.cursor && self.prepare_cursor(target);
+        let mut encoder = self.device.create_command_encoder(&wgpu::CommandEncoderDescriptor { label: Some("frozen screen") });
+        {
+            let mut pass = begin_pass_over(&mut encoder, "frozen screen pass", target.view, target.depth);
+            if target.hud {
+                self.hud.draw(&mut pass);
+            }
+            if cursor {
+                self.draw_cursor(&mut pass, target.size);
+            }
+            self.draw_night_light(&mut pass, night_light, target.size);
+        }
+        self.queue.submit([encoder.finish()]);
+        let (panels, text_glyphs) = if target.hud { (self.hud.panel_count(), self.hud.glyph_count()) } else { (0, 0) };
+        FrameDraw { panels, text_glyphs, cursor, night_light, ..FrameDraw::default() }
     }
 
     /// Sorts the visible surfaces and writes their uniforms.
@@ -580,7 +617,7 @@ impl WgpuState {
     fn prepare_waiting(&self, view: &View, target: &RenderTarget, alpha: f32, colour: [f32; 4], windows: &mut Windows) {
         let eye = view.eye.to_vec();
         for (index, panel) in self.waiting.iter().enumerate().filter(|(_, panel)| panel.shown > 0.001) {
-            if panel.raised.as_ref().is_some_and(|raised| target.own_view && raised.output != target.name) {
+            if panel.raised.as_ref().is_some_and(|raised| target.world_only || target.own_view && raised.output != target.name) {
                 continue;
             }
             let (model, window) = (panel.model(), &panel.window);

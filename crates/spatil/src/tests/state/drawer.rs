@@ -32,6 +32,6 @@ fn monitors_that_mirror_each_other_have_no_edge_between_them() {
 
 #[test]
 fn sound_and_brightness_leave_it_open_and_going_somewhere_doesnt() {
-    assert!(leaves_the_drawer_open(&Action::VolumeMute) && leaves_the_drawer_open(&Action::Screenshot));
+    assert!(leaves_the_drawer_open(&Action::VolumeMute) && leaves_the_drawer_open(&Action::Screenshot(spatil_config::keybindings::Shot::View)));
     assert!(!leaves_the_drawer_open(&Action::Village(2)) && !leaves_the_drawer_open(&Action::Exec("kitty".into())));
 }

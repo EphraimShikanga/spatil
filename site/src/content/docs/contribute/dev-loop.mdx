@@ -40,7 +40,7 @@ Each run writes a log to `~/.local/state/spatil/logs/`, and `latest.log` always 
 
 ## Showing a bug
 
-- <kbd>Print</kbd> saves a screenshot to `Spatil` in your pictures folder.
+- <kbd>Print</kbd> [takes a screenshot](/docs/start/screenshots/), without the cursor and the orb's card.
 - <kbd>Super</kbd>+<kbd>Print</kbd> writes a bug bundle: the frame as a PNG, the scene as JSON, and the end of the log. Bundles go to `$SPATIL_BUGS_DIR`, which the run scripts set to `bugs/` beside the repository, with `latest` pointing at the newest.
 - If Spatil is stuck, `scripts/spatil-capture.sh` asks it for a bundle and falls back to a plain screenshot from the host after two seconds. `scripts/spatil-capture.sh record` starts and stops a screen recording.
 

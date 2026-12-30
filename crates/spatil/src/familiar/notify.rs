@@ -35,6 +35,8 @@ pub struct NotifyLive {
     claimed: bool,
     /// Bodies fitted to two lines with an ellipsis, by id.
     fitted: HashMap<u32, Vec<Span>>,
+    /// What a click on one of Spatil's own opens, by id.
+    opens: HashMap<u32, std::path::PathBuf>,
     /// Decoded app icons by name, re-uploaded whenever the renderer lost them.
     icons: HashMap<String, IconPixmap>,
     expiry: Option<(u64, RegistrationToken)>,
@@ -75,6 +77,7 @@ impl SpatilState {
     fn notifications_gone(&mut self, ids: &[u32]) {
         for id in ids {
             self.notify.fitted.remove(id);
+            self.notify.opens.remove(id);
         }
         if self.familiar.banner.arrival.as_ref().is_some_and(|(a, _)| a.id != 0 && ids.contains(&a.id)) {
             self.familiar.banner.arrival = None;
@@ -173,6 +176,9 @@ impl SpatilState {
             NotifyEvent::Notify(mut incoming) => {
                 if let (Some(name), Some(pixmap)) = (incoming.icon.clone(), incoming.pixmap.take()) {
                     self.notify.icons.entry(name).or_insert(pixmap);
+                }
+                if let Some(file) = incoming.opens.take() {
+                    self.notify.opens.insert(incoming.id, file);
                 }
                 let n = notification(incoming);
                 let font = self.familiar.theme.font.clone();
@@ -281,6 +287,7 @@ impl SpatilState {
             unread: card.unread,
             stacked,
             preview: None,
+            opens: self.notify.opens.contains_key(&card.id),
             markup,
         }
     }
@@ -309,6 +316,9 @@ impl SpatilState {
     /// An action button or the card body: ActivationToken, ActionInvoked, then the close.
     pub fn notification_invoke(&mut self, id: u32, key: &str) {
         let Some(invocation) = self.notify.model.invoke(id, key) else { return };
+        if let Some(file) = self.notify.opens.get(&id).filter(|_| key == notify_model::DEFAULT_ACTION) {
+            crate::familiar::calendar::open_link(&file.to_string_lossy());
+        }
         let (token, _) = self.xdg_activation_state.create_external_token(None);
         let token = token.as_str().to_string();
         if invocation.close {
@@ -360,9 +370,10 @@ impl SpatilState {
     }
 
     /// A notice from Spatil itself, through the notifications worker like any other.
-    pub fn post_own_notice(&mut self, summary: &str, body: &str) {
+    /// A click on it opens `file`.
+    pub fn post_own_notice(&mut self, summary: &str, body: &str, file: Option<std::path::PathBuf>) {
         let sent = self.notify.requests.as_ref().is_some_and(|tx| {
-            tx.send(NotifyRequest::Post { summary: summary.to_string(), body: body.to_string() }).is_ok()
+            tx.send(NotifyRequest::Post { summary: summary.to_string(), body: body.to_string(), opens: file }).is_ok()
         });
         if !sent {
             tracing::info!("no notifications worker to show {summary:?}: {body}");

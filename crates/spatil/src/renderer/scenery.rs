@@ -214,6 +214,14 @@ impl WgpuState {
         best.map(|(_, hit)| hit)
     }
 
+    /// The corners of each of a village's names that shows, as they lie for `camera`.
+    pub fn name_corners(&self, village: u32, camera: &Camera) -> Vec<Vector3<f32>> {
+        let names = self.scenery.names.iter().filter(|n| n.now.sign.village == village && n.now.shown >= SEEN);
+        let models = names.map(|name| self.name_model(name, camera.eye.to_vec(), camera, self.strata.fog_density).0);
+        let corners = [[-0.5, -0.5], [0.5, -0.5], [-0.5, 0.5], [0.5, 0.5]];
+        models.flat_map(|m| corners.map(|[x, y]| (m * cgmath::Vector4::new(x, y, 0.0, 1.0)).truncate())).collect()
+    }
+
     /// The middle of each of a village's names that shows, from -1 to 1 across and up the monitor.
     pub fn name_middles(&self, village: u32, camera: &Camera) -> Vec<[f32; 2]> {
         let view_proj = camera.build_view_projection_matrix();

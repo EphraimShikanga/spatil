@@ -1,15 +1,10 @@
 use smithay::{delegate_data_device, delegate_primary_selection};
-use smithay::wayland::selection::SelectionHandler;
 use smithay::wayland::selection::data_device::{
     ClientDndGrabHandler, DataDeviceHandler, DataDeviceState, ServerDndGrabHandler,
 };
 use smithay::wayland::selection::primary_selection::{PrimarySelectionHandler, PrimarySelectionState};
 
 use crate::state::SpatilState;
-
-impl SelectionHandler for SpatilState {
-    type SelectionUserData = ();
-}
 
 impl ClientDndGrabHandler for SpatilState {}
 

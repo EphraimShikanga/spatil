@@ -30,6 +30,6 @@ pub fn open_link(link: &str) {
     cmd.arg(link).stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null());
     crate::familiar::launch::apply_child_env(&mut cmd);
     if let Err(err) = crate::familiar::launch::start(&mut cmd) {
-        tracing::warn!("calendar: could not run xdg-open: {err}");
+        tracing::warn!("could not run xdg-open: {err}");
     }
 }

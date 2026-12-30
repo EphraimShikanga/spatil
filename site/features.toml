@@ -721,14 +721,27 @@ config = ["shell.idle_ms"]
 
 [[feature]]
 slug = "capture-panel"
-name = "Capture panel"
+name = "Screenshots"
 chapter = "familiar"
-status = "designed"
+status = "works"
+shipped = 2026-12-30
+phase = ""
+source = "world"
+summary = "Take a window, an area, a workspace or the whole view, by key or from the orb's Capture panel. A window comes out flat and sharp however it stands in the world."
+demo = "preview"
+docs = "start/screenshots"
+config = ["capture.pictures"]
+
+[[feature]]
+slug = "recording"
+name = "Recording"
+chapter = "familiar"
+status = "planned"
 phase = "F1"
 source = "F1"
-summary = "Screenshots and recordings from the card: the screen, a region or one window."
-demo = "preview"
-needs = "Screencopy (F1); the panel runs on demo data."
+summary = "Record a window, an area, a workspace or the whole view from the Capture panel, with sound."
+demo = "none"
+needs = "A choice of what does the recording."
 
 [[feature]]
 slug = "settings-app"
@@ -1301,14 +1314,15 @@ docs = "configure/input"
 
 [[feature]]
 slug = "screencopy"
-name = "Screenshots and recording"
+name = "Capturing for other apps"
 chapter = "others"
-status = "planned"
-phase = "F1"
-source = "F1"
-summary = "grim, slurp and wf-recorder work, and Familiar's Capture panel goes live."
+status = "works"
+shipped = 2026-12-30
+phase = ""
+source = "world"
+summary = "Tools such as grim, slurp and wf-recorder capture a screen, and an app can capture one window wherever it stands. Apps in a sandbox can't."
 demo = "none"
-needs = "The screencopy protocols, written by hand (F1)."
+docs = "start/screenshots"
 
 [[feature]]
 slug = "screen-sharing"
@@ -1319,7 +1333,7 @@ phase = "F2"
 source = "F2"
 summary = "Share your screen from browsers, OBS and Discord through the standard portals."
 demo = "none"
-needs = "Screencopy (F1) and a real session (C1)."
+needs = "Spatil's own picker, and the settings for the portal."
 
 [[feature]]
 slug = "spatil-portal"

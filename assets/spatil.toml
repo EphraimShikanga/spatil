@@ -353,6 +353,10 @@ line_width = 3                    # how thick it is, in pixels (2 to 6)
 interrupts = true                 # a finished timer also shows over a fullscreen window and with
                                   # Focus on. If false, it waits until those end
 
+# Screenshots.
+[capture]
+pictures = ""                     # the folder for pictures. Empty: Spatil in your system's Pictures folder
+
 # Autostart: commands run once when Spatil starts, via `sh -c`. The working
 # directory is this config dir, so a relative path like "hooks/auto_place.py"
 # resolves to ~/.config/spatil/hooks/auto_place.py (scripts must be executable).
@@ -549,14 +553,20 @@ temperature = 4000
 #   "screen_off"     — turn the screen off now. Any key, click, touch or mouse move
 #                      turns it back on, and that input goes nowhere else. Unbound by
 #                      default.
-#   "screenshot"     — save the next frame, cursor included, as
-#                      $XDG_PICTURES_DIR/Spatil/spatil-<date_time>.png (else
-#                      ~/Pictures/Spatil/). A notification gives the path.
+#   "screenshot"     — take a picture of the screen your pointer is on. It goes to the
+#                      folder in [capture] as spatil-<date_time>.png, and is copied too
+#                      unless you turn that off in the Capture panel, which also decides
+#                      whether the cursor is in it. Click the notification to open it.
+#   "screenshot area" — choose a piece of the screen first: drag, or use the arrows
+#                      (Shift changes the size, Ctrl goes pixel by pixel) and Enter.
+#   "screenshot window" — the window you are using, flat and sharp, at its own size.
+#   "screenshot workspace" — the whole workspace you are in, seen from above. Unbound by
+#                      default.
 #   "bug_bundle"     — save a bug report folder under $XDG_STATE_HOME/spatil/bugs/
 #                      (else ~/.local/state/spatil/bugs/): frame.png, scene.json (windows,
 #                      your place, focus, devices, gestures, touch, build) and log.txt (the
 #                      last 2000 log lines). bugs/latest points at the newest one.
-#                      Both do nothing while the session is locked.
+#                      Neither these nor pictures work while the session is locked.
 #   Media keys take their XF86 keysym names; no modifiers are needed.
 #
 # Super+Escape is fixed and cannot be rebound: when a game or 3D app has locked or
@@ -628,4 +638,7 @@ temperature = 4000
 "XF86AudioStop" = "media stop"
 "Super+L" = "lock"
 "Print" = "screenshot"
+"Shift+Print" = "screenshot area"
+"Alt+Print" = "screenshot window"
+# "Super+Shift+Print" = "screenshot workspace"
 "Super+Print" = "bug_bundle"

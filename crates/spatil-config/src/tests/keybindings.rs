@@ -98,7 +98,11 @@ fn media_key_actions_parse() {
     assert_eq!(Action::parse("brightness up"), Some(Action::Brightness(Adjust::Increase)));
     assert_eq!(Action::parse("brightness down"), Some(Action::Brightness(Adjust::Decrease)));
     assert_eq!(Action::parse("lock"), Some(Action::Lock));
-    assert_eq!(Action::parse("screenshot"), Some(Action::Screenshot));
+    assert_eq!(Action::parse("screenshot"), Some(Action::Screenshot(Shot::View)));
+    assert_eq!(Action::parse("screenshot area"), Some(Action::Screenshot(Shot::Area)));
+    assert_eq!(Action::parse("screenshot window"), Some(Action::Screenshot(Shot::Window)));
+    assert_eq!(Action::parse("screenshot workspace"), Some(Action::Screenshot(Shot::Workspace)));
+    assert_eq!(Action::parse("screenshot everything"), None);
     assert_eq!(Action::parse("bug_bundle"), Some(Action::BugBundle));
     assert_eq!(Action::parse("screen_off"), Some(Action::ScreenOff));
     assert_eq!(Action::parse("media play_pause"), Some(Action::Media(MediaCommand::PlayPause)));
@@ -155,4 +159,12 @@ fn a_modifier_alone_is_a_tap_on_either_side_of_it() {
     assert_eq!(KeyCombo::tap(keysyms::KEY_q), None);
     assert_ne!(KeyCombo::parse("Super"), KeyCombo::parse("Super+q"));
     assert_eq!(Action::parse("app_drawer"), Some(Action::AppDrawer));
+}
+
+#[test]
+fn alt_print_is_print_though_the_keyboard_calls_it_sysrq() {
+    let bound = KeyCombo::parse("Alt+Print").unwrap();
+    let pressed = KeyCombo { ctrl: false, alt: true, shift: false, logo: false, sym: keysyms::KEY_Sys_Req }.normalized();
+    assert_eq!(bound, pressed);
+    assert_ne!(bound, KeyCombo::parse("Print").unwrap());
 }

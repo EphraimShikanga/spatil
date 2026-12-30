@@ -35,12 +35,12 @@ Spatil speaks `ext-session-lock-v1`, so any locker built on it works: hyprlock, 
 - **A locker that quits before it locks leaves your session open.** Spatil's log says `the session is NOT locked`. Try <kbd>Super</kbd>+<kbd>L</kbd> once after you set up a new locker.
 - <Key k="session.lock_before_sleep" value /> locks before the system sleeps.
 
-**hyprlock** 0.9.8 crashes before it locks, because it takes a picture of the screen for its fade-in and Spatil has no screen capture protocol yet. Turn the picture off in a config of its own:
+**hyprlock** 0.9.8 quits before it locks if it takes a picture of your screen, because it picks a kind of graphics memory that Spatil can't read. Tell it to use ordinary memory, in a config of its own:
 
 ```ini title="~/.config/spatil/hyprlock.conf"
 source = ~/.config/hypr/hyprlock.conf
 general {
-    disable_screencopy = true
+    screencopy_mode = 1
 }
 ```
 

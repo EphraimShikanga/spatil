@@ -174,9 +174,20 @@ impl CaptureTarget {
             Self::View => "The whole view",
         }
     }
+
+    /// What it is remembered by.
+    pub fn key(self) -> &'static str {
+        match self {
+            Self::Window => "window",
+            Self::Area => "area",
+            Self::Workspace => "workspace",
+            Self::View => "view",
+        }
+    }
 }
 
 pub const DELAYS: [&str; 4] = ["None", "3 seconds", "5 seconds", "10 seconds"];
+pub(crate) const DELAYS_S: [u32; 4] = [0, 3, 5, 10];
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct Capture {
@@ -185,6 +196,12 @@ pub struct Capture {
     pub delay: usize,
     pub cursor: bool,
     pub clipboard: bool,
+}
+
+impl Default for Capture {
+    fn default() -> Self {
+        Self { kind: CaptureKind::Screenshot, target: CaptureTarget::Window, delay: 0, cursor: false, clipboard: true }
+    }
 }
 
 // ---- Privacy ----
@@ -217,6 +234,8 @@ pub struct Alert {
     pub stacked: Vec<Alert>,
     /// What the arrival banner shows of the body, when the design writes it out.
     pub preview: Option<String>,
+    /// A click on its banner acts on it, instead of showing Alerts.
+    pub opens: bool,
     /// The body as weight and italic runs, already fitted to two lines; empty draws `body`.
     pub markup: Vec<crate::markup::Span>,
 }
@@ -336,7 +355,6 @@ pub struct Demo {
     pub calm_world: bool,
     /// The session row whose confirmation is open.
     pub confirm: Option<SessionAction>,
-    pub capture: Capture,
     pub privacy: Vec<PrivacyRow>,
     pub alerts: Vec<Alert>,
     pub earlier: Vec<EarlierAlert>,
@@ -447,6 +465,7 @@ impl Demo {
             unread,
             stacked: Vec::new(),
             preview: None,
+            opens: false,
             markup: Vec::new(),
         };
         let downloads = Alert {
@@ -490,13 +509,6 @@ impl Demo {
             power_mode: PowerMode::Balanced,
             calm_world: true,
             confirm: Some(SessionAction::ShutDown),
-            capture: Capture {
-                kind: CaptureKind::Screenshot,
-                target: CaptureTarget::Window,
-                delay: 0,
-                cursor: false,
-                clipboard: true,
-            },
             privacy: vec![
                 PrivacyRow { what: s("Microphone"), app: s("Discord"), icon: "privacy-mic", stoppable: true },
                 PrivacyRow { what: s("Sharing your screen"), app: s("Firefox"), icon: "privacy-screen", stoppable: true },

@@ -54,7 +54,7 @@ pub(crate) fn leaves_the_drawer_open(action: &Action) -> bool {
             | Action::Media(_)
             | Action::Layout(_)
             | Action::Lock
-            | Action::Screenshot
+            | Action::Screenshot(_)
             | Action::BugBundle
             | Action::ScreenOff
     )
@@ -163,6 +163,7 @@ impl SpatilState {
                 self.familiar_do(|f| {
                     f.open_orb();
                     f.card_push(panel);
+                    f.use_panel_by_keys();
                 });
             }
         }

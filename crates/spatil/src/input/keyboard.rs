@@ -7,6 +7,7 @@ use smithay::utils::SERIAL_COUNTER;
 use winit::event::{ElementState, KeyEvent};
 use winit::platform::scancode::PhysicalKeyExtScancode;
 use spatil_config::{Action, KeyCombo, SpatilConfig, keybindings::Adjust};
+use spatil_familiar::panels::capture::PanelKey;
 
 use crate::familiar::level::LevelKind;
 use crate::input::travel::walks;
@@ -36,6 +37,8 @@ enum Handled {
     ReleaseGrab,
     Walk,
     Drawer(Keysym, ModifiersState),
+    Choosing(Keysym, ModifiersState),
+    Panel(Keysym, ModifiersState),
     /// The drawer closes for this.
     Instead(Action),
 }
@@ -73,6 +76,20 @@ fn reserved_action(bound: Option<&Action>, vt: Option<i32>, switching: bool) -> 
         (None, Some(action @ (Action::FocusNext | Action::FocusPrev | Action::NextVillage | Action::PrevVillage))) if switching => Some(action.clone()),
         _ => None,
     }
+}
+
+fn works_while_choosing(action: &Action) -> bool {
+    matches!(
+        action,
+        Action::Volume(_)
+            | Action::VolumeMute
+            | Action::MicMute
+            | Action::Brightness(_)
+            | Action::Media(_)
+            | Action::Lock
+            | Action::ScreenOff
+            | Action::BugBundle
+    )
 }
 
 fn vt_switch_target(sym: Keysym) -> Option<i32> {
@@ -154,6 +171,7 @@ impl SpatilState {
             if key_state != KeyState::Pressed {
                 tapped = data.tap.released(keycode.raw(), now, Duration::from_secs_f32(data.config.input.tap_ms / 1000.0));
                 data.drawer_key_up(keycode.raw());
+                data.choosing_key_up(keycode.raw());
                 let kept = data.kept_keys.released(keycode.raw());
                 if data.travel.took_key(keycode.raw()) {
                     return FilterResult::Intercept(Handled::Walk);
@@ -175,6 +193,9 @@ impl SpatilState {
             // Fixed, like the VT keys: in "menu" mode the power key never reaches a client.
             if sym.raw() == keysyms::KEY_XF86PowerOff && data.power_key_menu(&data.config) {
                 return FilterResult::Intercept(Handled::PowerKey);
+            }
+            if data.choosing_a_picture() {
+                return FilterResult::Intercept(data.choosing_key_route(mods, sym));
             }
             if data.switching() && sym.raw() == keysyms::KEY_Escape {
                 return FilterResult::Intercept(Handled::CancelSwitch);
@@ -199,6 +220,9 @@ impl SpatilState {
             }
             if data.renaming() {
                 return FilterResult::Intercept(Handled::Rename(sym));
+            }
+            if data.familiar.panel_has_keys() {
+                return FilterResult::Intercept(data.panel_key_route(mods, sym));
             }
             // A focused HUD text input takes every key, not the client underneath.
             if data.familiar.hud_input_focused() {
@@ -298,6 +322,12 @@ impl SpatilState {
             Some(Handled::PowerKey) => self.power_key_pressed(),
             Some(Handled::ReleaseGrab) => self.release_borrowed_grabs(),
             Some(Handled::Drawer(sym, mods)) => self.drawer_keysym(keycode.raw(), sym, mods),
+            Some(Handled::Choosing(sym, mods)) => self.choosing_key(keycode.raw(), sym, mods),
+            Some(Handled::Panel(sym, mods)) => {
+                if let Some(key) = panel_key(sym, &mods) {
+                    self.familiar_do(|f| f.panel_key(key));
+                }
+            }
             Some(Handled::Instead(_)) => {}
             Some(Handled::Walk) => self.travel_key(keycode.raw(), key_state == KeyState::Pressed),
             None => {}
@@ -313,7 +343,7 @@ impl SpatilState {
 
     /// Tells the focused app of modifiers that changed under a kept key, once it has the keys again.
     pub(crate) fn tell_modifiers(&mut self) {
-        let typing = self.familiar.menu_is_open() || self.familiar.drawer.is_open() || self.renaming() || self.familiar.hud_input_focused();
+        let typing = self.choosing_a_picture() || self.familiar.panel_has_keys() || self.familiar.menu_is_open() || self.familiar.drawer.is_open() || self.renaming() || self.familiar.hud_input_focused();
         if !self.kept_keys.modifiers_due || typing || self.ime_keyboard_grabbed() {
             return;
         }
@@ -403,8 +433,8 @@ impl SpatilState {
             Action::Media(command) => self.media_key(command),
             Action::Lock => self.lock_session(),
             Action::Layout(step) => self.step_layout(step),
-            Action::Screenshot => self.request_capture(crate::capture::Kind::Screenshot),
-            Action::BugBundle => self.request_capture(crate::capture::Kind::BugBundle),
+            Action::Screenshot(shot) => self.capture_key(shot),
+            Action::BugBundle => self.request_bundle(),
             Action::AppDrawer => self.toggle_drawer(),
             Action::ScreenOff => self.set_output_power(false, crate::familiar::output_power::PowerCause::Action),
         }
@@ -418,6 +448,27 @@ impl SpatilState {
         match reserved_action(bound, vt_switch_target(sym), switching) {
             Some(action) => FilterResult::Intercept(Handled::Act(action)),
             None => FilterResult::Forward,
+        }
+    }
+
+    /// While you choose what a picture is of, only what changes nothing in it works as always.
+    fn choosing_key_route(&self, mods: &ModifiersState, sym: Keysym) -> Handled {
+        if let Some(vt) = vt_switch_target(sym) {
+            return Handled::Act(Action::ChangeVt(vt));
+        }
+        match self.keybindings.get(&key_combo(mods, sym)) {
+            Some(action) if works_while_choosing(action) => Handled::Act(action.clone()),
+            _ => Handled::Choosing(sym, *mods),
+        }
+    }
+
+    /// A panel that has the keys leaves the shortcuts alone.
+    fn panel_key_route(&self, mods: &ModifiersState, sym: Keysym) -> Handled {
+        match (vt_switch_target(sym), self.keybindings.get(&key_combo(mods, sym))) {
+            (Some(vt), _) => Handled::Act(Action::ChangeVt(vt)),
+            (None, Some(action)) => Handled::Act(action.clone()),
+            (None, None) if sym.raw() == keysyms::KEY_Escape => Handled::CloseCard,
+            (None, None) => Handled::Panel(sym, *mods),
         }
     }
 
@@ -516,6 +567,20 @@ impl SpatilState {
 
 fn key_combo(mods: &ModifiersState, sym: Keysym) -> KeyCombo {
     KeyCombo { ctrl: mods.ctrl, alt: mods.alt, shift: mods.shift, logo: mods.logo, sym: sym.raw() }.normalized()
+}
+
+fn panel_key(sym: Keysym, mods: &ModifiersState) -> Option<PanelKey> {
+    Some(match sym.raw() {
+        keysyms::KEY_ISO_Left_Tab => PanelKey::Previous,
+        keysyms::KEY_Tab if mods.shift => PanelKey::Previous,
+        keysyms::KEY_Tab => PanelKey::Next,
+        keysyms::KEY_Left | keysyms::KEY_KP_Left => PanelKey::Left,
+        keysyms::KEY_Right | keysyms::KEY_KP_Right => PanelKey::Right,
+        keysyms::KEY_Up | keysyms::KEY_KP_Up => PanelKey::Up,
+        keysyms::KEY_Down | keysyms::KEY_KP_Down => PanelKey::Down,
+        keysyms::KEY_Return | keysyms::KEY_KP_Enter | keysyms::KEY_space => PanelKey::Press,
+        _ => return None,
+    })
 }
 
 fn menu_key(familiar: &mut spatil_familiar::Familiar, sym: Keysym) {

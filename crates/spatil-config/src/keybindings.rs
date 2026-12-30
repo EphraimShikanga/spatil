@@ -111,14 +111,27 @@ pub enum Action {
     Media(MediaCommand),
     Lock,
     Layout(LayoutStep),
-    /// The next frame as a PNG in the pictures folder.
-    Screenshot,
+    /// A PNG in the pictures folder.
+    Screenshot(Shot),
     /// The next frame, the scene and the log, in a folder under the state dir.
     BugBundle,
     /// Every output off until input or an explicit power-on.
     ScreenOff,
     /// Opens the drawer with every app, or closes it.
     AppDrawer,
+}
+
+/// What a screenshot is of.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Shot {
+    /// The screen the pointer is on.
+    View,
+    /// A piece of it, chosen first.
+    Area,
+    /// The window in use.
+    Window,
+    /// The workspace you are in.
+    Workspace,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -167,6 +180,12 @@ impl Action {
                     "prev" | "previous" => Some(Action::Layout(LayoutStep::Prev)),
                     _ => None,
                 },
+                "screenshot" => match arg {
+                    "area" => Some(Action::Screenshot(Shot::Area)),
+                    "window" => Some(Action::Screenshot(Shot::Window)),
+                    "workspace" => Some(Action::Screenshot(Shot::Workspace)),
+                    _ => None,
+                },
                 "look" => match arg {
                     "up" => Some(Action::Look(Adjust::Increase)),
                     "down" => Some(Action::Look(Adjust::Decrease)),
@@ -192,7 +211,7 @@ impl Action {
             "reset_view" => Some(Action::ResetView),
             "familiar" => Some(Action::Familiar),
             "lock" => Some(Action::Lock),
-            "screenshot" => Some(Action::Screenshot),
+            "screenshot" => Some(Action::Screenshot(Shot::View)),
             "bug_bundle" => Some(Action::BugBundle),
             "screen_off" => Some(Action::ScreenOff),
             "app_drawer" => Some(Action::AppDrawer),
@@ -292,6 +311,10 @@ impl KeyCombo {
         if self.sym == KEY_ISO_LEFT_TAB {
             self.sym = KEY_TAB;
         }
+        // With Alt held, keyboards send Print as SysRq.
+        if self.sym == KEY_SYS_REQ {
+            self.sym = KEY_PRINT;
+        }
         // Either side's modifier is the same key to a tap. AltGr is no Alt.
         self.sym = match self.sym {
             KEY_SHIFT_R => KEY_SHIFT_L,
@@ -305,6 +328,8 @@ impl KeyCombo {
 }
 
 const KEY_TAB: u32 = 0xff09;
+const KEY_PRINT: u32 = 0xff61;
+const KEY_SYS_REQ: u32 = 0xff15;
 const KEY_ISO_LEFT_TAB: u32 = 0xfe20;
 const KEY_SHIFT_L: u32 = 0xffe1;
 const KEY_SHIFT_R: u32 = 0xffe2;

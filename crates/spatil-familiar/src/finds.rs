@@ -60,13 +60,14 @@ pub struct DrawerWorkspace {
 /// A panel of Familiar's: its name, its icon, and the other words for it.
 struct PanelWords(Panel, &'static str, &'static str, &'static [&'static str]);
 
-const PANELS: [PanelWords; 8] = [
+const PANELS: [PanelWords; 9] = [
     PanelWords(Panel::Wifi, "Wi-Fi", "wifi", &["wifi", "network", "internet", "wireless", "connection"]),
     PanelWords(Panel::Bluetooth, "Bluetooth", "bluetooth", &["headphones", "devices", "pair", "wireless"]),
     PanelWords(Panel::Sound, "Sound", "volume", &["volume", "audio", "speakers", "microphone", "output"]),
     PanelWords(Panel::Battery, "Battery", "battery", &["power", "charge", "energy", "saver", "performance"]),
     PanelWords(Panel::Displays, "Displays", "nav-displays", &["monitor", "screen", "brightness", "resolution", "scale"]),
     PanelWords(Panel::Calendar, "Calendar", "calendar", &["date", "events", "meetings", "month"]),
+    PanelWords(Panel::Capture, "Capture", "capture", &["screenshot", "picture", "screen", "photo", "print screen", "snapshot"]),
     PanelWords(Panel::Alerts, "Alerts", "alerts", &["notifications", "messages"]),
     PanelWords(Panel::Session, "Power", "power", &["shut down", "restart", "reboot", "log out", "sleep", "suspend", "lock"]),
 ];

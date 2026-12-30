@@ -24,6 +24,17 @@ pub struct HudSegment {
     pub end: [usize; 3],
 }
 
+/// What the HUD draws in a frame.
+#[derive(Default)]
+pub struct HudContents {
+    pub panels: Vec<PanelInstance>,
+    pub overlay_panels: Vec<PanelInstance>,
+    pub text_runs: Vec<TextRun>,
+    pub overlay_runs: Vec<TextRun>,
+    pub segments: Vec<HudSegment>,
+    pub tray_layout: Vec<TrayQuad>,
+}
+
 pub struct HudRenderer {
     pub device: wgpu::Device,
     pub queue: wgpu::Queue,
@@ -274,6 +285,19 @@ impl HudRenderer {
             self.tray_icons.insert(again.clone(), quad);
         }
         again
+    }
+
+    /// Puts `contents` in place of what it draws, and returns that.
+    pub fn swap_contents(&mut self, contents: HudContents) -> HudContents {
+        use std::mem::replace;
+        HudContents {
+            panels: replace(&mut self.panels, contents.panels),
+            overlay_panels: replace(&mut self.overlay_panels, contents.overlay_panels),
+            text_runs: replace(&mut self.text_runs, contents.text_runs),
+            overlay_runs: replace(&mut self.overlay_runs, contents.overlay_runs),
+            segments: replace(&mut self.segments, contents.segments),
+            tray_layout: replace(&mut self.tray_layout, contents.tray_layout),
+        }
     }
 
     pub fn has_tray_icon(&self, key: &str) -> bool {

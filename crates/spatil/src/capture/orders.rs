@@ -47,6 +47,7 @@ pub enum Source {
 pub enum Asker {
     Session(super::sessions::SessionFrame),
     Screencopy { frame: ZwlrScreencopyFrameV1, damage: bool },
+    Own(super::shots::Own),
 }
 
 #[derive(Debug)]
@@ -61,7 +62,8 @@ pub struct Order {
     pub cursor: bool,
     /// The buffer's size.
     pub size: (u32, u32),
-    pub buffer: WlBuffer,
+    /// The app's; None: it stays here, for a file.
+    pub buffer: Option<WlBuffer>,
     pub asker: Asker,
 }
 
@@ -134,6 +136,21 @@ impl Orders {
 
     pub(super) fn captures(&self, window: &ObjectId) -> bool {
         self.sessions.iter().any(|s| !s.of_cursor && matches!(&s.source, Source::Window(id) if id == window))
+    }
+
+    /// A texture of `size` to draw a picture into.
+    pub(super) fn blank(&mut self, gpu: &crate::renderer::WgpuState, size: (u32, u32)) -> wgpu::Texture {
+        match self.textures.iter().position(|t| size_of(t) == size) {
+            Some(spare) => self.textures.swap_remove(spare),
+            None => target_texture(&gpu.device, gpu.format, size),
+        }
+    }
+
+    /// Keeps `texture` for the next picture.
+    pub(super) fn spare(&mut self, texture: wgpu::Texture) {
+        if self.textures.len() < SPARES {
+            self.textures.push(texture);
+        }
     }
 
     fn take(&mut self, wanted: impl Fn(&Order) -> bool) -> Vec<Order> {
@@ -339,8 +356,8 @@ impl SpatilState {
     }
 
     /// Draws or copies `picture` into what `order` gave, and sends it on its way.
-    fn fill_order(&mut self, order: Order, picture: &Picture) {
-        if !order.buffer.is_alive() || !buffer_fits(&order.buffer, order.size) {
+    pub(super) fn fill_order(&mut self, order: Order, picture: &Picture) {
+        if order.buffer.as_ref().is_some_and(|buffer| !buffer.is_alive() || !buffer_fits(buffer, order.size)) {
             return self.picture_failed(order, true);
         }
         if let Picture::Flat(flat) = picture
@@ -355,8 +372,10 @@ impl SpatilState {
         let at = Duration::from(Clock::<Monotonic>::new().now());
         self.capture.orders.used_at = Some(started);
 
-        if let Ok(dmabuf) = get_dmabuf(&order.buffer) {
-            let key = order.buffer.id();
+        if let Some(buffer) = &order.buffer
+            && let Ok(dmabuf) = get_dmabuf(buffer)
+        {
+            let key = buffer.id();
             if !self.capture.orders.drawables.contains_key(&key) {
                 match self.wgpu_state.import_drawable(dmabuf) {
                     Ok(texture) => _ = self.capture.orders.drawables.insert(key.clone(), texture),
@@ -394,10 +413,7 @@ impl SpatilState {
                 None
             }
             None => {
-                let texture = match orders.textures.iter().position(|t| size_of(t) == order.size) {
-                    Some(spare) => orders.textures.swap_remove(spare),
-                    None => target_texture(&device, format, order.size),
-                };
+                let texture = orders.blank(&self.wgpu_state, order.size);
                 self.paint(&order, picture, &texture.create_view(&wgpu::TextureViewDescriptor::default()));
                 readback.copy_from(&mut encoder, &texture);
                 Some(texture)
@@ -466,19 +482,24 @@ impl SpatilState {
 
     fn deliver(&mut self, flight: Flight, result: Result<(), String>) {
         let Flight { order, readback, texture, at, .. } = flight;
-        let written = result.and_then(|()| match &readback {
-            Some(readback) => readback.with_padded(|bytes| match order.buffer.is_alive() {
-                true => write_shm(&order.buffer, bytes, readback.width, readback.height, readback.padded_row),
-                false => Err("the buffer is gone".into()),
-            })?,
-            None => Ok(()),
+        let written = result.and_then(|()| match (&readback, &order.buffer, &order.asker) {
+            (Some(readback), None, Asker::Own(own)) => {
+                let padded = readback.take_padded()?;
+                self.develop(own.clone(), padded, readback);
+                Ok(())
+            }
+            (Some(readback), Some(buffer), _) if buffer.is_alive() => {
+                readback.with_padded(|bytes| write_shm(buffer, bytes, readback.width, readback.height, readback.padded_row))?
+            }
+            (Some(_), ..) => Err("the buffer is gone".into()),
+            (None, ..) => Ok(()),
         });
         let spares = &mut self.capture.orders;
         if let Some(readback) = readback.filter(|_| written.is_ok() && spares.readbacks.len() < SPARES) {
             spares.readbacks.push(readback);
         }
-        if let Some(texture) = texture.filter(|_| spares.textures.len() < SPARES) {
-            spares.textures.push(texture);
+        if let Some(texture) = texture {
+            spares.spare(texture);
         }
         match written {
             Ok(()) => self.picture_ready(order, at),

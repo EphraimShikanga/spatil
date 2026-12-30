@@ -131,6 +131,8 @@ pub struct Familiar {
     pub sampled: bool,
     /// The data of every panel that has no backend, and of every panel while `sampled`.
     pub demo: Demo,
+    /// What the Capture panel is set to.
+    pub capture: sample::Capture,
     /// Each module's tooltip.
     pub module_names: Vec<(ModuleId, String)>,
 
@@ -182,6 +184,7 @@ impl Familiar {
             sources: Sources::DEMO,
             sampled: false,
             demo: Demo::design(),
+            capture: sample::Capture::default(),
             module_names: Vec::new(),
             orb: OrbRuntime::default(),
             tuck: Tuck::default(),
@@ -215,6 +218,7 @@ impl Familiar {
         self.sources = Sources::DEMO;
         self.control = sample::control();
         self.demo = Demo::design();
+        self.capture = sample::Capture::default();
     }
 
     /// Off the screen, as something else has all of it. An open drawer comes out over that, and so does a

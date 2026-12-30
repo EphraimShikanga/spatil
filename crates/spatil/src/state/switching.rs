@@ -7,6 +7,7 @@ use hecs::Entity;
 use smithay::input::keyboard::ModifiersState;
 use smithay::reexports::wayland_server::Resource;
 use smithay::reexports::wayland_server::protocol::wl_surface::WlSurface;
+use smithay::utils::{Logical, Point};
 use spatil_world::body::Place;
 use spatil_world::glass::Side;
 use spatil_world::overlook::{Sight, look_over};
@@ -16,6 +17,7 @@ use spatil_world::village::{Address, PLACES};
 
 use crate::familiar::host::since_1970;
 use crate::handlers::foreign_toplevel_list::title_and_app_id;
+use crate::input::raycast::{cursor_ray, raycast_entity};
 use crate::renderer::textures::Choice;
 use crate::scene::components::{LastUsed, Popup, SteppedOut, Tethered, WaylandSurface};
 use crate::state::SpatilState;
@@ -139,6 +141,7 @@ impl SpatilState {
             "owner": match switching.session.owner {
                 Owner::Keys(_) => "keys",
                 Owner::Gesture => "gesture",
+                Owner::Picture => "picture",
             },
             "order": switching.session.candidates().iter().filter_map(id).collect::<Vec<_>>(),
             "choosing": switching.choosing(),
@@ -154,6 +157,47 @@ impl SpatilState {
     /// `next_workspace` / `prev_workspace`: the same between workspaces.
     pub(crate) fn switch_villages(&mut self, forward: bool, mods: &ModifiersState) {
         self.step_switch(Between::Workspaces, forward, Owner::Keys(held(mods)));
+    }
+
+    /// Lights up what a picture could be of: first where you are, then everything else. False: there
+    /// is nothing.
+    pub(crate) fn begin_picking(&mut self, between: Between) -> bool {
+        let Some(mut switching) = self.begin_switch(between, Owner::Picture) else { return false };
+        switching.session.step(true, |stop| self.still_there(stop));
+        self.show_candidate(&mut switching);
+        self.switching = Some(switching);
+        true
+    }
+
+    pub(crate) fn picked(&self) -> Option<Stop> {
+        self.switching.as_ref()?.session.candidate().filter(|stop| self.still_there(*stop))
+    }
+
+    /// Lights up what is at `at` without moving you. False: nothing to choose is there.
+    pub(crate) fn pick_at(&mut self, at: Point<f64, Logical>, between: Between) -> bool {
+        let window = raycast_entity(self, at).map(|hit| self.family_root(self.window_entity(hit.entity)));
+        let stop = match (between, window) {
+            (Between::Windows, window) => window.map(Stop::Window),
+            (Between::Workspaces, Some(window)) => self.villages.address_of(window).map(|a| Stop::Village(a.village)),
+            (Between::Workspaces, None) => {
+                let camera = self.outputs.at(at).map(|slot| slot.camera);
+                let ray = cursor_ray(self, at);
+                let name = ray.zip(camera).and_then(|(ray, camera)| self.wgpu_state.name_at(&ray, &camera, None));
+                name.map(|(village, ..)| Stop::Village(village))
+            }
+        };
+        let Some(stop) = stop else { return false };
+        let Some(mut switching) = self.switching.take() else { return false };
+        let before = switching.session.candidate();
+        let there = switching.session.choose(stop);
+        if there && before != Some(stop) {
+            match switching.by_name {
+                true => self.name_candidates(&switching.session),
+                false => self.choose(Some((stop, &switching))),
+            }
+        }
+        self.switching = Some(switching);
+        there
     }
 
     /// The windows on the glass, then those of the village you are in, with any that has no place
@@ -188,14 +232,21 @@ impl SpatilState {
         if self.session_locked() || self.switching.as_ref().is_some_and(|s| s.between != between) {
             return;
         }
-        let again = self.switching.is_some();
-        let Some(mut switching) = self.switching.take().or_else(|| self.begin_switch(between, owner)) else {
+        if self.switching.is_some() {
+            return self.step_on(forward);
+        }
+        let Some(mut switching) = self.begin_switch(between, owner) else {
             return;
         };
         switching.session.step(forward, |stop| self.still_there(stop));
-        if again {
-            self.show_candidate(&mut switching);
-        }
+        self.switching = Some(switching);
+    }
+
+    /// The next candidate of the open switch.
+    pub(crate) fn step_on(&mut self, forward: bool) {
+        let Some(mut switching) = self.switching.take() else { return };
+        switching.session.step(forward, |stop| self.still_there(stop));
+        self.show_candidate(&mut switching);
         self.switching = Some(switching);
     }
 
@@ -211,6 +262,14 @@ impl SpatilState {
         let alone = place.window.and_then(|id| self.entity_for_window_id(id)).filter(|e| self.villages.stand_of(*e).is_some());
         let here = village.map(Stop::Village).or(alone.map(Stop::Window));
         let session = match between {
+            Between::Windows if owner == Owner::Picture => {
+                let mut windows = self.windows_to_choose_from(village, &group);
+                windows.extend(self.window_order().into_iter().filter(|w| !windows.contains(w)).collect::<Vec<_>>());
+                Switch::begin(windows.into_iter().map(Stop::Window).collect(), None, place, owner)
+            }
+            Between::Workspaces if owner == Owner::Picture => {
+                Switch::begin(self.villages.by_last_visit(None).into_iter().map(Stop::Village).collect(), None, place, owner)
+            }
             Between::Windows => {
                 let windows = self.windows_to_choose_from(village, &group).into_iter().map(Stop::Window).collect();
                 Switch::begin(windows, at.map(Stop::Window), place, owner)
@@ -219,6 +278,7 @@ impl SpatilState {
         };
         let Some(session) = session else {
             match between {
+                _ if owner == Owner::Picture => {}
                 Between::Windows => self.hint_other_villages(),
                 Between::Workspaces if here.is_some() => self.familiar.show_hint("There is no other workspace"),
                 Between::Workspaces => {}
@@ -303,7 +363,7 @@ impl SpatilState {
     }
 
     /// What there is to see of a stop, and its windows.
-    fn sight_of(&self, stop: Stop) -> Option<(Sight, Vec<Entity>)> {
+    pub(crate) fn sight_of(&self, stop: Stop) -> Option<(Sight, Vec<Entity>)> {
         let layout = self.layout();
         let number = match stop {
             Stop::Window(window) => {

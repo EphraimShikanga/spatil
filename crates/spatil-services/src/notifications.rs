@@ -1,6 +1,7 @@
 //! Spatil's org.freedesktop.Notifications 1.2 server: owns the name, forwards Notify, emits the signals.
 
 use std::collections::{HashMap, HashSet};
+use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::Receiver;
 use std::sync::{Arc, Mutex};
@@ -14,6 +15,7 @@ use zbus::zvariant::{OwnedValue, Value};
 use zbus::{Connection, interface};
 
 use crate::apps::{self, Entry, locale};
+use crate::notify_model::DEFAULT_ACTION;
 
 pub const NAME: &str = "org.freedesktop.Notifications";
 pub const PATH: &str = "/org/freedesktop/Notifications";
@@ -60,6 +62,8 @@ pub struct Incoming {
     pub transient: bool,
     pub expire_timeout: i32,
     pub arrived_ms: u64,
+    /// Spatil's own only: what a click on it opens.
+    pub opens: Option<PathBuf>,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -81,7 +85,7 @@ pub enum NotifyRequest {
     /// Take the name (ReplaceExisting) or let it go ("Use my own shell instead").
     Claim(bool),
     /// Spatil's own notice, with an id from the same pool as the bus's.
-    Post { summary: String, body: String },
+    Post { summary: String, body: String, opens: Option<PathBuf> },
 }
 
 /// The Alerts absent-state line.
@@ -291,6 +295,7 @@ impl Server {
             transient: hints.transient,
             expire_timeout,
             arrived_ms: now_ms(),
+            opens: None,
         };
         let _ = self.events.send(NotifyEvent::Notify(incoming));
         Ok(id)
@@ -437,7 +442,7 @@ async fn owner_process(dbus: &DBusProxy<'_>) -> Option<String> {
 }
 
 /// A notice from Spatil itself, as a Notify from app "Spatil" would arrive.
-pub fn own_notice(id: u32, summary: String, body: String, arrived_ms: u64) -> Incoming {
+pub fn own_notice(id: u32, summary: String, body: String, opens: Option<PathBuf>, arrived_ms: u64) -> Incoming {
     Incoming {
         id,
         replaced: false,
@@ -447,19 +452,20 @@ pub fn own_notice(id: u32, summary: String, body: String, arrived_ms: u64) -> In
         pixmap: None,
         summary,
         body,
-        actions: Vec::new(),
+        actions: opens.iter().flat_map(|_| [DEFAULT_ACTION.to_string(), "Open".to_string()]).collect(),
         urgency: 1,
         resident: false,
         transient: false,
         expire_timeout: -1,
         arrived_ms,
+        opens,
     }
 }
 
 async fn handle(connection: &Connection, shared: &Shared, events: &Sender<NotifyEvent>, request: NotifyRequest) {
-    if let NotifyRequest::Post { summary, body } = request {
+    if let NotifyRequest::Post { summary, body, opens } = request {
         let Ok((id, _)) = shared.ids.lock().map(|mut ids| ids.allocate(0)) else { return };
-        let _ = events.send(NotifyEvent::Notify(own_notice(id, summary, body, now_ms())));
+        let _ = events.send(NotifyEvent::Notify(own_notice(id, summary, body, opens, now_ms())));
         return;
     }
     let Ok(emitter) = SignalEmitter::new(connection, PATH) else { return };

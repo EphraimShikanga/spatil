@@ -220,7 +220,7 @@ impl Familiar {
         hud.overlay_runs = runs;
     }
 
-    fn clock_digits(&self) -> Option<TextRun> {
+    pub(crate) fn clock_digits(&self) -> Option<TextRun> {
         if !self.params.digits {
             return None;
         }

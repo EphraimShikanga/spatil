@@ -41,6 +41,9 @@ impl SpatilState {
             self.locked_pointer_motion();
             return;
         }
+        if self.choosing_motion() {
+            return;
+        }
         let hover = self.familiar_do(|f| f.pointer_hover(f.pointer));
         self.cursor.hud_hover = hover.over_hud;
         self.move_hw_cursor();
@@ -109,6 +112,9 @@ impl SpatilState {
         self.tap.spoil();
         if self.session_locked() {
             self.locked_pointer_button(button_code, button_state);
+            return;
+        }
+        if self.choosing_button(button_code, button_state) {
             return;
         }
         if self.drawer_button(button_code, button_state) {
@@ -268,6 +274,10 @@ impl SpatilState {
                 pointer.axis(self, frame);
                 pointer.frame(self);
             }
+            return;
+        }
+        if self.choosing_a_picture() {
+            self.travel.scroll_began(&frame);
             return;
         }
         if self.drawer_axis(&frame) {

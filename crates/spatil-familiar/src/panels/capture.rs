@@ -7,7 +7,8 @@ use spatil_hud::render::panel::PanelInstance;
 use spatil_hud::widgets::{self, hex, over, with_canvas_alpha};
 
 use crate::card::Target;
-use crate::sample::{CaptureKind, CaptureTarget, DELAYS, Source};
+use crate::sample::{CaptureKind, CaptureTarget, DELAYS, DELAYS_S, Source};
+use crate::system::Request;
 use crate::panels::{self, HeadEnd};
 use crate::Familiar;
 
@@ -37,13 +38,87 @@ fn leads_to(target: CaptureTarget) -> (&'static str, &'static str) {
     }
 }
 
+/// Every place the keys can be, from top to bottom.
+const STOPS: [Target; 8] = [
+    Target::CaptureTarget(0),
+    Target::CaptureTarget(1),
+    Target::CaptureTarget(2),
+    Target::CaptureTarget(3),
+    Target::CaptureDelay,
+    Target::CaptureCursor,
+    Target::CaptureClipboard,
+    Target::CapturePrimary,
+];
+const DELAY: usize = 4;
+const PRIMARY: usize = STOPS.len() - 1;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum PanelKey {
+    Next,
+    Previous,
+    Left,
+    Right,
+    Up,
+    Down,
+    Press,
+}
+
+/// Where `key` leads from `at`: the four things to capture stand two by two, the rest in a column.
+fn led_to(at: usize, key: PanelKey) -> usize {
+    match (at, key) {
+        (_, PanelKey::Next) => (at + 1) % STOPS.len(),
+        (_, PanelKey::Previous) => (at + STOPS.len() - 1) % STOPS.len(),
+        (0..DELAY, PanelKey::Left) => at & !1,
+        (0..DELAY, PanelKey::Right) => at | 1,
+        (0 | 1, PanelKey::Up) => at,
+        (2 | 3, PanelKey::Up) => at - 2,
+        (0 | 1, PanelKey::Down) => at + 2,
+        (2 | 3, PanelKey::Down) => DELAY,
+        (_, PanelKey::Up) => at - 1,
+        (_, PanelKey::Down) => (at + 1).min(PRIMARY),
+        _ => at,
+    }
+}
+
 impl Familiar {
+    pub(crate) fn capture_take_keys(&mut self) {
+        self.card.capture_at = CaptureTarget::ALL.iter().position(|t| *t == self.capture.target);
+    }
+
+    /// A key for the panel. Choosing what to capture leads on to the button, so Enter twice takes it.
+    pub fn panel_key(&mut self, key: PanelKey) {
+        let Some(at) = self.card.capture_at else { return };
+        if key != PanelKey::Press {
+            self.card.capture_at = Some(led_to(at, key));
+            return;
+        }
+        self.capture_activate(STOPS[at].clone());
+        if at < DELAY {
+            self.card.capture_at = Some(PRIMARY);
+        }
+    }
+
+    /// For tests: what the panel is set to, and where everything in it is.
+    pub fn capture_report(&self) -> serde_json::Value {
+        let set = &self.capture;
+        let shown = self.card.shows(crate::card::Panel::Capture);
+        let places: Vec<_> = STOPS.iter().map(|target| self.card_target_rect(target).filter(|_| shown)).collect();
+        serde_json::json!({
+            "target": set.target.key(),
+            "delay": self.capture_delay_s(),
+            "cursor": set.cursor,
+            "clipboard": set.clipboard,
+            "keys_at": self.card.capture_at.filter(|_| self.panel_has_keys()),
+            "places": places,
+        })
+    }
+
     fn capture_live(&self) -> bool {
         self.sources.capture == Source::Live
     }
 
     fn capture_hint(&self) -> &'static str {
-        if self.capture_live() { leads_to(self.demo.capture.target).1 } else { HINT }
+        if self.capture_live() { leads_to(self.capture.target).1 } else { HINT }
     }
 
     fn capture_hint_lines(&self) -> usize {
@@ -72,7 +147,7 @@ impl Familiar {
     pub fn draw_capture(&mut self, c: &mut Canvas, card: [f32; 4], corner: Corner) {
         let x0 = card[0];
         let date = self.control_data().date;
-        let cap = self.demo.capture.clone();
+        let cap = self.capture.clone();
         for (section, top, _) in panels::place(corner, card, &self.capture_sections(), Section::Foot, GAP) {
             match section {
                 Section::Head => self.panel_head(c, x0, top, "Capture", HeadEnd::None),
@@ -133,6 +208,15 @@ impl Familiar {
                 }
                 Section::Foot => self.draw_foot(c, x0, top, corner, &date, false),
             }
+        }
+        if let Some(at) = self.card.capture_at.filter(|_| self.panel_has_keys())
+            && let Some([x, y, w, h]) = self.card_target_rect(&STOPS[at])
+        {
+            // Round what is there, not on it: one of the four may have a ring of its own.
+            const OFF: f32 = 4.0;
+            let (rect, accent) = ([x - OFF, y - OFF, w + 2.0 * OFF, h + 2.0 * OFF], self.params.accent_color);
+            let radius = if at < DELAY || at == PRIMARY { 14.0 } else { 10.0 } + OFF;
+            c.panel("keys.ring", "outline", PanelInstance::outline(rect, radius, 2.0, with_canvas_alpha(c, accent)), Some(accent));
         }
     }
 
@@ -210,24 +294,39 @@ impl Familiar {
     }
 
     pub fn capture_activate(&mut self, target: Target) {
+        // The keys go on from where the mouse was.
+        if let Some(at) = STOPS.iter().position(|stop| *stop == target).filter(|_| self.card.capture_at.is_some()) {
+            self.card.capture_at = Some(at);
+        }
         match target {
             Target::CaptureKind(i) => {
-                self.demo.capture.kind = if i == 0 { CaptureKind::Screenshot } else { CaptureKind::Recording };
+                self.capture.kind = if i == 0 { CaptureKind::Screenshot } else { CaptureKind::Recording };
             }
             Target::CaptureTarget(i) => {
                 if let Some(t) = CaptureTarget::ALL.get(i) {
-                    self.demo.capture.target = *t;
+                    self.capture.target = *t;
+                    self.capture_set();
                 }
             }
             Target::CaptureDelay => {
                 if let Some(anchor) = self.card_target_rect(&Target::CaptureDelay) {
-                    self.open_choice("capture-delay", &DELAYS, self.demo.capture.delay, anchor);
+                    self.open_choice("capture-delay", &DELAYS, self.capture.delay, anchor);
                 }
             }
-            Target::CaptureCursor => self.demo.capture.cursor = !self.demo.capture.cursor,
-            Target::CaptureClipboard => self.demo.capture.clipboard = !self.demo.capture.clipboard,
+            Target::CaptureCursor => {
+                self.capture.cursor = !self.capture.cursor;
+                self.capture_set();
+            }
+            Target::CaptureClipboard => {
+                self.capture.clipboard = !self.capture.clipboard;
+                self.capture_set();
+            }
+            Target::CapturePrimary if self.capture_live() => {
+                self.close_orb();
+                self.ask(Request::Capture);
+            }
             Target::CapturePrimary => {
-                let cap = &self.demo.capture;
+                let cap = &self.capture;
                 let does = match cap.kind {
                     CaptureKind::Screenshot => format!("take a screenshot of {}", cap.target.label().to_lowercase()),
                     CaptureKind::Recording => format!("record {}", cap.target.label().to_lowercase()),
@@ -247,14 +346,39 @@ impl Familiar {
         }
     }
 
+    /// The host remembers what the panel was set to.
+    fn capture_set(&mut self) {
+        if self.capture_live() {
+            self.ask(Request::SaveCapture);
+        }
+    }
+
+    pub fn capture_delay_s(&self) -> u32 {
+        DELAYS_S[self.capture.delay.min(DELAYS_S.len() - 1)]
+    }
+
+    /// As it was left; what nobody could have chosen stays as it is.
+    pub fn set_capture(&mut self, target: &str, delay_s: u32, cursor: bool, clipboard: bool) {
+        if let Some(target) = CaptureTarget::ALL.into_iter().find(|t| t.key() == target) {
+            self.capture.target = target;
+        }
+        self.capture.delay = DELAYS_S.iter().position(|s| *s == delay_s).unwrap_or(0);
+        (self.capture.cursor, self.capture.clipboard) = (cursor, clipboard);
+    }
+
     /// A dropdown's choice from the HUD menu.
     pub fn choice_made(&mut self, name: &str, index: usize) {
         match name {
             "capture-delay" if index < DELAYS.len() => {
                 crate::sample::log(&format!("capture delay {}", DELAYS[index]));
-                self.demo.capture.delay = index;
+                self.capture.delay = index;
+                self.capture_set();
             }
             other => tracing::debug!("no dropdown called {other}"),
         }
     }
 }
+
+#[cfg(test)]
+#[path = "../tests/panels/capture.rs"]
+mod tests;

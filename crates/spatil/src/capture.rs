@@ -1,7 +1,10 @@
 //! Screenshots and bug bundles: the next frame rendered offscreen, read back, written off the loop.
 
+pub mod area;
+pub mod choosing;
 pub mod orders;
 pub mod sessions;
+pub mod shots;
 pub mod window;
 
 use std::path::{Path, PathBuf};
@@ -30,8 +33,9 @@ impl Kind {
         }
     }
 
-    fn saved(self) -> &'static str {
+    fn saved(self, copied: bool) -> &'static str {
         match self {
+            Self::Screenshot if copied => "Screenshot saved and copied",
             Self::Screenshot => "Screenshot saved",
             Self::BugBundle => "Bug bundle saved",
         }
@@ -39,9 +43,16 @@ impl Kind {
 }
 
 #[derive(Debug)]
+pub struct Saved {
+    pub path: PathBuf,
+    /// A PNG for the clipboard.
+    pub copy: Option<Vec<u8>>,
+}
+
+#[derive(Debug)]
 pub struct Outcome {
     pub kind: Kind,
-    pub result: Result<PathBuf, String>,
+    pub result: Result<Saved, String>,
 }
 
 struct Target {
@@ -49,29 +60,24 @@ struct Target {
     readback: Readback,
 }
 
-/// A screenshot of one output (`None` is the primary), or a bundle of all.
-#[derive(Debug, Clone, PartialEq)]
-struct Request {
-    kind: Kind,
-    output: Option<String>,
-}
-
 type Mapped = Arc<Mutex<Option<Result<(), String>>>>;
 
 struct InFlight {
-    requests: Vec<Request>,
-    /// The outputs drawn, primary first when it is one of them.
+    /// The outputs drawn, primary first.
     shots: Vec<(String, Mapped)>,
     started: Instant,
     stamp: String,
-    scene: Option<serde_json::Value>,
+    scene: serde_json::Value,
 }
 
 #[derive(Default)]
 pub struct Capture {
     /// Pictures for apps.
     pub orders: orders::Orders,
-    pending: Vec<Request>,
+    /// Our own that wait for a frame.
+    shots: Vec<shots::Shot>,
+    bundle_wanted: bool,
+    pub asking: choosing::Asking,
     in_flight: Option<InFlight>,
     /// One offscreen target per output name, kept between captures.
     targets: std::collections::HashMap<String, Target>,
@@ -110,12 +116,12 @@ pub fn capture_args(text: &str) -> (Option<u64>, Option<String>) {
     (deadline, output)
 }
 
-/// `$XDG_PICTURES_DIR/Spatil`, else `~/Pictures/Spatil`.
-pub fn screenshot_dir(pictures: Option<&str>, home: &Path) -> PathBuf {
-    match pictures.filter(|p| !p.is_empty()) {
-        Some(dir) => PathBuf::from(dir).join("Spatil"),
-        None => home.join("Pictures/Spatil"),
-    }
+/// Where pictures go, by the config, the environment and the system's own list of folders.
+pub fn pictures_dir(config: &spatil_config::Capture) -> PathBuf {
+    let home = home();
+    let folders = std::env::var_os("XDG_CONFIG_HOME").map_or_else(|| home.join(".config"), PathBuf::from).join("user-dirs.dirs");
+    let folders = std::fs::read_to_string(folders).ok();
+    config.pictures_dir(std::env::var("XDG_PICTURES_DIR").ok().as_deref(), folders.as_deref(), &home)
 }
 
 /// `$SPATIL_BUGS_DIR`, else `$XDG_STATE_HOME/spatil/bugs`, else `~/.local/state/spatil/bugs`.
@@ -142,6 +148,19 @@ pub fn unique_path(dir: &Path, base: &str, suffix: &str, taken: impl Fn(&Path) -
     (2..).map(|n| dir.join(format!("{base}-{n}{suffix}"))).find(|p| !taken(p)).unwrap()
 }
 
+/// A new file called `base` + `suffix` in `dir`, or as `unique_path` counts on.
+fn create_unique(dir: &Path, base: &str, suffix: &str) -> Result<(std::fs::File, PathBuf), String> {
+    loop {
+        let path = unique_path(dir, base, suffix, |p| p.exists());
+        match std::fs::File::create_new(&path) {
+            Ok(file) => return Ok((file, path)),
+            // Another picture of the same second was faster.
+            Err(err) if err.kind() == std::io::ErrorKind::AlreadyExists => {}
+            Err(err) => return Err(format!("{}: {err}", path.display())),
+        }
+    }
+}
+
 /// Points `<dir>/latest` at `target` (a name inside `dir`), replacing any old link in one rename.
 fn point_latest(dir: &Path, target: &Path) -> Result<(), String> {
     let name = target.file_name().ok_or("bundle has no name")?;
@@ -157,19 +176,6 @@ pub struct Frame {
     pub width: u32,
     pub height: u32,
     pub rgba: Vec<u8>,
-}
-
-/// `spatil-<stamp>.png`, or `spatil-<stamp>-<output>.png` when one was named.
-fn write_screenshot(stamp: &str, named: bool, frame: &Frame) -> Result<PathBuf, String> {
-    let dir = screenshot_dir(std::env::var("XDG_PICTURES_DIR").ok().as_deref(), &home());
-    std::fs::create_dir_all(&dir).map_err(|e| format!("{}: {e}", dir.display()))?;
-    let base = match named {
-        true => format!("spatil-{stamp}-{}", frame.output),
-        false => format!("spatil-{stamp}"),
-    };
-    let path = unique_path(&dir, &base, ".png", |p| p.exists());
-    write_png(&path, frame.width, frame.height, &frame.rgba)?;
-    Ok(path)
 }
 
 /// `frame.png` (the first frame: the primary), `frame-<output>.png` for each, `scene.json`
@@ -200,81 +206,75 @@ struct Padded {
 }
 
 struct Job {
-    requests: Vec<Request>,
-    /// Same order as the in-flight shots.
     frames: Vec<Padded>,
     stamp: String,
-    scene: Option<serde_json::Value>,
+    scene: serde_json::Value,
 }
 
 impl Job {
-    fn run(self, done: Sender<Outcome>) {
+    fn run(self) -> Result<Saved, String> {
         let frames: Result<Vec<Frame>, String> = self
             .frames
-            .iter()
+            .into_iter()
             .map(|f| {
                 let rgba = rgba_rows(&f.padded, f.width, f.padded_row, f.format)?;
-                Ok(Frame { output: f.output.clone(), width: f.width, height: f.height, rgba })
+                Ok(Frame { output: f.output, width: f.width, height: f.height, rgba })
             })
             .collect();
-        for request in self.requests {
-            let result = frames.as_ref().map_err(Clone::clone).and_then(|frames| match request.kind {
-                Kind::Screenshot => {
-                    let frame = match &request.output {
-                        Some(name) => frames.iter().find(|f| &f.output == name),
-                        None => frames.first(),
-                    };
-                    write_screenshot(&self.stamp, request.output.is_some(), frame.ok_or("the output was not drawn")?)
-                }
-                Kind::BugBundle => {
-                    let bugs = bugs_dir(
-                        std::env::var("SPATIL_BUGS_DIR").ok().as_deref(),
-                        std::env::var("XDG_STATE_HOME").ok().as_deref(),
-                        &home(),
-                    );
-                    let scene = self.scene.clone().unwrap_or_default();
-                    write_bundle(&bugs, &self.stamp, frames, &scene, &crate::log_ring::contents())
-                }
-            });
-            let _ = done.send(Outcome { kind: request.kind, result });
-        }
+        let bugs = bugs_dir(
+            std::env::var("SPATIL_BUGS_DIR").ok().as_deref(),
+            std::env::var("XDG_STATE_HOME").ok().as_deref(),
+            &home(),
+        );
+        let path = write_bundle(&bugs, &self.stamp, &frames?, &self.scene, &crate::log_ring::contents())?;
+        Ok(Saved { path, copy: None })
     }
 }
 
 impl SpatilState {
-    /// Asks for a screenshot of the primary, or a bundle, of the next frame.
-    pub fn request_capture(&mut self, kind: Kind) {
-        self.request_capture_of(kind, None);
-    }
-
-    /// A screenshot of `output` (else the primary), or a bundle of every output; refused while
-    /// locked or off screen.
-    pub fn request_capture_of(&mut self, kind: Kind, output: Option<String>) {
+    /// Nothing is captured while locked or off screen.
+    fn may_capture(&self) -> Result<(), String> {
         if self.session_locked() {
-            return self.capture_finished(Outcome { kind, result: Err("the session is locked".into()) });
+            return Err("the session is locked".into());
         }
         if !self.backend.active() {
-            return self.capture_finished(Outcome { kind, result: Err("the output is not active (VT switched away)".into()) });
+            return Err("the output is not active (VT switched away)".into());
         }
-        if self.capture.done.is_none() {
-            let (tx, rx) = channel::<Outcome>();
-            let inserted = self.loop_handle.insert_source(rx, |event, _, state: &mut SpatilState| {
+        Ok(())
+    }
+
+    /// Asks for a bundle of every output, with the next frame.
+    pub fn request_bundle(&mut self) {
+        match self.may_capture() {
+            Ok(()) => self.capture.bundle_wanted = true,
+            Err(why) => self.capture_finished(Outcome { kind: Kind::BugBundle, result: Err(why) }),
+        }
+    }
+
+    /// Runs `work` on a thread; what comes of it is told on the loop.
+    fn off_the_loop(&mut self, kind: Kind, work: impl FnOnce() -> Result<Saved, String> + Send + 'static) {
+        let done = self.capture.done.clone().map_or_else(|| self.outcomes(), Ok);
+        let started = done.and_then(|done| {
+            let work = move || _ = done.send(Outcome { kind, result: work() });
+            let thread = std::thread::Builder::new().name("spatil-capture".into());
+            thread.spawn(work).map(drop).map_err(|err| format!("cannot start the writer thread: {err}"))
+        });
+        if let Err(why) = started {
+            self.capture_finished(Outcome { kind, result: Err(why) });
+        }
+    }
+
+    fn outcomes(&mut self) -> Result<Sender<Outcome>, String> {
+        let (tx, rx) = channel::<Outcome>();
+        self.loop_handle
+            .insert_source(rx, |event, _, state: &mut SpatilState| {
                 if let Event::Msg(outcome) = event {
                     state.capture_finished(outcome);
                 }
-            });
-            if let Err(err) = inserted {
-                return self.capture_finished(Outcome { kind, result: Err(format!("no capture channel: {err}")) });
-            }
-            self.capture.done = Some(tx);
-        }
-        if let Some(name) = output.as_deref().filter(|n| self.outputs.by_name(n).is_none()) {
-            return self.capture_finished(Outcome { kind, result: Err(format!("no output called {name}")) });
-        }
-        let request = Request { kind, output: output.filter(|_| kind == Kind::Screenshot) };
-        if !self.capture.pending.contains(&request) {
-            self.capture.pending.push(request);
-        }
+            })
+            .map_err(|err| format!("no capture channel: {err}"))?;
+        self.capture.done = Some(tx.clone());
+        Ok(tx)
     }
 
     /// IPC: `text` may hold a deadline in Unix milliseconds and an output's name, in any
@@ -291,29 +291,27 @@ impl SpatilState {
             tracing::info!("dropping a {} request that arrived {} ms after its deadline", kind.command(), now_ms - deadline);
             return;
         }
-        self.request_capture_of(kind, output);
+        if kind == Kind::BugBundle {
+            return self.request_bundle();
+        }
+        let named = output.is_some();
+        let output = match output {
+            Some(name) if self.outputs.by_name(&name).is_none() => return self.shot_failed(format!("no output called {name}")),
+            Some(name) => name,
+            None => self.outputs.primary().map(|slot| slot.name().to_string()).unwrap_or_default(),
+        };
+        self.take_shot(shots::Shot { of: shots::Of::Everything { output, named }, cursor: true, copy: false });
     }
 
-    /// After an output's frame: if a capture waits, draws every output it needs again,
-    /// offscreen, now. Drawing changes no state, so they show the same moment. True: it did.
+    /// After an output's frame: draws what waits, offscreen, now. For a bundle that is every output:
+    /// drawing changes no state, so they show the same moment. True: it did.
     pub fn render_capture(&mut self) -> bool {
-        if self.capture.pending.is_empty() || self.capture.in_flight.is_some() {
-            return false;
+        let shot = self.freeze_a_screen() | self.serve_shots();
+        if !self.capture.bundle_wanted || self.capture.in_flight.is_some() {
+            return shot;
         }
-        let requests = std::mem::take(&mut self.capture.pending);
-        let names: Vec<String> = self
-            .outputs
-            .iter()
-            .enumerate()
-            .filter(|(i, slot)| {
-                requests.iter().any(|r| match (&r.kind, &r.output) {
-                    (Kind::BugBundle, _) => true,
-                    (Kind::Screenshot, Some(name)) => name == slot.name(),
-                    (Kind::Screenshot, None) => *i == 0,
-                })
-            })
-            .map(|(_, slot)| slot.name().to_string())
-            .collect();
+        self.capture.bundle_wanted = false;
+        let names: Vec<String> = self.outputs.iter().map(|slot| slot.name().to_string()).collect();
         let mut shots = Vec::new();
         for name in names {
             match self.capture_output(&name) {
@@ -321,8 +319,8 @@ impl SpatilState {
                 None => tracing::warn!("capture: {name} has no frame to draw"),
             }
         }
-        let scene = requests.iter().any(|r| r.kind == Kind::BugBundle).then(|| self.bundle_report());
-        self.capture.in_flight = Some(InFlight { requests, shots, started: Instant::now(), stamp: stamp_now(), scene });
+        let scene = self.bundle_report();
+        self.capture.in_flight = Some(InFlight { shots, started: Instant::now(), stamp: stamp_now(), scene });
         true
     }
 
@@ -351,13 +349,8 @@ impl SpatilState {
         }
         let view = self.capture.targets[name].texture.create_view(&wgpu::TextureViewDescriptor::default());
 
-        // The plane's cursor is not in the frame; this copy draws it as the HUD quad instead.
-        let gpu = &mut self.wgpu_state;
-        let cursor = gpu.cursor_plane_draw.clone().or_else(|| gpu.cursor_draw.clone());
-        let shown = std::mem::replace(&mut gpu.cursor_draw, cursor);
-        self.draw_output(index, &view);
-        let gpu = &mut self.wgpu_state;
-        gpu.cursor_draw = shown;
+        self.draw_whole(index, &view);
+        let gpu = &self.wgpu_state;
         let target = &self.capture.targets[name];
 
         let mut encoder =
@@ -387,11 +380,7 @@ impl SpatilState {
             return;
         }
         let flight = self.capture.in_flight.take().unwrap();
-        let fail = |state: &mut Self, why: String| {
-            for request in &flight.requests {
-                state.capture_finished(Outcome { kind: request.kind, result: Err(why.clone()) });
-            }
-        };
+        let fail = |state: &mut Self, why: String| state.capture_finished(Outcome { kind: Kind::BugBundle, result: Err(why) });
         if flight.shots.is_empty() {
             return fail(self, "no output to capture".into());
         }
@@ -421,26 +410,25 @@ impl SpatilState {
                 format: readback.format,
             });
         }
-        let job = Job { requests: flight.requests.clone(), frames, stamp: flight.stamp.clone(), scene: flight.scene.clone() };
-        let Some(done) = self.capture.done.clone() else { return fail(self, "no capture channel".into()) };
-        let spawned = std::thread::Builder::new().name("spatil-capture".into()).spawn(move || job.run(done));
-        if let Err(err) = spawned {
-            fail(self, format!("cannot start the writer thread: {err}"));
-        }
+        let job = Job { frames, stamp: flight.stamp, scene: flight.scene };
+        self.off_the_loop(Kind::BugBundle, move || job.run());
     }
 
     fn capture_finished(&mut self, outcome: Outcome) {
         let kind = outcome.kind;
-        let data = match &outcome.result {
-            Ok(path) => {
-                let path = path.display().to_string();
-                tracing::info!("{}: {path}", kind.saved());
-                self.post_own_notice(kind.saved(), &path);
-                serde_json::json!({ "path": path })
+        let data = match outcome.result {
+            Ok(Saved { path, copy }) => {
+                let said = kind.saved(copy.is_some());
+                if let Some(png) = copy {
+                    self.copy_picture(png);
+                }
+                tracing::info!("{said}: {}", path.display());
+                self.post_own_notice(said, &path.display().to_string(), (kind == Kind::Screenshot).then(|| path.clone()));
+                serde_json::json!({ "path": path.display().to_string() })
             }
             Err(why) => {
                 tracing::warn!("{} failed: {why}", kind.command());
-                self.post_own_notice("Capture failed", why);
+                self.post_own_notice("Capture failed", &why, None);
                 serde_json::json!({ "error": why })
             }
         };

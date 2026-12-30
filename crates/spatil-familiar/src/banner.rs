@@ -12,6 +12,7 @@ use spatil_hud::text::REGULAR;
 use spatil_hud::widgets::{inside, with_alpha};
 
 use crate::agent::{AgentEvent, AgentPhase};
+use crate::system::Request;
 use crate::Familiar;
 
 const INSET: f32 = 12.0;
@@ -241,9 +242,9 @@ impl Familiar {
 
     pub fn tick_banner(&mut self, dt_ms: f32) {
         let kind = self.banner_kind();
-        let card_open = self.card_rect().is_some();
-        // One that comes behind the open drawer or a fullscreen window waits.
-        let waits = self.drawer.out() || self.stands_aside;
+        let card_open = self.orb_expanded();
+        // One that comes behind the open drawer, a fullscreen window or a closing card waits.
+        let waits = self.drawer.out() || self.stands_aside || !card_open && self.card_rect().is_some();
         if let Some((alert, ms)) = self.banner.arrival.as_mut().filter(|_| !waits) {
             *ms += dt_ms;
             if *ms >= self.banner.arrival_hold_ms || card_open || self.dimmed {
@@ -312,8 +313,10 @@ impl Familiar {
             return false;
         }
         if self.banner.shown == Some(Kind::Alert) {
-            self.banner.arrival = None;
-            self.open_alerts();
+            match self.banner.arrival.take() {
+                Some((alert, _)) if alert.opens => self.ask(Request::AlertOpened(alert.id)),
+                _ => self.open_alerts(),
+            }
             return true;
         }
         if self.banner.shown == Some(Kind::TimeUp) {
@@ -325,7 +328,7 @@ impl Familiar {
             && self.agent.apply(button.event())
             && button == BannerButton::Undo
         {
-            self.ask(crate::system::Request::AgentUndo);
+            self.ask(Request::AgentUndo);
         }
         true
     }

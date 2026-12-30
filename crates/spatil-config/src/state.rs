@@ -2,13 +2,14 @@ use std::path::PathBuf;
 
 use serde::{Deserialize, Serialize};
 
-use crate::Habits;
+use crate::{CaptureState, Habits};
 
 #[derive(Debug, Clone, Default, Deserialize, Serialize)]
 #[serde(default)]
 pub struct SessionState {
     pub shell: ShellState,
     pub hints: Hints,
+    pub capture: CaptureState,
 }
 
 /// What a newcomer has been shown, and no longer needs to be.

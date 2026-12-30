@@ -454,6 +454,9 @@ impl SpatilState {
     }
 
     fn spatil_cursor(&self) -> Option<CursorIcon> {
+        if let Some(icon) = self.choosing_cursor() {
+            return Some(icon);
+        }
         if self.drag.is_some() {
             return Some(CursorIcon::Grabbing);
         }

@@ -179,13 +179,31 @@
       ]
     },
     {
-      "description": "save the next frame, cursor included, as $XDG_PICTURES_DIR/Spatil/spatil-<date_time>.png (else ~/Pictures/Spatil/). A notification gives the path.",
+      "description": "take a picture of the screen your pointer is on. It goes to the folder in [capture] as spatil-<date_time>.png, and is copied too unless you turn that off in the Capture panel, which also decides whether the cursor is in it. Click the notification to open it.",
       "names": [
         "screenshot"
       ]
     },
     {
-      "description": "save a bug report folder under $XDG_STATE_HOME/spatil/bugs/ (else ~/.local/state/spatil/bugs/): frame.png, scene.json (windows, your place, focus, devices, gestures, touch, build) and log.txt (the last 2000 log lines). bugs/latest points at the newest one. Both do nothing while the session is locked.",
+      "description": "choose a piece of the screen first: drag, or use the arrows (Shift changes the size, Ctrl goes pixel by pixel) and Enter.",
+      "names": [
+        "screenshot area"
+      ]
+    },
+    {
+      "description": "the window you are using, flat and sharp, at its own size.",
+      "names": [
+        "screenshot window"
+      ]
+    },
+    {
+      "description": "the whole workspace you are in, seen from above. Unbound by default.",
+      "names": [
+        "screenshot workspace"
+      ]
+    },
+    {
+      "description": "save a bug report folder under $XDG_STATE_HOME/spatil/bugs/ (else ~/.local/state/spatil/bugs/): frame.png, scene.json (windows, your place, focus, devices, gestures, touch, build) and log.txt (the last 2000 log lines). bugs/latest points at the newest one. Neither these nor pictures work while the session is locked.",
       "names": [
         "bug_bundle"
       ]
@@ -663,6 +681,30 @@
       "builtin": true,
       "combo": "Print",
       "commented": false,
+      "lead": [],
+      "note": ""
+    },
+    {
+      "action": "screenshot area",
+      "builtin": true,
+      "combo": "Shift+Print",
+      "commented": false,
+      "lead": [],
+      "note": ""
+    },
+    {
+      "action": "screenshot window",
+      "builtin": true,
+      "combo": "Alt+Print",
+      "commented": false,
+      "lead": [],
+      "note": ""
+    },
+    {
+      "action": "screenshot workspace",
+      "builtin": false,
+      "combo": "Super+Shift+Print",
+      "commented": true,
       "lead": [],
       "note": ""
     },

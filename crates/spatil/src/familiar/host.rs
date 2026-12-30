@@ -21,6 +21,7 @@ use spatil_services::power_profiles::{self, PowerRequest, Profile, Profiles};
 use spatil_services::sanitize::sanitize;
 use spatil_services::{calendar_model, nm};
 
+use crate::capture::choosing::Wanted;
 use crate::cursor::FlightCursor;
 use crate::familiar::card::{Panel, Slider};
 use crate::familiar::control::WifiNetwork;
@@ -216,7 +217,7 @@ impl SpatilState {
             calendar: source(self.calendar.model.is_live()),
             session: source(self.logind.gates.is_some()),
             alerts: source(self.notify.live()),
-            capture: spatil_familiar::sample::Source::Demo,
+            capture: spatil_familiar::sample::Source::Live,
         };
         self.familiar.control = self.live_control_data(modules);
         self.familiar.system.sound = self.sound_shown();
@@ -385,6 +386,7 @@ impl SpatilState {
                 AlertRequest::Body(i) => self.notification_body(i),
                 AlertRequest::Expand(i) => self.notification_expand(i),
             },
+            Request::AlertOpened(id) => self.notification_invoke(id, spatil_services::notify_model::DEFAULT_ACTION),
             Request::Media(request) => self.mpris_request(match request {
                 MediaRequest::PlayPause => MprisRequest::PlayPause,
                 MediaRequest::Next => MprisRequest::Next,
@@ -402,6 +404,18 @@ impl SpatilState {
                 let mut state = SessionState::load();
                 state.shell.familiar_corner = Some(corner.as_str().to_string());
                 state.shell.familiar_output = self.orb_slot().map(|s| s.name().to_string());
+                state.save();
+            }
+            Request::Capture => {
+                let (set, delay) = (&self.familiar.capture, self.familiar.capture_delay_s());
+                let wanted = Wanted { target: set.target, delay: Duration::from_secs(delay.into()), cursor: set.cursor, copy: set.clipboard };
+                self.want_picture(wanted);
+            }
+            Request::SaveCapture => {
+                let (set, delay_s) = (self.familiar.capture.clone(), self.familiar.capture_delay_s());
+                let mut state = SessionState::load();
+                (state.capture.target, state.capture.delay_s) = (set.target.key().to_string(), delay_s);
+                (state.capture.cursor, state.capture.clipboard) = (set.cursor, set.clipboard);
                 state.save();
             }
             Request::AppDrawer => self.toggle_drawer(),
@@ -562,8 +576,10 @@ impl SpatilState {
         }
     }
 
-    pub fn restore_orb_corner(&mut self, state: &SessionState) {
+    /// The orb's corner and the Capture panel, as they were left.
+    pub fn restore_familiar(&mut self, state: &SessionState) {
         self.hud_output = state.shell.familiar_output.clone();
+        self.restore_capture(&state.capture);
         let Some(name) = state.shell.familiar_corner.as_deref() else {
             return;
         };
@@ -670,6 +686,7 @@ impl SpatilState {
         report["seconds_of_day"] = seconds_of_day().into();
         report["notifications"] = self.notify_report();
         report["crown"]["now_playing"] = self.now_playing.as_ref().map(|n| n.report()).into();
+        report["capture"] = self.choosing_report();
         report["output"] = self.orb_slot().map(|s| s.name().to_string()).into();
         report["drawer"]["output"] = self.hud_slot().filter(|_| self.familiar.drawer.out()).map(|s| s.name().to_string()).into();
         report

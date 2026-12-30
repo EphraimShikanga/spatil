@@ -117,6 +117,8 @@ pub struct WgpuState {
     /// The window lit up while you choose one, and its name.
     pub choice: Option<(Choice, TexturedQuad)>,
     pub choosing: bool,
+    /// A screen that shows this picture instead of the world.
+    pub frozen: Option<(String, wgpu::Texture)>,
     /// How far the others are dimmed for it, 0..1.
     pub choice_dim: f32,
     pub strata: StrataParams,
@@ -313,6 +315,7 @@ impl WgpuState {
             focused_surface: None,
             choice: None,
             choosing: false,
+            frozen: None,
             choice_dim: 0.0,
             strata,
             aether,

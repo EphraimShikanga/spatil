@@ -1,6 +1,7 @@
 pub mod asked;
 pub mod background;
 pub mod client;
+pub mod clipboard;
 pub mod layers;
 pub mod lock;
 pub mod lock_phase;
@@ -572,7 +573,7 @@ impl SpatilState {
             window_id_counter: 1,
         };
         let remembered = SessionState::load();
-        state.restore_orb_corner(&remembered);
+        state.restore_familiar(&remembered);
         state.hints = remembered.hints;
         let input = state.config.input.clone();
         state.load_device_settings(&input, true);
@@ -682,6 +683,7 @@ impl SpatilState {
         self.tick_opening(dt_ms);
         self.tick_dialogs(dt_ms);
         self.tick_switching(dt_ms);
+        self.tick_choosing();
         self.tick_waiting();
         self.tick_giving(dt_ms);
         self.tick_names_held(dt_ms);
@@ -719,6 +721,7 @@ impl SpatilState {
         self.tell_modifiers();
         self.update_cursor();
         self.familiar.publish_hud_text(&mut self.wgpu_state.hud);
+        self.draw_choosing();
         self.wgpu_state.pose_world(&mut self.world);
         self.derive_output_cameras();
         self.tick_picked_icon(dt_ms);

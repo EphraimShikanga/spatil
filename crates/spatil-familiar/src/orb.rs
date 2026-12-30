@@ -333,11 +333,38 @@ impl Familiar {
         self.orb.corner.unwrap_or(self.params.corner)
     }
 
+    /// The orb as it is without its card, a banner or anything else it says.
+    pub fn orb_alone(&self) -> (Option<OrbFrame>, Vec<spatil_hud::render::text::TextRun>) {
+        let alone = self.frame.as_ref().map(|frame| {
+            let mut crown = frame.crown.clone();
+            crown.strip_style[0] = 0.0;
+            OrbFrame {
+                open: 0.0,
+                hover: 0.0,
+                card: face_rect(frame.rect),
+                card_radius: frame.rect[2] * 0.5 * FACE,
+                blend: 0.0,
+                level: Default::default(),
+                crown,
+                surface_alpha: 1.0,
+                shadow: [0.0; 3],
+                band: Default::default(),
+                ..frame.clone()
+            }
+        });
+        (alone, self.clock_digits().into_iter().collect())
+    }
+
     fn orb_resting_rect(&self) -> Option<Rect> {
         if self.away() || !self.params.enabled {
             return None;
         }
         corner_rect(self.zone, self.orb_corner(), self.params.size, self.params.margin)
+    }
+
+    /// Where the orb would be, also while it is off or away.
+    pub fn orb_place(&self) -> Option<Rect> {
+        self.orb_rect().or_else(|| corner_rect(self.zone, self.orb_corner(), self.params.size, self.params.margin))
     }
 
     /// The whole orb's box, also while it is small: what hangs off the orb hangs off this.

@@ -788,6 +788,7 @@ impl SpatilState {
             hud: self.hud_slot().is_some_and(|h| h.name() == slot.name()),
             cursor: cursor_here,
             finished,
+            world_only: false,
             off: !slot.power.on,
             lock: lock.as_ref(),
         };
@@ -999,7 +1000,7 @@ impl SpatilState {
     /// The output Familiar, the orb and its HUD are on: the one it was left on, else the
     /// primary.
     pub fn hud_slot(&self) -> Option<&OutputSlot> {
-        self.drawer_slot().or(self.orb_slot())
+        self.choosing_slot().or(self.drawer_slot()).or(self.orb_slot())
     }
 
     /// The output the orb lives on, wherever the drawer has taken it.

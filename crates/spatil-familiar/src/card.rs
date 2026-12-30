@@ -187,7 +187,7 @@ pub struct CardRuntime {
     band: Eased,
     /// The parent's rect when it started receding, relative to the card's anchor corner.
     band_from: [f32; 4],
-    rect: Option<[f32; 4]>,
+    pub(crate) rect: Option<[f32; 4]>,
     pub hits: HitList<Target>,
     pub hovered: Option<Target>,
     pub dragging: Option<Slider>,
@@ -214,6 +214,8 @@ pub struct CardRuntime {
     /// The power key opened the Session panel, so Escape there closes the card.
     pub power_opened: bool,
     pub displays: crate::panels::displays::DisplaysUi,
+    /// Where the keys are in the Capture panel, while it has them.
+    pub(crate) capture_at: Option<usize>,
 }
 
 impl Default for CardRuntime {
@@ -247,6 +249,7 @@ impl Default for CardRuntime {
             voice: Eased::default(),
             power_opened: false,
             displays: Default::default(),
+            capture_at: None,
         }
     }
 }
@@ -375,6 +378,7 @@ impl Familiar {
             self.card.band_from = [rect[0] - base[0], rect[1] - base[1], rect[2], rect[3]];
         }
         self.card.push(panel);
+        self.card.capture_at = None;
         if panel == Panel::Wifi {
             self.card.wifi.scroll = 0.0;
         }
@@ -407,6 +411,17 @@ impl Familiar {
         } else if !self.card.back() {
             self.close_orb();
         }
+    }
+
+    /// Gives the panel on top the keys, if it can be used with them.
+    pub fn use_panel_by_keys(&mut self) {
+        if self.card.top() == Panel::Capture && self.sources.capture == crate::Source::Live {
+            self.capture_take_keys();
+        }
+    }
+
+    pub fn panel_has_keys(&self) -> bool {
+        self.orb_expanded() && self.card.top() == Panel::Capture && self.card.capture_at.is_some()
     }
 
     pub fn hud_input_focused(&self) -> bool {

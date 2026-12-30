@@ -78,6 +78,25 @@ impl Readback {
 
 /// Padded 8-bit BGRA or RGBA rows as tight, opaque RGBA.
 pub fn rgba_rows(padded: &[u8], width: u32, padded_row: u32, format: wgpu::TextureFormat) -> Result<Vec<u8>, String> {
+    let mut rgba = tight_rows(padded, width, padded_row, format)?;
+    rgba.as_chunks_mut::<4>().0.iter_mut().for_each(|px| px[3] = 255);
+    Ok(rgba)
+}
+
+/// The same with its transparency. Apps multiply their colours by it as they are written, not in
+/// linear light, and PNG wants them back.
+pub fn see_through_rows(padded: &[u8], width: u32, padded_row: u32, format: wgpu::TextureFormat) -> Result<Vec<u8>, String> {
+    let mut rgba = tight_rows(padded, width, padded_row, format)?;
+    for px in rgba.as_chunks_mut::<4>().0.iter_mut().filter(|px| px[3] != 255) {
+        let alpha = u32::from(px[3]);
+        for v in &mut px[..3] {
+            *v = (u32::from(*v) * 255 + alpha / 2).checked_div(alpha).unwrap_or(0).min(255) as u8;
+        }
+    }
+    Ok(rgba)
+}
+
+fn tight_rows(padded: &[u8], width: u32, padded_row: u32, format: wgpu::TextureFormat) -> Result<Vec<u8>, String> {
     use wgpu::TextureFormat as F;
     let bgra = match format {
         F::Bgra8Unorm | F::Bgra8UnormSrgb => true,
@@ -88,9 +107,9 @@ pub fn rgba_rows(padded: &[u8], width: u32, padded_row: u32, format: wgpu::Textu
     for row in padded.chunks(padded_row as usize) {
         for px in row[..(width * 4) as usize].chunks(4) {
             if bgra {
-                rgba.extend_from_slice(&[px[2], px[1], px[0], 255]);
+                rgba.extend_from_slice(&[px[2], px[1], px[0], px[3]]);
             } else {
-                rgba.extend_from_slice(&[px[0], px[1], px[2], 255]);
+                rgba.extend_from_slice(px);
             }
         }
     }
@@ -99,7 +118,11 @@ pub fn rgba_rows(padded: &[u8], width: u32, padded_row: u32, format: wgpu::Textu
 
 pub fn write_png(path: &Path, width: u32, height: u32, rgba: &[u8]) -> Result<(), String> {
     let file = std::fs::File::create(path).map_err(|e| format!("{}: {e}", path.display()))?;
-    let mut encoder = png::Encoder::new(std::io::BufWriter::new(file), width, height);
+    encode_png(std::io::BufWriter::new(file), width, height, rgba)
+}
+
+pub fn encode_png(to: impl std::io::Write, width: u32, height: u32, rgba: &[u8]) -> Result<(), String> {
+    let mut encoder = png::Encoder::new(to, width, height);
     encoder.set_color(png::ColorType::Rgba);
     encoder.set_depth(png::BitDepth::Eight);
     encoder
@@ -153,3 +176,7 @@ impl Snapshotter {
         Ok(path)
     }
 }
+
+#[cfg(test)]
+#[path = "../tests/render/snapshot.rs"]
+mod tests;

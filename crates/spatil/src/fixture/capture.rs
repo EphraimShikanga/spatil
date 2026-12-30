@@ -14,6 +14,7 @@ use spatil_hud::render::snapshot::Snapshotter;
 
 use super::drawer::{SIZE, backdrop};
 use super::snapshot::{FRAME_MS, MOCKUP_TIME, capture_frame, headless, headless_output};
+use crate::capture::choosing::{AREA_KEYS, POINT_KEYS};
 use crate::state::SpatilState;
 
 const SCREEN: [f32; 4] = [0.0, 0.0, SIZE.0 as f32, SIZE.1 as f32];
@@ -25,8 +26,6 @@ const WINDOWS: [(&str, &str, &str); 5] = [
     ("Notes for the meeting with a long title", "Text Editor", "page"),
 ];
 const AREA: [f32; 4] = [610.0, 300.0, 720.0, 405.0];
-const AREA_KEYS: &[(&str, &str)] = &[("Drag", "a new box"), ("Arrows", "move"), ("Shift + arrows", "size"), ("Enter", "take it"), ("Esc", "cancel")];
-const POINT_KEYS: &[(&str, &str)] = &[("Click", "take it"), ("Tab", "the next one"), ("Enter", "take the lit one"), ("Esc", "cancel")];
 
 /// `behind` holds `<name>.bgra` pictures of a session, each `SIZE`, and `thumb-<name>.bgra`.
 pub fn run(out_dir: &Path, behind: &Path) {
@@ -95,11 +94,11 @@ fn pictures(out_dir: &Path, behind: &Path) -> Result<(), String> {
     for mode in ["strata", "aether"] {
         over(&mut state, &format!("{mode}-area"), &format!("{mode}-world"), &|c| {
             draw_area(c, SCREEN, AREA, pixels, dim, accent);
-            draw_keys(c, SCREEN, "An area", AREA_KEYS);
+            draw_keys(c, SCREEN, "An area", AREA_KEYS, Some(AREA));
         });
         for (name, what) in [("window", "A window"), ("workspace", "A workspace")] {
             over(&mut state, &format!("{mode}-{name}"), &format!("{mode}-choosing-{name}"), &|c| {
-                draw_keys(c, SCREEN, what, POINT_KEYS)
+                draw_keys(c, SCREEN, what, POINT_KEYS, None)
             });
         }
         over(&mut state, &format!("{mode}-picker"), &format!("{mode}-world"), &|c| draw_picker(c, SCREEN, &offers, 1, dim));
@@ -111,7 +110,7 @@ fn pictures(out_dir: &Path, behind: &Path) -> Result<(), String> {
     for (mode, target) in [("strata", CaptureTarget::Window), ("aether", CaptureTarget::Workspace), ("strata", CaptureTarget::Area), ("aether", CaptureTarget::View)] {
         state.open_card_for_fixture();
         settle(&mut state, 1200.0);
-        state.familiar.demo.capture.target = target;
+        state.familiar.capture.target = target;
         state.familiar_do(|f| f.card_push(Panel::Capture));
         settle(&mut state, 1500.0);
         backdrop(&mut state, Some(behind), &format!("{mode}-world"));

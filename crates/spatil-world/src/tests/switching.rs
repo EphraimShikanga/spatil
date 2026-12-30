@@ -99,3 +99,13 @@ fn stepping_keeps_the_owner() {
     assert_eq!(switch.owner, Owner::Gesture);
     assert_eq!(switch.end(true, |_| true), Ending::Focus(3));
 }
+
+#[test]
+fn one_can_be_chosen_directly() {
+    let mut switch = Switch::begin(vec![1, 2, 3], None, pose(0.0), Owner::Picture).unwrap();
+    assert_eq!(switch.candidate(), None);
+    assert!(switch.choose(3) && switch.candidate() == Some(3));
+    assert!(!switch.choose(9) && switch.candidate() == Some(3));
+    assert_eq!(switch.step(true, |_| true).unwrap().entered, 1);
+    assert!(!switch.owner.ends_on_keys(&Held::default()) && !switch.owner.ends_on_lift());
+}

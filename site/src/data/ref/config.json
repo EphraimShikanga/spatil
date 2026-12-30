@@ -1376,6 +1376,27 @@
       "description": [
         {
           "kind": "p",
+          "text": "Screenshots."
+        }
+      ],
+      "keys": [
+        {
+          "description": [],
+          "name": "pictures",
+          "optional": false,
+          "summary": "the folder for pictures. Empty: Spatil in your system's Pictures folder",
+          "type": "string",
+          "value": "\"\""
+        }
+      ],
+      "name": "capture"
+    },
+    {
+      "array": false,
+      "commented": false,
+      "description": [
+        {
+          "kind": "p",
           "text": "Autostart: commands run once when Spatil starts, via `sh -c`. The working directory is this config dir, so a relative path like \"hooks/auto_place.py\" resolves to ~/.config/spatil/hooks/auto_place.py (scripts must be executable). Use this for bars, wallpaper, and event-driven hooks. Children inherit WAYLAND_DISPLAY and SPATIL_SOCKET. Uncomment to enable the bundled example hook."
         }
       ],

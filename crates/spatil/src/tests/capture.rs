@@ -13,11 +13,8 @@ fn stamps_are_zero_padded() {
 }
 
 #[test]
-fn directories_follow_xdg_then_home() {
+fn bugs_go_where_you_say_then_xdg_then_home() {
     let home = Path::new("/home/u");
-    assert_eq!(screenshot_dir(Some("/p"), home), PathBuf::from("/p/Spatil"));
-    assert_eq!(screenshot_dir(None, home), PathBuf::from("/home/u/Pictures/Spatil"));
-    assert_eq!(screenshot_dir(Some(""), home), PathBuf::from("/home/u/Pictures/Spatil"));
     assert_eq!(bugs_dir(Some("/w/bugs"), Some("/s"), home), PathBuf::from("/w/bugs"));
     assert_eq!(bugs_dir(Some(""), Some("/s"), home), PathBuf::from("/s/spatil/bugs"));
     assert_eq!(bugs_dir(None, Some("/s"), home), PathBuf::from("/s/spatil/bugs"));
@@ -30,6 +27,15 @@ fn a_taken_name_gets_a_counter() {
     let taken = |p: &Path| p == Path::new("/d/a.png") || p == Path::new("/d/a-2.png");
     assert_eq!(unique_path(dir, "a", ".png", taken), PathBuf::from("/d/a-3.png"));
     assert_eq!(unique_path(dir, "b", ".png", taken), PathBuf::from("/d/b.png"));
+}
+
+#[test]
+fn two_pictures_of_one_second_are_two_files() {
+    let dir = std::env::temp_dir().join(format!("spatil-unique-test-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let names: Vec<_> = (0..3).map(|_| create_unique(&dir, "a", ".png").unwrap().1).collect();
+    assert_eq!(names, ["a.png", "a-2.png", "a-3.png"].map(|name| dir.join(name)));
+    std::fs::remove_dir_all(&dir).unwrap();
 }
 
 #[test]

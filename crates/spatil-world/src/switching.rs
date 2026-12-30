@@ -35,6 +35,8 @@ impl Held {
 pub enum Owner {
     Keys(Held),
     Gesture,
+    /// A picture is wanted of the candidate: only choosing it ends this.
+    Picture,
 }
 
 impl Owner {
@@ -111,6 +113,15 @@ impl<T: Copy + PartialEq> Switch<T> {
             }
         }
         None
+    }
+
+    /// Straight to `chosen`. False: it is not one of them.
+    pub fn choose(&mut self, chosen: T) -> bool {
+        let found = self.candidates.iter().position(|c| *c == chosen);
+        if found.is_some() {
+            (self.index, self.stepped) = (found, true);
+        }
+        found.is_some()
     }
 
     pub fn end(self, commit: bool, alive: impl Fn(T) -> bool) -> Ending<T> {
