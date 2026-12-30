@@ -115,6 +115,8 @@ pub enum Action {
     Screenshot(Shot),
     /// The next frame, the scene and the log, in a folder under the state dir.
     BugBundle,
+    /// Starts a recording, or stops the one that runs.
+    Record,
     /// Nobody sees your screen any more.
     StopSharing,
     /// Every output off until input or an explicit power-on.
@@ -215,6 +217,7 @@ impl Action {
             "lock" => Some(Action::Lock),
             "screenshot" => Some(Action::Screenshot(Shot::View)),
             "bug_bundle" => Some(Action::BugBundle),
+            "record" => Some(Action::Record),
             "stop_sharing" => Some(Action::StopSharing),
             "screen_off" => Some(Action::ScreenOff),
             "app_drawer" => Some(Action::AppDrawer),

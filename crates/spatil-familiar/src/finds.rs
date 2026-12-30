@@ -23,6 +23,10 @@ pub enum Target {
     /// By number.
     Workspace(u32),
     Panel(Panel),
+    /// The Capture panel's side for recordings.
+    Record,
+    /// While one runs.
+    StopRecording,
     /// While somebody sees your screen.
     StopSharing,
     Timer(TimerRow),
@@ -35,6 +39,8 @@ pub(crate) fn name_of(target: &Target) -> String {
         Target::Window(id) => format!("window:{id}"),
         Target::Workspace(number) => format!("workspace:{number}"),
         Target::Panel(panel) => format!("panel:{panel:?}"),
+        Target::Record => "record".to_string(),
+        Target::StopRecording => "stop_recording".to_string(),
         Target::StopSharing => "stop_sharing".to_string(),
         Target::Timer(_) => "timer".to_string(),
     }
@@ -76,6 +82,8 @@ const PANELS: [PanelWords; 9] = [
 ];
 
 const STOP_SHARING: &str = "Stop sharing";
+const RECORD: &str = "Record the screen";
+const STOP_RECORDING: &str = "Stop recording";
 /// On every line about somebody who sees your screen.
 pub const SCREEN_ICON: &str = "privacy-screen";
 
@@ -99,12 +107,19 @@ pub(crate) struct Row<'a> {
     pub kind: String,
 }
 
+/// What there is to stop.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub(crate) struct Now {
+    pub sharing: bool,
+    pub recording: bool,
+}
+
 #[derive(Default)]
 pub(crate) struct Finds {
     windows: Vec<DrawerWindow>,
     workspaces: Vec<DrawerWorkspace>,
     panels: Vec<Panel>,
-    sharing: bool,
+    now: Now,
     /// How much each app was picked, by id.
     habits: Vec<(String, f32)>,
     apps_shelf: Shelf<Target>,
@@ -155,12 +170,12 @@ impl Finds {
     }
 
     /// False if nothing changed.
-    pub fn put_open(&mut self, windows: Vec<DrawerWindow>, workspaces: Vec<DrawerWorkspace>, sources: &Sources, sharing: bool) -> bool {
+    pub fn put_open(&mut self, windows: Vec<DrawerWindow>, workspaces: Vec<DrawerWorkspace>, sources: &Sources, now: Now) -> bool {
         let panels: Vec<Panel> = PANELS.iter().map(|words| words.0).filter(|panel| sources.of(*panel) == Source::Live).collect();
-        if (&windows, &workspaces, &panels, sharing) == (&self.windows, &self.workspaces, &self.panels, self.sharing) {
+        if (&windows, &workspaces, &panels, now) == (&self.windows, &self.workspaces, &self.panels, self.now) {
             return false;
         }
-        (self.windows, self.workspaces, self.panels, self.sharing) = (windows, workspaces, panels, sharing);
+        (self.windows, self.workspaces, self.panels, self.now) = (windows, workspaces, panels, now);
         self.write_windows();
         self.places_shelf.clear();
         let entry = |kind: Kind, name: &str, words: &[&str]| Entry {
@@ -177,7 +192,12 @@ impl Finds {
         for PanelWords(panel, name, _, words) in self.panels.iter().filter_map(|panel| words_of(*panel)) {
             self.places_shelf.add(Target::Panel(*panel), &entry(Kind::Panel, name, words));
         }
-        if self.sharing {
+        if self.now.recording {
+            self.places_shelf.add(Target::StopRecording, &entry(Kind::Panel, STOP_RECORDING, &["record", "video", "end", "save"]));
+        } else if self.panels.contains(&Panel::Capture) {
+            self.places_shelf.add(Target::Record, &entry(Kind::Panel, RECORD, &["recording", "video", "film", "window", "area"]));
+        }
+        if self.now.sharing {
             self.places_shelf.add(Target::StopSharing, &entry(Kind::Panel, STOP_SHARING, &["screen", "share", "cast", "present", "call"]));
         }
         true
@@ -223,6 +243,12 @@ impl Finds {
             Target::Panel(panel) => {
                 let PanelWords(_, name, icon, _) = words_of(*panel)?;
                 Row { picture: Picture::Icon(icon), name: name.to_string(), does: "Open this panel".into(), kind: "Familiar".into() }
+            }
+            Target::Record => {
+                Row { picture: Picture::Icon("record"), name: RECORD.into(), does: "Choose what to record, and its sound".into(), kind: "Capture".into() }
+            }
+            Target::StopRecording => {
+                Row { picture: Picture::Icon("record"), name: STOP_RECORDING.into(), does: "It is saved as a video".into(), kind: String::new() }
             }
             Target::StopSharing => {
                 Row { picture: Picture::Icon(SCREEN_ICON), name: STOP_SHARING.into(), does: "No app sees your screen any more".into(), kind: String::new() }

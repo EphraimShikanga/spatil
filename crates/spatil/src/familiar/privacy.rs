@@ -70,7 +70,7 @@ impl SpatilState {
                 && u.node_ids.iter().all(|id| self.privacy_stopped.iter().any(|(s, at)| s == id && now.duration_since(*at) < STOP_HIDES))
         };
         let users: Vec<PrivacyUser> =
-            self.sound.as_ref().map_or(&[][..], |s| &s.privacy).iter().filter(|u| !stopped(u)).cloned().collect();
+            self.sound.as_ref().map_or(&[][..], |s| &s.privacy).iter().filter(|u| !stopped(u) && !u.pid.is_some_and(|pid| self.is_recorder(pid))).cloned().collect();
         pipewire::merge_direct_camera(&users, &self.direct_camera)
     }
 
@@ -99,7 +99,7 @@ impl SpatilState {
 
     /// Drives the orb's recording light from the live users.
     pub fn sync_privacy(&mut self) {
-        self.familiar.agent.privacy_live = !self.live_users().is_empty();
+        self.familiar.agent.privacy_live = self.recording() || !self.live_users().is_empty();
         self.familiar.messages_wait = self.holds_messages();
     }
 

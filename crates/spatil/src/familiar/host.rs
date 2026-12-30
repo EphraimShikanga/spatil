@@ -21,7 +21,7 @@ use spatil_services::power_profiles::{self, PowerRequest, Profile, Profiles};
 use spatil_services::sanitize::sanitize;
 use spatil_services::{calendar_model, nm};
 
-use crate::capture::choosing::Wanted;
+use crate::capture::choosing::{Purpose, Wanted};
 use crate::cursor::FlightCursor;
 use crate::familiar::card::{Panel, Slider};
 use crate::familiar::control::WifiNetwork;
@@ -422,21 +422,41 @@ impl SpatilState {
             }
             Request::Capture => {
                 let (set, delay) = (&self.familiar.capture, self.familiar.capture_delay_s());
-                let wanted = Wanted { target: set.target, delay: Duration::from_secs(delay.into()), cursor: set.cursor, copy: set.clipboard };
+                let purpose = Purpose::Picture { copy: set.clipboard };
+                let wanted = Wanted { target: set.target, delay: Duration::from_secs(delay.into()), cursor: set.cursor, purpose };
                 self.want_picture(wanted);
+            }
+            Request::Record => {
+                let (set, delay) = (&self.familiar.capture.video, self.familiar.video_delay_s());
+                let purpose = Purpose::Record { sound: set.sound, by_key: false };
+                let wanted = Wanted { target: set.target, delay: Duration::from_secs(delay.into()), cursor: set.cursor, purpose };
+                self.want_picture(wanted);
+            }
+            Request::StopRecording => self.stop_recording(),
+            Request::OpenRecording => {
+                self.familiar.show_recording_side();
+                self.open_when_home(Panel::Capture);
             }
             Request::SaveCapture => {
                 let (set, delay_s) = (self.familiar.capture.clone(), self.familiar.capture_delay_s());
                 let mut state = SessionState::load();
                 (state.capture.target, state.capture.delay_s) = (set.target.key().to_string(), delay_s);
                 (state.capture.cursor, state.capture.clipboard) = (set.cursor, set.clipboard);
+                let (video, saved) = (&set.video, &mut state.capture.recording);
+                (saved.target, saved.delay_s) = (video.target.key().to_string(), self.familiar.video_delay_s());
+                (saved.cursor, saved.sound) = (video.cursor, video.sound.key().to_string());
                 state.save();
             }
             Request::AppDrawer => self.toggle_drawer(),
             Request::OpenApp { id, shelf, icon } => self.open_app(&id, shelf, icon),
             Request::GoToWindow(id) => self.found_window(id),
             Request::GoToWorkspace(number) => self.go_to_village(number),
-            Request::OpenPanel(panel) => self.open_when_home(panel),
+            Request::OpenPanel(panel) => {
+                if panel == Panel::Capture {
+                    self.familiar.show_screenshot_side();
+                }
+                self.open_when_home(panel);
+            }
             Request::Pins(pins) => self.save_pins(pins),
             Request::MenuEvent { bus, path, id } => self.send_menu_event(bus, path, id),
             // Nothing to undo until the agent exists, and nothing behind the sample data.

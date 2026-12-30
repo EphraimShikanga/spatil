@@ -10,11 +10,12 @@ use spatil_config::keybindings::Shot as Key;
 use spatil_config::{CaptureState, SessionState};
 use spatil_familiar::choosing::{draw_area, draw_count, draw_keys};
 use spatil_familiar::picker::{Hit, Way};
-use spatil_familiar::sample::CaptureTarget;
+use spatil_familiar::sample::{CaptureTarget, Sound};
 use spatil_hud::canvas::Canvas;
 use spatil_hud::render::HudContents;
 
 use super::area::{Area, Arrow, Sides};
+use super::recording::{Of as Recorded, Take};
 use super::sharing::Share;
 use super::shots::{Of, Shot};
 use crate::input::drag::BTN_LEFT;
@@ -29,15 +30,26 @@ const SLACK: f64 = 4.0;
 
 pub(crate) const AREA_KEYS: &[(&str, &str)] =
     &[("Drag", "a new box"), ("Arrows", "move"), ("Shift + arrows", "size"), ("Enter or click", "take it"), ("Esc", "cancel")];
+const AREA_TO_RECORD: &[(&str, &str)] =
+    &[("Drag", "a new box"), ("Arrows", "move"), ("Shift + arrows", "size"), ("Enter or click", "record it"), ("Esc", "cancel")];
+const POINT_TO_RECORD: &[(&str, &str)] = &[("Click", "record it"), ("Tab", "the next one"), ("Enter", "record the lit one"), ("Esc", "cancel")];
 pub(crate) const POINT_KEYS: &[(&str, &str)] = &[("Click", "take it"), ("Tab", "the next one"), ("Enter", "take the lit one"), ("Esc", "cancel")];
 
-/// A picture someone asked for.
+/// What it is chosen for.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum Purpose {
+    /// `copy`: onto the clipboard too.
+    Picture { copy: bool },
+    Record { sound: Sound, by_key: bool },
+}
+
+/// A picture or a recording someone asked for.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Wanted {
     pub target: CaptureTarget,
     pub delay: Duration,
     pub cursor: bool,
-    pub copy: bool,
+    pub purpose: Purpose,
 }
 
 /// A screen as it was when you asked for a piece of it.
@@ -74,11 +86,14 @@ struct Repeat {
 
 enum Then {
     Take(Shot),
+    Record(Take),
     Freeze { output: String, wanted: Wanted },
 }
 
 pub struct Counting {
     until: Instant,
+    /// There is a delay to count.
+    counts: bool,
     then: Then,
 }
 
@@ -116,7 +131,7 @@ impl SpatilState {
         };
         let of = match key {
             Key::Area => {
-                return self.want_picture(Wanted { target: CaptureTarget::Area, delay: Duration::ZERO, cursor, copy });
+                return self.want_picture(Wanted { target: CaptureTarget::Area, delay: Duration::ZERO, cursor, purpose: Purpose::Picture { copy } });
             }
             Key::View => Ok(Of::Screen(here)),
             Key::Window => {
@@ -135,7 +150,10 @@ impl SpatilState {
     /// was still being chosen or counted.
     pub(crate) fn want_picture(&mut self, wanted: Wanted) {
         if let Err(why) = self.may_capture() {
-            return self.shot_failed(why);
+            return match wanted.purpose {
+                Purpose::Picture { .. } => self.shot_failed(why),
+                Purpose::Record { .. } => self.recording_failed(&why),
+            };
         }
         self.stop_choosing();
         // Not in the middle of a drag, nor of Alt+Tab.
@@ -147,8 +165,17 @@ impl SpatilState {
         };
         let between = match wanted.target {
             CaptureTarget::View => {
-                let shot = Shot { of: Of::Screen(output), cursor: wanted.cursor, copy: wanted.copy };
-                return self.after(wanted.delay, Then::Take(shot));
+                let then = match wanted.purpose {
+                    Purpose::Picture { copy } => Then::Take(Shot { of: Of::Screen(output), cursor: wanted.cursor, copy }),
+                    Purpose::Record { sound, by_key } => {
+                        Then::Record(Take { of: Recorded::Screen(output), cursor: wanted.cursor, sound, by_key })
+                    }
+                };
+                return self.after(wanted.delay, then);
+            }
+            // The picture shows what was there after the delay; a recording begins after it.
+            CaptureTarget::Area if matches!(wanted.purpose, Purpose::Record { .. }) => {
+                return self.after(Duration::ZERO, Then::Freeze { output, wanted });
             }
             CaptureTarget::Area => return self.after(wanted.delay, Then::Freeze { output, wanted }),
             CaptureTarget::Window => Between::Windows,
@@ -162,16 +189,20 @@ impl SpatilState {
     }
 
     fn after(&mut self, delay: Duration, then: Then) {
-        self.capture.asking.counting = Some(Counting { until: Instant::now() + delay, then });
+        self.capture.asking.counting = Some(Counting { until: Instant::now() + delay, counts: !delay.is_zero(), then });
         if delay.is_zero() {
             self.count_down();
         }
     }
 
     fn count_down(&mut self) {
-        let Some(counting) = self.capture.asking.counting.take_if(|c| c.until <= Instant::now()) else { return };
+        // A recording of the screen begins once the card is out of it.
+        let card = self.familiar.card_rect().is_some();
+        let due = |c: &mut Counting| c.until <= Instant::now() && !(card && matches!(c.then, Then::Record(_)));
+        let Some(counting) = self.capture.asking.counting.take_if(due) else { return };
         match counting.then {
             Then::Take(shot) => self.take_shot(shot),
+            Then::Record(take) => self.start_recording(take),
             Then::Freeze { output, wanted } => self.capture.asking.freeze = Some((output, wanted)),
         }
     }
@@ -261,15 +292,24 @@ impl SpatilState {
     fn take_chosen(&mut self) {
         let stop = self.picked();
         let Some(Choosing { output, what, .. }) = self.end_choosing() else { return };
-        let (of, Wanted { cursor, copy, delay, .. }) = match what {
+        let (of, Wanted { cursor, purpose, delay, .. }) = match what {
             What::Share(share) => return self.answer_share(*share, true),
             What::Area { frozen, area, wanted } => {
                 self.capture.asking.last_area = Some(area.rect);
                 let mut state = SessionState::load();
                 state.capture.area = Some(area.rect);
                 state.save();
-                let of = frozen.with_cursor.unwrap_or(frozen.plain);
-                return self.take_shot(Shot { of: Of::Piece { of, piece: area.rect }, cursor: wanted.cursor, copy: wanted.copy });
+                let cursor = wanted.cursor;
+                return match wanted.purpose {
+                    Purpose::Picture { copy } => {
+                        let of = frozen.with_cursor.unwrap_or(frozen.plain);
+                        self.take_shot(Shot { of: Of::Piece { of, piece: area.rect }, cursor, copy })
+                    }
+                    Purpose::Record { sound, by_key } => {
+                        let of = Recorded::Area { output, piece: area.rect };
+                        self.after(wanted.delay, Then::Record(Take { of, cursor, sound, by_key }))
+                    }
+                };
             }
             What::Between { wanted, .. } => match stop {
                 Some(Stop::Village(number)) => (Of::Workspace { number, output }, wanted),
@@ -280,7 +320,28 @@ impl SpatilState {
                 None => return,
             },
         };
-        self.after(delay, Then::Take(Shot { of, cursor, copy }));
+        let then = match (purpose, of) {
+            (Purpose::Picture { copy }, of) => Then::Take(Shot { of, cursor, copy }),
+            (Purpose::Record { sound, by_key }, Of::Window(id)) => Then::Record(Take { of: Recorded::Window(id), cursor, sound, by_key }),
+            (Purpose::Record { .. }, _) => return,
+        };
+        self.after(delay, then);
+    }
+
+    /// Something to record is being chosen, or counted down to.
+    pub(super) fn about_to_record(&self) -> bool {
+        let asking = &self.capture.asking;
+        let records = |wanted: &Wanted| matches!(wanted.purpose, Purpose::Record { .. });
+        asking.freeze.as_ref().is_some_and(|(_, wanted)| records(wanted))
+            || asking.choosing.as_ref().is_some_and(|choosing| match &choosing.what {
+                What::Area { wanted, .. } | What::Between { wanted, .. } => records(wanted),
+                What::Share(_) => false,
+            })
+            || asking.counting.as_ref().is_some_and(|counting| match &counting.then {
+                Then::Record(_) => true,
+                Then::Freeze { wanted, .. } => records(wanted),
+                Then::Take(_) => false,
+            })
     }
 
     /// Every frame: what ends choosing, a key held in it, and the count.
@@ -464,12 +525,13 @@ impl SpatilState {
         if let Some(choosing) = &self.capture.asking.choosing {
             let Some((screen, k)) = self.choosing_screen() else { return };
             let elsewhere = self.orb_slot().is_some_and(|orb| orb.name() != choosing.output);
+            let to_record = self.about_to_record();
             let over = match &choosing.what {
                 What::Area { area, .. } => {
                     let rect = area.rect.map(|v| v as f32 / k);
                     let (dim, accent) = (self.config.input.choice_dim, self.familiar.params.accent_color);
                     draw_area(&mut canvas, screen, rect, (area.rect[2], area.rect[3]), dim, accent);
-                    draw_keys(&mut canvas, screen, "An area", AREA_KEYS, Some(rect));
+                    draw_keys(&mut canvas, screen, "An area", if to_record { AREA_TO_RECORD } else { AREA_KEYS }, Some(rect));
                     true
                 }
                 What::Share(share) => {
@@ -478,7 +540,7 @@ impl SpatilState {
                 }
                 What::Between { between, .. } => {
                     let what = if *between == Between::Windows { "A window" } else { "A workspace" };
-                    draw_keys(&mut canvas, screen, what, POINT_KEYS, None);
+                    draw_keys(&mut canvas, screen, what, if to_record { POINT_TO_RECORD } else { POINT_KEYS }, None);
                     elsewhere
                 }
             };
@@ -486,7 +548,7 @@ impl SpatilState {
                 self.wgpu_state.hud.swap_contents(HudContents::default());
                 self.wgpu_state.orb_frame = None;
             }
-        } else if let Some(counting) = &self.capture.asking.counting {
+        } else if let Some(counting) = self.capture.asking.counting.as_ref().filter(|counting| counting.counts) {
             let left = counting.until.saturating_duration_since(Instant::now());
             let Some(place) = self.familiar.orb_place() else { return };
             draw_count(&mut canvas, place, seconds_left(left));
@@ -499,6 +561,8 @@ impl SpatilState {
     /// The panel's switches as they were left.
     pub(crate) fn restore_capture(&mut self, saved: &CaptureState) {
         self.familiar.set_capture(&saved.target, saved.delay_s, saved.cursor, saved.clipboard);
+        let recording = &saved.recording;
+        self.familiar.set_recording(&recording.target, recording.delay_s, recording.cursor, &recording.sound);
         self.capture.asking.last_area = saved.area;
     }
 
@@ -515,8 +579,8 @@ impl SpatilState {
             let (window, workspace) = self.switch_candidate();
             serde_json::json!({ "what": what, "output": choosing.output, "area": area, "window": window, "workspace": workspace })
         });
-        let left = asking.counting.as_ref().map(|c| seconds_left(c.until.saturating_duration_since(Instant::now())));
-        serde_json::json!({ "choosing": choosing, "count": left, "share": self.share_report(), "panel": self.familiar.capture_report() })
+        let left = asking.counting.as_ref().filter(|c| c.counts).map(|c| seconds_left(c.until.saturating_duration_since(Instant::now())));
+        serde_json::json!({ "choosing": choosing, "count": left, "share": self.share_report(), "panel": self.familiar.capture_report(), "recording": self.recording_report() })
     }
 }
 

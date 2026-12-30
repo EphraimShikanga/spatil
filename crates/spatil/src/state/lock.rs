@@ -343,6 +343,9 @@ impl SpatilState {
         if previous.is_locked() && phase == LockPhase::Unlocked {
             self.end_lock();
         }
+        if previous.is_locked() != phase.is_locked() {
+            self.recording_locked(phase.is_locked());
+        }
         let secured = matches!(phase, LockPhase::Locked | LockPhase::LockedWithoutLocker);
         if secured != self.session_lock.secured {
             self.session_lock.secured = secured;

@@ -113,6 +113,9 @@ impl SpatilState {
         if self.capture.watchers.refused.contains(&client) {
             return false;
         }
+        if pid.and_then(|pid| u32::try_from(pid).ok()).is_some_and(|pid| self.is_recorder(pid)) {
+            return true;
+        }
         let portal = matches!(&order.asker, Asker::Session(a) if self.capture.orders.session(&a.session).is_some_and(|s| s.portal));
         if portal || order.of_cursor {
             return true;
@@ -219,9 +222,9 @@ impl SpatilState {
         out
     }
 
-    /// Messages wait: with Focus, or while somebody sees a whole screen.
+    /// Messages wait: with Focus, or while somebody sees a whole screen or you record one.
     pub(crate) fn holds_messages(&self) -> bool {
-        self.familiar.agent.focus || self.config.capture.hold_messages && self.shows_a_screen()
+        self.familiar.agent.focus || self.config.capture.hold_messages && (self.shows_a_screen() || self.records_a_screen())
     }
 
     fn shows_a_screen(&self) -> bool {

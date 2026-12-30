@@ -105,6 +105,7 @@ fn media_key_actions_parse() {
     assert_eq!(Action::parse("screenshot everything"), None);
     assert_eq!(Action::parse("bug_bundle"), Some(Action::BugBundle));
     assert_eq!(Action::parse("stop_sharing"), Some(Action::StopSharing));
+    assert_eq!(Action::parse("record"), Some(Action::Record));
     assert_eq!(Action::parse("screen_off"), Some(Action::ScreenOff));
     assert_eq!(Action::parse("media play_pause"), Some(Action::Media(MediaCommand::PlayPause)));
     assert_eq!(Action::parse("media pause"), Some(Action::Media(MediaCommand::Pause)));

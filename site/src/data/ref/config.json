@@ -1421,6 +1421,59 @@
       "description": [
         {
           "kind": "p",
+          "text": "Recordings, from the Capture panel, the app drawer or a key (\"record\" in [keybindings]). While you record a screen or a part of it, messages wait as with hold_messages above."
+        }
+      ],
+      "keys": [
+        {
+          "description": [],
+          "name": "folder",
+          "optional": false,
+          "summary": "the folder for recordings. Empty: Spatil in your system's Videos folder",
+          "type": "string",
+          "value": "\"\""
+        },
+        {
+          "description": [],
+          "name": "quality",
+          "optional": false,
+          "summary": "\"small\", \"normal\" or \"sharp\": about 47, 61 or 90 MB a minute for a whole 1920x1080 screen of moving text, and far less when little moves",
+          "type": "string",
+          "value": "\"normal\""
+        },
+        {
+          "description": [],
+          "name": "fps",
+          "optional": false,
+          "summary": "pictures a second, at most (15 to 60)",
+          "type": "integer",
+          "value": "60"
+        },
+        {
+          "description": [],
+          "name": "fps_processor",
+          "optional": false,
+          "summary": "the same where the graphics chip can't make videos and the processor has to (15 to 60). 60 keeps about three of its cores busy",
+          "type": "integer",
+          "value": "30"
+        },
+        {
+          "description": [],
+          "name": "stay_awake",
+          "optional": false,
+          "summary": "the computer doesn't fall asleep by itself while you record",
+          "type": "bool",
+          "value": "true"
+        }
+      ],
+      "name": "recording"
+    },
+    {
+      "array": false,
+      "commented": false,
+      "description": [
+        {
+          "kind": "p",
           "text": "Autostart: commands run once when Spatil starts, via `sh -c`. The working directory is this config dir, so a relative path like \"hooks/auto_place.py\" resolves to ~/.config/spatil/hooks/auto_place.py (scripts must be executable). Use this for bars, wallpaper, and event-driven hooks. Children inherit WAYLAND_DISPLAY and SPATIL_SOCKET. Uncomment to enable the bundled example hook."
         }
       ],

@@ -26,6 +26,11 @@
       "summary": "A screen has gone off or come on, and why: idle, the lid, input, a client, a script or resume."
     },
     {
+      "carries": "state, path, title, error",
+      "name": "recording",
+      "summary": "A recording has started, ended or failed. `state` is `started`, `ended` or `failed`."
+    },
+    {
       "carries": "on",
       "name": "tablet_mode",
       "summary": "A convertible has folded into a tablet, or back."

@@ -146,7 +146,12 @@ impl Familiar {
             }
             let text = if runs.is_empty() { sign.text } else { format!(" {}", sign.text) };
             runs.push(Run::text(text, 400, color).id(format!("sign.{i}.text")));
-            c.flow(&format!("sign.{i}.line"), &runs, left, y + 14.5, 224.0, 12.5, 17.0, Align::Left);
+            let line = if sign.more.is_some() { y + 6.0 } else { y + 14.5 };
+            c.flow(&format!("sign.{i}.line"), &runs, left, line, 224.0, 12.5, 17.0, Align::Left);
+            if let Some(more) = &sign.more {
+                let (more, _) = spatil_hud::text::fit(more, &c.font, 12.5, 400, 224.0);
+                c.text(&format!("sign.{i}.more"), &more, left, line + 17.0, 12.5, 400, 0.0, color);
+            }
             let Some(stops) = sign.stops else { continue };
             let w = c.measure("Stop", 12.0, 500, 0.0) + 24.0;
             let stop = [x0 + 358.0 - w, y + 6.0, w, 34.0];
@@ -422,6 +427,7 @@ impl Familiar {
             Target::Toggle(Toggle::KeepAwake) => self.ask(Request::KeepAwake(!self.card.keep_awake)),
             Target::PrivacyStop(i) => self.privacy_stop(i),
             Target::PrivacyApp(i) => self.privacy_fly(i),
+            Target::RecordingStop => self.ask(Request::StopRecording),
             Target::TimerStop => self.pick_timer(crate::timer::TimerRow::Stop),
             Target::Toggle(Toggle::World) => self.ask(Request::ToggleScene),
             Target::Focus => self.agent.focus = !self.agent.focus,

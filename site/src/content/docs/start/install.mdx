@@ -12,33 +12,34 @@ There is no package yet. You build Spatil with Cargo, then run it nested or from
 - **A GPU with a Vulkan driver.** Spatil draws with wgpu on Vulkan, on the GPU your screen is connected to. On a hybrid laptop that is the integrated GPU, and it is plenty.
 - **Rust**, stable, through `rustup` or your distribution.
 - **The libraries Spatil links:** libinput, libseat, libudev, GBM (Mesa), libxkbcommon and libdisplay-info.
+- **For recording:** FFmpeg 7.1 or newer, PipeWire, and Clang while you build. Only `spatil-record` uses them.
 
 ## Arch Linux
 
 ```sh
 sudo pacman -S --needed base-devel rustup libinput seatd systemd-libs mesa \
-  libxkbcommon libdisplay-info vulkan-icd-loader
+  libxkbcommon libdisplay-info vulkan-icd-loader ffmpeg pipewire clang
 rustup default stable
 ```
 
-Then add the Vulkan driver for your GPU: `vulkan-intel`, `vulkan-radeon` or `nvidia-utils`.
+Then add the Vulkan driver for your GPU: `vulkan-intel`, `vulkan-radeon` or `nvidia-utils`. For recording on Intel or AMD, add its VA-API driver too: `intel-media-driver`, or `libva-mesa-driver` if your Mesa doesn't include it.
 
 ## Other distributions
 
-Install the same pieces under their local names: a C toolchain and `pkg-config`, Rust, and the development packages for libinput, libseat, libudev, GBM, libxkbcommon and libdisplay-info, plus a Vulkan loader and driver.
+Install the same pieces under their local names: a C toolchain and `pkg-config`, Rust, and the development packages for libinput, libseat, libudev, GBM, libxkbcommon, libdisplay-info, FFmpeg and PipeWire, plus Clang and a Vulkan loader and driver.
 
 ## Build
 
 ```sh
 git clone https://github.com/EphraimShikanga/spatil
 cd spatil
-cargo build --release -p spatil -p spatil-settings
+cargo build --release -p spatil -p spatil-settings -p spatil-record
 ```
 
-The binaries are `target/release/spatil` and `target/release/spatil-settings`. If you copy them somewhere else, copy both into the same directory:
+The binaries are `spatil`, `spatil-settings` and `spatil-record`, all in `target/release`. If you copy them somewhere else, copy all three into the same directory:
 
 ```sh
-install -Dm755 -t ~/.local/bin target/release/spatil target/release/spatil-settings
+install -Dm755 -t ~/.local/bin target/release/spatil target/release/spatil-settings target/release/spatil-record
 ```
 
 ## What Familiar talks to
@@ -49,7 +50,7 @@ Spatil runs without any of these. Each one, when present, lights up part of the 
 | --- | --- |
 | NetworkManager | Wi-Fi |
 | BlueZ | Bluetooth |
-| PipeWire (`pw-dump`, `wpctl`) | Sound, volume, the microphone light |
+| PipeWire (`pw-dump`, `wpctl`) | Sound, volume, the microphone light, and the sound of [recordings](/docs/start/recording/) |
 | UPower, power-profiles-daemon | Battery and power modes |
 | systemd-logind | Lock, suspend, Keep awake, brightness |
 | evolution-data-server | Calendar |
@@ -78,12 +79,12 @@ To choose the display, or a mode other than the panel's preferred one, see [Outp
 To pick Spatil from a display manager (tuigreet, greetd, SDDM, GDM), or start it from a console as a proper systemd session, install the session files. `scripts/install-session.sh` prints the commands, which need root, so it doesn't run them:
 
 ```sh
-cargo build --release -p spatil -p spatil-settings
+cargo build --release -p spatil -p spatil-settings -p spatil-record
 scripts/install-session.sh               # prints the sudo commands
 scripts/install-session.sh --user-units  # also installs the two user units, no root needed
 ```
 
-That puts `spatil`, `spatil-settings` and `spatil-session` in `/usr/local/bin`, `spatil.desktop` in `/usr/share/wayland-sessions`, and `spatil.service` with `spatil-shutdown.target` in `~/.config/systemd/user`. Then choose **Spatil** at the login screen, or run `spatil-session` from a console.
+That puts `spatil`, `spatil-settings`, `spatil-record` and `spatil-session` in `/usr/local/bin`, `spatil.desktop` in `/usr/share/wayland-sessions`, and `spatil.service` with `spatil-shutdown.target` in `~/.config/systemd/user`. Then choose **Spatil** at the login screen, or run `spatil-session` from a console.
 
 `spatil-session` imports your login environment and runs `spatil.service` until Spatil exits. While it runs, `graphical-session.target` is up, so user services that wait for a graphical session start with it. Running it a second time while a Spatil session is up refuses with a message.
 

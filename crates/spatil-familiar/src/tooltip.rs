@@ -128,7 +128,8 @@ impl Familiar {
         let now = match &due {
             Some(ModuleId::Orb) => {
                 let room = MAX_WIDTH - LABEL_PAD[0] * 2.0 - IN_A_LINE - TO_WORDS;
-                self.signs().iter().map(|sign| (Some(sign.mark), sign.line(&self.theme.font, font_size, room))).collect()
+                let line = |sign: &crate::signs::Sign| (Some(sign.mark), sign.line(&self.theme.font, font_size, room));
+                self.signs().iter().flat_map(|sign| std::iter::once(line(sign)).chain(sign.more.clone().map(|more| (None, more)))).collect()
             }
             Some(id) => self.module_tooltip(id).filter(|text| !text.is_empty()).map(|text| (None, text)).into_iter().collect(),
             None => Vec::new(),
@@ -283,6 +284,8 @@ impl Familiar {
             let (mut x, y) = (rect[0] + pad[0], rect[1] + pad[1] + line * i as f32);
             if let Some(mark) = mark {
                 panels.push(self.mark(*mark, [x + IN_A_LINE * 0.5, y + LINE * 0.5 + 1.0], IN_A_LINE).alpha(alpha));
+            }
+            if orb {
                 x += IN_A_LINE + TO_WORDS;
             }
             runs.push(TextRun { text: text.clone(), x, y: y + drop, size, weight: spatil_hud::text::REGULAR, color, tracking: 0.0 });

@@ -132,6 +132,7 @@ pub enum Target {
     SessionCancel,
     SessionConfirm,
     PrivacyStop(usize),
+    RecordingStop,
     PrivacyApp(usize),
     TimerStop,
     AlertAction(usize, usize),
@@ -160,6 +161,7 @@ pub enum Target {
     CaptureDelay,
     CaptureCursor,
     CaptureClipboard,
+    CaptureSound(usize),
     CapturePrimary,
     DisplaySlab(usize),
     /// Familiar's dot on its slab.
@@ -216,7 +218,7 @@ pub struct CardRuntime {
     pub power_opened: bool,
     pub displays: crate::panels::displays::DisplaysUi,
     /// Where the keys are in the Capture panel, while it has them.
-    pub(crate) capture_at: Option<usize>,
+    pub(crate) capture_at: Option<Target>,
 }
 
 impl Default for CardRuntime {

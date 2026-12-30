@@ -288,6 +288,11 @@ pub enum Request {
     /// Take the picture the Capture panel is set to.
     Capture,
     SaveCapture,
+    /// Record what the panel's other side is set to.
+    Record,
+    StopRecording,
+    /// Open the panel on that side, for the keys.
+    OpenRecording,
     PrivacyStop(usize),
     PrivacyFly(usize),
     /// Nobody sees your screen any more.

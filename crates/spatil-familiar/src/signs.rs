@@ -35,6 +35,8 @@ pub struct Sign {
     /// Who it is about; `text` goes on after it.
     pub app: Option<String>,
     pub text: String,
+    /// A second line of it.
+    pub more: Option<String>,
     pub icon: &'static str,
     pub goes: Option<Target>,
     pub stops: Option<Target>,
@@ -42,7 +44,7 @@ pub struct Sign {
 
 impl Sign {
     fn new(mark: Mark, text: impl Into<String>) -> Self {
-        Self { mark, app: None, text: text.into(), icon: "", goes: None, stops: None }
+        Self { mark, app: None, text: text.into(), more: None, icon: "", goes: None, stops: None }
     }
 
     /// In `width`: a long name is cut, never what it does.
@@ -76,6 +78,10 @@ impl Familiar {
     /// What is going on now, the most important first.
     pub fn signs(&self) -> Vec<Sign> {
         let mut out = Vec::new();
+        if let Some(running) = &self.recording {
+            let stops = (!running.saving).then_some(Target::RecordingStop);
+            out.push(Sign { more: running.adds(), icon: "record", stops, ..Sign::new(Mark::Watched, running.says()) });
+        }
         for (i, row) in self.privacy_shown().iter().enumerate() {
             out.push(Sign {
                 app: Some(row.app.clone()),

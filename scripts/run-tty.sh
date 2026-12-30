@@ -24,8 +24,8 @@ if ! [[ $(tty) =~ ^/dev/tty[0-9]+$ ]]; then
     exit 1
 fi
 
-# The Settings button starts the spatil-settings built beside spatil.
-cargo build --release --manifest-path "$repo/Cargo.toml" -p spatil -p spatil-settings
+# The Settings button and recording start programs built beside spatil.
+cargo build --release --manifest-path "$repo/Cargo.toml" -p spatil -p spatil-settings -p spatil-record
 
 state=${XDG_STATE_HOME:-$HOME/.local/state}/spatil
 pictures=${XDG_PICTURES_DIR:-$HOME/Pictures}/Spatil

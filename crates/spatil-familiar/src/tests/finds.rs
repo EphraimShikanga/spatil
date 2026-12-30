@@ -18,7 +18,7 @@ fn finds() -> (Finds, Vec<DrawerApp>) {
     finds.put_apps(&apps);
     let windows = vec![window(4, "Trip to Zanzibar", "Zen", 10), window(7, "main.rs", "Zed", 30), window(9, "lib.rs", "Zed", 20)];
     let workspaces = vec![DrawerWorkspace { number: 1, name: "Writing".into(), windows: 3 }, DrawerWorkspace { number: 2, name: "Workspace 2".into(), windows: 0 }];
-    assert!(finds.put_open(windows, workspaces, &live(), false));
+    assert!(finds.put_open(windows, workspaces, &live(), Now::default()));
     (finds, apps)
 }
 
@@ -93,8 +93,8 @@ fn a_row_says_what_enter_does() {
 fn nothing_is_written_again_while_nothing_changes() {
     let (mut finds, _) = finds();
     let (windows, workspaces) = (finds.windows.clone(), finds.workspaces.clone());
-    assert!(!finds.put_open(windows.clone(), workspaces.clone(), &live(), false));
-    assert!(finds.put_open(windows[1..].to_vec(), workspaces, &live(), false));
+    assert!(!finds.put_open(windows.clone(), workspaces.clone(), &live(), Now::default()));
+    assert!(finds.put_open(windows[1..].to_vec(), workspaces, &live(), Now::default()));
     assert!(ask(&finds, "zanz").is_empty());
 }
 
@@ -103,8 +103,26 @@ fn stop_sharing_is_found_only_while_something_is_shared() {
     let (mut finds, _) = finds();
     assert!(!ask(&finds, "stop sharing").contains(&"stop_sharing".to_string()));
     let (windows, workspaces) = (finds.windows.clone(), finds.workspaces.clone());
-    assert!(finds.put_open(windows, workspaces, &live(), true));
+    assert!(finds.put_open(windows, workspaces, &live(), Now { sharing: true, recording: false }));
     for typed in ["stop", "stop sharing", "sharing", "share"] {
         assert_eq!(ask(&finds, typed)[0], "stop_sharing", "{typed}");
+    }
+}
+
+#[test]
+fn a_recording_is_started_or_stopped_from_the_box() {
+    let (mut finds, _) = finds();
+    let live = || Sources { capture: Source::Live, ..live() };
+    let (windows, workspaces) = (finds.windows.clone(), finds.workspaces.clone());
+    assert!(finds.put_open(windows, workspaces, &live(), Now::default()));
+    for typed in ["record", "recording", "video", "record the screen"] {
+        assert_eq!(ask(&finds, typed)[0], "record", "{typed}");
+    }
+    assert_eq!(ask(&finds, "screenshot")[0], "panel:Capture");
+    assert!(!ask(&finds, "stop").contains(&"stop_recording".to_string()));
+    let (windows, workspaces) = (finds.windows.clone(), finds.workspaces.clone());
+    assert!(finds.put_open(windows, workspaces, &live(), Now { sharing: false, recording: true }));
+    for typed in ["record", "recording", "stop", "stop recording"] {
+        assert_eq!(ask(&finds, typed)[0], "stop_recording", "{typed}");
     }
 }

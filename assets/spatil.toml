@@ -363,6 +363,17 @@ hold_messages = true              # while an app sees a whole screen, messages w
 share_again = false               # true: an app you shared a screen with may see the same screen again without
                                   # asking, if it remembers. A window is always asked about
 
+# Recordings, from the Capture panel, the app drawer or a key ("record" in [keybindings]). While you
+# record a screen or a part of it, messages wait as with hold_messages above.
+[recording]
+folder = ""                       # the folder for recordings. Empty: Spatil in your system's Videos folder
+quality = "normal"                # "small", "normal" or "sharp": about 47, 61 or 90 MB a minute for a whole
+                                  # 1920x1080 screen of moving text, and far less when little moves
+fps = 60                          # pictures a second, at most (15 to 60)
+fps_processor = 30                # the same where the graphics chip can't make videos and the processor has
+                                  # to (15 to 60). 60 keeps about three of its cores busy
+stay_awake = true                 # the computer doesn't fall asleep by itself while you record
+
 # Autostart: commands run once when Spatil starts, via `sh -c`. The working
 # directory is this config dir, so a relative path like "hooks/auto_place.py"
 # resolves to ~/.config/spatil/hooks/auto_place.py (scripts must be executable).
@@ -568,6 +579,9 @@ temperature = 4000
 #   "screenshot window" — the window you are using, flat and sharp, at its own size.
 #   "screenshot workspace" — the whole workspace you are in, seen from above. Unbound by
 #                      default.
+#   "record"         — start a recording as the Capture panel was last set, or stop the one
+#                      that runs. The first time by key never turns the microphone on.
+#                      Works while you choose something. Unbound by default.
 #   "stop_sharing"   — stop everyone who sees your screen or a window now. Works while you
 #                      choose something. Unbound by default; the drawer finds it too.
 #   "bug_bundle"     — save a bug report folder under $XDG_STATE_HOME/spatil/bugs/

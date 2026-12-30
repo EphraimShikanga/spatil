@@ -64,6 +64,7 @@ const ICONS: &[(&str, &str)] = &[
     ("chevron-down", svg!("chevron-down.svg")),
     ("privacy-mic", svg!("privacy-mic.svg")),
     ("privacy-screen", svg!("privacy-screen.svg")),
+    ("record", svg!("record.svg")),
     ("privacy-camera", svg!("privacy-camera.svg")),
     ("alert-message", svg!("alert-message.svg")),
     ("alert-system", svg!("alert-system.svg")),

@@ -242,6 +242,11 @@ until = 2026-12-30
 title = "Open and find anything"
 line = "Tap Super and the orb becomes a drawer. Type two letters for an app, an open window, a workspace or a setting, or type timer 10 and a line round the screen counts down."
 
+[[step]]
+until = 2026-12-31
+title = "Show it to others"
+line = "Take a screenshot, share a window in a call or record a video. A window comes out flat and sharp wherever you walk, and the orb always says who sees or hears you."
+
 # ── 1 Space ─────────────────────────────────────────────────────────────────────────
 
 [[feature]]
@@ -736,12 +741,14 @@ config = ["capture.pictures"]
 slug = "recording"
 name = "Recording"
 chapter = "familiar"
-status = "planned"
-phase = "F1"
-source = "F1"
-summary = "Record a window, an area or the whole view from the Capture panel, with sound."
+status = "works"
+shipped = 2026-12-31
+phase = ""
+source = "world"
+summary = "Record a window, an area or the whole view, with the computer's sound, your microphone or both. The file still plays after a crash, and a locked screen is black and silent in it."
 demo = "none"
-needs = "The panel. The recorder itself is built."
+docs = "start/recording"
+config = ["recording.folder", "recording.quality", "recording.fps", "recording.fps_processor", "recording.stay_awake"]
 
 [[feature]]
 slug = "settings-app"

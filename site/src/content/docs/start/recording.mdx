@@ -1,0 +1,74 @@
+---
+title: Record a video
+lead: Record a window, an area or the whole screen, with the computer's sound, your microphone, both or neither. A light and a line say so for as long as it runs.
+order: 11
+---
+import Key from '../../../components/Key.astro';
+
+## Start one
+
+Click the orb, then **Capture**, then **Recording**. Or tap <kbd>Super</kbd>, type "record" and press <kbd>Enter</kbd>.
+
+- **A window** is recorded flat and sharp wherever it stands. Walk away, turn round or cover it, and the video still shows only that window.
+- **An area** is a piece of one screen. You choose it [as for a screenshot](/docs/start/screenshots/#choose-an-area).
+- **The whole view** is everything on one screen, as you see it, but without night light.
+- **Delay** counts down 3, 5 or 10 seconds on the orb, after you have chosen.
+- **Show the cursor** is on for recordings. Screenshots have their own switch for it.
+- **Sound** is **None**, **Computer**, **Microphone** or **Both**. The microphone is off until you choose it.
+
+The panel remembers what you chose. When you open it from the app drawer, <kbd>Tab</kbd> and the arrow keys move around in it and <kbd>Enter</kbd> chooses.
+
+## Stop it
+
+- **Stop** on its line in the control centre.
+- Tap <kbd>Super</kbd>, type "stop" and press <kbd>Enter</kbd>.
+- Your own key.
+
+The orb then says **Recording saved**. Click that to open the video.
+
+## One key for both
+
+No key does it until you choose one. The same key starts and stops:
+
+```toml
+[keybindings]
+"Super+Shift+r" = "record"
+```
+
+It records what the panel is set to, at once and without the delay. For a window, that is the one you are using. For an area you choose it first, and the key again calls that off.
+
+The first time you use a key, your microphone stays off, even if the panel has it on, so that trying a key never records your voice. From then on the key does what the panel says.
+
+## You always know
+
+An amber dot with a ring shows on [the orb](/docs/start/familiar/#the-orb) while you record. Rest the pointer on the orb, or open the control centre, and a line says what is recorded and for how long, such as "Recording your screen · 1:24". If your microphone is in it, the line under it says **Your microphone is on**.
+
+If the microphone or the computer's sound isn't there, or stops, the orb says so within about three seconds and the recording goes on. If it comes back, it is in the recording again, and the orb says that too.
+
+## Meanwhile
+
+- **While your screen is locked** the picture is black and there is no sound, neither the computer's nor the microphone's. The recording goes on, and both are back when you unlock.
+- **The computer stays awake.** <Key k="recording.stay_awake" /> turns that off.
+- **Messages wait** while you record a screen or a part of it, so they aren't in the video. Urgent ones still show. This is the same switch as for sharing, <Key k="capture.hold_messages" />.
+
+## The video
+
+It is an mp4 with H.264 video and AAC sound, in a folder called `Spatil` in your system's Videos folder. <Key k="recording.folder" /> chooses another.
+
+- **It can't be lost.** If something crashes, the video still plays, without its last second or so.
+- **A window that changes its size** keeps the size the video began with, with black round it.
+- **It ends by itself** when the window closes, when the screen is unplugged, or when the disk has less than 200 MB left. What was recorded is kept, and the orb says why it ended.
+
+<Key k="recording.quality" /> is a word. This is about how much one minute of a whole 1920 × 1080 screen takes:
+
+| Quality | A page of text that keeps moving | Hardly anything moves |
+|---|---|---|
+| `small` | 47 MB | 1 MB |
+| `normal` | 61 MB | 2 MB |
+| `sharp` | 90 MB | 3 MB |
+
+Your graphics chip makes the video, up to 60 pictures a second (<Key k="recording.fps" />). If it can't, the processor does it, with 30 (<Key k="recording.fps_processor" />), and Spatil tells you once. That is slower and uses more power.
+
+## What it needs
+
+The program `spatil-record`, beside `spatil`, and PipeWire for sound. [Install](/docs/start/install/) has both.

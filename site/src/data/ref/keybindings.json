@@ -203,6 +203,12 @@
       ]
     },
     {
+      "description": "start a recording as the Capture panel was last set, or stop the one that runs. The first time by key never turns the microphone on. Works while you choose something. Unbound by default.",
+      "names": [
+        "record"
+      ]
+    },
+    {
       "description": "stop everyone who sees your screen or a window now. Works while you choose something. Unbound by default; the drawer finds it too.",
       "names": [
         "stop_sharing"

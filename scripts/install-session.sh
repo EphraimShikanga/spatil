@@ -7,7 +7,7 @@
 #                                            spatil-shutdown.target into
 #                                            ~/.config/systemd/user (no sudo)
 #
-# Build first: cargo build --release -p spatil -p spatil-settings
+# Build first: cargo build --release -p spatil -p spatil-settings -p spatil-record
 set -euo pipefail
 
 repo=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
@@ -19,10 +19,10 @@ case ${1:-} in
     *) echo "unknown argument: $1 (see --help)" >&2; exit 2 ;;
 esac
 
-for bin in spatil spatil-settings; do
+for bin in spatil spatil-settings spatil-record; do
     if [[ ! -x $repo/target/release/$bin ]]; then
         echo "no $repo/target/release/$bin; build first:" >&2
-        echo "  cargo build --release --manifest-path $repo/Cargo.toml -p spatil -p spatil-settings" >&2
+        echo "  cargo build --release --manifest-path $repo/Cargo.toml -p spatil -p spatil-settings -p spatil-record" >&2
         exit 1
     fi
 done
@@ -31,9 +31,10 @@ units=${XDG_CONFIG_HOME:-$HOME/.config}/systemd/user
 
 cat <<EOF
 # Run these yourself (they need root). The service starts \`spatil\` from systemd's PATH,
-# and spatil-settings must sit beside it.
+# and spatil-settings and spatil-record must sit beside it.
 sudo install -Dm755 $repo/target/release/spatil /usr/local/bin/spatil
 sudo install -Dm755 $repo/target/release/spatil-settings /usr/local/bin/spatil-settings
+sudo install -Dm755 $repo/target/release/spatil-record /usr/local/bin/spatil-record
 sudo install -Dm755 $repo/resources/spatil-session /usr/local/bin/spatil-session
 sudo install -Dm644 $repo/resources/spatil.desktop /usr/share/wayland-sessions/spatil.desktop
 
@@ -62,6 +63,6 @@ cat <<EOF
 
 # Then pick "Spatil" in your display manager, or from a text console run: spatil-session
 # To remove it again:
-#   sudo rm /usr/local/bin/spatil /usr/local/bin/spatil-settings /usr/local/bin/spatil-session /usr/share/wayland-sessions/spatil.desktop /usr/share/xdg-desktop-portal/spatil-portals.conf /etc/xdg/xdg-desktop-portal-wlr/spatil
+#   sudo rm /usr/local/bin/spatil /usr/local/bin/spatil-settings /usr/local/bin/spatil-record /usr/local/bin/spatil-session /usr/share/wayland-sessions/spatil.desktop /usr/share/xdg-desktop-portal/spatil-portals.conf /etc/xdg/xdg-desktop-portal-wlr/spatil
 #   rm $units/spatil.service $units/spatil-shutdown.target && systemctl --user daemon-reload
 EOF

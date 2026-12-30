@@ -596,6 +596,11 @@ pub const EVENTS: &[EventDoc] = &[
         carries: "name, power, cause (per output)",
     },
     EventDoc {
+        name: "recording",
+        summary: "A recording has started, ended or failed. `state` is `started`, `ended` or `failed`.",
+        carries: "state, path, title, error",
+    },
+    EventDoc {
         name: "tablet_mode",
         summary: "A convertible has folded into a tablet, or back.",
         carries: "on",

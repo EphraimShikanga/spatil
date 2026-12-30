@@ -9,17 +9,40 @@ fn panel() -> Familiar {
     familiar
 }
 
+fn walk(kind: CaptureKind, from: Target, chosen: &[Target], keys: &[PanelKey]) -> Target {
+    let rows = stops(kind);
+    keys.iter().fold(from, |at, key| led_to(&rows, &at, chosen, *key))
+}
+
 #[test]
-fn every_part_of_the_panel_is_reached_by_keys() {
-    let tour: Vec<usize> = std::iter::successors(Some(0), |at| Some(led_to(*at, PanelKey::Next))).take(STOPS.len() + 1).collect();
-    assert_eq!(tour, [0, 1, 2, 3, 4, 5, 6, 7, 0]);
-    assert_eq!(led_to(0, PanelKey::Previous), PRIMARY);
-    let arrows = |from, keys: &[PanelKey]| keys.iter().fold(from, |at, key| led_to(at, *key));
+fn every_part_of_both_sides_is_reached_by_keys() {
+    for kind in [CaptureKind::Screenshot, CaptureKind::Recording] {
+        let all = stops(kind).concat();
+        for key in [PanelKey::Next, PanelKey::Previous] {
+            let mut seen = vec![all[0].clone()];
+            while seen.len() < all.len() {
+                seen.push(walk(kind, seen.last().unwrap().clone(), &[], &[key]));
+            }
+            assert!(all.iter().all(|stop| seen.contains(stop)), "{kind:?} {key:?}");
+            assert_eq!(walk(kind, seen.pop().unwrap(), &[], &[key]), all[0]);
+        }
+    }
+}
+
+#[test]
+fn arrows_go_the_way_they_point() {
     use PanelKey::*;
-    assert_eq!(arrows(0, &[Right, Down, Left]), 2);
-    assert_eq!(arrows(3, &[Down, Down, Down, Down, Down]), PRIMARY);
-    assert_eq!(arrows(1, &[Up, Right]), 1);
-    assert_eq!(arrows(DELAY, &[Up, Up]), 1);
+    let to = Target::CaptureTarget;
+    let picture = |from, keys: &[PanelKey]| walk(CaptureKind::Screenshot, from, &[Target::CaptureKind(0), to(1)], keys);
+    assert_eq!(picture(to(0), &[Right, Down, Left]), to(2));
+    assert_eq!(picture(to(3), &[Up, Up, Up]), Target::CaptureKind(1));
+    assert_eq!(picture(to(3), &[Down; 9]), Target::CapturePrimary);
+    let video = |from, keys: &[PanelKey]| walk(CaptureKind::Recording, from, &[Target::CaptureKind(1), to(3), Target::CaptureSound(1)], keys);
+    assert_eq!(video(to(0), &[Right, Right, Right]), to(3));
+    assert_eq!(video(Target::CaptureDelay, &[Up]), to(3), "to the one that is chosen");
+    assert_eq!(video(Target::CaptureCursor, &[Down, Right]), Target::CaptureSound(2));
+    assert_eq!(video(Target::CaptureSound(3), &[Down, Down]), Target::CapturePrimary);
+    assert_eq!(video(Target::CaptureClipboard, &[Down]), Target::CapturePrimary, "of the other side");
 }
 
 #[test]
@@ -28,14 +51,54 @@ fn enter_twice_takes_what_the_panel_was_left_on() {
     assert!(!familiar.panel_has_keys(), "opened by mouse, the app under it keeps the keys");
     familiar.set_capture("workspace", 5, true, false);
     familiar.use_panel_by_keys();
-    assert_eq!(familiar.card.capture_at, Some(2));
+    assert_eq!(familiar.card.capture_at, Some(Target::CaptureTarget(2)));
     familiar.panel_key(PanelKey::Press);
-    assert_eq!(familiar.card.capture_at, Some(PRIMARY));
+    assert_eq!(familiar.card.capture_at, Some(Target::CapturePrimary));
     familiar.requests.clear();
     familiar.panel_key(PanelKey::Press);
     assert_eq!(familiar.requests, [Request::Capture]);
     assert!(!familiar.orb_expanded(), "the card is out of the way");
     assert_eq!((familiar.capture_delay_s(), familiar.capture.cursor, familiar.capture.clipboard), (5, true, false));
+}
+
+#[test]
+fn each_side_keeps_its_own_cursor() {
+    let mut familiar = panel();
+    familiar.set_recording("window", 3, true, "both");
+    familiar.set_capture("area", 0, false, true);
+    familiar.show_recording_side();
+    familiar.capture_activate(Target::CaptureCursor);
+    familiar.choice_made("capture-delay", 2);
+    assert_eq!((familiar.capture.video.cursor, familiar.capture.cursor), (false, false));
+    assert_eq!((familiar.video_delay_s(), familiar.capture_delay_s()), (5, 0));
+    familiar.show_screenshot_side();
+    familiar.capture_activate(Target::CaptureCursor);
+    assert_eq!((familiar.capture.video.cursor, familiar.capture.cursor), (false, true));
+    assert_eq!((familiar.capture.video.target, familiar.capture.target), (CaptureTarget::Window, CaptureTarget::Area));
+    familiar.set_recording("workspace", 0, true, "the sea");
+    assert_eq!((familiar.capture.video.target, familiar.capture.video.sound), (CaptureTarget::Window, Sound::Both), "a workspace isn't recorded");
+}
+
+#[test]
+fn the_button_starts_a_recording_or_stops_the_one_that_runs() {
+    let mut familiar = panel();
+    familiar.show_recording_side();
+    familiar.use_panel_by_keys();
+    familiar.panel_key(PanelKey::Press);
+    familiar.requests.clear();
+    familiar.panel_key(PanelKey::Press);
+    assert_eq!(familiar.requests, [Request::Record]);
+    assert!(!familiar.orb_expanded());
+
+    let mut familiar = panel();
+    familiar.show_recording_side();
+    let running = crate::recording::Running { target: CaptureTarget::View, microphone: true, seconds: Some(9), saving: false, trouble: None };
+    familiar.recording = Some(running);
+    assert_eq!(familiar.capture_primary(), ("Stop recording".into(), "Recording your screen · 0:09".into()));
+    familiar.use_panel_by_keys();
+    familiar.requests.clear();
+    familiar.panel_key(PanelKey::Press);
+    assert_eq!(familiar.requests, [Request::StopRecording], "Enter once");
 }
 
 #[test]

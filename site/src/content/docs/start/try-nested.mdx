@@ -28,7 +28,7 @@ The script builds a release binary of Spatil and its settings app, starts Spatil
 
 Start a second one and it takes `spatil-1`, with its own IPC socket, so two can run side by side.
 
-To run the binary yourself instead, use `cargo build --release -p spatil -p spatil-settings` and then `target/release/spatil`. Keep `spatil-settings` beside `spatil`, because the control centre's settings button starts it from there.
+To run the binary yourself instead, use `cargo build --release -p spatil -p spatil-settings -p spatil-record` and then `target/release/spatil`. Keep `spatil-settings` and `spatil-record` beside `spatil`, because the settings button and recording start them from there.
 
 ## Open apps inside it
 

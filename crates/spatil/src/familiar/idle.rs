@@ -121,6 +121,9 @@ impl SpatilState {
                 apps.push(entry.name.clone());
             }
         }
+        if self.recording() && self.config.recording.stay_awake {
+            apps.push("the recording".into());
+        }
         self.familiar.kept_by = apps;
         let held = self.idle_held();
         self.idle_notifier_state.set_is_inhibited(held);

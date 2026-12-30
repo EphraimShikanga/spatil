@@ -15,7 +15,7 @@ mod search;
 mod state;
 
 pub use bootstrap::{EXAMPLE_CONFIG, bootstrap_config_dir};
-pub use capture::{Capture, CaptureState};
+pub use capture::{Capture, CaptureState, Quality, Recording, RecordingState};
 pub use corner::Corner;
 pub use focused_orb::FocusedOrb;
 pub use habits::Habits;
@@ -48,6 +48,7 @@ pub struct SpatilConfig {
     pub search: Search,
     pub timer: Timer,
     pub capture: Capture,
+    pub recording: Recording,
     pub autostart: Autostart,
     pub session: Session,
     pub night_light: NightLightConfig,
@@ -950,6 +951,7 @@ impl Default for SpatilConfig {
             search: Search::default(),
             timer: Timer::default(),
             capture: Capture::default(),
+            recording: Recording::default(),
             debug: DebugOptions::default(),
             keybindings: default_keybindings(),
         }

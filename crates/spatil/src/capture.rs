@@ -3,6 +3,7 @@
 pub mod area;
 pub mod choosing;
 pub mod orders;
+pub mod recording;
 pub mod sessions;
 pub mod sharing;
 pub mod shots;
@@ -82,6 +83,7 @@ pub struct Capture {
     pub asking: choosing::Asking,
     pub(crate) sharing: sharing::Sharing,
     pub(crate) watchers: watchers::Watchers,
+    pub(crate) recordings: recording::Recordings,
     in_flight: Option<InFlight>,
     /// One offscreen target per output name, kept between captures.
     targets: std::collections::HashMap<String, Target>,
@@ -122,10 +124,13 @@ pub fn capture_args(text: &str) -> (Option<u64>, Option<String>) {
 
 /// Where pictures go, by the config, the environment and the system's own list of folders.
 pub fn pictures_dir(config: &spatil_config::Capture) -> PathBuf {
-    let home = home();
-    let folders = std::env::var_os("XDG_CONFIG_HOME").map_or_else(|| home.join(".config"), PathBuf::from).join("user-dirs.dirs");
-    let folders = std::fs::read_to_string(folders).ok();
-    config.pictures_dir(std::env::var("XDG_PICTURES_DIR").ok().as_deref(), folders.as_deref(), &home)
+    config.pictures_dir(std::env::var("XDG_PICTURES_DIR").ok().as_deref(), user_dirs().as_deref(), &home())
+}
+
+/// The system's own list of folders.
+fn user_dirs() -> Option<String> {
+    let folder = std::env::var_os("XDG_CONFIG_HOME").map_or_else(|| home().join(".config"), PathBuf::from);
+    std::fs::read_to_string(folder.join("user-dirs.dirs")).ok()
 }
 
 /// `$SPATIL_BUGS_DIR`, else `$XDG_STATE_HOME/spatil/bugs`, else `~/.local/state/spatil/bugs`.

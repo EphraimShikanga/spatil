@@ -590,7 +590,7 @@ impl SpatilState {
         if let Some(error) = input.travel_mode().1 {
             tracing::warn!("{error}");
         }
-        for error in state.config.workspaces.checked().1 {
+        for error in state.config.workspaces.checked().1.into_iter().chain(state.config.recording.checked().1) {
             tracing::warn!("{error}");
         }
         let config = state.config.clone();
@@ -694,6 +694,7 @@ impl SpatilState {
         self.tick_dialogs(dt_ms);
         self.tick_switching(dt_ms);
         self.tick_choosing();
+        self.tick_recording();
         self.tick_watchers();
         self.tick_waiting();
         self.tick_giving(dt_ms);
@@ -949,6 +950,12 @@ impl SpatilState {
 
         if config.workspaces != self.config.workspaces {
             for error in config.workspaces.checked().1 {
+                tracing::warn!("{error}");
+            }
+        }
+
+        if config.recording != self.config.recording {
+            for error in config.recording.checked().1 {
                 tracing::warn!("{error}");
             }
         }

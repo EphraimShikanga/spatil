@@ -23,6 +23,7 @@ pub mod picker;
 pub mod sample;
 pub mod signs;
 pub mod system;
+pub mod recording;
 pub mod timer;
 pub mod tooltip;
 pub mod tuck;
@@ -120,6 +121,7 @@ pub struct Familiar {
     pub gap: f32,
     /// What the amber arc is about.
     pub trouble: Vec<String>,
+    pub recording: Option<recording::Running>,
     pub reach: Reach,
     /// The apps whose idle inhibitors count now, by name.
     pub kept_by: Vec<String>,
@@ -198,6 +200,7 @@ impl Familiar {
             module_names: Vec::new(),
             orb: OrbRuntime::default(),
             trouble: Vec::new(),
+            recording: None,
             tuck: Tuck::default(),
             agent: AgentRuntime::default(),
             banner: BannerRuntime::default(),
@@ -272,6 +275,7 @@ impl Familiar {
             || self.tooltip.waiting()
             || self.drawer.out()
             || self.timer.is_running()
+            || self.recording.is_some()
     }
 
     /// Draws everything but the overlay into the HUD's base layer.

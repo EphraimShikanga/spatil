@@ -15,6 +15,7 @@ order: 2
 | `spatil-config` | `spatil.toml`: its schema, loading, editing in place, keybinding parsing, and the starter config. |
 | `spatil-ipc` | The wire protocol, a client, and the command list behind `spatil msg`. |
 | `spatil-settings` | The settings window, an ordinary Wayland client. |
+| `spatil-record` | The recorder, a program of its own that `spatil` starts: a window, an area or a screen, with sound, into an mp4. Only it needs FFmpeg. |
 | `spatil-web` | This website's live scene, compiled to WebAssembly. |
 | `xtask` | Repository tasks. `cargo xtask site-ref` writes the generated parts of these docs. |
 
@@ -27,7 +28,7 @@ spatil-settings  → spatil-hud spatil-config
 spatil-hud       → spatil-world spatil-config
 spatil-world     → spatil-config
 spatil-web       → spatil-familiar spatil-hud spatil-world spatil-config spatil-ipc
-spatil-services, spatil-config, spatil-ipc, spatil-find → no other member
+spatil-services, spatil-config, spatil-ipc, spatil-find, spatil-record → no other member
 ```
 
 - **The toolkit and the services never see Smithay, nor each other.** A worker that can't name the compositor's state can't take a shortcut into it.

@@ -165,6 +165,7 @@ pub enum CaptureTarget {
 
 impl CaptureTarget {
     pub const ALL: [Self; 4] = [Self::Window, Self::Area, Self::Workspace, Self::View];
+    pub const TO_RECORD: [Self; 3] = [Self::Window, Self::Area, Self::View];
 
     pub fn label(self) -> &'static str {
         match self {
@@ -189,6 +190,62 @@ impl CaptureTarget {
 pub const DELAYS: [&str; 4] = ["None", "3 seconds", "5 seconds", "10 seconds"];
 pub(crate) const DELAYS_S: [u32; 4] = [0, 3, 5, 10];
 
+/// What a recording hears.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Sound {
+    None,
+    Computer,
+    Microphone,
+    Both,
+}
+
+impl Sound {
+    pub const ALL: [Self; 4] = [Self::None, Self::Computer, Self::Microphone, Self::Both];
+
+    pub fn label(self) -> &'static str {
+        match self {
+            Self::None => "None",
+            Self::Computer => "Computer",
+            Self::Microphone => "Microphone",
+            Self::Both => "Both",
+        }
+    }
+
+    /// What it is remembered by.
+    pub fn key(self) -> &'static str {
+        match self {
+            Self::None => "none",
+            Self::Computer => "computer",
+            Self::Microphone => "microphone",
+            Self::Both => "both",
+        }
+    }
+
+    pub fn microphone(self) -> bool {
+        matches!(self, Self::Microphone | Self::Both)
+    }
+
+    pub fn computer(self) -> bool {
+        matches!(self, Self::Computer | Self::Both)
+    }
+
+    pub fn without_microphone(self) -> Self {
+        if self.computer() { Self::Computer } else { Self::None }
+    }
+
+    pub fn without_computer(self) -> Self {
+        if self.microphone() { Self::Microphone } else { Self::None }
+    }
+
+    pub fn with_microphone(self) -> Self {
+        if self.computer() { Self::Both } else { Self::Microphone }
+    }
+
+    pub fn with_computer(self) -> Self {
+        if self.microphone() { Self::Both } else { Self::Computer }
+    }
+}
+
 #[derive(Debug, Clone, PartialEq)]
 pub struct Capture {
     pub kind: CaptureKind,
@@ -196,11 +253,27 @@ pub struct Capture {
     pub delay: usize,
     pub cursor: bool,
     pub clipboard: bool,
+    pub video: Video,
+}
+
+/// The panel's side for recordings.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Video {
+    pub target: CaptureTarget,
+    pub delay: usize,
+    pub cursor: bool,
+    pub sound: Sound,
+}
+
+impl Default for Video {
+    fn default() -> Self {
+        Self { target: CaptureTarget::View, delay: 0, cursor: true, sound: Sound::Computer }
+    }
 }
 
 impl Default for Capture {
     fn default() -> Self {
-        Self { kind: CaptureKind::Screenshot, target: CaptureTarget::Window, delay: 0, cursor: false, clipboard: true }
+        Self { kind: CaptureKind::Screenshot, target: CaptureTarget::Window, delay: 0, cursor: false, clipboard: true, video: Video::default() }
     }
 }
 
