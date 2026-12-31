@@ -272,6 +272,8 @@ pub enum Request {
     /// The device's action button, by `BtRow::id`.
     BluetoothDevice(String),
     Volume(f32),
+    Muted(bool),
+    MicMuted(bool),
     Brightness(f32),
     Display(DisplayRequest),
     AppVolume(usize, f32),

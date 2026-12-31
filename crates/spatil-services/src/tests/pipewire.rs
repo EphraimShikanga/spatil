@@ -145,10 +145,34 @@ fn the_microphone_rows_are_running_captures_one_per_application() {
         node(214, "Stream/Input/Audio", "idle", json!({"application.name": "Zoom"})),
     ]);
     let p = g.model().privacy;
-    assert_eq!(p, vec![PrivacyUser { kind: PrivacyKind::Microphone, app: "Discord".into(), pid: Some(4242), node_ids: vec![210, 211] }]);
+    assert_eq!(p, vec![PrivacyUser { kind: PrivacyKind::Microphone, app: "Discord".into(), pid: Some(4242), node_ids: vec![210, 211], hears: vec![80] }]);
     let mut g = g;
     g.apply(&json!([{"id": 210, "info": {"params": {"Props": [{"channelVolumes": [1.0], "mute": true}]}}}]));
     assert_eq!(g.model().privacy[0].node_ids, vec![211], "Stop mutes a stream, which takes it off the row");
+}
+
+#[test]
+fn an_app_is_silenced_when_every_microphone_it_listens_to_is_muted() {
+    let mute = |id: u32, on: bool| json!({"id": id, "info": {"params": {"Props": [{"channelVolumes": [1.0], "mute": on}]}}});
+    let mut g = with(vec![
+        node(81, "Audio/Source", "running", json!({"node.name": "usb"})),
+        node(210, "Stream/Input/Audio", "running", json!({"application.name": "Discord"})),
+        node(211, "Stream/Input/Audio", "running", json!({"application.name": "Discord"})),
+        node(212, "Stream/Input/Audio", "running", json!({"application.name": "Zoom"})),
+        link(500, 80, 210),
+        link(501, 81, 211),
+        mute(80, true),
+    ]);
+    let silenced = |g: &Graph| {
+        let state = g.model();
+        state.privacy.iter().map(|user| state.silenced(user)).collect::<Vec<_>>()
+    };
+    assert_eq!(silenced(&g), [false, false], "the second microphone still hears; where Zoom's sound comes from isn't known");
+    g.apply(&json!([mute(81, true)]));
+    assert_eq!(silenced(&g), [true, false]);
+    assert_eq!(g.model().privacy.len(), 2, "it still has the microphone, so it stays on the list");
+    g.apply(&json!([mute(80, false)]));
+    assert_eq!(silenced(&g), [false, false]);
 }
 
 #[test]
@@ -159,7 +183,7 @@ fn the_camera_row_is_a_running_consumer_of_a_video_source() {
         link(502, 85, 220),
     ]);
     let p = g.model().privacy;
-    assert_eq!(p, vec![PrivacyUser { kind: PrivacyKind::Camera, app: "Firefox".into(), pid: Some(4100), node_ids: vec![220] }]);
+    assert_eq!(p, vec![PrivacyUser { kind: PrivacyKind::Camera, app: "Firefox".into(), pid: Some(4100), node_ids: vec![220], hears: vec![] }]);
     g.apply(&json!([{"id": 220, "info": {"state": "paused"}}]));
     assert!(g.model().privacy.is_empty());
     g.apply(&json!([{"id": 220, "info": {"state": "running"}}, {"id": 502, "info": null}]));
@@ -222,8 +246,8 @@ fn wpctl_arguments_for_every_request() {
     assert_eq!(a(Request::SetDefault(58)), "set-default 58");
     assert_eq!(a(Request::SetVolume { target: Target::Node(200), volume: 0.8 }), "set-volume 200 0.800");
     assert_eq!(a(Request::SetVolume { target: Target::DefaultSink, volume: 1.7 }), "set-volume @DEFAULT_AUDIO_SINK@ 1.000");
-    assert_eq!(a(Request::StepVolume { target: Target::DefaultSink, up: true }), "set-volume -l 1.0 @DEFAULT_AUDIO_SINK@ 5%+");
-    assert_eq!(a(Request::StepVolume { target: Target::DefaultSink, up: false }), "set-volume -l 1.0 @DEFAULT_AUDIO_SINK@ 5%-");
+    assert_eq!(a(Request::StepVolume { target: Target::DefaultSink, up: true, percent: 5.0 }), "set-volume -l 1.0 @DEFAULT_AUDIO_SINK@ 5%+");
+    assert_eq!(a(Request::StepVolume { target: Target::DefaultSink, up: false, percent: 2.5 }), "set-volume -l 1.0 @DEFAULT_AUDIO_SINK@ 2.5%-");
     assert_eq!(a(Request::SetMute { target: Target::DefaultSink, mute: Mute::Toggle }), "set-mute @DEFAULT_AUDIO_SINK@ toggle");
     assert_eq!(a(Request::SetMute { target: Target::DefaultSource, mute: Mute::Toggle }), "set-mute @DEFAULT_AUDIO_SOURCE@ toggle");
     assert_eq!(a(Request::SetMute { target: Target::Node(210), mute: Mute::On }), "set-mute 210 1");
@@ -264,11 +288,11 @@ fn direct_v4l2_users_are_found_in_a_fake_proc_tree() {
 
 #[test]
 fn direct_camera_users_merge_without_duplicating_a_pid() {
-    let mic = PrivacyUser { kind: PrivacyKind::Microphone, app: "Discord".into(), pid: Some(4242), node_ids: vec![210] };
-    let cam = PrivacyUser { kind: PrivacyKind::Camera, app: "Firefox".into(), pid: Some(4100), node_ids: vec![220] };
+    let mic = PrivacyUser { kind: PrivacyKind::Microphone, app: "Discord".into(), pid: Some(4242), node_ids: vec![210], hears: vec![] };
+    let cam = PrivacyUser { kind: PrivacyKind::Camera, app: "Firefox".into(), pid: Some(4100), node_ids: vec![220], hears: vec![] };
     let direct = [V4l2User { pid: 4100, name: "firefox".into() }, V4l2User { pid: 4242, name: "discord".into() }];
     let merged = merge_direct_camera(&[mic.clone(), cam.clone()], &direct);
-    let discord = PrivacyUser { kind: PrivacyKind::Camera, app: "Discord".into(), pid: Some(4242), node_ids: vec![] };
+    let discord = PrivacyUser { kind: PrivacyKind::Camera, app: "Discord".into(), pid: Some(4242), node_ids: vec![], hears: vec![] };
     assert_eq!(merged, vec![mic, cam, discord]);
     assert_eq!(PrivacyKind::Camera.does(), "sees you");
     assert_eq!((PrivacyKind::Microphone.icon(), PrivacyKind::Camera.icon()), ("privacy-mic", "privacy-camera"));

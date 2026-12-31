@@ -38,6 +38,8 @@ impl SpatilState {
             bluetooth_device: self.bt.as_ref().filter(|b| b.on()).and_then(|b| b.group(Group::Connected).first().map(|d| d.label())),
             battery: self.battery_status.clone(),
             volume: self.audio_status.as_ref().map_or(0.0, |a| a.volume),
+            muted: self.audio_status.is_some_and(|a| a.muted),
+            mic_muted: self.mic_muted(),
             output: self
                 .sound
                 .as_ref()
@@ -173,34 +175,48 @@ impl SpatilState {
         }
     }
 
-    /// The volume keys: 5% on the default sink, capped at 100%.
+    /// The volume keys: one step on the default sink, capped at 100%. A step up unmutes.
     pub fn volume_step(&mut self, up: bool) {
-        let delta = if up { 0.05 } else { -0.05 };
+        let percent = self.config.input.volume_step;
+        let delta = percent / 100.0 * if up { 1.0 } else { -1.0 };
         if self.familiar.sampled {
-            let volume = &mut self.familiar.control.volume;
-            *volume = (*volume + delta).clamp(0.0, 1.0);
-            return;
+            return self.familiar.turn_volume(delta);
         }
         self.with_master(|m| m.volume = (m.volume + delta).clamp(0.0, 1.0));
-        self.sound_request(SoundRequest::StepVolume { target: SoundTarget::DefaultSink, up });
+        self.sound_request(SoundRequest::StepVolume { target: SoundTarget::DefaultSink, up, percent });
+        if up && self.audio_status.is_some_and(|a| a.muted) {
+            self.mute_volume(Mute::Off);
+        }
     }
 
     pub fn volume_mute(&mut self) {
         if self.familiar.sampled {
-            return;
+            return self.familiar.set_muted(!self.familiar.control.muted);
         }
-        self.with_master(|m| m.muted = !m.muted);
-        self.sound_request(SoundRequest::SetMute { target: SoundTarget::DefaultSink, mute: Mute::Toggle });
+        self.mute_volume(Mute::Toggle);
+    }
+
+    pub(super) fn mute_volume(&mut self, mute: Mute) {
+        self.with_master(|m| m.muted = mute.applied(m.muted));
+        self.sound_request(SoundRequest::SetMute { target: SoundTarget::DefaultSink, mute });
+    }
+
+    pub(crate) fn mic_muted(&self) -> bool {
+        self.sound.as_ref().and_then(|s| s.input()).is_some_and(|source| source.muted)
     }
 
     pub fn mic_mute(&mut self) {
         if self.familiar.sampled {
-            return;
+            return self.familiar.set_mic_muted(!self.familiar.control.mic_muted);
         }
+        self.mute_microphone(Mute::Toggle);
+    }
+
+    pub(super) fn mute_microphone(&mut self, mute: Mute) {
         if let Some(source) = self.sound.as_mut().and_then(|s| s.default_source.and_then(|i| s.sources.get_mut(i))) {
-            source.muted = !source.muted;
+            source.muted = mute.applied(source.muted);
             self.refresh_sound();
         }
-        self.sound_request(SoundRequest::SetMute { target: SoundTarget::DefaultSource, mute: Mute::Toggle });
+        self.sound_request(SoundRequest::SetMute { target: SoundTarget::DefaultSource, mute });
     }
 }

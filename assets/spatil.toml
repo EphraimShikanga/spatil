@@ -199,6 +199,7 @@ tap_ms = 400                  # the longest a tap on Super lasts, in ms (150 to 
 hold_ms = 200                 # hold Alt+Tab or Super+Tab this long and you step back to choose, in ms
                               # (100 to 1000)
 choice_dim = 0.35             # how dark what you haven't chosen gets meanwhile: 0 (not at all) to 0.8
+volume_step = 5               # how far one press of a volume key goes, in percent (1 to 20)
 drag_depth_speed = 0.05       # world units of push/pull per scroll notch or pixel
 invert_scroll = false         # flip the scroll direction for walking and depth
 focus_border_enabled = true   # outline the keyboard-focused window

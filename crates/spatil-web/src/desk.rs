@@ -4,7 +4,7 @@ use serde::{Deserialize, Serialize};
 use spatil_config::{Corner, SpatilConfig};
 use spatil_familiar::agent::{AgentPhase, Script};
 use spatil_familiar::banner::BannerButton;
-use spatil_familiar::card::{Panel, Slider, Target};
+use spatil_familiar::card::{Panel, Target};
 use spatil_familiar::control::{TrayEntry, WifiNetwork};
 use spatil_familiar::geom::{Point, Rect};
 use spatil_familiar::level::LevelKind;
@@ -327,8 +327,7 @@ impl Desk {
 
     pub fn volume_step(&mut self, steps: f32) {
         self.act(|f| {
-            let volume = f.control.volume + VOLUME_STEP * steps;
-            f.set_slider(Slider::Volume, volume);
+            f.turn_volume(VOLUME_STEP * steps);
             f.show_level(LevelKind::Volume, None);
         });
     }
@@ -587,8 +586,7 @@ impl Desk {
                 self.familiar.system.now_playing = Some(now_playing(self.track, 0.0));
             }
             MediaRequest::Volume(step) => {
-                let volume = self.familiar.control.volume + step as f32;
-                self.familiar.set_slider(Slider::Volume, volume);
+                self.familiar.turn_volume(step as f32);
                 self.familiar.show_level(LevelKind::Volume, None);
             }
         }

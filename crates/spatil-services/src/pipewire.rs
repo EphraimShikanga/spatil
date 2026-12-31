@@ -127,6 +127,8 @@ pub struct PrivacyUser {
     pub pid: Option<u32>,
     /// The capture streams to mute on Stop; empty for a direct v4l2 user.
     pub node_ids: Vec<u32>,
+    /// The microphones those streams listen to.
+    pub hears: Vec<u32>,
 }
 
 /// A picture of a screen or a window that one process hands to others, as the portal does.
@@ -160,6 +162,12 @@ impl SoundState {
 
     pub fn input(&self) -> Option<&Source> {
         self.sources.get(self.default_source?)
+    }
+
+    /// Every microphone `user` listens to is muted. False when it isn't known which those are.
+    pub fn silenced(&self, user: &PrivacyUser) -> bool {
+        let muted = |id: &u32| self.sources.iter().any(|source| source.id == *id && source.muted);
+        !user.hears.is_empty() && user.hears.iter().all(muted)
     }
 
     pub fn in_use(&self) -> bool {
@@ -206,13 +214,24 @@ pub enum Mute {
     Toggle,
 }
 
+impl Mute {
+    /// What becomes of something that is `muted` now.
+    pub fn applied(self, muted: bool) -> bool {
+        match self {
+            Self::On => true,
+            Self::Off => false,
+            Self::Toggle => !muted,
+        }
+    }
+}
+
 #[derive(Debug, Clone, PartialEq)]
 pub enum Request {
     SetDefault(u32),
     /// `volume` on wpctl's cubic scale, as the models report it.
     SetVolume { target: Target, volume: f32 },
-    /// Plus or minus 5%, capped at 100%.
-    StepVolume { target: Target, up: bool },
+    /// Up or down by `percent`, capped at 100%.
+    StepVolume { target: Target, up: bool, percent: f32 },
     SetMute { target: Target, mute: Mute },
 }
 
@@ -505,13 +524,14 @@ impl Graph {
         }
 
         let mut privacy: Vec<PrivacyUser> = Vec::new();
-        let mut add = |kind, (app, pid): (String, Option<u32>), id| match privacy.iter_mut().find(|u| u.kind == kind && u.app == app) {
+        let mut add = |kind, (app, pid): (String, Option<u32>), id, hears: Vec<u32>| match privacy.iter_mut().find(|u| u.kind == kind && u.app == app) {
             Some(user) => {
                 if !user.node_ids.contains(&id) {
                     user.node_ids.push(id);
+                    user.hears.extend(hears);
                 }
             }
-            None => privacy.push(PrivacyUser { kind, app, pid, node_ids: vec![id] }),
+            None => privacy.push(PrivacyUser { kind, app, pid, node_ids: vec![id], hears }),
         };
         for id in ids_of(&["Stream/Input/Audio"]) {
             let n = &self.nodes[&id];
@@ -522,7 +542,8 @@ impl Graph {
             let from_sinks = !ups.is_empty() && ups.iter().all(|u| self.class(*u) == Some("Audio/Sink"));
             let muted = n.volume.is_some_and(|(_, m)| m);
             if self.running(id) && !monitor && !from_sinks && !muted {
-                add(PrivacyKind::Microphone, self.app_of(n), id);
+                let hears = ups.into_iter().filter(|u| self.class(*u) != Some("Audio/Sink")).collect();
+                add(PrivacyKind::Microphone, self.app_of(n), id, hears);
             }
         }
         let mut casts: Vec<Cast> = Vec::new();
@@ -536,7 +557,7 @@ impl Graph {
             }
             let consumers: Vec<u32> = self.downstream(id).filter(|c| self.running(*c)).collect();
             for consumer in consumers {
-                add(PrivacyKind::Camera, self.app_of(&self.nodes[&consumer]), consumer);
+                add(PrivacyKind::Camera, self.app_of(&self.nodes[&consumer]), consumer, Vec::new());
             }
         }
 
@@ -573,7 +594,7 @@ pub fn merge_direct_camera(privacy: &[PrivacyUser], direct: &[V4l2User]) -> Vec<
         }
         let mut chars = user.name.chars();
         let app = chars.next().map(|c| c.to_uppercase().chain(chars).collect()).unwrap_or_default();
-        out.push(PrivacyUser { kind: PrivacyKind::Camera, app, pid: Some(user.pid), node_ids: Vec::new() });
+        out.push(PrivacyUser { kind: PrivacyKind::Camera, app, pid: Some(user.pid), node_ids: Vec::new(), hears: Vec::new() });
     }
     out
 }
@@ -607,8 +628,9 @@ pub fn wpctl_args(request: &Request) -> Vec<String> {
     match request {
         Request::SetDefault(id) => vec!["set-default".into(), id.to_string()],
         Request::SetVolume { target, volume } => vec!["set-volume".into(), target.arg(), format!("{:.3}", volume.clamp(0.0, 1.0))],
-        Request::StepVolume { target, up } => {
-            vec!["set-volume".into(), "-l".into(), "1.0".into(), target.arg(), if *up { "5%+" } else { "5%-" }.into()]
+        Request::StepVolume { target, up, percent } => {
+            let step = format!("{percent}%{}", if *up { '+' } else { '-' });
+            vec!["set-volume".into(), "-l".into(), "1.0".into(), target.arg(), step]
         }
         Request::SetMute { target, mute } => {
             let arg = match mute {

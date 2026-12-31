@@ -16,7 +16,7 @@ use spatil_services::logind::LogindRequest;
 use spatil_services::mpris::{MprisRequest, Playback};
 use spatil_services::nm::NetRequest;
 use spatil_services::notify_model::Stamp;
-use spatil_services::pipewire::Request as SoundRequest;
+use spatil_services::pipewire::{Mute, Request as SoundRequest};
 use spatil_services::power_profiles::{self, PowerRequest, Profile, Profiles};
 use spatil_services::sanitize::sanitize;
 use spatil_services::{calendar_model, nm};
@@ -302,7 +302,7 @@ impl SpatilState {
             speakers: master.map_or_else(|| "Output".to_string(), |m| sanitize(&m.name)),
             brightness,
             display,
-            mic_muted: input.is_some_and(|s| s.muted),
+            mic_muted: self.mic_muted(),
             mic: input.map_or_else(|| "Microphone".to_string(), |s| sanitize(&s.name)),
             layout: std::mem::take(&mut self.familiar.system.levels.layout),
         }
@@ -386,6 +386,8 @@ impl SpatilState {
             Request::BluetoothPower(on) => self.set_bluetooth_powered(on),
             Request::BluetoothDevice(path) => self.bluetooth_device_action(path),
             Request::Volume(value) => self.set_slider(Slider::Volume, value),
+            Request::Muted(on) => self.mute_volume(if on { Mute::On } else { Mute::Off }),
+            Request::MicMuted(on) => self.mute_microphone(if on { Mute::On } else { Mute::Off }),
             Request::Brightness(value) => self.set_slider(Slider::Brightness, value),
             Request::Display(request) => self.display_request(request),
             Request::AppVolume(i, value) => self.set_slider(Slider::App(i), value),

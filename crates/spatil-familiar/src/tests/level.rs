@@ -48,6 +48,7 @@ fn the_value_text_follows_the_kind() {
     assert_eq!(volume_content(0.62, false, "x").value.text(), "62%");
     assert_eq!(volume_content(0.62, true, "x").value.text(), "Muted");
     assert_eq!(volume_content(0.62, true, "x").icon, "level-muted");
+    assert_eq!([0.0, 0.004, 0.01, 0.5, 0.51, 1.0].map(|level| speaker(level, false)), ["volume-none", "volume-none", "volume", "volume", "volume-full", "volume-full"]);
     assert_eq!(brightness_content(0.4, "x").value.text(), "40%");
     assert_eq!(mic_content(true, "x").title, "Microphone off");
     assert_eq!(mic_content(false, "x").icon, "mic");

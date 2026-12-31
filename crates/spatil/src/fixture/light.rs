@@ -73,7 +73,7 @@ fn pictures(out_dir: &Path, behind: &Path) -> Result<(), String> {
         f.params.focused = shot.focused;
         (f.agent.alerts, f.agent.focus) = (shot.alerts, shot.held);
         f.agent.privacy = !shot.rows.is_empty();
-        let row = |&(app, does, icon): &(&str, &'static str, &'static str)| PrivacyRow { does, app: app.into(), icon, stoppable: does != "sees you" };
+        let row = |&(app, does, icon): &(&str, &'static str, &'static str)| PrivacyRow { does, app: app.into(), icon, stoppable: does != "sees you", silenced: false };
         f.demo.privacy = shot.rows.iter().map(row).collect();
         f.trouble = if shot.trouble { vec!["Battery low: 9%".into()] } else { Vec::new() };
         f.card.keep_awake = false;

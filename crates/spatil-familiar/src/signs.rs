@@ -8,6 +8,7 @@ use spatil_hud::widgets::{hex, mix, with_alpha};
 
 use crate::Familiar;
 use crate::card::Target;
+use crate::sample::PrivacyRow;
 use crate::tuck::{CLOCK, CLOCK_IN};
 
 /// The privacy light on a whole orb of the usual size, in a corner and beside the small clock.
@@ -18,6 +19,8 @@ pub(crate) const EDGE: f32 = 2.0;
 pub(crate) const IN_A_LINE: f32 = 14.0;
 /// Between the small clock and the light beside it.
 const BESIDE: f32 = 3.0;
+
+pub(crate) const MICROPHONE_OFF: &str = "Microphone off";
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Mark {
@@ -61,6 +64,10 @@ impl Sign {
     }
 }
 
+pub(crate) fn does(row: &PrivacyRow) -> &'static str {
+    if row.silenced { "can't hear you" } else { row.does }
+}
+
 pub(crate) fn alerts_text(alerts: u32, held: bool) -> Option<String> {
     let new = match alerts {
         0 => None,
@@ -85,10 +92,11 @@ impl Familiar {
         for (i, row) in self.privacy_shown().iter().enumerate() {
             out.push(Sign {
                 app: Some(row.app.clone()),
-                icon: row.icon,
+                icon: if row.silenced { crate::level::microphone(true) } else { row.icon },
                 goes: Some(Target::PrivacyApp(i)),
                 stops: row.stoppable.then_some(Target::PrivacyStop(i)),
-                ..Sign::new(Mark::Watched, row.does)
+                more: row.silenced.then(|| MICROPHONE_OFF.to_string()),
+                ..Sign::new(Mark::Watched, does(row))
             });
         }
         out.extend(self.trouble.iter().map(|text| Sign::new(Mark::Trouble, text)));

@@ -427,9 +427,11 @@ impl SpatilState {
     }
 
     fn show_recording(&mut self) {
+        let silenced = self.mic_muted();
         self.familiar.recording = self.capture.recordings.now.as_ref().map(|recording| Running {
             target: recording.of.target(),
             microphone: recording.sound.microphone(),
+            silenced,
             seconds: recording.began.map(|began| began.elapsed().as_secs()),
             saving: recording.stopping.is_some(),
             trouble: missing(recording.wanted, recording.sound).map(str::to_string),

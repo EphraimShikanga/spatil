@@ -130,6 +130,8 @@ pub struct Input {
     pub hold_ms: f32,
     /// How dark what you haven't chosen gets, 0 to 0.8.
     pub choice_dim: f32,
+    /// How far one press of a volume key goes, in percent.
+    pub volume_step: f32,
     pub drag_depth_speed: f32,
     pub invert_scroll: bool,
     pub focus_border_enabled: bool,
@@ -185,6 +187,7 @@ impl Default for Input {
             tap_ms: 400.0,
             hold_ms: 200.0,
             choice_dim: 0.35,
+            volume_step: 5.0,
             drag_depth_speed: 0.05,
             invert_scroll: false,
             focus_border_enabled: true,

@@ -11,6 +11,7 @@ pub(crate) fn check(config: &mut SpatilConfig) -> Vec<String> {
         ("[input] tap_ms", &mut input.tap_ms, [150.0, 1000.0], usual.input.tap_ms),
         ("[input] hold_ms", &mut input.hold_ms, [100.0, 1000.0], usual.input.hold_ms),
         ("[input] choice_dim", &mut input.choice_dim, [0.0, 0.8], usual.input.choice_dim),
+        ("[input] volume_step", &mut input.volume_step, [1.0, 20.0], usual.input.volume_step),
         ("[animation] travel_ms", &mut animation.travel_ms, [150.0, 1500.0], usual.animation.travel_ms),
         ("[animation] drawer_ms", &mut animation.drawer_ms, [150.0, 1500.0], usual.animation.drawer_ms),
         ("[shell] drawer_dim", &mut shell.drawer_dim, [0.0, 0.9], usual.shell.drawer_dim),

@@ -15,6 +15,8 @@ use crate::system::Request;
 const GAP: f32 = 14.0;
 const PAD_FAR: f32 = 16.0;
 const PAD_NEAR: f32 = 12.0;
+/// How far up a muted slider is dragged before it unmutes; less is a hand that shakes.
+const TURNED_UP: f32 = 0.02;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Section {
@@ -325,9 +327,10 @@ impl Familiar {
 
     fn draw_sliders(&mut self, c: &mut Canvas, x0: f32, top: f32, data: &ControlData) {
         let row = top + 2.0;
-        c.icon("slider.volume.icon", "volume", x0 + 20.0, row + 8.0);
+        self.draw_speaker(c, "slider.volume.icon", x0, row, data);
         let track = [x0 + 50.0, row + 14.0, 224.0, 6.0];
-        widgets::slider(c, "slider.volume", track, data.volume);
+        let slider = if data.muted { widgets::slider_off } else { widgets::slider };
+        slider(c, "slider.volume", track, data.volume);
         self.card.hits.push(Target::Slider(Slider::Volume), [track[0] - 8.0, row, track[2] + 16.0, 34.0]);
         self.draw_slider_link(c, ("slider.volume.output", "slider.volume.chevron"), x0, row, &data.output, Target::Output);
 
@@ -340,6 +343,24 @@ impl Familiar {
             let ids = ("slider.brightness.link", "slider.brightness.chevron");
             self.draw_slider_link(c, ids, x0, row, &data.display, Target::Display);
         }
+    }
+
+    /// The speaker left of a volume slider, whose row begins at `row`. Without a sound system it is only a picture.
+    pub(crate) fn draw_speaker(&mut self, c: &mut Canvas, id: &str, x0: f32, row: f32, data: &ControlData) {
+        let icon = crate::level::speaker(data.volume, data.muted);
+        let target = (self.panel_source(Panel::Sound) != Source::Absent).then_some(Target::Speaker);
+        self.icon_button(c, id, icon, [x0 + 20.0, row + 8.0], target, [x0 + 8.0, row, 34.0, 34.0]);
+    }
+
+    /// An 18 px icon that is pressed: a round plate under it while the pointer is there.
+    pub(crate) fn icon_button(&mut self, c: &mut Canvas, id: &str, icon: &str, [x, y]: [f32; 2], target: Option<Target>, hit: [f32; 4]) {
+        if let Some(target) = target {
+            if self.hovering(&target) {
+                c.plate(&format!("{id}.plate"), [x - 4.0, y - 4.0, 26.0, 26.0], 13.0, hex("#2B3037"));
+            }
+            self.card.hits.push(target, hit);
+        }
+        c.icon(id, icon, x, y);
     }
 
     /// A slider row's "<label> ›" link: 74 wide, right-aligned at the row's end.
@@ -431,6 +452,7 @@ impl Familiar {
             Target::TimerStop => self.pick_timer(crate::timer::TimerRow::Stop),
             Target::Toggle(Toggle::World) => self.ask(Request::ToggleScene),
             Target::Focus => self.agent.focus = !self.agent.focus,
+            Target::Speaker => self.set_muted(!self.control.muted),
             Target::WifiChip => self.set_wireless_enabled(!self.control_data().wifi_on),
             Target::BluetoothChip => self.set_bluetooth_powered(!self.control_data().bluetooth_on),
             other => self.wifi_activate(other),
@@ -445,7 +467,7 @@ impl Familiar {
     pub(crate) fn privacy_report(&self) -> Vec<serde_json::Value> {
         let line = |(i, row): (usize, &PrivacyRow)| {
             serde_json::json!({
-                "app": row.app, "does": row.does,
+                "app": row.app, "does": row.does, "says": crate::signs::does(row),
                 "at": self.card.hits.rect_of(|t| *t == Target::PrivacyApp(i)),
                 "stop": self.card.hits.rect_of(|t| *t == Target::PrivacyStop(i)),
             })
@@ -485,6 +507,35 @@ impl Familiar {
         }
     }
 
+    pub fn set_muted(&mut self, on: bool) {
+        if self.control.muted == on {
+            return;
+        }
+        if self.sampled {
+            self.control.muted = on;
+        } else {
+            self.ask(Request::Muted(on));
+        }
+    }
+
+    pub fn set_mic_muted(&mut self, on: bool) {
+        if !self.sampled {
+            return self.ask(Request::MicMuted(on));
+        }
+        self.control.mic_muted = on;
+        for row in self.demo.privacy.iter_mut().filter(|row| row.icon == "privacy-mic") {
+            row.silenced = on;
+        }
+    }
+
+    /// Turning it up is heard, even if it was muted.
+    pub fn turn_volume(&mut self, by: f32) {
+        if by > 0.0 {
+            self.set_muted(false);
+        }
+        self.set_slider(Slider::Volume, self.control.volume + by);
+    }
+
     pub fn set_slider(&mut self, slider: Slider, value: f32) {
         let value = value.clamp(0.0, 1.0);
         match (self.sampled, slider) {
@@ -510,19 +561,37 @@ impl Familiar {
         }
     }
 
-    pub fn slider_drag(&mut self, slider: Slider, point: crate::geom::Point) {
-        let Some(hit) = self.card_target_rect(&Target::Slider(slider)) else {
-            return;
-        };
+    fn slider_track(&self, slider: Slider) -> Option<[f32; 4]> {
+        let hit = self.card_target_rect(&Target::Slider(slider))?;
         let knob = if matches!(slider, Slider::App(_)) { 6.0 } else { 8.0 };
-        let track = [hit[0] + knob, hit[1], hit[2] - knob * 2.0, hit[3]];
-        self.set_slider(slider, widgets::slider_value_at(track, point.x as f32));
+        Some([hit[0] + knob, hit[1], hit[2] - knob * 2.0, hit[3]])
+    }
+
+    /// A press on the handle moves it a little, which turns nothing up yet.
+    pub(crate) fn slider_grab(&mut self, slider: Slider, point: crate::geom::Point) {
+        let Some(track) = self.slider_track(slider).filter(|_| slider == Slider::Volume) else { return };
+        let volume = self.control.volume;
+        let knob = widgets::slider_knob(track, volume);
+        let on_handle = (knob[0]..=knob[0] + knob[2]).contains(&(point.x as f32));
+        self.card.drag_low = if on_handle { widgets::slider_value_at(track, point.x as f32) } else { volume };
+    }
+
+    pub fn slider_drag(&mut self, slider: Slider, point: crate::geom::Point) {
+        let Some(track) = self.slider_track(slider) else { return };
+        let value = widgets::slider_value_at(track, point.x as f32);
+        if slider == Slider::Volume {
+            if value > self.card.drag_low + TURNED_UP {
+                self.set_muted(false);
+            }
+            self.card.drag_low = self.card.drag_low.min(value);
+        }
+        self.set_slider(slider, value);
     }
 
     pub fn slider_scroll(&mut self, slider: Slider, notches: f32) {
         let data = self.control_data();
         let value = match slider {
-            Slider::Volume => data.volume,
+            Slider::Volume => return self.turn_volume(widgets::SLIDER_STEP * notches),
             Slider::Brightness => data.brightness.unwrap_or(0.0),
             Slider::App(i) => self.sound_app_volume(i),
             Slider::Display => self.display_brightness(),

@@ -40,3 +40,66 @@ fn apps_come_first_and_every_place_is_still_reached() {
     assert!(!destinations(true).contains(&Target::Destination(Destination::Calendar)), "the date leads there");
     assert_eq!(destinations(false), Destination::ALL.map(Target::Destination));
 }
+
+fn sampled() -> Familiar {
+    let mut f = Familiar::new(&spatil_config::SpatilConfig::default());
+    (f.sampled, f.control) = (true, design_fixture());
+    f.card.hits.push(Target::Slider(Slider::Volume), [92.0, 0.0, 216.0, 34.0]);
+    (f.control.volume, f.control.muted) = (0.5, true);
+    f
+}
+
+/// Presses the slider, whose track is 200 long from 100, at the first place and moves to the others.
+fn drag(f: &mut Familiar, places: &[f64]) {
+    let at = |x: f64| crate::geom::Point::new(x, 17.0);
+    f.slider_grab(Slider::Volume, at(places[0]));
+    for x in places {
+        f.slider_drag(Slider::Volume, at(*x));
+    }
+}
+
+#[test]
+fn turning_the_volume_up_unmutes_and_down_does_not() {
+    for (places, muted) in [
+        (&[200.0, 160.0, 120.0][..], true),
+        (&[206.0, 205.0, 150.0], true),
+        (&[200.0, 203.0], true),
+        (&[200.0, 203.0, 210.0], false),
+        (&[260.0], false),
+        (&[200.0, 120.0, 130.0], false),
+        (&[120.0], true),
+    ] {
+        let mut f = sampled();
+        drag(&mut f, places);
+        assert_eq!(f.control.muted, muted, "{places:?}");
+    }
+    let mut f = sampled();
+    f.slider_scroll(Slider::Volume, -1.0);
+    assert!(f.control.muted && (f.control.volume - 0.45).abs() < 1e-5);
+    f.slider_scroll(Slider::Volume, 1.0);
+    assert!(!f.control.muted);
+    f.control = crate::control::ControlData { volume: 1.0, muted: true, ..design_fixture() };
+    f.turn_volume(0.05);
+    assert!(!f.control.muted, "also when it can't get louder");
+}
+
+#[test]
+fn another_slider_leaves_the_sound_muted() {
+    let mut f = sampled();
+    f.card.hits.push(Target::Slider(Slider::Brightness), [92.0, 40.0, 216.0, 34.0]);
+    f.slider_grab(Slider::Brightness, crate::geom::Point::new(150.0, 57.0));
+    f.slider_drag(Slider::Brightness, crate::geom::Point::new(290.0, 57.0));
+    assert!(f.control.muted);
+}
+
+#[test]
+fn the_speaker_mutes_what_is_heard() {
+    let mut f = sampled();
+    f.card_activate(Target::Speaker);
+    assert!(!f.control.muted && f.control.volume == 0.5);
+    f.sampled = false;
+    f.requests.clear();
+    f.card_activate(Target::Speaker);
+    assert_eq!(format!("{:?}", f.requests), "[Muted(true)]", "a real system is asked, and says when it is so");
+    assert!(!f.control.muted);
+}

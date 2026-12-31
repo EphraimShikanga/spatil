@@ -92,7 +92,7 @@ fn the_button_starts_a_recording_or_stops_the_one_that_runs() {
 
     let mut familiar = panel();
     familiar.show_recording_side();
-    let running = crate::recording::Running { target: CaptureTarget::View, microphone: true, seconds: Some(9), saving: false, trouble: None };
+    let running = crate::recording::Running { target: CaptureTarget::View, microphone: true, silenced: false, seconds: Some(9), saving: false, trouble: None };
     familiar.recording = Some(running);
     assert_eq!(familiar.capture_primary(), ("Stop recording".into(), "Recording your screen · 0:09".into()));
     familiar.use_panel_by_keys();

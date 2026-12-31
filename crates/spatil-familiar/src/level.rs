@@ -90,9 +90,23 @@ pub fn percent(level: f32) -> u32 {
     (level.clamp(0.0, 1.0) * 100.0).round() as u32
 }
 
+/// The speaker, with as many waves as it is loud.
+pub fn speaker(level: f32, muted: bool) -> &'static str {
+    match percent(level) {
+        _ if muted => "level-muted",
+        0 => "volume-none",
+        1..=50 => "volume",
+        _ => "volume-full",
+    }
+}
+
+pub fn microphone(muted: bool) -> &'static str {
+    if muted { "level-mic-off" } else { "mic" }
+}
+
 pub fn volume_content(level: f32, muted: bool, device: &str) -> LevelContent {
     LevelContent {
-        icon: if muted { "level-muted" } else { "volume" },
+        icon: speaker(level, muted),
         title: "Volume".to_string(),
         device: device.to_string(),
         value: if muted { LevelValue::Muted } else { LevelValue::Percent(percent(level)) },
@@ -114,7 +128,7 @@ pub fn brightness_content(level: f32, device: &str) -> LevelContent {
 
 pub fn mic_content(muted: bool, device: &str) -> LevelContent {
     LevelContent {
-        icon: if muted { "level-mic-off" } else { "mic" },
+        icon: microphone(muted),
         title: if muted { "Microphone off" } else { "Microphone on" }.to_string(),
         device: device.to_string(),
         value: LevelValue::None,
@@ -353,7 +367,7 @@ impl Familiar {
         let pick = |sample: &String, live: &String| if sampled { sample.clone() } else { live.clone() };
         match kind {
             LevelKind::Volume => {
-                let live = if sampled { (self.control.volume, false) } else { (levels.volume, levels.muted) };
+                let live = if sampled { (self.control.volume, self.control.muted) } else { (levels.volume, levels.muted) };
                 let (level, muted) = self.level.pinned.unwrap_or(live);
                 volume_content(level, muted, &pick(&demo.speakers, &levels.speakers))
             }
@@ -363,7 +377,7 @@ impl Familiar {
                 brightness_content(level, &pick(&demo.display, &levels.display))
             }
             LevelKind::Mic => {
-                let muted = self.level.pinned.map_or(levels.mic_muted, |p| p.1);
+                let muted = self.level.pinned.map_or(if sampled { self.control.mic_muted } else { levels.mic_muted }, |p| p.1);
                 mic_content(muted, &pick(&self.demo.input, &levels.mic))
             }
             LevelKind::Layout => {

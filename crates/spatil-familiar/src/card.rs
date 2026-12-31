@@ -122,7 +122,9 @@ pub enum Target {
     BluetoothSettings,
     SoundOutput(usize),
     SpatialSwitch,
-    SoundInput,
+    /// Mutes and unmutes the sound.
+    Speaker,
+    Microphone,
     PowerMode(usize),
     CalmSwitch,
     BatteryHistory,
@@ -194,6 +196,8 @@ pub struct CardRuntime {
     pub hits: HitList<Target>,
     pub hovered: Option<Target>,
     pub dragging: Option<Slider>,
+    /// The lowest the volume was in this drag; going up from there unmutes.
+    pub(crate) drag_low: f32,
     note: Option<(String, f32)>,
     note_alpha: Eased,
     pub wifi_switch: Eased,
@@ -236,6 +240,7 @@ impl Default for CardRuntime {
             hits: HitList::default(),
             hovered: None,
             dragging: None,
+            drag_low: 0.0,
             note: None,
             note_alpha: Eased::default(),
             wifi_switch: Eased::default(),
@@ -494,6 +499,7 @@ impl Familiar {
             }
             Target::Slider(slider) => {
                 self.card.dragging = Some(slider);
+                self.slider_grab(slider, point);
                 self.slider_drag(slider, point);
             }
             Target::WifiText => self.card_push(Panel::Wifi),
@@ -743,6 +749,14 @@ impl Familiar {
             "note": self.card.note.as_ref().map(|(t, _)| t.clone()),
             "wifi_expanded": self.card.wifi.expanded,
             "input_focused": self.card.wifi.input_focused,
+            "speaker": {
+                "at": self.card_target_rect(&Target::Speaker),
+                "slider": self.card_target_rect(&Target::Slider(Slider::Volume)),
+                "icon": crate::level::speaker(self.control.volume, self.control.muted),
+                "volume": self.control.volume,
+                "muted": self.control.muted,
+            },
+            "microphone": { "at": self.card_target_rect(&Target::Microphone), "muted": self.control.mic_muted },
             "keep_awake": self.card.keep_awake,
             "night_light": self.card.night_light,
         })

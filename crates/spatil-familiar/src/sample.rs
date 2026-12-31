@@ -289,6 +289,8 @@ pub struct PrivacyRow {
     pub icon: &'static str,
     /// The camera has no safe stop, so its row has no button.
     pub stoppable: bool,
+    /// It listens to a microphone that is off.
+    pub silenced: bool,
 }
 
 // ---- Alerts ----
@@ -515,6 +517,8 @@ pub fn control() -> ControlData {
         bluetooth_device: Some("Headphones".to_string()),
         battery: Some(Battery { percent: 72, seconds: Some(4 * 3600 + 10 * 60) }),
         volume: 0.74,
+        muted: false,
+        mic_muted: false,
         output: "Speakers".to_string(),
         brightness: Some(0.60),
         display: "Built-in".to_string(),
@@ -586,8 +590,8 @@ impl Demo {
             calm_world: true,
             confirm: Some(SessionAction::ShutDown),
             privacy: vec![
-                PrivacyRow { does: "hears you", app: s("Discord"), icon: "privacy-mic", stoppable: true },
-                PrivacyRow { does: "sees your screen", app: s("Firefox"), icon: "privacy-screen", stoppable: true },
+                PrivacyRow { does: "hears you", app: s("Discord"), icon: "privacy-mic", stoppable: true, silenced: false },
+                PrivacyRow { does: "sees your screen", app: s("Firefox"), icon: "privacy-screen", stoppable: true, silenced: false },
             ],
             alerts: vec![
                 alert(

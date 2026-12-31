@@ -761,6 +761,14 @@
         },
         {
           "description": [],
+          "name": "volume_step",
+          "optional": false,
+          "summary": "how far one press of a volume key goes, in percent (1 to 20)",
+          "type": "integer",
+          "value": "5"
+        },
+        {
+          "description": [],
           "name": "drag_depth_speed",
           "optional": false,
           "summary": "world units of push/pull per scroll notch or pixel",

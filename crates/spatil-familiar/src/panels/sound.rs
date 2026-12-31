@@ -7,6 +7,7 @@ use spatil_hud::widgets::{self, hex, over};
 
 use crate::card::{Slider, Target};
 use crate::card::Panel;
+use crate::level::{microphone, percent};
 use crate::sample::{SoundApp, Source};
 use crate::panels::{self, HeadEnd};
 use crate::Familiar;
@@ -102,11 +103,12 @@ impl Familiar {
                     }
                 }
                 Section::Volume => {
-                    c.icon("volume.icon", "volume", x0 + 20.0, top + 8.0);
+                    self.draw_speaker(c, "volume.icon", x0, top, &data);
                     let track = [x0 + 50.0, top + 14.0, 266.0, 6.0];
-                    widgets::slider(c, "volume", track, data.volume);
+                    let slider = if data.muted { widgets::slider_off } else { widgets::slider };
+                    slider(c, "volume", track, data.volume);
                     self.card.hits.push(Target::Slider(Slider::Volume), [track[0] - 8.0, top, track[2] + 16.0, 34.0]);
-                    let pct = format!("{}%", (data.volume * 100.0).round() as i32);
+                    let pct = if data.muted { "Muted".to_string() } else { format!("{}%", percent(data.volume)) };
                     let w = c.measure(&pct, 11.5, 400, 0.0);
                     c.text("volume.percent", &pct, x0 + 360.0 - w, top + 9.5, 11.5, 400, 0.0, hex("#9AA3AF"));
                 }
@@ -122,20 +124,18 @@ impl Familiar {
                 }
                 Section::Input => {
                     let rect = [x0 + 16.0, top, 348.0, 42.0];
-                    let hover = self.hovering(&Target::SoundInput);
-                    if hover {
-                        c.plate("input.hover", rect, 12.0, hex("#1D2128"));
-                    }
                     let ring = over("#FFFFFF", 0.07, "#171B22");
                     c.panel("input.row", "outline", PanelInstance::outline(rect, 12.0, 1.0, widgets::with_canvas_alpha(c, ring)), Some(ring));
-                    self.card.hits.push(Target::SoundInput, rect);
-                    c.icon("input.icon", "mic", x0 + 28.0, top + 12.0);
+                    self.icon_button(c, "input.icon", microphone(data.mic_muted), [x0 + 28.0, top + 12.0], Some(Target::Microphone), [x0 + 16.0, top, 40.0, 42.0]);
                     let runs = [
                         Run::text("Input ", 400, hex("#F2F4F8")).id("input.label"),
                         Run::text(format!("· {}", listing.input.as_deref().unwrap_or_default()), 400, hex("#9AA3AF")).id("input.detail"),
                     ];
                     c.flow("input.label", &runs, x0 + 58.0, top + 12.5, 268.0, 12.5, 17.0, Align::Left);
-                    c.icon("input.chevron", "chevron", x0 + 338.0, top + 14.0);
+                    if data.mic_muted {
+                        let w = c.measure("Off", 12.5, 400, 0.0);
+                        c.text("input.off", "Off", x0 + 352.0 - w, top + 12.5, 12.5, 400, 0.0, hex("#F2F4F8"));
+                    }
                 }
                 Section::Absent => widgets::empty_line(c, "empty", x0 + 58.0, top, "No sound devices"),
                 Section::Foot => self.draw_foot(c, x0, top, corner, &data.date, false),
@@ -177,7 +177,8 @@ impl Familiar {
                 self.demo.spatial = !self.demo.spatial;
                 crate::sample::log(&format!("spatial audio {}", if self.demo.spatial { "on" } else { "off" }));
             }
-            Target::SoundInput => self.card_note("Input"),
+            Target::Microphone => self.set_mic_muted(!self.control.mic_muted),
+            Target::Speaker => self.set_muted(!self.control.muted),
             _ => {}
         }
     }

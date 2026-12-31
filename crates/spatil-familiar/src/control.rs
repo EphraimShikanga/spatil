@@ -40,6 +40,8 @@ pub struct ControlData {
     pub bluetooth_device: Option<String>,
     pub battery: Option<Battery>,
     pub volume: f32,
+    pub muted: bool,
+    pub mic_muted: bool,
     pub output: String,
     pub brightness: Option<f32>,
     /// The brightness row's link: "Built-in" for the laptop's own panel.

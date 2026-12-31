@@ -89,9 +89,11 @@ impl SpatilState {
                 app: sanitize(&watching.app),
                 icon: spatil_familiar::finds::SCREEN_ICON,
                 stoppable: true,
+                silenced: false,
             },
             User::Device(u) => {
-                PrivacyRow { does: u.kind.does(), app: sanitize(&u.app), icon: u.kind.icon(), stoppable: u.kind != PrivacyKind::Camera }
+                let silenced = self.sound.as_ref().is_some_and(|sound| sound.silenced(&u));
+                PrivacyRow { does: u.kind.does(), app: sanitize(&u.app), icon: u.kind.icon(), stoppable: u.kind != PrivacyKind::Camera, silenced }
             }
         };
         self.live_users().into_iter().map(row).collect()

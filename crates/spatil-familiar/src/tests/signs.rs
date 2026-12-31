@@ -1,7 +1,6 @@
 use super::*;
 use crate::geom::{Point, Rect};
 use crate::module::ModuleId;
-use crate::sample::PrivacyRow;
 use crate::timer::TimerRow;
 use spatil_config::SpatilConfig;
 
@@ -15,7 +14,7 @@ fn familiar() -> Familiar {
 }
 
 fn row(app: &str, does: &'static str) -> PrivacyRow {
-    PrivacyRow { does, app: app.into(), icon: "privacy-mic", stoppable: does != "sees you" }
+    PrivacyRow { does, app: app.into(), icon: "privacy-mic", stoppable: does != "sees you", silenced: false }
 }
 
 fn run(f: &mut Familiar, ms: f32) {
@@ -137,4 +136,20 @@ fn the_light_is_wholly_on_the_screen_wherever_it_is() {
             }
         }
     }
+}
+
+#[test]
+fn nobody_is_said_to_hear_you_while_the_microphone_is_off() {
+    let mut f = familiar();
+    f.system.privacy = vec![PrivacyRow { silenced: true, ..row("Zoom", "hears you") }];
+    assert_eq!(said(&f), ["Zoom can't hear you"]);
+    let sign = &f.signs()[0];
+    assert_eq!(sign.more.as_deref(), Some(MICROPHONE_OFF));
+    assert!(sign.mark == Mark::Watched && sign.stops.is_some(), "it still has the microphone, so it stays, with its light");
+    let mut f = Familiar::new(&SpatilConfig::default());
+    (f.sampled, f.agent.privacy) = (true, true);
+    f.set_mic_muted(true);
+    assert_eq!(said(&f)[..2], ["Discord can't hear you", "Firefox sees your screen"]);
+    f.set_mic_muted(false);
+    assert_eq!(said(&f)[0], "Discord hears you");
 }

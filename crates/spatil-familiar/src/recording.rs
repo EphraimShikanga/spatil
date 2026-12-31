@@ -1,11 +1,14 @@
 //! A recording that runs, in words.
 
 use crate::sample::CaptureTarget;
+use crate::signs::MICROPHONE_OFF;
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct Running {
     pub target: CaptureTarget,
     pub microphone: bool,
+    /// The microphone is muted, so there is nothing of it in the recording.
+    pub silenced: bool,
     /// None: the first picture isn't there yet.
     pub seconds: Option<u64>,
     /// It was stopped, and its file is being finished.
@@ -39,7 +42,7 @@ impl Running {
         if self.saving {
             return None;
         }
-        self.trouble.clone().or_else(|| self.microphone.then(|| "Your microphone is on".into()))
+        self.trouble.clone().or_else(|| self.microphone.then(|| if self.silenced { MICROPHONE_OFF } else { "Your microphone is on" }.into()))
     }
 }
 

@@ -169,16 +169,25 @@ pub fn slider_knob(track: Rect, value: f32) -> Rect {
 }
 
 pub fn slider(c: &mut Canvas, id: &str, track: Rect, value: f32) {
+    slider_in(c, id, track, value, ["#F2F4F8"; 2]);
+}
+
+/// A slider that does nothing just now, though it keeps its place.
+pub fn slider_off(c: &mut Canvas, id: &str, track: Rect, value: f32) {
+    slider_in(c, id, track, value, ["#7E8693", "#9AA3AF"]);
+}
+
+fn slider_in(c: &mut Canvas, id: &str, track: Rect, value: f32, [bar, handle]: [&str; 2]) {
     let v = value.clamp(0.0, 1.0);
     c.plate(&format!("{id}.track"), track, 3.0, hex("#2B3037"));
-    c.plate(&format!("{id}.fill"), [track[0], track[1], track[2] * v, track[3]], 3.0, hex("#F2F4F8"));
+    c.plate(&format!("{id}.fill"), [track[0], track[1], track[2] * v, track[3]], 3.0, hex(bar));
     let knob = slider_knob(track, v);
     // `box-shadow: 0 1px 4px rgba(0,0,0,.5)`
     let mut shadow = [0.0, 0.0, 0.0, 0.5];
     shadow[3] *= c.alpha;
     let drop = PanelInstance::drop([knob[0], knob[1] + 1.0, 16.0, 16.0], 8.0, 4.0, shadow);
     c.panel(&format!("{id}.knob.shadow"), "shadow", drop, None);
-    c.plate(&format!("{id}.knob"), knob, 8.0, hex("#F2F4F8"));
+    c.plate(&format!("{id}.knob"), knob, 8.0, hex(handle));
 }
 
 // ---- Text input ----
