@@ -20,7 +20,34 @@ pub struct Choice {
     pub below_all_on: Option<String>,
 }
 
+/// The most pictures, and bytes of them, that wait for the next frame to take them along.
+const UNSENT_PICTURES: u32 = 32;
+const UNSENT_BYTES: u64 = 8 << 20;
+
+/// Pictures copied for the GPU since something was last submitted. wgpu keeps each copy, and the
+/// texture it replaced, until then.
+#[derive(Default)]
+pub struct Unsent {
+    pictures: u32,
+    bytes: u64,
+}
+
+impl Unsent {
+    /// Counts one more; true when they shouldn't wait any longer.
+    fn add(&mut self, bytes: u64) -> bool {
+        self.pictures += 1;
+        self.bytes += bytes;
+        self.pictures >= UNSENT_PICTURES || self.bytes >= UNSENT_BYTES
+    }
+}
+
 impl WgpuState {
+    /// Sends what was copied without waiting for a frame, which at rest may never come.
+    pub fn send_pictures(&mut self) {
+        self.unsent = Unsent::default();
+        self.queue.submit([]);
+    }
+
     pub fn upload_shm_texture(
         &mut self,
         id: ObjectId,
@@ -32,6 +59,9 @@ impl WgpuState {
     ) {
         let quad = self.hud.quads.texture(&self.device, &self.queue, width, height, stride, bytes, has_alpha);
         self.set_quad(id, quad);
+        if self.unsent.add(bytes.len() as u64) {
+            self.send_pictures();
+        }
     }
 
     /// Attaches a previously imported dmabuf texture (keyed by `wl_buffer` id) to a
@@ -72,6 +102,10 @@ impl WgpuState {
     pub fn remove_texture(&mut self, id: &ObjectId) {
         self.quads.retain(|(qid, _)| qid != id);
         self.remove_back(id);
+    }
+
+    pub fn has_quad(&self, id: &ObjectId) -> bool {
+        self.quads.iter().any(|(qid, _)| qid == id)
     }
 
     /// Whether what a surface shows could be see-through in places.
@@ -124,3 +158,7 @@ impl WgpuState {
         }
     }
 }
+
+#[cfg(test)]
+#[path = "../tests/renderer/textures.rs"]
+mod tests;

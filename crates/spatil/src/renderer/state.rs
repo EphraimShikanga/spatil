@@ -130,6 +130,7 @@ pub struct WgpuState {
     /// What stands where a picked app's window is about to.
     pub waiting: Vec<super::WaitingPanel>,
     pub flying_icon: Option<super::FlyingIcon>,
+    pub(super) unsent: super::textures::Unsent,
     pub dmabuf_textures: HashMap<ObjectId, (wgpu::Texture, u32, u32, [f32; 2], bool)>,
     pub main_device_id: Option<u64>,
     pub dmabuf_modifiers: Vec<Modifier>,
@@ -324,6 +325,7 @@ impl WgpuState {
             backs: Vec::new(),
             waiting: Vec::new(),
             flying_icon: None,
+            unsent: Default::default(),
             dmabuf_textures: HashMap::new(),
             main_device_id,
             dmabuf_modifiers,

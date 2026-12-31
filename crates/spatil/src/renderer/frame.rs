@@ -808,6 +808,7 @@ impl WgpuState {
     }
 
     fn submit_frame(&mut self, frame: wgpu::CommandBuffer) {
+        self.unsent = Default::default();
         #[cfg(feature = "fence-race")]
         if let Some(race) = self.fence_race.as_mut() {
             return race.submit(&self.device, &self.queue, frame);
