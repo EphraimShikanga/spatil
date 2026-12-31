@@ -1,12 +1,12 @@
-// Chapter 6: the agent's sample request. Familiar plays it, and each step of its plan really
+// Chapter 6: the agent's sample request. The shell plays it, and each step of its plan really
 // moves the windows it names, through the same commands the console takes.
 import type { Landing } from './live';
-import type { FamiliarEvent } from './familiar';
+import type { ShellEvent } from './orb';
 import { CAST, MOVES, type Spot } from './cast';
 
 export function wireAsk(l: Landing): void {
   const s = l.spatil!;
-  const host = l.familiar!;
+  const host = l.shell!;
   const signal = l.ac.signal;
   const ask = l.data.chapters.findIndex((c) => c.slug === 'ask');
   const cast = CAST.map((w) => ({ ...w, i: l.els.findIndex((el) => el.dataset.key === w.key) })).filter((w) => w.i >= 0);
@@ -63,7 +63,7 @@ export function wireAsk(l: Landing): void {
   };
 
   const pressed = (slug: string) => chips.forEach((c) => c.setAttribute('aria-pressed', String(c.dataset.previewFor === slug)));
-  host.onEvent.push((e: FamiliarEvent) => {
+  host.onEvent.push((e: ShellEvent) => {
     if (l.track.current() !== ask) return;
     if (e.kind === 'step') step(e.step);
     else if (e.kind === 'undo') home();

@@ -1,4 +1,4 @@
-//! Familiar: the orb, its control centre and its on-screen displays, drawn from a plain model of the system.
+//! The shell: the orb, its control centre and its on-screen displays, drawn from a plain model of the system.
 
 pub mod agent;
 pub mod banner;
@@ -51,7 +51,7 @@ use chooser::Chooser;
 use tooltip::TooltipRuntime;
 use tuck::{Reach, Tuck};
 
-/// The config Familiar draws and moves by.
+/// The config the shell draws and moves by.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Theme {
     pub font: String,
@@ -101,7 +101,7 @@ impl Theme {
     }
 }
 
-pub struct Familiar {
+pub struct Shell {
     // What the host sets before each frame and input event.
     pub theme: Theme,
     pub params: OrbParams,
@@ -117,7 +117,7 @@ pub struct Familiar {
     pub stands_aside: bool,
     /// Windows fill the orb's screen.
     pub focused: bool,
-    /// The gap round them, in Familiar's units.
+    /// The gap round them, in the shell's units.
     pub gap: f32,
     /// What the amber arc is about.
     pub trouble: Vec<String>,
@@ -138,7 +138,7 @@ pub struct Familiar {
     pub control: ControlData,
     pub system: System,
     pub sources: Sources,
-    /// `control` is sample data, which Familiar changes itself instead of asking.
+    /// `control` is sample data, which the shell changes itself instead of asking.
     pub sampled: bool,
     /// The data of every panel that has no backend, and of every panel while `sampled`.
     pub demo: Demo,
@@ -171,7 +171,7 @@ pub struct Familiar {
     pub requests: Vec<Request>,
 }
 
-impl Familiar {
+impl Shell {
     pub fn new(config: &spatil_config::SpatilConfig) -> Self {
         Self {
             theme: Theme::from_config(config),

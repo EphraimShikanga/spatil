@@ -6,7 +6,7 @@ use spatil_hud::css3d::{self, M4};
 use spatil_hud::render::panel::PanelInstance;
 use spatil_hud::widgets::{self, hex};
 
-use crate::Familiar;
+use crate::Shell;
 use crate::card::{Panel, Slider, Target};
 use crate::panels::{self, HeadEnd};
 use crate::sample::Source;
@@ -36,7 +36,7 @@ const GAP: f32 = 4.0;
 const COLUMN_W: f32 = 90.0;
 const DRAG_START: f64 = 3.0;
 
-/// A press on a slab or on Familiar's dot, until release.
+/// A press on a slab or on the orb's dot, until release.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum DisplayDrag {
     Slab { index: usize, from: [f64; 2], to: [f64; 2], moved: bool },
@@ -126,7 +126,7 @@ fn percent_label(scale: f64) -> String {
     format!("{}%", (scale * 100.0).round() as i32)
 }
 
-impl Familiar {
+impl Shell {
     pub(crate) fn displays_shown(&self) -> Displays {
         match self.panel_source(Panel::Displays) {
             Source::Live => self.system.displays.clone(),
@@ -219,18 +219,18 @@ impl Familiar {
             let bounds = css3d::bounds(&at.corners(sw as f64, sh as f64));
             self.card.displays.slabs[i] = bounds;
             self.card.hits.push(Target::DisplaySlab(i), bounds);
-            if d.screens[i].familiar && !matches!(drag, Some(DisplayDrag::Dot { .. })) {
+            if d.screens[i].orb && !matches!(drag, Some(DisplayDrag::Dot { .. })) {
                 let dot = at.mul(&M4::translate((sw - 13.0) as f64, (sh - 13.0) as f64, 0.0));
-                self.projected(c, &format!("slab.{i}.familiar"), &dot, 9.0, 9.0, |r| PanelInstance::fill(r, 4.5, hex("#171B22")), Some(hex("#171B22")));
-                self.projected(c, &format!("slab.{i}.familiar.ring"), &dot, 9.0, 9.0, |r| PanelInstance::ring(r, 4.5, 1.3, hex("#F2F4F8")), None);
+                self.projected(c, &format!("slab.{i}.orb"), &dot, 9.0, 9.0, |r| PanelInstance::fill(r, 4.5, hex("#171B22")), Some(hex("#171B22")));
+                self.projected(c, &format!("slab.{i}.orb.ring"), &dot, 9.0, 9.0, |r| PanelInstance::ring(r, 4.5, 1.3, hex("#F2F4F8")), None);
                 let b = css3d::bounds(&dot.corners(9.0, 9.0));
                 self.card.hits.push(Target::DisplayDot, [b[0] - 6.0, b[1] - 6.0, b[2] + 12.0, b[3] + 12.0]);
             }
         }
         if let Some(DisplayDrag::Dot { to, .. }) = drag {
             let r = [to[0] as f32 - 4.5, to[1] as f32 - 4.5, 9.0, 9.0];
-            c.plate("familiar.dragged", r, 4.5, hex("#171B22"));
-            c.panel("familiar.dragged.ring", "ring", PanelInstance::ring(r, 4.5, 1.3, widgets::with_canvas_alpha(c, hex("#F2F4F8"))), None);
+            c.plate("orb.dragged", r, 4.5, hex("#171B22"));
+            c.panel("orb.dragged.ring", "ring", PanelInstance::ring(r, 4.5, 1.3, widgets::with_canvas_alpha(c, hex("#F2F4F8"))), None);
         }
         // The names, flat in a row under the slabs, each as wide as its slab.
         let mut by_x: Vec<usize> = (0..d.screens.len()).collect();
@@ -303,7 +303,7 @@ impl Familiar {
         }
     }
 
-    /// Ends a drag: a click chooses, a moved slab snaps and moves, the dot moves Familiar.
+    /// Ends a drag: a click chooses, a moved slab snaps and moves, the dot moves the orb.
     pub fn displays_release(&mut self) -> bool {
         let Some(drag) = self.card.displays.drag.take() else { return false };
         let d = self.displays_shown();
@@ -324,8 +324,8 @@ impl Familiar {
             }
             DisplayDrag::Dot { to, .. } => {
                 let over = self.card.displays.slabs.iter().position(|r| widgets::inside(*r, (to[0], to[1])));
-                if let Some(screen) = over.and_then(|i| d.screens.get(i)).filter(|s| !s.familiar) {
-                    self.display_request(DisplayRequest::Familiar(screen.name.clone()));
+                if let Some(screen) = over.and_then(|i| d.screens.get(i)).filter(|s| !s.orb) {
+                    self.display_request(DisplayRequest::Orb(screen.name.clone()));
                 }
             }
         }
@@ -387,9 +387,9 @@ impl Familiar {
                     s.scale = *v;
                 }
             }
-            DisplayRequest::Familiar(name) => {
+            DisplayRequest::Orb(name) => {
                 for s in d.screens.iter_mut() {
-                    s.familiar = s.name == *name;
+                    s.orb = s.name == *name;
                 }
             }
             DisplayRequest::Model(model) => d.model = *model,

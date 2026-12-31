@@ -107,29 +107,29 @@ fn only_the_bottom_edge_follows_what_was_found() {
     assert_eq!(drawer.list, two_rows);
 }
 
-fn familiar(apps: &[&str]) -> Familiar {
+fn shell(apps: &[&str]) -> Shell {
     let mut config = spatil_config::SpatilConfig::default();
     config.animation.enabled = false;
-    let mut familiar = Familiar::new(&config);
-    familiar.zone = crate::geom::Rect::new(0, 0, 1920, 1080);
-    familiar.pointer = Point { x: 960.0, y: 1000.0 };
-    familiar.set_apps(apps.iter().map(|name| DrawerApp { id: name.to_lowercase(), name: name.to_string(), ..Default::default() }).collect());
-    familiar.open_drawer(None);
-    familiar.tick_orb(16.0);
-    familiar
+    let mut shell = Shell::new(&config);
+    shell.zone = crate::geom::Rect::new(0, 0, 1920, 1080);
+    shell.pointer = Point { x: 960.0, y: 1000.0 };
+    shell.set_apps(apps.iter().map(|name| DrawerApp { id: name.to_lowercase(), name: name.to_string(), ..Default::default() }).collect());
+    shell.open_drawer(None);
+    shell.tick_orb(16.0);
+    shell
 }
 
-fn chosen(familiar: &Familiar) -> Option<String> {
-    familiar.drawer.app_at(familiar.drawer.chosen?).map(|app| app.name.clone())
+fn chosen(shell: &Shell) -> Option<String> {
+    shell.drawer.app_at(shell.drawer.chosen?).map(|app| app.name.clone())
 }
 
-fn opened(familiar: &mut Familiar) -> Vec<String> {
-    let ids = std::mem::take(&mut familiar.requests).into_iter().filter_map(|r| if let Request::OpenApp { id, .. } = r { Some(id) } else { None });
+fn opened(shell: &mut Shell) -> Vec<String> {
+    let ids = std::mem::take(&mut shell.requests).into_iter().filter_map(|r| if let Request::OpenApp { id, .. } = r { Some(id) } else { None });
     ids.collect()
 }
 
-fn middle_of(familiar: &Familiar, at: (Shelf, usize)) -> Point {
-    let [x, y, w, h] = familiar.app_rect(at).unwrap();
+fn middle_of(shell: &Shell, at: (Shelf, usize)) -> Point {
+    let [x, y, w, h] = shell.app_rect(at).unwrap();
     Point { x: (x + w * 0.5) as f64, y: (y + h * 0.5) as f64 }
 }
 
@@ -137,153 +137,153 @@ const LETTERS: [&str; 14] = ["Aa", "Bb", "Cc", "Dd", "Ee", "Ff", "Gg", "Hh", "Ii
 
 #[test]
 fn enter_opens_the_first_that_was_found() {
-    let mut familiar = familiar(&LETTERS);
-    familiar.drawer_key(DrawerKey::Enter);
-    assert!(familiar.drawer.is_open() && opened(&mut familiar).is_empty(), "nothing is chosen yet");
-    familiar.drawer_text("m");
-    assert_eq!(chosen(&familiar).as_deref(), Some("Mm"));
-    familiar.drawer_key(DrawerKey::Down);
-    assert_eq!(chosen(&familiar).as_deref(), Some("Zen Mm"));
-    familiar.drawer_key(DrawerKey::Down);
-    familiar.drawer_key(DrawerKey::Enter);
-    assert_eq!(opened(&mut familiar), ["zen mm"]);
-    assert!(!familiar.drawer.is_open());
-    familiar.tick_orb(16.0);
-    assert!(familiar.drawer.input.text.is_empty() && familiar.drawer.found.is_empty(), "what was typed is forgotten");
+    let mut shell = shell(&LETTERS);
+    shell.drawer_key(DrawerKey::Enter);
+    assert!(shell.drawer.is_open() && opened(&mut shell).is_empty(), "nothing is chosen yet");
+    shell.drawer_text("m");
+    assert_eq!(chosen(&shell).as_deref(), Some("Mm"));
+    shell.drawer_key(DrawerKey::Down);
+    assert_eq!(chosen(&shell).as_deref(), Some("Zen Mm"));
+    shell.drawer_key(DrawerKey::Down);
+    shell.drawer_key(DrawerKey::Enter);
+    assert_eq!(opened(&mut shell), ["zen mm"]);
+    assert!(!shell.drawer.is_open());
+    shell.tick_orb(16.0);
+    assert!(shell.drawer.input.text.is_empty() && shell.drawer.found.is_empty(), "what was typed is forgotten");
 }
 
 #[test]
 fn nothing_found_opens_nothing_and_the_way_back_shows_every_app() {
-    let mut familiar = familiar(&LETTERS);
-    familiar.drawer_text("  ");
-    assert!(familiar.drawer.input.text.is_empty());
-    familiar.drawer_text("qq");
-    familiar.drawer_key(DrawerKey::Enter);
-    assert!(familiar.drawer.is_open() && opened(&mut familiar).is_empty());
-    assert_eq!(familiar.drawer.items(WIDTH).0[0].0, Item::Nothing);
-    familiar.drawer_key(DrawerKey::Backspace);
-    familiar.drawer_key(DrawerKey::Backspace);
-    assert_eq!((chosen(&familiar), familiar.drawer.places(WIDTH).len()), (None, LETTERS.len()));
+    let mut shell = shell(&LETTERS);
+    shell.drawer_text("  ");
+    assert!(shell.drawer.input.text.is_empty());
+    shell.drawer_text("qq");
+    shell.drawer_key(DrawerKey::Enter);
+    assert!(shell.drawer.is_open() && opened(&mut shell).is_empty());
+    assert_eq!(shell.drawer.items(WIDTH).0[0].0, Item::Nothing);
+    shell.drawer_key(DrawerKey::Backspace);
+    shell.drawer_key(DrawerKey::Backspace);
+    assert_eq!((chosen(&shell), shell.drawer.places(WIDTH).len()), (None, LETTERS.len()));
 }
 
 #[test]
 fn arrows_go_through_the_grid_and_the_pinned_row() {
-    let mut familiar = familiar(&LETTERS);
-    familiar.set_pins(vec!["cc".into(), "gone".into(), "dd".into()]);
-    let go = |familiar: &mut Familiar, key| {
-        familiar.drawer_key(key);
-        chosen(familiar).unwrap()
+    let mut shell = shell(&LETTERS);
+    shell.set_pins(vec!["cc".into(), "gone".into(), "dd".into()]);
+    let go = |shell: &mut Shell, key| {
+        shell.drawer_key(key);
+        chosen(shell).unwrap()
     };
-    assert_eq!(go(&mut familiar, DrawerKey::Down), "Cc");
-    assert_eq!(go(&mut familiar, DrawerKey::Right), "Dd");
-    assert_eq!(go(&mut familiar, DrawerKey::Down), "Bb", "the one under it");
-    assert_eq!(go(&mut familiar, DrawerKey::Down), "Hh");
-    assert_eq!(go(&mut familiar, DrawerKey::Down), "Zen Mm");
-    assert_eq!(go(&mut familiar, DrawerKey::Down), "Zen Mm");
-    assert_eq!(go(&mut familiar, DrawerKey::Up), "Hh");
-    assert_eq!(go(&mut familiar, DrawerKey::Previous), "Gg");
-    assert_eq!(go(&mut familiar, DrawerKey::Home), "Cc");
-    assert_eq!(go(&mut familiar, DrawerKey::End), "Zen Mm");
+    assert_eq!(go(&mut shell, DrawerKey::Down), "Cc");
+    assert_eq!(go(&mut shell, DrawerKey::Right), "Dd");
+    assert_eq!(go(&mut shell, DrawerKey::Down), "Bb", "the one under it");
+    assert_eq!(go(&mut shell, DrawerKey::Down), "Hh");
+    assert_eq!(go(&mut shell, DrawerKey::Down), "Zen Mm");
+    assert_eq!(go(&mut shell, DrawerKey::Down), "Zen Mm");
+    assert_eq!(go(&mut shell, DrawerKey::Up), "Hh");
+    assert_eq!(go(&mut shell, DrawerKey::Previous), "Gg");
+    assert_eq!(go(&mut shell, DrawerKey::Home), "Cc");
+    assert_eq!(go(&mut shell, DrawerKey::End), "Zen Mm");
 }
 
 #[test]
 fn the_choice_stays_in_sight() {
     let names: Vec<String> = (0..80).map(|i| format!("App {i:02}")).collect();
-    let mut familiar = familiar(&names.iter().map(String::as_str).collect::<Vec<_>>());
+    let mut shell = shell(&names.iter().map(String::as_str).collect::<Vec<_>>());
     for key in [DrawerKey::Down; 10].into_iter().chain([DrawerKey::Up; 6]).chain([DrawerKey::End, DrawerKey::Home]) {
-        familiar.drawer_key(key);
-        familiar.tick_orb(16.0);
-        let rect = familiar.app_rect(familiar.drawer.chosen.unwrap()).expect("in sight");
-        let card = familiar.drawer.pose.unwrap().card;
+        shell.drawer_key(key);
+        shell.tick_orb(16.0);
+        let rect = shell.app_rect(shell.drawer.chosen.unwrap()).expect("in sight");
+        let card = shell.drawer.pose.unwrap().card;
         assert!(rect[1] >= card[1] + BOX && rect[1] + rect[3] <= card[1] + card[3], "{rect:?}");
     }
-    assert_eq!(familiar.drawer.scroll, 0.0, "the first row shows its heading");
-    familiar.drawer_key(DrawerKey::PageDown);
-    familiar.tick_orb(16.0);
-    assert!(familiar.drawer.scroll > 300.0);
-    familiar.drawer_scroll(-100.0, 0.0);
-    familiar.tick_orb(16.0);
-    assert_eq!(familiar.drawer.scroll, 0.0);
+    assert_eq!(shell.drawer.scroll, 0.0, "the first row shows its heading");
+    shell.drawer_key(DrawerKey::PageDown);
+    shell.tick_orb(16.0);
+    assert!(shell.drawer.scroll > 300.0);
+    shell.drawer_scroll(-100.0, 0.0);
+    shell.tick_orb(16.0);
+    assert_eq!(shell.drawer.scroll, 0.0);
 }
 
 #[test]
 fn a_still_mouse_chooses_nothing_until_it_moves() {
-    let mut familiar = familiar(&LETTERS);
-    let over = middle_of(&familiar, (Shelf::All, 4));
-    familiar.pointer = over;
-    familiar.drawer_key(DrawerKey::Down);
-    familiar.pointer_hover(Point { x: over.x + 2.0, ..over });
-    assert_eq!(chosen(&familiar).as_deref(), Some("Aa"));
-    familiar.pointer_hover(Point { x: over.x + 6.0, ..over });
-    assert_eq!(chosen(&familiar).as_deref(), Some("Ee"));
+    let mut shell = shell(&LETTERS);
+    let over = middle_of(&shell, (Shelf::All, 4));
+    shell.pointer = over;
+    shell.drawer_key(DrawerKey::Down);
+    shell.pointer_hover(Point { x: over.x + 2.0, ..over });
+    assert_eq!(chosen(&shell).as_deref(), Some("Aa"));
+    shell.pointer_hover(Point { x: over.x + 6.0, ..over });
+    assert_eq!(chosen(&shell).as_deref(), Some("Ee"));
 }
 
 #[test]
 fn a_click_opens_an_app_and_one_outside_closes() {
-    let mut familiar = familiar(&LETTERS);
-    let over = middle_of(&familiar, (Shelf::All, 4));
-    familiar.drawer_press(over, false, false);
-    assert!(familiar.drawer.is_open(), "it opens as the button comes up");
-    familiar.drawer_release(over);
-    assert_eq!(opened(&mut familiar), ["ee"]);
-    familiar.open_drawer(None);
-    familiar.tick_orb(16.0);
-    familiar.drawer_press(Point { x: 5.0, y: 500.0 }, false, false);
-    assert!(!familiar.drawer.is_open() && opened(&mut familiar).is_empty());
+    let mut shell = shell(&LETTERS);
+    let over = middle_of(&shell, (Shelf::All, 4));
+    shell.drawer_press(over, false, false);
+    assert!(shell.drawer.is_open(), "it opens as the button comes up");
+    shell.drawer_release(over);
+    assert_eq!(opened(&mut shell), ["ee"]);
+    shell.open_drawer(None);
+    shell.tick_orb(16.0);
+    shell.drawer_press(Point { x: 5.0, y: 500.0 }, false, false);
+    assert!(!shell.drawer.is_open() && opened(&mut shell).is_empty());
 }
 
 #[test]
 fn a_finger_that_drags_scrolls_and_opens_nothing() {
     let names: Vec<String> = (0..80).map(|i| format!("App {i:02}")).collect();
-    let mut familiar = familiar(&names.iter().map(String::as_str).collect::<Vec<_>>());
-    let over = middle_of(&familiar, (Shelf::All, 14));
-    familiar.drawer_press(over, false, true);
+    let mut shell = shell(&names.iter().map(String::as_str).collect::<Vec<_>>());
+    let over = middle_of(&shell, (Shelf::All, 14));
+    shell.drawer_press(over, false, true);
     let up = Point { y: over.y - 120.0, ..over };
-    familiar.pointer_hover(up);
-    assert_eq!(familiar.drawer.scroll, 120.0);
-    familiar.drawer_release(up);
-    assert!(familiar.drawer.is_open() && opened(&mut familiar).is_empty());
+    shell.pointer_hover(up);
+    assert_eq!(shell.drawer.scroll, 120.0);
+    shell.drawer_release(up);
+    assert!(shell.drawer.is_open() && opened(&mut shell).is_empty());
 }
 
 #[test]
 fn a_right_click_or_a_held_finger_pins_and_unpins() {
-    let mut familiar = familiar(&LETTERS);
-    let over = middle_of(&familiar, (Shelf::All, 1));
-    familiar.drawer_press(over, true, false);
-    assert_eq!(familiar.menu.open.as_ref().unwrap().root.children[0].label, "Pin");
-    familiar.menu_activate(0);
-    assert_eq!(familiar.requests.pop(), Some(Request::Pins(vec!["bb".into()])));
-    familiar.tick_orb(16.0);
-    let pinned = middle_of(&familiar, (Shelf::Pinned, 0));
-    familiar.drawer_press(pinned, false, true);
-    familiar.now_ms += 600.0;
-    familiar.tick_orb(16.0);
-    assert_eq!(familiar.menu.open.as_ref().unwrap().root.children[0].label, "Unpin");
-    familiar.menu_activate(0);
-    assert_eq!(familiar.requests.pop(), Some(Request::Pins(vec![])));
-    assert!(familiar.drawer.is_open());
+    let mut shell = shell(&LETTERS);
+    let over = middle_of(&shell, (Shelf::All, 1));
+    shell.drawer_press(over, true, false);
+    assert_eq!(shell.menu.open.as_ref().unwrap().root.children[0].label, "Pin");
+    shell.menu_activate(0);
+    assert_eq!(shell.requests.pop(), Some(Request::Pins(vec!["bb".into()])));
+    shell.tick_orb(16.0);
+    let pinned = middle_of(&shell, (Shelf::Pinned, 0));
+    shell.drawer_press(pinned, false, true);
+    shell.now_ms += 600.0;
+    shell.tick_orb(16.0);
+    assert_eq!(shell.menu.open.as_ref().unwrap().root.children[0].label, "Unpin");
+    shell.menu_activate(0);
+    assert_eq!(shell.requests.pop(), Some(Request::Pins(vec![])));
+    assert!(shell.drawer.is_open());
 }
 
 #[test]
 fn the_choice_follows_its_app_when_the_apps_change() {
-    let mut familiar = familiar(&LETTERS);
-    familiar.drawer_key(DrawerKey::Down);
-    familiar.drawer_key(DrawerKey::Right);
-    assert_eq!(chosen(&familiar).as_deref(), Some("Bb"));
+    let mut shell = shell(&LETTERS);
+    shell.drawer_key(DrawerKey::Down);
+    shell.drawer_key(DrawerKey::Right);
+    assert_eq!(chosen(&shell).as_deref(), Some("Bb"));
     let apps = ["A new one", "Another", "Bb"].map(|name| DrawerApp { id: name.to_lowercase(), name: name.into(), ..Default::default() });
-    familiar.set_apps(apps.to_vec());
-    assert_eq!(chosen(&familiar).as_deref(), Some("Bb"));
-    familiar.set_apps(vec![]);
-    assert_eq!(chosen(&familiar), None);
+    shell.set_apps(apps.to_vec());
+    assert_eq!(chosen(&shell).as_deref(), Some("Bb"));
+    shell.set_apps(vec![]);
+    assert_eq!(chosen(&shell), None);
 }
 
 #[test]
 fn locking_leaves_nothing_of_it() {
-    let mut familiar = familiar(&LETTERS);
-    familiar.drawer_text("secret");
-    familiar.drop_drawer();
-    assert!(!familiar.drawer.out() && familiar.drawer.input.text.is_empty());
-    assert!(!familiar.drawer_report().to_string().contains("secret"));
+    let mut shell = shell(&LETTERS);
+    shell.drawer_text("secret");
+    shell.drop_drawer();
+    assert!(!shell.drawer.out() && shell.drawer.input.text.is_empty());
+    assert!(!shell.drawer_report().to_string().contains("secret"));
 }
 
 #[test]
@@ -302,77 +302,77 @@ fn windows(titles: &[(u32, &str)]) -> Vec<DrawerWindow> {
     titles.iter().map(|(id, title)| DrawerWindow { id: *id, title: title.to_string(), app_name: "Zed".into(), ..Default::default() }).collect()
 }
 
-fn picked(familiar: &mut Familiar) -> Option<Target> {
-    familiar.drawer.target_at(familiar.drawer.chosen?)
+fn picked(shell: &mut Shell) -> Option<Target> {
+    shell.drawer.target_at(shell.drawer.chosen?)
 }
 
 #[test]
 fn enter_goes_to_a_window_a_workspace_or_a_panel() {
-    let mut familiar = familiar(&LETTERS);
-    familiar.sources.wifi = crate::sample::Source::Live;
-    familiar.set_open(windows(&[(12, "Notes")]), vec![DrawerWorkspace { number: 3, name: "Music".into(), windows: 0 }]);
+    let mut shell = shell(&LETTERS);
+    shell.sources.wifi = crate::sample::Source::Live;
+    shell.set_open(windows(&[(12, "Notes")]), vec![DrawerWorkspace { number: 3, name: "Music".into(), windows: 0 }]);
     for (text, request) in [
         ("notes", Request::GoToWindow(12)),
         ("music", Request::GoToWorkspace(3)),
         ("wifi", Request::OpenPanel(crate::card::Panel::Wifi)),
     ] {
-        familiar.open_drawer(None);
-        familiar.requests.clear();
-        familiar.drawer_text(text);
-        familiar.drawer_key(DrawerKey::Enter);
-        assert_eq!((familiar.requests.pop(), familiar.drawer.is_open()), (Some(request), false));
+        shell.open_drawer(None);
+        shell.requests.clear();
+        shell.drawer_text(text);
+        shell.drawer_key(DrawerKey::Enter);
+        assert_eq!((shell.requests.pop(), shell.drawer.is_open()), (Some(request), false));
     }
 }
 
 #[test]
 fn the_list_follows_windows_that_open_and_close() {
-    let mut familiar = familiar(&LETTERS);
-    familiar.set_open(windows(&[(1, "Notes one"), (2, "Notes two")]), vec![]);
-    familiar.drawer_text("notes");
-    familiar.drawer_key(DrawerKey::Down);
-    assert_eq!(picked(&mut familiar), Some(Target::Window(2)));
-    familiar.set_open(windows(&[(5, "Notes new"), (1, "Notes one"), (2, "Notes two")]), vec![]);
-    assert_eq!((picked(&mut familiar), familiar.drawer.found.len()), (Some(Target::Window(2)), 3), "the choice stays on its window");
-    familiar.set_open(windows(&[(1, "Notes one")]), vec![]);
-    assert_eq!((picked(&mut familiar), familiar.drawer.found.len()), (Some(Target::Window(1)), 1));
-    familiar.set_open(vec![], vec![]);
-    assert_eq!(picked(&mut familiar), None);
+    let mut shell = shell(&LETTERS);
+    shell.set_open(windows(&[(1, "Notes one"), (2, "Notes two")]), vec![]);
+    shell.drawer_text("notes");
+    shell.drawer_key(DrawerKey::Down);
+    assert_eq!(picked(&mut shell), Some(Target::Window(2)));
+    shell.set_open(windows(&[(5, "Notes new"), (1, "Notes one"), (2, "Notes two")]), vec![]);
+    assert_eq!((picked(&mut shell), shell.drawer.found.len()), (Some(Target::Window(2)), 3), "the choice stays on its window");
+    shell.set_open(windows(&[(1, "Notes one")]), vec![]);
+    assert_eq!((picked(&mut shell), shell.drawer.found.len()), (Some(Target::Window(1)), 1));
+    shell.set_open(vec![], vec![]);
+    assert_eq!(picked(&mut shell), None);
 }
 
 #[test]
 fn only_an_app_has_a_menu() {
-    let mut familiar = familiar(&LETTERS);
-    familiar.set_open(windows(&[(1, "Mm notes")]), vec![]);
-    familiar.drawer_text("mm n");
-    familiar.tick_orb(16.0);
-    familiar.drawer_press(middle_of(&familiar, (Shelf::Found, 0)), true, false);
-    assert!(familiar.menu.open.is_none() && familiar.drawer.is_open());
+    let mut shell = shell(&LETTERS);
+    shell.set_open(windows(&[(1, "Mm notes")]), vec![]);
+    shell.drawer_text("mm n");
+    shell.tick_orb(16.0);
+    shell.drawer_press(middle_of(&shell, (Shelf::Found, 0)), true, false);
+    assert!(shell.menu.open.is_none() && shell.drawer.is_open());
 }
 
 #[test]
 fn a_timer_is_started_and_stopped_by_typing() {
-    let mut familiar = familiar(&LETTERS);
-    familiar.drawer_text("tim");
-    familiar.drawer_key(DrawerKey::Enter);
-    assert_eq!((familiar.drawer.input.text.as_str(), familiar.drawer.is_open()), ("timer ", true), "it types the word");
-    familiar.drawer_key(DrawerKey::Enter);
-    assert!(familiar.drawer.is_open() && !familiar.timer.is_running());
-    familiar.drawer_text("10");
-    familiar.drawer_key(DrawerKey::Enter);
-    assert!(familiar.timer.is_running() && !familiar.drawer.is_open());
-    familiar.open_drawer(None);
-    familiar.drawer_text("timer");
-    familiar.drawer_key(DrawerKey::Enter);
-    assert!(!familiar.timer.is_running());
+    let mut shell = shell(&LETTERS);
+    shell.drawer_text("tim");
+    shell.drawer_key(DrawerKey::Enter);
+    assert_eq!((shell.drawer.input.text.as_str(), shell.drawer.is_open()), ("timer ", true), "it types the word");
+    shell.drawer_key(DrawerKey::Enter);
+    assert!(shell.drawer.is_open() && !shell.timer.is_running());
+    shell.drawer_text("10");
+    shell.drawer_key(DrawerKey::Enter);
+    assert!(shell.timer.is_running() && !shell.drawer.is_open());
+    shell.open_drawer(None);
+    shell.drawer_text("timer");
+    shell.drawer_key(DrawerKey::Enter);
+    assert!(!shell.timer.is_running());
 }
 
 #[test]
 fn a_typing_mistake_is_forgiven_unless_told_not_to() {
-    let mut familiar = familiar(&["Firefox", "Files"]);
-    familiar.drawer_text("fierfox");
-    assert_eq!(chosen(&familiar).as_deref(), Some("Firefox"));
-    familiar.theme.forgive_typos = false;
-    familiar.tick_orb(16.0);
-    familiar.drawer_key(DrawerKey::Backspace);
-    assert_eq!(chosen(&familiar), None);
+    let mut shell = shell(&["Firefox", "Files"]);
+    shell.drawer_text("fierfox");
+    assert_eq!(chosen(&shell).as_deref(), Some("Firefox"));
+    shell.theme.forgive_typos = false;
+    shell.tick_orb(16.0);
+    shell.drawer_key(DrawerKey::Backspace);
+    assert_eq!(chosen(&shell), None);
 }

@@ -66,7 +66,7 @@ pub struct DrawerWorkspace {
     pub windows: usize,
 }
 
-/// A panel of Familiar's: its name, its icon, and the other words for it.
+/// A panel of the control centre: its name, its icon, and the other words for it.
 struct PanelWords(Panel, &'static str, &'static str, &'static [&'static str]);
 
 const PANELS: [PanelWords; 9] = [

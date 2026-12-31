@@ -8,7 +8,7 @@ use spatil_hud::render::text::TextRun;
 use spatil_hud::text::REGULAR;
 use spatil_hud::widgets::{inside, with_alpha};
 
-use crate::Familiar;
+use crate::Shell;
 use crate::system::{MediaRequest, Request};
 use spatil_hud::render::HudRenderer;
 
@@ -151,7 +151,7 @@ impl Default for CrownRuntime {
     }
 }
 
-impl Familiar {
+impl Shell {
     fn crown_strip_rect(&self) -> Option<[f32; 4]> {
         let geometry = self.crown.geometry?;
         (self.crown.strip.value() > 0.05).then(|| geometry.strip_at(self.crown.strip.value()))
@@ -197,7 +197,7 @@ impl Familiar {
         };
         let strip_open = self.crown.strip.value() > 0.6;
         if strip_open && inside(geometry.art, point) {
-            tracing::info!("familiar: fly to the playing window (placeholder; not built yet)");
+            tracing::info!("shell: fly to the playing window (placeholder; not built yet)");
         } else if strip_open && inside(geometry.next, point) {
             self.ask(Request::Media(MediaRequest::Next));
         } else if inside(geometry.crown, point) || (strip_open && inside(geometry.pause, point)) {

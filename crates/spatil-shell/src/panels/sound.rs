@@ -10,7 +10,7 @@ use crate::card::Panel;
 use crate::level::{microphone, percent};
 use crate::sample::{SoundApp, Source};
 use crate::panels::{self, HeadEnd};
-use crate::Familiar;
+use crate::Shell;
 use crate::system::{Request, Sound};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -39,7 +39,7 @@ pub fn diagram_svg(apps: &[SoundApp]) -> String {
     s
 }
 
-impl Familiar {
+impl Shell {
     /// What the selector lists: the system's, or the demo's.
     fn sound_listing(&self) -> Sound {
         match self.panel_source(Panel::Sound) {

@@ -1,7 +1,7 @@
 //! Another desktop has the screen, and Spatil gets it back.
 
 use crate::backend::BackendState;
-use crate::familiar::output_power::PowerCause;
+use crate::shell::output_power::PowerCause;
 use crate::state::SpatilState;
 
 impl SpatilState {

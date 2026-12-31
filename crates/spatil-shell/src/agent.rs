@@ -1,4 +1,4 @@
-//! Familiar's agent phases, voice levels and complications; driven over IPC until an agent exists.
+//! The agent's phases, voice levels and complications; driven over IPC until an agent exists.
 
 use spatil_hud::motion::{EASE_IN_OUT, Tween, cubic_bezier};
 use spatil_hud::motion::Eased;
@@ -225,7 +225,7 @@ impl AgentRuntime {
             self.fold.snap(0.0);
         }
         if phase != self.phase {
-            tracing::info!("familiar: {} -> {}", self.phase.as_str(), phase.as_str());
+            tracing::info!("agent: {} -> {}", self.phase.as_str(), phase.as_str());
         }
         self.phase = phase;
     }
@@ -240,7 +240,7 @@ impl AgentRuntime {
         match transition(self.phase, event, self.plan.len()) {
             Some(next) => {
                 if event == AgentEvent::Undo {
-                    tracing::info!("familiar: undo requested (placeholder; no agent yet)");
+                    tracing::info!("agent: undo requested (placeholder; no agent yet)");
                 }
                 self.scripted = false;
                 if next == AgentPhase::Listening {

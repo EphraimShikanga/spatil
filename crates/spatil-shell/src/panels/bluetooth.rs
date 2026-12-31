@@ -7,7 +7,7 @@ use spatil_hud::widgets::{self, Style, hex, over};
 use crate::card::{Panel, Target};
 use crate::sample::{BtState, Source};
 use crate::panels::{self, HeadEnd};
-use crate::Familiar;
+use crate::Shell;
 use crate::system::Request;
 
 const CONNECTED_ROW: f32 = 54.0;
@@ -44,7 +44,7 @@ struct Row {
     enabled: bool,
 }
 
-impl Familiar {
+impl Shell {
     fn bt_on(&self) -> bool {
         self.control_data().bluetooth_on
     }

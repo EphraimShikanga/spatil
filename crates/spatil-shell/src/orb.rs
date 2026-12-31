@@ -5,7 +5,7 @@ use spatil_config::Corner;
 use spatil_hud::motion::{Eased, spring_step};
 
 use crate::frame::OrbFrame;
-use crate::Familiar;
+use crate::Shell;
 use crate::system::Request;
 use spatil_hud::orb::{FACE, flight_pose};
 
@@ -150,7 +150,7 @@ fn clamp_orb(pos: (f32, f32), size: f32, zone: Rect) -> (f32, f32) {
     )
 }
 
-impl Familiar {
+impl Shell {
     pub fn tick_orb(&mut self, dt_ms: f32) {
         self.tick_drawer(dt_ms / 1000.0);
         self.tick_timer();
@@ -382,7 +382,7 @@ impl Familiar {
         }
         self.orb.corner = Some(corner);
         self.ask(Request::SaveCorner(corner));
-        tracing::info!("familiar moved to {}", corner.as_str());
+        tracing::info!("the orb moved to {}", corner.as_str());
     }
 
     /// Places the orb for this session only, without touching the saved corner.
@@ -463,7 +463,7 @@ impl Familiar {
         Hover { on_orb, over_hud }
     }
 
-    /// Anything of Familiar's is at `point`.
+    /// Anything of the shell's is at `point`.
     pub fn hud_at(&self, point: Point) -> bool {
         self.menu_is_open()
             || self.drawer.is_open()

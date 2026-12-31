@@ -6,7 +6,7 @@ use spatil_hud::render::panel::{PanelInstance, PanelKind};
 use spatil_hud::render::text::TextRun;
 use spatil_hud::text::{REGULAR, fit, line_height, measure};
 
-use crate::Familiar;
+use crate::Shell;
 
 /// Than the rest of the shell's text.
 const LARGER: f32 = 2.0;
@@ -71,7 +71,7 @@ fn cut(name: &str, fit: impl Fn(&str) -> String) -> String {
     Some(fit(name)).filter(|cut| !cut.is_empty()).unwrap_or_else(|| name.to_string())
 }
 
-impl Familiar {
+impl Shell {
     pub fn show_choice(&mut self, names: Vec<String>, chosen: usize) {
         let (font, size) = (&self.theme.font, self.theme.font_size + LARGER);
         self.chooser.names = names.iter().map(|name| cut(name, |name| fit(name, font, size, REGULAR, NAME_WIDEST).0)).collect();

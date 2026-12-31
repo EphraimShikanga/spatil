@@ -1,10 +1,10 @@
-//! Familiar's own canvas over the page: a transparent surface, the orb and the HUD.
+//! The shell's own canvas over the page: a transparent surface, the orb and the HUD.
 
 use std::hash::{DefaultHasher, Hash, Hasher};
 
 use spatil_config::SpatilConfig;
-use spatil_familiar::frame;
-use spatil_familiar::geom::Point;
+use spatil_shell::frame;
+use spatil_shell::geom::Point;
 use spatil_hud::orb::OrbPipeline;
 use spatil_hud::render::{HudRenderer, gpu};
 use wasm_bindgen::prelude::*;
@@ -27,7 +27,7 @@ struct Target {
 }
 
 #[wasm_bindgen]
-pub struct FamiliarView {
+pub struct ShellView {
     surface: wgpu::Surface<'static>,
     config: wgpu::SurfaceConfiguration,
     hud: HudRenderer,
@@ -36,13 +36,13 @@ pub struct FamiliarView {
     over_page_layout: wgpu::BindGroupLayout,
     target: Target,
     desk: Desk,
-    /// CSS px to one of Familiar's.
+    /// CSS px to one of the shell's.
     zoom: f32,
     drawn: u64,
     still: u32,
 }
 
-/// Reads Familiar's fonts, once; each is a TTF's bytes.
+/// Reads the shell's fonts, once; each is a TTF's bytes.
 #[wasm_bindgen]
 pub fn load_fonts(files: Vec<js_sys::Uint8Array>) {
     spatil_hud::text::load_fonts(files.iter().map(|f| f.to_vec()).collect(), FONT);
@@ -62,7 +62,7 @@ pub fn agent_cast() -> Vec<String> {
 
 fn target(device: &wgpu::Device, layout: &wgpu::BindGroupLayout, width: u32, height: u32) -> Target {
     let texture = device.create_texture(&wgpu::TextureDescriptor {
-        label: Some("familiar frame"),
+        label: Some("shell frame"),
         size: wgpu::Extent3d { width, height, depth_or_array_layers: 1 },
         mip_level_count: 1,
         sample_count: 1,
@@ -73,7 +73,7 @@ fn target(device: &wgpu::Device, layout: &wgpu::BindGroupLayout, width: u32, hei
     });
     let frame = texture.create_view(&wgpu::TextureViewDescriptor::default());
     let bind_group = device.create_bind_group(&wgpu::BindGroupDescriptor {
-        label: Some("familiar frame"),
+        label: Some("shell frame"),
         layout,
         entries: &[wgpu::BindGroupEntry { binding: 0, resource: wgpu::BindingResource::TextureView(&frame) }],
     });
@@ -128,9 +128,9 @@ fn wall_clock() -> Clock {
 }
 
 #[wasm_bindgen]
-impl FamiliarView {
+impl ShellView {
     /// `backend` as for the world's canvas; `canvas` is in device px.
-    pub async fn start(canvas: HtmlCanvasElement, backend: String) -> Result<FamiliarView, JsValue> {
+    pub async fn start(canvas: HtmlCanvasElement, backend: String) -> Result<ShellView, JsValue> {
         let open = open_canvas(canvas, &backend).await?;
         let caps = open.surface.get_capabilities(&open.adapter);
         let format = caps.formats.first().copied().ok_or_else(|| err("the canvas offers no format"))?.remove_srgb_suffix();
@@ -169,7 +169,7 @@ impl FamiliarView {
         })
     }
 
-    /// The canvas in device px, the viewport in CSS px, and how large Familiar draws itself.
+    /// The canvas in device px, the viewport in CSS px, and how large the shell draws itself.
     pub fn resize(&mut self, width: u32, height: u32, css_w: f32, css_h: f32, zoom: f32) {
         if width == 0 || height == 0 {
             return;
@@ -204,9 +204,9 @@ impl FamiliarView {
         hud.panels.clear();
         hud.text_runs.clear();
         hud.segments.clear();
-        let familiar = &mut self.desk.familiar;
-        familiar.draw(hud);
-        familiar.publish_hud_text(hud);
+        let shell = &mut self.desk.shell;
+        shell.draw(hud);
+        shell.publish_hud_text(hud);
         let look = self.fingerprint();
         if look == self.drawn {
             self.still = self.still.saturating_add(1);
@@ -214,18 +214,18 @@ impl FamiliarView {
             self.drawn = look;
             self.still = 0;
         }
-        self.still < STILL_FRAMES || self.desk.familiar.waiting()
+        self.still < STILL_FRAMES || self.desk.shell.waiting()
     }
 
     /// What the frame looks like, so one that looks the same is not drawn again.
     fn fingerprint(&self) -> u64 {
         let mut hash = DefaultHasher::new();
-        if let Some(frame) = &self.desk.familiar.frame {
+        if let Some(frame) = &self.desk.shell.frame {
             let mut frame = frame.clone();
             if frame.ambient <= 0.0 {
                 frame.seconds_of_day = (frame.seconds_of_day / CLOCK_STEP_S).floor();
             }
-            let uniform = frame::uniform(&frame, &self.desk.familiar.params, [0.0; 2], 1.0);
+            let uniform = frame::uniform(&frame, &self.desk.shell.params, [0.0; 2], 1.0);
             bytemuck::bytes_of(&uniform).hash(&mut hash);
         }
         let hud = &self.hud;
@@ -252,19 +252,19 @@ impl FamiliarView {
                 return false;
             }
         };
-        let familiar = &self.desk.familiar;
-        (self.hud.accent, self.hud.body) = (familiar.params.accent_color, familiar.params.body_color);
+        let shell = &self.desk.shell;
+        (self.hud.accent, self.hud.body) = (shell.params.accent_color, shell.params.body_color);
         self.hud.shape();
         self.hud.upload();
-        if let Some(frame) = &familiar.frame {
+        if let Some(frame) = &shell.frame {
             let screen = [self.config.width as f32, self.config.height as f32];
-            let uniform = frame::uniform(frame, &familiar.params, screen, self.hud.scale);
+            let uniform = frame::uniform(frame, &shell.params, screen, self.hud.scale);
             self.hud.queue.write_buffer(&self.orb.uniform_buffer, 0, bytemuck::bytes_of(&uniform));
         }
-        let mut encoder = self.hud.device.create_command_encoder(&wgpu::CommandEncoderDescriptor { label: Some("familiar") });
+        let mut encoder = self.hud.device.create_command_encoder(&wgpu::CommandEncoderDescriptor { label: Some("shell") });
         {
-            let mut pass = gpu::begin_pass(&mut encoder, "familiar", &self.target.frame, &self.target.depth, [0.0; 4]);
-            if familiar.frame.is_some() {
+            let mut pass = gpu::begin_pass(&mut encoder, "shell", &self.target.frame, &self.target.depth, [0.0; 4]);
+            if shell.frame.is_some() {
                 pass.set_pipeline(&self.orb.pipeline);
                 pass.set_bind_group(0, &self.orb.uniform_bind_group, &[]);
                 pass.draw(0..6, 0..1);
@@ -308,9 +308,9 @@ impl FamiliarView {
         self.desk.motion(self.point(x, y))
     }
 
-    /// Whether Familiar has anything at this point, without moving its pointer there.
+    /// Whether the shell has anything at this point, without moving its pointer there.
     pub fn hit(&self, x: f32, y: f32) -> bool {
-        self.desk.familiar.hud_at(self.point(x, y))
+        self.desk.shell.hud_at(self.point(x, y))
     }
 
     pub fn press(&mut self, x: f32, y: f32, right: bool) -> bool {
@@ -346,7 +346,7 @@ impl FamiliarView {
     }
 
     pub fn expanded(&self) -> bool {
-        self.desk.familiar.orb_expanded()
+        self.desk.shell.orb_expanded()
     }
 
     pub fn notify(&mut self) {
@@ -358,7 +358,7 @@ impl FamiliarView {
     }
 
     pub fn playing(&self) -> bool {
-        self.desk.familiar.system.now_playing.is_some()
+        self.desk.shell.system.now_playing.is_some()
     }
 
     pub fn volume_step(&mut self, steps: f32) {
@@ -388,7 +388,7 @@ impl FamiliarView {
     }
 
     pub fn set_night_light(&mut self, on: bool) {
-        self.desk.familiar.card.night_light = on;
+        self.desk.shell.card.night_light = on;
     }
 
     pub fn set_cut(&mut self, cut: bool) {
@@ -401,18 +401,18 @@ impl FamiliarView {
 
     /// Puts the orb's centre here, CSS px, from where it springs to its corner.
     pub fn place_orb(&mut self, x: f32, y: f32) {
-        let half = self.desk.familiar.params.size * 0.5;
+        let half = self.desk.shell.params.size * 0.5;
         let pos = (x / self.zoom - half, y / self.zoom - half);
-        self.desk.familiar.place_orb(pos);
+        self.desk.shell.place_orb(pos);
     }
 
     pub fn set_idle(&mut self, idle: bool) {
-        self.desk.familiar.idle_for_ms = if idle { f32::MAX } else { 0.0 };
+        self.desk.shell.idle_for_ms = if idle { f32::MAX } else { 0.0 };
     }
 
     /// The idle cursor, as `idle_flight` gives it; empty when it isn't flying.
     pub fn flight(&self) -> Vec<f32> {
-        self.desk.familiar.flight.map_or(Vec::new(), |f| {
+        self.desk.shell.flight.map_or(Vec::new(), |f| {
             let hide = f.hide_real_cursor as u8 as f32;
             vec![f.cursor_pos.0 * self.zoom, f.cursor_pos.1 * self.zoom, f.arrow_alpha, f.arrow_angle, f.arrow_shrink, f.hand, hide]
         })
@@ -429,14 +429,14 @@ impl FamiliarView {
         }
     }
 
-    /// Where something of Familiar's is, CSS px, by name; empty if it isn't on show.
+    /// Where something of the shell's is, CSS px, by name; empty if it isn't on show.
     pub fn rect_of(&self, name: &str) -> Vec<f32> {
         self.desk.rect_of(name).map_or(Vec::new(), |r| r.map(|v| v * self.zoom).to_vec())
     }
 
     /// The compositor's own report of the orb, JSON.
     pub fn report(&self) -> String {
-        self.desk.familiar.orb_report().to_string()
+        self.desk.shell.orb_report().to_string()
     }
 
     pub fn now() -> f64 {

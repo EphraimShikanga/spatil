@@ -10,8 +10,8 @@ use smithay::reexports::calloop::generic::Generic;
 use smithay::reexports::calloop::{Interest, Mode, PostAction};
 use smithay::reexports::wayland_server::backend::ObjectId;
 use spatil_config::{Quality, SessionState};
-use spatil_familiar::recording::Running;
-use spatil_familiar::sample::{CaptureTarget, Sound};
+use spatil_shell::recording::Running;
+use spatil_shell::sample::{CaptureTarget, Sound};
 
 use super::choosing::{Purpose, Wanted};
 use super::{home, stamp_now, unique_path, user_dirs};
@@ -191,20 +191,20 @@ impl SpatilState {
         if self.about_to_record() {
             return self.stop_choosing();
         }
-        let set = self.familiar.capture.video.clone();
+        let set = self.shell.capture.video.clone();
         // Nobody finds out by a key they try that they were heard.
         let first = !SessionState::load().capture.recording.by_key;
         let sound = if first { set.sound.without_microphone() } else { set.sound };
         let purpose = Purpose::Record { sound, by_key: true };
         if set.target != CaptureTarget::Window {
             // It would wait for the card to go, and nobody would know why.
-            self.familiar_do(|f| f.close_orb());
+            self.shell_do(|f| f.close_orb());
             return self.want_picture(Wanted { target: set.target, delay: Duration::ZERO, cursor: set.cursor, purpose });
         }
         let window = self.focused_entity().and_then(|window| self.world.get::<&WaylandSurface>(window).ok().map(|w| w.id.clone()));
         match window {
             Some(id) => self.start_recording(Take { of: Of::Window(id), cursor: set.cursor, sound, by_key: true }),
-            None => self.familiar.show_hint("No window is in use"),
+            None => self.shell.show_hint("No window is in use"),
         }
     }
 
@@ -246,9 +246,9 @@ impl SpatilState {
 
         let beside = std::env::current_exe().ok().and_then(|own| Some(own.parent()?.join(RECORDER)));
         let mut command = Command::new(beside.filter(|path| path.exists()).unwrap_or_else(|| RECORDER.into()));
-        crate::familiar::launch::apply_child_env(&mut command);
+        crate::shell::launch::apply_child_env(&mut command);
         crate::children::own_group(&mut command).args(arguments).stdin(Stdio::piped()).stdout(Stdio::piped());
-        let mut child = crate::familiar::launch::start(&mut command).map_err(|err| match err.kind() {
+        let mut child = crate::shell::launch::start(&mut command).map_err(|err| match err.kind() {
             std::io::ErrorKind::NotFound => format!("The program that records, {RECORDER}, isn't installed."),
             _ => format!("{RECORDER}: {err}"),
         })?;
@@ -279,10 +279,10 @@ impl SpatilState {
             }
             return Err(format!("the recorder can't be heard: {err}"));
         }
-        let wished = self.familiar.capture.video.sound.microphone();
+        let wished = self.shell.capture.video.sound.microphone();
         let quieter = take.by_key && wished && !take.sound.microphone();
         if quieter {
-            self.familiar.show_hint("Recording without your microphone, as this key is new");
+            self.shell.show_hint("Recording without your microphone, as this key is new");
         }
         Ok(Recording {
             number,
@@ -302,7 +302,7 @@ impl SpatilState {
 
     /// From the panel, the orb's line, the drawer and the key.
     pub(crate) fn stop_recording(&mut self) {
-        let Some(recording) = &mut self.capture.recordings.now else { return self.familiar.show_hint("Nothing is recorded") };
+        let Some(recording) = &mut self.capture.recordings.now else { return self.shell.show_hint("Nothing is recorded") };
         if recording.stopping.is_none() {
             // One that doesn't hear it has left, and is told of then.
             let _ = recording.orders.write_all(b"stop\n");
@@ -333,7 +333,7 @@ impl SpatilState {
             Said::Started { by_processor } => {
                 recording.began = Some(Instant::now());
                 let (by_key, file) = (recording.by_key, recording.file.display().to_string());
-                self.familiar.capture.video.by_processor = by_processor;
+                self.shell.capture.video.by_processor = by_processor;
                 self.remember_recording(|saved| (saved.by_key, saved.by_processor) = (saved.by_key || by_key, by_processor));
                 self.tell_recording(serde_json::json!({ "state": "started", "path": file }));
             }
@@ -344,7 +344,7 @@ impl SpatilState {
                     "computer" => recording.sound.without_computer(),
                     _ => Sound::None,
                 };
-                self.familiar.show_hint(&text);
+                self.shell.show_hint(&text);
                 self.post_own_notice("The recording has less sound", &text, None);
             }
             Said::Heard { about, text } => {
@@ -352,7 +352,7 @@ impl SpatilState {
                     "microphone" => recording.sound.with_microphone(),
                     _ => recording.sound.with_computer(),
                 };
-                self.familiar.show_hint(&text);
+                self.shell.show_hint(&text);
                 self.post_own_notice("The recording has more sound", &text, None);
             }
             Said::Ended { why, text } => {
@@ -428,7 +428,7 @@ impl SpatilState {
 
     fn show_recording(&mut self) {
         let silenced = self.mic_muted();
-        self.familiar.recording = self.capture.recordings.now.as_ref().map(|recording| Running {
+        self.shell.recording = self.capture.recordings.now.as_ref().map(|recording| Running {
             target: recording.of.target(),
             microphone: recording.sound.microphone(),
             silenced,
@@ -457,7 +457,7 @@ impl SpatilState {
     /// For tests.
     pub(super) fn recording_report(&self) -> serde_json::Value {
         let Some(recording) = &self.capture.recordings.now else { return serde_json::Value::Null };
-        let shown = self.familiar.recording.as_ref();
+        let shown = self.shell.recording.as_ref();
         serde_json::json!({
             "pid": recording.pid,
             "path": recording.file.display().to_string(),

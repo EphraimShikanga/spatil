@@ -7,7 +7,7 @@ use spatil_hud::render::HudRenderer;
 use spatil_hud::render::text::TextRun;
 
 use crate::module::ModuleId;
-use crate::Familiar;
+use crate::Shell;
 use crate::signs::{IN_A_LINE, Mark};
 
 const PAD_X: f32 = 9.0;
@@ -107,7 +107,7 @@ pub fn outside(anchor: [f32; 4], card: [f32; 4], width: f32, height: f32, zone: 
     ]
 }
 
-impl Familiar {
+impl Shell {
     pub fn set_hovered_module(&mut self, module: Option<ModuleId>) {
         let current = self.tooltip.hovered.as_ref().map(|(id, _)| id);
         if current == module.as_ref() {

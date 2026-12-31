@@ -7,9 +7,9 @@ use smithay::utils::SERIAL_COUNTER;
 use winit::event::{ElementState, KeyEvent};
 use winit::platform::scancode::PhysicalKeyExtScancode;
 use spatil_config::{Action, KeyCombo, SpatilConfig, keybindings::Adjust};
-use spatil_familiar::panels::capture::PanelKey;
+use spatil_shell::panels::capture::PanelKey;
 
-use crate::familiar::level::LevelKind;
+use crate::shell::level::LevelKind;
 use crate::input::travel::walks;
 use crate::state::SpatilState;
 use crate::state::drawer::leaves_the_drawer_open;
@@ -178,7 +178,7 @@ impl SpatilState {
                 if data.travel.took_key(keycode.raw()) {
                     return FilterResult::Intercept(Handled::Walk);
                 }
-                if !data.session_locked() && data.familiar.is_talk_key(keycode.raw()) {
+                if !data.session_locked() && data.shell.is_talk_key(keycode.raw()) {
                     return FilterResult::Intercept(Handled::TalkKeyUp);
                 }
                 return if kept { FilterResult::Intercept(Handled::Unheard) } else { FilterResult::Forward };
@@ -208,7 +208,7 @@ impl SpatilState {
             if (data.drag.is_some() || data.pull.is_some() || data.holding_a_line()) && sym.raw() == keysyms::KEY_Escape {
                 return FilterResult::Intercept(Handled::PutBack);
             }
-            if data.familiar.drawer.is_open() {
+            if data.shell.drawer.is_open() {
                 return FilterResult::Intercept(data.drawer_key_route(mods, sym));
             }
             // Fixed, not configurable: the way out must not depend on the config being sane.
@@ -217,17 +217,17 @@ impl SpatilState {
             }
             // An open menu grabs the keyboard outright, so arrow keys drive it
             // instead of reaching whichever client still holds focus underneath.
-            if data.familiar.menu_is_open() {
+            if data.shell.menu_is_open() {
                 return FilterResult::Intercept(Handled::Menu(sym));
             }
             if data.renaming() {
                 return FilterResult::Intercept(Handled::Rename(sym));
             }
-            if data.familiar.panel_has_keys() {
+            if data.shell.panel_has_keys() {
                 return FilterResult::Intercept(data.panel_key_route(mods, sym));
             }
             // A focused HUD text input takes every key, not the client underneath.
-            if data.familiar.hud_input_focused() {
+            if data.shell.hud_input_focused() {
                 return FilterResult::Intercept(Handled::Input(sym));
             }
             if carrying && walks(keycode.raw()) {
@@ -239,13 +239,13 @@ impl SpatilState {
             if reserved_only {
                 return data.reserved_key_route(mods, sym, !inhibited);
             }
-            if data.familiar.agent.phase() == crate::familiar::agent::AgentPhase::Listening
+            if data.shell.agent.phase() == crate::shell::agent::AgentPhase::Listening
                 && sym.raw() == keysyms::KEY_Escape
             {
                 return FilterResult::Intercept(Handled::CancelListening);
             }
             // Starting to type while it listens switches to typing mode.
-            if data.familiar.agent.phase() == crate::familiar::agent::AgentPhase::Listening
+            if data.shell.agent.phase() == crate::shell::agent::AgentPhase::Listening
                 && !mods.ctrl
                 && !mods.alt
                 && !mods.logo
@@ -253,7 +253,7 @@ impl SpatilState {
             {
                 return FilterResult::Intercept(Handled::TypeInstead(ch.to_string()));
             }
-            if data.familiar.orb_expanded() && sym.raw() == keysyms::KEY_Escape {
+            if data.shell.orb_expanded() && sym.raw() == keysyms::KEY_Escape {
                 return FilterResult::Intercept(Handled::CloseCard);
             }
             if data.waiting.you_wait() && sym.raw() == keysyms::KEY_Escape && !(mods.ctrl || mods.alt || mods.shift || mods.logo) {
@@ -271,7 +271,7 @@ impl SpatilState {
         let mods = keyboard.modifier_state();
         let filtered = match filtered {
             FilterResult::Intercept(Handled::Instead(action)) => {
-                self.familiar_do(|f| f.close_drawer());
+                self.shell_do(|f| f.close_drawer());
                 FilterResult::Intercept(Handled::Act(action))
             }
             other => other,
@@ -300,7 +300,7 @@ impl SpatilState {
             self.travel_shortcut(action);
         }
         match handled {
-            Some(Handled::Act(Action::Familiar)) => self.familiar_do(|f| f.talk_key_down(keycode.raw())),
+            Some(Handled::Act(Action::Agent)) => self.shell_do(|f| f.talk_key_down(keycode.raw())),
             Some(Handled::Act(Action::FocusNext)) => self.switch_windows(true, &mods),
             Some(Handled::Act(Action::FocusPrev)) => self.switch_windows(false, &mods),
             Some(Handled::Act(Action::NextVillage)) => self.switch_villages(true, &mods),
@@ -313,13 +313,13 @@ impl SpatilState {
             Some(Handled::Unheard) => {}
             Some(Handled::Act(action)) => self.run_action(action),
             Some(Handled::CancelListening) => {
-                self.familiar.cancel_listening();
+                self.shell.cancel_listening();
             }
-            Some(Handled::TalkKeyUp) => self.familiar_do(|f| f.talk_key_up()),
-            Some(Handled::TypeInstead(text)) => self.familiar_do(|f| f.type_while_listening(&text)),
+            Some(Handled::TalkKeyUp) => self.shell_do(|f| f.talk_key_up()),
+            Some(Handled::TypeInstead(text)) => self.shell_do(|f| f.type_while_listening(&text)),
             Some(Handled::Input(sym)) => self.hud_input_keysym(sym),
-            Some(Handled::Menu(sym)) => self.familiar_do(|f| menu_key(f, sym)),
-            Some(Handled::CloseCard) => self.familiar_do(|f| f.card_escape()),
+            Some(Handled::Menu(sym)) => self.shell_do(|f| menu_key(f, sym)),
+            Some(Handled::CloseCard) => self.shell_do(|f| f.card_escape()),
             Some(Handled::Escape) => self.escape_focused_window(),
             Some(Handled::PowerKey) => self.power_key_pressed(),
             Some(Handled::ReleaseGrab) => self.release_borrowed_grabs(),
@@ -327,7 +327,7 @@ impl SpatilState {
             Some(Handled::Choosing(sym, mods)) => self.choosing_key(keycode.raw(), sym, mods),
             Some(Handled::Panel(sym, mods)) => {
                 if let Some(key) = panel_key(sym, &mods) {
-                    self.familiar_do(|f| f.panel_key(key));
+                    self.shell_do(|f| f.panel_key(key));
                 }
             }
             Some(Handled::Instead(_)) => {}
@@ -345,7 +345,7 @@ impl SpatilState {
 
     /// Tells the focused app of modifiers that changed under a kept key, once it has the keys again.
     pub(crate) fn tell_modifiers(&mut self) {
-        let typing = self.choosing_a_picture() || self.familiar.panel_has_keys() || self.familiar.menu_is_open() || self.familiar.drawer.is_open() || self.renaming() || self.familiar.hud_input_focused();
+        let typing = self.choosing_a_picture() || self.shell.panel_has_keys() || self.shell.menu_is_open() || self.shell.drawer.is_open() || self.renaming() || self.shell.hud_input_focused();
         if !self.kept_keys.modifiers_due || typing || self.ime_keyboard_grabbed() {
             return;
         }
@@ -413,8 +413,8 @@ impl SpatilState {
             Action::Step(adjust) => self.walk_by(adjust.sign() * self.step_length(), 0.0),
             Action::Look(adjust) => self.wgpu_state.body.look_step(0.0, adjust.sign() * LOOK_STEP),
             Action::ResetView => self.reset_view(),
-            Action::OrbCorner(corner) => self.familiar_do(|f| f.set_orb_corner(corner)),
-            Action::Familiar => {}
+            Action::OrbCorner(corner) => self.shell_do(|f| f.set_orb_corner(corner)),
+            Action::Agent => {}
             Action::Volume(adjust) => {
                 self.volume_step(adjust == Adjust::Increase);
                 self.show_level(LevelKind::Volume, None);
@@ -440,7 +440,7 @@ impl SpatilState {
             Action::StopSharing => self.stop_sharing(),
             Action::Record => self.record_key(),
             Action::AppDrawer => self.toggle_drawer(),
-            Action::ScreenOff => self.set_output_power(false, crate::familiar::output_power::PowerCause::Action),
+            Action::ScreenOff => self.set_output_power(false, crate::shell::output_power::PowerCause::Action),
         }
     }
 
@@ -481,7 +481,7 @@ impl SpatilState {
         if let Some(vt) = vt_switch_target(sym) {
             return Handled::Act(Action::ChangeVt(vt));
         }
-        if self.familiar.menu_is_open() {
+        if self.shell.menu_is_open() {
             return Handled::Menu(sym);
         }
         match self.keybindings.get(&key_combo(mods, sym)) {
@@ -531,10 +531,10 @@ impl SpatilState {
             _ => None,
         };
         match key {
-            Some(key) => self.familiar_do(|f| f.hud_input_key(key)),
+            Some(key) => self.shell_do(|f| f.hud_input_key(key)),
             None => {
                 if let Some(ch) = sym.key_char() {
-                    self.familiar.hud_input_text(&ch.to_string());
+                    self.shell.hud_input_text(&ch.to_string());
                 }
             }
         }
@@ -546,9 +546,9 @@ impl SpatilState {
             tracing::warn!("cannot run hook {spec:?}: no config dir");
             return;
         };
-        let mut cmd = crate::familiar::launch::shell_command(spec);
+        let mut cmd = crate::shell::launch::shell_command(spec);
         crate::children::own_group(&mut cmd).current_dir(&hooks_dir);
-        match crate::familiar::launch::start(&mut cmd) {
+        match crate::shell::launch::start(&mut cmd) {
             Ok(child) => {
                 self.children.track(&child, spec);
             }
@@ -587,33 +587,33 @@ fn panel_key(sym: Keysym, mods: &ModifiersState) -> Option<PanelKey> {
     })
 }
 
-fn menu_key(familiar: &mut spatil_familiar::Familiar, sym: Keysym) {
+fn menu_key(shell: &mut spatil_shell::Shell, sym: Keysym) {
     match sym.raw() {
         keysyms::KEY_Escape => {
-            if !familiar.menu_back() {
-                familiar.close_menu();
+            if !shell.menu_back() {
+                shell.close_menu();
             }
         }
-        keysyms::KEY_Up | keysyms::KEY_ISO_Left_Tab => familiar.menu_step(-1),
-        keysyms::KEY_Down | keysyms::KEY_Tab => familiar.menu_step(1),
+        keysyms::KEY_Up | keysyms::KEY_ISO_Left_Tab => shell.menu_step(-1),
+        keysyms::KEY_Down | keysyms::KEY_Tab => shell.menu_step(1),
         keysyms::KEY_Left => {
-            familiar.menu_back();
+            shell.menu_back();
         }
         keysyms::KEY_Right => {
-            if let Some(index) = familiar.menu_highlighted() {
-                familiar.menu_activate(index);
+            if let Some(index) = shell.menu_highlighted() {
+                shell.menu_activate(index);
             }
         }
         keysyms::KEY_Return | keysyms::KEY_KP_Enter | keysyms::KEY_space => {
-            if let Some(index) = familiar.menu_highlighted() {
-                familiar.menu_activate(index);
+            if let Some(index) = shell.menu_highlighted() {
+                shell.menu_activate(index);
             }
         }
         keysyms::KEY_Home => {
-            familiar.menu_home(false);
+            shell.menu_home(false);
         }
         keysyms::KEY_End => {
-            familiar.menu_home(true);
+            shell.menu_home(true);
         }
         _ => {}
     }

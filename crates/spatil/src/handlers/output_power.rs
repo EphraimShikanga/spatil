@@ -10,7 +10,7 @@ use smithay::reexports::wayland_server::{
     Client, DataInit, Dispatch, DisplayHandle, GlobalDispatch, New, Resource, WEnum,
 };
 
-use crate::familiar::output_power::PowerCause;
+use crate::shell::output_power::PowerCause;
 use crate::state::SpatilState;
 
 /// Every live `zwlr_output_power_v1`, with the name of the output it controls.

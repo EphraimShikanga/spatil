@@ -59,9 +59,9 @@ export function wireIdle(l: Landing): void {
     raf = requestAnimationFrame(fly);
   };
   const flight = (to: number) => {
-    // In its own chapters Familiar flies the cursor itself.
-    l.familiar?.setIdle(to === 1);
-    if (to === 1 && l.familiar?.shown) return;
+    // In its own chapters the shell flies the cursor itself.
+    l.shell?.setIdle(to === 1);
+    if (to === 1 && l.shell?.shown) return;
     goal = to;
     if (!raf) raf = requestAnimationFrame(fly);
   };

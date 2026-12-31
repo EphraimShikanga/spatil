@@ -9,7 +9,7 @@ pub mod texture;
 
 use std::collections::HashMap;
 
-use spatil_config::{Shell, parse_hex_color};
+use spatil_config::{ShellConfig, parse_hex_color};
 use panel::{PanelInstance, PanelPipeline, PanelUniform};
 use quad::{QuadPass, QuadUniform, TrayQuad, hud_mvp, projected_mvp};
 use text::{AtlasEntry, GlyphInstance, TextPipeline, TextRun, TextUniform};
@@ -82,7 +82,7 @@ impl HudRenderer {
         format: wgpu::TextureFormat,
         (width, height): (u32, u32),
         scale: f32,
-        shell: &Shell,
+        shell: &ShellConfig,
     ) -> Self {
         Self {
             device: device.clone(),
@@ -113,7 +113,7 @@ impl HudRenderer {
     }
 
     /// With no surface, for snapshots.
-    pub fn headless(size: (u32, u32), scale: f32, shell: &Shell) -> Result<Self, String> {
+    pub fn headless(size: (u32, u32), scale: f32, shell: &ShellConfig) -> Result<Self, String> {
         let (_, device, queue) = gpu::headless(|_| wgpu::Features::empty())?;
         Ok(Self::new(&device, &queue, snapshot::FORMAT, size, scale, shell))
     }

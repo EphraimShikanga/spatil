@@ -7,7 +7,7 @@ use smithay::reexports::calloop::channel::{Event, channel};
 use spatil_services::pipewire::{self, Request, SoundState};
 use spatil_services::tray::icon::icon_source;
 
-use crate::familiar::module::{ModuleId, ModuleState};
+use crate::shell::module::{ModuleId, ModuleState};
 use crate::state::SpatilState;
 
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -133,7 +133,7 @@ impl SpatilState {
                 app.volume = hold_local(&mut self.sound_local, now, id, app.volume);
             }
         }
-        let dragging = matches!(self.familiar.card.dragging, Some(crate::familiar::card::Slider::App(_)));
+        let dragging = matches!(self.shell.card.dragging, Some(crate::shell::card::Slider::App(_)));
         if let Some(old) = self.sound.as_ref() {
             sound.apps = reconcile_apps(&old.apps, std::mem::take(&mut sound.apps), dragging);
         }
@@ -171,5 +171,5 @@ impl SpatilState {
 }
 
 #[cfg(test)]
-#[path = "../tests/familiar/audio.rs"]
+#[path = "../tests/shell/audio.rs"]
 mod tests;

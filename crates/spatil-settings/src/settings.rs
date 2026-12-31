@@ -1,4 +1,4 @@
-//! The sections the design draws (World, Familiar, Familiar agent), on the HUD toolkit.
+//! The sections the design draws (World, The orb, Agent), on the HUD toolkit.
 
 use spatil_config::{ACCENTS, IDLE_CHOICES, SpatilConfig, edit};
 use spatil_hud::canvas::{Align, Canvas};
@@ -12,7 +12,7 @@ pub const HEIGHT: f32 = 620.0;
 const MAIN_X: f32 = 228.0;
 const NAV: [(&str, &str); 9] = [
     ("World", "nav-world"),
-    ("Familiar", "nav-familiar"),
+    ("Familiar", "nav-orb"),
     ("Familiar agent", "nav-agent"),
     ("Windows & motion", "nav-motion"),
     ("Navigation", "nav-navigation"),
@@ -21,7 +21,7 @@ const NAV: [(&str, &str); 9] = [
     ("Keyboard & shortcuts", "nav-keyboard"),
     ("Startup apps", "nav-startup"),
 ];
-const NAV_IDS: [&str; 9] = ["world", "familiar", "agent", "motion", "navigation", "sound", "displays", "keyboard", "startup"];
+const NAV_IDS: [&str; 9] = ["world", "orb", "agent", "motion", "navigation", "sound", "displays", "keyboard", "startup"];
 const CORNERS: [&str; 4] = ["top_left", "top_right", "bottom_left", "bottom_right"];
 const MODELS: [&str; 2] = ["Fast", "Thorough"];
 const VOICES: [&str; 2] = ["Calm voice", "Bright voice"];
@@ -32,7 +32,7 @@ const AGENT_CONTENT: f32 = 770.0 - 30.0;
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Section {
     World,
-    Familiar,
+    Orb,
     Agent,
 }
 
@@ -179,7 +179,7 @@ impl Settings {
         self.draw_sidebar(c);
         match self.section {
             Section::World => self.draw_world(c),
-            Section::Familiar => self.draw_familiar(c),
+            Section::Orb => self.draw_orb(c),
             Section::Agent => {
                 c.begin_clip([MAIN_X, 0.0, WIDTH - MAIN_X, HEIGHT]);
                 self.draw_agent(c);
@@ -199,7 +199,7 @@ impl Settings {
         c.text("sidebar.title", "Settings", 22.0, 18.0, 15.0, 600, 0.0, hex("#F2F4F8"));
         let selected = match self.section {
             Section::World => 0,
-            Section::Familiar => 1,
+            Section::Orb => 1,
             Section::Agent => 2,
         };
         for (i, (label, icon)) in NAV.iter().enumerate() {
@@ -370,9 +370,9 @@ impl Settings {
         c.end_clip();
     }
 
-    // ---- Familiar ----
+    // ---- The orb ----
 
-    fn draw_familiar(&mut self, c: &mut Canvas) {
+    fn draw_orb(&mut self, c: &mut Canvas) {
         self.header(c, "Familiar", "The orb in the corner: your clock, your controls, and the agent you talk to.", 0.0);
         // Corner
         c.plate("corner.plate", [260.0, 98.0, 326.0, 254.0], 14.0, hex("#1A1E24"));
@@ -460,7 +460,7 @@ impl Settings {
         self.switch(c, "own.switch", "own", 876.0, 551.0, own);
     }
 
-    // ---- Familiar agent ----
+    // ---- Agent ----
 
     fn draw_agent(&mut self, c: &mut Canvas) {
         let dy = -self.scroll;
@@ -548,7 +548,7 @@ impl Settings {
         match hit {
             Hit::Nav(i) => match i {
                 0 => self.section = Section::World,
-                1 => self.section = Section::Familiar,
+                1 => self.section = Section::Orb,
                 2 => {
                     self.section = Section::Agent;
                     self.scroll = 0.0;

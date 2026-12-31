@@ -1,4 +1,4 @@
-//! Spatil in the browser: the landing's world, its camera and physics, the console, and Familiar.
+//! Spatil in the browser: the landing's world, its camera and physics, the console, and the orb.
 
 pub mod console;
 pub mod desk;

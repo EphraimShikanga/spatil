@@ -7,7 +7,7 @@ use smithay::wayland::shell::xdg::XdgToplevelSurfaceData;
 use spatil_services::pipewire::{self, Mute, PrivacyKind, PrivacyUser, Request, Target};
 
 use crate::capture::watchers::Watching;
-use crate::familiar::sample::PrivacyRow;
+use crate::shell::sample::PrivacyRow;
 use crate::scene::components::WaylandSurface;
 use crate::state::SpatilState;
 
@@ -61,7 +61,7 @@ enum User {
 
 impl SpatilState {
     fn live_privacy(&self) -> Vec<PrivacyUser> {
-        if self.familiar.sampled {
+        if self.shell.sampled {
             return Vec::new();
         }
         let now = std::time::Instant::now();
@@ -76,7 +76,7 @@ impl SpatilState {
 
     /// Who sees your screen first, then who hears and sees you.
     fn live_users(&self) -> Vec<User> {
-        let screen = if self.familiar.sampled { Vec::new() } else { self.watching() };
+        let screen = if self.shell.sampled { Vec::new() } else { self.watching() };
         screen.into_iter().map(User::Screen).chain(self.live_privacy().into_iter().map(User::Device)).collect()
     }
 
@@ -87,7 +87,7 @@ impl SpatilState {
             User::Screen(watching) => PrivacyRow {
                 does: if watching.whole { "sees your screen" } else { "sees one window" },
                 app: sanitize(&watching.app),
-                icon: spatil_familiar::finds::SCREEN_ICON,
+                icon: spatil_shell::finds::SCREEN_ICON,
                 stoppable: true,
                 silenced: false,
             },
@@ -101,8 +101,8 @@ impl SpatilState {
 
     /// Drives the orb's recording light from the live users.
     pub fn sync_privacy(&mut self) {
-        self.familiar.agent.privacy_live = self.recording() || !self.live_users().is_empty();
-        self.familiar.messages_wait = self.holds_messages();
+        self.shell.agent.privacy_live = self.recording() || !self.live_users().is_empty();
+        self.shell.messages_wait = self.holds_messages();
     }
 
     /// Calls each app what its window is called, wherever PipeWire's own word for it is its program's.
@@ -156,10 +156,10 @@ impl SpatilState {
         match pick_window(&keys, &pids, &app) {
             Some(index) => {
                 let entity = windows[index].0;
-                self.familiar.close_orb();
+                self.shell.close_orb();
                 self.go_to_window(entity);
             }
-            None => self.familiar.card_message(format!("{} has no window", spatil_services::sanitize::sanitize(&app))),
+            None => self.shell.card_message(format!("{} has no window", spatil_services::sanitize::sanitize(&app))),
         }
     }
 
@@ -183,5 +183,5 @@ impl SpatilState {
 }
 
 #[cfg(test)]
-#[path = "../tests/familiar/privacy.rs"]
+#[path = "../tests/shell/privacy.rs"]
 mod tests;

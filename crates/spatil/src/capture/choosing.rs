@@ -8,9 +8,9 @@ use smithay::input::pointer::{CursorIcon, MotionEvent};
 use smithay::utils::{Logical, Point, SERIAL_COUNTER};
 use spatil_config::keybindings::Shot as Key;
 use spatil_config::{CaptureState, SessionState};
-use spatil_familiar::choosing::{draw_area, draw_count, draw_keys};
-use spatil_familiar::picker::{Hit, Way};
-use spatil_familiar::sample::{CaptureTarget, Sound};
+use spatil_shell::choosing::{draw_area, draw_count, draw_keys};
+use spatil_shell::picker::{Hit, Way};
+use spatil_shell::sample::{CaptureTarget, Sound};
 use spatil_hud::canvas::Canvas;
 use spatil_hud::render::HudContents;
 
@@ -124,7 +124,7 @@ fn resize_cursor(sides: Sides) -> CursorIcon {
 impl SpatilState {
     /// One of the picture keys: as the panel was last set, but at once.
     pub(crate) fn capture_key(&mut self, key: Key) {
-        let set = &self.familiar.capture;
+        let set = &self.shell.capture;
         let (cursor, copy) = (set.cursor, set.clipboard);
         let Some(here) = self.outputs.at(self.pointer_location).or(self.outputs.primary()).map(|slot| slot.name().to_string()) else {
             return;
@@ -183,7 +183,7 @@ impl SpatilState {
         };
         if !self.begin_picking(between) {
             let hint = if between == Between::Windows { "There is no window yet" } else { "There is no workspace yet" };
-            return self.familiar.show_hint(hint);
+            return self.shell.show_hint(hint);
         }
         self.begin_choosing(output, What::Between { between, wanted });
     }
@@ -197,7 +197,7 @@ impl SpatilState {
 
     fn count_down(&mut self) {
         // A recording of the screen begins once the card is out of it.
-        let card = self.familiar.card_rect().is_some();
+        let card = self.shell.card_rect().is_some();
         let due = |c: &mut Counting| c.until <= Instant::now() && !(card && matches!(c.then, Then::Record(_)));
         let Some(counting) = self.capture.asking.counting.take_if(due) else { return };
         match counting.then {
@@ -229,19 +229,19 @@ impl SpatilState {
     }
 
     pub(super) fn begin_choosing(&mut self, output: String, what: What) {
-        if self.familiar.drawer.out() {
+        if self.shell.drawer.out() {
             self.drop_drawer();
         }
-        self.familiar_do(|f| {
+        self.shell_do(|f| {
             let _ = f.close_menu();
             f.close_orb();
-            f.pointer_hover(spatil_familiar::geom::Point { x: -1.0e6, y: -1.0e6 });
+            f.pointer_hover(spatil_shell::geom::Point { x: -1.0e6, y: -1.0e6 });
         });
         self.release_pointer_constraint();
         let pointed = self.pointer_location;
         self.capture.asking.choosing = Some(Choosing { output, what, buttons: Vec::new(), repeat: None, pointed });
         self.sync_hud();
-        self.familiar_facts();
+        self.shell_facts();
         self.point_nowhere();
     }
 
@@ -281,7 +281,7 @@ impl SpatilState {
             self.finish_switch(false);
         }
         self.sync_hud();
-        self.familiar_facts();
+        self.shell_facts();
         // A key that went down here must not come up in an app.
         if !self.session_locked() {
             self.point_if_still();
@@ -519,7 +519,7 @@ impl SpatilState {
         Some(resize_cursor(sides))
     }
 
-    /// Over everything Familiar has drawn: the area and the keys, or the count.
+    /// Over everything the shell has drawn: the area and the keys, or the count.
     pub(crate) fn draw_choosing(&mut self) {
         let mut canvas = Canvas::new(&self.config.shell.font, false);
         if let Some(choosing) = &self.capture.asking.choosing {
@@ -529,7 +529,7 @@ impl SpatilState {
             let over = match &choosing.what {
                 What::Area { area, .. } => {
                     let rect = area.rect.map(|v| v as f32 / k);
-                    let (dim, accent) = (self.config.input.choice_dim, self.familiar.params.accent_color);
+                    let (dim, accent) = (self.config.input.choice_dim, self.shell.params.accent_color);
                     draw_area(&mut canvas, screen, rect, (area.rect[2], area.rect[3]), dim, accent);
                     draw_keys(&mut canvas, screen, "An area", if to_record { AREA_TO_RECORD } else { AREA_KEYS }, Some(rect));
                     true
@@ -550,19 +550,19 @@ impl SpatilState {
             }
         } else if let Some(counting) = self.capture.asking.counting.as_ref().filter(|counting| counting.counts) {
             let left = counting.until.saturating_duration_since(Instant::now());
-            let Some(place) = self.familiar.orb_place() else { return };
+            let Some(place) = self.shell.orb_place() else { return };
             draw_count(&mut canvas, place, seconds_left(left));
         } else {
             return;
         }
-        self.familiar.commit_canvas(&mut self.wgpu_state.hud, canvas);
+        self.shell.commit_canvas(&mut self.wgpu_state.hud, canvas);
     }
 
     /// The panel's switches as they were left.
     pub(crate) fn restore_capture(&mut self, saved: &CaptureState) {
-        self.familiar.set_capture(&saved.target, saved.delay_s, saved.cursor, saved.clipboard);
+        self.shell.set_capture(&saved.target, saved.delay_s, saved.cursor, saved.clipboard);
         let recording = &saved.recording;
-        self.familiar.set_recording(&recording.target, recording.delay_s, recording.cursor, &recording.sound, recording.by_processor);
+        self.shell.set_recording(&recording.target, recording.delay_s, recording.cursor, &recording.sound, recording.by_processor);
         self.capture.asking.last_area = saved.area;
     }
 
@@ -580,7 +580,7 @@ impl SpatilState {
             serde_json::json!({ "what": what, "output": choosing.output, "area": area, "window": window, "workspace": workspace })
         });
         let left = asking.counting.as_ref().filter(|c| c.counts).map(|c| seconds_left(c.until.saturating_duration_since(Instant::now())));
-        serde_json::json!({ "choosing": choosing, "count": left, "share": self.share_report(), "panel": self.familiar.capture_report(), "recording": self.recording_report() })
+        serde_json::json!({ "choosing": choosing, "count": left, "share": self.share_report(), "panel": self.shell.capture_report(), "recording": self.recording_report() })
     }
 }
 

@@ -1,17 +1,17 @@
-//! Familiar's host on the page: a sample desk, the page's input, and what its clicks do here.
+//! The shell's host on the page: a sample desk, the page's input, and what its clicks do here.
 
 use serde::{Deserialize, Serialize};
 use spatil_config::{Corner, SpatilConfig};
-use spatil_familiar::agent::{AgentPhase, Script};
-use spatil_familiar::banner::BannerButton;
-use spatil_familiar::card::{Panel, Target};
-use spatil_familiar::control::{TrayEntry, WifiNetwork};
-use spatil_familiar::geom::{Point, Rect};
-use spatil_familiar::level::LevelKind;
-use spatil_familiar::module::ModuleId;
-use spatil_familiar::sample::{self, BtState, CalendarEvent, DemoWindow, LoneWindow, MapView, MapWindow, WindowGroup};
-use spatil_familiar::system::{MediaRequest, NowPlaying, Request, Sampled, WifiRequest};
-use spatil_familiar::Familiar;
+use spatil_shell::agent::{AgentPhase, Script};
+use spatil_shell::banner::BannerButton;
+use spatil_shell::card::{Panel, Target};
+use spatil_shell::control::{TrayEntry, WifiNetwork};
+use spatil_shell::geom::{Point, Rect};
+use spatil_shell::level::LevelKind;
+use spatil_shell::module::ModuleId;
+use spatil_shell::sample::{self, BtState, CalendarEvent, DemoWindow, LoneWindow, MapView, MapWindow, WindowGroup};
+use spatil_shell::system::{MediaRequest, NowPlaying, Request, Sampled, WifiRequest};
+use spatil_shell::Shell;
 use spatil_hud::menu::{MenuNode, Toggle};
 use spatil_hud::widgets::{self, InputKey};
 
@@ -112,7 +112,7 @@ enum Playing {
 }
 
 pub struct Desk {
-    pub familiar: Familiar,
+    pub shell: Shell,
     pub cut: bool,
     events: Vec<Event>,
     windows: PageWindows,
@@ -135,23 +135,23 @@ impl Desk {
     pub fn new() -> Self {
         let mut config = SpatilConfig::default();
         config.shell.orb_margin = MARGIN;
-        let mut familiar = Familiar::new(&config);
-        familiar.use_samples();
-        familiar.card.keep_awake = true;
-        familiar.demo.confirm = None;
+        let mut shell = Shell::new(&config);
+        shell.use_samples();
+        shell.card.keep_awake = true;
+        shell.demo.confirm = None;
         // A click joins every sample network: the page never asks for a password.
-        for net in &mut familiar.control.networks {
+        for net in &mut shell.control.networks {
             net.saved = true;
         }
-        familiar.control.tray = std::iter::once("site")
+        shell.control.tray = std::iter::once("site")
             .chain(TRAY.iter().map(|t| t.0))
             .map(|key| TrayEntry { key: format!("dest:page:{key}"), module: Some(ModuleId::Tray(key.to_string())) })
             .collect();
-        familiar.module_names = [("site", "This site's menu"), ("cloud", "Files"), ("chat", "Messages"), ("shield", "VPN")]
+        shell.module_names = [("site", "This site's menu"), ("cloud", "Files"), ("chat", "Messages"), ("shield", "VPN")]
             .map(|(key, name)| (ModuleId::Tray(key.to_string()), name.to_string()))
             .to_vec();
         Self {
-            familiar,
+            shell,
             cut: false,
             events: Vec::new(),
             windows: PageWindows::default(),
@@ -170,29 +170,29 @@ impl Desk {
         }
     }
 
-    /// The screen Familiar has, in its own pixels.
+    /// The screen the shell has, in its own pixels.
     pub fn resize(&mut self, width: f32, height: f32) {
         let m = MARGIN as i32;
         let (w, h) = (width.round() as i32, height.round() as i32);
         // On a phone the card has the whole width, so it stands in the middle of it.
         let inset = INSET.0.min((w - CARD_W) / 2 + 12).max(0);
         let (left, top) = (inset - m, TOP - m);
-        self.familiar.zone = Rect::new(left, top, w - left * 2, h - top - (INSET.1 - m));
+        self.shell.zone = Rect::new(left, top, w - left * 2, h - top - (INSET.1 - m));
         self.changed = true;
     }
 
     pub fn set_clock(&mut self, clock: Clock) {
-        self.familiar.seconds_of_day = clock.seconds;
+        self.shell.seconds_of_day = clock.seconds;
         if self.date != Some(clock.date) {
             self.date = Some(clock.date);
-            self.familiar.control.date = date_line(clock.date);
-            (self.familiar.demo.today, self.familiar.demo.events) = (clock.date, agenda(clock));
+            self.shell.control.date = date_line(clock.date);
+            (self.shell.demo.today, self.shell.demo.events) = (clock.date, agenda(clock));
         }
     }
 
     /// The panes the Windows and Map panels show.
     pub fn set_windows(&mut self, windows: PageWindows) {
-        let demo = &mut self.familiar.demo;
+        let demo = &mut self.shell.demo;
         demo.groups = windows
             .groups
             .iter()
@@ -245,7 +245,7 @@ impl Desk {
     }
 
     pub fn set_aether(&mut self, aether: bool) {
-        self.familiar.world = if aether { "Aether" } else { "Strata" };
+        self.shell.world = if aether { "Aether" } else { "Strata" };
         self.changed = true;
     }
 
@@ -254,7 +254,7 @@ impl Desk {
         let mut config = config.clone();
         config.shell.orb_margin = MARGIN;
         config.shell.orb_enabled = true;
-        self.familiar.configure(&config);
+        self.shell.configure(&config);
         self.changed = true;
     }
 
@@ -318,10 +318,10 @@ impl Desk {
     /// Starts a track, or stops showing one.
     pub fn play(&mut self, on: bool) {
         self.act(|_| {});
-        self.familiar.system.now_playing = on.then(|| now_playing(self.track, 0.0));
+        self.shell.system.now_playing = on.then(|| now_playing(self.track, 0.0));
         self.played = 0.0;
         if on {
-            self.familiar.flash_crown();
+            self.shell.flash_crown();
         }
     }
 
@@ -335,9 +335,9 @@ impl Desk {
     /// Plays an exchange by itself: the orb held, let go, and the plan done.
     pub fn play_exchange(&mut self, clipboard: bool) {
         self.end_exchange();
-        self.familiar.agent.set_script(if clipboard { clipboard_script() } else { Script::default() });
-        self.familiar.agent.resume(AgentPhase::Listening);
-        let words = self.familiar.agent.script.said.split(' ').count() as f64;
+        self.shell.agent.set_script(if clipboard { clipboard_script() } else { Script::default() });
+        self.shell.agent.resume(AgentPhase::Listening);
+        let words = self.shell.agent.script.said.split(' ').count() as f64;
         let until = self.now_ms + (words * 215.0 + 500.0).min(HOLD_MS);
         self.playing = Some(Playing::Holding { until });
         self.changed = true;
@@ -346,46 +346,46 @@ impl Desk {
     /// The next hold of the orb plays this exchange.
     pub fn set_exchange(&mut self, clipboard: bool) {
         let script = if clipboard { clipboard_script() } else { Script::default() };
-        if self.familiar.agent.script != script {
-            self.familiar.agent.set_script(script);
+        if self.shell.agent.script != script {
+            self.shell.agent.set_script(script);
         }
     }
 
     /// Stops the agent wherever it is.
     pub fn end_exchange(&mut self) {
         self.playing = None;
-        self.familiar.card.ask = Default::default();
-        self.familiar.agent.resume(AgentPhase::Idle);
+        self.shell.card.ask = Default::default();
+        self.shell.agent.resume(AgentPhase::Idle);
         self.changed = true;
     }
 
     // ---- input ----
 
-    /// The pointer is at `p`; true if it is over any of Familiar.
+    /// The pointer is at `p`; true if it is over any of the shell.
     pub fn motion(&mut self, p: Point) -> bool {
-        let before = (self.familiar.card.hovered.clone(), self.familiar.menu_highlighted());
+        let before = (self.shell.card.hovered.clone(), self.shell.menu_highlighted());
         let hover = self.act(|f| {
             f.pointer = p;
             let hover = f.pointer_hover(p);
             f.orb_drag_motion(p);
             hover
         });
-        self.changed = before != (self.familiar.card.hovered.clone(), self.familiar.menu_highlighted()) || self.familiar.orb_dragging() || self.familiar.card.dragging.is_some();
-        hover.over_hud || self.familiar.orb_dragging()
+        self.changed = before != (self.shell.card.hovered.clone(), self.shell.menu_highlighted()) || self.shell.orb_dragging() || self.shell.card.dragging.is_some();
+        hover.over_hud || self.shell.orb_dragging()
     }
 
     /// A press; false if it landed on the page.
     pub fn press(&mut self, p: Point, right: bool) -> bool {
-        self.familiar.pointer = p;
+        self.shell.pointer = p;
         self.changed = true;
-        if self.familiar.menu_is_open() {
+        if self.shell.menu_is_open() {
             self.act(|f| f.menu_press(p));
             return true;
         }
         if !right && self.act(|f| f.crown_press(p)) {
             return true;
         }
-        let f = &self.familiar;
+        let f = &self.shell;
         if f.level_contains(p) && !f.orb_contains(p) {
             return true;
         }
@@ -397,22 +397,22 @@ impl Desk {
             return true;
         }
         // The visitor's own hand on the orb takes over from a played exchange.
-        if self.familiar.orb_contains(p) && self.playing.take().is_some() && self.familiar.agent.phase() != AgentPhase::Answering {
+        if self.shell.orb_contains(p) && self.playing.take().is_some() && self.shell.agent.phase() != AgentPhase::Answering {
             self.end_exchange();
         }
         !right && self.act(|f| f.orb_press(p))
     }
 
     pub fn release(&mut self, p: Point) -> bool {
-        self.familiar.pointer = p;
+        self.shell.pointer = p;
         self.changed = true;
         self.act(|f| f.orb_release() || f.card_release())
     }
 
     /// A wheel turned `notches` up.
     pub fn scroll(&mut self, p: Point, notches: f32) -> bool {
-        self.familiar.pointer = p;
-        if self.familiar.orb_contains(p) {
+        self.shell.pointer = p;
+        if self.shell.orb_contains(p) {
             self.volume_step(notches);
             return true;
         }
@@ -493,21 +493,21 @@ impl Desk {
         used
     }
 
-    fn act<R>(&mut self, act: impl FnOnce(&mut Familiar) -> R) -> R {
-        let out = act(&mut self.familiar);
+    fn act<R>(&mut self, act: impl FnOnce(&mut Shell) -> R) -> R {
+        let out = act(&mut self.shell);
         self.run_requests();
         self.changed = true;
         out
     }
 
     fn run_requests(&mut self) {
-        for request in std::mem::take(&mut self.familiar.requests) {
+        for request in std::mem::take(&mut self.shell.requests) {
             self.request(request);
         }
     }
 
     fn request(&mut self, request: Request) {
-        let f = &mut self.familiar;
+        let f = &mut self.shell;
         match request {
             Request::Wifi(WifiRequest::Disconnect) => {
                 self.joining = None;
@@ -550,8 +550,8 @@ impl Desk {
 
     fn would(&mut self, does: String) {
         let text = format!("On your desk, this would {does}.");
-        if self.familiar.orb_expanded() {
-            self.familiar.card_message(text);
+        if self.shell.orb_expanded() {
+            self.shell.card_message(text);
         } else {
             self.events.push(Event::Say { text });
         }
@@ -576,18 +576,18 @@ impl Desk {
     fn media(&mut self, request: MediaRequest) {
         match request {
             MediaRequest::PlayPause => {
-                if let Some(now) = self.familiar.system.now_playing.as_mut() {
+                if let Some(now) = self.shell.system.now_playing.as_mut() {
                     now.playing = !now.playing;
                 }
             }
             MediaRequest::Next => {
                 self.track = (self.track + 1) % TRACKS.len();
                 self.played = 0.0;
-                self.familiar.system.now_playing = Some(now_playing(self.track, 0.0));
+                self.shell.system.now_playing = Some(now_playing(self.track, 0.0));
             }
             MediaRequest::Volume(step) => {
-                self.familiar.turn_volume(step as f32);
-                self.familiar.show_level(LevelKind::Volume, None);
+                self.shell.turn_volume(step as f32);
+                self.shell.show_level(LevelKind::Volume, None);
             }
         }
     }
@@ -596,13 +596,13 @@ impl Desk {
 
     fn tray_press(&mut self, key: &str) {
         if key == "site" {
-            self.familiar.close_orb();
+            self.shell.close_orb();
             self.events.push(Event::SiteMenu);
             return;
         }
-        let Some(anchor) = self.familiar.module_rect(&ModuleId::Tray(key.to_string())) else { return };
+        let Some(anchor) = self.shell.module_rect(&ModuleId::Tray(key.to_string())) else { return };
         let root = self.tray_menu(key);
-        self.familiar.open_menu(key.to_string(), "page".to_string(), key.to_string(), root, anchor);
+        self.shell.open_menu(key.to_string(), "page".to_string(), key.to_string(), root, anchor);
     }
 
     fn tray_menu(&self, key: &str) -> MenuNode {
@@ -645,15 +645,15 @@ impl Desk {
         // What starts after a rest starts from its first frame.
         let dt = if self.changed && elapsed > 50.0 { STEP_MS } else { elapsed.min(250.0) };
         self.now_ms = now_ms;
-        self.familiar.now_ms = now_ms;
+        self.shell.now_ms = now_ms;
         if let Some((at, _)) = &self.joining
             && now_ms >= *at
         {
             self.joining = None;
-            self.familiar.control.wifi_connecting = false;
+            self.shell.control.wifi_connecting = false;
             self.changed = true;
         }
-        if let Some(now) = self.familiar.system.now_playing.as_mut()
+        if let Some(now) = self.shell.system.now_playing.as_mut()
             && now.playing
         {
             let length = TRACKS[self.track].2;
@@ -663,30 +663,30 @@ impl Desk {
                 self.media(MediaRequest::Next);
             }
         }
-        self.familiar.control.bluetooth_device =
-            self.familiar.demo.devices(BtState::Connected).first().map(|(_, d)| d.name.clone());
+        self.shell.control.bluetooth_device =
+            self.shell.demo.devices(BtState::Connected).first().map(|(_, d)| d.name.clone());
         self.play_along();
         if std::mem::take(&mut self.changed) && self.cut {
             for _ in 0..CUT_STEPS {
-                self.familiar.tick_orb(STEP_MS);
+                self.shell.tick_orb(STEP_MS);
             }
         }
         // A spring is only stable in short steps.
         let steps = (dt / 34.0).ceil().max(1.0);
         for _ in 0..steps as usize {
-            self.familiar.tick_orb(dt / steps);
+            self.shell.tick_orb(dt / steps);
         }
-        self.familiar.tick_tooltip(dt.min(34.0));
-        self.familiar.tick_menu(dt.min(34.0));
+        self.shell.tick_tooltip(dt.min(34.0));
+        self.shell.tick_menu(dt.min(34.0));
         self.run_requests();
         self.watch_agent();
     }
 
     fn play_along(&mut self) {
-        let phase = self.familiar.agent.phase();
+        let phase = self.shell.agent.phase();
         match self.playing {
             Some(Playing::Holding { until }) if self.now_ms >= until => {
-                self.familiar.agent.apply(spatil_familiar::agent::AgentEvent::Release);
+                self.shell.agent.apply(spatil_shell::agent::AgentEvent::Release);
                 self.playing = Some(Playing::Along);
                 self.changed = true;
             }
@@ -698,7 +698,7 @@ impl Desk {
                 if self.plan_open() {
                     self.act(|f| f.agent_activate(Target::PlanDoIt));
                 } else {
-                    self.act(|f| f.agent.apply(spatil_familiar::agent::AgentEvent::DoIt));
+                    self.act(|f| f.agent.apply(spatil_shell::agent::AgentEvent::DoIt));
                 }
             }
             Some(Playing::Along) if phase == AgentPhase::Answering => self.playing = None,
@@ -707,19 +707,19 @@ impl Desk {
     }
 
     fn plan_open(&self) -> bool {
-        self.familiar.orb_expanded() && self.familiar.card.top() == Panel::AgentPlan
+        self.shell.orb_expanded() && self.shell.card.top() == Panel::AgentPlan
     }
 
     /// Tells the page when the agent's phase changes or it starts another step.
     fn watch_agent(&mut self) {
-        let phase = self.familiar.agent.phase();
+        let phase = self.shell.agent.phase();
         // The answer is the banner's to say, so the card steps out of its way.
-        if phase == AgentPhase::Answering && self.familiar.orb_expanded() {
-            self.familiar.close_orb();
+        if phase == AgentPhase::Answering && self.shell.orb_expanded() {
+            self.shell.close_orb();
         }
         // The banner's run counts steps finished, the card's the step under way.
         let step = match phase {
-            AgentPhase::Working { step, .. } if self.familiar.card.ask.flow == spatil_familiar::panels::agent::Flow::None => step as usize + 1,
+            AgentPhase::Working { step, .. } if self.shell.card.ask.flow == spatil_shell::panels::agent::Flow::None => step as usize + 1,
             AgentPhase::Working { step, .. } => step as usize,
             _ => 0,
         };
@@ -738,7 +738,7 @@ impl Desk {
 
     /// Where something is, for a script: a card target, banner button or the orb, by name.
     pub fn rect_of(&self, name: &str) -> Option<[f32; 4]> {
-        let f = &self.familiar;
+        let f = &self.shell;
         match name {
             "orb" => f.orb_rect().map(|r| r.to_f32()),
             "card" => f.card_rect(),
@@ -751,12 +751,12 @@ impl Desk {
     }
 
     pub fn corner(&self) -> Corner {
-        self.familiar.orb_corner()
+        self.shell.orb_corner()
     }
 
     pub fn set_corner(&mut self, corner: &str) {
         if let Some(corner) = Corner::parse(corner) {
-            self.familiar.preview_orb_corner(corner);
+            self.shell.preview_orb_corner(corner);
             self.changed = true;
         }
     }
@@ -768,7 +768,7 @@ impl Default for Desk {
     }
 }
 
-fn leave_network(f: &mut Familiar) {
+fn leave_network(f: &mut Shell) {
     if let Some(left) = f.control.current.take() {
         f.control.networks.insert(0, WifiNetwork { saved: true, ..left });
     }

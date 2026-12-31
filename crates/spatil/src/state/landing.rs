@@ -146,7 +146,7 @@ impl SpatilState {
         let Some(window) = self.landing_window(entity) else { return };
         let landing = landing::land(&window, &screens, (on + 1) % screens.len(), self.wgpu_state.family());
         if landing.screen == on {
-            return self.familiar.show_hint("This window stands too low for the next monitor");
+            return self.shell.show_hint("This window stands too low for the next monitor");
         }
         self.go_and_land(entity, landing, &window, self.travel());
     }
@@ -253,7 +253,7 @@ impl SpatilState {
     /// Nothing else has you: not a trip, not a window in your hands, not a choice.
     pub(crate) fn may_be_moved(&self) -> bool {
         !self.travel.going()
-            && !self.familiar.drawer.is_open()
+            && !self.shell.drawer.is_open()
             && !self.switching()
             && !self.handling_a_window()
             && !self.seat.get_pointer().is_some_and(|p| p.is_grabbed())

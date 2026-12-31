@@ -1,4 +1,4 @@
-//! The banner that morphs out of the closed orb while Familiar listens, thinks, plans, works and answers.
+//! The banner that morphs out of the closed orb while the agent listens, thinks, plans, works and answers.
 
 use std::hash::{DefaultHasher, Hash, Hasher};
 
@@ -13,7 +13,7 @@ use spatil_hud::widgets::{inside, with_alpha};
 
 use crate::agent::{AgentEvent, AgentPhase};
 use crate::system::Request;
-use crate::Familiar;
+use crate::Shell;
 
 const INSET: f32 = 12.0;
 const PILL: [f32; 3] = [352.0, 76.0, 38.0];
@@ -202,7 +202,7 @@ fn plan_text(font: &str, said: &str, steps: &[String]) -> PlanText {
     PlanText { said, steps, height }
 }
 
-impl Familiar {
+impl Shell {
     fn banner_kind(&self) -> Option<Kind> {
         if self.orb_expanded() || self.card_rect().is_some() || self.banner.held_back || self.drawer.out() {
             return None;
@@ -627,7 +627,7 @@ impl Paint<'_> {
 }
 
 #[cfg(test)]
-impl Familiar {
+impl Shell {
     /// Presses the end away from the orb of the banner as it would be drawn.
     pub(crate) fn press_banner(&mut self) -> bool {
         let orb = self.orb_rect().unwrap_or_default().to_f32();

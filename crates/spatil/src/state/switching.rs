@@ -15,7 +15,7 @@ use spatil_world::scenery;
 use spatil_world::switching::{Ending, Held, Owner, Switch, group_first, switch_order};
 use spatil_world::village::{Address, PLACES};
 
-use crate::familiar::host::since_1970;
+use crate::shell::host::since_1970;
 use crate::handlers::foreign_toplevel_list::title_and_app_id;
 use crate::input::raycast::{cursor_ray, raycast_entity};
 use crate::renderer::textures::Choice;
@@ -219,7 +219,7 @@ impl SpatilState {
         let others = self.villages.villages().len() + self.villages.alone().len() > 1;
         if let Some(keys) = self.keys_for("next_workspace").filter(|_| others) {
             let hint = format!("{keys} for other workspaces");
-            self.familiar.show_hint(&hint);
+            self.shell.show_hint(&hint);
         }
     }
 
@@ -280,7 +280,7 @@ impl SpatilState {
             match between {
                 _ if owner == Owner::Picture => {}
                 Between::Windows => self.hint_other_villages(),
-                Between::Workspaces if here.is_some() => self.familiar.show_hint("There is no other workspace"),
+                Between::Workspaces if here.is_some() => self.shell.show_hint("There is no other workspace"),
                 Between::Workspaces => {}
             }
             return None;
@@ -305,7 +305,7 @@ impl SpatilState {
             return self.name_candidates(&switching.session);
         }
         if first {
-            self.familiar.hide_hint();
+            self.shell.hide_hint();
             if let Some(raised) = switching.fullscreen.filter(|raised| self.is_fullscreen(*raised)) {
                 self.step_out(raised);
             }
@@ -339,7 +339,7 @@ impl SpatilState {
         });
         let names: Vec<String> = names.collect();
         let chosen = there.iter().position(|stop| Some(*stop) == session.candidate()).unwrap_or(0);
-        self.familiar.show_choice(names, chosen);
+        self.shell.show_choice(names, chosen);
     }
 
     /// Rises until all of `stop` is in view on output `on`, with where you were if there is room;
@@ -431,7 +431,7 @@ impl SpatilState {
             return;
         };
         self.choose(None);
-        self.familiar.hide_choice();
+        self.shell.hide_choice();
         let moved = switching.choosing && !switching.by_name;
         let cleared = |state: &Self| {
             moved && !switching.group.is_empty() && state.glasses.shown(&switching.output).is_empty()

@@ -8,7 +8,7 @@ use smithay::reexports::calloop::channel::{Event, channel};
 use spatil_services::bluez::{BluezState, BtEvent, BtRequest, Group};
 use spatil_services::tray::icon::icon_source;
 
-use crate::familiar::module::{ModuleId, ModuleState};
+use crate::shell::module::{ModuleId, ModuleState};
 use crate::state::SpatilState;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -107,9 +107,9 @@ impl SpatilState {
         match event {
             BtEvent::Absent => self.bt = None,
             BtEvent::State(state) => self.bt = Some(state),
-            BtEvent::CodeNeeded(_) | BtEvent::Failed(_) if !self.familiar.orb_expanded() => return,
-            BtEvent::CodeNeeded(_) => return self.familiar.card_message(spatil_services::bluez::CODE_NOTE),
-            BtEvent::Failed(note) => return self.familiar.card_message(note),
+            BtEvent::CodeNeeded(_) | BtEvent::Failed(_) if !self.shell.orb_expanded() => return,
+            BtEvent::CodeNeeded(_) => return self.shell.card_message(spatil_services::bluez::CODE_NOTE),
+            BtEvent::Failed(note) => return self.shell.card_message(note),
         }
         let status = BluetoothStatus::from_state(self.bt.as_ref());
         if self.bluetooth_status.as_ref() != Some(&status) {
@@ -121,5 +121,5 @@ impl SpatilState {
 }
 
 #[cfg(test)]
-#[path = "../tests/familiar/bluetooth.rs"]
+#[path = "../tests/shell/bluetooth.rs"]
 mod tests;

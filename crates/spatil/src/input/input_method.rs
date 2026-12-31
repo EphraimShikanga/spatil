@@ -27,7 +27,7 @@ pub struct InputMethodStates {
     pub virtual_keyboards_blocked: Arc<AtomicBool>,
     /// The input method's candidate window, if it has one.
     pub popup: Option<PopupSurface>,
-    /// Familiar's HUD input has the keys, so the client's text input is left.
+    /// The shell's HUD input has the keys, so the client's text input is left.
     pub text_input_suppressed: bool,
 }
 
@@ -122,7 +122,7 @@ impl SpatilState {
         self.seat.get_keyboard().is_some_and(|k| k.is_grabbed()) && self.seat.input_method().keyboard_grabbed()
     }
 
-    /// Once per tick: the lock outranks the input method, and Familiar's HUD inputs keep it
+    /// Once per tick: the lock outranks the input method, and the shell's HUD inputs keep it
     /// off the client underneath.
     pub fn sync_input_method(&mut self) {
         let locked = self.session_locked();
@@ -135,7 +135,7 @@ impl SpatilState {
         }
 
         let text_input = self.seat.text_input().clone();
-        if self.familiar.hud_input_focused() {
+        if self.shell.hud_input_focused() {
             if !self.ime.text_input_suppressed || text_input.focus().is_some() {
                 text_input.leave();
                 text_input.set_focus(None);

@@ -9,7 +9,7 @@ impl SpatilState {
     pub fn dispatch_lid(&mut self, closed: bool) {
         if !closed {
             self.note_input();
-            self.set_output_power(true, crate::familiar::output_power::PowerCause::Lid);
+            self.set_output_power(true, crate::shell::output_power::PowerCause::Lid);
             self.unpark_panel();
         }
         self.lid_closed = closed;
@@ -60,11 +60,11 @@ impl SpatilState {
     }
 }
 
-/// Familiar's talk key and the switcher need a held key, which a lid never has; while locked
+/// The agent's talk key and the switcher need a held key, which a lid never has; while locked
 /// only actions that leave the world alone run.
 fn lid_action_allowed(action: &Action, locked: bool) -> bool {
     match action {
-        Action::Familiar | Action::FocusNext | Action::FocusPrev => false,
+        Action::Agent | Action::FocusNext | Action::FocusPrev => false,
         Action::Exec(_)
         | Action::Hook(_)
         | Action::Lock

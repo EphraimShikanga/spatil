@@ -5,9 +5,9 @@ use spatil_config::LidCloseDocked;
 use spatil_services::logind::LogindRequest;
 
 use crate::backend::OutputTarget;
-use crate::familiar::output_power::PowerCause;
-use crate::familiar::session::SessionCommand;
-use crate::familiar::sleep::lid_inhibited;
+use crate::shell::output_power::PowerCause;
+use crate::shell::session::SessionCommand;
+use crate::shell::sleep::lid_inhibited;
 use crate::outputs::{NewOutput, Parked, is_panel};
 use crate::state::SpatilState;
 

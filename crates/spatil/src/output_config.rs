@@ -170,7 +170,7 @@ impl SpatilState {
         self.resize_output(name, target.0, target.1);
     }
 
-    /// The output's scale: its logical size, `wl_output`'s scale and Familiar's. The caller
+    /// The output's scale: its logical size, `wl_output`'s scale and the shell's. The caller
     /// rearranges.
     pub(crate) fn set_output_scale(&mut self, name: &str, scale: f64) {
         let scale = scale.clamp(0.5, 4.0);
@@ -184,7 +184,7 @@ impl SpatilState {
         tracing::info!("output {name} scale {scale}");
     }
 
-    /// After outputs moved, turned or came and went: the layout, Familiar, the pointer, layers,
+    /// After outputs moved, turned or came and went: the layout, the shell, the pointer, layers,
     /// lock surfaces and the windows over the world follow.
     pub(crate) fn outputs_rearranged(&mut self) {
         self.outputs.relayout();

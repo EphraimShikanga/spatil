@@ -7,7 +7,7 @@ use spatil_hud::widgets::{self, Style, hex};
 use crate::card::{Destination, Panel, Slider, Target, Toggle};
 use crate::control::ControlData;
 use crate::sample::Source;
-use crate::Familiar;
+use crate::Shell;
 use crate::sample::PrivacyRow;
 use crate::signs::{IN_A_LINE, Mark};
 use crate::system::Request;
@@ -99,7 +99,7 @@ pub fn battery_detail(battery: &crate::control::Battery) -> String {
     }
 }
 
-impl Familiar {
+impl Shell {
     fn hit(&mut self, c: &mut Canvas, id: &str, target: Target, rect: [f32; 4]) {
         self.hit_area(c, id, target, rect);
     }

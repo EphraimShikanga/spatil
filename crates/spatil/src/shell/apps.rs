@@ -8,12 +8,12 @@ use std::time::Duration;
 use notify::{EventKind, RecursiveMode, Watcher};
 use smithay::reexports::calloop::channel::{Event, Sender as Reports, channel};
 use spatil_config::SessionState;
-use spatil_familiar::drawer::{DrawerApp, Shelf, icon_key, icon_size};
+use spatil_shell::drawer::{DrawerApp, Shelf, icon_key, icon_size};
 use spatil_services::apps::{self, App};
 use spatil_services::tray::TrayPixmap;
 use spatil_services::tray::icon::icon_fitted;
 
-use crate::familiar::host::since_1970;
+use crate::shell::host::since_1970;
 use crate::state::SpatilState;
 
 /// An install touches many files; the folders are read again once they have been still this long.
@@ -45,11 +45,11 @@ pub struct AppsRuntime {
 impl SpatilState {
     /// Every frame: the first reading, the icons at the drawer's scale, and those that have come.
     pub(crate) fn tick_apps(&mut self) {
-        if !self.familiar.params.enabled || self.familiar.sampled || !super::services::live_services() {
+        if !self.shell.params.enabled || self.shell.sampled || !super::services::live_services() {
             return;
         }
         if self.apps.worker.is_none() {
-            self.familiar.set_pins(SessionState::load().shell.pinned_apps);
+            self.shell.set_pins(SessionState::load().shell.pinned_apps);
             self.weigh_apps();
             self.apps.worker = Some(self.start_reading_apps());
         }
@@ -92,7 +92,7 @@ impl SpatilState {
             kind: app.generic.clone().unwrap_or_default(),
             keywords: app.keywords.clone(),
         };
-        self.familiar.set_apps(list.iter().map(shown).collect());
+        self.shell.set_apps(list.iter().map(shown).collect());
         let there: HashSet<&str> = list.iter().map(|app| app.id.as_str()).collect();
         let gone = |key: &String| {
             let id = key.strip_prefix("app:").and_then(|key| key.split_once(':')).map(|(_, id)| id);
@@ -110,7 +110,7 @@ impl SpatilState {
         if state.shell.picked_apps.forget(today, days) {
             state.save();
         }
-        self.familiar.set_habits(state.shell.picked_apps.weights(today, days));
+        self.shell.set_habits(state.shell.picked_apps.weights(today, days));
     }
 
     pub(crate) fn count_pick(&mut self, id: &str) {
@@ -121,7 +121,7 @@ impl SpatilState {
         let mut state = SessionState::load();
         state.shell.picked_apps.pick(id, today, days);
         state.save();
-        self.familiar.set_habits(state.shell.picked_apps.weights(today, days));
+        self.shell.set_habits(state.shell.picked_apps.weights(today, days));
     }
 
     pub(crate) fn save_pins(&mut self, pins: Vec<String>) {

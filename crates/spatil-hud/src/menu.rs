@@ -76,7 +76,7 @@ impl MenuRuntime {
         self.open.is_some()
     }
 
-    /// Opens `root` beside `anchor` under `key`; a `familiar:` bus routes choices back in.
+    /// Opens `root` beside `anchor` under `key`; a `shell:` bus routes choices back in.
     pub fn open_root(&mut self, key: String, bus: String, root: MenuNode, anchor: [f32; 4]) {
         self.open = Some(OpenMenu { key, bus, path: String::new(), root, trail: Vec::new(), highlighted: None, anchor });
     }

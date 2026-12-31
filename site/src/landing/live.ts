@@ -9,7 +9,7 @@ import { wireMemory } from './memory';
 import { wireIdle } from './idle';
 import { wireSound } from './sound';
 import { wireWorlds } from './worlds';
-import { wireFamiliar, type FamiliarHost, type FamiliarView } from './familiar';
+import { wireShell, type ShellHost, type ShellView } from './orb';
 import { wireAsk } from './ask';
 import { wireSettings } from './settings';
 import { wireLaptop } from './laptop';
@@ -87,7 +87,7 @@ export interface Spatil {
 export interface Module {
   default: (opts: { module_or_path: string }) => Promise<unknown>;
   Spatil: { start(canvas: HTMLCanvasElement, backend: string, layout: string, w: number, h: number): Promise<Spatil> };
-  FamiliarView: { start(canvas: HTMLCanvasElement, backend: string): Promise<FamiliarView> };
+  ShellView: { start(canvas: HTMLCanvasElement, backend: string): Promise<ShellView> };
   ScreensView: ScreensModule;
   load_fonts(files: Uint8Array[]): void;
   accents(): string;
@@ -130,7 +130,7 @@ export class Landing {
   readonly onNight: ((on: boolean) => void)[] = [];
   /** What keeps the page from dimming when nobody is looking. */
   readonly awake = new Set<string>();
-  familiar: FamiliarHost | null = null;
+  shell: ShellHost | null = null;
   build: 'webgpu' | 'webgl' = 'webgl';
   private wall: Wall | null = null;
   private raf = 0;
@@ -197,7 +197,7 @@ export class Landing {
     wireIdle(this);
     wireSound(this);
     wireWorlds(this);
-    wireFamiliar(this);
+    wireShell(this);
     wireAsk(this);
     wireSettings(this);
     wireLaptop(this);

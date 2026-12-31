@@ -321,7 +321,7 @@ impl SpatilState {
             "body": self.body_report(),
             "workspace": self.village_here(),
             "workspaces": self.villages_report(),
-            "chooser": self.familiar.chooser_report(),
+            "chooser": self.shell.chooser_report(),
             "drag": self.drag_report(),
             "names": self.names_report(),
             "switch_candidate": self.switch_candidate().0,

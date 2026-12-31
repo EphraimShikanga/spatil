@@ -1,8 +1,8 @@
-//! Familiar's orb and the card surface it grows into: parameters, uniform and pipeline.
+//! The orb and the card surface it grows into: parameters, uniform and pipeline.
 
 use bytemuck::{Pod, Zeroable};
 
-use spatil_config::{Corner, FocusedOrb, Shell, parse_hex_color};
+use spatil_config::{Corner, FocusedOrb, ShellConfig, parse_hex_color};
 
 /// The ambient second hand's tip, 24 of the face's 28 design units.
 pub const SECOND_HAND: f32 = 24.0 / 28.0;
@@ -67,7 +67,7 @@ impl OrbPalette {
 }
 
 impl OrbParams {
-    pub fn from_config(shell: &Shell) -> Self {
+    pub fn from_config(shell: &ShellConfig) -> Self {
         let corner = Corner::parse(&shell.orb_corner).unwrap_or_else(|| {
             tracing::warn!(
                 "unknown orb_corner {:?}; falling back to bottom_right",

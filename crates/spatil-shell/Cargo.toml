@@ -1,6 +1,6 @@
 [package]
-name = "spatil-familiar"
-description = "Familiar: the orb, its control centre and its on-screen displays, drawn from a plain model of the system"
+name = "spatil-shell"
+description = "The shell: the orb, its control centre and its on-screen displays, drawn from a plain model of the system"
 version.workspace = true
 edition.workspace = true
 license.workspace = true

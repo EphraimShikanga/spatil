@@ -1,4 +1,4 @@
-use spatil::{backend, familiar, log_ring};
+use spatil::{backend, shell, log_ring};
 use spatil_config::SpatilConfig;
 
 fn main() {
@@ -31,7 +31,7 @@ fn main() {
         return;
     }
     if std::env::args().any(|a| a == "--tray-probe") {
-        familiar::tray::probe();
+        shell::tray::probe();
         return;
     }
     #[cfg(feature = "design-fixture")]

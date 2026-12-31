@@ -6,10 +6,10 @@ use std::time::Duration;
 use smithay::reexports::calloop::EventLoop;
 use smithay::reexports::wayland_server::Display;
 use spatil_config::{Corner, FocusedOrb, SpatilConfig};
-use spatil_familiar::drawer::DrawerKey;
-use spatil_familiar::module::ModuleId;
-use spatil_familiar::sample::PrivacyRow;
-use spatil_familiar::system::NowPlaying;
+use spatil_shell::drawer::DrawerKey;
+use spatil_shell::module::ModuleId;
+use spatil_shell::sample::PrivacyRow;
+use spatil_shell::system::NowPlaying;
 use spatil_hud::render::snapshot::Snapshotter;
 
 use super::drawer::{SIZE, backdrop};
@@ -59,7 +59,7 @@ fn pictures(out_dir: &Path, behind: &Path) -> Result<(), String> {
     let mut state = SpatilState::new(display.handle(), event_loop.handle(), event_loop.get_signal(), gpu, config);
     headless_output(&mut state, SIZE);
     std::mem::forget(display);
-    state.familiar.freeze_orb_clock(MOCKUP_TIME);
+    state.shell.freeze_orb_clock(MOCKUP_TIME);
     state.rearrange_layers();
 
     let mut clock = 1.0e6;
@@ -68,7 +68,7 @@ fn pictures(out_dir: &Path, behind: &Path) -> Result<(), String> {
         state.reset_for_fixture();
         state.prepare_fixture();
         backdrop(&mut state, Some(behind), shot.scene);
-        let f = &mut state.familiar;
+        let f = &mut state.shell;
         f.preview_orb_corner(shot.corner);
         f.params.focused = shot.focused;
         (f.agent.alerts, f.agent.focus) = (shot.alerts, shot.held);
@@ -89,10 +89,10 @@ fn pictures(out_dir: &Path, behind: &Path) -> Result<(), String> {
         let mut left = 2500.0;
         while left > 0.01 {
             state.last_input = std::time::Instant::now();
-            state.familiar_facts();
-            let f = &mut state.familiar;
+            state.shell_facts();
+            let f = &mut state.shell;
             f.timer.now = if shot.timer { 6 * MINUTE } else { 0 };
-            f.pointer = spatil_familiar::geom::Point::new(960.0, 540.0);
+            f.pointer = spatil_shell::geom::Point::new(960.0, 540.0);
             f.focused = shot.scene.starts_with("focused") && !shot.label;
             f.stands_aside = shot.scene.starts_with("fullscreen");
             f.kept_by = shot.kept_by.iter().map(|app| app.to_string()).collect();
@@ -104,8 +104,8 @@ fn pictures(out_dir: &Path, behind: &Path) -> Result<(), String> {
             f.tick_tooltip(FRAME_MS);
             left -= FRAME_MS;
         }
-        state.draw_familiar_for_fixture();
-        state.familiar.publish_hud_text(&mut state.wgpu_state.hud);
+        state.draw_shell_for_fixture();
+        state.shell.publish_hud_text(&mut state.wgpu_state.hud);
         match capture_frame(&shooter, &mut state, name) {
             Ok(path) => println!("{}", path.display()),
             Err(err) => eprintln!("hud-snapshot {name}: {err}"),

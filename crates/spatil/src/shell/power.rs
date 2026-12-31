@@ -6,8 +6,8 @@ use spatil_services::power::{self, BatteryStatus, BatteryUpdate};
 use spatil_services::power_profiles::{self, Charge, PowerEvent, PowerRequest, Profiles};
 use spatil_services::tray::TrayPixmap;
 
-use crate::familiar::control::Battery;
-use crate::familiar::module::{ModuleId, ModuleState};
+use crate::shell::control::Battery;
+use crate::shell::module::{ModuleId, ModuleState};
 use crate::state::SpatilState;
 
 /// What the Power panel reads beyond the overview's `control::Battery`.

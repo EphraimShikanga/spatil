@@ -1,4 +1,4 @@
-//! Familiar's host: the system's facts and data go in, its requests come out.
+//! The shell's host: the system's facts and data go in, its requests come out.
 
 use std::collections::HashSet;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
@@ -7,9 +7,9 @@ use smithay::desktop::layer_map_for_output;
 use smithay::reexports::calloop::timer::{TimeoutAction, Timer};
 use smithay::utils::{Logical, Point, Rectangle};
 use spatil_config::{Corner, SceneMode, SessionState};
-use spatil_familiar::system::{self, AlertRequest, BtRow, MediaRequest, Request, Sources, WifiRequest};
-use spatil_familiar::tuck::Reach;
-use spatil_familiar::{Familiar, geom};
+use spatil_shell::system::{self, AlertRequest, BtRow, MediaRequest, Request, Sources, WifiRequest};
+use spatil_shell::tuck::Reach;
+use spatil_shell::{Shell, geom};
 use spatil_hud::widgets;
 use spatil_services::bluez::{BtRequest, Group};
 use spatil_services::logind::LogindRequest;
@@ -23,11 +23,11 @@ use spatil_services::{calendar_model, nm};
 
 use crate::capture::choosing::{Purpose, Wanted};
 use crate::cursor::FlightCursor;
-use crate::familiar::card::{Panel, Slider};
-use crate::familiar::control::WifiNetwork;
-use crate::familiar::level::LevelKind;
-use crate::familiar::module::{ModuleId, ModuleState};
-use crate::familiar::sample::{BtState, Source};
+use crate::shell::card::{Panel, Slider};
+use crate::shell::control::WifiNetwork;
+use crate::shell::level::LevelKind;
+use crate::shell::module::{ModuleId, ModuleState};
+use crate::shell::sample::{BtState, Source};
 use crate::state::SpatilState;
 use crate::state::glass::GAP;
 
@@ -131,15 +131,15 @@ fn nm_network(net: &WifiNetwork) -> nm::WifiNetwork {
 }
 
 impl SpatilState {
-    /// Runs something Familiar does, then what it asked for.
-    pub fn familiar_do<R>(&mut self, act: impl FnOnce(&mut Familiar) -> R) -> R {
-        self.familiar_facts();
-        let out = act(&mut self.familiar);
-        self.run_familiar_requests();
+    /// Runs something the shell does, then what it asked for.
+    pub fn shell_do<R>(&mut self, act: impl FnOnce(&mut Shell) -> R) -> R {
+        self.shell_facts();
+        let out = act(&mut self.shell);
+        self.run_shell_requests();
         out
     }
 
-    /// The HUD rect of layer-shell's free zone on Familiar's output.
+    /// The HUD rect of layer-shell's free zone on the shell's output.
     pub fn orb_zone(&self) -> Rectangle<i32, Logical> {
         match self.hud_slot() {
             Some(slot) => layer_map_for_output(&slot.output).non_exclusive_zone(),
@@ -147,9 +147,9 @@ impl SpatilState {
         }
     }
 
-    /// The free zone in Familiar's own units.
-    pub(crate) fn familiar_zone(&self) -> geom::Rect {
-        let k = self.familiar_divisor();
+    /// The free zone in the shell's own units.
+    pub(crate) fn shell_zone(&self) -> geom::Rect {
+        let k = self.shell_divisor();
         let r = self.orb_zone();
         let units = |v: i32| (v as f64 / k).round() as i32;
         geom::Rect::new(units(r.loc.x), units(r.loc.y), units(r.size.w), units(r.size.h))
@@ -168,61 +168,61 @@ impl SpatilState {
         }
     }
 
-    pub(crate) fn familiar_facts(&mut self) {
-        let zone = self.familiar_zone();
-        // A fullscreen window has the whole screen: the orb and all of Familiar's HUD stand aside.
+    pub(crate) fn shell_facts(&mut self) {
+        let zone = self.shell_zone();
+        // A fullscreen window has the whole screen: the orb and all of the HUD stand aside.
         let home = self.orb_slot().map(|p| p.name().to_string()).unwrap_or_default();
         let stands_aside = self.fullscreen_on(&home).is_some();
         let locked = self.session_locked();
         let dimmed = self.idle_dimmed();
         let pointer = self.hud_point(self.pointer_location);
         let focused = !stands_aside && (!self.glasses.shown(&home).is_empty() || self.waits_on_glass(&home));
-        let gap = (GAP as f64 / self.familiar_divisor()) as f32;
-        let familiar = &mut self.familiar;
-        (familiar.focused, familiar.gap) = (focused, gap);
-        familiar.now_ms = self.start_time.elapsed().as_secs_f64() * 1000.0;
-        familiar.seconds_of_day = seconds_of_day();
-        familiar.timer.now = boot_ms();
-        familiar.idle_for_ms = self.last_input.elapsed().as_secs_f32() * 1000.0;
-        familiar.zone = zone;
-        familiar.pointer = pointer;
-        familiar.locked = locked;
-        familiar.stands_aside = stands_aside;
-        familiar.dimmed = dimmed;
+        let gap = (GAP as f64 / self.shell_divisor()) as f32;
+        let shell = &mut self.shell;
+        (shell.focused, shell.gap) = (focused, gap);
+        shell.now_ms = self.start_time.elapsed().as_secs_f64() * 1000.0;
+        shell.seconds_of_day = seconds_of_day();
+        shell.timer.now = boot_ms();
+        shell.idle_for_ms = self.last_input.elapsed().as_secs_f32() * 1000.0;
+        shell.zone = zone;
+        shell.pointer = pointer;
+        shell.locked = locked;
+        shell.stands_aside = stands_aside;
+        shell.dimmed = dimmed;
     }
 
-    fn run_familiar_requests(&mut self) {
-        let requests = std::mem::take(&mut self.familiar.requests);
+    fn run_shell_requests(&mut self) {
+        let requests = std::mem::take(&mut self.shell.requests);
         if requests.is_empty() {
             return;
         }
         for request in requests {
-            self.familiar_request(request);
+            self.shell_request(request);
         }
-        self.fill_familiar(&self.shell_modules());
+        self.fill_shell(&self.shell_modules());
     }
 
     /// The system as the panels show it; the long lists only for a panel on the surface.
-    fn fill_familiar(&mut self, modules: &[ModuleState]) {
-        self.familiar.world = match self.config.scene_graph.scene_mode() {
+    fn fill_shell(&mut self, modules: &[ModuleState]) {
+        self.shell.world = match self.config.scene_graph.scene_mode() {
             SceneMode::Strata => "Strata",
             SceneMode::Aether => "Aether",
         };
-        self.familiar.module_names = modules
+        self.shell.module_names = modules
             .iter()
             .map(|m| (m.id.clone(), sanitize(if m.tooltip.is_empty() { &m.label } else { &m.tooltip })))
             .collect();
-        self.familiar.system.now_playing = self.now_playing.as_ref().map(|now| system::NowPlaying {
+        self.shell.system.now_playing = self.now_playing.as_ref().map(|now| system::NowPlaying {
             title: now.track.title.clone(),
             artist: now.track.artist.clone(),
             playing: now.playback == Playback::Playing,
             progress: now.progress(),
         });
-        if self.familiar.sampled {
+        if self.shell.sampled {
             return;
         }
-        self.familiar.sources = Sources {
-            displays: spatil_familiar::sample::Source::Live,
+        self.shell.sources = Sources {
+            displays: spatil_shell::sample::Source::Live,
             wifi: source(self.net.wifi_available),
             bluetooth: source(self.bt.is_some()),
             sound: source(self.sound.as_ref().is_some_and(|s| !s.sinks.is_empty())),
@@ -230,13 +230,13 @@ impl SpatilState {
             calendar: source(self.calendar.model.is_live()),
             session: source(self.logind.gates.is_some()),
             alerts: source(self.notify.live()),
-            capture: spatil_familiar::sample::Source::Live,
+            capture: spatil_shell::sample::Source::Live,
         };
-        self.familiar.control = self.live_control_data(modules);
-        self.familiar.system.sound = self.sound_shown();
-        self.familiar.system.levels = self.levels_shown();
-        self.familiar.system.power = self.power_shown();
-        self.familiar.system.session = system::Session {
+        self.shell.control = self.live_control_data(modules);
+        self.shell.system.sound = self.sound_shown();
+        self.shell.system.levels = self.levels_shown();
+        self.shell.system.power = self.power_shown();
+        self.shell.system.session = system::Session {
             gates: self.logind.gates.map(|g| system::Gates {
                 sleep: g.sleep,
                 log_out: g.log_out,
@@ -245,19 +245,19 @@ impl SpatilState {
             }),
             running: self.logind.running.clone(),
         };
-        self.familiar.system.privacy = self.privacy_shown();
-        if self.familiar.card.shows(Panel::Displays) {
-            self.familiar.system.displays = self.displays_shown();
+        self.shell.system.privacy = self.privacy_shown();
+        if self.shell.card.shows(Panel::Displays) {
+            self.shell.system.displays = self.displays_shown();
         }
-        if self.familiar.card.shows(Panel::Bluetooth) {
-            self.familiar.system.bluetooth = self.bluetooth_shown();
+        if self.shell.card.shows(Panel::Bluetooth) {
+            self.shell.system.bluetooth = self.bluetooth_shown();
         }
-        if self.familiar.card.shows(Panel::Calendar) {
-            self.familiar.system.calendar = self.calendar_shown();
+        if self.shell.card.shows(Panel::Calendar) {
+            self.shell.system.calendar = self.calendar_shown();
         }
-        if self.familiar.card.shows(Panel::Alerts) {
+        if self.shell.card.shows(Panel::Alerts) {
             self.notify.drawn = self.notify.model.view(&Stamp::now());
-            self.familiar.system.alerts = self.alerts_shown();
+            self.shell.system.alerts = self.alerts_shown();
         }
     }
 
@@ -269,7 +269,7 @@ impl SpatilState {
             outputs: sound
                 .sinks
                 .iter()
-                .map(|s| crate::familiar::sample::SoundOutput { name: sanitize(&s.name), icon: s.icon.design_icon() })
+                .map(|s| crate::shell::sample::SoundOutput { name: sanitize(&s.name), icon: s.icon.design_icon() })
                 .collect(),
             chosen: sound.default_sink,
             apps: sound.apps.iter().map(|a| (sanitize(&a.name), a.volume)).collect(),
@@ -285,7 +285,7 @@ impl SpatilState {
             None => self.audio_status.as_ref().map_or((0.0, false), |a| (a.volume, false)),
         };
         let (brightness, display) = match self.brightness_target(self.pointer_output().as_deref()) {
-            crate::familiar::ddc::BrightnessTarget::Ddc(name) => {
+            crate::shell::ddc::BrightnessTarget::Ddc(name) => {
                 (self.ddc.as_ref().and_then(|d| d.level(&name)).unwrap_or(0.0), self.monitor_label(&name))
             }
             _ => (
@@ -304,7 +304,7 @@ impl SpatilState {
             display,
             mic_muted: self.mic_muted(),
             mic: input.map_or_else(|| "Microphone".to_string(), |s| sanitize(&s.name)),
-            layout: std::mem::take(&mut self.familiar.system.levels.layout),
+            layout: std::mem::take(&mut self.shell.system.levels.layout),
         }
     }
 
@@ -350,7 +350,7 @@ impl SpatilState {
     fn calendar_shown(&mut self) -> system::Calendar {
         let now = calendar_model::local_now();
         let today = calendar_model::ical::date_of(now);
-        let (year, month) = self.familiar.card.calendar.unwrap_or((today.0, today.1));
+        let (year, month) = self.shell.card.calendar.unwrap_or((today.0, today.1));
         self.calendar.sync(today, (year, month));
         let model = &self.calendar.model;
         system::Calendar {
@@ -358,7 +358,7 @@ impl SpatilState {
             events: model
                 .upcoming(now)
                 .into_iter()
-                .map(|u| crate::familiar::sample::CalendarEvent {
+                .map(|u| crate::shell::sample::CalendarEvent {
                     date: u.date,
                     start: u.start,
                     end: u.end,
@@ -377,11 +377,11 @@ impl SpatilState {
         }
     }
 
-    fn familiar_request(&mut self, request: Request) {
+    fn shell_request(&mut self, request: Request) {
         match request {
             Request::CardOpened => self.on_card_opened(),
             Request::WorkspaceMenu(id) => self.name_menu_chosen(id),
-            Request::PanelOpened(panel) => self.familiar_panel_opened(panel),
+            Request::PanelOpened(panel) => self.shell_panel_opened(panel),
             Request::Wifi(request) => self.wifi_request(request),
             Request::BluetoothPower(on) => self.set_bluetooth_powered(on),
             Request::BluetoothDevice(path) => self.bluetooth_device_action(path),
@@ -407,7 +407,7 @@ impl SpatilState {
                 MediaRequest::Next => MprisRequest::Next,
                 MediaRequest::Volume(step) => return self.mpris_request(|bus| MprisRequest::Volume(bus, step)),
             }),
-            Request::OpenLink(link) => crate::familiar::calendar::open_link(&link),
+            Request::OpenLink(link) => crate::shell::calendar::open_link(&link),
             Request::PrivacyStop(i) => self.privacy_stop(i),
             Request::PrivacyFly(i) => self.privacy_fly(i),
             Request::StopSharing => self.stop_sharing(),
@@ -423,29 +423,29 @@ impl SpatilState {
                 state.save();
             }
             Request::Capture => {
-                let (set, delay) = (&self.familiar.capture, self.familiar.capture_delay_s());
+                let (set, delay) = (&self.shell.capture, self.shell.capture_delay_s());
                 let purpose = Purpose::Picture { copy: set.clipboard };
                 let wanted = Wanted { target: set.target, delay: Duration::from_secs(delay.into()), cursor: set.cursor, purpose };
                 self.want_picture(wanted);
             }
             Request::Record => {
-                let (set, delay) = (&self.familiar.capture.video, self.familiar.video_delay_s());
+                let (set, delay) = (&self.shell.capture.video, self.shell.video_delay_s());
                 let purpose = Purpose::Record { sound: set.sound, by_key: false };
                 let wanted = Wanted { target: set.target, delay: Duration::from_secs(delay.into()), cursor: set.cursor, purpose };
                 self.want_picture(wanted);
             }
             Request::StopRecording => self.stop_recording(),
             Request::OpenRecording => {
-                self.familiar.show_recording_side();
+                self.shell.show_recording_side();
                 self.open_when_home(Panel::Capture);
             }
             Request::SaveCapture => {
-                let (set, delay_s) = (self.familiar.capture.clone(), self.familiar.capture_delay_s());
+                let (set, delay_s) = (self.shell.capture.clone(), self.shell.capture_delay_s());
                 let mut state = SessionState::load();
                 (state.capture.target, state.capture.delay_s) = (set.target.key().to_string(), delay_s);
                 (state.capture.cursor, state.capture.clipboard) = (set.cursor, set.clipboard);
                 let (video, saved) = (&set.video, &mut state.capture.recording);
-                (saved.target, saved.delay_s) = (video.target.key().to_string(), self.familiar.video_delay_s());
+                (saved.target, saved.delay_s) = (video.target.key().to_string(), self.shell.video_delay_s());
                 (saved.cursor, saved.sound) = (video.cursor, video.sound.key().to_string());
                 state.save();
             }
@@ -455,7 +455,7 @@ impl SpatilState {
             Request::GoToWorkspace(number) => self.go_to_village(number),
             Request::OpenPanel(panel) => {
                 if panel == Panel::Capture {
-                    self.familiar.show_screenshot_side();
+                    self.shell.show_screenshot_side();
                 }
                 self.open_when_home(panel);
             }
@@ -466,7 +466,7 @@ impl SpatilState {
         }
     }
 
-    fn familiar_panel_opened(&mut self, panel: Panel) {
+    fn shell_panel_opened(&mut self, panel: Panel) {
         match panel {
             Panel::Wifi => self.scan_while_open(),
             Panel::Bluetooth => self.discover_while_open(),
@@ -477,7 +477,7 @@ impl SpatilState {
 
     /// RequestScan now and every 15s while the Wi-Fi panel stays open.
     fn scan_while_open(&mut self) {
-        if self.familiar.sampled || self.net_requests.is_none() {
+        if self.shell.sampled || self.net_requests.is_none() {
             return;
         }
         self.network_request(NetRequest::Scan);
@@ -486,7 +486,7 @@ impl SpatilState {
         }
         let timer = Timer::from_duration(SCAN_EVERY);
         let token = self.loop_handle.insert_source(timer, |_, _, state: &mut SpatilState| {
-            if state.familiar.orb_expanded() && state.familiar.card.top() == Panel::Wifi {
+            if state.shell.orb_expanded() && state.shell.card.top() == Panel::Wifi {
                 state.network_request(NetRequest::Scan);
                 TimeoutAction::ToDuration(SCAN_EVERY)
             } else {
@@ -502,7 +502,7 @@ impl SpatilState {
 
     /// StartDiscovery now; StopDiscovery once the Bluetooth panel is no longer on top.
     fn discover_while_open(&mut self) {
-        if self.familiar.sampled || self.bt_requests.is_none() {
+        if self.shell.sampled || self.bt_requests.is_none() {
             return;
         }
         self.bluetooth_request(BtRequest::StartDiscovery);
@@ -511,7 +511,7 @@ impl SpatilState {
         }
         let timer = Timer::from_duration(DISCOVERY_CHECK);
         let token = self.loop_handle.insert_source(timer, |_, _, state: &mut SpatilState| {
-            if state.familiar.orb_expanded() && state.familiar.card.top() == Panel::Bluetooth {
+            if state.shell.orb_expanded() && state.shell.card.top() == Panel::Bluetooth {
                 TimeoutAction::ToDuration(DISCOVERY_CHECK)
             } else {
                 state.bluetooth_request(BtRequest::StopDiscovery);
@@ -529,7 +529,7 @@ impl SpatilState {
         let request = match request {
             WifiRequest::Power(on) => return self.set_wireless_enabled(on),
             WifiRequest::Disconnect => {
-                if !self.familiar.sampled && self.net.connecting {
+                if !self.shell.sampled && self.net.connecting {
                     self.net.current = None;
                     self.net.connecting = false;
                 }
@@ -550,7 +550,7 @@ impl SpatilState {
     /// The current-network group shows `net` as "Connecting…" at once; NetworkManager's
     /// state replaces it as soon as the worker hears back.
     fn wifi_begin(&mut self, net: &WifiNetwork) {
-        if !self.familiar.sampled {
+        if !self.shell.sampled {
             self.net.current = Some(nm_network(net));
             self.net.connecting = true;
         }
@@ -601,32 +601,32 @@ impl SpatilState {
 
     /// A module's own settings application, shown spotlit.
     pub fn launch_module(&mut self, id: &ModuleId) {
-        match crate::familiar::launch::resolve(id, &self.config.shell) {
+        match crate::shell::launch::resolve(id, &self.config.shell) {
             Some(command) => {
-                if crate::familiar::launch::spawn(&command) {
+                if crate::shell::launch::spawn(&command) {
                     self.expect_centred_window();
-                    self.familiar.close_orb();
+                    self.shell.close_orb();
                 }
             }
-            None => tracing::warn!("{}", crate::familiar::launch::describe_missing(id)),
+            None => tracing::warn!("{}", crate::shell::launch::describe_missing(id)),
         }
     }
 
     /// The orb's corner and the Capture panel, as they were left.
-    pub fn restore_familiar(&mut self, state: &SessionState) {
+    pub fn restore_shell(&mut self, state: &SessionState) {
         self.hud_output = state.shell.orb_output.clone();
         self.restore_capture(&state.capture);
         let Some(name) = state.shell.orb_corner.as_deref() else {
             return;
         };
         match Corner::parse(name) {
-            Some(corner) => self.familiar.preview_orb_corner(corner),
+            Some(corner) => self.shell.preview_orb_corner(corner),
             None => tracing::warn!("ignoring unknown saved orb_corner {name:?}"),
         }
     }
 
     pub fn forget_orb_corner(&mut self) {
-        if self.familiar.unpin_orb_corner() {
+        if self.shell.unpin_orb_corner() {
             let mut state = SessionState::load();
             state.shell.orb_corner = None;
             state.shell.orb_output = None;
@@ -638,7 +638,7 @@ impl SpatilState {
     /// A Level change: shows or updates the strip and the dial for `kind`.
     pub fn show_level(&mut self, kind: LevelKind, pinned: Option<(f32, bool)>) {
         self.read_level(kind);
-        self.familiar_do(|f| f.show_level(kind, pinned));
+        self.shell_do(|f| f.show_level(kind, pinned));
     }
 
     /// `level` over IPC: a kind by name, with its value and mute.
@@ -646,15 +646,15 @@ impl SpatilState {
         if let Some(kind) = LevelKind::parse(kind) {
             self.read_level(kind);
         }
-        self.familiar_do(|f| f.level_command(kind, args))
+        self.shell_do(|f| f.level_command(kind, args))
     }
 
     /// Level reads the system now rather than at the next frame.
     fn read_level(&mut self, kind: LevelKind) {
-        if kind == LevelKind::Layout && !self.familiar.sampled {
-            self.familiar.system.levels.layout = self.current_layout();
+        if kind == LevelKind::Layout && !self.shell.sampled {
+            self.shell.system.levels.layout = self.current_layout();
         }
-        self.fill_familiar(&self.shell_modules());
+        self.fill_shell(&self.shell_modules());
     }
 
     /// The active xkb layout's name and its short code.
@@ -667,69 +667,69 @@ impl SpatilState {
             let layout = xkb.active_layout();
             (xkb.layout_name(layout).to_string(), layout.0 as usize)
         });
-        let code = crate::familiar::level::layout_code(&self.config.keyboard.xkb_layout, index, &name);
+        let code = crate::shell::level::layout_code(&self.config.keyboard.xkb_layout, index, &name);
         (name, code)
     }
 
-    pub fn tick_familiar(&mut self, dt_ms: f32) {
+    pub fn tick_shell(&mut self, dt_ms: f32) {
         self.sync_hud();
         self.tick_apps();
         self.tick_drawer();
         self.tick_notifications();
         let modules = self.shell_modules();
-        self.familiar_facts();
-        self.fill_familiar(&modules);
+        self.shell_facts();
+        self.fill_shell(&modules);
         self.show_what_is_open();
-        self.familiar.reach = self.reach();
-        let was_whole = self.familiar.orb_whole();
-        self.familiar.tick_orb(dt_ms);
+        self.shell.reach = self.reach();
+        let was_whole = self.shell.orb_whole();
+        self.shell.tick_orb(dt_ms);
         if self.drawer_crossed() {
             self.sync_hud();
-            self.familiar_facts();
-            self.familiar.tick_orb(0.0);
+            self.shell_facts();
+            self.shell.tick_orb(0.0);
         }
-        if self.familiar.focused && self.familiar.orb_whole() != was_whole && self.familiar.reach == Reach::Free {
+        if self.shell.focused && self.shell.orb_whole() != was_whole && self.shell.reach == Reach::Free {
             self.point_if_still();
         }
-        self.cursor_hidden = self.familiar.flight.is_some();
-        self.cursor.flight = self.familiar.flight.map(|flight| FlightCursor {
+        self.cursor_hidden = self.shell.flight.is_some();
+        self.cursor.flight = self.shell.flight.map(|flight| FlightCursor {
             pos: flight.cursor_pos,
             alpha: flight.arrow_alpha,
             angle: flight.arrow_angle,
             shrink: flight.arrow_shrink,
         });
         self.sync_module_icons(&modules);
-        self.familiar.trouble = trouble(&modules);
+        self.shell.trouble = trouble(&modules);
         let hud = &mut self.wgpu_state.hud;
         hud.panels.clear();
         hud.text_runs.clear();
         hud.segments.clear();
-        self.familiar.draw(hud);
-        self.wgpu_state.orb_frame = self.familiar.frame.clone();
-        self.wgpu_state.gap_lines = self.familiar.gap_lines();
+        self.shell.draw(hud);
+        self.wgpu_state.orb_frame = self.shell.frame.clone();
+        self.wgpu_state.gap_lines = self.shell.gap_lines();
         let on = self.drawer_output().unwrap_or_default();
-        self.wgpu_state.drawer_dim = (on, self.familiar.drawer_dim());
-        self.familiar.tick_tooltip(dt_ms);
-        self.familiar.tick_chooser(dt_ms);
-        self.familiar.tick_menu(dt_ms);
-        self.run_familiar_requests();
+        self.wgpu_state.drawer_dim = (on, self.shell.drawer_dim());
+        self.shell.tick_tooltip(dt_ms);
+        self.shell.tick_chooser(dt_ms);
+        self.shell.tick_menu(dt_ms);
+        self.run_shell_requests();
     }
 
     /// The orb as IPC and bug bundles report it, with what only the compositor knows.
     pub fn orb_report(&self) -> serde_json::Value {
-        let mut report = self.familiar.orb_report();
+        let mut report = self.shell.orb_report();
         report["idle_for_ms"] = (self.last_input.elapsed().as_millis() as u64).into();
         report["seconds_of_day"] = seconds_of_day().into();
         report["notifications"] = self.notify_report();
         report["crown"]["now_playing"] = self.now_playing.as_ref().map(|n| n.report()).into();
         report["capture"] = self.choosing_report();
         report["output"] = self.orb_slot().map(|s| s.name().to_string()).into();
-        report["drawer"]["output"] = self.hud_slot().filter(|_| self.familiar.drawer.out()).map(|s| s.name().to_string()).into();
+        report["drawer"]["output"] = self.hud_slot().filter(|_| self.shell.drawer.out()).map(|s| s.name().to_string()).into();
         report
     }
 
     pub fn text_report(&self) -> serde_json::Value {
-        let mut report = self.familiar.text_report(&self.wgpu_state.hud);
+        let mut report = self.shell.text_report(&self.wgpu_state.hud);
         report["modules"] = self
             .shell_modules()
             .iter()

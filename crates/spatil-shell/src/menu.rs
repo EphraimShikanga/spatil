@@ -5,10 +5,10 @@ use spatil_hud::menu::{MenuNode, OpenMenu, Toggle};
 use spatil_hud::render::panel::PanelInstance;
 use spatil_hud::render::text::TextRun;
 
-use crate::Familiar;
+use crate::Shell;
 use crate::system::Request;
 
-impl Familiar {
+impl Shell {
     pub fn menu_is_open(&self) -> bool {
         self.menu.is_open()
     }
@@ -42,7 +42,7 @@ impl Familiar {
             })
             .collect();
         let root = MenuNode { children, submenu: true, ..MenuNode::default() };
-        self.open_menu(name.to_string(), format!("familiar:{name}"), String::new(), root, anchor);
+        self.open_menu(name.to_string(), format!("shell:{name}"), String::new(), root, anchor);
     }
 
     /// Other words in the open menu, which stays where it is.
@@ -121,10 +121,10 @@ impl Familiar {
             self.close_menu();
             return self.toggle_pin(&key);
         }
-        if bus == "familiar:workspace" {
+        if bus == "shell:workspace" {
             return self.ask(Request::WorkspaceMenu(id));
         }
-        if let Some(name) = bus.strip_prefix("familiar:") {
+        if let Some(name) = bus.strip_prefix("shell:") {
             let name = name.to_string();
             self.close_menu();
             self.choice_made(&name, id.max(0) as usize);

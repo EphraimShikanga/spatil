@@ -7,7 +7,7 @@ use spatil_hud::widgets::{self, Style, hex};
 use crate::card::{Panel, Target};
 use crate::sample::{CalendarEvent, Source};
 use crate::panels::{self, HeadEnd};
-use crate::Familiar;
+use crate::Shell;
 use crate::system::{Date, Request};
 
 const GAP: f32 = 10.0;
@@ -26,7 +26,7 @@ enum Section {
     Foot,
 }
 
-impl Familiar {
+impl Shell {
     fn calendar_today(&self) -> Date {
         match self.panel_source(Panel::Calendar) {
             Source::Demo => self.demo.today,

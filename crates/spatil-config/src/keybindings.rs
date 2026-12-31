@@ -101,8 +101,8 @@ pub enum Action {
     Look(Adjust),
     ResetView,
     OrbCorner(Corner),
-    /// Familiar's talk key: hold to talk, tap to type.
-    Familiar,
+    /// The agent's talk key: hold to talk, tap to type.
+    Agent,
     /// 5% on the default sink.
     Volume(Adjust),
     VolumeMute,
@@ -213,7 +213,7 @@ impl Action {
             "workspace_menu" => Some(Action::WorkspaceMenu),
             "next_monitor" => Some(Action::NextMonitor),
             "reset_view" => Some(Action::ResetView),
-            "agent" => Some(Action::Familiar),
+            "agent" => Some(Action::Agent),
             "lock" => Some(Action::Lock),
             "screenshot" => Some(Action::Screenshot(Shot::View)),
             "bug_bundle" => Some(Action::BugBundle),

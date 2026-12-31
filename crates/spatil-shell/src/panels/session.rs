@@ -7,7 +7,7 @@ use spatil_hud::widgets::{self, Style, hex};
 use crate::card::{Panel, Target};
 use crate::sample::{SessionAction, Source};
 use crate::panels::{self, HeadEnd};
-use crate::Familiar;
+use crate::Shell;
 use crate::system::{Request, SessionCommand, gated};
 
 const GAP: f32 = 12.0;
@@ -45,7 +45,7 @@ fn glyph(action: SessionAction, open: bool) -> (&'static str, Vec<(&'static str,
     }
 }
 
-impl Familiar {
+impl Shell {
     fn session_demo(&self) -> bool {
         self.panel_source(Panel::Session) == Source::Demo
     }

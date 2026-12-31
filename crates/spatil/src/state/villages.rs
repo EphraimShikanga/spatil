@@ -16,7 +16,7 @@ impl SpatilState {
             return;
         }
         if self.villages.village(number).is_none() {
-            return self.familiar.show_hint(&format!("There is no workspace {number}"));
+            return self.shell.show_hint(&format!("There is no workspace {number}"));
         }
         let last = self.used_in(number).first().copied();
         if last.is_some() && last == self.fullscreen_here() {

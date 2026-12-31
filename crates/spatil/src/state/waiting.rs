@@ -4,13 +4,13 @@ use std::time::Instant;
 
 use hecs::Entity;
 use smithay::reexports::calloop::channel::Sender;
-use spatil_familiar::drawer::{Shelf, icon_key};
+use spatil_shell::drawer::{Shelf, icon_key};
 use spatil_services::tray::TrayPixmap;
 use spatil_world::body::{Place, Travel};
 use spatil_world::landing::{self, Window};
 use spatil_world::village::{Destination, Villages};
 
-use crate::familiar::launch::app_command;
+use crate::shell::launch::app_command;
 use crate::handlers::foreign_toplevel_list::title_and_app_id;
 use crate::scene::WORLD_SCALE;
 use crate::scene::components::{PickedBy, SteppedOut, Unplaced, WaylandSurface};
@@ -69,7 +69,7 @@ impl Waiting {
 }
 
 impl SpatilState {
-    /// An app picked in the drawer. `icon` is where it was on the screen, in Familiar's pixels.
+    /// An app picked in the drawer. `icon` is where it was on the screen, in the shell's pixels.
     pub(crate) fn open_app(&mut self, id: &str, shelf: Shelf, icon: Option<[f32; 4]>) {
         let Some(app) = self.apps.list.iter().find(|app| app.id == id).cloned() else { return };
         self.count_pick(id);
@@ -97,7 +97,7 @@ impl SpatilState {
         self.clear_glass(&output);
         self.drop_focus();
         self.go_before_place(&from, stand_in, on, self.travel_under(covered, &output));
-        let k = self.familiar_divisor() as f32;
+        let k = self.shell_divisor() as f32;
         let icon = icon.map(|rect| rect.map(|side| side * k));
         let growth = self.panel_growth(&output, icon, covered);
         self.add_panel(number, app, from, stand_in, &output, growth);
@@ -292,7 +292,7 @@ impl SpatilState {
                 self.waiting.picks.leave();
                 self.panels_go_home();
             }
-            if self.familiar.drawer.is_open() {
+            if self.shell.drawer.is_open() {
                 self.waiting.picks.leave();
             }
         }

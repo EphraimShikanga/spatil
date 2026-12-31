@@ -7,7 +7,7 @@ use spatil_hud::widgets::{self, Style, hex};
 use crate::card::{Panel, Target};
 use crate::sample::{Alert, EarlierAlert, Source};
 use crate::panels::{self, HeadEnd};
-use crate::Familiar;
+use crate::Shell;
 use crate::system::{AlertRequest, Request};
 
 const GAP: f32 = 12.0;
@@ -26,7 +26,7 @@ enum Section {
 /// The empty and absent lines sit at the cards' text edge, where the list they replace would be.
 const LIST_TEXT: f32 = 70.0;
 
-impl Familiar {
+impl Shell {
     /// The Alerts cards: the live ones, or the demo's.
     pub fn alert_cards(&self) -> Vec<Alert> {
         match self.panel_source(Panel::Alerts) {

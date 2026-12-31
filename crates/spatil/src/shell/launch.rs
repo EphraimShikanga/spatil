@@ -4,10 +4,10 @@ use std::path::Path;
 use std::process::{Child, Command};
 use std::sync::Mutex;
 
-use spatil_config::Shell;
+use spatil_config::ShellConfig;
 use spatil_services::apps::{self, App};
 
-use crate::familiar::module::ModuleId;
+use crate::shell::module::ModuleId;
 
 /// What everything Spatil starts is told, beyond what it inherits.
 #[derive(Debug, Clone, Default, PartialEq)]
@@ -192,7 +192,7 @@ fn candidates(id: &ModuleId) -> &'static [&'static str] {
     }
 }
 
-fn configured<'a>(id: &ModuleId, shell: &'a Shell) -> Option<&'a str> {
+fn configured<'a>(id: &ModuleId, shell: &'a ShellConfig) -> Option<&'a str> {
     let value = match id {
         ModuleId::Network => &shell.commands.network,
         ModuleId::Bluetooth => &shell.commands.bluetooth,
@@ -213,7 +213,7 @@ pub fn on_path(binary: &str) -> bool {
     std::env::split_paths(&path).any(|dir| dir.join(binary).is_file())
 }
 
-pub fn resolve(id: &ModuleId, shell: &Shell) -> Option<String> {
+pub fn resolve(id: &ModuleId, shell: &ShellConfig) -> Option<String> {
     if let Some(configured) = configured(id, shell) {
         return Some(configured.to_string());
     }
@@ -226,7 +226,7 @@ pub fn resolve(id: &ModuleId, shell: &Shell) -> Option<String> {
 pub fn spawn(command: &str) -> bool {
     match start(&mut shell_command(command)) {
         Ok(_) => {
-            tracing::info!("familiar launched {command:?}");
+            tracing::info!("launched {command:?}");
             true
         }
         Err(err) => {
@@ -253,5 +253,5 @@ pub fn describe_missing(id: &ModuleId) -> String {
 }
 
 #[cfg(test)]
-#[path = "../tests/familiar/launch.rs"]
+#[path = "../tests/shell/launch.rs"]
 mod tests;

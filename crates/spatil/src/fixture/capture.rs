@@ -6,10 +6,10 @@ use std::time::Duration;
 use smithay::reexports::calloop::EventLoop;
 use smithay::reexports::wayland_server::Display;
 use spatil_config::{Corner, SpatilConfig, parse_hex_color};
-use spatil_familiar::card::Panel;
-use spatil_familiar::choosing::{draw_area, draw_keys};
-use spatil_familiar::picker::{Hit, Offer, Picker};
-use spatil_familiar::sample::{CaptureTarget, Source};
+use spatil_shell::card::Panel;
+use spatil_shell::choosing::{draw_area, draw_keys};
+use spatil_shell::picker::{Hit, Offer, Picker};
+use spatil_shell::sample::{CaptureTarget, Source};
 use spatil_hud::canvas::Canvas;
 use spatil_hud::render::snapshot::Snapshotter;
 
@@ -51,10 +51,10 @@ fn pictures(out_dir: &Path, behind: &Path) -> Result<(), String> {
     let mut state = SpatilState::new(display.handle(), event_loop.handle(), event_loop.get_signal(), gpu, config);
     headless_output(&mut state, SIZE);
     std::mem::forget(display);
-    state.familiar.freeze_orb_clock(MOCKUP_TIME);
-    state.familiar.sources.capture = Source::Live;
+    state.shell.freeze_orb_clock(MOCKUP_TIME);
+    state.shell.sources.capture = Source::Live;
     state.rearrange_layers();
-    state.familiar.preview_orb_corner(Corner::BottomRight);
+    state.shell.preview_orb_corner(Corner::BottomRight);
 
     let mut offers: Vec<Offer> = Vec::new();
     let named = WINDOWS.iter().map(|(name, about, picture)| (*name, *about, *picture, false));
@@ -79,10 +79,10 @@ fn pictures(out_dir: &Path, behind: &Path) -> Result<(), String> {
         let _ = event_loop.dispatch(Some(Duration::ZERO), state);
         for _ in 0..(ms / FRAME_MS) as usize {
             state.last_input = std::time::Instant::now();
-            state.familiar_facts();
-            state.familiar.sources.capture = Source::Live;
-            state.familiar.pointer = spatil_familiar::geom::Point::new(200.0, 1000.0);
-            state.familiar.tick_orb(FRAME_MS);
+            state.shell_facts();
+            state.shell.sources.capture = Source::Live;
+            state.shell.pointer = spatil_shell::geom::Point::new(200.0, 1000.0);
+            state.shell.tick_orb(FRAME_MS);
         }
     };
     let shoot = |state: &mut SpatilState, name: &str| match capture_frame(&shooter, state, name) {
@@ -92,10 +92,10 @@ fn pictures(out_dir: &Path, behind: &Path) -> Result<(), String> {
     let mut over = |state: &mut SpatilState, name: &str, scene: &str, draw: &dyn Fn(&mut Canvas)| {
         backdrop(state, Some(behind), scene);
         settle(state, 40.0);
-        state.draw_familiar_for_fixture();
+        state.draw_shell_for_fixture();
         let mut canvas = Canvas::new(&font, false);
         draw(&mut canvas);
-        state.familiar.commit_canvas(&mut state.wgpu_state.hud, canvas);
+        state.shell.commit_canvas(&mut state.wgpu_state.hud, canvas);
         shoot(state, name);
     };
     let pixels = (AREA[2] as u32, AREA[3] as u32);
@@ -120,11 +120,11 @@ fn pictures(out_dir: &Path, behind: &Path) -> Result<(), String> {
     for (mode, target) in [("strata", CaptureTarget::Window), ("aether", CaptureTarget::Workspace), ("strata", CaptureTarget::Area), ("aether", CaptureTarget::View)] {
         state.open_card_for_fixture();
         settle(&mut state, 1200.0);
-        state.familiar.capture.target = target;
-        state.familiar_do(|f| f.card_push(Panel::Capture));
+        state.shell.capture.target = target;
+        state.shell_do(|f| f.card_push(Panel::Capture));
         settle(&mut state, 1500.0);
         backdrop(&mut state, Some(behind), &format!("{mode}-world"));
-        state.draw_familiar_for_fixture();
+        state.draw_shell_for_fixture();
         shoot(&mut state, &format!("{mode}-panel-{target:?}").to_lowercase());
         state.reset_for_fixture();
     }

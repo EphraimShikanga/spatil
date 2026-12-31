@@ -41,8 +41,8 @@ fn apps_come_first_and_every_place_is_still_reached() {
     assert_eq!(destinations(false), Destination::ALL.map(Target::Destination));
 }
 
-fn sampled() -> Familiar {
-    let mut f = Familiar::new(&spatil_config::SpatilConfig::default());
+fn sampled() -> Shell {
+    let mut f = Shell::new(&spatil_config::SpatilConfig::default());
     (f.sampled, f.control) = (true, design_fixture());
     f.card.hits.push(Target::Slider(Slider::Volume), [92.0, 0.0, 216.0, 34.0]);
     (f.control.volume, f.control.muted) = (0.5, true);
@@ -50,7 +50,7 @@ fn sampled() -> Familiar {
 }
 
 /// Presses the slider, whose track is 200 long from 100, at the first place and moves to the others.
-fn drag(f: &mut Familiar, places: &[f64]) {
+fn drag(f: &mut Shell, places: &[f64]) {
     let at = |x: f64| crate::geom::Point::new(x, 17.0);
     f.slider_grab(Slider::Volume, at(places[0]));
     for x in places {

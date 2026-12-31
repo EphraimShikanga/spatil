@@ -3,7 +3,7 @@
 use spatil_hud::gap_line::{GapLine, Round};
 use spatil_hud::widgets::{hex, mix};
 
-use crate::Familiar;
+use crate::Shell;
 
 const SECOND: u64 = 1000;
 const MINUTE: u64 = 60 * SECOND;
@@ -210,7 +210,7 @@ impl TimerRuntime {
     }
 }
 
-impl Familiar {
+impl Shell {
     pub(crate) fn tick_timer(&mut self) {
         self.timer.line = self.theme.timer_line;
         self.timer.tick();
@@ -238,7 +238,7 @@ impl Familiar {
         self.timer.over.as_deref().filter(|_| !waits)
     }
 
-    /// Its end has Familiar on the screen over a fullscreen window.
+    /// Its end has the shell on the screen over a fullscreen window.
     pub(crate) fn timer_shows(&self) -> bool {
         self.timer_over().is_some() || self.timer.leaves
     }

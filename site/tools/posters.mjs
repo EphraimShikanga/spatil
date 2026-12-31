@@ -35,7 +35,7 @@ function frameChapter(n, close) {
     .map((e) => e.getBoundingClientRect());
   // What isn't a pane of the scene: the two monitors, and the control centre's open card.
   if (document.querySelector('[data-landing]').dataset.chapter === 'screens') boxes.push(document.querySelector('[data-desk]').getBoundingClientRect());
-  if (document.documentElement.dataset.familiarLive) boxes.push({ left: 1028, top: 367, right: 1408, bottom: 876 });
+  if (document.documentElement.dataset.shellLive) boxes.push({ left: 1028, top: 367, right: 1408, bottom: 876 });
   const [vw, vh] = [innerWidth, innerHeight];
   if (!boxes.length) return { x: 0, y: 0, width: vw, height: vh };
   const l = Math.min(...boxes.map((b) => b.left));

@@ -1,10 +1,10 @@
 //! What the control centre reads from and asks of the system: live data and actions.
 
-use crate::familiar::card::Slider;
-use crate::familiar::control::{ControlData, TrayEntry};
-use crate::familiar::ddc::BrightnessTarget;
-use crate::familiar::host::{date_line, wifi_network};
-use crate::familiar::module::{ModuleId, ModuleState};
+use crate::shell::card::Slider;
+use crate::shell::control::{ControlData, TrayEntry};
+use crate::shell::ddc::BrightnessTarget;
+use crate::shell::host::{date_line, wifi_network};
+use crate::shell::module::{ModuleId, ModuleState};
 use crate::state::SpatilState;
 
 pub use spatil_services::backlight::Backlight;
@@ -60,12 +60,12 @@ impl SpatilState {
         let beside = std::env::current_exe().ok().and_then(|p| p.parent().map(|d| d.join("spatil-settings")));
         let program = beside.filter(|p| p.exists()).map_or("spatil-settings".to_string(), |p| p.display().to_string());
         let mut cmd = std::process::Command::new(&program);
-        crate::familiar::launch::apply_child_env(&mut cmd);
-        let spawned = crate::familiar::launch::start(cmd.stdin(std::process::Stdio::null()).stdout(std::process::Stdio::null()));
+        crate::shell::launch::apply_child_env(&mut cmd);
+        let spawned = crate::shell::launch::start(cmd.stdin(std::process::Stdio::null()).stdout(std::process::Stdio::null()));
         match spawned {
             Ok(_) => {
                 self.expect_centred_window();
-                self.familiar.close_orb();
+                self.shell.close_orb();
             }
             Err(err) => tracing::warn!("could not start {program}: {err}"),
         }
@@ -155,8 +155,8 @@ impl SpatilState {
     /// The brightness keys: one 5% step on the screen under the pointer (the fixture's value
     /// under the fixture); false for a monitor with no brightness control.
     pub fn brightness_step(&mut self, up: bool) -> bool {
-        if self.familiar.sampled {
-            if let Some(level) = self.familiar.control.brightness.as_mut() {
+        if self.shell.sampled {
+            if let Some(level) = self.shell.control.brightness.as_mut() {
                 let step = spatil_services::backlight::KEY_STEP * if up { 1.0 } else { -1.0 };
                 *level = (*level + step).clamp(0.01, 1.0);
             }
@@ -179,8 +179,8 @@ impl SpatilState {
     pub fn volume_step(&mut self, up: bool) {
         let percent = self.config.input.volume_step;
         let delta = percent / 100.0 * if up { 1.0 } else { -1.0 };
-        if self.familiar.sampled {
-            return self.familiar.turn_volume(delta);
+        if self.shell.sampled {
+            return self.shell.turn_volume(delta);
         }
         self.with_master(|m| m.volume = (m.volume + delta).clamp(0.0, 1.0));
         self.sound_request(SoundRequest::StepVolume { target: SoundTarget::DefaultSink, up, percent });
@@ -190,8 +190,8 @@ impl SpatilState {
     }
 
     pub fn volume_mute(&mut self) {
-        if self.familiar.sampled {
-            return self.familiar.set_muted(!self.familiar.control.muted);
+        if self.shell.sampled {
+            return self.shell.set_muted(!self.shell.control.muted);
         }
         self.mute_volume(Mute::Toggle);
     }
@@ -206,8 +206,8 @@ impl SpatilState {
     }
 
     pub fn mic_mute(&mut self) {
-        if self.familiar.sampled {
-            return self.familiar.set_mic_muted(!self.familiar.control.mic_muted);
+        if self.shell.sampled {
+            return self.shell.set_mic_muted(!self.shell.control.mic_muted);
         }
         self.mute_microphone(Mute::Toggle);
     }

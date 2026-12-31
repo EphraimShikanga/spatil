@@ -24,7 +24,7 @@ pub fn init_mpris(loop_handle: &LoopHandle<'static, SpatilState>) -> Option<std:
 impl SpatilState {
     pub fn set_now_playing(&mut self, now: Option<NowPlaying>) {
         // The design fixture shows nothing playing, whatever the session bus says.
-        let now = now.filter(|_| !self.familiar.sampled);
+        let now = now.filter(|_| !self.shell.sampled);
         let url = now.as_ref().map(|n| n.track.art_url.clone()).filter(|u| !u.is_empty());
         if url != self.art_url {
             let art = url.as_deref().and_then(mpris::load_art);
@@ -35,7 +35,7 @@ impl SpatilState {
     }
 
     pub fn set_crown_art(&mut self, art: Option<&TrayPixmap>) {
-        self.familiar.crown.has_art = art.is_some();
+        self.shell.crown.has_art = art.is_some();
         self.wgpu_state.set_orb_art(art);
     }
 
@@ -57,6 +57,6 @@ impl SpatilState {
             Previous => MprisRequest::Previous,
             Stop => MprisRequest::Stop,
         });
-        self.familiar_do(|f| f.flash_crown());
+        self.shell_do(|f| f.flash_crown());
     }
 }

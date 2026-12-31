@@ -832,7 +832,7 @@ impl SpatilState {
     /// Puts `image` on the cursor plane of the output under the pointer, or clears it; false
     /// when the image must be drawn as a HUD quad instead (always, nested).
     pub fn show_hw_cursor(&mut self, image: Option<&CursorImage>) -> bool {
-        let fill = crate::familiar::night_light::tint_srgb8([255; 3], self.wgpu_state.night_light);
+        let fill = crate::shell::night_light::tint_srgb8([255; 3], self.wgpu_state.night_light);
         let active = self.backend.active();
         let Some(drm) = self.backend.drm() else { return false };
         let Some(index) = self.outputs.index_at(self.pointer_location) else { return false };

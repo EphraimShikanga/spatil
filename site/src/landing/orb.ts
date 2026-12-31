@@ -1,11 +1,11 @@
-// The control centre, live in chapters 5 and 6: the site's orb becomes Familiar's own, drawn on
+// The control centre, live in chapters 5 and 6: the site's orb becomes the shell's own, drawn on
 // a canvas over the page, and goes back to being the site's when the chapters are left.
 import { standOrb } from '../orb-corner';
 import type { Landing } from './live';
 import { toast } from './memory';
 import { NIGHT_K, setScene } from './touch';
 
-export interface FamiliarView {
+export interface ShellView {
   resize(w: number, h: number, cssW: number, cssH: number, zoom: number): void;
   frame(now: number): boolean;
   events(): string;
@@ -40,7 +40,7 @@ export interface FamiliarView {
   free(): void;
 }
 
-export type FamiliarEvent =
+export type ShellEvent =
   | { kind: 'site_menu' | 'settings' | 'toggle_scene' | 'spread_out' | 'undo' }
   | { kind: 'night_light' | 'keep_awake'; on: boolean }
   | { kind: 'corner'; corner: string }
@@ -53,7 +53,7 @@ export type FamiliarEvent =
 const html = document.documentElement;
 const FONTS = ['Light', 'Regular', 'Medium', 'Bold'].map((w) => `/fonts/NotoSans-${w}.ttf`);
 const DPR_CAP = 2;
-/** Familiar's card and its margins, which a phone's width must hold. */
+/** The control centre and its margins, which a phone's width must hold. */
 const CARD_W = 396;
 const WIDE = 860;
 const SETTLE_MS = 560;
@@ -61,12 +61,12 @@ const GO_HOME_MS = 420;
 const typing = (el: Element | null) => el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement || (el as HTMLElement | null)?.isContentEditable;
 const reduced = () => html.dataset.motion === 'reduce';
 
-export class FamiliarHost {
-  /** Whether the orb on show is Familiar's. */
+export class ShellHost {
+  /** Whether the orb on show is the shell's. */
   shown = false;
-  /** Called with each thing Familiar's clicks ask of the page. */
-  readonly onEvent: ((e: FamiliarEvent) => void)[] = [];
-  private view: FamiliarView | null = null;
+  /** Called with each thing the shell's clicks ask of the page. */
+  readonly onEvent: ((e: ShellEvent) => void)[] = [];
+  private view: ShellView | null = null;
   private loading: Promise<void> | null = null;
   private readonly canvas: HTMLCanvasElement;
   private readonly orb = document.querySelector<HTMLElement>('button[data-orb]')!;
@@ -81,13 +81,13 @@ export class FamiliarHost {
   private config = '';
 
   constructor(private readonly l: Landing) {
-    this.canvas = l.root.querySelector('[data-familiar-canvas]')!;
+    this.canvas = l.root.querySelector('[data-shell-canvas]')!;
     const n = (slug: string) => l.data.chapters.findIndex((c) => c.slug === slug);
     this.chapters = [n('familiar'), n('ask')];
     l.onChapter.push(() => this.sync());
     const signal = l.ac.signal;
     const watch = new MutationObserver(() => this.sync());
-    watch.observe(html, { attributes: true, attributeFilter: ['data-familiar', 'data-hud', 'data-scene', 'data-motion'] });
+    watch.observe(html, { attributes: true, attributeFilter: ['data-shell', 'data-hud', 'data-scene', 'data-motion'] });
     watch.observe(l.root, { attributes: true, attributeFilter: ['data-overview'] });
     addEventListener('resize', () => this.resize(), { signal, passive: true });
     document.addEventListener('visibilitychange', () => this.kick(), { signal });
@@ -108,13 +108,13 @@ export class FamiliarHost {
     return this.chapters.indexOf(this.l.track.current());
   }
 
-  /** Whether this chapter's orb is Familiar's. */
+  /** Whether this chapter's orb is the shell's. */
   get here(): boolean {
-    return this.chapter >= 0 && !this.l.track.overview && html.dataset.familiar !== 'off' && html.dataset.hud !== 'off';
+    return this.chapter >= 0 && !this.l.track.overview && html.dataset.shell !== 'off' && html.dataset.hud !== 'off';
   }
 
-  /** Does something with Familiar, once it has loaded. */
-  with(act: (view: FamiliarView) => void): void {
+  /** Does something with the shell, once it has loaded. */
+  with(act: (view: ShellView) => void): void {
     this.load().then(() => {
       if (!this.view) return toast(this.l, 'The control centre could not start in this browser.');
       if (!this.here) return;
@@ -162,7 +162,7 @@ export class FamiliarHost {
     }));
     mod.load_fonts(files);
     this.sizeCanvas();
-    const view = await mod.FamiliarView.start(this.canvas, this.l.build);
+    const view = await mod.ShellView.start(this.canvas, this.l.build);
     if (this.l.ac.signal.aborted) return view.free();
     this.view = view;
     this.resize();
@@ -230,7 +230,7 @@ export class FamiliarHost {
     this.pending = window.setTimeout(() => !this.here && this.giveBack(true), open && !reduced() ? 360 : 0);
   }
 
-  /** Hides Familiar; the site's orb flies home from where it stood. */
+  /** Hides the shell; the site's orb flies home from where it stood. */
   private giveBack(fly: boolean): void {
     if (!this.shown) return;
     const from = this.view?.rect_of('orb') ?? [];
@@ -239,7 +239,7 @@ export class FamiliarHost {
     cancelAnimationFrame(this.raf);
     this.raf = 0;
     clearTimeout(this.rest);
-    delete html.dataset.familiarLive;
+    delete html.dataset.shellLive;
     standOrb();
     if (this.idle) html.removeAttribute('data-idle-cursor');
     if (!fly || reduced() || from.length < 4) return;
@@ -249,13 +249,13 @@ export class FamiliarHost {
   }
 
   private setCorner(corner: string): void {
-    html.dataset.familiarLive = corner;
+    html.dataset.shellLive = corner;
     html.dataset.orb = corner;
   }
 
   private awake(on: boolean): void {
-    if (on) this.l.awake.add('familiar');
-    else this.l.awake.delete('familiar');
+    if (on) this.l.awake.add('shell');
+    else this.l.awake.delete('shell');
   }
 
   // ── drawing, only while something moves ──
@@ -270,7 +270,7 @@ export class FamiliarHost {
     const v = this.view;
     if (!v || !this.shown) return;
     const moving = v.frame(now);
-    for (const e of JSON.parse(v.events()) as FamiliarEvent[]) this.handle(e);
+    for (const e of JSON.parse(v.events()) as ShellEvent[]) this.handle(e);
     if (!this.shown) return;
     this.follow();
     if (this.idle) this.fly();
@@ -279,7 +279,7 @@ export class FamiliarHost {
     else this.rest = window.setTimeout(() => this.kick(), 1000);
   }
 
-  /** Keeps the site's own orb, unseen but still focusable, where Familiar's is. */
+  /** Keeps the site's own orb, unseen but still focusable, where the shell's is. */
   private follow(): void {
     const r = this.view!.rect_of('orb');
     if (r.length < 4) return;
@@ -287,9 +287,9 @@ export class FamiliarHost {
     if (at === this.placed) return;
     this.placed = at;
     const [x, y, size] = at.split(' ');
-    html.style.setProperty('--familiar-x', x);
-    html.style.setProperty('--familiar-y', y);
-    html.style.setProperty('--familiar-size', size);
+    html.style.setProperty('--shell-x', x);
+    html.style.setProperty('--shell-y', y);
+    html.style.setProperty('--shell-size', size);
   }
 
   private fly(): void {
@@ -317,7 +317,7 @@ export class FamiliarHost {
 
   // ── what its clicks ask of the page ──
 
-  private handle(e: FamiliarEvent): void {
+  private handle(e: ShellEvent): void {
     const s = this.l.spatil!;
     if (e.kind === 'corner') {
       localStorage.setItem('spatil.orb', e.corner);
@@ -374,7 +374,7 @@ export class FamiliarHost {
 
   private wireInput(signal: AbortSignal): void {
     const opts = { signal, capture: true } as const;
-    // The page's own layers above Familiar keep their input.
+    // The page's own layers above the shell keep their input.
     const above = (e: Event) => (e.target as Element | null)?.closest?.('.orb-root, dialog, .inspector') != null;
     const take = (e: Event) => {
       e.preventDefault();
@@ -428,7 +428,7 @@ export class FamiliarHost {
     addEventListener('contextmenu', (e) => {
       if (this.shown && !above(e) && this.view!.hit(e.clientX, e.clientY)) take(e);
     }, opts);
-    // A finger on Familiar neither scrolls the page nor clicks what is under it.
+    // A finger on the shell neither scrolls the page nor clicks what is under it.
     addEventListener('touchstart', (e) => {
       const t = e.changedTouches[0];
       if (this.shown && !above(e) && t && (held >= 0 || this.view!.hit(t.clientX, t.clientY))) e.preventDefault();
@@ -445,7 +445,7 @@ export class FamiliarHost {
       const menu = document.querySelector<HTMLElement>('nav#site-menu');
       if ((menu && !menu.hidden) || document.querySelector('dialog[open]')) return;
       if (e.key === 'Escape' && document.querySelector('.pane.presented')) return;
-      // A focused button keeps its own keys; Escape is Familiar's first.
+      // A focused button keeps its own keys; Escape is the shell's first.
       if (e.key !== 'Escape' && document.activeElement instanceof HTMLButtonElement) return;
       if (!this.view!.key(e.key, e.shiftKey)) return;
       take(e);
@@ -458,10 +458,10 @@ export class FamiliarHost {
 const SENDER: [number, number, number] = [0.14, 0.225, 0.5];
 const ARRIVE_MS = 420;
 
-export function wireFamiliar(l: Landing): void {
+export function wireShell(l: Landing): void {
   const signal = l.ac.signal;
-  const host = new FamiliarHost(l);
-  l.familiar = host;
+  const host = new ShellHost(l);
+  l.shell = host;
   const pane = (slug: string) => l.els.find((el) => el.dataset.slug === slug);
   const on = (el: Element | null | undefined, f: () => void) => el?.addEventListener('click', f, { signal });
 

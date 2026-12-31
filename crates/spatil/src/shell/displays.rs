@@ -2,9 +2,9 @@
 
 use spatil_config::OutputModel;
 use spatil_config::edit::{Value, set_in_file, set_in_file_array};
-use spatil_familiar::system::{DisplayRequest, Displays, Screen};
+use spatil_shell::system::{DisplayRequest, Displays, Screen};
 
-use crate::familiar::ddc::is_panel;
+use crate::shell::ddc::is_panel;
 use crate::state::SpatilState;
 
 /// "1920 × 1080 · 60 Hz", with the decimals only for a rate like 59.94.
@@ -16,7 +16,7 @@ pub fn mode_label(mode: &smithay::output::Mode) -> String {
 
 impl SpatilState {
     pub fn displays_shown(&self) -> Displays {
-        let familiar = self.orb_slot().map(|s| s.name().to_string());
+        let orb = self.orb_slot().map(|s| s.name().to_string());
         let screens: Vec<Screen> = self
             .outputs
             .iter()
@@ -29,13 +29,13 @@ impl SpatilState {
                     mode: mode_label(&o.info.current),
                     brightness: self.output_brightness(&name),
                     scale: o.requested_scale,
-                    familiar: familiar.as_deref() == Some(name.as_str()),
+                    orb: orb.as_deref() == Some(name.as_str()),
                     name,
                 }
             })
             .collect();
         Displays {
-            selected: screens.iter().position(|s| s.familiar).unwrap_or(0),
+            selected: screens.iter().position(|s| s.orb).unwrap_or(0),
             screens,
             model: self.config.outputs.model_mode().0,
         }
@@ -51,7 +51,7 @@ impl SpatilState {
                 .output_command(&format!("{name} scale"), &[scale as f32])
                 .and_then(|_| self.write_output_key(&name, "scale", scale.into())),
             DisplayRequest::Brightness(name, value) => self.set_output_brightness(&name, value),
-            DisplayRequest::Familiar(name) => {
+            DisplayRequest::Orb(name) => {
                 self.hud_output = Some(name.clone());
                 self.sync_hud();
                 let mut state = spatil_config::SessionState::load();
@@ -63,7 +63,7 @@ impl SpatilState {
         };
         if let Err(err) = result {
             tracing::warn!("displays: {err}");
-            self.familiar.card_message(err);
+            self.shell.card_message(err);
         }
     }
 

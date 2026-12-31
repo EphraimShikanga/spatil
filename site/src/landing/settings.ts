@@ -6,7 +6,7 @@ const html = document.documentElement;
 
 export function wireSettings(l: Landing): void {
   const s = l.spatil!;
-  const host = l.familiar!;
+  const host = l.shell!;
   const signal = l.ac.signal;
   const i = l.els.findIndex((el) => el.dataset.key === 'settings-window');
   const pane = l.els[i];

@@ -1,7 +1,7 @@
 // Drives the live control centre in headless Chrome on WebGL2: the orb changing hands in
-// Familiar's chapters, its panels and tray, notifications and music, the agent's exchanges, the
+// The orb's chapters, its panels and tray, notifications and music, the agent's exchanges, the
 // settings pane, and the laptop chapter's video and lock.
-// node tools/familiar.mjs BASE_URL [screenshot_dir]
+// node tools/orb.mjs BASE_URL [screenshot_dir]
 import path from 'node:path';
 import { chrome, sleep } from './cdp.mjs';
 
@@ -30,10 +30,10 @@ const click = async ([x, y]) => {
 };
 const centre = (sel) => js(`(() => { const b = document.querySelector('${sel}')?.getBoundingClientRect(); return b && [b.left + b.width / 2, b.top + b.height / 2]; })()`);
 const press = async (sel) => click(await centre(sel));
-const live = () => js('document.documentElement.dataset.familiarLive');
-const canvasShown = () => js("!document.querySelector('[data-familiar-canvas]').hidden");
-// Familiar is drawn, not DOM: the page keeps its orb's place in three custom properties.
-const orbAt = () => js("(() => { const g = getComputedStyle(document.documentElement); return ['x', 'y', 'size'].map((k) => parseFloat(g.getPropertyValue('--familiar-' + k))); })()");
+const live = () => js('document.documentElement.dataset.shellLive');
+const canvasShown = () => js("!document.querySelector('[data-shell-canvas]').hidden");
+// The shell is drawn, not DOM: the page keeps its orb's place in three custom properties.
+const orbAt = () => js("(() => { const g = getComputedStyle(document.documentElement); return ['x', 'y', 'size'].map((k) => parseFloat(g.getPropertyValue('--shell-' + k))); })()");
 const toast = () => js("(() => { const t = document.querySelector('[data-toast]'); return t.hidden ? '' : t.textContent; })()");
 const paneRect = (k) => js(`(() => { const e = document.querySelector('[data-world] > [data-key="${k}"]'); const b = e.getBoundingClientRect(); return { hidden: e.hidden, x: b.left + b.width / 2, y: b.bottom, w: b.width }; })()`);
 
@@ -46,25 +46,25 @@ if (!(await until("document.documentElement.dataset.live === 'on'", 30000))) {
   process.exit(1);
 }
 
-// ── 5: the orb becomes Familiar's, and its card opens ──
+// ── 5: the orb becomes the shell's, and its card opens ──
 await chapter('shape');
-check('nothing of Familiar shows before its chapters', !(await canvasShown()));
+check('nothing of the shell shows before its chapters', !(await canvasShown()));
 await chapter('familiar');
-await until('document.documentElement.dataset.familiarLive', 20000);
+await until('document.documentElement.dataset.shellLive', 20000);
 await sleep(2500);
-await shot('familiar');
+await shot('orb');
 const orb = await orbAt();
 check('the orb stands in the foot of its open card, bottom right', (await live()) === 'bottom_right' && Math.abs(orb[0] + orb[2] / 2 - 1368) < 6 && Math.abs(orb[1] + orb[2] / 2 - 836) < 6, orb);
 
 // The Calendar destination, then Escape back, then the card closed by its own orb.
 await click([1173, 458]);
 await sleep(900);
-await shot('familiar-calendar');
+await shot('orb-calendar');
 await key('Escape');
 await sleep(700);
 await click([1262, 458]);
 await sleep(900);
-await shot('familiar-windows');
+await shot('orb-windows');
 await key('Escape');
 await sleep(600);
 // Night light's tile warms the page itself, when the next frame is drawn: without a graphics card that takes a while.
@@ -76,38 +76,38 @@ check('the Night light tile warms the page, and lets go', warm && (await until(`
 await click([1262, 663]);
 const aether = await until("document.documentElement.dataset.scene === 'aether'", 3000);
 await sleep(900);
-await shot('familiar-aether');
+await shot('orb-aether');
 await click([1262, 663]);
 check('the scene tile switches the page to Aether and back', aether && (await until("document.documentElement.dataset.scene === 'strata'", 3000)));
 await key('Escape');
 await sleep(900);
-await shot('familiar-closed');
+await shot('orb-closed');
 
 const y0 = await js('scrollY');
 const closed = await orbAt();
 await send('Input.dispatchMouseEvent', { type: 'mouseWheel', x: closed[0] + closed[2] / 2, y: closed[1] + closed[2] / 2, deltaX: 0, deltaY: -200 });
 await sleep(500);
-await shot('familiar-level');
+await shot('orb-level');
 check('the wheel over the orb turns the volume, not the page', (await js('scrollY')) === y0);
 await sleep(2200);
 await press('[data-act="notify"]');
 await sleep(1400);
-await shot('familiar-banner');
+await shot('orb-banner');
 await sleep(6000);
 await press('[data-act="track"]');
 await sleep(900);
-await shot('familiar-crown');
+await shot('orb-crown');
 check('a track plays on the orb', (await js("document.querySelector('[data-act=\"track\"]').getAttribute('aria-pressed')")) === 'true');
 await press('[data-act="track"]');
 
 // ── the site's menu is one tap inside it ──
 await press('[data-act="open"]');
 await sleep(1200);
-await shot('familiar-tray');
+await shot('orb-tray');
 await click([1250, 406]);
 const menu = await until("!document.querySelector('nav#site-menu').hidden", 2500);
 await sleep(700);
-await shot('familiar-site-menu');
+await shot('orb-site-menu');
 check("the card's tray opens the site's menu", menu);
 await key('Escape');
 await until("document.querySelector('nav#site-menu').hidden");
@@ -129,7 +129,7 @@ for (let n = 0; n < 2; n++) {
   await send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
   await sleep(900);
 }
-check('a finger leaving the orb gives the page back', (await js("getComputedStyle(document.querySelector('[data-familiar-canvas]')).pointerEvents")) === 'none');
+check('a finger leaving the orb gives the page back', (await js("getComputedStyle(document.querySelector('[data-shell-canvas]')).pointerEvents")) === 'none');
 await js(`document.querySelector('[data-notice-close]').click()`);
 await js(`document.querySelector('[data-settings-open]').click()`);
 await sleep(700);
@@ -206,11 +206,11 @@ check('it unlocks itself', await until("document.querySelector('[data-lock]').hi
 await c.send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 2, mobile: true });
 await sleep(800);
 await chapter('familiar', 3000);
-await shot('phone-familiar');
+await shot('phone-orb');
 const small = await orbAt();
 await click([small[0] + small[2] / 2, small[1] + small[2] / 2]);
 await sleep(1500);
-await shot('phone-familiar-open');
+await shot('phone-orb-open');
 await chapter('ask', 3000);
 await shot('phone-ask');
 

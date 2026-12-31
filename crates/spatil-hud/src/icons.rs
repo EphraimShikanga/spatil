@@ -1,4 +1,4 @@
-//! The design's own icons (`spatil/assets/icons/familiar/`), rasterised with resvg per HUD scale.
+//! The design's own icons (`spatil/assets/icons/shell/`), rasterised with resvg per HUD scale.
 
 #[derive(Debug, Clone)]
 pub struct Pixmap {
@@ -9,7 +9,7 @@ pub struct Pixmap {
 
 macro_rules! svg {
     ($file:literal) => {
-        include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/../../assets/icons/familiar/", $file))
+        include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/../../assets/icons/shell/", $file))
     };
 }
 
@@ -87,7 +87,7 @@ const ICONS: &[(&str, &str)] = &[
     ("send", svg!("send.svg")),
     ("check-dark", svg!("check-dark.svg")),
     ("nav-world", svg!("nav-world.svg")),
-    ("nav-familiar", svg!("nav-familiar.svg")),
+    ("nav-orb", svg!("nav-orb.svg")),
     ("nav-agent", svg!("nav-agent.svg")),
     ("nav-motion", svg!("nav-motion.svg")),
     ("nav-navigation", svg!("nav-navigation.svg")),
@@ -111,7 +111,7 @@ const ICONS: &[(&str, &str)] = &[
     ("world-mirror", svg!("world-mirror.svg")),
 ];
 
-/// The World toggle's glyph, the design's CSS 3D plane projected (`tests/familiar_world_grid_svg.py`).
+/// The World toggle's glyph, the design's CSS 3D plane projected (`tests/world_grid_svg.py`).
 const WORLD_GRID: &str = svg!("world-grid.svg");
 
 pub fn markup(name: &str) -> Option<&'static str> {

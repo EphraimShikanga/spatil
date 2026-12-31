@@ -7,7 +7,7 @@ use winit::window::Window;
 
 use smithay::backend::allocator::Modifier;
 use smithay::reexports::wayland_server::backend::ObjectId;
-use spatil_config::{Input, SceneGraph, SceneMode, Shell, SpatilConfig};
+use spatil_config::{Input, SceneGraph, SceneMode, ShellConfig, SpatilConfig};
 use spatil_hud::render::texture::TexturedQuad;
 use spatil_hud::render::{HudRenderer, gpu};
 use spatil_world::body::{Body, Family, Pose};
@@ -20,7 +20,7 @@ use super::cursor::CursorDraw;
 use super::dmabuf::{query_dmabuf_modifiers, query_render_node_dev_t};
 use super::grid::GridPipeline;
 use super::night_light::NightLightPipeline;
-use spatil_familiar::frame::OrbFrame;
+use spatil_shell::frame::OrbFrame;
 use spatil_hud::gap_line::{GapLine, GapLinePipeline, LINES};
 use spatil_hud::orb::{OrbParams, OrbPipeline};
 use super::particles::{self, ParticlePipeline};
@@ -99,7 +99,7 @@ pub struct WgpuState {
     pub cursor_plane_draw: Option<CursorDraw>,
     /// Theme frames by `SpatilState`'s key; dropped when the theme changes.
     pub cursor_images: HashMap<String, TexturedQuad>,
-    /// Familiar's surfaces: panels, icons and text.
+    /// The shell's surfaces: panels, icons and text.
     pub hud: HudRenderer,
     /// The one eye: the primary output's camera; every other output's is derived from it.
     pub eye: Camera,
@@ -338,7 +338,7 @@ impl WgpuState {
         &mut self,
         scene: &SceneGraph,
         input: &Input,
-        shell: &Shell,
+        shell: &ShellConfig,
     ) {
         self.scene_mode = scene.scene_mode();
         self.strata = StrataParams::from_config(&scene.strata);
@@ -370,7 +370,7 @@ impl WgpuState {
         self.primary_height = height;
     }
 
-    /// The HUD's space is the output Familiar lives on.
+    /// The HUD's space is the output the shell lives on.
     pub fn set_hud_size(&mut self, width: u32, height: u32) {
         if width > 0 && height > 0 {
             self.hud.resize(width, height);

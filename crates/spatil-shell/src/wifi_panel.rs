@@ -8,7 +8,7 @@ use crate::card::{Panel, Target};
 use crate::control::{ControlData, WifiNetwork};
 use crate::sample::Source;
 use crate::panels::HeadEnd;
-use crate::Familiar;
+use crate::Shell;
 use crate::system::{Request, WifiRequest};
 
 const GAP: f32 = 12.0;
@@ -65,7 +65,7 @@ pub fn visible_networks(aps: &[WifiNetwork], current: Option<&str>) -> Vec<WifiN
     best
 }
 
-impl Familiar {
+impl Shell {
     fn wifi_rows(&self, data: &ControlData) -> Vec<WifiNetwork> {
         if self.sampled {
             // The design lists its sample networks in its own order.

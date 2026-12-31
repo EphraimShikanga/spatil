@@ -5,7 +5,6 @@ pub mod capture;
 pub mod children;
 pub mod config_watcher;
 pub mod cursor;
-pub mod familiar;
 #[cfg(feature = "design-fixture")]
 pub mod fixture;
 pub mod frame_stats;
@@ -20,5 +19,6 @@ pub mod pick_share;
 pub mod portal;
 pub mod renderer;
 pub mod scene;
+pub mod shell;
 pub mod state;
 pub mod systemd;

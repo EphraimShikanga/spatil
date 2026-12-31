@@ -150,11 +150,11 @@ impl SpatilState {
                 self.broadcast_event(&event);
             }
             "menu_state" => {
-                let event = SpatilEvent::with_data("menu_state", self.familiar.menu_report());
+                let event = SpatilEvent::with_data("menu_state", self.shell.menu_report());
                 self.broadcast_event(&event);
             }
             "menu_close" => {
-                self.familiar.close_menu();
+                self.shell.close_menu();
             }
             "text_state" => {
                 let event = SpatilEvent::with_data("text_state", self.text_report());
@@ -170,7 +170,7 @@ impl SpatilState {
                 }
             }
             "level_state" => {
-                let event = SpatilEvent::with_data("level_state", self.familiar.level_report());
+                let event = SpatilEvent::with_data("level_state", self.shell.level_report());
                 self.broadcast_event(&event);
             }
             "keyboard_state" => {
@@ -222,24 +222,24 @@ impl SpatilState {
             }
             "agent_phase" => {
                 let name = cmd.text.as_deref().unwrap_or("");
-                match crate::familiar::agent::AgentPhase::parse(name, &cmd.args) {
-                    Some(phase) => self.familiar.agent.script_phase(phase),
+                match crate::shell::agent::AgentPhase::parse(name, &cmd.args) {
+                    Some(phase) => self.shell.agent.script_phase(phase),
                     None => tracing::warn!("agent_phase needs text: idle|listening|thinking|waiting|working|answering|done; got {cmd:?}"),
                 }
             }
             "agent_level" => {
                 let level = |i: usize| cmd.args.get(i).copied().unwrap_or(0.0);
-                self.familiar.agent.set_levels(level(0), level(1));
+                self.shell.agent.set_levels(level(0), level(1));
             }
-            "agent_transcript" => self.familiar.agent.set_transcript(&agent_text(&cmd.text)),
-            "agent_answer" => self.familiar.agent.set_answer(&agent_text(&cmd.text)),
+            "agent_transcript" => self.shell.agent.set_transcript(&agent_text(&cmd.text)),
+            "agent_answer" => self.shell.agent.set_answer(&agent_text(&cmd.text)),
             "agent_plan" => {
                 let lines: Vec<String> = cmd.lines.iter().map(|l| spatil_services::sanitize::sanitize(l)).collect();
-                self.familiar.agent.set_plan(&lines);
+                self.shell.agent.set_plan(&lines);
             },
-            "privacy" => self.familiar.agent.privacy = cmd.args.first().is_some_and(|v| *v > 0.5),
-            "focus_mode" => self.familiar.agent.focus = cmd.args.first().is_some_and(|v| *v > 0.5),
-            "demo_alert" => self.familiar_do(|f| f.demo_alert()),
+            "privacy" => self.shell.agent.privacy = cmd.args.first().is_some_and(|v| *v > 0.5),
+            "focus_mode" => self.shell.agent.focus = cmd.args.first().is_some_and(|v| *v > 0.5),
+            "demo_alert" => self.shell_do(|f| f.demo_alert()),
             "notification" => self.notification_command(cmd.text.as_deref().unwrap_or("")),
             "keep_awake" => match cmd.args.first() {
                 Some(v) => self.set_keep_awake(*v > 0.5),
@@ -316,15 +316,15 @@ impl SpatilState {
                 self.broadcast_event(&event);
             }
             "child_env" => {
-                let event = SpatilEvent::with_data("child_env", crate::familiar::launch::child_env_report());
+                let event = SpatilEvent::with_data("child_env", crate::shell::launch::child_env_report());
                 self.broadcast_event(&event);
             }
-            "session" => match cmd.text.as_deref().and_then(crate::familiar::session::SessionCommand::parse) {
+            "session" => match cmd.text.as_deref().and_then(crate::shell::session::SessionCommand::parse) {
                 Some(command) => self.session_command(command),
                 None => tracing::warn!("session needs text: lock|sleep|logout|restart|shutdown; got {cmd:?}"),
             },
             "alerts" => {
-                self.familiar.agent.alerts = cmd.args.first().map_or(0, |v| v.max(0.0).round() as u32);
+                self.shell.agent.alerts = cmd.args.first().map_or(0, |v| v.max(0.0).round() as u32);
             }
             "show" | "map" => match cmd.window_id {
                 Some(window_id) if self.reveal_window(window_id) => {}

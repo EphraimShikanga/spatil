@@ -6,8 +6,8 @@ use spatil_config::SpatilConfig;
 
 const ALL: [Corner; 4] = [Corner::TopLeft, Corner::TopRight, Corner::BottomLeft, Corner::BottomRight];
 
-fn familiar() -> Familiar {
-    let mut f = Familiar::new(&SpatilConfig::default());
+fn shell() -> Shell {
+    let mut f = Shell::new(&SpatilConfig::default());
     f.zone = Rect::new(0, 0, 1920, 1080);
     f.pointer = Point::new(900.0, 500.0);
     f
@@ -17,7 +17,7 @@ fn row(app: &str, does: &'static str) -> PrivacyRow {
     PrivacyRow { does, app: app.into(), icon: "privacy-mic", stoppable: does != "sees you", silenced: false }
 }
 
-fn run(f: &mut Familiar, ms: f32) {
+fn run(f: &mut Shell, ms: f32) {
     for _ in 0..(ms / 16.0) as usize {
         f.now_ms += 16.0;
         f.tick_orb(16.0);
@@ -25,7 +25,7 @@ fn run(f: &mut Familiar, ms: f32) {
     }
 }
 
-fn said(f: &Familiar) -> Vec<String> {
+fn said(f: &Shell) -> Vec<String> {
     f.signs()
         .iter()
         .map(|sign| match &sign.app {
@@ -35,8 +35,8 @@ fn said(f: &Familiar) -> Vec<String> {
         .collect()
 }
 
-fn busy() -> Familiar {
-    let mut f = familiar();
+fn busy() -> Shell {
+    let mut f = shell();
     f.kept_by = vec!["mpv".into()];
     f.pick_timer(TimerRow::Start { ms: 240_000, name: String::new() });
     f.agent.alerts = 3;
@@ -48,7 +48,7 @@ fn busy() -> Familiar {
 
 #[test]
 fn nothing_going_on_has_no_signs() {
-    assert!(familiar().signs().is_empty());
+    assert!(shell().signs().is_empty());
 }
 
 #[test]
@@ -140,13 +140,13 @@ fn the_light_is_wholly_on_the_screen_wherever_it_is() {
 
 #[test]
 fn nobody_is_said_to_hear_you_while_the_microphone_is_off() {
-    let mut f = familiar();
+    let mut f = shell();
     f.system.privacy = vec![PrivacyRow { silenced: true, ..row("Zoom", "hears you") }];
     assert_eq!(said(&f), ["Zoom can't hear you"]);
     let sign = &f.signs()[0];
     assert_eq!(sign.more.as_deref(), Some(MICROPHONE_OFF));
     assert!(sign.mark == Mark::Watched && sign.stops.is_some(), "it still has the microphone, so it stays, with its light");
-    let mut f = Familiar::new(&SpatilConfig::default());
+    let mut f = Shell::new(&SpatilConfig::default());
     (f.sampled, f.agent.privacy) = (true, true);
     f.set_mic_muted(true);
     assert_eq!(said(&f)[..2], ["Discord can't hear you", "Firefox sees your screen"]);

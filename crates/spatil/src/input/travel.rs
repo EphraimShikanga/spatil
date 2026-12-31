@@ -171,11 +171,11 @@ impl SpatilState {
     pub(crate) fn may_travel(&self) -> bool {
         !self.busy_with_a_window()
             && !self.shortcuts_inhibited()
-            && !self.familiar.menu_is_open()
-            && !self.familiar.drawer.is_open()
+            && !self.shell.menu_is_open()
+            && !self.shell.drawer.is_open()
             && !self.renaming()
-            && !self.familiar.hud_input_focused()
-            && !self.familiar.orb_dragging()
+            && !self.shell.hud_input_focused()
+            && !self.shell.orb_dragging()
             && !self.seat.get_pointer().is_some_and(|p| p.is_grabbed())
     }
 

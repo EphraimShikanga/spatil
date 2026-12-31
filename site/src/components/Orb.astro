@@ -321,24 +321,24 @@ const switches = [
   :global([data-orb$='_right']) .open .card {
     transform: none;
   }
-  :global([data-familiar='off']) .orb,
+  :global([data-shell='off']) .orb,
   :global([data-hud='off']) .orb-root {
     display: none;
   }
-  /* Familiar's own orb is on show: this one stands in the same place, unseen, for the keyboard. */
-  :global([data-familiar-live]) .orb {
-    left: var(--familiar-x);
-    top: var(--familiar-y);
+  /* The live orb is on show: this one stands in the same place, unseen, for the keyboard. */
+  :global([data-shell-live]) .orb {
+    left: var(--shell-x);
+    top: var(--shell-y);
     right: auto;
     bottom: auto;
-    width: var(--familiar-size);
-    height: var(--familiar-size);
+    width: var(--shell-size);
+    height: var(--shell-size);
     margin: 0;
     box-shadow: none;
     pointer-events: none;
     transition: none;
   }
-  :global([data-familiar-live]) .orb > :global(*),
+  :global([data-shell-live]) .orb > :global(*),
   :global([data-lock-orb]) .orb {
     visibility: hidden;
   }

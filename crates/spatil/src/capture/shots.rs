@@ -20,9 +20,9 @@ use crate::state::switching::Stop;
 
 #[derive(Debug, Clone, PartialEq)]
 pub enum Of {
-    /// A screen exactly as it is drawn, with the cursor and all that Familiar shows.
+    /// A screen exactly as it is drawn, with the cursor and all that the shell shows.
     Everything { output: String, named: bool },
-    /// A screen without what Familiar is saying.
+    /// A screen without what the shell is saying.
     Screen(String),
     /// A piece of a picture that was taken before.
     Piece { of: wgpu::Texture, piece: [u32; 4] },
@@ -74,7 +74,7 @@ impl Developing {
 /// What a bare picture leaves out, to put back after it.
 struct Aside {
     hud: HudContents,
-    orb: Option<spatil_familiar::frame::OrbFrame>,
+    orb: Option<spatil_shell::frame::OrbFrame>,
     idle_dim: f32,
 }
 
@@ -175,7 +175,7 @@ impl SpatilState {
     /// only when asked for.
     pub(super) fn draw_bare(&mut self, index: usize, view: &wgpu::TextureView, cursor: bool) {
         // An open drawer is what you're looking at.
-        let aside = (!self.familiar.drawer.out()).then(|| self.leave_orb_alone());
+        let aside = (!self.shell.drawer.out()).then(|| self.leave_orb_alone());
         self.with_target(index, view, false, |gpu, world, target| gpu.render(world, target));
         if let Some(aside) = aside {
             let gpu = &mut self.wgpu_state;
@@ -191,7 +191,7 @@ impl SpatilState {
     }
 
     fn leave_orb_alone(&mut self) -> Aside {
-        let (orb, text_runs) = self.familiar.orb_alone();
+        let (orb, text_runs) = self.shell.orb_alone();
         let gpu = &mut self.wgpu_state;
         Aside {
             hud: gpu.hud.swap_contents(HudContents { text_runs, ..HudContents::default() }),

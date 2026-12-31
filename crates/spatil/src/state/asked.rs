@@ -8,8 +8,8 @@ use hecs::Entity;
 use smithay::reexports::wayland_server::Resource;
 use smithay::wayland::xdg_activation::XdgActivationTokenData;
 
-use crate::familiar::launch;
-use crate::familiar::privacy::lineage;
+use crate::shell::launch;
+use crate::shell::privacy::lineage;
 use crate::scene::components::{Asked, WaylandSurface};
 use crate::state::SpatilState;
 
@@ -62,7 +62,7 @@ impl Asking {
 impl SpatilState {
     /// Starts a program for you: it carries a token, so its window can say you asked for it.
     pub(crate) fn launch(&mut self, command: &str) {
-        let cmd = crate::familiar::launch::shell_command(command);
+        let cmd = crate::shell::launch::shell_command(command);
         if let Err(err) = self.start(cmd, None) {
             tracing::warn!("failed to exec {command:?}: {err}");
         }

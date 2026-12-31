@@ -10,11 +10,11 @@ use smithay::reexports::calloop::timer::{TimeoutAction, Timer};
 use spatil_config::SpatilConfig;
 use spatil_services::notifications::{self, CloseReason, IconPixmap, Incoming, NotifyEvent, NotifyRequest};
 use spatil_services::notify_model::{self, Arrival, Card, Notification, NotifyModel, Stamp, Urgency};
-use spatil_familiar::markup::{self, Span};
-use spatil_familiar::system;
+use spatil_shell::markup::{self, Span};
+use spatil_shell::system;
 
-use crate::familiar::card::Panel;
-use crate::familiar::sample::{Alert, EarlierAlert};
+use crate::shell::card::Panel;
+use crate::shell::sample::{Alert, EarlierAlert};
 use crate::state::SpatilState;
 
 const ICON_KEY: &str = "dest:notify:";
@@ -79,8 +79,8 @@ impl SpatilState {
             self.notify.fitted.remove(id);
             self.notify.opens.remove(id);
         }
-        if self.familiar.banner.arrival.as_ref().is_some_and(|(a, _)| a.id != 0 && ids.contains(&a.id)) {
-            self.familiar.banner.arrival = None;
+        if self.shell.banner.arrival.as_ref().is_some_and(|(a, _)| a.id != 0 && ids.contains(&a.id)) {
+            self.shell.banner.arrival = None;
         }
     }
 
@@ -90,7 +90,7 @@ impl SpatilState {
     }
 }
 
-/// Spatil owns the name with Familiar shown, on DRM, or nested only with `--own-notifications`.
+/// Spatil owns the name with the shell shown, on DRM, or nested only with `--own-notifications`.
 pub fn wants_claim(nested: bool, own_flag: bool, orb_enabled: bool) -> bool {
     orb_enabled && (!nested || own_flag)
 }
@@ -181,23 +181,23 @@ impl SpatilState {
                     self.notify.opens.insert(incoming.id, file);
                 }
                 let n = notification(incoming);
-                let font = self.familiar.theme.font.clone();
+                let font = self.shell.theme.font.clone();
                 self.notify.fitted.insert(n.id, markup::fit_body(&spans(&n.body), &font));
                 let urgency = n.urgency;
                 match self.notify.model.notify(n, self.holds_messages()) {
                     Arrival::Banner { id, hold_ms } => {
-                        let showing = self.familiar.banner.arrival.as_ref().and_then(|(a, _)| self.notify.model.get(a.id)).map(|n| n.urgency);
+                        let showing = self.shell.banner.arrival.as_ref().and_then(|(a, _)| self.notify.model.get(a.id)).map(|n| n.urgency);
                         if notify_model::takes_banner(showing, urgency)
                             && let Some(alert) = self.live_alert(id)
                         {
-                            self.familiar.banner.arrival = Some((alert, 0.0));
-                            self.familiar.banner.arrival_hold_ms = hold_ms;
+                            self.shell.banner.arrival = Some((alert, 0.0));
+                            self.shell.banner.arrival_hold_ms = hold_ms;
                         }
                     }
                     Arrival::Updated { id } => {
-                        if self.familiar.banner.arrival.as_ref().is_some_and(|(a, _)| a.id == id)
+                        if self.shell.banner.arrival.as_ref().is_some_and(|(a, _)| a.id == id)
                             && let Some(alert) = self.live_alert(id)
-                            && let Some((shown, _)) = self.familiar.banner.arrival.as_mut()
+                            && let Some((shown, _)) = self.shell.banner.arrival.as_mut()
                         {
                             *shown = alert;
                         }
@@ -212,9 +212,9 @@ impl SpatilState {
     /// Somebody begins to see a whole screen: a message on show goes to the control centre, unless
     /// it is urgent.
     pub(crate) fn hold_a_banner(&mut self) {
-        let shown = self.familiar.banner.arrival.as_ref().and_then(|(alert, _)| self.notify.model.get(alert.id)).map(|n| n.urgency);
+        let shown = self.shell.banner.arrival.as_ref().and_then(|(alert, _)| self.notify.model.get(alert.id)).map(|n| n.urgency);
         if self.holds_messages() && shown.is_some_and(|urgency| urgency != Urgency::Critical) {
-            self.familiar.banner.arrival = None;
+            self.shell.banner.arrival = None;
         }
     }
 
@@ -251,10 +251,10 @@ impl SpatilState {
 
     /// Per frame: Alerts' seen/Earlier transitions, the rim dot, and the app icons' textures.
     pub fn tick_notifications(&mut self) {
-        if self.familiar.sampled || !self.notify.live() {
+        if self.shell.sampled || !self.notify.live() {
             return;
         }
-        let visible = self.familiar.orb_expanded() && self.familiar.card.top() == Panel::Alerts;
+        let visible = self.shell.orb_expanded() && self.shell.card.top() == Panel::Alerts;
         if visible && !self.notify.model.open {
             self.notify.model.opened();
             let gone = self.notify.model.prune(&Stamp::now());
@@ -263,11 +263,11 @@ impl SpatilState {
             let gone = self.notify.model.closed(&Stamp::now());
             self.close_notifications(gone, CloseReason::Undefined);
         }
-        let banner = self.familiar.banner.arrival.as_ref().map(|(a, _)| a.id).filter(|id| *id != 0);
+        let banner = self.shell.banner.arrival.as_ref().map(|(a, _)| a.id).filter(|id| *id != 0);
         let waiting = self.notify.model.waiting(banner);
         if self.notify.waiting != Some(waiting) {
             self.notify.waiting = Some(waiting);
-            self.familiar.agent.alerts = waiting as u32;
+            self.shell.agent.alerts = waiting as u32;
         }
         for (name, pixmap) in &self.notify.icons {
             let key = format!("{ICON_KEY}{name}");
@@ -326,7 +326,7 @@ impl SpatilState {
     pub fn notification_invoke(&mut self, id: u32, key: &str) {
         let Some(invocation) = self.notify.model.invoke(id, key) else { return };
         if let Some(file) = self.notify.opens.get(&id).filter(|_| key == notify_model::DEFAULT_ACTION) {
-            crate::familiar::calendar::open_link(&file.to_string_lossy());
+            crate::shell::calendar::open_link(&file.to_string_lossy());
         }
         let (token, _) = self.xdg_activation_state.create_external_token(None);
         let token = token.as_str().to_string();
@@ -390,10 +390,10 @@ impl SpatilState {
     }
 
     pub fn notify_report(&self) -> serde_json::Value {
-        let source = match self.familiar.panel_source(Panel::Alerts) {
-            crate::familiar::sample::Source::Live => "live",
-            crate::familiar::sample::Source::Demo => "demo",
-            crate::familiar::sample::Source::Absent => "absent",
+        let source = match self.shell.panel_source(Panel::Alerts) {
+            crate::shell::sample::Source::Live => "live",
+            crate::shell::sample::Source::Demo => "demo",
+            crate::shell::sample::Source::Absent => "absent",
         };
         let row = |n: &Notification| serde_json::json!({ "id": n.id, "app": n.app, "summary": n.summary, "seen": n.seen });
         serde_json::json!({
@@ -402,12 +402,12 @@ impl SpatilState {
             "cards": self.notify.model.cards.iter().map(row).collect::<Vec<_>>(),
             "earlier": self.notify.model.earlier.iter().map(row).collect::<Vec<_>>(),
             "open": self.notify.model.open,
-            "banner": self.familiar.banner.arrival.as_ref().map(|(a, _)| a.id),
-            "banner_hold_ms": self.familiar.banner.arrival_hold_ms,
+            "banner": self.shell.banner.arrival.as_ref().map(|(a, _)| a.id),
+            "banner_hold_ms": self.shell.banner.arrival_hold_ms,
         })
     }
 }
 
 #[cfg(test)]
-#[path = "../tests/familiar/notify.rs"]
+#[path = "../tests/shell/notify.rs"]
 mod tests;

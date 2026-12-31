@@ -7,7 +7,7 @@ use spatil_hud::widgets::{self, hex};
 use crate::card::{Panel, Target};
 use crate::sample::{PowerMode, Source};
 use crate::panels::{self, HeadEnd};
-use crate::Familiar;
+use crate::Shell;
 use crate::system::Request;
 
 const GAP: f32 = 14.0;
@@ -22,7 +22,7 @@ enum Section {
     Foot,
 }
 
-impl Familiar {
+impl Shell {
     fn battery_live(&self) -> bool {
         self.panel_source(Panel::Battery) != Source::Demo
     }

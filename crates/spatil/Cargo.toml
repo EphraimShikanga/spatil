@@ -10,16 +10,16 @@ repository.workspace = true
 [features]
 default = ["design-fixture"]
 # `--hud-snapshot` and `--fixture design`, for the fidelity tests.
-design-fixture = ["spatil-hud/design-fixture", "spatil-familiar/design-fixture"]
+design-fixture = ["spatil-hud/design-fixture", "spatil-shell/design-fixture"]
 # Nested frames race another thread for a fence's semaphore; for tests only.
 fence-race = []
 
 [dependencies]
 spatil-config.workspace = true
-spatil-familiar.workspace = true
 spatil-hud.workspace = true
 spatil-ipc.workspace = true
 spatil-services.workspace = true
+spatil-shell.workspace = true
 spatil-world.workspace = true
 smithay.workspace = true
 wgpu.workspace = true

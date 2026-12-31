@@ -4,7 +4,7 @@ use std::time::{Duration, SystemTime};
 
 use spatil_config::LidClose;
 
-use crate::familiar::output_power::PowerCause;
+use crate::shell::output_power::PowerCause;
 use crate::state::SpatilState;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -97,5 +97,5 @@ impl SpatilState {
 }
 
 #[cfg(test)]
-#[path = "../tests/familiar/sleep.rs"]
+#[path = "../tests/shell/sleep.rs"]
 mod tests;

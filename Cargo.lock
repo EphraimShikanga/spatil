@@ -3188,10 +3188,10 @@ dependencies = [
  "serde_json",
  "smithay",
  "spatil-config",
- "spatil-familiar",
  "spatil-hud",
  "spatil-ipc",
  "spatil-services",
+ "spatil-shell",
  "spatil-world",
  "toml",
  "tracing",
@@ -3213,18 +3213,6 @@ dependencies = [
  "toml_edit",
  "tracing",
  "xkbcommon",
-]
-
-[[package]]
-name = "spatil-familiar"
-version = "0.1.0"
-dependencies = [
- "resvg",
- "serde_json",
- "spatil-config",
- "spatil-find",
- "spatil-hud",
- "tracing",
 ]
 
 [[package]]
@@ -3310,6 +3298,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "spatil-shell"
+version = "0.1.0"
+dependencies = [
+ "resvg",
+ "serde_json",
+ "spatil-config",
+ "spatil-find",
+ "spatil-hud",
+ "tracing",
+]
+
+[[package]]
 name = "spatil-web"
 version = "0.1.0"
 dependencies = [
@@ -3320,9 +3320,9 @@ dependencies = [
  "serde",
  "serde_json",
  "spatil-config",
- "spatil-familiar",
  "spatil-hud",
  "spatil-ipc",
+ "spatil-shell",
  "spatil-world",
  "wasm-bindgen",
  "wasm-bindgen-futures",

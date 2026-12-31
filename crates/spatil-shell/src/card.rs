@@ -1,4 +1,4 @@
-//! Familiar's control centre: the panel stack, its surface morph and receded band, and input.
+//! The control centre: the panel stack, its surface morph and receded band, and input.
 
 use crate::geom::Point;
 use spatil_config::{Corner, parse_hex_color};
@@ -10,7 +10,7 @@ use spatil_hud::orb::Band;
 use crate::system::Request;
 use spatil_hud::render::HudRenderer;
 use crate::module::ModuleId;
-use crate::Familiar;
+use crate::Shell;
 
 pub const WIDTH: f32 = 380.0;
 /// The card's near corner sits this far outside the orb's, so the Foot's orb is the closed orb.
@@ -166,7 +166,7 @@ pub enum Target {
     CaptureSound(usize),
     CapturePrimary,
     DisplaySlab(usize),
-    /// Familiar's dot on its slab.
+    /// The orb's dot on its slab.
     DisplayDot,
     DisplayScale(usize),
     DisplayModel(usize),
@@ -337,7 +337,7 @@ fn ease(t: f32) -> f32 {
     t * t * (3.0 - 2.0 * t)
 }
 
-impl Familiar {
+impl Shell {
     /// Hands a canvas to this frame's HUD base layer, uploading icons new to this scale.
     pub fn commit_canvas(&mut self, hud: &mut HudRenderer, canvas: Canvas) {
         spatil_hud::canvas::commit(hud, &mut self.hud_log, canvas);
@@ -367,7 +367,7 @@ impl Familiar {
     /// The same line with its own wording ("Couldn't connect to <SSID>").
     pub fn card_message(&mut self, text: impl Into<String>) {
         let text = text.into();
-        tracing::info!("familiar: {text}");
+        tracing::info!("shell: {text}");
         self.card.note = Some((text, 0.0));
     }
 

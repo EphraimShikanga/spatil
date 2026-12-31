@@ -17,7 +17,7 @@ use spatil_hud::canvas::Canvas;
 use spatil_hud::widgets::{self, Style, hex};
 
 use crate::card::Target;
-use crate::Familiar;
+use crate::Shell;
 
 /// Every panel's padding above its first section and below its last. The gap between
 /// sections is the design's own per screen (10, 12 or 14).
@@ -65,7 +65,7 @@ pub enum HeadEnd<'a> {
     Label(&'a str),
 }
 
-impl Familiar {
+impl Shell {
     pub(crate) fn hovering(&self, target: &Target) -> bool {
         self.card.hovered.as_ref() == Some(target)
     }

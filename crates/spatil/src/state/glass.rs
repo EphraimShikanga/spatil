@@ -86,7 +86,7 @@ impl SpatilState {
     pub(crate) fn glass_area(&self, output: &str) -> Area {
         let area = self.free_area(output).inset(GAP);
         let orb = self.orb_slot().filter(|orb| orb.name() == output);
-        let Some((slot, (strip, on_the_right))) = orb.zip(self.familiar.clock_strip()) else { return area };
+        let Some((slot, (strip, on_the_right))) = orb.zip(self.shell.clock_strip()) else { return area };
         let more = ((strip as f64 * slot.requested_scale.max(0.1) / slot.scale).round() as i32 - GAP).max(0);
         Area::new(if on_the_right { area.x } else { area.x + more }, area.y, area.w - more, area.h)
     }
@@ -402,7 +402,7 @@ impl SpatilState {
         let at = at.filter(|at| used == Some(*at) && self.villages.has(*at) && !last.contains(at));
         match at.or_else(|| self.last_used(&last)).or(used) {
             Some(window) => self.take_up(window),
-            None => self.familiar.show_hint("There is no window to bring forward"),
+            None => self.shell.show_hint("There is no window to bring forward"),
         }
     }
 
@@ -422,14 +422,14 @@ impl SpatilState {
                     self.glasses.show_alone(&here, window);
                     self.go_to_window(window);
                 }
-                None => self.familiar.show_hint(NO_WINDOWS),
+                None => self.shell.show_hint(NO_WINDOWS),
             };
         };
         let floor: Vec<Entity> = (0..PLACES).filter_map(|place| self.villages.at(Address { place, ..at })).collect();
         let area = self.glass_area(&here);
         let order = floor_order(&floor, used, area.tall());
         let Some(first) = used.filter(|window| floor.contains(window)).or(self.last_used(&floor)) else {
-            return self.familiar.show_hint(NO_WINDOWS);
+            return self.shell.show_hint(NO_WINDOWS);
         };
         self.glasses.tile(&here, &order);
         self.settle_glass();

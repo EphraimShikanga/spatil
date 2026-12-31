@@ -7,9 +7,9 @@ use smithay::reexports::calloop::EventLoop;
 use smithay::reexports::wayland_server::Display;
 use smithay::reexports::wayland_server::backend::ObjectId;
 use spatil_config::{Corner, SpatilConfig, parse_hex_color};
-use spatil_familiar::drawer::{DrawerApp, DrawerKey, Shelf, icon_key, icon_size};
-use spatil_familiar::finds::{DrawerWindow, DrawerWorkspace};
-use spatil_familiar::sample::Source;
+use spatil_shell::drawer::{DrawerApp, DrawerKey, Shelf, icon_key, icon_size};
+use spatil_shell::finds::{DrawerWindow, DrawerWorkspace};
+use spatil_shell::sample::Source;
 use spatil_hud::render::snapshot::{Snapshotter, write_png};
 use spatil_services::tray::icon::icon_fitted;
 
@@ -72,7 +72,7 @@ fn pictures(out_dir: &Path, behind: Option<&Path>) -> Result<(), String> {
     let mut state = SpatilState::new(display.handle(), event_loop.handle(), event_loop.get_signal(), gpu, config);
     headless_output(&mut state, SIZE);
     std::mem::forget(display);
-    state.familiar.freeze_orb_clock(MOCKUP_TIME);
+    state.shell.freeze_orb_clock(MOCKUP_TIME);
     state.rearrange_layers();
     fill(&mut state);
 
@@ -81,26 +81,26 @@ fn pictures(out_dir: &Path, behind: Option<&Path>) -> Result<(), String> {
     let mut shoot = |name: &str, scene: &str, corner: Corner, ms: f32, set: &dyn Fn(&mut SpatilState)| {
         let _ = event_loop.dispatch(Some(Duration::ZERO), &mut state);
         backdrop(&mut state, behind, scene);
-        state.familiar.preview_orb_corner(corner);
-        state.familiar.close_drawer();
+        state.shell.preview_orb_corner(corner);
+        state.shell.close_drawer();
         let play = |state: &mut SpatilState, ms: f32| {
             let mut left = ms;
             while left > 0.01 {
                 state.last_input = std::time::Instant::now();
-                state.familiar_facts();
-                state.familiar.timer.now = clock.get();
-                state.familiar.pointer = spatil_familiar::geom::Point::new(960.0, 900.0);
-                state.familiar.focused = scene == "focused";
-                state.familiar.stands_aside = scene == "fullscreen";
-                state.familiar.tick_orb(left.min(FRAME_MS));
+                state.shell_facts();
+                state.shell.timer.now = clock.get();
+                state.shell.pointer = spatil_shell::geom::Point::new(960.0, 900.0);
+                state.shell.focused = scene == "focused";
+                state.shell.stands_aside = scene == "fullscreen";
+                state.shell.tick_orb(left.min(FRAME_MS));
                 left -= FRAME_MS;
             }
         };
         play(&mut state, 2500.0);
-        state.familiar.open_drawer(None);
+        state.shell.open_drawer(None);
         set(&mut state);
         play(&mut state, ms);
-        state.draw_familiar_for_fixture();
+        state.draw_shell_for_fixture();
         match capture_frame(&shooter, &mut state, name) {
             Ok(path) => println!("{}", path.display()),
             Err(err) => eprintln!("hud-snapshot {name}: {err}"),
@@ -110,17 +110,17 @@ fn pictures(out_dir: &Path, behind: Option<&Path>) -> Result<(), String> {
     const OPEN: f32 = 1000.0;
     let point_at = |name: &'static str| {
         move |state: &mut SpatilState| {
-            state.familiar.choose_app(name);
+            state.shell.choose_app(name);
         }
     };
     let type_in = |text: &'static str| {
         move |state: &mut SpatilState| {
-            state.familiar.drawer_text(text);
+            state.shell.drawer_text(text);
         }
     };
     shoot("open", "world", whole, OPEN, &point_at("Google Chrome"));
     shoot("open-focused", "focused", rim, OPEN, &|_| {});
-    shoot("scrolled", "world", whole, OPEN, &|s| s.familiar.drawer_scroll(0.0, 1.0e6));
+    shoot("scrolled", "world", whole, OPEN, &|s| s.shell.drawer_scroll(0.0, 1.0e6));
     for (moment, ms) in [(0, 0.0), (1, 60.0), (2, 125.0), (3, 220.0), (4, 330.0), (5, 440.0)] {
         shoot(&format!("flight-bottom-right-{moment}"), "world", whole, ms, &|_| {});
         shoot(&format!("flight-top-left-{moment}"), "focused", rim, ms, &|_| {});
@@ -140,9 +140,9 @@ fn pictures(out_dir: &Path, behind: Option<&Path>) -> Result<(), String> {
     let at = |ms: u64| {
         let clock = &clock;
         move |state: &mut SpatilState| {
-            state.familiar.timer = Default::default();
-            state.familiar.drawer_text("timer 10");
-            state.familiar.drawer_key(DrawerKey::Enter);
+            state.shell.timer = Default::default();
+            state.shell.drawer_text("timer 10");
+            state.shell.drawer_key(DrawerKey::Enter);
             clock.set(ms);
         }
     };
@@ -178,11 +178,11 @@ fn fill(state: &mut SpatilState) {
     });
     let workspaces = [("Reading", 1), ("Spatil", 3), ("Writing", 1)].into_iter().zip(1..);
     let workspaces = workspaces.map(|((name, windows), number)| DrawerWorkspace { number, name: name.to_string(), windows });
-    (state.familiar.sources.wifi, state.familiar.sources.sound) = (Source::Live, Source::Live);
-    state.familiar.set_open(windows.collect(), workspaces.collect());
+    (state.shell.sources.wifi, state.shell.sources.sound) = (Source::Live, Source::Live);
+    state.shell.set_open(windows.collect(), workspaces.collect());
     let app = |(name, _, kind): &(&str, &str, &str)| DrawerApp { id: name.to_string(), name: name.to_string(), kind: kind.to_string(), keywords: Vec::new() };
-    state.familiar.set_apps(APPS.iter().map(app).collect());
-    state.familiar.set_pins(PINNED.map(String::from).to_vec());
+    state.shell.set_apps(APPS.iter().map(app).collect());
+    state.shell.set_pins(PINNED.map(String::from).to_vec());
     for (name, icon, _) in APPS {
         for shelf in [Shelf::Pinned, Shelf::All, Shelf::Found] {
             if let Some(image) = icon_fitted(icon, icon_size(shelf) as u32) {
@@ -224,15 +224,15 @@ fn panel(path: &Path, opened: bool, font: &str) -> Result<(), String> {
 }
 
 impl SpatilState {
-    /// Familiar as it stands, without ticking anything else.
-    pub(super) fn draw_familiar_for_fixture(&mut self) {
+    /// The shell as it stands, without ticking anything else.
+    pub(super) fn draw_shell_for_fixture(&mut self) {
         let hud = &mut self.wgpu_state.hud;
         hud.panels.clear();
         hud.text_runs.clear();
         hud.segments.clear();
-        self.familiar.draw(hud);
-        self.wgpu_state.orb_frame = self.familiar.frame.clone();
-        self.wgpu_state.gap_lines = self.familiar.gap_lines();
-        self.wgpu_state.drawer_dim = (self.drawer_output().unwrap_or_default(), self.familiar.drawer_dim());
+        self.shell.draw(hud);
+        self.wgpu_state.orb_frame = self.shell.frame.clone();
+        self.wgpu_state.gap_lines = self.shell.gap_lines();
+        self.wgpu_state.drawer_dim = (self.drawer_output().unwrap_or_default(), self.shell.drawer_dim());
     }
 }

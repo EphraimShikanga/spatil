@@ -221,18 +221,18 @@ export function wireTouches(l: Landing): void {
     markPass('night', on);
   });
 
-  // ── Familiar off: a bar of your own ──
-  const familiar = l.root.querySelector<HTMLButtonElement>('[data-familiar]');
-  const setFamiliar = (on: boolean) => {
-    familiar?.setAttribute('aria-checked', String(on));
-    if (on) delete html.dataset.familiar;
-    else html.dataset.familiar = 'off';
+  // ── The orb off: a bar of your own ──
+  const shell = l.root.querySelector<HTMLButtonElement>('[data-shell]');
+  const setShell = (on: boolean) => {
+    shell?.setAttribute('aria-checked', String(on));
+    if (on) delete html.dataset.shell;
+    else html.dataset.shell = 'off';
     l.root.querySelector<HTMLElement>('[data-topbar]')!.hidden = on;
   };
-  familiar?.addEventListener('click', () => setFamiliar(familiar.getAttribute('aria-checked') !== 'true'), { signal });
-  l.root.querySelector('[data-topbar-familiar]')?.addEventListener('click', () => setFamiliar(true), { signal });
+  shell?.addEventListener('click', () => setShell(shell.getAttribute('aria-checked') !== 'true'), { signal });
+  l.root.querySelector('[data-topbar-orb]')?.addEventListener('click', () => setShell(true), { signal });
   signal.addEventListener('abort', () => {
-    delete html.dataset.familiar;
+    delete html.dataset.shell;
     delete html.dataset.hud;
     delete html.dataset.cursor;
   });

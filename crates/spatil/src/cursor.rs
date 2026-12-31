@@ -266,14 +266,14 @@ pub enum ClientCursor {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct CursorContext {
-    /// Familiar's idle flight carries its own cursor.
+    /// The orb's idle flight carries its own cursor.
     pub flight: bool,
     pub touched: bool,
     pub locked: bool,
     pub travelling: bool,
     /// A lock surface has pointer focus; only it may set the cursor while locked.
     pub lock_surface_focused: bool,
-    /// Spatil's own context: a drag, a resize, or Familiar's HUD under the pointer.
+    /// Spatil's own context: a drag, a resize, or the shell's HUD under the pointer.
     pub spatil: Option<CursorIcon>,
     /// A client surface has pointer focus.
     pub client_focused: bool,
@@ -322,7 +322,7 @@ fn client_choice(client: ClientCursor) -> Choice {
     }
 }
 
-/// Familiar's idle flight, in HUD-logical pixels (`familiar/orb.rs`).
+/// The orb's idle flight, in HUD-logical pixels (`spatil-shell/src/orb.rs`).
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct FlightCursor {
     pub pos: (f32, f32),
@@ -376,7 +376,7 @@ pub struct CursorRuntime {
     pub theme: CursorTheme,
     /// The last `SeatHandler::cursor_image` request.
     pub client: CursorImageStatus,
-    /// Familiar's HUD is under the pointer.
+    /// The shell's HUD is under the pointer.
     pub hud_hover: bool,
     /// False while the pointer is outside the nested window.
     pub inside: bool,
@@ -400,7 +400,7 @@ pub struct SurfaceCursor {
 
 impl CursorRuntime {
     pub fn new(settings: CursorSettings) -> Self {
-        crate::familiar::launch::set_child_cursor(&settings.theme, settings.size);
+        crate::shell::launch::set_child_cursor(&settings.theme, settings.size);
         Self {
             theme: CursorTheme::load(settings),
             client: CursorImageStatus::default_named(),
@@ -421,7 +421,7 @@ impl SpatilState {
             return;
         }
         tracing::info!("cursor theme {:?} at {}px", settings.theme, settings.size);
-        crate::familiar::launch::set_child_cursor(&settings.theme, settings.size);
+        crate::shell::launch::set_child_cursor(&settings.theme, settings.size);
         self.cursor.theme = CursorTheme::load(settings);
         self.wgpu_state.cursor_images.clear();
     }
@@ -507,7 +507,7 @@ impl SpatilState {
             self.wgpu_state.cursor_plane_draw = None;
             let hud = self.hud_slot().map_or((Point::default(), 1.0), |s| (s.position.to_f64(), s.scale));
             let image = self.theme_image(CursorIcon::Default, hud.1);
-            let k = self.familiar_divisor() as f32;
+            let k = self.shell_divisor() as f32;
             let (size, hotspot) = image.logical();
             self.wgpu_state.cursor_draw = (flight.alpha > 0.002).then(|| {
                 CursorDraw::posed(

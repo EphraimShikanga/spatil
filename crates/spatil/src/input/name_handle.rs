@@ -105,7 +105,7 @@ fn confirm_row(windows: usize) -> MenuNode {
 impl SpatilState {
     /// The name drawn at `at`, unless a window is in front of it or the pointer has other work.
     pub(crate) fn name_under(&self, at: Point<f64, Logical>) -> Option<NameUnder> {
-        if self.busy_with_a_window() || self.names.renaming.is_some() || self.familiar.menu_is_open() {
+        if self.busy_with_a_window() || self.names.renaming.is_some() || self.shell.menu_is_open() {
             return None;
         }
         let ray = cursor_ray(self, at)?;
@@ -132,12 +132,12 @@ impl SpatilState {
     /// Every frame: names brighten and dim, a held finger opens the menu, and a menu or a name
     /// being typed ends with its workspace.
     pub(crate) fn tick_names_held(&mut self, dt_ms: f32) {
-        if !self.familiar.menu_is_open() {
+        if !self.shell.menu_is_open() {
             self.names.menu = None;
         }
         let gone = |n: u32| self.villages.village(n).is_none();
         if self.names.menu.is_some_and(gone) {
-            self.familiar.close_menu();
+            self.shell.close_menu();
             self.names.menu = None;
         }
         if self.names.renaming.as_ref().is_some_and(|r| gone(r.village)) {
@@ -210,10 +210,10 @@ impl SpatilState {
             return;
         }
         let Some(village) = self.village_here() else {
-            return self.familiar.show_hint("You are not in a workspace");
+            return self.shell.show_hint("You are not in a workspace");
         };
         if self.names.menu.is_some() {
-            self.familiar.close_menu();
+            self.shell.close_menu();
             return;
         }
         let middle = |s: &crate::outputs::OutputSlot| Point::from((s.position.x as f64 + s.size().0 / 2.0, s.position.y as f64 + s.size().1 / 2.0));
@@ -223,13 +223,13 @@ impl SpatilState {
 
     fn open_name_menu(&mut self, village: u32, at: Point<f64, Logical>) {
         let Some(hud) = self.hud_slot() else { return };
-        // The menu is Familiar's, so it opens on the monitor Familiar is on: as near as it gets.
+        // The menu is the shell's, so it opens on the monitor the orb is on: as near as it gets.
         let (origin, (width, height)) = (hud.position.to_f64(), hud.size());
         let near: Point<f64, Logical> =
             (at.x.clamp(origin.x, origin.x + width - 1.0), at.y.clamp(origin.y, origin.y + height - 1.0)).into();
-        let k = self.familiar_divisor();
+        let k = self.shell_divisor();
         let anchor = [((near.x - origin.x) / k) as f32, ((near.y - origin.y) / k) as f32, 1.0, 1.0];
-        self.familiar.open_menu(MENU.into(), format!("familiar:{MENU}"), String::new(), menu_rows(delete_row()), anchor);
+        self.shell.open_menu(MENU.into(), format!("shell:{MENU}"), String::new(), menu_rows(delete_row()), anchor);
         self.names.menu = Some(village);
     }
 
@@ -239,13 +239,13 @@ impl SpatilState {
         let windows = self.villages.in_village(village).len();
         match id {
             RENAME => {
-                self.familiar.close_menu();
+                self.shell.close_menu();
                 self.names.menu = None;
                 self.start_renaming(village);
             }
-            DELETE if windows > 0 => self.familiar.reword_menu(menu_rows(confirm_row(windows))),
+            DELETE if windows > 0 => self.shell.reword_menu(menu_rows(confirm_row(windows))),
             _ => {
-                self.familiar.close_menu();
+                self.shell.close_menu();
                 self.names.menu = None;
                 self.delete_village(village);
             }

@@ -16,7 +16,7 @@ pub enum ContactKind {
     Floor,
     /// Nothing hit: the focal plane, at working distance.
     Focal,
-    /// A layer surface, Familiar's HUD or a lock surface: flat on the screen.
+    /// A layer surface, the shell's HUD or a lock surface: flat on the screen.
     Overlay,
 }
 

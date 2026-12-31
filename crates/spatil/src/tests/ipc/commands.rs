@@ -46,8 +46,8 @@ fn every_event_sent_is_a_reply_or_listed() {
         include_str!("../../handlers/compositor.rs"),
         include_str!("../../handlers/xdg_shell.rs"),
         include_str!("../../input/switches.rs"),
-        include_str!("../../familiar/idle.rs"),
-        include_str!("../../familiar/output_power.rs"),
+        include_str!("../../shell/idle.rs"),
+        include_str!("../../shell/output_power.rs"),
         include_str!("../../capture/recording.rs"),
     ];
     for name in sources.iter().flat_map(|s| sent(s)) {

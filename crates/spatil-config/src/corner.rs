@@ -1,4 +1,4 @@
-/// The screen corner Familiar's orb lives in.
+/// The screen corner the orb lives in.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Corner {
     TopLeft,

@@ -10,7 +10,7 @@ use crate::card::Target;
 use crate::sample::{CaptureKind, CaptureTarget, DELAYS, DELAYS_S, Sound, Source};
 use crate::system::Request;
 use crate::panels::{self, HeadEnd};
-use crate::Familiar;
+use crate::Shell;
 
 const GAP: f32 = 12.0;
 
@@ -125,7 +125,7 @@ fn led_to(rows: &[Vec<Target>], at: &Target, chosen: &[Target], key: PanelKey) -
     }
 }
 
-impl Familiar {
+impl Shell {
     fn recording_side(&self) -> bool {
         self.capture.kind == CaptureKind::Recording
     }

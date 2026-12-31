@@ -456,7 +456,7 @@ pub struct Demo {
     pub displays: crate::system::Displays,
 }
 
-/// The design's two screens: the laptop on the left with Familiar, the HP on its right, chosen.
+/// The design's two screens: the laptop on the left with the orb, the HP on its right, chosen.
 /// The panel's size is the one that draws the design's 88x50 slab beside the HP's 92x52.
 fn displays() -> crate::system::Displays {
     use crate::system::Screen;
@@ -469,7 +469,7 @@ fn displays() -> crate::system::Displays {
                 mode: s("1836 × 1044 · 60 Hz"),
                 brightness: Some(0.8),
                 scale: 1.0,
-                familiar: true,
+                orb: true,
             },
             Screen {
                 name: s("DP-1"),
@@ -478,7 +478,7 @@ fn displays() -> crate::system::Displays {
                 mode: s("1920 × 1080 · 60 Hz"),
                 brightness: Some(0.6),
                 scale: 1.0,
-                familiar: false,
+                orb: false,
             },
         ],
         selected: 1,

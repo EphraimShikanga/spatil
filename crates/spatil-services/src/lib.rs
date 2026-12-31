@@ -1,4 +1,4 @@
-//! Workers and models for the system services Familiar shows: no Wayland, no GPU, no HUD.
+//! Workers and models for the system services the shell shows: no Wayland, no GPU, no HUD.
 
 pub mod apps;
 pub mod backlight;

@@ -1,4 +1,4 @@
-//! Familiar's card-open agent: typing (`AgentAsk`), the plan (`AgentPlan`), the run
+//! The card-open agent: typing (`AgentAsk`), the plan (`AgentPlan`), the run
 //! (`AgentRun`), and the card-open voice flow (`VoiceCard`), driving the agent's phases.
 
 use spatil_config::Corner;
@@ -10,7 +10,7 @@ use crate::agent::AgentPhase;
 use crate::card::{Panel, Target};
 use crate::sample::Inline;
 use crate::panels::{self, HeadEnd};
-use crate::Familiar;
+use crate::Shell;
 
 const GAP: f32 = 14.0;
 /// How long the card's stand-in agent thinks before the plan, and spends on each step.
@@ -89,7 +89,7 @@ fn run_runs(step: &[Inline], i: usize, state: Step) -> Vec<Run> {
         .collect()
 }
 
-impl Familiar {
+impl Shell {
     // ---- heights ----
 
     fn ask_sections(&self) -> Vec<(u8, f32)> {

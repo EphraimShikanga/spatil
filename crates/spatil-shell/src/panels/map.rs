@@ -8,7 +8,7 @@ use spatil_hud::widgets::{self, hex, mix, over};
 
 use crate::card::Target;
 use crate::panels::{self, HeadEnd};
-use crate::Familiar;
+use crate::Shell;
 use crate::system::Sampled;
 
 const GAP: f32 = 12.0;
@@ -98,7 +98,7 @@ fn in_quad(c: &[[f32; 2]; 4], p: [f32; 2]) -> bool {
     true
 }
 
-impl Familiar {
+impl Shell {
     fn map_sections(&self) -> Vec<(Section, f32)> {
         vec![
             (Section::Head, 40.0),

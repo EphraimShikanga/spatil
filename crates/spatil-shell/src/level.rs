@@ -6,7 +6,7 @@ use spatil_hud::motion::Eased;
 use spatil_hud::motion::{EASE, Tween};
 
 use crate::agent::{AgentPhase, MARKS};
-use crate::Familiar;
+use crate::Shell;
 use spatil_hud::render::HudRenderer;
 
 const STRIP_W: f32 = 228.0;
@@ -308,7 +308,7 @@ impl Default for LevelRuntime {
     }
 }
 
-impl Familiar {
+impl Shell {
     /// A Level change: shows or updates the strip and the dial for `kind`.
     pub fn show_level(&mut self, kind: LevelKind, pinned: Option<(f32, bool)>) {
         if self.locked || !self.params.enabled || self.stands_aside {

@@ -7,7 +7,7 @@ use spatil_hud::text;
 use spatil_hud::menu::MenuNode;
 use spatil_hud::widgets::{InputKey, TextInput, hex, section_label};
 
-use crate::{Familiar, Theme};
+use crate::{Shell, Theme};
 use crate::finds::{SCREEN_ICON, self, DrawerWindow, DrawerWorkspace, Finds, Picture, Row, Target};
 use crate::geom::Point;
 use crate::system::Request;
@@ -66,7 +66,7 @@ const RISES: f32 = 14.0;
 const STAGGERED: usize = 14;
 
 /// What the menu of an app in the drawer goes by.
-pub(crate) const PIN_MENU: &str = "familiar:pin";
+pub(crate) const PIN_MENU: &str = "shell:pin";
 
 const CHOSEN: &str = "#2B3037";
 const TILE: &str = "#262B33";
@@ -509,7 +509,7 @@ pub fn icon_size(shelf: Shelf) -> f32 {
     if shelf == Shelf::Found { ROW_ICON } else { ICON }
 }
 
-impl Familiar {
+impl Shell {
     /// `crossing` when it opens on another monitor than the orb's.
     pub fn open_drawer(&mut self, crossing: Option<Crossing>) {
         if self.drawer.open {
@@ -945,7 +945,7 @@ fn draw_icon(c: &mut Canvas, hud: &HudRenderer, rect: [f32; 4], shelf: Shelf, id
     spatil_hud::widgets::centred_text(c, &key, &letter, rect, rect[2] * 0.42, 500, hex("#C9CFD8"));
 }
 
-/// One of Familiar's own icons, on a plate the size of an app's.
+/// One of the shell's own icons, on a plate the size of an app's.
 fn draw_glyph(c: &mut Canvas, rect: [f32; 4], icon: &str) {
     let inset = (rect[2] - GLYPH) * 0.5;
     c.plate("drawer.plate", rect, rect[2] * 0.27, hex(TILE));

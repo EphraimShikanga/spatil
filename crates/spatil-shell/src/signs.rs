@@ -6,7 +6,7 @@ use spatil_hud::render::HudRenderer;
 use spatil_hud::render::panel::{Dot, PanelInstance};
 use spatil_hud::widgets::{hex, mix, with_alpha};
 
-use crate::Familiar;
+use crate::Shell;
 use crate::card::Target;
 use crate::sample::PrivacyRow;
 use crate::tuck::{CLOCK, CLOCK_IN};
@@ -81,7 +81,7 @@ pub(crate) fn alerts_text(alerts: u32, held: bool) -> Option<String> {
     }
 }
 
-impl Familiar {
+impl Shell {
     /// What is going on now, the most important first.
     pub fn signs(&self) -> Vec<Sign> {
         let mut out = Vec::new();

@@ -5,7 +5,7 @@ use smithay::reexports::calloop::channel::{Event, channel};
 use spatil_services::network::{self, NetworkStatus, NetworkUpdate};
 use spatil_services::tray::TrayPixmap;
 
-use crate::familiar::module::{ModuleId, ModuleState};
+use crate::shell::module::{ModuleId, ModuleState};
 use crate::state::SpatilState;
 
 pub fn init_network(loop_handle: &LoopHandle<'static, SpatilState>) {

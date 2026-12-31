@@ -1,6 +1,6 @@
 //! Idle on the orb: the kept-awake rim and its tooltip, and the dim's countdown.
 
-use crate::Familiar;
+use crate::Shell;
 use crate::level::{LevelContent, LevelValue};
 
 /// What the dim leads to.
@@ -67,7 +67,7 @@ pub fn kept_awake_text(by_you: bool, apps: &[String]) -> Option<String> {
     (!holders.is_empty()).then(|| format!("Kept awake by {}", holders.join(", ")))
 }
 
-impl Familiar {
+impl Shell {
     /// Keep awake is on, or an app's idle inhibitor counts.
     pub fn kept_awake(&self) -> bool {
         self.card.keep_awake || !self.kept_by.is_empty()

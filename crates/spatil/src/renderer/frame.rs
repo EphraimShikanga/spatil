@@ -30,7 +30,7 @@ const MODAL_PARENT_DIM: f32 = 0.35;
 /// Parent chains are cut here; smithay refuses loops, this is a backstop.
 const MAX_DIALOG_CHAIN: u32 = 16;
 
-/// The back of a window next to Familiar's body colour, as its card is.
+/// The back of a window next to the shell's body colour, as its card is.
 const BACK_LIFT: f32 = 1.3;
 /// The share of a window's back its label may take.
 pub(crate) const LABEL_ROOM: f32 = 0.7;
@@ -191,7 +191,7 @@ pub struct RenderTarget<'a> {
     pub own_view: bool,
     /// How much of the world a fade covers, 0 to 1.
     pub veil: f32,
-    /// Layer surfaces, the orb and Familiar's panels.
+    /// Layer surfaces, the orb and its panels.
     pub hud: bool,
     /// The cursor quad.
     pub cursor: bool,
@@ -374,7 +374,7 @@ impl WgpuState {
             self.draw_windows(&mut pass, &self.quad_pipeline.over, &windows.names);
             self.draw_layers(&mut pass, &layers);
             // Idle: every window and layer darkens, even fullscreen; the orb and its strip stay
-            // bright, and Familiar shows nothing else while dimmed.
+            // bright, and the shell shows nothing else while dimmed.
             if idle_dim > 0.001 {
                 pass.set_pipeline(&self.idle_backdrop.pipeline);
                 pass.set_bind_group(0, &self.idle_backdrop.uniform_bind_group, &[]);
@@ -744,7 +744,7 @@ impl WgpuState {
         self.queue.write_buffer(
             &self.orb_pipeline.uniform_buffer,
             0,
-            bytemuck::cast_slice(&[spatil_familiar::frame::uniform(frame, &self.orb, screen, self.hud.scale)]),
+            bytemuck::cast_slice(&[spatil_shell::frame::uniform(frame, &self.orb, screen, self.hud.scale)]),
         );
     }
 

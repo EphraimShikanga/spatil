@@ -4,7 +4,7 @@ use std::sync::Arc;
 
 use spatil_services::tray::TrayPixmap;
 
-pub use spatil_familiar::module::*;
+pub use spatil_shell::module::*;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ModuleAction {
@@ -58,5 +58,5 @@ pub fn order(modules: &mut [ModuleState]) {
 }
 
 #[cfg(test)]
-#[path = "../tests/familiar/module.rs"]
+#[path = "../tests/shell/module.rs"]
 mod tests;

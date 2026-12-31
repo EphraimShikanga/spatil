@@ -10,7 +10,7 @@ use spatil_services::tray::{TrayEvent, TrayItem, TrayRequest, TrayRole, TrayStat
 use spatil_hud::menu::{MenuNode, Toggle};
 
 use crate::input::drag::{BTN_MIDDLE, BTN_RIGHT};
-use crate::familiar::module::{self, ModuleAction, ModuleId, ModuleState};
+use crate::shell::module::{self, ModuleAction, ModuleId, ModuleState};
 use crate::state::SpatilState;
 
 #[derive(Default)]
@@ -224,7 +224,7 @@ impl SpatilState {
             // to draw its own, which it cannot do usefully over a 3D compositor.
             ModuleAction::Context => match self.tray_menu_path(key) {
                 Some(menu_path) => {
-                    self.pending_menu = self.familiar.module_rect(id);
+                    self.pending_menu = self.shell.module_rect(id);
                     TrayRequest::FetchMenu { bus, path: menu_path, key: key.clone() }
                 }
                 None => TrayRequest::ContextMenu { bus, path, x, y },
@@ -249,7 +249,7 @@ impl SpatilState {
             .pending_menu
             .take()
             .or_else(|| {
-                self.familiar
+                self.shell
                     .module_slots
                     .iter()
                     .find(|(slot, _)| slot.key() == key)
@@ -262,7 +262,7 @@ impl SpatilState {
         let Some(path) = self.tray_menu_path(&key) else {
             return;
         };
-        self.familiar.open_menu(key, bus, path, root, anchor);
+        self.shell.open_menu(key, bus, path, root, anchor);
     }
 
     pub fn send_menu_event(&mut self, bus: String, path: String, id: i32) {
@@ -270,7 +270,7 @@ impl SpatilState {
     }
 
     pub fn module_press(&mut self, point: Point<f64, Logical>, button: u32) -> bool {
-        let Some(id) = self.familiar.module_at(self.hud_point(point)) else {
+        let Some(id) = self.shell.module_at(self.hud_point(point)) else {
             return false;
         };
         let action = match button {
@@ -282,7 +282,7 @@ impl SpatilState {
     }
 
     pub fn module_scroll(&mut self, point: Point<f64, Logical>, delta: i32) -> bool {
-        let Some(id) = self.familiar.module_at(self.hud_point(point)) else {
+        let Some(id) = self.shell.module_at(self.hud_point(point)) else {
             return false;
         };
         let action = if delta < 0 { ModuleAction::ScrollUp } else { ModuleAction::ScrollDown };
@@ -468,5 +468,5 @@ impl SpatilState {
 }
 
 #[cfg(test)]
-#[path = "../tests/familiar/tray.rs"]
+#[path = "../tests/shell/tray.rs"]
 mod tests;

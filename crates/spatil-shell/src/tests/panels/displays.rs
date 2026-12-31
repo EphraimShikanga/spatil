@@ -1,12 +1,12 @@
 use super::*;
 use crate::geom::Point;
 
-fn familiar() -> Familiar {
-    Familiar::new(&spatil_config::SpatilConfig::default())
+fn shell() -> Shell {
+    Shell::new(&spatil_config::SpatilConfig::default())
 }
 
 fn screen(name: &str, rect: [i32; 4]) -> Screen {
-    Screen { name: name.into(), label: name.into(), rect, mode: String::new(), brightness: None, scale: 1.0, familiar: false }
+    Screen { name: name.into(), label: name.into(), rect, mode: String::new(), brightness: None, scale: 1.0, orb: false }
 }
 
 #[test]
@@ -40,7 +40,7 @@ fn a_dragged_screen_snaps_edge_to_edge_without_overlap() {
 
 #[test]
 fn a_click_chooses_and_a_drag_moves_the_sample() {
-    let mut f = familiar();
+    let mut f = shell();
     let at = |x, y| Point { x, y };
     f.displays_press(&Target::DisplaySlab(0), at(150.0, 400.0));
     assert!(f.displays_release());
@@ -56,14 +56,14 @@ fn a_click_chooses_and_a_drag_moves_the_sample() {
 }
 
 #[test]
-fn the_dot_carries_familiar_and_the_rows_set_scale_and_model() {
-    let mut f = familiar();
+fn the_dot_carries_the_orb_and_the_rows_set_scale_and_model() {
+    let mut f = shell();
     f.card.displays.slabs = vec![[140.0, 390.0, 90.0, 45.0], [238.0, 390.0, 94.0, 46.0]];
     f.displays_press(&Target::DisplayDot, Point { x: 225.0, y: 430.0 });
     f.displays_motion(Point { x: 280.0, y: 410.0 });
     f.displays_release();
     let d = f.displays_shown();
-    assert!(!d.screens[0].familiar && d.screens[1].familiar);
+    assert!(!d.screens[0].orb && d.screens[1].orb);
     f.displays_activate(Target::DisplayScale(2));
     f.displays_activate(Target::DisplayModel(2));
     let d = f.displays_shown();
@@ -73,7 +73,7 @@ fn the_dot_carries_familiar_and_the_rows_set_scale_and_model() {
 
 #[test]
 fn live_the_panel_asks_its_host() {
-    let mut f = familiar();
+    let mut f = shell();
     f.sources.displays = Source::Live;
     f.system.displays = crate::sample::Demo::design().displays;
     f.displays_activate(Target::DisplayScale(1));

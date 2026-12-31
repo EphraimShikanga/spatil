@@ -7,9 +7,9 @@ use smithay::input::keyboard::{Keysym, ModifiersState, keysyms};
 use smithay::input::pointer::AxisFrame;
 use smithay::utils::{Logical, Point, Rectangle};
 use spatil_config::{Action, KeyCombo};
-use spatil_familiar::card::Panel;
-use spatil_familiar::drawer::{Crossing, DrawerKey};
-use spatil_familiar::finds::{DrawerWindow, DrawerWorkspace};
+use spatil_shell::card::Panel;
+use spatil_shell::drawer::{Crossing, DrawerKey};
+use spatil_shell::finds::{DrawerWindow, DrawerWorkspace};
 use spatil_services::running::app_label;
 use spatil_services::sanitize::sanitize;
 
@@ -83,7 +83,7 @@ fn crossing(from: Rectangle<i32, Logical>, to: Rectangle<i32, Logical>, orb: Poi
 }
 
 impl SpatilState {
-    /// The monitor an open drawer has taken Familiar to.
+    /// The monitor an open drawer has taken the orb to.
     pub(crate) fn drawer_slot(&self) -> Option<&OutputSlot> {
         self.outputs.by_name(self.drawer.on.as_deref()?).filter(|_| self.drawer.crossed)
     }
@@ -98,7 +98,7 @@ impl SpatilState {
         !self.travel.going()
             && !self.handling_a_window()
             && !self.renaming()
-            && !self.familiar.orb_dragging()
+            && !self.shell.orb_dragging()
             && !self.seat.get_pointer().is_some_and(|p| p.is_grabbed())
     }
 
@@ -111,25 +111,25 @@ impl SpatilState {
     }
 
     pub(crate) fn toggle_drawer(&mut self) {
-        if self.familiar.drawer.is_open() {
-            self.familiar_do(|f| f.close_drawer());
+        if self.shell.drawer.is_open() {
+            self.shell_do(|f| f.close_drawer());
         } else {
             self.open_drawer();
         }
     }
 
     fn open_drawer(&mut self) {
-        if !self.familiar.params.enabled || !self.may_tap() {
+        if !self.shell.params.enabled || !self.may_tap() {
             return;
         }
         let here = self.outputs.at(self.pointer_location).map(|slot| slot.name().to_string());
         let way = here.as_deref().and_then(|name| self.way_to(name));
-        if !self.familiar.drawer.out() {
+        if !self.shell.drawer.out() {
             self.drawer.on = here.filter(|name| self.orb_slot().is_some_and(|orb| orb.name() != name));
         }
         self.drawer.then = None;
         self.drawer.held_at = self.pointer_locked().then_some(self.pointer_location);
-        self.familiar_do(|f| f.open_drawer(way));
+        self.shell_do(|f| f.open_drawer(way));
         // Before the first letter: what comes later leaves the lit row where it was.
         self.show_what_is_open();
         self.follow_drawer();
@@ -143,28 +143,28 @@ impl SpatilState {
         }
         let units = |slot: &OutputSlot| slot.requested_scale.max(0.1) / slot.scale;
         let (home, there) = (units(from), units(to));
-        let orb = self.familiar.orb_rect().map_or([0.0; 2], |r| [r.x as f64 + r.w as f64 * 0.5, r.y as f64 + r.h as f64 * 0.5]);
+        let orb = self.shell.orb_rect().map_or([0.0; 2], |r| [r.x as f64 + r.w as f64 * 0.5, r.y as f64 + r.h as f64 * 0.5]);
         let orb = from.rect().loc.to_f64() + Point::from((orb[0] * home, orb[1] * home));
         let local = |at: Point<f64, Logical>, slot: &OutputSlot, k: f64| {
             let at = at - slot.rect().loc.to_f64();
             [(at.x / k) as f32, (at.y / k) as f32]
         };
         let middle = |r: Rectangle<i32, Logical>| r.loc.to_f64() + r.size.to_f64().downscale(2.0).to_point();
-        let size = self.familiar.params.size as f64 * home;
+        let size = self.shell.params.size as f64 * home;
         // Monitors that lie over each other have no edge between them: it comes from above.
         let up = |r: Rectangle<i32, Logical>| Point::from((middle(r).x, r.loc.y as f64 - size));
         let [out, into] = crossing(from.rect(), to.rect(), orb, size).unwrap_or([up(from.rect()), up(to.rect())]);
         Some(Crossing { out: local(out, from, home), into: local(into, to, there) })
     }
 
-    /// Every frame, once Familiar has moved: follows the orb to the drawer's monitor and back.
+    /// Every frame, once the shell has moved: follows the orb to the drawer's monitor and back.
     /// True if it has just gone to the other.
     pub(crate) fn drawer_crossed(&mut self) -> bool {
-        let crossed = self.familiar.drawer.crossed();
-        if !self.familiar.drawer.out() {
+        let crossed = self.shell.drawer.crossed();
+        if !self.shell.drawer.out() {
             self.drawer.on = None;
             if let Some(panel) = self.drawer.then.take().filter(|_| !self.session_locked()) {
-                self.familiar_do(|f| {
+                self.shell_do(|f| {
                     f.open_orb();
                     f.card_push(panel);
                     f.use_panel_by_keys();
@@ -174,11 +174,11 @@ impl SpatilState {
         std::mem::replace(&mut self.drawer.crossed, crossed) != crossed
     }
 
-    /// Every frame, before Familiar: what ends the drawer, keys held in it, and the pointer, which
+    /// Every frame, before the shell: what ends the drawer, keys held in it, and the pointer, which
     /// is nobody else's while it is open.
     pub(crate) fn tick_drawer(&mut self) {
         let gone = self.drawer.on.as_deref().is_some_and(|name| self.outputs.by_name(name).is_none());
-        if self.familiar.drawer.out() && (self.session_locked() || gone || !self.familiar.params.enabled) {
+        if self.shell.drawer.out() && (self.session_locked() || gone || !self.shell.params.enabled) {
             self.drop_drawer();
         }
         self.repeat_drawer_key();
@@ -187,7 +187,7 @@ impl SpatilState {
 
     /// It is gone at once, with what was typed.
     pub(crate) fn drop_drawer(&mut self) {
-        self.familiar.drop_drawer();
+        self.shell.drop_drawer();
         (self.drawer.on, self.drawer.crossed) = (None, false);
         self.sync_hud();
         self.follow_drawer();
@@ -195,7 +195,7 @@ impl SpatilState {
 
     /// Every frame while the drawer is out: the windows and workspaces there are to find.
     pub(crate) fn show_what_is_open(&mut self) {
-        if !self.familiar.drawer.out() {
+        if !self.shell.drawer.out() {
             return;
         }
         let windows = self.window_order().into_iter().filter_map(|window| self.window_in_drawer(window)).collect();
@@ -207,7 +207,7 @@ impl SpatilState {
                 windows: self.villages.in_village(village.number).len(),
             })
             .collect();
-        self.familiar.set_open(windows, workspaces);
+        self.shell.set_open(windows, workspaces);
     }
 
     fn window_in_drawer(&self, window: hecs::Entity) -> Option<DrawerWindow> {
@@ -248,12 +248,12 @@ impl SpatilState {
     }
 
     fn follow_drawer(&mut self) {
-        let open = self.familiar.drawer.is_open();
+        let open = self.shell.drawer.is_open();
         if std::mem::replace(&mut self.drawer.was_open, open) == open {
             return;
         }
         if open {
-            self.familiar.hide_hint();
+            self.shell.hide_hint();
         } else {
             self.drawer.repeat = None;
             if let Some(at) = self.drawer.held_at.take() {
@@ -286,7 +286,7 @@ impl SpatilState {
         let Some(repeat) = self.drawer.repeat.as_mut().filter(|repeat| repeat.next <= Instant::now()) else { return };
         repeat.next = Instant::now() + Duration::from_secs(1) / self.config.keyboard.repeat_rate.max(1) as u32;
         let (sym, mods) = (repeat.sym, repeat.mods);
-        if self.familiar.drawer.is_open() && !self.familiar.menu_is_open() {
+        if self.shell.drawer.is_open() && !self.shell.menu_is_open() {
             self.press_in_drawer(sym, &mods);
         }
     }
@@ -310,30 +310,30 @@ impl SpatilState {
             keysyms::KEY_Escape => DrawerKey::Escape,
             _ => {
                 let typed = sym.key_char().filter(|c| !c.is_control() && !mods.ctrl && !mods.alt && !mods.logo);
-                return typed.map_or((), |c| self.familiar_do(|f| f.drawer_text(&c.to_string())));
+                return typed.map_or((), |c| self.shell_do(|f| f.drawer_text(&c.to_string())));
             }
         };
-        self.familiar_do(|f| f.drawer_key(key));
+        self.shell_do(|f| f.drawer_key(key));
         self.follow_drawer();
     }
 
     /// True when a button belongs to the drawer: every press while it is open, and its release.
     pub(crate) fn drawer_button(&mut self, code: u32, state: ButtonState) -> bool {
-        if !self.familiar.drawer.out() || self.familiar.menu_is_open() && state == ButtonState::Pressed {
+        if !self.shell.drawer.out() || self.shell.menu_is_open() && state == ButtonState::Pressed {
             return false;
         }
         if state == ButtonState::Released {
-            let taken = self.familiar_do(|f| f.drawer_release(f.pointer));
+            let taken = self.shell_do(|f| f.drawer_release(f.pointer));
             self.follow_drawer();
             // One whose press closed the drawer is left to `travel_button`.
-            return taken || self.familiar.drawer.is_open();
+            return taken || self.shell.drawer.is_open();
         }
-        if !self.familiar.drawer.is_open() {
+        if !self.shell.drawer.is_open() {
             return false;
         }
         let finger = self.cursor.touched;
-        self.familiar_do(|f| f.drawer_press(f.pointer, code == BTN_RIGHT, finger));
-        if !self.familiar.drawer.is_open() {
+        self.shell_do(|f| f.drawer_press(f.pointer, code == BTN_RIGHT, finger));
+        if !self.shell.drawer.is_open() {
             self.travel.keep_button(code);
         }
         self.follow_drawer();
@@ -342,24 +342,24 @@ impl SpatilState {
 
     /// True when a scroll belongs to the open drawer.
     pub(crate) fn drawer_axis(&mut self, frame: &AxisFrame) -> bool {
-        if !self.familiar.drawer.is_open() {
+        if !self.shell.drawer.is_open() {
             return false;
         }
         self.travel.scroll_began(frame);
-        if !self.familiar.menu_is_open() {
+        if !self.shell.menu_is_open() {
             let (notches, pixels) = match frame.v120 {
                 Some((_, v120)) => (v120 as f32 / 120.0, 0.0),
                 None => (0.0, frame.axis.1 as f32),
             };
-            self.familiar_do(|f| f.drawer_scroll(notches, pixels));
+            self.shell_do(|f| f.drawer_scroll(notches, pixels));
         }
         true
     }
 
     /// What was typed and found, for tests: rects are in the layout of every monitor.
     pub(crate) fn drawer_contents(&self) -> serde_json::Value {
-        let mut report = self.familiar.drawer_contents();
-        let (k, at) = (self.familiar_divisor(), self.hud_slot().map(|slot| slot.position.to_f64()).unwrap_or_default());
+        let mut report = self.shell.drawer_contents();
+        let (k, at) = (self.shell_divisor(), self.hud_slot().map(|slot| slot.position.to_f64()).unwrap_or_default());
         let place = |row: &mut serde_json::Value| {
             if let Some(rect) = row["rect"].as_array_mut() {
                 for (value, from) in rect.iter_mut().zip([at.x, at.y, 0.0, 0.0]) {

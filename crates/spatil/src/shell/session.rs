@@ -3,9 +3,9 @@
 use smithay::reexports::calloop::channel::{Event, channel};
 use spatil_services::logind::{self, Action, DryRunLog, Gates, LogindEvent, LogindRequest};
 
-pub use spatil_familiar::system::SessionCommand;
+pub use spatil_shell::system::SessionCommand;
 
-use crate::familiar::sample::SessionAction;
+use crate::shell::sample::SessionAction;
 use crate::state::SpatilState;
 
 #[derive(Debug, Default)]
@@ -104,14 +104,14 @@ impl SpatilState {
             }
             // The toggle is the user's wish: Spatil's own idle hold works without logind's inhibitor.
             LogindEvent::KeepAwake(held) => {
-                if !held && self.familiar.card.keep_awake {
+                if !held && self.shell.card.keep_awake {
                     tracing::warn!("keep awake: no logind inhibitor; only Spatil's own idle hold applies");
                 }
             }
             // Never under dry-run: nothing reaches logind there, so no Done comes back.
             LogindEvent::Done(Action::TerminateSession) => self.should_quit = true,
             LogindEvent::Done(_) => {}
-            LogindEvent::Failed(_, note) => self.familiar.card_message(note),
+            LogindEvent::Failed(_, note) => self.shell.card_message(note),
         }
     }
 
@@ -122,7 +122,7 @@ impl SpatilState {
             return;
         }
         if self.logind.requests.is_none() {
-            return self.familiar.card_message(logind::failure_note(action, None));
+            return self.shell.card_message(logind::failure_note(action, None));
         }
         self.logind_send(LogindRequest::Perform(action));
     }
@@ -147,11 +147,11 @@ impl SpatilState {
 
     /// XF86PowerOff in "menu" mode: the Session panel, or closed if it is already showing.
     pub fn power_key_pressed(&mut self) {
-        use crate::familiar::card::Panel;
+        use crate::shell::card::Panel;
         if self.session_locked() {
             return self.session_command(SessionCommand::Sleep);
         }
-        self.familiar_do(|f| {
+        self.shell_do(|f| {
             if f.orb_expanded() && f.card.top() == Panel::Session {
                 return f.close_orb();
             }
@@ -164,7 +164,7 @@ impl SpatilState {
     }
 
     pub fn set_keep_awake(&mut self, on: bool) {
-        self.familiar.card.keep_awake = on;
+        self.shell.card.keep_awake = on;
         self.logind_send(LogindRequest::KeepAwake(on));
     }
 
@@ -192,7 +192,7 @@ impl SpatilState {
             "gates": self.logind.gates.map(|g| serde_json::json!({
                 "sleep": g.sleep, "log_out": g.log_out, "restart": g.restart, "shut_down": g.shut_down,
             })),
-            "keep_awake": self.familiar.card.keep_awake,
+            "keep_awake": self.shell.card.keep_awake,
             "power_key": if self.power_key_menu(&self.config) { "menu" } else { "logind" },
             "lid_closed": self.lid_closed,
             "lid_close": self.config.session.lid_close_mode().0.as_str(),
@@ -222,5 +222,5 @@ impl SpatilState {
 }
 
 #[cfg(test)]
-#[path = "../tests/familiar/session.rs"]
+#[path = "../tests/shell/session.rs"]
 mod tests;

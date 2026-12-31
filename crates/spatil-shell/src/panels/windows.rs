@@ -9,7 +9,7 @@ use spatil_hud::widgets::{self, Style, hex, over};
 use crate::card::Target;
 use crate::sample::{DemoWindow, WindowGroup};
 use crate::panels::{self, HeadEnd};
-use crate::Familiar;
+use crate::Shell;
 use crate::system::Sampled;
 
 const GAP: f32 = 12.0;
@@ -27,7 +27,7 @@ enum Section {
     Foot,
 }
 
-impl Familiar {
+impl Shell {
     fn windows_sections(&self) -> Vec<(Section, f32)> {
         let mut s = vec![(Section::Head, 40.0)];
         for (i, g) in self.demo.groups.iter().enumerate() {

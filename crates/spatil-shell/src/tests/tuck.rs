@@ -6,38 +6,38 @@ use spatil_config::SpatilConfig;
 const ALL: [Corner; 4] = [Corner::TopLeft, Corner::TopRight, Corner::BottomLeft, Corner::BottomRight];
 const FAR: Point = Point { x: 900.0, y: 500.0 };
 
-fn familiar(look: FocusedOrb) -> Familiar {
+fn shell(look: FocusedOrb) -> Shell {
     let mut config = SpatilConfig::default();
     config.shell.focused_orb = look.as_str().into();
-    let mut familiar = Familiar::new(&config);
-    familiar.zone = Rect::new(0, 0, 1920, 1080);
-    familiar.pointer = FAR;
-    familiar.focused = true;
-    familiar
+    let mut shell = Shell::new(&config);
+    shell.zone = Rect::new(0, 0, 1920, 1080);
+    shell.pointer = FAR;
+    shell.focused = true;
+    shell
 }
 
-fn run(familiar: &mut Familiar, seconds: f32) {
+fn run(shell: &mut Shell, seconds: f32) {
     for _ in 0..(seconds * 60.0) as usize {
-        familiar.now_ms += 1000.0 / 60.0;
-        familiar.tick_orb(1000.0 / 60.0);
+        shell.now_ms += 1000.0 / 60.0;
+        shell.tick_orb(1000.0 / 60.0);
     }
 }
 
 /// The rim in one piece, as it is while nobody sees or hears you.
-fn whole(familiar: &Familiar) -> GapLine {
-    let [Some(line), None] = familiar.rim() else { panic!("one piece") };
+fn whole(shell: &Shell) -> GapLine {
+    let [Some(line), None] = shell.rim() else { panic!("one piece") };
     line
 }
 
-fn in_corner(familiar: &Familiar, by: f64) -> Point {
-    let [x, y] = familiar.corner_point().map(f64::from);
+fn in_corner(shell: &Shell, by: f64) -> Point {
+    let [x, y] = shell.corner_point().map(f64::from);
     Point::new(if x > 0.0 { x - by } else { by }, if y > 0.0 { y - by } else { by })
 }
 
 #[test]
 fn the_rim_wraps_the_orbs_own_corner_and_the_orb_is_gone() {
     for corner in ALL {
-        let mut f = familiar(FocusedOrb::Rim);
+        let mut f = shell(FocusedOrb::Rim);
         f.preview_orb_corner(corner);
         run(&mut f, 2.0);
         let line = whole(&f);
@@ -53,7 +53,7 @@ fn the_rim_wraps_the_orbs_own_corner_and_the_orb_is_gone() {
 #[test]
 fn the_small_clock_stands_in_its_strip_in_every_corner() {
     for corner in ALL {
-        let mut f = familiar(FocusedOrb::Clock);
+        let mut f = shell(FocusedOrb::Clock);
         f.preview_orb_corner(corner);
         run(&mut f, 2.0);
         assert_eq!(f.rim(), [None, None]);
@@ -71,7 +71,7 @@ fn the_small_clock_stands_in_its_strip_in_every_corner() {
 fn a_timers_line_passes_the_small_clock_without_touching_it() {
     for corner in ALL {
         for width in [2.0, 3.0, 6.0] {
-            let mut f = familiar(FocusedOrb::Clock);
+            let mut f = shell(FocusedOrb::Clock);
             f.theme.timer_line_width = width;
             f.preview_orb_corner(corner);
             f.pick_timer(crate::timer::TimerRow::Start { ms: 600_000, name: String::new() });
@@ -90,7 +90,7 @@ fn a_timers_line_passes_the_small_clock_without_touching_it() {
 
 #[test]
 fn nothing_focused_leaves_the_orb_whole_and_no_rim() {
-    let mut f = familiar(FocusedOrb::Rim);
+    let mut f = shell(FocusedOrb::Rim);
     f.focused = false;
     run(&mut f, 1.0);
     assert!(f.rim() == [None, None] && f.orb_whole());
@@ -100,7 +100,7 @@ fn nothing_focused_leaves_the_orb_whole_and_no_rim() {
 #[test]
 fn the_pointer_in_the_corner_brings_it_back_and_only_then_can_it_be_clicked() {
     for look in [FocusedOrb::Rim, FocusedOrb::Clock] {
-        let mut f = familiar(look);
+        let mut f = shell(look);
         run(&mut f, 2.0);
         let on_the_orb = in_corner(&f, 48.0);
         assert!(!f.orb_contains(on_the_orb) && !f.orb_press(on_the_orb), "the corner is the window's");
@@ -119,7 +119,7 @@ fn the_pointer_in_the_corner_brings_it_back_and_only_then_can_it_be_clicked() {
 
 #[test]
 fn something_held_or_a_finger_elsewhere_leaves_it_small() {
-    let mut f = familiar(FocusedOrb::Rim);
+    let mut f = shell(FocusedOrb::Rim);
     run(&mut f, 2.0);
     f.pointer = in_corner(&f, 10.0);
     for reach in [Reach::Busy, Reach::Away] {
@@ -136,7 +136,7 @@ fn something_held_or_a_finger_elsewhere_leaves_it_small() {
 
 #[test]
 fn a_pointer_on_a_panel_beside_the_corner_is_not_at_it() {
-    let mut f = familiar(FocusedOrb::Rim);
+    let mut f = shell(FocusedOrb::Rim);
     f.zone = Rect::new(0, 40, 1920, 1040);
     f.preview_orb_corner(Corner::TopRight);
     f.pointer = Point::new(1910.0, 30.0);
@@ -149,7 +149,7 @@ fn a_pointer_on_a_panel_beside_the_corner_is_not_at_it() {
 
 #[test]
 fn what_it_has_to_say_brings_it_back() {
-    let mut banner = familiar(FocusedOrb::Rim);
+    let mut banner = shell(FocusedOrb::Rim);
     run(&mut banner, 2.0);
     banner.demo_alert();
     run(&mut banner, 1.0);
@@ -157,7 +157,7 @@ fn what_it_has_to_say_brings_it_back() {
     run(&mut banner, 8.0);
     assert!(!banner.orb_whole(), "and away again after it");
 
-    let mut level = familiar(FocusedOrb::Clock);
+    let mut level = shell(FocusedOrb::Clock);
     run(&mut level, 2.0);
     level.level_command("volume", &[0.5]);
     run(&mut level, 0.8);
@@ -165,7 +165,7 @@ fn what_it_has_to_say_brings_it_back() {
     run(&mut level, 6.0);
     assert!(!level.orb_whole());
 
-    let mut card = familiar(FocusedOrb::Rim);
+    let mut card = shell(FocusedOrb::Rim);
     run(&mut card, 2.0);
     card.open_orb();
     run(&mut card, 1.0);
@@ -174,7 +174,7 @@ fn what_it_has_to_say_brings_it_back() {
 
 #[test]
 fn music_alone_does_not_keep_it_out_but_a_media_key_does() {
-    let mut f = familiar(FocusedOrb::Rim);
+    let mut f = shell(FocusedOrb::Rim);
     f.system.now_playing = Some(NowPlaying { title: "Evening mix".into(), artist: String::new(), playing: true, progress: 0.3 });
     run(&mut f, 2.0);
     assert!(!f.orb_whole());
@@ -185,7 +185,7 @@ fn music_alone_does_not_keep_it_out_but_a_media_key_does() {
 
 #[test]
 fn with_animations_off_it_changes_at_once() {
-    let mut f = familiar(FocusedOrb::Rim);
+    let mut f = shell(FocusedOrb::Rim);
     f.theme.fades = true;
     f.tick_orb(16.0);
     assert_eq!(f.small(), 1.0);
@@ -196,7 +196,7 @@ fn with_animations_off_it_changes_at_once() {
 
 #[test]
 fn a_camera_in_use_shows_on_the_rim() {
-    let mut f = familiar(FocusedOrb::Rim);
+    let mut f = shell(FocusedOrb::Rim);
     run(&mut f, 2.0);
     let quiet = whole(&f).color;
     f.agent.privacy = true;

@@ -12,9 +12,9 @@ crate-type = ["cdylib", "rlib"]
 
 [dependencies]
 spatil-config.workspace = true
-spatil-familiar.workspace = true
 spatil-hud.workspace = true
 spatil-ipc.workspace = true
+spatil-shell.workspace = true
 spatil-world.workspace = true
 bytemuck.workspace = true
 cgmath.workspace = true

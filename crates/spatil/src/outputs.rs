@@ -18,7 +18,7 @@ use spatil_world::camera::{Camera, lens_for};
 use spatil_world::landing::Screen;
 
 use crate::backend::OutputTarget;
-use crate::familiar::output_power::{OutputPower, PowerCause};
+use crate::shell::output_power::{OutputPower, PowerCause};
 use crate::frame_stats::FrameStats;
 use crate::output::OutputInfo;
 use crate::renderer::{FrameDraw, LockView, RenderTarget};
@@ -382,7 +382,7 @@ impl Outputs {
         self.slots.is_empty()
     }
 
-    /// The output Familiar and the HUD live on.
+    /// The output the orb and the HUD live on.
     pub fn primary(&self) -> Option<&OutputSlot> {
         self.slots.first()
     }
@@ -997,7 +997,7 @@ impl SpatilState {
         self.outputs.primary().map_or((1.0, 1.0), OutputSlot::size)
     }
 
-    /// The output Familiar, the orb and its HUD are on: the one it was left on, else the
+    /// The output the orb and its HUD are on: the one it was left on, else the
     /// primary.
     pub fn hud_slot(&self) -> Option<&OutputSlot> {
         self.choosing_slot().or(self.drawer_slot()).or(self.orb_slot())
@@ -1009,14 +1009,14 @@ impl SpatilState {
     }
 
     /// A global point in the HUD's coordinates; far off when it is on another output.
-    pub fn hud_point(&self, point: Point<f64, Logical>) -> spatil_familiar::geom::Point {
-        let Some(hud) = self.hud_slot() else { return spatil_familiar::geom::Point { x: point.x, y: point.y } };
+    pub fn hud_point(&self, point: Point<f64, Logical>) -> spatil_shell::geom::Point {
+        let Some(hud) = self.hud_slot() else { return spatil_shell::geom::Point { x: point.x, y: point.y } };
         if self.outputs.at(point).is_some_and(|s| s.name() != hud.name()) {
-            return spatil_familiar::geom::Point { x: -1.0e6, y: -1.0e6 };
+            return spatil_shell::geom::Point { x: -1.0e6, y: -1.0e6 };
         }
         let local = point - hud.position.to_f64();
-        let k = self.familiar_divisor();
-        spatil_familiar::geom::Point { x: local.x / k, y: local.y / k }
+        let k = self.shell_divisor();
+        spatil_shell::geom::Point { x: local.x / k, y: local.y / k }
     }
 
     /// Sizes the HUD to its output, at that output's scale, and the eye to the primary's aspect,
@@ -1038,17 +1038,17 @@ impl SpatilState {
             self.wgpu_state.set_hud_size(hud.1.0, hud.1.1);
             self.hud_host = hud;
             if moved {
-                tracing::info!("Familiar is on {}", self.hud_host.0);
+                tracing::info!("the orb is on {}", self.hud_host.0);
             }
             if moved || rescaled {
-                self.familiar_facts();
+                self.shell_facts();
             }
         }
     }
 
-    /// Logical units per Familiar unit on Familiar's output: 1 whenever Familiar is drawn at its
+    /// Logical units per HUD unit on the orb's output: 1 whenever the shell is drawn at its
     /// screen's scale.
-    pub(crate) fn familiar_divisor(&self) -> f64 {
+    pub(crate) fn shell_divisor(&self) -> f64 {
         let k = self.wgpu_state.hud.scale.max(0.1) as f64;
         self.hud_slot().map_or(k, |slot| k / slot.scale)
     }

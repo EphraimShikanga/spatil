@@ -224,7 +224,7 @@ impl SpatilState {
 
     /// Messages wait: with Focus, or while somebody sees a whole screen or you record one.
     pub(crate) fn holds_messages(&self) -> bool {
-        self.familiar.agent.focus || self.config.capture.hold_messages && (self.shows_a_screen() || self.records_a_screen())
+        self.shell.agent.focus || self.config.capture.hold_messages && (self.shows_a_screen() || self.records_a_screen())
     }
 
     fn shows_a_screen(&self) -> bool {
@@ -263,7 +263,7 @@ impl SpatilState {
     pub(crate) fn stop_sharing(&mut self) {
         let all: Vec<u64> = self.watching().into_iter().flat_map(|line| line.ids).collect();
         if all.is_empty() {
-            return self.familiar.show_hint("Nothing is shared");
+            return self.shell.show_hint("Nothing is shared");
         }
         self.stop_watching(&all);
     }

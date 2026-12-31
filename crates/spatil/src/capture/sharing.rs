@@ -4,7 +4,7 @@ use std::time::{Duration, Instant};
 
 use smithay::reexports::wayland_protocols::ext::image_copy_capture::v1::server::ext_image_copy_capture_session_v1::ExtImageCopyCaptureSessionV1;
 use smithay::reexports::wayland_server::Resource;
-use spatil_familiar::picker::{Offer, PICTURE, Picker};
+use spatil_shell::picker::{Offer, PICTURE, Picker};
 use spatil_ipc::SpatilEvent;
 
 use super::choosing::{Choosing, What};
@@ -44,7 +44,7 @@ pub struct Share {
     by: By,
     shown: Vec<Shown>,
     pub(super) picker: Picker,
-    pub(super) pressed: Option<spatil_familiar::picker::Hit>,
+    pub(super) pressed: Option<spatil_shell::picker::Hit>,
     /// What is left of a notch.
     pub(super) wheel: f32,
 }

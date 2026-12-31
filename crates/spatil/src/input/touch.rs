@@ -21,7 +21,7 @@ enum Owner {
     /// A client surface; `plane` is the entity whose plane motion is cast onto (none for
     /// layer and lock surfaces, which are flat in screen space).
     Client { surface: WlSurface, origin: Point<f64, Logical>, plane: Option<Entity> },
-    /// Drives the pointer over Familiar's HUD.
+    /// Drives the pointer over the shell's HUD.
     Hud,
     World,
     /// Drives a client's move or resize.
@@ -255,7 +255,7 @@ impl SpatilState {
         if self.travel.going() {
             return Owner::World;
         }
-        if self.familiar.hud_at(self.hud_point(at)) {
+        if self.shell.hud_at(self.hud_point(at)) {
             return if self.touch.hud.is_none() { Owner::Hud } else { Owner::Ignored };
         }
         if let Some((surface, local)) = self.layer_surface_under(at) {

@@ -46,7 +46,7 @@ fn snapshot(dir: &std::path::Path) {
         };
         for (section, name, reference) in [
             (Section::World, "settings-world", "SettingsScene"),
-            (Section::Familiar, "settings-familiar", "SettingsFamiliar"),
+            (Section::Orb, "settings-familiar", "SettingsFamiliar"),
             (Section::Agent, "settings-agent", "SettingsAgent"),
         ] {
             let mut settings = Settings::new(Values::design(), None, &config.shell.font);

@@ -8,10 +8,10 @@ use smithay::desktop::{WindowSurfaceType, find_popup_root_surface, layer_map_for
 use smithay::reexports::wayland_server::Resource;
 use smithay::reexports::calloop::timer::{TimeoutAction, Timer};
 use smithay::reexports::wayland_server::protocol::wl_surface::WlSurface;
-use spatil_familiar::idle::IdleNext;
+use spatil_shell::idle::IdleNext;
 use spatil_services::idle::{Act, Facts as StageFacts, Machine, Plan, Stage};
 
-use crate::familiar::output_power::PowerCause;
+use crate::shell::output_power::PowerCause;
 use crate::outputs::quad_in_view;
 use crate::scene::components::{Popup, Transform, WaylandSurface};
 use crate::state::SpatilState;
@@ -124,14 +124,14 @@ impl SpatilState {
         if self.recording() && self.config.recording.stay_awake {
             apps.push("the recording".into());
         }
-        self.familiar.kept_by = apps;
+        self.shell.kept_by = apps;
         let held = self.idle_held();
         self.idle_notifier_state.set_is_inhibited(held);
     }
 
     /// An inhibitor counts, or Keep awake is on.
     pub fn idle_held(&self) -> bool {
-        self.familiar.kept_awake()
+        self.shell.kept_awake()
     }
 
     fn inhibitor_report(&mut self, surface: &WlSurface) -> InhibitorReport {
@@ -243,8 +243,8 @@ impl SpatilState {
             .collect();
         serde_json::json!({
             "held": self.idle_held(),
-            "keep_awake": self.familiar.card.keep_awake,
-            "kept_by": self.familiar.kept_by,
+            "keep_awake": self.shell.card.keep_awake,
+            "kept_by": self.shell.kept_by,
             "inhibitors": inhibitors,
         })
     }
@@ -340,7 +340,7 @@ impl SpatilState {
         let now = Instant::now();
         let in_background = self.in_background();
         // No window of ours is in view there, so only your own wish holds the lock off.
-        let held = if in_background { self.familiar.card.keep_awake } else { self.idle_held() };
+        let held = if in_background { self.shell.card.keep_awake } else { self.idle_held() };
         if self.idle_policy.held && !held {
             self.idle_policy.released_at = Some(now);
         }
@@ -361,7 +361,7 @@ impl SpatilState {
             locked,
             locked_for_s: self.idle_policy.locked_at.map_or(0.0, |at| now.duration_since(at).as_secs_f64()),
             held,
-            keep_awake: self.familiar.card.keep_awake,
+            keep_awake: self.shell.card.keep_awake,
             in_background,
         }
     }
@@ -375,17 +375,17 @@ impl SpatilState {
         let before = self.idle_policy.machine.stage();
         let acts = self.idle_policy.machine.tick(&plan(&self.config.idle), &facts);
         self.apply_idle(before, acts);
-        self.familiar.idle_countdown = self
+        self.shell.idle_countdown = self
             .idle_policy
             .machine
             .countdown(&plan(&self.config.idle), &facts)
-            .map(|c| spatil_familiar::idle::IdleCountdown {
+            .map(|c| spatil_shell::idle::IdleCountdown {
                 next: match c.next {
                     Stage::ScreenOff => IdleNext::ScreenOff,
                     Stage::Suspend => IdleNext::Sleep,
                     Stage::Dim | Stage::Lock => IdleNext::Lock,
                 },
-                ends_ms: self.familiar.now_ms + c.left_s * 1000.0,
+                ends_ms: self.shell.now_ms + c.left_s * 1000.0,
                 length_ms: c.length_s * 1000.0,
             });
     }
@@ -403,7 +403,7 @@ impl SpatilState {
                     if self.nested() {
                         self.tell_once("suspend", "nested: suspend skipped (logind is dry-run)");
                     }
-                    self.session_command(crate::familiar::session::SessionCommand::Sleep);
+                    self.session_command(crate::shell::session::SessionCommand::Sleep);
                 }
                 Act::IdleHint(idle) if self.nested() => {
                     let _ = idle;
@@ -413,7 +413,7 @@ impl SpatilState {
             }
         }
         if self.idle_policy.machine.stage() != before {
-            self.familiar.idle_countdown = None;
+            self.shell.idle_countdown = None;
             let event = spatil_ipc::SpatilEvent::with_data("idle", self.idle_report());
             self.broadcast_event(&event);
         }
@@ -423,7 +423,7 @@ impl SpatilState {
         for slot in self.outputs.iter_mut() {
             slot.idle_dimmed = true;
         }
-        self.familiar_do(|f| {
+        self.shell_do(|f| {
             f.close_menu();
             if f.orb_expanded() {
                 f.close_orb();
@@ -480,14 +480,14 @@ impl SpatilState {
             slot.idle_dimmed = countdown.is_some();
         }
         if countdown.is_some() {
-            self.familiar.card.keep_awake = false;
+            self.shell.card.keep_awake = false;
         } else {
             self.idle_policy.dim = 0.0;
             self.idle_policy.dim_velocity = 0.0;
             self.wgpu_state.idle_dim = 0.0;
         }
         let now_ms = self.start_time.elapsed().as_secs_f64() * 1000.0;
-        self.familiar.idle_countdown = countdown.map(|(next, left_s)| spatil_familiar::idle::IdleCountdown {
+        self.shell.idle_countdown = countdown.map(|(next, left_s)| spatil_shell::idle::IdleCountdown {
             next,
             ends_ms: now_ms + left_s * 1000.0,
             length_ms: 30_000.0,
@@ -507,7 +507,7 @@ impl SpatilState {
             serde_json::json!({ "stage": stage.as_str(), "at_s": at, "in_s": (at - facts.idle_s).max(0.0) })
         });
         let countdown = machine.countdown(&plan, &facts).map(|c| {
-            serde_json::json!({ "next": c.next.as_str(), "left_s": c.left_s, "text": spatil_familiar::idle::mss(c.left_s), "level": c.level() })
+            serde_json::json!({ "next": c.next.as_str(), "left_s": c.left_s, "text": spatil_shell::idle::mss(c.left_s), "level": c.level() })
         });
         serde_json::json!({
             "policy": policy,
@@ -534,5 +534,5 @@ impl SpatilState {
 }
 
 #[cfg(test)]
-#[path = "../tests/familiar/idle.rs"]
+#[path = "../tests/shell/idle.rs"]
 mod tests;

@@ -40,8 +40,8 @@ fn frame(d: &mut Desk, ms: f64) {
         hud.panels.clear();
         hud.text_runs.clear();
         hud.segments.clear();
-        d.familiar.draw(hud);
-        d.familiar.publish_hud_text(hud);
+        d.shell.draw(hud);
+        d.shell.publish_hud_text(hud);
     });
 }
 
@@ -62,13 +62,13 @@ fn click(d: &mut Desk, name: &str) -> bool {
 fn the_orb_opens_the_card_above_its_corner_and_closes_again() {
     let mut d = desk();
     assert!(click(&mut d, "orb"));
-    assert!(d.familiar.orb_expanded());
+    assert!(d.shell.orb_expanded());
     let [x, y, w, h] = d.rect_of("card").unwrap();
     assert!((1440.0 - x - w - 32.0).abs() < 1.5 && (900.0 - y - h - 24.0).abs() < 1.5, "{:?}", [x, y, w, h]);
     assert_eq!(w.round(), 380.0);
     assert!(d.key("Escape", false));
     run(&mut d, 900.0);
-    assert!(!d.familiar.orb_expanded());
+    assert!(!d.shell.orb_expanded());
     assert!(!d.press(Point::new(200.0, 200.0), false), "a press beside Familiar is the page's");
 }
 
@@ -92,11 +92,11 @@ fn windows_and_map_fly_to_the_pages_panes() {
         (Sampled::MapView(0), Event::Panes { panes: vec![0, 4] }),
         (Sampled::SpreadOut, Event::SpreadOut),
     ] {
-        d.familiar.requests.push(Request::Sampled(act));
+        d.shell.requests.push(Request::Sampled(act));
         run(&mut d, 16.0);
         assert_eq!(d.take_events(), [event]);
     }
-    d.familiar.requests.push(Request::Sampled(Sampled::Window(5, 5)));
+    d.shell.requests.push(Request::Sampled(Sampled::Window(5, 5)));
     run(&mut d, 16.0);
     assert!(d.take_events().is_empty());
 }
@@ -104,16 +104,16 @@ fn windows_and_map_fly_to_the_pages_panes() {
 #[test]
 fn a_network_takes_a_moment_to_join_and_never_asks_for_a_password() {
     let mut d = desk();
-    assert!(d.familiar.control.networks.iter().all(|n| n.saved));
-    let left = d.familiar.control.current.clone().unwrap().ssid;
-    let next = d.familiar.control.networks[0].clone();
-    d.familiar.requests.push(Request::Wifi(WifiRequest::Saved(next.clone())));
+    assert!(d.shell.control.networks.iter().all(|n| n.saved));
+    let left = d.shell.control.current.clone().unwrap().ssid;
+    let next = d.shell.control.networks[0].clone();
+    d.shell.requests.push(Request::Wifi(WifiRequest::Saved(next.clone())));
     run(&mut d, 16.0);
-    assert!(d.familiar.control.wifi_connecting);
+    assert!(d.shell.control.wifi_connecting);
     run(&mut d, JOIN_MS + 100.0);
-    assert!(!d.familiar.control.wifi_connecting);
-    assert_eq!(d.familiar.control.current.as_ref().unwrap().ssid, next.ssid);
-    assert!(d.familiar.control.networks.iter().any(|n| n.ssid == left));
+    assert!(!d.shell.control.wifi_connecting);
+    assert_eq!(d.shell.control.current.as_ref().unwrap().ssid, next.ssid);
+    assert!(d.shell.control.networks.iter().any(|n| n.ssid == left));
 }
 
 #[test]
@@ -166,11 +166,11 @@ fn the_tray_holds_the_sites_menu_and_three_sample_apps() {
     let mut d = desk();
     d.open();
     run(&mut d, 900.0);
-    let at = |d: &Desk, key: &str| d.familiar.module_rect(&ModuleId::Tray(key.into())).map(centre);
+    let at = |d: &Desk, key: &str| d.shell.module_rect(&ModuleId::Tray(key.into())).map(centre);
     for (key, _) in TRAY {
         let p = at(&d, key).unwrap_or_else(|| panic!("{key} isn't in the tray"));
         assert!(d.press(p, false));
-        assert!(d.familiar.menu_is_open(), "{key}");
+        assert!(d.shell.menu_is_open(), "{key}");
         assert!(d.key("Escape", false));
         run(&mut d, 400.0);
     }
@@ -182,11 +182,11 @@ fn the_tray_holds_the_sites_menu_and_three_sample_apps() {
 #[test]
 fn the_wheel_over_the_orb_turns_the_volume() {
     let mut d = desk();
-    let before = d.familiar.control.volume;
+    let before = d.shell.control.volume;
     let orb = centre(d.rect_of("orb").unwrap());
     assert!(d.scroll(orb, 2.0));
     run(&mut d, 400.0);
-    assert!((d.familiar.control.volume - before - 2.0 * VOLUME_STEP).abs() < 1e-3);
+    assert!((d.shell.control.volume - before - 2.0 * VOLUME_STEP).abs() < 1e-3);
     assert!(!d.scroll(Point::new(300.0, 300.0), 1.0));
 }
 
@@ -206,7 +206,7 @@ fn a_panel_opens_by_name() {
     let mut d = desk();
     d.open_panel("capture");
     run(&mut d, 900.0);
-    assert_eq!(d.familiar.card.top(), Panel::Capture);
+    assert_eq!(d.shell.card.top(), Panel::Capture);
 }
 
 #[test]
@@ -216,9 +216,9 @@ fn a_track_plays_on_into_the_next() {
     frame(&mut d, 1000.0);
     assert!(d.rect_of("crown").is_some());
     d.tick(d.now_ms + TRACKS[0].2 as f64 * 1000.0);
-    assert_eq!(d.familiar.system.now_playing.as_ref().unwrap().title, TRACKS[1].0);
+    assert_eq!(d.shell.system.now_playing.as_ref().unwrap().title, TRACKS[1].0);
     d.play(false);
-    assert!(d.familiar.system.now_playing.is_none());
+    assert!(d.shell.system.now_playing.is_none());
 }
 
 #[test]

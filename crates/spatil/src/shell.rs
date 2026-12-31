@@ -1,6 +1,6 @@
-//! Familiar's host side: the services behind it, and what it asks of the system.
+//! The shell's host side: the services behind it, and what it asks of the system.
 
-pub use spatil_familiar::{agent, banner, card, control, level, panels, sample};
+pub use spatil_shell::{agent, banner, card, control, level, panels, sample};
 
 pub mod apps;
 pub mod audio;

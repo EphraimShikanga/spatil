@@ -67,21 +67,21 @@ impl SpatilState {
     /// The first few times a window fills the screen, a line says how to get out.
     pub(crate) fn hint_the_way_out(&mut self, output: &str) {
         let hints = &self.hints;
-        if hints.stepped_back || hints.step_back_shown >= HINTS || self.session_locked() || self.familiar.choosing() {
+        if hints.stepped_back || hints.step_back_shown >= HINTS || self.session_locked() || self.shell.choosing() {
             return;
         }
         if self.fullscreen_on(output).is_some() || self.orb_slot().is_none_or(|slot| slot.name() != output) {
             return;
         }
         let Some(hint) = self.keys_for("toggle_group").map(|keys| format!("{keys} to step back")) else { return };
-        self.familiar.show_low_hint(&hint);
+        self.shell.show_low_hint(&hint);
         self.hints.step_back_shown += 1;
         self.save_hints();
     }
 
     /// You know the way out now.
     pub(crate) fn learned_to_step_back(&mut self) {
-        self.familiar.hide_hint();
+        self.shell.hide_hint();
         if !std::mem::replace(&mut self.hints.stepped_back, true) {
             self.save_hints();
         }

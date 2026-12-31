@@ -74,8 +74,8 @@ impl SpatilState {
             tracing::warn!("session lock: lock_command is empty");
             return;
         }
-        let mut cmd = crate::familiar::launch::shell_command(&command);
-        match crate::familiar::launch::start(crate::children::own_group(&mut cmd)) {
+        let mut cmd = crate::shell::launch::shell_command(&command);
+        match crate::shell::launch::start(crate::children::own_group(&mut cmd)) {
             Ok(child) => {
                 tracing::info!("session lock: running {command:?} ({why})");
                 self.drop_drawer();
@@ -188,8 +188,8 @@ impl SpatilState {
         }
         self.cancel_drag();
         self.finish_renaming(false);
-        self.familiar.close_menu();
-        self.familiar.cancel_listening();
+        self.shell.close_menu();
+        self.shell.cancel_listening();
     }
 
     pub(crate) fn add_lock_surface(&mut self, surface: LockSurface, wl_output: WlOutput) {

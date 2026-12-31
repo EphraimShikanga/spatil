@@ -45,7 +45,7 @@ pub struct SpatilConfig {
     pub animation: Animation,
     pub input: Input,
     pub workspaces: Workspaces,
-    pub shell: Shell,
+    pub shell: ShellConfig,
     pub search: Search,
     pub timer: Timer,
     pub capture: Capture,
@@ -60,7 +60,7 @@ pub struct SpatilConfig {
 
 #[derive(Debug, Clone, Deserialize)]
 #[serde(default)]
-pub struct Shell {
+pub struct ShellConfig {
     pub orb_enabled: bool,
     pub orb_corner: String,
     pub orb_size: f32,
@@ -91,7 +91,7 @@ pub struct Commands {
     pub battery: String,
 }
 
-impl Default for Shell {
+impl Default for ShellConfig {
     fn default() -> Self {
         Self {
             orb_enabled: true,
@@ -417,7 +417,7 @@ impl OutputEntry {
     }
 }
 
-/// How several screens look into the world, and which one holds Familiar.
+/// How several screens look into the world, and which one holds the orb.
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
 #[serde(default)]
 pub struct Outputs {
@@ -949,7 +949,7 @@ impl Default for SpatilConfig {
             animation: Animation::default(),
             input: Input::default(),
             workspaces: Workspaces::default(),
-            shell: Shell::default(),
+            shell: ShellConfig::default(),
             autostart: Autostart::default(),
             session: Session::default(),
             night_light: NightLightConfig::default(),
@@ -1071,7 +1071,7 @@ impl SpatilConfig {
     }
 
     /// Compiles the raw `keybindings` map into matchable combos, skipping (with a
-    /// warning) any entry whose combo or action fails to parse. With Familiar off ("Use my own
+    /// warning) any entry whose combo or action fails to parse. With the orb off ("Use my own
     /// shell instead") `lock` is left unbound, so the user's shell owns Super+L.
     pub fn compile_keybindings(&self) -> HashMap<KeyCombo, Action> {
         let mut out = HashMap::with_capacity(self.keybindings.len());

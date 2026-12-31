@@ -1,4 +1,4 @@
-//! The system as Familiar shows it: plain data, filled by whoever hosts it.
+//! The system as the shell shows it: plain data, filled by whoever hosts it.
 
 use crate::card::Panel;
 use crate::control::WifiNetwork;
@@ -153,14 +153,14 @@ pub struct Screen {
     /// None when nothing can set it (a monitor that doesn't answer DDC).
     pub brightness: Option<f32>,
     pub scale: f64,
-    /// Familiar is on this one.
-    pub familiar: bool,
+    /// The orb is on this one.
+    pub orb: bool,
 }
 
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct Displays {
     pub screens: Vec<Screen>,
-    /// Shown first: the screen Familiar is on.
+    /// Shown first: the screen the orb is on.
     pub selected: usize,
     pub model: spatil_config::OutputModel,
 }
@@ -171,7 +171,7 @@ pub enum DisplayRequest {
     Move(String, [i32; 2]),
     Brightness(String, f32),
     Scale(String, f64),
-    Familiar(String),
+    Orb(String),
     Model(spatil_config::OutputModel),
 }
 
@@ -262,7 +262,7 @@ pub enum Sampled {
     SaveView,
 }
 
-/// What Familiar asks its host to do.
+/// What the shell asks its host to do.
 #[derive(Debug, Clone, PartialEq)]
 pub enum Request {
     CardOpened,
@@ -315,7 +315,7 @@ pub enum Request {
     /// An open window was picked in the drawer, by its number.
     GoToWindow(u32),
     GoToWorkspace(u32),
-    /// Open Familiar's card on this panel.
+    /// Open the control centre on this panel.
     OpenPanel(Panel),
     /// The pinned apps changed.
     Pins(Vec<String>),

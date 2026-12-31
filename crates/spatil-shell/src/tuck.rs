@@ -5,7 +5,7 @@ use spatil_hud::gap_line::{GapLine, LINES, Round};
 use spatil_hud::motion::Eased;
 use spatil_hud::widgets::{hex, mix};
 
-use crate::Familiar;
+use crate::Shell;
 use crate::agent::AgentPhase;
 use crate::geom::Rect;
 use crate::signs::LIGHT;
@@ -91,7 +91,7 @@ fn stays_near(near: bool, far: f32, room: f32, reach: Reach) -> bool {
     }
 }
 
-impl Familiar {
+impl Shell {
     pub(crate) fn corner_point(&self) -> [f32; 2] {
         let zone = self.zone.to_f32();
         let corner = self.orb_corner();

@@ -1,7 +1,7 @@
 use super::*;
 
-fn shell() -> Shell {
-    Shell::default()
+fn shell() -> ShellConfig {
+    ShellConfig::default()
 }
 
 #[test]

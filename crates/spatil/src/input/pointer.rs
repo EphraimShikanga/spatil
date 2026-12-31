@@ -44,18 +44,18 @@ impl SpatilState {
         if self.choosing_motion() {
             return;
         }
-        let hover = self.familiar_do(|f| f.pointer_hover(f.pointer));
+        let hover = self.shell_do(|f| f.pointer_hover(f.pointer));
         self.cursor.hud_hover = hover.over_hud;
         self.move_hw_cursor();
-        // A dragged orb carries Familiar onto the output the pointer crosses to.
-        if self.familiar.orb_dragging()
+        // A dragged orb carries the shell onto the output the pointer crosses to.
+        if self.shell.orb_dragging()
             && let Some(here) = self.outputs.at(self.pointer_location).map(|s| s.name().to_string())
             && self.hud_slot().is_some_and(|h| h.name() != here)
         {
             self.hud_output = Some(here);
             self.sync_hud();
         }
-        if self.familiar_do(|f| f.orb_drag_motion(f.pointer)) {
+        if self.shell_do(|f| f.orb_drag_motion(f.pointer)) {
             return;
         }
         if self.drag_name() {
@@ -134,16 +134,16 @@ impl SpatilState {
             }
             return;
         }
-        if self.familiar.menu_is_open() {
+        if self.shell.menu_is_open() {
             if button_state == ButtonState::Pressed {
-                self.familiar_do(|f| f.menu_press(f.pointer));
+                self.shell_do(|f| f.menu_press(f.pointer));
             }
             return;
         }
-        if button_state == ButtonState::Released && self.familiar_do(|f| f.orb_release()) {
+        if button_state == ButtonState::Released && self.shell_do(|f| f.orb_release()) {
             return;
         }
-        if button_state == ButtonState::Released && self.familiar_do(|f| f.card_release()) {
+        if button_state == ButtonState::Released && self.shell_do(|f| f.card_release()) {
             return;
         }
         if button_state == ButtonState::Released && (self.release_name(button_code) || self.end_drag() || button_code == BTN_LEFT && self.end_line()) {
@@ -151,15 +151,15 @@ impl SpatilState {
         }
         if button_state == ButtonState::Pressed
             && button_code == BTN_LEFT
-            && self.familiar_do(|f| f.crown_press(f.pointer))
+            && self.shell_do(|f| f.crown_press(f.pointer))
         {
             return;
         }
-        if button_state == ButtonState::Released && self.familiar.crown_contains(self.hud_point(self.pointer_location)) {
+        if button_state == ButtonState::Released && self.shell.crown_contains(self.hud_point(self.pointer_location)) {
             return;
         }
         // Level's strip is not interactive, but it lies over the world: nothing reaches through.
-        if self.familiar.level_contains(self.hud_point(self.pointer_location)) && !self.familiar.orb_contains(self.hud_point(self.pointer_location)) {
+        if self.shell.level_contains(self.hud_point(self.pointer_location)) && !self.shell.orb_contains(self.hud_point(self.pointer_location)) {
             return;
         }
         if button_state == ButtonState::Pressed
@@ -167,21 +167,21 @@ impl SpatilState {
         {
             return;
         }
-        if button_state == ButtonState::Pressed && self.familiar_do(|f| f.card_press(f.pointer)) {
+        if button_state == ButtonState::Pressed && self.shell_do(|f| f.card_press(f.pointer)) {
             return;
         }
-        if button_state == ButtonState::Released && self.familiar.card_contains(self.hud_point(self.pointer_location)) {
+        if button_state == ButtonState::Released && self.shell.card_contains(self.hud_point(self.pointer_location)) {
             return;
         }
-        if button_state == ButtonState::Pressed && self.familiar_do(|f| f.banner_press(f.pointer)) {
+        if button_state == ButtonState::Pressed && self.shell_do(|f| f.banner_press(f.pointer)) {
             return;
         }
-        if button_state == ButtonState::Released && self.familiar.banner_contains(self.hud_point(self.pointer_location)) {
+        if button_state == ButtonState::Released && self.shell.banner_contains(self.hud_point(self.pointer_location)) {
             return;
         }
         if button_state == ButtonState::Pressed
             && button_code == BTN_LEFT
-            && self.familiar_do(|f| f.orb_press(f.pointer))
+            && self.shell_do(|f| f.orb_press(f.pointer))
         {
             return;
         }
@@ -296,11 +296,11 @@ impl SpatilState {
             return;
         }
         if let Some(steps) = wheel_steps(&frame)
-            && self.familiar_do(|f| f.crown_scroll(f.pointer, steps))
+            && self.shell_do(|f| f.crown_scroll(f.pointer, steps))
         {
             return;
         }
-        if self.familiar.level_contains(self.hud_point(self.pointer_location)) {
+        if self.shell.level_contains(self.hud_point(self.pointer_location)) {
             return;
         }
         if let Some(steps) = wheel_steps(&frame)
@@ -309,7 +309,7 @@ impl SpatilState {
             return;
         }
         if let Some(steps) = wheel_steps(&frame)
-            && self.familiar_do(|f| f.card_scroll(f.pointer, steps))
+            && self.shell_do(|f| f.card_scroll(f.pointer, steps))
         {
             return;
         }

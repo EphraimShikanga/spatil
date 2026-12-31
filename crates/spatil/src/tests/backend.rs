@@ -41,7 +41,7 @@ fn only_the_real_screen_is_the_real_session() {
         };
         assert_eq!(backend.real(), real, "{backend:?}");
         assert_eq!(spatil_services::logind::dry_run(!backend.real(), None), !real, "{backend:?}: sleep and power off");
-        assert_eq!(crate::familiar::notify::wants_claim(!backend.real(), false, true), real, "{backend:?}: notifications");
+        assert_eq!(crate::shell::notify::wants_claim(!backend.real(), false, true), real, "{backend:?}: notifications");
     }
 }
 

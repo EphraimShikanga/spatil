@@ -224,7 +224,7 @@ pub fn export_socket(socket_name: &str) {
     unsafe {
         std::env::set_var("WAYLAND_DISPLAY", socket_name);
     }
-    crate::familiar::launch::set_child_sockets(socket_name, socket_name);
+    crate::shell::launch::set_child_sockets(socket_name, socket_name);
 }
 
 /// The Wayland socket names to try, in order: the configured one, then `spatil-1`…`spatil-32`.
