@@ -8,6 +8,7 @@ use crate::input::drag::{BTN_LEFT, BTN_MIDDLE, BTN_RIGHT};
 use crate::input::raycast::{raycast_entity, raycast_surface};
 use crate::scene::components::WaylandSurface;
 use crate::state::SpatilState;
+use crate::state::subsurfaces::carrier_of;
 
 impl SpatilState {
     /// Activity: the one idle clock, and ext_idle_notify's.
@@ -350,7 +351,8 @@ impl SpatilState {
                 let modal = hit.as_ref().and_then(|hit| self.modal_redirect(self.window_entity(hit.entity)));
                 let focus = match modal {
                     Some(dialog) => self.world.get::<&WaylandSurface>(dialog).ok().map(|s| s.surface.clone()),
-                    None => hit.map(|hit| hit.surface),
+                    // Never a part of a window, such as its title bar: the app would think it lost the keyboard.
+                    None => hit.map(|hit| carrier_of(&hit.surface)),
                 };
                 match focus {
                     Some(surface) => keyboard.set_focus(self, Some(surface), serial),
