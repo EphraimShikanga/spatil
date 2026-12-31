@@ -197,6 +197,8 @@ impl SpatilState {
         let sound = if first { set.sound.without_microphone() } else { set.sound };
         let purpose = Purpose::Record { sound, by_key: true };
         if set.target != CaptureTarget::Window {
+            // It would wait for the card to go, and nobody would know why.
+            self.familiar_do(|f| f.close_orb());
             return self.want_picture(Wanted { target: set.target, delay: Duration::ZERO, cursor: set.cursor, purpose });
         }
         let window = self.focused_entity().and_then(|window| self.world.get::<&WaylandSurface>(window).ok().map(|w| w.id.clone()));
