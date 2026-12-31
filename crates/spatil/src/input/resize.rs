@@ -7,13 +7,13 @@ use smithay::reexports::wayland_protocols::xdg::shell::server::xdg_toplevel::{se
 use smithay::reexports::wayland_server::Resource;
 use smithay::reexports::wayland_server::backend::ObjectId;
 use smithay::reexports::wayland_server::protocol::wl_surface::WlSurface;
-use smithay::utils::{Logical, Point, Rectangle, Serial, Size};
+use smithay::utils::{Logical, Point, Rectangle, Serial};
 use smithay::wayland::compositor::with_states;
 use smithay::wayland::shell::xdg::{SurfaceCachedState, ToplevelSurface};
 
 use crate::input::raycast::{self, Ray};
 use crate::scene::animation::Tween;
-use crate::scene::components::{Spring, Transform, Velocity, WaylandSurface};
+use crate::scene::components::{Popup, Spring, Transform, Velocity, WaylandSurface};
 use crate::state::SpatilState;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -135,12 +135,15 @@ pub fn anchor_px(edges: Edges, geometry: Rectangle<i32, Logical>) -> (f32, f32) 
     (x as f32, y as f32)
 }
 
-pub fn window_geometry(surface: &WlSurface, buffer: (u32, u32)) -> Rectangle<i32, Logical> {
-    with_states(surface, |states| {
-        states.cached_state.get::<SurfaceCachedState>().current().geometry
-    })
-    .filter(|g| g.size.w > 0 && g.size.h > 0)
-    .unwrap_or_else(|| Rectangle::from_size(Size::from((buffer.0 as i32, buffer.1 as i32))))
+/// The frame an app says its window has: without its shadow, say.
+fn stated_geometry(surface: &WlSurface) -> Option<Rectangle<i32, Logical>> {
+    with_states(surface, |states| states.cached_state.get::<SurfaceCachedState>().current().geometry).filter(|g| g.size.w > 0 && g.size.h > 0)
+}
+
+/// All a window covers: its own surface and what hangs from it, such as a title bar above it.
+fn bounds(own: (u32, u32), parts: impl Iterator<Item = ((i32, i32), (u32, u32))>) -> Rectangle<i32, Logical> {
+    let rect = |at: (i32, i32), size: (u32, u32)| Rectangle::new(at.into(), (size.0 as i32, size.1 as i32).into());
+    parts.fold(rect((0, 0), own), |all, (at, size)| all.merge(rect(at, size)))
 }
 
 pub(crate) fn size_limits(surface: &WlSurface) -> ((i32, i32), (i32, i32)) {
@@ -212,6 +215,16 @@ impl Resize {
 }
 
 impl SpatilState {
+    /// A window's frame, in pixels of its own surface.
+    pub(crate) fn window_geometry(&self, surface: &WlSurface, size: (u32, u32)) -> Rectangle<i32, Logical> {
+        stated_geometry(surface).unwrap_or_else(|| {
+            let id = surface.id();
+            let mut parts = self.world.query::<(&Popup, &WaylandSurface)>();
+            let parts = parts.iter().filter(|(_, (popup, _))| popup.sub.as_ref().is_some_and(|sub| sub.level == 0 && sub.carrier == id));
+            bounds(size, parts.map(|(_, (popup, part))| (popup.offset, part.size)).filter(|(_, size)| size.0 > 0 && size.1 > 0))
+        })
+    }
+
     pub fn begin_client_resize(
         &mut self,
         toplevel: &ToplevelSurface,
@@ -239,7 +252,7 @@ impl SpatilState {
         else {
             return false;
         };
-        let geometry = window_geometry(toplevel.wl_surface(), buffer);
+        let geometry = self.window_geometry(toplevel.wl_surface(), buffer);
         let start_size = (geometry.size.w, geometry.size.h);
         let bufferf = (buffer.0 as f32, buffer.1 as f32);
         let anchor = plane.point(centre, bufferf, anchor_px(edges, geometry));
@@ -329,7 +342,7 @@ impl SpatilState {
             self.resize = None;
             return;
         };
-        let geometry = window_geometry(resize.toplevel.wl_surface(), buffer);
+        let geometry = self.window_geometry(resize.toplevel.wl_surface(), buffer);
         let px = anchor_px(resize.edges, geometry);
         let centre = resize.plane.centre_for(resize.anchor, (buffer.0 as f32, buffer.1 as f32), px);
         if let Ok((transform, tween)) = self.world.query_one_mut::<(&mut Transform, Option<&mut Tween>)>(entity) {

@@ -14,7 +14,7 @@ use spatil_world::scenery::{Block, light_up};
 use spatil_world::village::{Address, PLACES};
 
 use crate::handlers::xdg_shell::answer;
-use crate::input::resize::{size_limits, window_geometry};
+use crate::input::resize::size_limits;
 use crate::outputs::OutputSlot;
 use crate::scene::WORLD_SCALE;
 use crate::scene::animation::{AnimSnapshot, Tween};
@@ -188,7 +188,7 @@ impl SpatilState {
         let tile = &on.tile;
         let buffer = self.world.get::<&WaylandSurface>(entity).ok()?.size;
         let (buffer, frame) = match self.toplevel_for(entity).filter(|_| buffer.0 > 0 && buffer.1 > 0) {
-            Some(toplevel) => (buffer, window_geometry(toplevel.wl_surface(), buffer)),
+            Some(toplevel) => (buffer, self.window_geometry(toplevel.wl_surface(), buffer)),
             None => ((tile.w as u32, tile.h as u32), Rectangle::from_size((tile.w, tile.h).into())),
         };
         let (width, height) = drawn_on(slot, buffer);
@@ -333,7 +333,7 @@ impl SpatilState {
                 let Some(toplevel) = self.toplevel_for(*window) else { return false };
                 let still = !self.world.satisfies::<&Tween>(*window).unwrap_or(true) && !self.is_opening(*window);
                 let size = self.world.get::<&WaylandSurface>(*window).map_or((0, 0), |s| s.size);
-                let frame = window_geometry(toplevel.wl_surface(), size).size;
+                let frame = self.window_geometry(toplevel.wl_surface(), size).size;
                 still && frame.w + NEARLY >= on.tile.w && frame.h + NEARLY >= on.tile.h
             })
     }

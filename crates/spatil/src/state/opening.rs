@@ -8,7 +8,6 @@ use spatil_world::animation::Easing;
 use spatil_world::body::{Pose, Travel};
 use spatil_world::growth::{Drawn, Growth};
 
-use crate::input::resize::window_geometry;
 use crate::scene::animation::{AnimSnapshot, OnComplete, Tween, tween_entity};
 use crate::scene::components::{Leaving, OnGlass, Opening, Presentation, Spring, Transform, Velocity, WaylandSurface};
 use crate::state::SpatilState;
@@ -170,7 +169,7 @@ impl SpatilState {
 
     fn frame_of(&self, entity: Entity) -> Option<Rectangle<i32, Logical>> {
         let size = self.world.get::<&WaylandSurface>(entity).ok()?.size;
-        Some(window_geometry(self.toplevel_for(entity)?.wl_surface(), size))
+        Some(self.window_geometry(self.toplevel_for(entity)?.wl_surface(), size))
     }
 
     fn fills_its_tile(&self, entity: Entity) -> bool {

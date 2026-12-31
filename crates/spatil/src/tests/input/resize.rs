@@ -117,3 +117,13 @@ fn corner_cursors_name_the_corner() {
     assert_eq!(Edges::from_xdg(ResizeEdge::Top).unwrap().cursor(), CursorIcon::NResize);
     assert!(Edges::from_xdg(ResizeEdge::None).is_none());
 }
+
+#[test]
+fn a_window_that_states_no_frame_is_as_large_as_all_its_parts() {
+    let rect = |x: i32, y: i32, w: i32, h: i32| Rectangle::<i32, Logical>::new((x, y).into(), (w, h).into());
+    assert_eq!(bounds((800, 575), [].into_iter()), rect(0, 0, 800, 575));
+    let title_bar = ((0, -25), (800, 25));
+    assert_eq!(bounds((800, 575), [title_bar].into_iter()), rect(0, -25, 800, 600));
+    let inside = ((100, 100), (50, 50));
+    assert_eq!(bounds((800, 575), [title_bar, inside].into_iter()), rect(0, -25, 800, 600));
+}

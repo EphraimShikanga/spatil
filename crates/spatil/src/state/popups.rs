@@ -70,6 +70,8 @@ impl SpatilState {
         self.refresh_popup_offsets(&root_surface);
     }
 
+    // Without a stated frame a menu is measured from its window's own surface, and not from a title bar
+    // above it: xwayland-satellite draws one and leaves it out when it places a menu.
     pub fn refresh_popup_offsets(&mut self, root: &WlSurface) {
         let root_offset = geometry_offset(root);
         let offsets: Vec<(ObjectId, (i32, i32))> = PopupManager::popups_for_surface(root)

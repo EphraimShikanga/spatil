@@ -4,7 +4,6 @@ use hecs::Entity;
 use smithay::reexports::wayland_server::backend::ObjectId;
 
 use crate::input::raycast::surface_point;
-use crate::input::resize::window_geometry;
 use crate::renderer::picture::{FlatCursor, FlatPart};
 use crate::scene::components::{Popup, WaylandSurface};
 use crate::state::SpatilState;
@@ -48,7 +47,7 @@ impl SpatilState {
             (0, _) | (_, 0) => (root.quad.width, root.quad.height),
             size => size,
         };
-        let geometry = window_geometry(&surface, logical);
+        let geometry = self.window_geometry(&surface, logical);
         let scale = self.output_under_pointer().map_or(1.0, |o| o.current_scale().fractional_scale());
         let k = sharpness(f64::from(root.quad.width) * f64::from(root.quad.crop[2]), logical.0, scale);
         let largest = f64::from(LARGEST);
