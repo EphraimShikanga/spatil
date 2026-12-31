@@ -75,7 +75,7 @@ fn reads_sections_keys_and_prose() {
 
 #[test]
 fn prose_with_an_equals_sign_is_not_a_key() {
-    let doc = parse("[s]\n# Set familiar_enabled = false to use your own.\n# flag = false to hand it over\nx = 1\n").unwrap();
+    let doc = parse("[s]\n# Set orb_enabled = false to use your own.\n# flag = false to hand it over\nx = 1\n").unwrap();
     assert_eq!(doc.sections[1].keys.len(), 1);
     assert_eq!(doc.sections[1].keys[0].name, "x");
 }

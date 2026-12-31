@@ -29,9 +29,9 @@ const PAGES = [
   }],
   ['/docs/start/install/', async (p) => ({ h1: await p.textContent('h1') })],
   ['/docs/configure/reference/', async (p) => {
-    const input = p.locator('[data-preview-key="shell.familiar_accent"] input');
+    const input = p.locator('[data-preview-key="shell.accent"] input');
     await input.evaluate((i) => { i.value = '#ff0000'; i.dispatchEvent(new Event('input')); });
-    return { preview: await p.textContent('[data-preview-key="shell.familiar_accent"] [data-line]') };
+    return { preview: await p.textContent('[data-preview-key="shell.accent"] [data-line]') };
   }],
   ['/docs/configure/keybindings/', async (p) => {
     await p.click('[data-kb] [data-sym="q"]');
@@ -61,7 +61,7 @@ const PAGES = [
 
 // What each page must show; the scenes may stay lists where a browser has no GPU.
 const EXPECT = {
-  '/docs/configure/reference/': (r) => r.preview === 'familiar_accent = "#ff0000"',
+  '/docs/configure/reference/': (r) => r.preview === 'accent = "#ff0000"',
   '/docs/configure/keybindings/': (r) => r.key?.includes('close_window'),
   '/docs/build/scripting/': (r) => r.wire === '{"command":"look_at","args":[1,0,-4]}',
   '/404.html': (r) => r.closed === true,

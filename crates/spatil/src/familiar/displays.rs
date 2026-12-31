@@ -55,7 +55,7 @@ impl SpatilState {
                 self.hud_output = Some(name.clone());
                 self.sync_hud();
                 let mut state = spatil_config::SessionState::load();
-                state.shell.familiar_output = Some(name);
+                state.shell.orb_output = Some(name);
                 state.save();
                 Ok(())
             }

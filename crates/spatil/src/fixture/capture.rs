@@ -43,7 +43,7 @@ fn pictures(out_dir: &Path, behind: &Path) -> Result<(), String> {
         std::thread::sleep(Duration::from_millis(10));
     }
     let (font, accent, dim) =
-        (config.shell.font.clone(), parse_hex_color(&config.shell.familiar_accent), config.input.choice_dim);
+        (config.shell.font.clone(), parse_hex_color(&config.shell.accent), config.input.choice_dim);
     let gpu = headless(&config, SIZE.0, SIZE.1)?;
     let shooter = Snapshotter::new(&gpu.device, out_dir, SIZE.0, SIZE.1)?;
     let mut event_loop = EventLoop::<'static, SpatilState>::try_new().map_err(|e| e.to_string())?;

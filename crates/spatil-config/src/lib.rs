@@ -9,6 +9,7 @@ mod habits;
 pub mod edit;
 pub mod keybindings;
 mod loader;
+pub mod old_names;
 mod removed;
 mod scene_mode;
 mod search;
@@ -60,18 +61,18 @@ pub struct SpatilConfig {
 #[derive(Debug, Clone, Deserialize)]
 #[serde(default)]
 pub struct Shell {
-    pub familiar_enabled: bool,
-    pub familiar_corner: String,
-    pub familiar_size: f32,
-    pub familiar_margin: f32,
-    pub familiar_color: String,
-    pub familiar_accent: String,
+    pub orb_enabled: bool,
+    pub orb_corner: String,
+    pub orb_size: f32,
+    pub orb_margin: f32,
+    pub orb_color: String,
+    pub accent: String,
     pub idle_ms: u64,
     pub icon_theme: String,
     pub spotlight_fill: f32,
     pub font: String,
     pub font_size: f32,
-    pub familiar_clock: String,
+    pub orb_clock: String,
     pub focused_orb: String,
     /// How dark everything behind the app drawer gets, 0 to 0.9.
     pub drawer_dim: f32,
@@ -93,18 +94,18 @@ pub struct Commands {
 impl Default for Shell {
     fn default() -> Self {
         Self {
-            familiar_enabled: true,
-            familiar_corner: "bottom_right".to_string(),
-            familiar_size: 56.0,
-            familiar_margin: 20.0,
-            familiar_color: "#12161C".to_string(),
-            familiar_accent: "#4A90E2".to_string(),
+            orb_enabled: true,
+            orb_corner: "bottom_right".to_string(),
+            orb_size: 56.0,
+            orb_margin: 20.0,
+            orb_color: "#12161C".to_string(),
+            accent: "#4A90E2".to_string(),
             idle_ms: 5000,
             icon_theme: String::new(),
             spotlight_fill: 0.55,
             font: "sans-serif".to_string(),
             font_size: 12.0,
-            familiar_clock: "analog".to_string(),
+            orb_clock: "analog".to_string(),
             focused_orb: "rim".to_string(),
             drawer_dim: 0.55,
             hint_ms: 2200.0,
@@ -654,12 +655,14 @@ impl Default for Aether {
 
 /// A config file's text, without following its `include`s.
 pub fn parse(src: &str) -> Result<SpatilConfig, String> {
-    toml::from_str(src).map_err(|e| e.to_string())
+    let mut table: toml::Table = toml::from_str(src).map_err(|e| e.to_string())?;
+    old_names::rename(&mut table);
+    Value::Table(table).try_into().map_err(|e: toml::de::Error| e.to_string())
 }
 
 /// The choices a client offers for `shell.idle_ms`.
 pub const IDLE_CHOICES: [&str; 5] = ["3 seconds", "5 seconds", "10 seconds", "30 seconds", "Never"];
-/// The choices a client offers for `shell.familiar_accent`.
+/// The choices a client offers for `shell.accent`.
 pub const ACCENTS: [(&str, &str); 5] =
     [("Blue", "#4A90E2"), ("Teal", "#3BA99C"), ("Violet", "#8B7CF6"), ("Rose", "#D9708A"), ("Graphite", "#B8BFC9")];
 
@@ -1084,6 +1087,10 @@ impl SpatilConfig {
             if action_str.trim() == "none" {
                 continue;
             }
+            let now = old_names::action(action_str.trim());
+            if now != action_str.trim() {
+                tracing::info!("the action {action_str:?} is now called {now:?}; {combo_str:?} still works as it is");
+            }
             let Some(action) = Action::parse(action_str) else {
                 match removed::action(action_str) {
                     Some(instead) => tracing::warn!("ignoring keybinding {combo_str:?}: the action {action_str:?} was removed; {instead}"),
@@ -1091,12 +1098,12 @@ impl SpatilConfig {
                 }
                 continue;
             };
-            if matches!(action, Action::Lock | Action::AppDrawer) && !self.shell.familiar_enabled {
+            if matches!(action, Action::Lock | Action::AppDrawer) && !self.shell.orb_enabled {
                 continue;
             }
             out.insert(combo, action);
         }
-        if let Some(tap) = super_tap.filter(|_| !says_super && self.shell.familiar_enabled) {
+        if let Some(tap) = super_tap.filter(|_| !says_super && self.shell.orb_enabled) {
             out.insert(tap, Action::AppDrawer);
         }
         out

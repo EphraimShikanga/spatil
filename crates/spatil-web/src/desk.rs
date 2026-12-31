@@ -134,7 +134,7 @@ pub struct Desk {
 impl Desk {
     pub fn new() -> Self {
         let mut config = SpatilConfig::default();
-        config.shell.familiar_margin = MARGIN;
+        config.shell.orb_margin = MARGIN;
         let mut familiar = Familiar::new(&config);
         familiar.use_samples();
         familiar.card.keep_awake = true;
@@ -252,8 +252,8 @@ impl Desk {
     /// The page's accent and clock, from the same config the settings pane edits.
     pub fn configure(&mut self, config: &SpatilConfig) {
         let mut config = config.clone();
-        config.shell.familiar_margin = MARGIN;
-        config.shell.familiar_enabled = true;
+        config.shell.orb_margin = MARGIN;
+        config.shell.orb_enabled = true;
         self.familiar.configure(&config);
         self.changed = true;
     }

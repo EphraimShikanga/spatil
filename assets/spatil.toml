@@ -272,29 +272,29 @@ split = 0.0         # and are two again below this one; under 0 the circles are 
 # Familiar is the default, not a requirement. Spatil speaks zwlr_layer_shell_v1, so
 # QuickShell, waybar, ags, eww, wofi and mako all run here unmodified -- launch them
 # from [autostart] below and they inherit WAYLAND_DISPLAY automatically. Set
-# familiar_enabled = false to hand the screen to your own shell, or leave it true and
+# orb_enabled = false to hand the screen to your own shell, or leave it true and
 # run both: the orb places itself outside any exclusive zone a panel reserves, so a
 # top bar and a bottom-right orb coexist with no extra configuration.
 #
 # While Familiar is on, Spatil is the notification server (org.freedesktop.Notifications)
 # unless another daemon such as mako or dunst holds the name and does not allow it to be
-# replaced; Alerts then says which one. With familiar_enabled = false it lets the name go,
+# replaced; Alerts then says which one. With orb_enabled = false it lets the name go,
 # and Super+L is left to your shell. A nested Spatil only takes the name when started
 # with --own-notifications.
 #
 # You can also drag the orb to any corner with the mouse; Spatil remembers where you
-# left it (see familiar_corner below).
+# left it (see orb_corner below).
 [shell]
-familiar_enabled = true
-familiar_corner = "bottom_right"  # top_left | top_right | bottom_left | bottom_right
+orb_enabled = true
+orb_corner = "bottom_right"  # top_left | top_right | bottom_left | bottom_right
                                   # Drag the orb to another corner and Spatil remembers it
                                   # in ~/.local/state/spatil/state.toml, which overrides this
                                   # value. Delete that file to come back to whatever is here,
                                   # or just edit this line -- an explicit change wins.
-familiar_size = 56                # diameter in pixels
-familiar_margin = 20              # inset from the screen corner in pixels
-familiar_color = "#12161C"        # orb body
-familiar_accent = "#4A90E2"       # second hand, hub, active tiles; also tints the idle glow
+orb_size = 56                # diameter in pixels
+orb_margin = 20              # inset from the screen corner in pixels
+orb_color = "#12161C"        # orb body
+accent = "#4A90E2"           # second hand, hub, active tiles; also tints the idle glow
 idle_ms = 5000                    # stillness before the orb goes ambient
 spotlight_fill = 0.55             # how much of the view a shell-launched window covers.
                                   # This never resizes the application: it keeps its own
@@ -314,7 +314,7 @@ font_size = 12
 # mouse cursor, which flies onto the rim when you go idle). "digital" hides the
 # two hands and shows HH:MM instead; the cursor still flies to the second-hand
 # position, so the orb keeps telling you it is idle.
-familiar_clock = "analog"          # "analog" | "digital"
+orb_clock = "analog"          # "analog" | "digital"
 
 # The orb while windows fill its screen. "rim" leaves only a piece of its rim, in the
 # thin gap round the windows. "clock" is a small clock that always shows the time, in a
@@ -401,7 +401,7 @@ power_key = "menu"          # menu: the power key opens Familiar's Session panel
                             #   again or Escape to close; while locked it suspends), and
                             #   Spatil holds logind's power-key inhibitor while it runs.
                             # logind: logind's HandlePowerKey applies (often power off).
-                            # With familiar_enabled = false the key is always logind's.
+                            # With orb_enabled = false the key is always logind's.
 lid_close = "suspend"       # suspend: logind's HandleLidSwitch applies (usually suspend;
                             #   lock_before_sleep locks first). The others hold logind's
                             #   lid inhibitor while Spatil runs, so the system stays awake:
@@ -519,7 +519,7 @@ temperature = 4000
 #                      Meant for one-shot hooks that do a thing and exit; a
 #                      long-running hook belongs in [autostart] instead.
 #   "app_drawer"     — open the drawer with every app, or close it. Type to find one. Not
-#                      there while Familiar is off (familiar_enabled = false).
+#                      there while Familiar is off (orb_enabled = false).
 #   "close_window"   — close the focused window.
 #   "quit"           — exit the compositor.
 #   "toggle_scene"   — switch between the Strata and Aether scene graphs.
@@ -552,11 +552,11 @@ temperature = 4000
 #   "step <closer|back>" — walk one step forward or back.
 #   "look <up|down>" — look up or down one step.
 #   "reset_view"     — look straight ahead, level, at eye height.
-#   "familiar"       — talk to Familiar: hold to talk, let go to send; a tap is
+#   "agent"          — talk to the agent: hold to talk, let go to send; a tap is
 #                      for typing (not built yet). Unbound by default.
-#   "orb <top_left|top_right|bottom_left|bottom_right>" — move Familiar's orb to
+#   "orb <top_left|top_right|bottom_left|bottom_right>" — move the orb to
 #                      that corner, as dragging it does; Spatil remembers it.
-#   "volume <up|down>" / "volume mute" / "mic mute" — 5% (capped at 100%) or mute toggle on the
+#   "volume <up|down>" / "volume mute" / "mic mute" — volume_step (capped at 100%) or mute toggle on the
 #                      default output; "mic mute" toggles the default input.
 #   "brightness <up|down>" — 5% on the backlight (down stops at 1%, never black).
 #   "media <play_pause|pause|play|next|previous|stop>" — the player Familiar's crown
@@ -567,7 +567,7 @@ temperature = 4000
 #                      e.g. "Super+k" = "layout next" (or use an xkb option
 #                      such as grp:alt_shift_toggle instead).
 #   "lock"           — lock the session (Super+L). Left unbound while Familiar is
-#                      off (familiar_enabled = false), so your own shell owns it.
+#                      off (orb_enabled = false), so your own shell owns it.
 #   "screen_off"     — turn the screen off now. Any key, click, touch or mouse move
 #                      turns it back on, and that input goes nowhere else. Unbound by
 #                      default.

@@ -41,7 +41,7 @@ pub struct OrbPalette {
 
 impl OrbPalette {
     /// The hover and ambient faces are the design's hexes for its own `#12161C`, scaled with
-    /// whatever `familiar_color` is set to.
+    /// whatever `orb_color` is set to.
     fn new(body: [f32; 4]) -> Self {
         let rest = parse_hex_color("#12161C");
         let follow = |hex: &str| {
@@ -68,10 +68,10 @@ impl OrbPalette {
 
 impl OrbParams {
     pub fn from_config(shell: &Shell) -> Self {
-        let corner = Corner::parse(&shell.familiar_corner).unwrap_or_else(|| {
+        let corner = Corner::parse(&shell.orb_corner).unwrap_or_else(|| {
             tracing::warn!(
-                "unknown familiar_corner {:?}; falling back to bottom_right",
-                shell.familiar_corner
+                "unknown orb_corner {:?}; falling back to bottom_right",
+                shell.orb_corner
             );
             Corner::BottomRight
         });
@@ -80,16 +80,16 @@ impl OrbParams {
             FocusedOrb::default()
         });
         Self {
-            enabled: shell.familiar_enabled,
+            enabled: shell.orb_enabled,
             corner,
-            size: shell.familiar_size.max(1.0),
-            margin: shell.familiar_margin.max(0.0),
+            size: shell.orb_size.max(1.0),
+            margin: shell.orb_margin.max(0.0),
             idle_ms: shell.idle_ms as f32,
-            digits: shell.familiar_clock.eq_ignore_ascii_case("digital"),
+            digits: shell.orb_clock.eq_ignore_ascii_case("digital"),
             focused,
-            body_color: parse_hex_color(&shell.familiar_color),
-            accent_color: parse_hex_color(&shell.familiar_accent),
-            palette: OrbPalette::new(parse_hex_color(&shell.familiar_color)),
+            body_color: parse_hex_color(&shell.orb_color),
+            accent_color: parse_hex_color(&shell.accent),
+            palette: OrbPalette::new(parse_hex_color(&shell.orb_color)),
         }
     }
 }

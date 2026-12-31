@@ -146,7 +146,7 @@ pub enum LayoutStep {
 
 impl Action {
     pub fn parse(s: &str) -> Option<Self> {
-        let s = s.trim();
+        let s = crate::old_names::action(s.trim());
         if let Some((verb, arg)) = s.split_once(char::is_whitespace) {
             let arg = arg.trim();
             if arg.is_empty() {
@@ -213,7 +213,7 @@ impl Action {
             "workspace_menu" => Some(Action::WorkspaceMenu),
             "next_monitor" => Some(Action::NextMonitor),
             "reset_view" => Some(Action::ResetView),
-            "familiar" => Some(Action::Familiar),
+            "agent" => Some(Action::Familiar),
             "lock" => Some(Action::Lock),
             "screenshot" => Some(Action::Screenshot(Shot::View)),
             "bug_bundle" => Some(Action::BugBundle),

@@ -909,7 +909,7 @@ impl SpatilState {
 
     pub fn apply_config(&mut self, config: SpatilConfig) {
         self.keybindings = config.compile_keybindings();
-        if config.shell.familiar_corner != self.config.shell.familiar_corner {
+        if config.shell.orb_corner != self.config.shell.orb_corner {
             self.forget_orb_corner();
         }
 

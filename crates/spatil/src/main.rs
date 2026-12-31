@@ -95,7 +95,9 @@ fn msg(words: &[String]) -> i32 {
         return 0;
     }
     let socket = std::env::var("SPATIL_SOCKET").unwrap_or_else(|_| SpatilConfig::load().general.socket_name);
-    match spatil_ipc::msg::send(&socket, words, std::time::Duration::from_secs(2)) {
+    let mut words = words.to_vec();
+    words[0] = spatil_config::old_names::command(&words[0]).to_string();
+    match spatil_ipc::msg::send(&socket, &words, std::time::Duration::from_secs(2)) {
         Ok(Some(event)) => {
             println!("{}", serde_json::to_string_pretty(&event).unwrap_or_default());
             0

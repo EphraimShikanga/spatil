@@ -251,7 +251,7 @@ impl Familiar {
         let secs = frame.seconds_of_day as u32;
         let text = format!("{:02}:{:02}", (secs / 3600) % 24, (secs / 60) % 60);
 
-        // Scaled off the orb so the face stays legible at any familiar_size.
+        // Scaled off the orb so the face stays legible at any orb_size.
         let size = (frame.rect[2] * 0.26).clamp(8.0, 40.0);
         let font = &self.theme.font;
         let width = spatil_hud::text::measure(&text, font, size, spatil_hud::text::REGULAR);

@@ -19,6 +19,10 @@ fn load_file(path: &Path, visited: &mut HashSet<PathBuf>) -> Result<Table, Strin
         std::fs::read_to_string(path).map_err(|e| format!("cannot read {}: {e}", path.display()))?;
     let mut table: Table =
         toml::from_str(&contents).map_err(|e| format!("parse error in {}: {e}", path.display()))?;
+    // Before the merge, so that which file wins doesn't depend on which name it uses.
+    for line in crate::old_names::rename(&mut table) {
+        tracing::info!("{}: {line}", path.display());
+    }
 
     // The including file's own keys are the base; each include layers on top.
     for include in take_includes(&mut table, path) {

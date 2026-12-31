@@ -997,16 +997,16 @@
         {
           "aliases": [],
           "args": null,
-          "example": "spatil msg familiar_notification clear",
+          "example": "spatil msg notification clear",
           "json": {
             "args": [],
-            "command": "familiar_notification",
+            "command": "notification",
             "lines": [],
             "text": "clear",
             "window_id": null
           },
           "lines": null,
-          "name": "familiar_notification",
+          "name": "notification",
           "reply": null,
           "summary": "Runs a notification's action, or clears them all.",
           "text": "invoke <id> <key>, or clear",
@@ -1015,16 +1015,16 @@
         {
           "aliases": [],
           "args": null,
-          "example": "spatil msg familiar_session lock",
+          "example": "spatil msg session lock",
           "json": {
             "args": [],
-            "command": "familiar_session",
+            "command": "session",
             "lines": [],
             "text": "lock",
             "window_id": null
           },
           "lines": null,
-          "name": "familiar_session",
+          "name": "session",
           "reply": null,
           "summary": "Does what the card's session buttons do.",
           "text": "lock, sleep, logout, restart or shutdown",
@@ -1033,18 +1033,18 @@
         {
           "aliases": [],
           "args": "1 for on, 0 for off",
-          "example": "spatil msg familiar_privacy 1",
+          "example": "spatil msg privacy 1",
           "json": {
             "args": [
               1.0
             ],
-            "command": "familiar_privacy",
+            "command": "privacy",
             "lines": [],
             "text": null,
             "window_id": null
           },
           "lines": null,
-          "name": "familiar_privacy",
+          "name": "privacy",
           "reply": null,
           "summary": "Shows or hides the privacy complication.",
           "text": null,
@@ -1053,18 +1053,18 @@
         {
           "aliases": [],
           "args": "1 for on, 0 for off",
-          "example": "spatil msg familiar_focus 1",
+          "example": "spatil msg focus_mode 1",
           "json": {
             "args": [
               1.0
             ],
-            "command": "familiar_focus",
+            "command": "focus_mode",
             "lines": [],
             "text": null,
             "window_id": null
           },
           "lines": null,
-          "name": "familiar_focus",
+          "name": "focus_mode",
           "reply": null,
           "summary": "Shows or hides the Focus complication.",
           "text": null,
@@ -1073,18 +1073,18 @@
         {
           "aliases": [],
           "args": "how many",
-          "example": "spatil msg familiar_alerts 2",
+          "example": "spatil msg alerts 2",
           "json": {
             "args": [
               2.0
             ],
-            "command": "familiar_alerts",
+            "command": "alerts",
             "lines": [],
             "text": null,
             "window_id": null
           },
           "lines": null,
-          "name": "familiar_alerts",
+          "name": "alerts",
           "reply": null,
           "summary": "Sets the alert count the orb shows.",
           "text": null,
@@ -1093,16 +1093,16 @@
         {
           "aliases": [],
           "args": null,
-          "example": "spatil msg familiar_demo_alert",
+          "example": "spatil msg demo_alert",
           "json": {
             "args": [],
-            "command": "familiar_demo_alert",
+            "command": "demo_alert",
             "lines": [],
             "text": null,
             "window_id": null
           },
           "lines": null,
-          "name": "familiar_demo_alert",
+          "name": "demo_alert",
           "reply": null,
           "summary": "Plays a sample alert on the orb.",
           "text": null,

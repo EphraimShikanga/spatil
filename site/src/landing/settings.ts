@@ -54,7 +54,7 @@ export function wireSettings(l: Landing): void {
     b.style.background = hex;
     b.addEventListener('click', () => {
       accent(hex);
-      write('shell.familiar_accent', `"${hex}"`);
+      write('shell.accent', `"${hex}"`);
     }, { signal });
     swatches.append(b);
   }
@@ -64,7 +64,7 @@ export function wireSettings(l: Landing): void {
   for (const b of clocks) {
     b.addEventListener('click', () => {
       clock(b.dataset.clock!);
-      write('shell.familiar_clock', `"${b.dataset.clock}"`);
+      write('shell.orb_clock', `"${b.dataset.clock}"`);
     }, { signal });
   }
   const ranges = [...pane.querySelectorAll<HTMLInputElement>('[data-set]')];

@@ -63,7 +63,7 @@ fn world_interaction_actions_parse() {
     assert_eq!(Action::parse("look up"), Some(Action::Look(Adjust::Increase)));
     assert_eq!(Action::parse("look down"), Some(Action::Look(Adjust::Decrease)));
     assert_eq!(Action::parse("toggle_group"), Some(Action::ToggleGroup));
-    assert_eq!(Action::parse("familiar"), Some(Action::Familiar));
+    assert_eq!(Action::parse("agent"), Some(Action::Familiar));
     assert_eq!(Action::parse("tile_floor"), Some(Action::TileFloor));
     assert_eq!(Action::parse("fullscreen"), Some(Action::Fullscreen));
     assert_eq!(Action::parse("reset_view"), Some(Action::ResetView));

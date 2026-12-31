@@ -13,7 +13,7 @@
       ]
     },
     {
-      "description": "open the drawer with every app, or close it. Type to find one. Not there while Familiar is off (familiar_enabled = false).",
+      "description": "open the drawer with every app, or close it. Type to find one. Not there while Familiar is off (orb_enabled = false).",
       "names": [
         "app_drawer"
       ]
@@ -129,19 +129,19 @@
       ]
     },
     {
-      "description": "talk to Familiar: hold to talk, let go to send; a tap is for typing (not built yet). Unbound by default.",
+      "description": "talk to the agent: hold to talk, let go to send; a tap is for typing (not built yet). Unbound by default.",
       "names": [
-        "familiar"
+        "agent"
       ]
     },
     {
-      "description": "move Familiar's orb to that corner, as dragging it does; Spatil remembers it.",
+      "description": "move the orb to that corner, as dragging it does; Spatil remembers it.",
       "names": [
         "orb <top_left|top_right|bottom_left|bottom_right>"
       ]
     },
     {
-      "description": "5% (capped at 100%) or mute toggle on the default output; \"mic mute\" toggles the default input.",
+      "description": "volume_step (capped at 100%) or mute toggle on the default output; \"mic mute\" toggles the default input.",
       "names": [
         "volume <up|down>",
         "volume mute",
@@ -167,7 +167,7 @@
       ]
     },
     {
-      "description": "lock the session (Super+L). Left unbound while Familiar is off (familiar_enabled = false), so your own shell owns it.",
+      "description": "lock the session (Super+L). Left unbound while Familiar is off (orb_enabled = false), so your own shell owns it.",
       "names": [
         "lock"
       ]

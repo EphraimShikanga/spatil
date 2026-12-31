@@ -91,13 +91,13 @@ impl SpatilState {
 }
 
 /// Spatil owns the name with Familiar shown, on DRM, or nested only with `--own-notifications`.
-pub fn wants_claim(nested: bool, own_flag: bool, familiar_enabled: bool) -> bool {
-    familiar_enabled && (!nested || own_flag)
+pub fn wants_claim(nested: bool, own_flag: bool, orb_enabled: bool) -> bool {
+    orb_enabled && (!nested || own_flag)
 }
 
 fn claim_now(config: &SpatilConfig) -> bool {
     let nested = !crate::backend::real_session();
-    wants_claim(nested, std::env::args().any(|a| a == "--own-notifications"), config.shell.familiar_enabled)
+    wants_claim(nested, std::env::args().any(|a| a == "--own-notifications"), config.shell.orb_enabled)
 }
 
 const MAX_ICON_BYTES: u64 = 1 << 20;
@@ -368,13 +368,13 @@ impl SpatilState {
         self.arm_notification_expiry();
     }
 
-    /// `familiar_notification`: "invoke <id> <key>" or "clear", the same paths as the card's.
+    /// `notification`: "invoke <id> <key>" or "clear", the same paths as the card's.
     pub fn notification_command(&mut self, text: &str) {
         let mut words = text.split_whitespace();
         match (words.next(), words.next().and_then(|w| w.parse::<u32>().ok()), words.next()) {
             (Some("invoke"), Some(id), Some(key)) => self.notification_invoke(id, key),
             (Some("clear"), ..) => self.clear_notifications(),
-            _ => tracing::warn!("familiar_notification needs text: invoke <id> <key> | clear; got {text:?}"),
+            _ => tracing::warn!("notification needs text: invoke <id> <key> | clear; got {text:?}"),
         }
     }
 

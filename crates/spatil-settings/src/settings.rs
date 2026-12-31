@@ -115,12 +115,12 @@ impl Values {
         v.shadows = config.scene_graph.strata.enable_shadows;
         v.floor = config.scene_graph.strata.grid_color.clone();
         v.space = config.scene_graph.strata.void_color.clone();
-        v.corner = CORNERS.iter().position(|c| shell.familiar_corner.eq_ignore_ascii_case(c)).unwrap_or(3);
+        v.corner = CORNERS.iter().position(|c| shell.orb_corner.eq_ignore_ascii_case(c)).unwrap_or(3);
         v.small_clock = shell.focused_orb.eq_ignore_ascii_case("clock");
-        v.digital = shell.familiar_clock.eq_ignore_ascii_case("digital");
-        v.accent = ACCENTS.iter().position(|(_, h)| shell.familiar_accent.eq_ignore_ascii_case(h)).unwrap_or(0);
+        v.digital = shell.orb_clock.eq_ignore_ascii_case("digital");
+        v.accent = ACCENTS.iter().position(|(_, h)| shell.accent.eq_ignore_ascii_case(h)).unwrap_or(0);
         v.idle = IDLE_MS.iter().position(|ms| *ms == shell.idle_ms).unwrap_or(1);
-        v.own_shell = !shell.familiar_enabled;
+        v.own_shell = !shell.orb_enabled;
         v
     }
 }
@@ -562,7 +562,7 @@ impl Settings {
             Hit::Switch(key) => self.toggle(key),
             Hit::Corner(i) => {
                 self.values.corner = i;
-                self.write(&["shell", "familiar_corner"], CORNERS[i].into());
+                self.write(&["shell", "orb_corner"], CORNERS[i].into());
             }
             Hit::Focused(i) => {
                 self.values.small_clock = i == 1;
@@ -570,15 +570,15 @@ impl Settings {
             }
             Hit::Face(i) => {
                 self.values.digital = i == 1;
-                self.write(&["shell", "familiar_clock"], (if i == 1 { "digital" } else { "analog" }).into());
+                self.write(&["shell", "orb_clock"], (if i == 1 { "digital" } else { "analog" }).into());
             }
             Hit::Size(i) => {
                 self.values.size = i;
-                self.not_wired("shell.familiar_size (sizes are not defined yet)");
+                self.not_wired("shell.orb_size (sizes are not defined yet)");
             }
             Hit::Accent(i) => {
                 self.values.accent = i;
-                self.write(&["shell", "familiar_accent"], ACCENTS[i].1.into());
+                self.write(&["shell", "accent"], ACCENTS[i].1.into());
             }
             Hit::Dropdown(key) => self.open_dropdown(key),
             Hit::Swatch(key) => self.not_wired(&format!("colours.{key}")),
@@ -597,7 +597,7 @@ impl Settings {
             "own" => {
                 v.own_shell = !v.own_shell;
                 let enabled = !v.own_shell;
-                self.write(&["shell", "familiar_enabled"], enabled.into());
+                self.write(&["shell", "orb_enabled"], enabled.into());
             }
             "agent" => {
                 v.agent.agent_on = !v.agent.agent_on;

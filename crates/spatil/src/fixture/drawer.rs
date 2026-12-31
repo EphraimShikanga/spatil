@@ -205,7 +205,7 @@ pub(super) fn backdrop(state: &mut SpatilState, behind: Option<&Path>, scene: &s
 
 /// The waiting panel at a window's own size.
 fn panel(path: &Path, opened: bool, font: &str) -> Result<(), String> {
-    /// `familiar_color`, lifted as a window's back is.
+    /// `orb_color`, lifted as a window's back is.
     const PLATE: [u8; 3] = [21, 25, 32];
     let label = waiting_label("Zen Browser", "zen-browser", opened, font, 1.0);
     let (w, h) = WINDOW;

@@ -47,7 +47,7 @@ fn the_prefix_is_optional_and_other_words_become_text() {
 
 #[test]
 fn quotes_group_and_lines_collect() {
-    let cmd = parse_line(r#"familiar_notification "Build done: 3 tests" "#).unwrap();
+    let cmd = parse_line(r#"notification "Build done: 3 tests" "#).unwrap();
     assert_eq!(cmd.text.as_deref(), Some("Build done: 3 tests"));
     assert!(cmd.args.is_empty(), "a number inside quotes stays text");
     let plan =

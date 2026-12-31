@@ -36,7 +36,8 @@ impl SpatilState {
         }
     }
 
-    pub(super) fn apply_ipc_command(&mut self, cmd: SpatilCommand) {
+    pub(super) fn apply_ipc_command(&mut self, mut cmd: SpatilCommand) {
+        cmd.command = spatil_config::old_names::command(&cmd.command).to_string();
         match cmd.command.as_str() {
             "move" | "move_cluster" => {
                 let Some(window_id) = cmd.window_id else {
@@ -236,10 +237,10 @@ impl SpatilState {
                 let lines: Vec<String> = cmd.lines.iter().map(|l| spatil_services::sanitize::sanitize(l)).collect();
                 self.familiar.agent.set_plan(&lines);
             },
-            "familiar_privacy" => self.familiar.agent.privacy = cmd.args.first().is_some_and(|v| *v > 0.5),
-            "familiar_focus" => self.familiar.agent.focus = cmd.args.first().is_some_and(|v| *v > 0.5),
-            "familiar_demo_alert" => self.familiar_do(|f| f.demo_alert()),
-            "familiar_notification" => self.notification_command(cmd.text.as_deref().unwrap_or("")),
+            "privacy" => self.familiar.agent.privacy = cmd.args.first().is_some_and(|v| *v > 0.5),
+            "focus_mode" => self.familiar.agent.focus = cmd.args.first().is_some_and(|v| *v > 0.5),
+            "demo_alert" => self.familiar_do(|f| f.demo_alert()),
+            "notification" => self.notification_command(cmd.text.as_deref().unwrap_or("")),
             "keep_awake" => match cmd.args.first() {
                 Some(v) => self.set_keep_awake(*v > 0.5),
                 None => tracing::warn!("keep_awake needs args [1] (on) or [0] (off); got {cmd:?}"),
@@ -318,11 +319,11 @@ impl SpatilState {
                 let event = SpatilEvent::with_data("child_env", crate::familiar::launch::child_env_report());
                 self.broadcast_event(&event);
             }
-            "familiar_session" => match cmd.text.as_deref().and_then(crate::familiar::session::SessionCommand::parse) {
+            "session" => match cmd.text.as_deref().and_then(crate::familiar::session::SessionCommand::parse) {
                 Some(command) => self.session_command(command),
-                None => tracing::warn!("familiar_session needs text: lock|sleep|logout|restart|shutdown; got {cmd:?}"),
+                None => tracing::warn!("session needs text: lock|sleep|logout|restart|shutdown; got {cmd:?}"),
             },
-            "familiar_alerts" => {
+            "alerts" => {
                 self.familiar.agent.alerts = cmd.args.first().map_or(0, |v| v.max(0.0).round() as u32);
             }
             "show" | "map" => match cmd.window_id {

@@ -26,10 +26,10 @@ pub struct Hints {
 #[serde(default)]
 pub struct ShellState {
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub familiar_corner: Option<String>,
+    pub orb_corner: Option<String>,
     /// The output the orb was left on.
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub familiar_output: Option<String>,
+    pub orb_output: Option<String>,
     /// The apps pinned in the drawer, by the name of their desktop file, in the order they were.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub pinned_apps: Vec<String>,
@@ -55,13 +55,19 @@ impl SessionState {
                 return Self::default();
             }
         };
-        match toml::from_str(&raw) {
+        match Self::read(&raw) {
             Ok(state) => state,
             Err(err) => {
                 tracing::warn!("ignoring malformed {}: {err}", path.display());
                 Self::default()
             }
         }
+    }
+
+    fn read(raw: &str) -> Result<Self, toml::de::Error> {
+        let mut table = toml::from_str(raw)?;
+        crate::old_names::rename(&mut table);
+        toml::Value::Table(table).try_into()
     }
 
     pub fn save(&self) {

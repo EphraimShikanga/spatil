@@ -56,7 +56,7 @@ Spatil replaces traditional 2D taskbars and status bars (e.g., Waybar) with **Fa
 and niri, so **QuickShell, waybar, ags, eww, wofi, mako and friends run on Spatil
 unmodified** — write against the standard protocol and your shell is portable off
 Spatil as much as onto it. There is deliberately no Spatil-specific plugin API to
-lock anyone in. Set `familiar_enabled = false` to hand the screen entirely to your
+lock anyone in. Set `orb_enabled = false` to hand the screen entirely to your
 own shell, or leave Familiar on and run both: the orb keeps out of any exclusive
 zone a panel reserves, and the tray specification permits many consumers, so a
 third-party tray and Familiar's can show the same icons side by side. Anything a

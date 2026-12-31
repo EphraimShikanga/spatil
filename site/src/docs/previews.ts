@@ -17,11 +17,11 @@ export function kelvin(k: number): [number, number, number] {
 }
 
 function orb(v: Values): string {
-  const size = num(v, 'shell.familiar_size');
-  const body = str(v, 'shell.familiar_color');
-  const accent = str(v, 'shell.familiar_accent');
+  const size = num(v, 'shell.orb_size');
+  const body = str(v, 'shell.orb_color');
+  const accent = str(v, 'shell.accent');
   const face =
-    str(v, 'shell.familiar_clock') === 'digital'
+    str(v, 'shell.orb_clock') === 'digital'
       ? `<text y="4.5" text-anchor="middle" font-size="13" font-weight="600" fill="#F3F5F8" font-family="var(--sans)">14:32</text>
          <circle cy="12" r="1.4" fill="${accent}"/>`
       : `<polygon points="-1.4,0 -0.95,-14 0.95,-14 1.4,0" fill="#F3F5F8" transform="rotate(76)"/>
@@ -33,11 +33,11 @@ function orb(v: Values): string {
 }
 
 function corner(v: Values): string {
-  const at = str(v, 'shell.familiar_corner').split('_');
+  const at = str(v, 'shell.orb_corner').split('_');
   const scale = 0.12;
-  const m = Math.max(1, num(v, 'shell.familiar_margin') * scale);
-  const d = Math.max(4, num(v, 'shell.familiar_size') * scale);
-  const dot = `width:${d}px;height:${d}px;${at[0]}:${m}px;${at[1]}:${m}px;background:${str(v, 'shell.familiar_accent')}`;
+  const m = Math.max(1, num(v, 'shell.orb_margin') * scale);
+  const d = Math.max(4, num(v, 'shell.orb_size') * scale);
+  const dot = `width:${d}px;height:${d}px;${at[0]}:${m}px;${at[1]}:${m}px;background:${str(v, 'shell.accent')}`;
   return `<div class="screen"><span class="dot" style="${dot}"></span></div>`;
 }
 

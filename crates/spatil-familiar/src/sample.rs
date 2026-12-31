@@ -436,7 +436,7 @@ pub struct Demo {
     pub privacy: Vec<PrivacyRow>,
     pub alerts: Vec<Alert>,
     pub earlier: Vec<EarlierAlert>,
-    /// Arrivals the `familiar_demo_alert` IPC fires, in turn.
+    /// Arrivals the `demo_alert` IPC fires, in turn.
     pub arrivals: Vec<Alert>,
     pub next_arrival: usize,
     pub today: (i32, u32, u32),

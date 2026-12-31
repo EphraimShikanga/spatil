@@ -189,7 +189,7 @@ pub struct System {
     pub now_playing: Option<NowPlaying>,
 }
 
-/// What the Session panel and IPC `familiar_session` can ask for.
+/// What the Session panel and IPC `session` can ask for.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum SessionCommand {
     Lock,

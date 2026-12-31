@@ -1109,21 +1109,21 @@
         },
         {
           "kind": "p",
-          "text": "Familiar is the default, not a requirement. Spatil speaks zwlr_layer_shell_v1, so QuickShell, waybar, ags, eww, wofi and mako all run here unmodified -- launch them from [autostart] below and they inherit WAYLAND_DISPLAY automatically. Set familiar_enabled = false to hand the screen to your own shell, or leave it true and run both: the orb places itself outside any exclusive zone a panel reserves, so a top bar and a bottom-right orb coexist with no extra configuration."
+          "text": "Familiar is the default, not a requirement. Spatil speaks zwlr_layer_shell_v1, so QuickShell, waybar, ags, eww, wofi and mako all run here unmodified -- launch them from [autostart] below and they inherit WAYLAND_DISPLAY automatically. Set orb_enabled = false to hand the screen to your own shell, or leave it true and run both: the orb places itself outside any exclusive zone a panel reserves, so a top bar and a bottom-right orb coexist with no extra configuration."
         },
         {
           "kind": "p",
-          "text": "While Familiar is on, Spatil is the notification server (org.freedesktop.Notifications) unless another daemon such as mako or dunst holds the name and does not allow it to be replaced; Alerts then says which one. With familiar_enabled = false it lets the name go, and Super+L is left to your shell. A nested Spatil only takes the name when started with --own-notifications."
+          "text": "While Familiar is on, Spatil is the notification server (org.freedesktop.Notifications) unless another daemon such as mako or dunst holds the name and does not allow it to be replaced; Alerts then says which one. With orb_enabled = false it lets the name go, and Super+L is left to your shell. A nested Spatil only takes the name when started with --own-notifications."
         },
         {
           "kind": "p",
-          "text": "You can also drag the orb to any corner with the mouse; Spatil remembers where you left it (see familiar_corner below)."
+          "text": "You can also drag the orb to any corner with the mouse; Spatil remembers where you left it (see orb_corner below)."
         }
       ],
       "keys": [
         {
           "description": [],
-          "name": "familiar_enabled",
+          "name": "orb_enabled",
           "optional": false,
           "summary": "",
           "type": "bool",
@@ -1131,7 +1131,7 @@
         },
         {
           "description": [],
-          "name": "familiar_corner",
+          "name": "orb_corner",
           "optional": false,
           "summary": "top_left | top_right | bottom_left | bottom_right Drag the orb to another corner and Spatil remembers it in ~/.local/state/spatil/state.toml, which overrides this value. Delete that file to come back to whatever is here, or just edit this line -- an explicit change wins.",
           "type": "string",
@@ -1139,7 +1139,7 @@
         },
         {
           "description": [],
-          "name": "familiar_size",
+          "name": "orb_size",
           "optional": false,
           "summary": "diameter in pixels",
           "type": "integer",
@@ -1147,7 +1147,7 @@
         },
         {
           "description": [],
-          "name": "familiar_margin",
+          "name": "orb_margin",
           "optional": false,
           "summary": "inset from the screen corner in pixels",
           "type": "integer",
@@ -1155,7 +1155,7 @@
         },
         {
           "description": [],
-          "name": "familiar_color",
+          "name": "orb_color",
           "optional": false,
           "summary": "orb body",
           "type": "string",
@@ -1163,7 +1163,7 @@
         },
         {
           "description": [],
-          "name": "familiar_accent",
+          "name": "accent",
           "optional": false,
           "summary": "second hand, hub, active tiles; also tints the idle glow",
           "type": "string",
@@ -1221,7 +1221,7 @@
               "text": "The orb face. \"analog\" draws hour and minute hands (the second hand is your mouse cursor, which flies onto the rim when you go idle). \"digital\" hides the two hands and shows HH:MM instead; the cursor still flies to the second-hand position, so the orb keeps telling you it is idle."
             }
           ],
-          "name": "familiar_clock",
+          "name": "orb_clock",
           "optional": false,
           "summary": "\"analog\" | \"digital\"",
           "type": "string",
@@ -1527,7 +1527,7 @@
           "description": [],
           "name": "power_key",
           "optional": false,
-          "summary": "menu: the power key opens Familiar's Session panel (press again or Escape to close; while locked it suspends), and Spatil holds logind's power-key inhibitor while it runs. logind: logind's HandlePowerKey applies (often power off). With familiar_enabled = false the key is always logind's.",
+          "summary": "menu: the power key opens Familiar's Session panel (press again or Escape to close; while locked it suspends), and Spatil holds logind's power-key inhibitor while it runs. logind: logind's HandlePowerKey applies (often power off). With orb_enabled = false the key is always logind's.",
           "type": "string",
           "value": "\"menu\""
         },

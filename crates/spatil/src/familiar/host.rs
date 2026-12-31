@@ -418,8 +418,8 @@ impl SpatilState {
             Request::ToggleScene => self.toggle_scene(),
             Request::SaveCorner(corner) => {
                 let mut state = SessionState::load();
-                state.shell.familiar_corner = Some(corner.as_str().to_string());
-                state.shell.familiar_output = self.orb_slot().map(|s| s.name().to_string());
+                state.shell.orb_corner = Some(corner.as_str().to_string());
+                state.shell.orb_output = self.orb_slot().map(|s| s.name().to_string());
                 state.save();
             }
             Request::Capture => {
@@ -614,22 +614,22 @@ impl SpatilState {
 
     /// The orb's corner and the Capture panel, as they were left.
     pub fn restore_familiar(&mut self, state: &SessionState) {
-        self.hud_output = state.shell.familiar_output.clone();
+        self.hud_output = state.shell.orb_output.clone();
         self.restore_capture(&state.capture);
-        let Some(name) = state.shell.familiar_corner.as_deref() else {
+        let Some(name) = state.shell.orb_corner.as_deref() else {
             return;
         };
         match Corner::parse(name) {
             Some(corner) => self.familiar.preview_orb_corner(corner),
-            None => tracing::warn!("ignoring unknown saved familiar_corner {name:?}"),
+            None => tracing::warn!("ignoring unknown saved orb_corner {name:?}"),
         }
     }
 
     pub fn forget_orb_corner(&mut self) {
         if self.familiar.unpin_orb_corner() {
             let mut state = SessionState::load();
-            state.shell.familiar_corner = None;
-            state.shell.familiar_output = None;
+            state.shell.orb_corner = None;
+            state.shell.orb_output = None;
             state.save();
             self.hud_output = None;
         }

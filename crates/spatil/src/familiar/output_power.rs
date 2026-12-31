@@ -101,7 +101,7 @@ impl SpatilState {
     }
 
     pub fn outputs_report(&self) -> serde_json::Value {
-        let familiar = self.orb_slot().map(|s| s.name().to_string());
+        let orb = self.orb_slot().map(|s| s.name().to_string());
         let outputs: Vec<_> = self
             .outputs
             .iter()
@@ -113,7 +113,9 @@ impl SpatilState {
                     "power": if o.power.on { "on" } else { "off" },
                     "cause": o.power.cause.as_str(),
                     "primary": i == 0,
-                    "familiar": familiar.as_deref() == Some(o.name()),
+                    "orb": orb.as_deref() == Some(o.name()),
+                    // What scripts from before the orb had its name look for.
+                    "familiar": orb.as_deref() == Some(o.name()),
                     "layers": o.last_frame.hud_layers,
                     "eye": [o.camera.eye.x, o.camera.eye.y, o.camera.eye.z],
                     "target": [o.camera.target.x, o.camera.target.y, o.camera.target.z],
@@ -142,6 +144,7 @@ impl SpatilState {
                 "name": d.info.name,
                 "enabled": false,
                 "primary": false,
+                "orb": false,
                 "familiar": false,
                 "transform": crate::output_config::transform_name(applied.transform),
                 "requested_scale": applied.scale,

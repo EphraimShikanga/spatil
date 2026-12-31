@@ -25,15 +25,15 @@ export const PREVIEWS: Record<string, Preview> = {
   'input.focus_border_color': { picture: 'focus', control: color },
   'input.focus_border_width': { picture: 'focus', control: range(0, 0.02, 0.001) },
   'input.backdrop_dim_color': { picture: 'spotlight', control: color },
-  'shell.familiar_color': { picture: 'orb', control: color },
-  'shell.familiar_accent': { picture: 'orb', control: color },
-  'shell.familiar_size': { picture: 'orb', control: range(32, 96, 2) },
-  'shell.familiar_clock': { picture: 'orb', control: { kind: 'choice', choices: ['analog', 'digital'] } },
-  'shell.familiar_corner': {
+  'shell.orb_color': { picture: 'orb', control: color },
+  'shell.accent': { picture: 'orb', control: color },
+  'shell.orb_size': { picture: 'orb', control: range(32, 96, 2) },
+  'shell.orb_clock': { picture: 'orb', control: { kind: 'choice', choices: ['analog', 'digital'] } },
+  'shell.orb_corner': {
     picture: 'corner',
     control: { kind: 'choice', choices: ['top_left', 'top_right', 'bottom_left', 'bottom_right'] },
   },
-  'shell.familiar_margin': { picture: 'corner', control: range(0, 80, 2) },
+  'shell.orb_margin': { picture: 'corner', control: range(0, 80, 2) },
   'shell.spotlight_fill': { picture: 'spotlight', control: range(0.3, 1, 0.05) },
   'night_light.temperature': { picture: 'night', control: range(1500, 6500, 100) },
 };

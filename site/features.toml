@@ -556,7 +556,7 @@ summary = "A clock in any corner of the screen, analog or digital, remembered be
 demo = "real"
 touch = "Drag it to a corner."
 docs = "start/familiar"
-config = ["shell.familiar_corner", "shell.familiar_clock", "shell.familiar_accent"]
+config = ["shell.orb_corner", "shell.orb_clock", "shell.accent"]
 
 [[feature]]
 slug = "small-orb"
@@ -1269,7 +1269,7 @@ summary = "Waybar, QuickShell, eww, wofi and mako run unmodified. Turn Familiar 
 demo = "real"
 touch = "Switch the orb off and a bar appears along the top."
 docs = "configure/your-own-shell"
-config = ["shell.familiar_enabled"]
+config = ["shell.orb_enabled"]
 
 [[feature]]
 slug = "protocols"

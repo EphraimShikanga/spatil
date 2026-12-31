@@ -7,18 +7,18 @@ import Key from '../../../components/Key.astro';
 
 ## The orb
 
-- <Key k="shell.familiar_color" value /> is the orb's body.
-- <Key k="shell.familiar_accent" value /> is its second hand and hub, the active tiles in the control centre, and the tint of its idle glow.
-- <Key k="shell.familiar_size" value /> is its diameter in pixels, and <Key k="shell.familiar_margin" value /> how far it sits from the corner.
-- <Key k="shell.familiar_corner" value /> picks the corner. Dragging the orb moves it too, and Spatil remembers where you left it.
-- <Key k="shell.familiar_clock" value /> shows the time as hands or as digits.
+- <Key k="shell.orb_color" value /> is the orb's body.
+- <Key k="shell.accent" value /> is its second hand and hub, the active tiles in the control centre, and the tint of its idle glow.
+- <Key k="shell.orb_size" value /> is its diameter in pixels, and <Key k="shell.orb_margin" value /> how far it sits from the corner.
+- <Key k="shell.orb_corner" value /> picks the corner. Dragging the orb moves it too, and Spatil remembers where you left it.
+- <Key k="shell.orb_clock" value /> shows the time as hands or as digits.
 
 ```toml
 [shell]
-familiar_color = "#1B1410"
-familiar_accent = "#E8A15A"
-familiar_size = 64
-familiar_clock = "digital"
+orb_color = "#1B1410"
+accent = "#E8A15A"
+orb_size = 64
+orb_clock = "digital"
 ```
 
 ## Text and icons
@@ -31,7 +31,7 @@ familiar_clock = "digital"
 
 - <Key k="shell.idle_ms" value /> is how long the pointer must be still before the orb goes ambient.
 - <Key k="shell.spotlight_fill" value /> is how much of the view a window launched from Familiar covers.
-- <Key k="shell.familiar_enabled" value /> set to `false` hands the screen to [your own shell](/docs/configure/your-own-shell/).
+- <Key k="shell.orb_enabled" value /> set to `false` hands the screen to [your own shell](/docs/configure/your-own-shell/).
 
 ## Matching the scene
 

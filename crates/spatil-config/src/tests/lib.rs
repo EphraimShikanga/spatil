@@ -200,8 +200,8 @@ fn a_tap_on_super_opens_the_drawer_unless_the_table_says_otherwise() {
     assert_eq!(tap("[keybindings]\n\"win\" = \"none\"\n"), None);
     assert_eq!(tap("[keybindings]\n\"Super\" = \"exec fuzzel\"\n"), Some(Action::Exec("fuzzel".into())));
     assert_eq!(tap("[keybindings]\n\"Super\" = \"a_typo\"\n"), None);
-    assert_eq!(tap("[shell]\nfamiliar_enabled = false\n"), None);
-    assert_eq!(tap("[shell]\nfamiliar_enabled = false\n[keybindings]\n\"Super\" = \"exec fuzzel\"\n"), Some(Action::Exec("fuzzel".into())));
+    assert_eq!(tap("[shell]\norb_enabled = false\n"), None);
+    assert_eq!(tap("[shell]\norb_enabled = false\n[keybindings]\n\"Super\" = \"exec fuzzel\"\n"), Some(Action::Exec("fuzzel".into())));
 }
 
 /// The shipped example is both our documentation and what first-run writes, so
@@ -259,7 +259,7 @@ fn media_keys_are_bound_by_default_and_lock_yields_to_an_own_shell() {
     assert_eq!(bound("Super+l"), Some(Action::Lock));
     assert_eq!(bound("Alt+Tab"), Some(Action::FocusNext));
     assert_eq!(bound("Alt+Shift+Tab"), Some(Action::FocusPrev));
-    let own: SpatilConfig = toml::from_str("[shell]\nfamiliar_enabled = false\n").unwrap();
+    let own: SpatilConfig = toml::from_str("[shell]\norb_enabled = false\n").unwrap();
     let own = own.compile_keybindings();
     assert!(!own.values().any(|a| *a == Action::Lock), "Super+L belongs to the user's own shell");
     assert!(own.values().any(|a| *a == Action::VolumeMute), "media keys stay bound");

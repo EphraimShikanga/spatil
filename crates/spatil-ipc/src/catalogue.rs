@@ -309,53 +309,53 @@ pub const COMMANDS: &[CommandDoc] = &[
     CommandDoc {
         text: "invoke <id> <key>, or clear",
         ..cmd(
-            "familiar_notification",
+            "notification",
             "Familiar",
             "Runs a notification's action, or clears them all.",
-            "familiar_notification clear",
+            "notification clear",
         )
     },
     CommandDoc {
         text: "lock, sleep, logout, restart or shutdown",
         ..cmd(
-            "familiar_session",
+            "session",
             "Familiar",
             "Does what the card's session buttons do.",
-            "familiar_session lock",
+            "session lock",
         )
     },
     CommandDoc {
         args: "1 for on, 0 for off",
         ..cmd(
-            "familiar_privacy",
+            "privacy",
             "Familiar",
             "Shows or hides the privacy complication.",
-            "familiar_privacy 1",
+            "privacy 1",
         )
     },
     CommandDoc {
         args: "1 for on, 0 for off",
         ..cmd(
-            "familiar_focus",
+            "focus_mode",
             "Familiar",
             "Shows or hides the Focus complication.",
-            "familiar_focus 1",
+            "focus_mode 1",
         )
     },
     CommandDoc {
         args: "how many",
         ..cmd(
-            "familiar_alerts",
+            "alerts",
             "Familiar",
             "Sets the alert count the orb shows.",
-            "familiar_alerts 2",
+            "alerts 2",
         )
     },
     cmd(
-        "familiar_demo_alert",
+        "demo_alert",
         "Familiar",
         "Plays a sample alert on the orb.",
-        "familiar_demo_alert",
+        "demo_alert",
     ),
     CommandDoc {
         text: "idle, listening, thinking, waiting, working, answering or done",

@@ -93,11 +93,11 @@ check('the docs map still lists the changelog', await js(`!!document.querySelect
 
 await go('/docs/configure/reference/');
 check('visual keys have a preview', (await js(`document.querySelectorAll('[data-preview-key]:not([hidden])').length`)) >= 15);
-await js(`(() => { const i = document.querySelector('[data-preview-key="shell.familiar_accent"] input'); i.value = '#ff0000'; i.dispatchEvent(new Event('input')); })()`);
-check('a preview writes the line to copy', (await js(`document.querySelector('[data-preview-key="shell.familiar_accent"] [data-line]').textContent`)) === 'familiar_accent = "#ff0000"');
-check('the orb preview takes the colour', await js(`!!document.querySelector('[data-preview-key="shell.familiar_color"] [data-pic] [fill="#ff0000"], [data-preview-key="shell.familiar_color"] [data-pic] [stroke="#ff0000"]')`));
-await js(`document.querySelector('[data-preview-key="shell.familiar_accent"] [data-reset]').click()`);
-check('reset puts the default back', (await js(`document.querySelector('[data-preview-key="shell.familiar_accent"] [data-reset]').hidden`)) === true);
+await js(`(() => { const i = document.querySelector('[data-preview-key="shell.accent"] input'); i.value = '#ff0000'; i.dispatchEvent(new Event('input')); })()`);
+check('a preview writes the line to copy', (await js(`document.querySelector('[data-preview-key="shell.accent"] [data-line]').textContent`)) === 'accent = "#ff0000"');
+check('the orb preview takes the colour', await js(`!!document.querySelector('[data-preview-key="shell.orb_color"] [data-pic] [fill="#ff0000"], [data-preview-key="shell.orb_color"] [data-pic] [stroke="#ff0000"]')`));
+await js(`document.querySelector('[data-preview-key="shell.accent"] [data-reset]').click()`);
+check('reset puts the default back', (await js(`document.querySelector('[data-preview-key="shell.accent"] [data-reset]').hidden`)) === true);
 
 await go('/docs/configure/keybindings/');
 check('the keyboard lights Super+Q', await js(`document.querySelector('[data-kb] [data-sym="q"]').classList.contains('bound')`));

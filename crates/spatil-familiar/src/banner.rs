@@ -211,7 +211,7 @@ impl Familiar {
         Kind::of(self.agent.phase()).or(arrival).or(self.timer_over().map(|_| Kind::TimeUp))
     }
 
-    /// `familiar_demo_alert`: the next demo notification arrives. With Focus on nothing
+    /// `demo_alert`: the next demo notification arrives. With Focus on nothing
     /// slides out; the dot (a hollow ring under Focus) appears at once.
     pub fn demo_alert(&mut self) {
         let Some(alert) = self.demo.take_arrival() else {

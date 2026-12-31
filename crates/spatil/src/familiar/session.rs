@@ -115,7 +115,7 @@ impl SpatilState {
         }
     }
 
-    /// The Session panel's and IPC `familiar_session`'s one path (no Can* gating here).
+    /// The Session panel's and IPC `session`'s one path (no Can* gating here).
     pub fn session_command(&mut self, command: SessionCommand) {
         let Some(action) = action(command) else { return self.lock_session() };
         if self.logind.dry_run.intercept(action) {
@@ -129,7 +129,7 @@ impl SpatilState {
 
     /// Whether the power key is Spatil's: "menu", and a card to open.
     pub fn power_key_menu(&self, config: &spatil_config::SpatilConfig) -> bool {
-        config.shell.familiar_enabled && config.session.power_key_mode().0 == spatil_config::PowerKey::Menu
+        config.shell.orb_enabled && config.session.power_key_mode().0 == spatil_config::PowerKey::Menu
     }
 
     /// Reports a bad mode when it is loaded, and takes or drops the inhibitor when it changes.

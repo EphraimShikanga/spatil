@@ -17,6 +17,9 @@ pub fn set(text: &str, path: &[&str], value: Value) -> Result<String, toml_edit:
         }
         table = table[name].as_table_mut().expect("a table at this path");
     }
+    if let Some(old) = crate::old_names::before(path) {
+        rename(table, old, key);
+    }
     match table.get_mut(key).and_then(|i| i.as_value_mut()) {
         // Keep the old value's decor (the trailing comment on its line).
         Some(old) => {
@@ -29,6 +32,24 @@ pub fn set(text: &str, path: &[&str], value: Value) -> Result<String, toml_edit:
         }
     }
     Ok(doc.to_string())
+}
+
+/// Calls `old` `new` where it stands, with the comments round it, or takes it out if `new` is there too.
+fn rename(table: &mut Table, old: &str, new: &str) {
+    if table.contains_key(new) {
+        table.remove(old);
+        return;
+    }
+    if !table.contains_key(old) {
+        return;
+    }
+    // toml_edit can't rename a key, and one put back goes to the end: so all of them are, in turn.
+    let keys: Vec<String> = table.iter().map(|(key, _)| key.to_string()).collect();
+    for name in keys {
+        let Some((key, item)) = table.remove_entry(&name) else { continue };
+        let key = if name == old { toml_edit::Key::new(new).with_leaf_decor(key.leaf_decor().clone()) } else { key };
+        table.insert_formatted(&key, item);
+    }
 }
 
 /// Sets `key` in the `index`th `[[name]]` table; with no such table, appends one holding
