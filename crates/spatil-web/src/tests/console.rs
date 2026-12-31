@@ -73,3 +73,11 @@ fn spatil_msg_lines_are_the_same_commands_as_json() {
     assert!(s.is_aether());
     assert!(matches!(run(&mut s, "say 'hello"), Reply::Error(_)), "an unclosed quote is an error");
 }
+
+#[test]
+fn a_command_goes_by_its_old_name_too() {
+    let sent = |line: &str| command(line).unwrap();
+    assert_eq!(sent("familiar_session lock").command, sent("session lock").command);
+    assert_eq!(sent(r#"{"command": "familiar_alerts", "text": "clear"}"#).command, "alerts");
+    assert_eq!(sent("familiar_nonsense").command, "familiar_nonsense");
+}

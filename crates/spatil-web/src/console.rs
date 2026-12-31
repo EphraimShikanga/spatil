@@ -1,7 +1,7 @@
 //! The page's console: one line, JSON or `spatil msg`, in the compositor's wire format, obeyed by the scene.
 
 use cgmath::Vector3;
-use spatil_config::{Action, SceneMode};
+use spatil_config::{Action, SceneMode, old_names};
 use spatil_ipc::{SpatilCommand, SpatilEvent, msg};
 
 use crate::scene::Scene;
@@ -66,9 +66,12 @@ pub fn run(scene: &mut Scene, line: &str) -> Reply {
 pub fn command(line: &str) -> Result<SpatilCommand, String> {
     let line = line.trim();
     if line.starts_with('{') {
-        serde_json::from_str(line).map_err(|err| format!("not a command: {err}"))
+        let mut cmd: SpatilCommand = serde_json::from_str(line).map_err(|err| format!("not a command: {err}"))?;
+        cmd.command = old_names::command(&cmd.command).to_string();
+        Ok(cmd)
     } else {
-        msg::parse_line(line)
+        let end = line.find(char::is_whitespace).unwrap_or(line.len());
+        msg::parse_line(&format!("{}{}", old_names::command(&line[..end]), &line[end..]))
     }
 }
 
