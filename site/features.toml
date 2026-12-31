@@ -1249,11 +1249,11 @@ slug = "calm-world"
 name = "Calm world on battery"
 chapter = "laptop"
 status = "designed"
-phase = "H1"
-source = "H1"
-summary = "On battery, the world's own motion stops, so a still desk costs nothing."
-demo = "preview"
-needs = "Render on demand (H1); the switch in the Power panel runs on demo data."
+phase = ""
+source = "world"
+summary = "For worlds that move by themselves: on battery, that motion would stop. Strata and Aether are still anyway."
+demo = "none"
+needs = "A world that moves by itself. None does yet."
 
 # ── 12 Plays well with others ───────────────────────────────────────────────────────
 

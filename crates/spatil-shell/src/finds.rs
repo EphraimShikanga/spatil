@@ -107,11 +107,13 @@ pub(crate) struct Row<'a> {
     pub kind: String,
 }
 
-/// What there is to stop.
+/// What there is to stop, and what depends on the computer.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub(crate) struct Now {
     pub sharing: bool,
     pub recording: bool,
+    /// What the panel with the battery and the power modes is called; None: there is neither.
+    pub power: Option<&'static str>,
 }
 
 #[derive(Default)]
@@ -169,9 +171,16 @@ impl Finds {
         }
     }
 
+    fn panel_name(&self, panel: Panel, name: &'static str) -> &'static str {
+        self.now.power.filter(|_| panel == Panel::Battery).unwrap_or(name)
+    }
+
     /// False if nothing changed.
     pub fn put_open(&mut self, windows: Vec<DrawerWindow>, workspaces: Vec<DrawerWorkspace>, sources: &Sources, now: Now) -> bool {
-        let panels: Vec<Panel> = PANELS.iter().map(|words| words.0).filter(|panel| sources.of(*panel) == Source::Live).collect();
+        let panels: Vec<Panel> = PANELS.iter().map(|words| words.0).filter(|panel| match panel {
+            Panel::Battery => now.power.is_some(),
+            _ => sources.of(*panel) == Source::Live,
+        }).collect();
         if (&windows, &workspaces, &panels, now) == (&self.windows, &self.workspaces, &self.panels, self.now) {
             return false;
         }
@@ -190,7 +199,7 @@ impl Finds {
             self.places_shelf.add(Target::Workspace(workspace.number), &entry(Kind::Workspace, &workspace.name, &["workspace"]));
         }
         for PanelWords(panel, name, _, words) in self.panels.iter().filter_map(|panel| words_of(*panel)) {
-            self.places_shelf.add(Target::Panel(*panel), &entry(Kind::Panel, name, words));
+            self.places_shelf.add(Target::Panel(*panel), &entry(Kind::Panel, self.panel_name(*panel, name), words));
         }
         if self.now.recording {
             self.places_shelf.add(Target::StopRecording, &entry(Kind::Panel, STOP_RECORDING, &["record", "video", "end", "save"]));
@@ -242,7 +251,7 @@ impl Finds {
             }
             Target::Panel(panel) => {
                 let PanelWords(_, name, icon, _) = words_of(*panel)?;
-                Row { picture: Picture::Icon(icon), name: name.to_string(), does: "Open this panel".into(), kind: "Control centre".into() }
+                Row { picture: Picture::Icon(icon), name: self.panel_name(*panel, name).to_string(), does: "Open this panel".into(), kind: "Control centre".into() }
             }
             Target::Record => {
                 Row { picture: Picture::Icon("record"), name: RECORD.into(), does: "Choose what to record, and its sound".into(), kind: "Capture".into() }

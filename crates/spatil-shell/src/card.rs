@@ -126,8 +126,6 @@ pub enum Target {
     Speaker,
     Microphone,
     PowerMode(usize),
-    CalmSwitch,
-    BatteryHistory,
     SessionLock,
     SessionSleep,
     SessionRow(crate::sample::SessionAction),

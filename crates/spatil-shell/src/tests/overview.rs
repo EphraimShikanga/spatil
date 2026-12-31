@@ -103,3 +103,15 @@ fn the_speaker_mutes_what_is_heard() {
     assert_eq!(format!("{:?}", f.requests), "[Muted(true)]", "a real system is asked, and says when it is so");
     assert!(!f.control.muted);
 }
+
+#[test]
+fn what_the_battery_panel_is_called_follows_the_computer() {
+    let mut f = Shell::new(&spatil_config::SpatilConfig::default());
+    (f.control, f.sources.battery) = (design_fixture(), Source::Live);
+    f.system.power.modes = Some((Some(1), [true; 3]));
+    assert_eq!(f.battery_name(), Some("Battery"));
+    f.control.battery = None;
+    assert_eq!(f.battery_name(), Some("Power mode"), "a desktop computer");
+    f.system.power.modes = None;
+    assert_eq!(f.battery_name(), None, "nothing to show and no way to it");
+}

@@ -496,6 +496,20 @@ fn sound(state: &mut SpatilState, event_loop: &mut EventLoop<'static, SpatilStat
 fn power(state: &mut SpatilState, event_loop: &mut EventLoop<'static, SpatilState>, shot: &Shot<'_>) {
     open_panel(state, event_loop, crate::shell::card::Panel::Battery);
     shot(state, "power", None);
+    // A computer without a battery, and one without power modes too.
+    state.shell.sources.battery = crate::shell::sample::Source::Live;
+    state.shell.control.battery = None;
+    for (name, modes) in [("no-battery", Some((Some(1), [true; 3]))), ("no-power", None)] {
+        state.shell.system.power.modes = modes;
+        state.shell_do(|f| f.card.reset());
+        open_panel(state, event_loop, crate::shell::card::Panel::Battery);
+        if modes.is_some() {
+            shot(state, &format!("power-{name}"), None);
+        }
+        state.shell_do(|f| f.card.reset());
+        settle(state, event_loop, 1500.0);
+        shot(state, &format!("main-{name}"), None);
+    }
 }
 
 fn session(state: &mut SpatilState, event_loop: &mut EventLoop<'static, SpatilState>, shot: &Shot<'_>) {

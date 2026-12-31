@@ -430,7 +430,6 @@ pub struct Demo {
     pub battery_left: String,
     pub battery_detail: String,
     pub power_mode: PowerMode,
-    pub calm_world: bool,
     /// The session row whose confirmation is open.
     pub confirm: Option<SessionAction>,
     pub privacy: Vec<PrivacyRow>,
@@ -587,7 +586,6 @@ impl Demo {
             battery_left: s("4 h 10 min left"),
             battery_detail: s("On battery · health 94%"),
             power_mode: PowerMode::Balanced,
-            calm_world: true,
             confirm: Some(SessionAction::ShutDown),
             privacy: vec![
                 PrivacyRow { does: "hears you", app: s("Discord"), icon: "privacy-mic", stoppable: true, silenced: false },

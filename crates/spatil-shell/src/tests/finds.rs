@@ -103,7 +103,7 @@ fn stop_sharing_is_found_only_while_something_is_shared() {
     let (mut finds, _) = finds();
     assert!(!ask(&finds, "stop sharing").contains(&"stop_sharing".to_string()));
     let (windows, workspaces) = (finds.windows.clone(), finds.workspaces.clone());
-    assert!(finds.put_open(windows, workspaces, &live(), Now { sharing: true, recording: false }));
+    assert!(finds.put_open(windows, workspaces, &live(), Now { sharing: true, ..Now::default() }));
     for typed in ["stop", "stop sharing", "sharing", "share"] {
         assert_eq!(ask(&finds, typed)[0], "stop_sharing", "{typed}");
     }
@@ -121,7 +121,7 @@ fn a_recording_is_started_or_stopped_from_the_box() {
     assert_eq!(ask(&finds, "screenshot")[0], "panel:Capture");
     assert!(!ask(&finds, "stop").contains(&"stop_recording".to_string()));
     let (windows, workspaces) = (finds.windows.clone(), finds.workspaces.clone());
-    assert!(finds.put_open(windows, workspaces, &live(), Now { sharing: false, recording: true }));
+    assert!(finds.put_open(windows, workspaces, &live(), Now { recording: true, ..Now::default() }));
     for typed in ["record", "recording", "stop", "stop recording"] {
         assert_eq!(ask(&finds, typed)[0], "stop_recording", "{typed}");
     }

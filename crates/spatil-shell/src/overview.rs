@@ -8,7 +8,7 @@ use crate::card::{Destination, Panel, Slider, Target, Toggle};
 use crate::control::ControlData;
 use crate::sample::Source;
 use crate::Shell;
-use crate::sample::PrivacyRow;
+use crate::sample::{PowerMode, PrivacyRow};
 use crate::signs::{IN_A_LINE, Mark};
 use crate::system::Request;
 
@@ -98,6 +98,9 @@ pub fn battery_detail(battery: &crate::control::Battery) -> String {
         _ => format!("{}%", battery.percent),
     }
 }
+
+/// A tile's width.
+const TILE: f32 = 170.0;
 
 impl Shell {
     fn hit(&mut self, c: &mut Canvas, id: &str, target: Target, rect: [f32; 4]) {
@@ -211,14 +214,21 @@ impl Shell {
 
     /// What every tile has: its plate, icon, title and detail, and a chevron if it leads somewhere.
     fn draw_tile(&mut self, c: &mut Canvas, [x, y]: [f32; 2], id: &str, title: &str, detail: &str, leads: bool, target: &Target) {
-        c.plate(&format!("tile.{id}.plate"), [x, y, 170.0, 58.0], 14.0, widgets::fill("#1D2128", self.hovering(target)));
-        c.icon(&format!("tile.{id}.icon"), id, x + 21.0, y + 21.0);
+        self.draw_tile_with(c, [x, y, TILE], id, Some(id), title, detail, leads, target);
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn draw_tile_with(&mut self, c: &mut Canvas, [x, y, width]: [f32; 3], id: &str, icon: Option<&str>, title: &str, detail: &str, leads: bool, target: &Target) {
+        c.plate(&format!("tile.{id}.plate"), [x, y, width, 58.0], 14.0, widgets::fill("#1D2128", self.hovering(target)));
+        if let Some(icon) = icon {
+            c.icon(&format!("tile.{id}.icon"), icon, x + 21.0, y + 21.0);
+        }
         c.text(&format!("tile.{id}.title"), title, x + 58.0, y + 12.5, 13.0, 500, 0.0, hex("#F2F4F8"));
-        let width = if leads { 82.0 } else { 102.0 };
-        let (detail, _) = spatil_hud::text::fit(detail, &c.font, 11.5, 400, width);
+        let room = width - if leads { 88.0 } else { 68.0 };
+        let (detail, _) = spatil_hud::text::fit(detail, &c.font, 11.5, 400, room);
         c.text(&format!("tile.{id}.detail"), &detail, x + 58.0, y + 30.5, 11.5, 400, 0.0, hex("#9AA3AF"));
         if leads {
-            c.icon(&format!("tile.{id}.chevron"), "chevron", x + 146.0, y + 22.0);
+            c.icon(&format!("tile.{id}.chevron"), "chevron", x + width - 24.0, y + 22.0);
         }
     }
 
@@ -264,19 +274,28 @@ impl Shell {
             self.hit(c, "tile.bluetooth.text.hit", Target::BluetoothText, [x + 48.0, y, 122.0, 58.0]);
         }
 
-        // Battery: a reading; the whole tile is not built yet. No battery, no tile.
+        // Battery, or without one the power mode; with neither, Focus has the row.
         let (x, y) = at(0.0, 1.0);
+        let mut focus_place = [x + 178.0, y, TILE];
         if let Some(battery) = data.battery.as_ref() {
             self.draw_battery_tile(c, x, y, battery);
+        } else if let Some((mode, name)) = self.power_mode_now() {
+            self.draw_tile_with(c, [x, y, TILE], "power-mode", None, "Power mode", name, true, &Target::Battery);
+            let icon = mode.unwrap_or(PowerMode::Balanced).icon();
+            c.icon_with("tile.power-mode.icon", icon, x + 20.5, y + 20.5, &[("currentColor", "#F2F4F8")]);
+            widgets::chip(c, "tile.power-mode.chip", [x + 10.0, y + 10.0, 38.0, 38.0], hex("#2B3037"));
+            self.card.hits.push(Target::Battery, [x, y, TILE, 58.0]);
+        } else {
+            focus_place = [x, y, 178.0 + TILE];
         }
 
         // Focus: the whole tile toggles the orb's hollow ring.
-        let (x, y) = at(1.0, 1.0);
+        let [x, y, width] = focus_place;
         let focus = self.agent.focus;
-        self.draw_tile(c, [x, y], "focus", "Focus", if focus { "On" } else { "Off" }, false, &Target::Focus);
+        self.draw_tile_with(c, focus_place, "focus", Some("focus"), "Focus", if focus { "On" } else { "Off" }, false, &Target::Focus);
         let ring_box = [x + 10.0, y + 10.0, 38.0, 38.0];
         widgets::chip(c, "tile.focus.chip", ring_box, chip_color(focus, false));
-        self.card.hits.push(Target::Focus, [x, y, 170.0, 58.0]);
+        self.card.hits.push(Target::Focus, [x, y, width, 58.0]);
     }
 
     /// A tile whose service is absent: "Unavailable" on a `#2B3037` chip with no ring; the chip
@@ -294,7 +313,7 @@ impl Shell {
         let arc = if level <= 0.10 { hex("#F5A524") } else { hex("#F2F4F8") };
         widgets::ring(c, "tile.battery.ring", ring_box, level, arc);
         widgets::chip(c, "tile.battery.chip", ring_box, hex("#2B3037"));
-        self.card.hits.push(Target::Battery, [x, y, 170.0, 58.0]);
+        self.card.hits.push(Target::Battery, [x, y, TILE, 58.0]);
     }
 
     fn draw_toggles(&mut self, c: &mut Canvas, x0: f32, top: f32) {

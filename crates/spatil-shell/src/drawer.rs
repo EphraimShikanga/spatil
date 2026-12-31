@@ -551,7 +551,7 @@ impl Shell {
     /// What is open now, for the search.
     pub fn set_open(&mut self, windows: Vec<DrawerWindow>, workspaces: Vec<DrawerWorkspace>) {
         let sharing = self.privacy_shown().iter().any(|row| row.icon == SCREEN_ICON);
-        let now = crate::finds::Now { sharing, recording: self.recording.is_some() };
+        let now = crate::finds::Now { sharing, recording: self.recording.is_some(), power: self.battery_name() };
         if self.drawer.finds.put_open(windows, workspaces, &self.sources, now) {
             self.drawer.keeping_choice(&self.timer, |_| {});
         }

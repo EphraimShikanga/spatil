@@ -11,14 +11,14 @@ use crate::Shell;
 use crate::system::Request;
 
 const GAP: f32 = 14.0;
+/// The line over the modes, which the panel's own name says without a battery.
+const MODE_LABEL: f32 = 15.0 + 8.0;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Section {
     Head,
     Ring,
     Mode,
-    Calm,
-    Links,
     Foot,
 }
 
@@ -34,6 +34,26 @@ impl Shell {
             return Some((PowerMode::ALL.iter().position(|m| *m == self.demo.power_mode).or(Some(1)), [true; 3]));
         }
         self.system.power.modes
+    }
+
+    /// A computer without a battery has power modes all the same.
+    fn has_battery(&self) -> bool {
+        self.control_data().battery.is_some()
+    }
+
+    /// The mode that is on, and what it is called.
+    pub(crate) fn power_mode_now(&self) -> Option<(Option<PowerMode>, &'static str)> {
+        let mode = self.power_modes()?.0.and_then(|i| PowerMode::ALL.get(i)).copied();
+        Some((mode, mode.map_or("Unknown", PowerMode::label)))
+    }
+
+    /// What the panel is called; None: there is neither a battery nor a mode, and no way to it.
+    pub fn battery_name(&self) -> Option<&'static str> {
+        match (self.has_battery(), self.power_modes()) {
+            (true, _) => Some("Battery"),
+            (false, Some(_)) => Some("Power mode"),
+            (false, None) => None,
+        }
     }
 
     fn mode_line(&self) -> Option<&'static str> {
@@ -57,23 +77,19 @@ impl Shell {
             .map_or(1, |f| f.line + 1)
     }
 
-    fn calm_lines(&self) -> usize {
-        let font = self.theme.font.clone();
-        let text = "Pause particles, and render the world at 30 Hz while nothing moves.";
-        spatil_hud::canvas::layout_flow(&[spatil_hud::canvas::Run::text(text, 400, [1.0; 4])], &font, 11.5, 276.0)
-            .last()
-            .map_or(1, |f| f.line + 1)
-    }
-
     fn battery_sections(&self) -> Vec<(Section, f32)> {
         let lines = self.mode_line_lines();
-        let mode = 15.0 + 8.0 + 58.0 + if lines > 0 { 8.0 + 16.675 * lines as f32 } else { 0.0 };
-        let calm = 12.0 + 18.0 + 2.0 + 16.1 * self.calm_lines() as f32 + 12.0;
-        let mut sections = vec![(Section::Head, 40.0), (Section::Ring, 76.0)];
+        let battery = self.has_battery();
+        let label = if battery { MODE_LABEL } else { 0.0 };
+        let mode = label + 58.0 + if lines > 0 { 8.0 + 16.675 * lines as f32 } else { 0.0 };
+        let mut sections = vec![(Section::Head, 40.0)];
+        if battery {
+            sections.push((Section::Ring, 76.0));
+        }
         if self.power_modes().is_some() {
             sections.push((Section::Mode, mode));
         }
-        sections.extend([(Section::Calm, calm), (Section::Links, 28.0), (Section::Foot, 56.0)]);
+        sections.push((Section::Foot, 56.0));
         sections
     }
 
@@ -84,9 +100,9 @@ impl Shell {
     pub fn draw_battery(&mut self, c: &mut Canvas, card: [f32; 4], corner: Corner) {
         let x0 = card[0];
         let data = self.control_data();
-        for (section, top, h) in panels::place(corner, card, &self.battery_sections(), Section::Foot, GAP) {
+        for (section, top, _) in panels::place(corner, card, &self.battery_sections(), Section::Foot, GAP) {
             match section {
-                Section::Head => self.panel_head(c, x0, top, "Battery", HeadEnd::None),
+                Section::Head => self.panel_head(c, x0, top, self.battery_name().unwrap_or("Battery"), HeadEnd::None),
                 Section::Ring => {
                     let percent = data.battery.as_ref().map_or(0, |b| b.percent);
                     let ring = [x0 + 20.0, top, 76.0, 76.0];
@@ -101,8 +117,12 @@ impl Shell {
                 }
                 Section::Mode => {
                     let Some((chosen, available)) = self.power_modes() else { continue };
-                    widgets::section_label(c, "mode", x0 + 18.0, top, x0 + 362.0, "Power mode", false, None);
-                    let track = [x0 + 16.0, top + 23.0, 348.0, 58.0];
+                    let mut top = top;
+                    if data.battery.is_some() {
+                        widgets::section_label(c, "mode", x0 + 18.0, top, x0 + 362.0, "Power mode", false, None);
+                        top += MODE_LABEL;
+                    }
+                    let track = [x0 + 16.0, top, 348.0, 58.0];
                     let segs = widgets::segment_rects(track, 3, 3.0, 3.0, 52.0, None);
                     widgets::segmented(c, "mode", track, 13.0, "#1D2128", &segs, 10.0, chosen.unwrap_or(usize::MAX), "#2E333B");
                     for (i, (mode, r)) in PowerMode::ALL.iter().zip(segs).enumerate() {
@@ -120,18 +140,9 @@ impl Shell {
                         c.text(&format!("mode.{i}"), mode.label(), r[0] + (r[2] - w) * 0.5, r[1] + 29.0, 11.5, 500, 0.0, hex(color));
                     }
                     if let Some(line) = self.mode_line() {
-                        c.paragraph("mode.line", line, x0 + 18.0, top + 89.0, 344.0, 11.5, 400, 16.675, hex("#9AA3AF"), Align::Left);
+                        c.paragraph("mode.line", line, x0 + 18.0, top + 66.0, 344.0, 11.5, 400, 16.675, hex("#9AA3AF"), Align::Left);
                     }
                 }
-                Section::Calm => {
-                    widgets::group(c, "calm.plate", x0, top, h);
-                    c.text("calm.title", "Calm world on battery", x0 + 28.0, top + 12.0, 13.0, 500, 0.0, hex("#F2F4F8"));
-                    let text = "Pause particles, and render the world at 30 Hz while nothing moves.";
-                    c.paragraph("calm.detail", text, x0 + 28.0, top + 32.0, 276.0, 11.5, 400, 16.1, hex("#9AA3AF"), Align::Left);
-                    let on = self.demo.calm_world;
-                    self.switch_at(c, "calm.switch", "calm", [x0 + 316.0, top + (h - 20.0) * 0.5, 36.0, 20.0], on, Target::CalmSwitch);
-                }
-                Section::Links => self.text_link(c, "history", "Battery history", x0 + 360.0, top, Target::BatteryHistory),
                 Section::Foot => self.draw_foot(c, x0, top, corner, &data.date, false),
             }
         }
@@ -146,11 +157,6 @@ impl Shell {
                     self.demo.power_mode = *mode;
                 }
             }
-            Target::CalmSwitch => {
-                self.demo.calm_world = !self.demo.calm_world;
-                crate::sample::log(&format!("calm world on battery {}", if self.demo.calm_world { "on" } else { "off" }));
-            }
-            Target::BatteryHistory => self.card_note("Battery history"),
             _ => {}
         }
     }
