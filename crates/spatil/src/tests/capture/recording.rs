@@ -25,10 +25,11 @@ fn the_recorder_is_told_what_the_panel_and_the_config_say() {
 #[test]
 fn lines_may_come_in_parts() {
     let mut told = b"{\"what\":\"started\"}\n{\"what\":\"no".to_vec();
-    assert_eq!(whole_lines(&mut told).iter().filter_map(|line| read_line(line)).collect::<Vec<_>>(), [Said::Started]);
+    assert_eq!(whole_lines(&mut told).iter().filter_map(|line| read_line(line)).collect::<Vec<_>>(), [Said::Started { by_processor: false }]);
     told.extend(b"te\",\"about\":\"microphone\",\"text\":\"Gone.\"}\n");
     let note = Said::Note { about: "microphone".into(), text: "Gone.".into() };
     assert_eq!(whole_lines(&mut told).iter().filter_map(|line| read_line(line)).collect::<Vec<_>>(), [note]);
+    assert_eq!(read_line(r#"{"what":"started","encoder":"processor"}"#), Some(Said::Started { by_processor: true }));
     assert!(told.is_empty() && read_line("nonsense").is_none());
 }
 

@@ -47,6 +47,9 @@ fn records(target: CaptureTarget) -> (&'static str, &'static str) {
     }
 }
 
+const BY_PROCESSOR: &str = "The processor makes the video, which uses more power";
+const HINT_LINE: f32 = 15.0;
+
 /// Every place the keys can be, a row each from top to bottom.
 fn stops(kind: CaptureKind) -> Vec<Vec<Target>> {
     let switch = vec![Target::CaptureKind(0), Target::CaptureKind(1)];
@@ -182,6 +185,7 @@ impl Familiar {
                 "cursor": set.video.cursor,
                 "sound": set.video.sound.key(),
             },
+            "remark": self.capture_remark(),
             "keys_at": self.card.capture_at.as_ref().filter(|_| self.panel_has_keys()).map(name_of),
             "places": places,
         })
@@ -203,6 +207,11 @@ impl Familiar {
         (button.into(), hint.into())
     }
 
+    /// A line more under the hint, on the side that records.
+    fn capture_remark(&self) -> Option<&'static str> {
+        (self.capture_live() && self.recording_side() && self.capture.video.by_processor).then_some(BY_PROCESSOR)
+    }
+
     fn capture_hint_lines(&self) -> usize {
         let font = self.theme.font.clone();
         spatil_hud::canvas::layout_flow(&[spatil_hud::canvas::Run::text(self.capture_primary().1, 400, [1.0; 4])], &font, 11.0, 348.0)
@@ -217,7 +226,7 @@ impl Familiar {
             (Section::Kind, 38.0),
             (Section::Targets, if one_row { 104.0 } else { 216.0 }),
             (Section::Options, 134.0),
-            (Section::Primary, 42.0 + 6.0 + 15.0 * self.capture_hint_lines() as f32),
+            (Section::Primary, 42.0 + 6.0 + HINT_LINE * (self.capture_hint_lines() + self.capture_remark().iter().len()) as f32),
             (Section::Foot, 56.0),
         ]
     }
@@ -296,7 +305,11 @@ impl Familiar {
                     let (primary, hint) = self.capture_primary();
                     widgets::button(c, "primary", rect, 12.0, widgets::Style::Primary, &primary, 13.0, 600, false);
                     self.card.hits.push(Target::CapturePrimary, rect);
-                    c.paragraph("hint", &hint, x0 + 16.0, top + 48.0, 348.0, 11.0, 400, 15.0, hex("#9AA3AF"), Align::Center);
+                    c.paragraph("hint", &hint, x0 + 16.0, top + 48.0, 348.0, 11.0, 400, HINT_LINE, hex("#9AA3AF"), Align::Center);
+                    if let Some(remark) = self.capture_remark() {
+                        let under = top + 48.0 + HINT_LINE * self.capture_hint_lines() as f32;
+                        c.paragraph("remark", remark, x0 + 16.0, under, 348.0, 11.0, 400, HINT_LINE, hex("#9AA3AF"), Align::Center);
+                    }
                 }
                 Section::Foot => self.draw_foot(c, x0, top, corner, &date, false),
             }
@@ -501,7 +514,7 @@ impl Familiar {
     }
 
     /// The same for the side that records.
-    pub fn set_recording(&mut self, target: &str, delay_s: u32, cursor: bool, sound: &str) {
+    pub fn set_recording(&mut self, target: &str, delay_s: u32, cursor: bool, sound: &str, by_processor: bool) {
         let video = &mut self.capture.video;
         if let Some(target) = CaptureTarget::TO_RECORD.into_iter().find(|t| t.key() == target) {
             video.target = target;
@@ -510,7 +523,7 @@ impl Familiar {
             video.sound = sound;
         }
         video.delay = DELAYS_S.iter().position(|s| *s == delay_s).unwrap_or(0);
-        video.cursor = cursor;
+        (video.cursor, video.by_processor) = (cursor, by_processor);
     }
 
     /// A dropdown's choice from the HUD menu.

@@ -83,7 +83,7 @@ pub struct Recordings {
 /// A line the recorder says.
 #[derive(Debug, Clone, PartialEq)]
 enum Said {
-    Started,
+    Started { by_processor: bool },
     Note { about: String, text: String },
     /// A sound that was away.
     Heard { about: String, text: String },
@@ -96,7 +96,7 @@ fn read_line(line: &str) -> Option<Said> {
     let line: serde_json::Value = serde_json::from_str(line).ok()?;
     let word = |key: &str| line[key].as_str().unwrap_or_default().to_string();
     match line["what"].as_str()? {
-        "started" => Some(Said::Started),
+        "started" => Some(Said::Started { by_processor: line["encoder"] == "processor" }),
         "note" => Some(Said::Note { about: word("about"), text: word("text") }),
         "heard" => Some(Said::Heard { about: word("about"), text: word("text") }),
         "ended" => Some(Said::Ended { why: word("why"), text: word("text") }),
@@ -330,12 +330,11 @@ impl SpatilState {
         let Some(said) = read_line(line) else { return tracing::debug!("recorder: {line}") };
         let Some(recording) = self.capture.recordings.now.as_mut().filter(|recording| recording.number == number) else { return };
         match said {
-            Said::Started => {
+            Said::Started { by_processor } => {
                 recording.began = Some(Instant::now());
                 let (by_key, file) = (recording.by_key, recording.file.display().to_string());
-                if by_key {
-                    self.remember_recording(|saved| saved.by_key = true);
-                }
+                self.familiar.capture.video.by_processor = by_processor;
+                self.remember_recording(|saved| (saved.by_key, saved.by_processor) = (saved.by_key || by_key, by_processor));
                 self.tell_recording(serde_json::json!({ "state": "started", "path": file }));
             }
             Said::Note { about, text } => {

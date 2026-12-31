@@ -562,7 +562,7 @@ impl SpatilState {
     pub(crate) fn restore_capture(&mut self, saved: &CaptureState) {
         self.familiar.set_capture(&saved.target, saved.delay_s, saved.cursor, saved.clipboard);
         let recording = &saved.recording;
-        self.familiar.set_recording(&recording.target, recording.delay_s, recording.cursor, &recording.sound);
+        self.familiar.set_recording(&recording.target, recording.delay_s, recording.cursor, &recording.sound, recording.by_processor);
         self.capture.asking.last_area = saved.area;
     }
 

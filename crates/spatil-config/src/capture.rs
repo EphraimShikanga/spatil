@@ -147,11 +147,13 @@ pub struct RecordingState {
     pub by_key: bool,
     /// They know that the processor makes the videos here.
     pub told_processor: bool,
+    /// The processor made the last one.
+    pub by_processor: bool,
 }
 
 impl Default for RecordingState {
     fn default() -> Self {
-        Self { target: "view".into(), delay_s: 0, cursor: true, sound: "computer".into(), by_key: false, told_processor: false }
+        Self { target: "view".into(), delay_s: 0, cursor: true, sound: "computer".into(), by_key: false, told_processor: false, by_processor: false }
     }
 }
 

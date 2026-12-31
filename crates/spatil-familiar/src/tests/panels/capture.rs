@@ -64,7 +64,7 @@ fn enter_twice_takes_what_the_panel_was_left_on() {
 #[test]
 fn each_side_keeps_its_own_cursor() {
     let mut familiar = panel();
-    familiar.set_recording("window", 3, true, "both");
+    familiar.set_recording("window", 3, true, "both", false);
     familiar.set_capture("area", 0, false, true);
     familiar.show_recording_side();
     familiar.capture_activate(Target::CaptureCursor);
@@ -75,7 +75,7 @@ fn each_side_keeps_its_own_cursor() {
     familiar.capture_activate(Target::CaptureCursor);
     assert_eq!((familiar.capture.video.cursor, familiar.capture.cursor), (false, true));
     assert_eq!((familiar.capture.video.target, familiar.capture.target), (CaptureTarget::Window, CaptureTarget::Area));
-    familiar.set_recording("workspace", 0, true, "the sea");
+    familiar.set_recording("workspace", 0, true, "the sea", false);
     assert_eq!((familiar.capture.video.target, familiar.capture.video.sound), (CaptureTarget::Window, Sound::Both), "a workspace isn't recorded");
 }
 
@@ -99,6 +99,18 @@ fn the_button_starts_a_recording_or_stops_the_one_that_runs() {
     familiar.requests.clear();
     familiar.panel_key(PanelKey::Press);
     assert_eq!(familiar.requests, [Request::StopRecording], "Enter once");
+}
+
+#[test]
+fn the_side_that_records_says_when_the_processor_does_it() {
+    let mut familiar = panel();
+    familiar.show_recording_side();
+    let (before, height) = (familiar.capture_remark(), familiar.capture_height());
+    familiar.set_recording("view", 0, true, "computer", true);
+    assert_eq!((before, familiar.capture_remark()), (None, Some(BY_PROCESSOR)));
+    assert_eq!(familiar.capture_height(), height + HINT_LINE, "it has room of its own");
+    familiar.show_screenshot_side();
+    assert_eq!(familiar.capture_remark(), None);
 }
 
 #[test]

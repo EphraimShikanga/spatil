@@ -263,11 +263,13 @@ pub struct Video {
     pub delay: usize,
     pub cursor: bool,
     pub sound: Sound,
+    /// The processor makes the videos here, as far as the last one showed.
+    pub by_processor: bool,
 }
 
 impl Default for Video {
     fn default() -> Self {
-        Self { target: CaptureTarget::View, delay: 0, cursor: true, sound: Sound::Computer }
+        Self { target: CaptureTarget::View, delay: 0, cursor: true, sound: Sound::Computer, by_processor: false }
     }
 }
 
