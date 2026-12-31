@@ -9,6 +9,8 @@ use spatil_world::village::{Destination, PLACES, Stand, Villages};
 pub const GIVES_UP: Duration = Duration::from_secs(15);
 /// How long it says so.
 pub const SAYS_SO: Duration = Duration::from_secs(3);
+/// How long it says why, where there is something you can do about it. Longer, as it is more to read.
+pub const SAYS_WHY: Duration = Duration::from_secs(8);
 /// How long a pick whose window came is remembered: as long as its token is good.
 const REMEMBERED: Duration = Duration::from_secs(30);
 
@@ -24,7 +26,19 @@ pub struct Pick<W> {
     pub comes_up: bool,
     pub since: Instant,
     pub failed: Option<Instant>,
+    /// It wanted X11 and was turned away, by the process that asked.
+    pub turned_away: Option<(u32, NoX11)>,
     pid: Option<u32>,
+}
+
+/// Why no X11 app can open.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum NoX11 {
+    Off,
+    /// The program that shows them isn't there.
+    Missing,
+    /// It is there, and can't be used this way.
+    TooOld,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -65,7 +79,7 @@ impl<W: Copy + PartialEq> Picks<W> {
     pub fn add(&mut self, number: u32, stand_in: W, to: Destination<W>, pid: Option<u32>, now: Instant) {
         self.leave();
         let failed = pid.is_none().then_some(now);
-        self.list.push(Pick { number, stand_in, to, window: None, comes_up: true, since: now, failed, pid });
+        self.list.push(Pick { number, stand_in, to, window: None, comes_up: true, since: now, failed, turned_away: None, pid });
     }
 
     /// You went to something else: what comes now waits in its place.
@@ -85,6 +99,21 @@ impl<W: Copy + PartialEq> Picks<W> {
         let named = token.and_then(|number| open().find(|pick| pick.number == number));
         // The nearest process counts: one app may have started another.
         named.or_else(|| family.iter().find_map(|pid| open().find(|pick| pick.pid == Some(*pid))))
+    }
+
+    /// It asked for X11 as process `by`. It may still have another way, so this alone is no failure.
+    pub fn turn_away(&mut self, number: u32, by: u32, why: NoX11) {
+        if let Some(pick) = self.list.iter_mut().find(|pick| pick.number == number) {
+            pick.turned_away = Some((by, why));
+        }
+    }
+
+    /// Those that were turned away and have ended since failed: there is nothing left to wait for.
+    pub fn end_turned_away(&mut self, now: Instant, ended: impl Fn(u32) -> bool) {
+        for pick in self.list.iter_mut().filter(|pick| pick.window.is_none() && pick.failed.is_none()) {
+            let all_ended = pick.turned_away.is_some_and(|(by, _)| ended(by)) && pick.pid.is_none_or(&ended);
+            pick.failed = all_ended.then_some(now);
+        }
     }
 
     pub fn of_window(&self, window: W) -> Option<&Pick<W>> {
@@ -124,7 +153,7 @@ impl<W: Copy + PartialEq> Picks<W> {
         let mut changes = Vec::new();
         for pick in self.list.iter_mut().filter(|pick| pick.window.is_none()) {
             match pick.failed {
-                Some(at) if now - at >= SAYS_SO => changes.push(Change::Gone(pick.number)),
+                Some(at) if now - at >= if pick.turned_away.is_some() { SAYS_WHY } else { SAYS_SO } => changes.push(Change::Gone(pick.number)),
                 None if now - pick.since >= GIVES_UP => {
                     pick.failed = Some(now);
                     changes.push(Change::Failed(pick.number));

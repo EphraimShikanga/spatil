@@ -22,3 +22,4 @@ pub mod scene;
 pub mod shell;
 pub mod state;
 pub mod systemd;
+pub mod x11;

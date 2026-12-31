@@ -18,7 +18,7 @@ use crate::state::SpatilState;
 use crate::state::glass::{on_a_pixel, pixels_per_unit};
 use crate::state::opening::Fate;
 use crate::state::waiting::{Opened, Waiting};
-use crate::state::window_back::{WAITING_ICON, waiting_label};
+use crate::state::window_back::{Says, WAITING_ICON, waiting_label};
 
 /// How fast a panel and what it says come and go.
 const FADE_MS: f32 = 160.0;
@@ -351,8 +351,8 @@ impl SpatilState {
         let (name, font) = (app.name.clone(), self.config.shell.font.clone());
         let icon = app.icon.clone().unwrap_or_default();
         let spawned = std::thread::Builder::new().name("spatil-waiting".into()).spawn(move || {
-            for opened in [true, false] {
-                let _ = drawn.send((number, !opened, waiting_label(&name, &icon, opened, &font, scale)));
+            for says in [Says::Opening, Says::DidNotOpen] {
+                let _ = drawn.send((number, says.clone(), waiting_label(&name, &icon, &says, &font, scale)));
             }
         });
         if let Err(err) = spawned {
@@ -360,12 +360,32 @@ impl SpatilState {
         }
     }
 
-    fn waiting_labels_drawn(&mut self) -> Option<Sender<(u32, bool, TrayPixmap)>> {
+    /// What the panel says if the app doesn't open now is why.
+    pub(super) fn draw_why(&mut self, number: u32, says: Says) {
+        let Some(panel) = self.waiting.panels.iter().find(|panel| panel.number == number) else { return };
+        let (name, icon, output) = (panel.app.name.clone(), panel.app.icon.clone().unwrap_or_default(), panel.output.clone());
+        let Some(drawn) = self.waiting_labels_drawn() else { return };
+        let scale = self.outputs.by_name(&output).map_or(1.0, |slot| slot.scale as f32);
+        let font = self.config.shell.font.clone();
+        let spawned = std::thread::Builder::new().name("spatil-waiting".into()).spawn(move || {
+            let label = waiting_label(&name, &icon, &says, &font, scale);
+            let _ = drawn.send((number, says, label));
+        });
+        if let Err(err) = spawned {
+            tracing::warn!("no thread to draw a waiting panel: {err}");
+        }
+    }
+
+    fn waiting_labels_drawn(&mut self) -> Option<Sender<(u32, Says, TrayPixmap)>> {
         if self.waiting.drawn.is_none() {
             let (tx, rx) = channel();
             let inserted = self.loop_handle.insert_source(rx, |event, _, state: &mut SpatilState| {
-                if let Event::Msg((number, failed, label)) = event {
-                    state.wgpu_state.set_waiting_label(number, failed, &label);
+                if let Event::Msg((number, says, label)) = event {
+                    let knows_why = state.waiting.picks.get(number).is_some_and(|pick| pick.turned_away.is_some());
+                    // The usual words may be drawn after the better ones.
+                    if says != Says::DidNotOpen || !knows_why {
+                        state.wgpu_state.set_waiting_label(number, says != Says::Opening, &label);
+                    }
                 }
             });
             if let Err(err) = inserted {
@@ -401,6 +421,7 @@ impl SpatilState {
                 "shown": drawn.shown,
                 "words": drawn.words,
                 "failed": drawn.failed,
+                "why": pick.and_then(|pick| pick.turned_away).map(|(_, why)| format!("{why:?}")),
                 "ends": panel.ends,
                 "comes_up": pick.is_some_and(|pick| pick.comes_up),
                 "at": [drawn.window.centre.x, drawn.window.centre.y, drawn.window.centre.z],

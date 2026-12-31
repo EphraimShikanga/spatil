@@ -50,6 +50,7 @@ impl XdgShellHandler for SpatilState {
         }
 
         self.toplevels.push(surface.clone());
+        self.x11_window_opened(surface.wl_surface());
 
         let window_id = self.next_window_id();
         let centred = self.take_centred_window();
@@ -77,6 +78,7 @@ impl XdgShellHandler for SpatilState {
         self.stop_capturing(&id_to_remove);
         self.toplevels
             .retain(|t| t.wl_surface().id() != id_to_remove);
+        self.x11_window_closed(surface.wl_surface());
 
         let mut entity_to_close = None;
         let mut closed_window_id = None;

@@ -99,8 +99,8 @@ fn strings(names: &[&str]) -> Vec<String> {
 }
 
 impl ActivationEnv {
-    /// Exports `EXPORTED` from the child environment and removes `DISPLAY`, remembering what
-    /// was there. Blocks until both managers have it, so nothing activates too early.
+    /// Exports `EXPORTED` from the child environment, and `DISPLAY` or its absence, remembering
+    /// what was there. Blocks until both managers have it, so nothing activates too early.
     pub fn import() -> Self {
         let mut names: Vec<&str> = EXPORTED.to_vec();
         names.extend(["DISPLAY", PERSIST]);
@@ -111,20 +111,24 @@ impl ActivationEnv {
                 names.iter().map(|n| (n.to_string(), None)).collect()
             }
         };
+        let mut exported = EXPORTED.to_vec();
+        let ours = display_of_children();
+        exported.extend(ours.iter().map(|_| "DISPLAY"));
         let mut args = strings(&["--user", "import-environment"]);
-        args.extend(strings(&EXPORTED));
+        args.extend(strings(&exported));
         run("systemctl", &args);
         let mut args = strings(&["--systemd"]);
-        args.extend(strings(&EXPORTED));
+        args.extend(strings(&exported));
         run("dbus-update-activation-environment", &args);
         let had_display = before.iter().any(|(n, v)| n == "DISPLAY" && v.is_some());
-        if had_display {
+        let removed = had_display && ours.is_none();
+        if removed {
             // D-Bus can only set: an empty DISPLAY fails the same way an absent one does.
             run("dbus-update-activation-environment", &strings(&["DISPLAY="]));
             run("systemctl", &strings(&["--user", "unset-environment", "DISPLAY"]));
         }
-        let mut exported = EXPORTED.join(", ");
-        if had_display {
+        let mut exported = exported.join(", ");
+        if removed {
             exported.push_str("; DISPLAY removed");
         }
         tracing::info!("session: exported {exported} to systemd and D-Bus");
@@ -145,6 +149,18 @@ impl ActivationEnv {
             run("systemctl", &args);
         }
         tracing::info!("session: activation environment restored");
+    }
+}
+
+fn display_of_children() -> Option<String> {
+    use crate::shell::launch::{current_child_env, resolved};
+    resolved(&current_child_env()).into_iter().find(|(name, _)| name == "DISPLAY")?.1
+}
+
+/// Tells systemd and D-Bus that apps knock elsewhere now.
+pub fn export_display() {
+    if let Some(display) = display_of_children() {
+        run("dbus-update-activation-environment", &strings(&["--systemd", &format!("DISPLAY={display}")]));
     }
 }
 

@@ -4,6 +4,7 @@ use std::collections::HashMap;
 
 use smithay::reexports::calloop::channel::{Event, Sender, channel};
 use smithay::reexports::wayland_server::Resource;
+use spatil_config::X11_PROGRAM;
 use spatil_hud::text;
 use spatil_services::apps::{self, Entry, locale};
 use spatil_services::running::app_label;
@@ -13,6 +14,7 @@ use crate::handlers::foreign_toplevel_list::title_and_app_id;
 use crate::input::name_handle::Typing;
 use crate::scene::components::{Popup, Tethered, Transform, WaylandSurface};
 use crate::state::SpatilState;
+use crate::state::picks::NoX11;
 
 /// Label pixels per window pixel, so it stays sharp when you stand close.
 pub const LABEL_SCALE: u32 = 2;
@@ -22,6 +24,9 @@ const GAP: u32 = 18 * LABEL_SCALE;
 const TEXT_SIZE: f32 = 26.0 * LABEL_SCALE as f32;
 const TEXT_WIDTH: f32 = 460.0 * LABEL_SCALE as f32;
 const WEIGHT: u16 = 500;
+/// The line under it that says what to do.
+const HELP_SIZE: f32 = 18.0 * LABEL_SCALE as f32;
+const HELP_GAP: f32 = 8.0 * LABEL_SCALE as f32;
 /// A waiting panel's icon, in window pixels.
 pub(crate) const WAITING_ICON: u32 = ICON / LABEL_SCALE;
 /// sRGB, blue first.
@@ -141,18 +146,67 @@ fn label_with(icon: Option<&TrayPixmap>, words: &str, font: &str, larger: f32) -
     compose(icon, &text::shape(&words, font, size, WEIGHT), text_height.ceil() as u32, (GAP as f32 * larger).round() as u32)
 }
 
+/// What a waiting panel says about its app.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) enum Says {
+    Opening,
+    DidNotOpen,
+    NeedsX11 { why: NoX11, program: Option<String> },
+}
+
+impl Says {
+    pub(crate) fn about(&self, name: &str) -> String {
+        match self {
+            Self::Opening => format!("Opening {name}"),
+            Self::DidNotOpen => format!("{name} didn\u{2019}t open"),
+            Self::NeedsX11 { .. } => format!("{name} needs X11"),
+        }
+    }
+
+    /// What can be done about it.
+    pub(crate) fn help(&self) -> Option<String> {
+        let Self::NeedsX11 { why, program } = self else { return None };
+        let program = program.as_deref().unwrap_or(X11_PROGRAM);
+        let file = program.rsplit('/').next().unwrap_or(program);
+        Some(match why {
+            NoX11::Off => "X11 is switched off in your settings".into(),
+            NoX11::Missing if program.contains('/') => format!("{file} isn\u{2019}t where your settings say"),
+            NoX11::Missing => format!("Install {program} to use it"),
+            NoX11::TooOld => format!("{file} is too old"),
+        })
+    }
+}
+
 /// What stands in an app's place until its window comes, or for a moment once it hasn't. `scale` is
 /// label pixels to one of the window's: as many as the screen has.
-pub(crate) fn waiting_label(name: &str, icon: &str, opened: bool, font: &str, scale: f32) -> TrayPixmap {
+pub(crate) fn waiting_label(name: &str, icon: &str, says: &Says, font: &str, scale: f32) -> TrayPixmap {
     let (size, larger) = ((WAITING_ICON as f32 * scale).round() as u32, scale / LABEL_SCALE as f32);
     let mut icon = icon::icon_fitted(icon, size).or_else(|| icon::icon_fitted(NO_ICON, size));
-    if opened {
-        return label_with(icon.as_ref(), &format!("Opening {name}"), font, larger);
+    if *says == Says::Opening {
+        return label_with(icon.as_ref(), &says.about(name), font, larger);
     }
     if let Some(icon) = icon.as_mut() {
         icon.bgra.iter_mut().for_each(|c| *c = (*c as u16 * 2 / 5) as u8);
     }
-    label_with(icon.as_ref(), &format!("{name} didn\u{2019}t open"), font, larger)
+    let label = label_with(icon.as_ref(), &says.about(name), font, larger);
+    let Some(help) = says.help() else { return label };
+    let size = HELP_SIZE * larger;
+    let (help, _) = text::fit(&help, font, size, WEIGHT, TEXT_WIDTH * larger);
+    stacked(&label, &line(&help, font, size, WEIGHT), (HELP_GAP * larger).round() as u32)
+}
+
+/// One picture centred so far under another.
+fn stacked(top: &TrayPixmap, bottom: &TrayPixmap, gap: u32) -> TrayPixmap {
+    let (width, height) = (top.width.max(bottom.width), top.height + gap + bottom.height);
+    let mut out = TrayPixmap { width, height, bgra: vec![0; (width * height * 4) as usize] };
+    for (part, down) in [(top, 0), (bottom, top.height + gap)] {
+        let left = (width - part.width) / 2;
+        for (i, px) in part.bgra.as_chunks::<4>().0.iter().enumerate() {
+            let (x, y) = (i as u32 % part.width, i as u32 / part.width);
+            over(&mut out, (left + x) as i32, (down + y) as i32, *px);
+        }
+    }
+    out
 }
 
 /// One line of text on nothing.

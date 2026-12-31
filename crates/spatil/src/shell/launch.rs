@@ -16,18 +16,23 @@ pub struct ChildEnv {
     pub socket: Option<String>,
     /// The IPC socket's name, `SPATIL_SOCKET`.
     pub ipc: Option<String>,
+    /// Our X display, `DISPLAY`. Without one, an X11 app would open in the desktop Spatil runs in.
+    pub display: Option<String>,
     pub cursor: Option<(String, u32)>,
     /// `[session] child_env`: a value sets, an empty string removes.
     pub overrides: BTreeMap<String, String>,
 }
 
-/// Toolkits that pick X11 or their own backend unless told Wayland is there.
-const WAYLAND_HINTS: [(&str, &str); 4] = [
-    ("ELECTRON_OZONE_PLATFORM_HINT", "wayland"),
-    ("QT_QPA_PLATFORM", "wayland"),
-    ("SDL_VIDEODRIVER", "wayland"),
-    ("MOZ_ENABLE_WAYLAND", "1"),
+/// Toolkits that pick X11 or their own backend unless told Wayland is there. With an X display they
+/// may fall back to it.
+const HINTS: [(&str, &str, &str); 4] = [
+    ("ELECTRON_OZONE_PLATFORM_HINT", "wayland", "auto"),
+    ("QT_QPA_PLATFORM", "wayland", "wayland;xcb"),
+    ("SDL_VIDEODRIVER", "wayland", "wayland,x11"),
+    ("MOZ_ENABLE_WAYLAND", "1", "1"),
 ];
+/// Java draws nothing in a window whose frame isn't drawn by an X11 window manager it knows.
+const JAVA_HINT: (&str, &str) = ("_JAVA_AWT_WM_NONREPARENTING", "1");
 
 /// Every variable a child gets, in order: `Some` sets it, `None` removes it. A later entry
 /// for the same name wins.
@@ -42,11 +47,13 @@ pub fn child_env(env: &ChildEnv) -> Vec<(String, Option<String>)> {
     }
     put("XDG_CURRENT_DESKTOP", Some("spatil".into()));
     put("XDG_SESSION_TYPE", Some("wayland".into()));
-    // Until Spatil has its own Xwayland; nested, an X11 app would otherwise open in the host.
-    put("DISPLAY", None);
+    put("DISPLAY", env.display.clone());
     put("NOTIFY_SOCKET", None);
-    for (k, v) in WAYLAND_HINTS {
-        put(k, Some(v.into()));
+    for (k, wayland, either) in HINTS {
+        put(k, Some(if env.display.is_some() { either } else { wayland }.into()));
+    }
+    if env.display.is_some() {
+        put(JAVA_HINT.0, Some(JAVA_HINT.1.into()));
     }
     if let Some((theme, size)) = &env.cursor {
         put("XCURSOR_THEME", Some(theme.clone()));
@@ -87,6 +94,10 @@ pub fn set_child_sockets(socket: &str, ipc: &str) {
         env.socket = Some(socket.to_string());
         env.ipc = Some(ipc.to_string());
     });
+}
+
+pub fn set_child_display(display: Option<String>) {
+    with_child_env(|env| env.display = display);
 }
 
 pub fn set_child_overrides(overrides: &BTreeMap<String, String>) {

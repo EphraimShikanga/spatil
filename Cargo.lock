@@ -3199,6 +3199,7 @@ dependencies = [
  "wgpu",
  "wgpu-hal",
  "winit",
+ "x11rb",
  "xcursor",
  "zbus",
 ]

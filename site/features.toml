@@ -1412,14 +1412,16 @@ needs = "A place for these in Settings, and the accessibility bus for the screen
 
 [[feature]]
 slug = "xwayland"
-name = "X11 apps and games"
+name = "X11 apps"
 chapter = "others"
-status = "planned"
-phase = "G1"
+status = "works"
+shipped = 2026-12-31
+phase = ""
 source = "G1"
-summary = "X11 apps, Steam and its games through xwayland-satellite."
+summary = "Older apps that only speak X11 open as windows like any other, through xwayland-satellite, which starts with the first of them. Copy and paste works both ways."
 demo = "none"
-needs = "xwayland-satellite started and exported (G1)."
+docs = "start/x11-apps"
+config = ["x11.enabled", "x11.program"]
 
 # ── 13 Under the glass ──────────────────────────────────────────────────────────────
 

@@ -240,6 +240,10 @@ pub const COMMANDS: &[CommandDoc] = &[
         "The environment every program Spatil starts gets: the variables it sets and the ones it removes.",
     ),
     state(
+        "x11_state",
+        "Whether X11 apps can open, the display number they are told, and which of their windows are open.",
+    ),
+    state(
         "session_lock_state",
         "Whether the session is locked, and by what.",
     ),

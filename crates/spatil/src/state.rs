@@ -214,6 +214,7 @@ pub struct SpatilState {
     pub portal_told: bool,
     /// Autostart entries, hooks and the locker, ended on exit.
     pub children: crate::children::Children,
+    pub x11: crate::x11::X11,
     pub last_frame: std::time::Instant,
     /// The last vblank that ticked the animations, from whichever output (DRM).
     pub vblank_clock: Option<Duration>,
@@ -514,6 +515,7 @@ impl SpatilState {
             portal_persists: None,
             portal_told: false,
             children: Default::default(),
+            x11: Default::default(),
             last_frame: std::time::Instant::now(),
             vblank_clock: None,
             drag: None,
@@ -791,6 +793,7 @@ impl SpatilState {
     /// Once the socket listens and the renderer exists: on DRM, export the session to systemd
     /// and D-Bus and tell systemd it is ready; then autostart. Nested touches neither manager.
     pub fn begin_session(&mut self) {
+        self.open_x11_door();
         if self.backend.native() {
             self.activation_env = Some(crate::systemd::ActivationEnv::import());
             crate::systemd::notify_ready();
@@ -807,6 +810,7 @@ impl SpatilState {
             crate::portal::let_go(&std::env::var("WAYLAND_DISPLAY").unwrap_or_default());
         }
         self.children.terminate(crate::children::GRACE);
+        self.x11 = Default::default();
     }
 
     pub fn run_autostart(&mut self) {
@@ -979,6 +983,9 @@ impl SpatilState {
         }
         if old_outputs.primary != self.config.outputs.primary {
             self.reorder_outputs();
+        }
+        if old.x11 != self.config.x11 {
+            self.x11_config_changed(old.x11);
         }
         if old.capture.share_again != self.config.capture.share_again {
             self.claim_portal();

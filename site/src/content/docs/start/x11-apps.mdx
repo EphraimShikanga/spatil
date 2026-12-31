@@ -1,0 +1,62 @@
+---
+title: X11 apps
+lead: Older apps that don't speak Wayland open as windows like any other. You install one small program, and Spatil does the rest.
+order: 13
+---
+import Key from '../../../components/Key.astro';
+
+## Install it once
+
+Linux apps speak to the desktop in one of two languages: Wayland, which is new, or X11, which is old. Spatil speaks Wayland. For the apps that only know X11 it uses `xwayland-satellite`, a program that translates.
+
+```sh
+sudo pacman -S --needed xwayland-satellite
+```
+
+You don't have to restart Spatil or set anything. The program starts when the first X11 app opens, so it costs nothing until then.
+
+**If it's missing,** the app you opened says so on the panel where its window would be: "needs X11", and what to install.
+
+## What works
+
+- **Windows** tile, stand in your workspaces, go fullscreen and show up in <kbd>Alt</kbd>+<kbd>Tab</kbd> and the app drawer under their own name and icon. They get a plain white title bar with a cross to close them.
+- **Menus and dialogs** open at their window.
+- **Copy and paste** between X11 apps and all others, both ways. So does pasting with the middle button.
+- **An app that holds the mouse,** as a 3D viewer or a game does.
+- **Large screens:** apps made with GTK or Qt are as sharp and as large as the rest.
+
+An app that speaks both languages uses Wayland.
+
+## What doesn't
+
+- **Dragging** something from an X11 app into a Wayland app, or back. Copy and paste it instead.
+- **Keeping the screen on.** A film in an X11 player doesn't stop the screen from dimming. Turn on Keep awake in the control centre.
+- **Seeing your screen.** An X11 app that shares or records the screen sees only other X11 windows.
+- **Text can be small** in very old apps, such as `xterm`, on a screen with a scale above 1. With two monitors of different scales, X11 apps use the smaller scale on both.
+- **The cross** closes the window you're using. In another window, the first click only takes you there.
+
+Steam and games from it haven't been tried yet.
+
+If an X11 app stops with a message about `wayland,x11`, it brings an old copy of the SDL library along. Take the setting away for all apps:
+
+```toml
+[session.child_env]
+SDL_VIDEODRIVER = ""
+```
+
+## They all run in one program
+
+If `xwayland-satellite` crashes, all your X11 apps close together, and a message says so. Your other windows stay. You can open them again after a second.
+
+**X11 apps can spy on each other.** Each can read what you type into another one, and see its window. That is how X11 was made. They can't do it to your Wayland apps, and they hear nothing while the screen is locked.
+
+If you'd rather have none, turn them off:
+
+```toml
+[x11]
+enabled = false
+```
+
+<Key k="x11.enabled" /> works at once. X11 apps that are open stay until you close them, and a new one says that X11 is switched off.
+
+If you built `xwayland-satellite` yourself, put its path in <Key k="x11.program" />.

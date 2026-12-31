@@ -16,7 +16,8 @@ use spatil_services::tray::icon::icon_fitted;
 use super::snapshot::{FRAME_MS, MOCKUP_TIME, capture_frame, headless, headless_output};
 use crate::renderer::HudQuad;
 use crate::state::SpatilState;
-use crate::state::window_back::waiting_label;
+use crate::state::picks::NoX11;
+use crate::state::window_back::{Says, waiting_label};
 
 pub(super) const SIZE: (u32, u32) = (1920, 1080);
 /// A focused window's size on that screen.
@@ -153,8 +154,15 @@ fn pictures(out_dir: &Path, behind: Option<&Path>) -> Result<(), String> {
     }
     shoot("timer-over-fullscreen", "fullscreen", whole, 2.5 * OPEN, &at(10 * MINUTE));
 
-    for (name, opened) in [("waiting", true), ("didnt-open", false)] {
-        panel(&out_dir.join(format!("panel-{name}.png")), opened, &font)?;
+    let needs_x11 = |why| Says::NeedsX11 { why, program: None };
+    let panels = [
+        ("waiting", Says::Opening),
+        ("didnt-open", Says::DidNotOpen),
+        ("x11-missing", needs_x11(NoX11::Missing)),
+        ("x11-off", needs_x11(NoX11::Off)),
+    ];
+    for (name, says) in panels {
+        panel(&out_dir.join(format!("panel-{name}.png")), says, &font)?;
     }
     Ok(())
 }
@@ -204,10 +212,10 @@ pub(super) fn backdrop(state: &mut SpatilState, behind: Option<&Path>, scene: &s
 }
 
 /// The waiting panel at a window's own size.
-fn panel(path: &Path, opened: bool, font: &str) -> Result<(), String> {
+fn panel(path: &Path, says: Says, font: &str) -> Result<(), String> {
     /// `orb_color`, lifted as a window's back is.
     const PLATE: [u8; 3] = [21, 25, 32];
-    let label = waiting_label("Zen Browser", "zen-browser", opened, font, 1.0);
+    let label = waiting_label("Zen Browser", "zen-browser", &says, font, 1.0);
     let (w, h) = WINDOW;
     let mut rgba: Vec<u8> = PLATE.into_iter().chain([255]).cycle().take((w * h * 4) as usize).collect();
     let (left, top) = ((w - label.width) / 2, (h - label.height) / 2);

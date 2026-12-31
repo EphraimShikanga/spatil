@@ -49,6 +49,7 @@ fn env(overrides: &[(&str, &str)]) -> ChildEnv {
     ChildEnv {
         socket: Some("spatil-0".into()),
         ipc: Some("spatil-0".into()),
+        display: None,
         cursor: Some(("Bibata".into(), 24)),
         overrides: overrides.iter().map(|(k, v)| (k.to_string(), v.to_string())).collect(),
     }
@@ -59,7 +60,7 @@ fn value<'a>(list: &'a [(String, Option<String>)], key: &str) -> Option<&'a Opti
 }
 
 #[test]
-fn children_get_the_session_and_wayland_hints_and_never_x11() {
+fn without_an_x_display_children_get_the_session_and_only_wayland() {
     let list = resolved(&env(&[]));
     let names: Vec<&str> = list.iter().map(|(k, _)| k.as_str()).collect();
     assert_eq!(
@@ -85,6 +86,15 @@ fn children_get_the_session_and_wayland_hints_and_never_x11() {
     assert_eq!(value(&list, "DISPLAY"), Some(&None), "DISPLAY is removed");
     assert_eq!(value(&list, "NOTIFY_SOCKET"), Some(&None));
     assert_eq!(value(&list, "XCURSOR_SIZE"), Some(&Some("24".into())));
+}
+
+#[test]
+fn with_an_x_display_apps_that_have_nothing_else_may_use_it() {
+    let list = resolved(&ChildEnv { display: Some(":3".into()), ..env(&[]) });
+    assert_eq!(value(&list, "DISPLAY"), Some(&Some(":3".into())));
+    assert_eq!(value(&list, "QT_QPA_PLATFORM"), Some(&Some("wayland;xcb".into())), "Wayland first");
+    assert_eq!(value(&list, "SDL_VIDEODRIVER"), Some(&Some("wayland,x11".into())), "Wayland first");
+    assert_eq!(value(&list, "_JAVA_AWT_WM_NONREPARENTING"), Some(&Some("1".into())));
 }
 
 #[test]

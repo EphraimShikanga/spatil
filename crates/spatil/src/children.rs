@@ -77,6 +77,11 @@ impl Children {
         }
     }
 
+    /// Reads as ready once it has ended.
+    pub fn end_of(&self, id: ChildId) -> Option<OwnedFd> {
+        self.tracked.iter().find(|t| t.id == id)?.pidfd.try_clone().ok()
+    }
+
     pub fn is_running(&self, id: ChildId) -> bool {
         self.tracked.iter().any(|t| t.id == id && !exited(&t.pidfd))
     }

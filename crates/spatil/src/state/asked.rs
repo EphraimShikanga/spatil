@@ -6,8 +6,10 @@ use std::time::{Duration, Instant};
 
 use hecs::Entity;
 use smithay::reexports::wayland_server::Resource;
+use smithay::reexports::wayland_server::protocol::wl_surface::WlSurface;
 use smithay::wayland::xdg_activation::XdgActivationTokenData;
 
+use crate::handlers::foreign_toplevel_list::title_and_app_id;
 use crate::shell::launch;
 use crate::shell::privacy::lineage;
 use crate::scene::components::{Asked, WaylandSurface};
@@ -81,13 +83,31 @@ impl SpatilState {
 
     /// Whether a client's token comes from something you just did in the window you're using.
     pub(crate) fn token_is_from_you(&self, data: &XdgActivationTokenData) -> bool {
-        let using = self.seat.get_keyboard().and_then(|k| k.current_focus()).and_then(|s| s.client()).map(|c| c.id());
-        data.client_id.is_some() && data.client_id == using && self.asking.just_pressed(Instant::now())
+        let Some(using) = self.seat.get_keyboard().and_then(|k| k.current_focus()) else { return false };
+        // All X11 apps share one client, so there the name decides.
+        let same_app = !self.is_x11(&using) || data.app_id.as_ref().is_some_and(|name| *name == title_and_app_id(&using).1);
+        data.client_id.is_some() && data.client_id == using.client().map(|c| c.id()) && same_app && self.asking.just_pressed(Instant::now())
+    }
+
+    /// The process of the app a window belongs to, which for an X11 window isn't its client's.
+    pub(crate) fn process_of(&self, surface: &WlSurface) -> Option<u32> {
+        if self.is_x11(surface) {
+            return self.x11_process(surface);
+        }
+        u32::try_from(surface.client()?.get_credentials(&self.display_handle).ok()?.pid).ok()
     }
 
     fn pid_of(&self, entity: Entity) -> Option<u32> {
-        let client = self.world.get::<&WaylandSurface>(entity).ok()?.surface.client()?;
-        u32::try_from(client.get_credentials(&self.display_handle).ok()?.pid).ok()
+        self.process_of(&self.world.get::<&WaylandSurface>(entity).ok()?.surface)
+    }
+
+    /// Whether two windows are X11 ones of the same app.
+    fn same_x11_app(&self, one: Entity, other: Entity) -> bool {
+        let name = |entity: Entity| {
+            let window = self.world.get::<&WaylandSurface>(entity).ok()?;
+            self.is_x11(&window.surface).then(|| title_and_app_id(&window.surface).1).filter(|name| !name.is_empty())
+        };
+        name(one).is_some_and(|app| name(other) == Some(app))
     }
 
     /// The process of `entity`'s app, then its parents.
@@ -101,6 +121,9 @@ impl SpatilState {
             return comes_up;
         }
         if self.world.satisfies::<&Asked>(entity).unwrap_or(false) {
+            return true;
+        }
+        if self.same_x11_app(entity, using) && self.asking.just_pressed(Instant::now()) {
             return true;
         }
         let Some(pid) = self.pid_of(entity) else {

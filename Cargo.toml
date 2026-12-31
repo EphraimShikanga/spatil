@@ -66,6 +66,8 @@ toml_edit = "0.25"
 # Make, model and serial of DRM outputs from their EDID.
 libdisplay-info = "0.3"
 xcursor = "0.3"
+# In the tree through winit already. Asks the X server which process an X11 window is from.
+x11rb = { version = "0.13", features = ["res"] }
 # Only spatil-record: ffmpeg's libraries, the sound server and the capture protocols' client side.
 bindgen = "0.72"
 pkg-config = "0.3"

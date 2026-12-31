@@ -4,6 +4,7 @@ use std::time::Instant;
 
 use hecs::Entity;
 use smithay::reexports::calloop::channel::Sender;
+use smithay::wayland::xdg_activation::XdgActivationToken;
 use spatil_shell::drawer::{Shelf, icon_key};
 use spatil_services::tray::TrayPixmap;
 use spatil_world::body::{Place, Travel};
@@ -15,8 +16,10 @@ use crate::handlers::foreign_toplevel_list::title_and_app_id;
 use crate::scene::WORLD_SCALE;
 use crate::scene::components::{PickedBy, SteppedOut, Unplaced, WaylandSurface};
 use crate::state::SpatilState;
+use crate::state::asked::Launched;
 use crate::state::panels::{Flight, Panel};
-use crate::state::picks::{Change, Pick, Picks, taking};
+use crate::state::picks::{Change, NoX11, Pick, Picks, taking};
+use crate::state::window_back::Says;
 
 #[derive(Default)]
 pub struct Waiting {
@@ -25,7 +28,7 @@ pub struct Waiting {
     /// While you wait.
     pub(super) stood: Option<Stood>,
     pub(super) flight: Option<Flight>,
-    pub(super) drawn: Option<Sender<(u32, bool, TrayPixmap)>>,
+    pub(super) drawn: Option<Sender<(u32, Says, TrayPixmap)>>,
 }
 
 /// Where a new window opens for someone there: the middle of what they see, and the floors.
@@ -66,6 +69,12 @@ impl Waiting {
     fn panel(&mut self, number: u32) -> Option<&mut Panel> {
         self.panels.iter_mut().find(|panel| panel.number == number)
     }
+}
+
+/// A process that has ended, though its parent may not have looked yet.
+fn has_ended(process: u32) -> bool {
+    let stat = std::fs::read_to_string(format!("/proc/{process}/stat")).unwrap_or_default();
+    stat.rsplit_once(") ").is_none_or(|(_, rest)| rest.starts_with(['Z', 'X']))
 }
 
 impl SpatilState {
@@ -296,6 +305,7 @@ impl SpatilState {
                 self.waiting.picks.leave();
             }
         }
+        self.waiting.picks.end_turned_away(Instant::now(), has_ended);
         for change in self.waiting.picks.tick(Instant::now()) {
             match change {
                 Change::Failed(number) if self.opened_unnoticed(number) => self.give_up(number),
@@ -308,6 +318,29 @@ impl SpatilState {
         if let Some(stood) = self.waiting.stood.take_if(|_| over) {
             self.go_back(stood);
         }
+    }
+
+    /// A process asked for X11 and there is none. If it is one you wait for, its panel can say why nothing comes.
+    pub(crate) fn turned_away_from_x11(&mut self, process: u32, why: NoX11) {
+        if self.waiting.picks.list().is_empty() {
+            return;
+        }
+        let family = crate::shell::privacy::lineage(std::path::Path::new("/proc"), process);
+        let Some(number) = self.waiting.picks.answered_by(self.token_of_process(process), &family).map(|pick| pick.number) else { return };
+        self.waiting.picks.turn_away(number, process, why);
+        let program = match why {
+            NoX11::Off => None,
+            _ => Some(self.config.x11.program.clone()),
+        };
+        self.draw_why(number, Says::NeedsX11 { why, program });
+    }
+
+    /// The pick a process was started for, by the token it was given. It keeps that when its parents are gone.
+    fn token_of_process(&self, process: u32) -> Option<u32> {
+        let environ = std::fs::read(format!("/proc/{process}/environ")).ok()?;
+        let token = environ.split(|byte| *byte == 0).find_map(|line| line.strip_prefix(b"XDG_ACTIVATION_TOKEN="))?;
+        let token = XdgActivationToken::from(String::from_utf8(token.to_vec()).ok()?);
+        self.xdg_activation_state.data_for_token(&token)?.user_data.get::<Launched>()?.pick
     }
 
     fn give_up(&mut self, number: u32) {

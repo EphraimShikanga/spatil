@@ -33,3 +33,18 @@ fn drawing_outside_a_label_is_dropped() {
     over(&mut label, 0, 0, [100, 100, 100, 128]);
     assert_eq!(label.bgra, [100, 100, 100, 128]);
 }
+
+#[test]
+fn a_panel_that_needs_x11_says_what_to_do_in_words_that_fit() {
+    let says = |why, program: Option<&str>| Says::NeedsX11 { why, program: program.map(str::to_string) };
+    assert_eq!(says(NoX11::Missing, None).about("xterm"), "xterm needs X11");
+    assert_eq!(says(NoX11::Missing, None).help().unwrap(), "Install xwayland-satellite to use it");
+    assert_eq!(says(NoX11::Missing, Some("/a/long/way/to/satellite")).help().unwrap(), "satellite isn\u{2019}t where your settings say");
+    assert_eq!(says(NoX11::Off, None).help().unwrap(), "X11 is switched off in your settings");
+    assert_eq!(Says::DidNotOpen.help(), None);
+    text::ensure_fonts();
+    for why in [NoX11::Off, NoX11::Missing, NoX11::TooOld] {
+        let help = says(why, None).help().unwrap();
+        assert_eq!(text::fit(&help, "sans-serif", HELP_SIZE, WEIGHT, TEXT_WIDTH).0, help);
+    }
+}

@@ -66,6 +66,21 @@ fn one_that_could_not_be_started_says_so_at_once() {
 }
 
 #[test]
+fn one_that_was_turned_away_fails_once_nothing_of_it_is_left() {
+    let (clock, mut picks) = (clock(), Picks::default());
+    let number = picked(&mut picks, 100, Destination::Alone(here()), 7, clock.at(0.0));
+    picks.end_turned_away(clock.at(1.0), |_| true);
+    assert!(picks.get(number).unwrap().failed.is_none(), "it only ended, as a launcher does");
+    picks.turn_away(number, 8, NoX11::Off);
+    picks.end_turned_away(clock.at(1.0), |process| process == 8);
+    assert!(picks.get(number).unwrap().failed.is_none(), "what was started still runs, and may use Wayland");
+    picks.end_turned_away(clock.at(2.0), |_| true);
+    assert_eq!(picks.get(number).unwrap().failed, Some(clock.at(2.0)));
+    assert_eq!(picks.tick(clock.at(9.9)), []);
+    assert_eq!(picks.tick(clock.at(10.0)), [Change::Gone(number)], "it says why for longer");
+}
+
+#[test]
 fn a_window_that_has_come_but_does_not_show_yet_has_not_failed() {
     let (clock, mut picks) = (clock(), Picks::default());
     let number = picked(&mut picks, 100, Destination::Alone(here()), 7, clock.at(0.0));

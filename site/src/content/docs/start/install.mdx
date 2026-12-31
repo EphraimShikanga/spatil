@@ -12,17 +12,24 @@ There is no package yet. You build Spatil with Cargo, then run it nested or from
 - **A GPU with a Vulkan driver.** Spatil draws with wgpu on Vulkan, on the GPU your screen is connected to. On a hybrid laptop that is the integrated GPU, and it is plenty.
 - **Rust**, stable, through `rustup` or your distribution.
 - **The libraries Spatil links:** libinput, libseat, libudev, GBM (Mesa), libxkbcommon and libdisplay-info.
+- **A font**, such as Noto. Spatil brings none of its own, and without one there is no text.
 - **For recording:** FFmpeg 7.1 or newer, PipeWire, and Clang while you build. Only `spatil-record` uses them.
 
 ## Arch Linux
 
 ```sh
 sudo pacman -S --needed base-devel rustup libinput seatd systemd-libs mesa \
-  libxkbcommon libdisplay-info vulkan-icd-loader ffmpeg pipewire clang
+  libxkbcommon libdisplay-info vulkan-icd-loader ffmpeg pipewire clang noto-fonts
 rustup default stable
 ```
 
 Then add the Vulkan driver for your GPU: `vulkan-intel`, `vulkan-radeon` or `nvidia-utils`. For recording on Intel or AMD, add its VA-API driver too: `intel-media-driver`, or `libva-mesa-driver` if your Mesa doesn't include it.
+
+For sound, sharing your screen and older apps, add what you want of these. Spatil runs without them:
+
+```sh
+sudo pacman -S --needed wireplumber xdg-desktop-portal xdg-desktop-portal-wlr xdg-desktop-portal-gtk xwayland-satellite
+```
 
 ## Other distributions
 
@@ -50,7 +57,7 @@ Spatil runs without any of these. Each one, when present, lights up part of the 
 | --- | --- |
 | NetworkManager | Wi-Fi |
 | BlueZ | Bluetooth |
-| PipeWire (`pw-dump`, `wpctl`) | Sound, volume, the microphone light, and the sound of [recordings](/docs/start/recording/) |
+| PipeWire (`pw-dump`) and WirePlumber (`wpctl`) | Sound, volume, the microphone light, and the sound of [recordings](/docs/start/recording/) |
 | UPower, power-profiles-daemon | Battery and power modes |
 | systemd-logind | Lock, suspend, Keep awake, brightness |
 | evolution-data-server | Calendar |
@@ -94,7 +101,7 @@ The session's log is in the journal: `journalctl --user -u spatil`.
 
 ### Sharing your screen
 
-Apps ask to see your screen through `xdg-desktop-portal`. For this Spatil needs that, `xdg-desktop-portal-wlr`, PipeWire, and two files that `scripts/install-session.sh` also prints the commands for:
+Apps ask to see your screen through `xdg-desktop-portal`. For this Spatil needs that, `xdg-desktop-portal-wlr`, PipeWire, and two files. `xdg-desktop-portal-gtk` answers what else apps ask, such as which file to open. `scripts/install-session.sh` prints the commands for the two files too:
 
 | File | What it says |
 |---|---|

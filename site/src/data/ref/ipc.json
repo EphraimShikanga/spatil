@@ -600,6 +600,24 @@
         {
           "aliases": [],
           "args": null,
+          "example": "spatil msg x11_state",
+          "json": {
+            "args": [],
+            "command": "x11_state",
+            "lines": [],
+            "text": null,
+            "window_id": null
+          },
+          "lines": null,
+          "name": "x11_state",
+          "reply": "x11_state",
+          "summary": "Whether X11 apps can open, the display number they are told, and which of their windows are open.",
+          "text": null,
+          "window": null
+        },
+        {
+          "aliases": [],
+          "args": null,
           "example": "spatil msg session_lock_state",
           "json": {
             "args": [],

@@ -169,10 +169,7 @@ impl SpatilState {
             let id = self.world.get::<&WaylandSurface>(window).ok()?.id.clone();
             let toplevel = self.toplevels.iter().find(|t| t.wl_surface().id() == id)?;
             let surface = toplevel.wl_surface();
-            let pid = surface
-                .client()
-                .and_then(|c| c.get_credentials(&self.display_handle).ok())
-                .and_then(|c| u32::try_from(c.pid).ok());
+            let pid = self.process_of(surface);
             let app_id = with_states(surface, |states| {
                 states.data_map.get::<XdgToplevelSurfaceData>().and_then(|d| d.lock().ok()?.app_id.clone())
             });

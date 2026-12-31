@@ -41,6 +41,7 @@ notify.workspace = true
 zbus.workspace = true
 libdisplay-info.workspace = true
 xcursor.workspace = true
+x11rb.workspace = true
 
 [dev-dependencies]
 naga.workspace = true

@@ -315,6 +315,10 @@ impl SpatilState {
                 let event = SpatilEvent::with_data("idle_status", self.idle_report());
                 self.broadcast_event(&event);
             }
+            "x11_state" => {
+                let event = SpatilEvent::with_data("x11_state", self.x11_report());
+                self.broadcast_event(&event);
+            }
             "child_env" => {
                 let event = SpatilEvent::with_data("child_env", crate::shell::launch::child_env_report());
                 self.broadcast_event(&event);

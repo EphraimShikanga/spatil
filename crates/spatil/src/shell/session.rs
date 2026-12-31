@@ -5,6 +5,7 @@ use spatil_services::logind::{self, Action, DryRunLog, Gates, LogindEvent, Login
 
 pub use spatil_shell::system::SessionCommand;
 
+use crate::handlers::foreign_toplevel_list::title_and_app_id;
 use crate::shell::sample::SessionAction;
 use crate::state::SpatilState;
 
@@ -203,21 +204,11 @@ impl SpatilState {
         })
     }
 
+    /// Every app with a window, by its process.
     fn window_clients(&self) -> Vec<(u32, Option<String>)> {
-        use smithay::reexports::wayland_server::Resource;
-        use smithay::wayland::compositor::with_states;
-        use smithay::wayland::shell::xdg::XdgToplevelSurfaceData;
-        self.toplevels
-            .iter()
-            .filter_map(|t| {
-                let surface = t.wl_surface();
-                let pid = surface.client()?.get_credentials(&self.display_handle).ok()?.pid;
-                let app_id = with_states(surface, |states| {
-                    states.data_map.get::<XdgToplevelSurfaceData>().and_then(|d| d.lock().ok()?.app_id.clone())
-                });
-                Some((u32::try_from(pid).ok()?, app_id))
-            })
-            .collect()
+        let own = self.toplevels.iter().map(|t| t.wl_surface()).filter(|surface| !self.is_x11(surface));
+        let own = own.filter_map(|surface| Some((self.process_of(surface)?, Some(title_and_app_id(surface).1).filter(|id| !id.is_empty()))));
+        own.chain(self.x11_apps().map(|(process, name)| (process, Some(name)))).collect()
     }
 }
 
