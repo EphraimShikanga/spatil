@@ -17,6 +17,7 @@ use crate::handlers::foreign_toplevel_list::title_and_app_id;
 use crate::input::drag::BTN_RIGHT;
 use crate::outputs::OutputSlot;
 use crate::scene::components::{LastUsed, WaylandSurface};
+use crate::redraw::Next;
 use crate::state::SpatilState;
 
 #[derive(Default)]
@@ -176,13 +177,14 @@ impl SpatilState {
 
     /// Every frame, before the shell: what ends the drawer, keys held in it, and the pointer, which
     /// is nobody else's while it is open.
-    pub(crate) fn tick_drawer(&mut self) {
+    pub(crate) fn tick_drawer(&mut self) -> Next {
         let gone = self.drawer.on.as_deref().is_some_and(|name| self.outputs.by_name(name).is_none());
         if self.shell.drawer.out() && (self.session_locked() || gone || !self.shell.params.enabled) {
             self.drop_drawer();
         }
         self.repeat_drawer_key();
         self.follow_drawer();
+        Next::at(self.drawer.repeat.as_ref().map(|repeat| repeat.next))
     }
 
     /// It is gone at once, with what was typed.

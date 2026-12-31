@@ -54,14 +54,14 @@ impl TrayStatus {
     }
 }
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct TrayPixmap {
     pub width: u32,
     pub height: u32,
     pub bgra: Vec<u8>,
 }
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct TrayItem {
     pub key: String,
     pub bus: String,

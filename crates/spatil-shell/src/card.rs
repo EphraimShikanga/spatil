@@ -3,20 +3,22 @@
 use crate::geom::Point;
 use spatil_config::{Corner, parse_hex_color};
 use spatil_hud::canvas::Canvas;
-use spatil_hud::motion::{Eased, spring_step};
+use spatil_hud::motion::{Eased, spring_to};
 use spatil_hud::widgets::{HitList, InputKey, InputOutcome, TextInput, inside};
 
 use spatil_hud::orb::Band;
 use crate::system::Request;
 use spatil_hud::render::HudRenderer;
 use crate::module::ModuleId;
-use crate::Shell;
+use crate::{Next, Shell};
 
 pub const WIDTH: f32 = 380.0;
 /// The card's near corner sits this far outside the orb's, so the Foot's orb is the closed orb.
 pub const INSET: f32 = 12.0;
 pub const RADIUS: f32 = 22.0;
 const NOTE_MS: f32 = 2500.0;
+/// A height this close to its end looks the same as there.
+const UNSEEN_PX: f32 = 0.05;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Panel {
@@ -551,7 +553,7 @@ impl Shell {
     }
 
     /// Springs the surface toward the top panel's height and crossfades the content.
-    pub fn tick_card(&mut self, dt_ms: f32, open: f32) {
+    pub(crate) fn tick_card(&mut self, dt_ms: f32, open: f32) -> Next {
         let (stiffness, damping) = (self.theme.stiffness, self.theme.damping);
         let dt = dt_ms / 1000.0;
         if open <= 0.002 && !self.orb_expanded() {
@@ -559,15 +561,14 @@ impl Shell {
         }
         let target = self.panel_height(self.card.top());
         let on = self.control_data().wifi_on;
+        let mut moves = false;
         let card = &mut self.card;
         if open <= 0.01 || card.height <= 0.0 {
             card.height = target;
             card.height_velocity = 0.0;
             card.height_from = target;
         } else {
-            let (h, v) = spring_step(card.height, card.height_velocity, target, stiffness, damping, dt);
-            card.height = h;
-            card.height_velocity = v;
+            (card.height, card.height_velocity, moves) = spring_to(card.height, card.height_velocity, target, stiffness, damping, dt, UNSEEN_PX);
         }
         // Old content fades out first; the new comes in once the surface is ~88% there.
         let settled = if (card.height_from - target).abs() < 0.5 {
@@ -579,22 +580,25 @@ impl Shell {
             card.shown = card.top();
         }
         let visible = card.shown == card.top() && settled >= 0.88;
-        card.content.tick(visible as u8 as f32, stiffness, damping, dt);
-        card.band.tick((card.depth() > 1) as u8 as f32, stiffness, damping, dt);
-        card.wifi_switch.tick(on as u8 as f32, stiffness, damping, dt);
-        card.switches.tick(stiffness, damping, dt);
+        moves |= card.content.tick(visible as u8 as f32, stiffness, damping, dt);
+        moves |= card.band.tick((card.depth() > 1) as u8 as f32, stiffness, damping, dt);
+        moves |= card.wifi_switch.tick(on as u8 as f32, stiffness, damping, dt);
+        moves |= card.switches.tick(stiffness, damping, dt);
         let voice = self.voice_in_card() && self.orb_expanded();
-        self.card.voice.tick(voice as u8 as f32, stiffness, damping, dt);
-        self.tick_agent_flow(dt_ms);
+        moves |= self.card.voice.tick(voice as u8 as f32, stiffness, damping, dt);
+        moves |= self.tick_agent_flow(dt_ms);
+        let passed = self.held_for(self.card.note.as_ref().is_some_and(|(_, age)| *age > 0.0), dt_ms);
         let card = &mut self.card;
         if let Some((_, age)) = card.note.as_mut() {
-            *age += dt_ms;
+            *age += passed;
         }
-        let showing = card.note.as_ref().is_some_and(|(_, age)| *age < NOTE_MS);
-        card.note_alpha.tick(showing as u8 as f32, stiffness, damping, dt);
+        let left = card.note.as_ref().map(|(_, age)| NOTE_MS - age).filter(|left| *left > 0.0);
+        let showing = left.is_some();
+        moves |= card.note_alpha.tick(showing as u8 as f32, stiffness, damping, dt);
         if !showing && card.note_alpha.value < 0.01 {
             card.note = None;
         }
+        Next::moving(moves).or(Next::at(left.map(|left| self.now_ms + f64::from(left))))
     }
 
     pub fn panel_height(&self, panel: Panel) -> f32 {

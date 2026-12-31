@@ -14,6 +14,7 @@ use spatil_world::landing::Window;
 use crate::outputs::OutputSlot;
 use crate::renderer::{LABEL_ROOM, Label, RaisedPanel};
 use crate::scene::WORLD_SCALE;
+use crate::redraw::Next;
 use crate::state::SpatilState;
 use crate::state::glass::{on_a_pixel, pixels_per_unit};
 use crate::state::opening::Fate;
@@ -192,10 +193,14 @@ impl SpatilState {
     }
 
     /// Every frame, once you have moved: every panel where it is now.
-    pub(crate) fn carry_panels(&mut self, dt_ms: f32) {
+    pub(crate) fn carry_panels(&mut self, dt_ms: f32) -> Next {
         if self.waiting.panels.is_empty() {
-            return;
+            return Next::Rest;
         }
+        let looks = |state: &Self| -> Vec<(u32, f32, f32, [f32; 2])> {
+            state.wgpu_state.waiting.iter().map(|drawn| (drawn.number, drawn.shown, drawn.words, drawn.window.size)).collect()
+        };
+        let before = looks(self);
         let (kept, layout) = (self.kept_places(), self.layout());
         let still = !self.config.animation.enabled;
         let step = if still { 1.0 } else { dt_ms / FADE_MS };
@@ -279,6 +284,12 @@ impl SpatilState {
         self.waiting.panels = panels;
         let left: Vec<u32> = self.waiting.panels.iter().map(|panel| panel.number).collect();
         self.wgpu_state.waiting.retain(|drawn| left.contains(&drawn.number));
+        let going = self.waiting.panels.iter().any(|panel| panel.window.is_some() || match &panel.way {
+            Way::Glass(growth) => growth.grows(),
+            Way::Under { .. } | Way::Over { .. } => true,
+            Way::World { from, ms } => from.is_some() && *ms < self.config.animation.open_ms,
+        });
+        Next::moving(going || looks(self) != before)
     }
 
     pub(super) fn fly_picked_icon(&mut self, number: u32, key: &str, output: String, from: [f32; 4]) {
@@ -296,7 +307,12 @@ impl SpatilState {
 
     /// Every frame, once the cameras are set: the picked icon goes from its cell to where its panel
     /// has it, and is gone once that shows its own.
-    pub(crate) fn tick_picked_icon(&mut self, dt_ms: f32) {
+    pub(crate) fn tick_picked_icon(&mut self, dt_ms: f32) -> Next {
+        self.move_picked_icon(dt_ms);
+        Next::moving(self.waiting.flight.is_some())
+    }
+
+    fn move_picked_icon(&mut self, dt_ms: f32) {
         let Some(mut flight) = self.waiting.flight.take() else { return };
         flight.ms += dt_ms;
         let output = self.wgpu_state.flying_icon.as_ref().map(|icon| icon.output.clone()).unwrap_or_default();
@@ -380,6 +396,7 @@ impl SpatilState {
         if self.waiting.drawn.is_none() {
             let (tx, rx) = channel();
             let inserted = self.loop_handle.insert_source(rx, |event, _, state: &mut SpatilState| {
+                state.wake("a waiting panel");
                 if let Event::Msg((number, says, label)) = event {
                     let knows_why = state.waiting.picks.get(number).is_some_and(|pick| pick.turned_away.is_some());
                     // The usual words may be drawn after the better ones.

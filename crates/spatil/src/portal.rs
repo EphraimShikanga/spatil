@@ -111,6 +111,7 @@ impl SpatilState {
         let (tx, rx) = channel::<Vec<Part>>();
         let (asked, was) = (ours.persist, self.portal_persists.replace(ours.persist));
         let seen = self.loop_handle.insert_source(rx, move |event, _, state: &mut SpatilState| {
+            state.wake("who may share");
             if let Event::Msg(parts) = event {
                 state.claim_parts(&parts, &ours);
             }

@@ -11,7 +11,9 @@ use spatil_world::scenery::{Block, Sign, Spot, constellations, drawing, name_abo
 use spatil_world::village::Address;
 
 use crate::renderer::scenery::Written;
+use crate::redraw::Next;
 use crate::state::SpatilState;
+use crate::state::jobs::{in_ms, step_to};
 use crate::state::window_back::{line, typed_line};
 
 /// Twice what it is drawn at from afar, so it stays sharp close up.
@@ -23,6 +25,8 @@ const LIGHTS_MS: f32 = 120.0;
 const NAME_WIDEST: f32 = 960.0;
 /// How long a name takes to write itself, or to brighten and settle again.
 const NAME_MS: f32 = 350.0;
+/// How soon to look again whether the fonts are there.
+const FONTS_MS: f32 = 50.0;
 
 struct Standing {
     blocks: Vec<Block>,
@@ -79,7 +83,8 @@ impl Standings {
 
 impl SpatilState {
     /// Every frame, once the windows are where they are.
-    pub(crate) fn tick_scenery(&mut self, dt_ms: f32) {
+    pub(crate) fn tick_scenery(&mut self, dt_ms: f32) -> Next {
+        let mut changes = false;
         let layout = self.layout();
         let mut wanted: BTreeMap<u32, Vec<Block>> =
             constellations(&layout, self.everyone_after(), self.wgpu_state.body.pose().position).into_iter().collect();
@@ -98,6 +103,7 @@ impl SpatilState {
                 Some(blocks) => (s.blocks, s.grown) = (blocks, (s.grown + draws).min(1.0)),
                 None => s.grown -= draws,
             }
+            changes |= s.grown < 1.0;
             s.grown > 0.0
         });
         let blocks: Vec<(Block, f32)> = standing
@@ -105,13 +111,16 @@ impl SpatilState {
             .map(|(village, s)| (self.wgpu_state.starlight(*village), drawing(&s.blocks, Easing::EaseOutCubic.apply(s.grown))))
             .flat_map(|(bright, blocks)| blocks.into_iter().map(move |block| (block, bright)))
             .collect();
-        self.light_the_landing(dt_ms);
+        changes |= self.light_the_landing(dt_ms);
         let lit = self.standings.lit.iter().flat_map(|l| l.blocks.iter().map(|b| (*b, l.shown)));
         self.wgpu_state.set_scenery(blocks.into_iter(), lit);
-        self.tick_names(&layout, step, dt_ms);
+        let names = self.tick_names(&layout, step, dt_ms);
+        Next::moving(changes).or(names)
     }
 
-    fn light_the_landing(&mut self, dt_ms: f32) {
+    /// True: a light still changes.
+    fn light_the_landing(&mut self, dt_ms: f32) -> bool {
+        let mut changes = false;
         let step = if self.config.animation.enabled { dt_ms / LIGHTS_MS } else { 1.0 };
         let lights = self.landing_lights();
         let lit = &mut self.standings.lit;
@@ -130,15 +139,18 @@ impl SpatilState {
                 }
                 None => 0.0,
             };
-            l.shown += (wanted - l.shown).clamp(-step, step);
+            changes |= step_to(&mut l.shown, wanted, step);
             l.shown > 0.0 || wanted > 0.0
         });
+        changes
     }
 
-    fn tick_names(&mut self, layout: &Layout, step: f32, dt_ms: f32) {
+    fn tick_names(&mut self, layout: &Layout, step: f32, dt_ms: f32) -> Next {
+        // A thread reads the fonts.
         if !text::fonts_ready() {
-            return;
+            return in_ms(FONTS_MS);
         }
+        let mut changes = false;
         let ground = layout.family != Family::Open;
         let villages = self.everyone_after();
         let mut signs = signs(layout, villages);
@@ -171,6 +183,7 @@ impl SpatilState {
                 None => name.shown -= step,
             }
             name.written = (name.written + writes).min(1.0);
+            changes |= name.shown < 1.0 || name.written < 1.0;
             if let Some(text) = named.get(&key.1) {
                 name.text.clone_from(text);
             }
@@ -178,6 +191,7 @@ impl SpatilState {
         });
         bright.retain(|_, done| {
             *done += brightens;
+            changes = true;
             *done < 1.0
         });
         let drawn = names
@@ -209,5 +223,6 @@ impl SpatilState {
             Some(typing) => typed_line(text, typing, font, NAME_SIZE, NAME_WEIGHT),
             None => line(&text::fit(text, font, NAME_SIZE, NAME_WEIGHT, NAME_WIDEST).0, font, NAME_SIZE, NAME_WEIGHT),
         });
+        Next::moving(changes)
     }
 }

@@ -123,8 +123,8 @@ impl Shell {
             || self.crown_out()
     }
 
-    /// Takes the orb into its corner while windows fill its screen, and out when it is needed.
-    pub(crate) fn tick_tuck(&mut self, dt: f32) {
+    /// How far the pointer is from the orb's corner, and how far the whole orb reaches from it.
+    fn corner_reach(&self) -> (f32, f32) {
         let zone = self.zone.to_f32();
         let at = [self.pointer.x as f32, self.pointer.y as f32];
         let inside = at[0] >= zone[0] && at[0] <= zone[0] + zone[2] && at[1] >= zone[1] && at[1] <= zone[1] + zone[3];
@@ -132,6 +132,19 @@ impl Shell {
         let far = if inside { (at[0] - corner[0]).hypot(at[1] - corner[1]) } else { f32::INFINITY };
         let half = self.params.size * 0.5;
         let room = (self.params.margin + half) * std::f32::consts::SQRT_2 + half;
+        (far, room)
+    }
+
+    /// Every movement of the pointer may change something, wherever it is.
+    pub fn feels_pointer(&self) -> bool {
+        let (far, room) = self.corner_reach();
+        self.drawer.is_open() || self.menu_is_open() || (self.focused && (self.tuck.near || far < room))
+    }
+
+    /// Takes the orb into its corner while windows fill its screen, and out when it is needed.
+    /// True: it is on its way.
+    pub(crate) fn tick_tuck(&mut self, dt: f32) -> bool {
+        let (far, room) = self.corner_reach();
         self.tuck.near = stays_near(self.tuck.near, far, room, self.reach);
 
         let whole = match self.stands_aside && self.timer_shows() {
@@ -141,8 +154,9 @@ impl Shell {
         let target = !whole as u8 as f32;
         if self.theme.fades {
             self.tuck.small.snap(target);
+            false
         } else {
-            self.tuck.small.tick(target, self.theme.stiffness, self.theme.damping, dt);
+            self.tuck.small.tick(target, self.theme.stiffness, self.theme.damping, dt)
         }
     }
 

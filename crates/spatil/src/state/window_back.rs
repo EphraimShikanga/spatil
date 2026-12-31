@@ -102,6 +102,7 @@ impl SpatilState {
         if self.window_backs.done.is_none() {
             let (tx, rx) = channel();
             let inserted = self.loop_handle.insert_source(rx, |event, _, state: &mut SpatilState| {
+                state.wake("the back of a window");
                 if let Event::Msg((app, label)) = event {
                     state.window_backs.labels.insert(app, Some(label));
                 }

@@ -668,16 +668,16 @@ impl Desk {
         self.play_along();
         if std::mem::take(&mut self.changed) && self.cut {
             for _ in 0..CUT_STEPS {
-                self.shell.tick_orb(STEP_MS);
+                let _ = self.shell.tick_orb(STEP_MS);
             }
         }
         // A spring is only stable in short steps.
         let steps = (dt / 34.0).ceil().max(1.0);
         for _ in 0..steps as usize {
-            self.shell.tick_orb(dt / steps);
+            let _ = self.shell.tick_orb(dt / steps);
         }
-        self.shell.tick_tooltip(dt.min(34.0));
-        self.shell.tick_menu(dt.min(34.0));
+        let _ = self.shell.tick_tooltip(dt.min(34.0));
+        let _ = self.shell.tick_menu(dt.min(34.0));
         self.run_requests();
         self.watch_agent();
     }
@@ -776,7 +776,7 @@ fn leave_network(f: &mut Shell) {
 
 fn now_playing(track: usize, progress: f32) -> NowPlaying {
     let (title, artist, _) = TRACKS[track % TRACKS.len()];
-    NowPlaying { title: title.to_string(), artist: artist.to_string(), playing: true, progress }
+    NowPlaying { title: title.to_string(), artist: artist.to_string(), playing: true, progress, lasts_ms: 0.0 }
 }
 
 /// Every window on the Map with its group, the lone ones counted past the last group.

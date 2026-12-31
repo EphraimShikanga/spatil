@@ -140,3 +140,19 @@ fn status_strings_parse_case_insensitively_and_default_to_active() {
     assert_eq!(TrayStatus::parse("Active"), TrayStatus::Active);
     assert_eq!(TrayStatus::parse("nonsense"), TrayStatus::Active);
 }
+
+#[test]
+fn only_what_shows_counts_as_a_change() {
+    let mut tray = Tray::default();
+    let mut changed = |event| {
+        tray.apply(event);
+        std::mem::take(&mut tray.changed)
+    };
+    assert!(changed(TrayEvent::Updated(Box::new(item("a", TrayStatus::Active)))));
+    assert!(!changed(TrayEvent::Updated(Box::new(item("a", TrayStatus::Active)))), "it says the same again");
+    assert!(!changed(TrayEvent::OwnerLost(":1.999".into())), "some other program left the bus");
+    assert!(changed(TrayEvent::Updated(Box::new(item("a", TrayStatus::NeedsAttention)))));
+    let key = item("a", TrayStatus::Active).key;
+    assert!(changed(TrayEvent::Removed(key.clone())));
+    assert!(!changed(TrayEvent::Removed(key)));
+}

@@ -96,12 +96,12 @@ fn pictures(out_dir: &Path, behind: &Path) -> Result<(), String> {
             f.focused = shot.scene.starts_with("focused") && !shot.label;
             f.stands_aside = shot.scene.starts_with("fullscreen");
             f.kept_by = shot.kept_by.iter().map(|app| app.to_string()).collect();
-            f.system.now_playing = shot.music.then(|| NowPlaying { title: "Evening mix".into(), artist: "Someone".into(), playing: true, progress: 0.3 });
+            f.system.now_playing = shot.music.then(|| NowPlaying { title: "Evening mix".into(), artist: "Someone".into(), playing: true, progress: 0.3, lasts_ms: 0.0 });
             clock += FRAME_MS as f64;
             f.now_ms = clock;
-            f.tick_orb(FRAME_MS);
+            let _ = f.tick_orb(FRAME_MS);
             f.set_hovered_module(shot.label.then_some(ModuleId::Orb));
-            f.tick_tooltip(FRAME_MS);
+            let _ = f.tick_tooltip(FRAME_MS);
             left -= FRAME_MS;
         }
         state.draw_shell_for_fixture();

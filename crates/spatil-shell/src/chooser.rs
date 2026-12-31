@@ -6,7 +6,7 @@ use spatil_hud::render::panel::{PanelInstance, PanelKind};
 use spatil_hud::render::text::TextRun;
 use spatil_hud::text::{REGULAR, fit, line_height, measure};
 
-use crate::Shell;
+use crate::{Next, Shell};
 
 /// Than the rest of the shell's text.
 const LARGER: f32 = 2.0;
@@ -108,12 +108,13 @@ impl Shell {
         self.chooser.open && self.chooser.chosen.is_some()
     }
 
-    pub fn tick_chooser(&mut self, dt_ms: f32) {
+    pub fn tick_chooser(&mut self, dt_ms: f32) -> Next {
         if self.chooser.until.is_some_and(|until| self.now_ms >= until) {
             (self.chooser.open, self.chooser.until) = (false, None);
         }
         let target = if self.chooser.open && !self.locked && !self.drawer.is_open() { 1.0 } else { 0.0 };
-        self.chooser.alpha.tick(target, 420.0, 40.0, dt_ms / 1000.0);
+        let moves = self.chooser.alpha.tick(target, 420.0, 40.0, dt_ms / 1000.0);
+        Next::moving(moves).or(Next::at(self.chooser.until))
     }
 
     pub(crate) fn chooser_draw(&self, panels: &mut Vec<PanelInstance>, runs: &mut Vec<TextRun>) {

@@ -10,15 +10,18 @@ impl SessionLockHandler for SpatilState {
     }
 
     fn lock(&mut self, confirmation: SessionLocker) {
+        self.wake("the lock");
         self.begin_lock(confirmation);
     }
 
     fn unlock(&mut self) {
+        self.wake("the lock");
         self.request_unlock();
     }
 
     // smithay sends the initial configure right after this returns, and only if a size was set.
     fn new_surface(&mut self, surface: LockSurface, output: WlOutput) {
+        self.wake("the lock");
         if let Some(output) = smithay::output::Output::from_resource(&output) {
             crate::state::frame_callbacks::prefer_output(surface.wl_surface(), &output);
         }

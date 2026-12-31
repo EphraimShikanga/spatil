@@ -99,9 +99,49 @@ pub fn forget_output_on(surface: &WlSurface, output: &Output) {
 
 impl SpatilState {
     /// A captured window keeps drawing where nobody sees it.
-    fn throttle_of(&self, root: &WlSurface, locked: bool) -> Duration {
-        let captured = !locked && self.capture.orders.busy() && self.captures_surface(root);
+    pub(crate) fn throttle_of(&self, root: &WlSurface) -> Duration {
+        let captured = !self.session_locked() && self.capture.orders.busy() && self.captures_surface(root);
         if captured { CAPTURED_FRAME_INTERVAL } else { SLOW_FRAME_INTERVAL }
+    }
+
+    /// Whether output `index` shows some of `surface`, a window, a menu or a panel that belongs to `root`.
+    pub(crate) fn shows_on(&self, surface: &WlSurface, root: &WlSurface, index: usize) -> bool {
+        let Some(slot) = self.outputs.get(index) else { return false };
+        if !slot.power.on {
+            return false;
+        }
+        let locked = self.session_locked();
+        if slot.lock.surface.as_ref().is_some_and(|lock| lock.wl_surface() == root) {
+            return locked;
+        }
+        if self.ime_popup_surface().as_ref() == Some(root) {
+            return index == 0 && !locked;
+        }
+        if self.entity_for_surface(&root.id()).is_some() {
+            return !self.hidden_on(root, slot.name()) && self.area_on(surface, index) > 0;
+        }
+        !locked && super::layers::layer_surfaces_on(&slot.output).contains(root)
+    }
+
+    /// Behind a window that fills the screen, or lent to a model of its workspace.
+    fn hidden_on(&self, root: &WlSurface, output: &str) -> bool {
+        self.entity_for_surface(&root.id()).is_some_and(|e| {
+            let window = self.family_root(e);
+            self.is_modelled(window) || self.glass_covers(output) && !self.is_raised(window)
+        })
+    }
+
+    /// How many pixels of output `index` the window or menu takes.
+    fn area_on(&self, surface: &WlSurface, index: usize) -> usize {
+        let Some(slot) = self.outputs.get(index).filter(|_| !self.session_locked()) else { return 0 };
+        let Some(entity) = self.entity_for_surface(&surface.id()) else { return 0 };
+        let shown = self.world.get::<&WaylandSurface>(entity).is_ok_and(|s| s.visible);
+        let Ok(transform) = self.world.get::<&Transform>(entity) else { return 0 };
+        if !shown {
+            return 0;
+        }
+        let full = slot.render_size.0 as usize * slot.render_size.1 as usize;
+        (quad_view_fraction(transform.world_matrix, slot.camera.build_view_projection_matrix()) * full as f32) as usize
     }
 
     /// With every screen off, captured windows still hear from the output they were last on.
@@ -116,58 +156,43 @@ impl SpatilState {
         }
     }
 
-    /// After output `index`'s frame. Nothing goes out while it is off.
-    pub fn send_frame_callbacks(&self, index: usize) {
+    /// Answers the apps output `index` shows, and those no screen shows if the last answer is
+    /// `rarely` ago. Nothing goes out while it is off.
+    pub fn send_frame_callbacks(&self, index: usize, rarely: Duration) {
         let Some(slot) = self.outputs.get(index) else { return };
         if !slot.power.on {
             return;
         }
         let output = slot.output.clone();
         let full = slot.render_size.0 as usize * slot.render_size.1 as usize;
-        let view_proj = slot.camera.build_view_projection_matrix();
         let locked = self.session_locked();
         let time = self.start_time.elapsed();
-        let covered = self.glass_covers(slot.name());
-        let area = |surface: &WlSurface, hidden: bool| -> usize {
-            if locked || hidden {
-                return 0;
-            }
-            let Some(entity) = self.entity_for_surface(&surface.id()) else { return 0 };
-            let shown = self.world.get::<&WaylandSurface>(entity).is_ok_and(|s| s.visible);
-            let Ok(transform) = self.world.get::<&Transform>(entity) else { return 0 };
-            if !shown {
-                return 0;
-            }
-            (quad_view_fraction(transform.world_matrix, view_proj) * full as f32) as usize
-        };
         for toplevel in &self.toplevels {
             let root = toplevel.wl_surface();
-            let hidden = self.entity_for_surface(&root.id()).is_some_and(|e| {
-                let window = self.family_root(e);
-                self.is_modelled(window) || covered && !self.is_raised(window)
-            });
-            let throttle = self.throttle_of(root, locked);
-            send_tree(root, &output, area(root, hidden), time, throttle);
+            let hidden = self.hidden_on(root, slot.name());
+            let area = |surface: &WlSurface| if hidden { 0 } else { self.area_on(surface, index) };
+            let throttle = self.throttle_of(root).min(rarely);
+            send_tree(root, &output, area(root), time, throttle);
             for (popup, _) in PopupManager::popups_for_surface(root) {
                 let surface = popup.wl_surface();
-                send_tree(surface, &output, area(surface, hidden), time, throttle);
+                send_tree(surface, &output, area(surface), time, throttle);
             }
         }
         let primary = index == 0;
         let here = crate::state::layers::layer_surfaces_on(&output);
         for surface in self.layer_surfaces() {
             let shown = here.contains(&surface) && !locked;
-            send_tree(&surface, &output, if shown { full } else { 0 }, time, SLOW_FRAME_INTERVAL);
+            send_tree(&surface, &output, if shown { full } else { 0 }, time, rarely);
         }
         if let Some(surface) = slot.lock.surface.as_ref().map(|l| l.wl_surface().clone()) {
-            send_tree(&surface, &output, if locked { full } else { 0 }, time, SLOW_FRAME_INTERVAL);
+            send_tree(&surface, &output, if locked { full } else { 0 }, time, rarely);
         }
         if let Some(surface) = self.client_cursor_surface() {
             let here = self.outputs.index_at(self.pointer_location) == Some(index);
-            send_tree(&surface, &output, if here { full } else { 0 }, time, SLOW_FRAME_INTERVAL);
+            send_tree(&surface, &output, if here { full } else { 0 }, time, rarely);
         }
         if let Some(surface) = self.ime_popup_surface() {
-            send_tree(&surface, &output, if primary { full } else { 0 }, time, SLOW_FRAME_INTERVAL);
+            send_tree(&surface, &output, if primary { full } else { 0 }, time, rarely);
         }
     }
 }

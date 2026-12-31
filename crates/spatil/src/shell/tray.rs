@@ -19,6 +19,8 @@ pub struct Tray {
     items: Vec<TrayItem>,
     requests: Option<StdSender<TrayRequest>>,
     stale_icons: Vec<String>,
+    /// Something of it looks different since this was last asked.
+    changed: bool,
 }
 
 impl Tray {
@@ -43,13 +45,20 @@ impl Tray {
         }
     }
 
+    /// Takes out the items `gone` is true for.
+    fn drop_items(&mut self, gone: impl Fn(&TrayItem) -> bool) {
+        let before = self.items.len();
+        self.items.retain(|item| !gone(item));
+        self.changed |= self.items.len() != before;
+    }
+
     fn apply(&mut self, event: TrayEvent) -> Option<TrayRequest> {
         match event {
             // Routed to SpatilState before it reaches here; see `init_tray`.
             TrayEvent::Menu { .. } => None,
             TrayEvent::Unavailable => {
                 self.role = TrayRole::Unavailable;
-                self.items.clear();
+                self.drop_items(|_| true);
                 None
             }
             TrayEvent::Role(role) => {
@@ -70,7 +79,8 @@ impl Tray {
                     path: item.path.clone(),
                 }),
             TrayEvent::OwnerLost(name) => {
-                self.items.retain(|item| !item.answers_to(&name));
+                // Said of every program that leaves the bus.
+                self.drop_items(|item| item.answers_to(&name));
                 None
             }
             TrayEvent::Updated(item) => {
@@ -79,6 +89,7 @@ impl Tray {
                         if existing.pixels() != item.pixels() {
                             self.stale_icons.push(item.key.clone());
                         }
+                        self.changed |= *existing != *item;
                         *existing = *item;
                     }
                     None => {
@@ -87,13 +98,14 @@ impl Tray {
                             if item.title.is_empty() { &item.id } else { &item.title },
                             item.key
                         );
+                        self.changed = true;
                         self.items.push(*item);
                     }
                 }
                 None
             }
             TrayEvent::Removed(key) => {
-                self.items.retain(|item| item.key != key);
+                self.drop_items(|item| item.key == key);
                 None
             }
         }
@@ -108,11 +120,15 @@ pub fn init_tray(loop_handle: &LoopHandle<'static, SpatilState>) -> Option<StdSe
             return;
         };
         if let TrayEvent::Menu { key, root } = event {
+            state.wake("the tray");
             state.present_tray_menu(key, menu_node(*root));
             return;
         }
         if let Some(followup) = state.tray.apply(event) {
             state.tray.request(followup);
+        }
+        if std::mem::take(&mut state.tray.changed) {
+            state.wake("the tray");
         }
     });
     if let Err(err) = inserted {

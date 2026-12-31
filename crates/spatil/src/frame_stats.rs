@@ -67,6 +67,8 @@ pub struct FrameStats {
     skipped: u64,
     late: u64,
     missed_refreshes: u64,
+    /// Times it had nothing to draw. The pause after it is not a late frame.
+    rests: u64,
     refresh_hz: Option<u32>,
     since: Instant,
     log: bool,
@@ -111,6 +113,7 @@ impl FrameStats {
             skipped: 0,
             late: 0,
             missed_refreshes: 0,
+            rests: 0,
             refresh_hz: None,
             since: now,
             log,
@@ -153,6 +156,10 @@ impl FrameStats {
         }
     }
 
+    pub fn record_rest(&mut self) {
+        self.rests += 1;
+    }
+
     pub fn record_skipped(&mut self) {
         self.skipped += 1;
     }
@@ -175,6 +182,7 @@ impl FrameStats {
             "skipped_frames": self.skipped,
             "late_frames": self.late,
             "missed_refreshes": self.missed_refreshes,
+            "rests": self.rests,
             "shm_commits": commits.shm_commits,
             "dmabuf_commits": commits.dmabuf_commits,
             "tick_ms": self.tick.summary(),

@@ -21,6 +21,7 @@ use super::shots::{Of, Shot};
 use crate::input::drag::BTN_LEFT;
 use crate::outputs::OutputSlot;
 use crate::scene::components::WaylandSurface;
+use crate::redraw::Next;
 use crate::state::SpatilState;
 use crate::state::switching::{Between, Stop};
 
@@ -191,20 +192,27 @@ impl SpatilState {
     fn after(&mut self, delay: Duration, then: Then) {
         self.capture.asking.counting = Some(Counting { until: Instant::now() + delay, counts: !delay.is_zero(), then });
         if delay.is_zero() {
-            self.count_down();
+            let _ = self.count_down();
         }
     }
 
-    fn count_down(&mut self) {
+    fn count_down(&mut self) -> Next {
         // A recording of the screen begins once the card is out of it.
         let card = self.shell.card_rect().is_some();
         let due = |c: &mut Counting| c.until <= Instant::now() && !(card && matches!(c.then, Then::Record(_)));
-        let Some(counting) = self.capture.asking.counting.take_if(due) else { return };
+        let Some(counting) = self.capture.asking.counting.take_if(due) else {
+            // Once a second, for the number.
+            return Next::at(self.capture.asking.counting.as_ref().map(|c| {
+                let left = c.until.saturating_duration_since(Instant::now());
+                Instant::now() + Duration::from_nanos(u64::from(left.subsec_nanos())).max(Duration::from_millis(1))
+            }));
+        };
         match counting.then {
             Then::Take(shot) => self.take_shot(shot),
             Then::Record(take) => self.start_recording(take),
             Then::Freeze { output, wanted } => self.capture.asking.freeze = Some((output, wanted)),
         }
+        Next::Now
     }
 
     /// With a frame: takes the picture an area will be cut from. True: it did.
@@ -345,7 +353,7 @@ impl SpatilState {
     }
 
     /// Every frame: what ends choosing, a key held in it, and the count.
-    pub(crate) fn tick_choosing(&mut self) {
+    pub(crate) fn tick_choosing(&mut self) -> Next {
         self.tick_share();
         let asking = &self.capture.asking;
         let gone = asking.choosing.as_ref().is_some_and(|choosing| match (&choosing.what, self.outputs.by_name(&choosing.output)) {
@@ -356,15 +364,20 @@ impl SpatilState {
         });
         let busy = asking.choosing.is_some() || asking.counting.is_some() || asking.freeze.is_some();
         if gone || busy && self.may_capture().is_err() {
-            return self.stop_choosing();
+            self.stop_choosing();
+            return Next::Now;
         }
-        self.count_down();
-        let Some(repeat) = self.capture.asking.choosing.as_mut().and_then(|c| c.repeat.as_mut()).filter(|r| r.next <= Instant::now()) else {
-            return;
-        };
+        let counts = self.count_down();
+        // Taken, or drawn into the question, with a frame.
+        let next = counts.or(Next::moving(self.capture.asking.freeze.is_some() || self.has_undrawn_offers()));
+        let Some(repeat) = self.capture.asking.choosing.as_mut().and_then(|c| c.repeat.as_mut()) else { return next };
+        if repeat.next > Instant::now() {
+            return next.or(Next::At(repeat.next));
+        }
         repeat.next = Instant::now() + Duration::from_secs(1) / self.config.keyboard.repeat_rate.max(1) as u32;
-        let (sym, mods) = (repeat.sym, repeat.mods);
+        let (sym, mods, again) = (repeat.sym, repeat.mods, repeat.next);
         self.press_while_choosing(sym, &mods);
+        next.or(Next::At(again))
     }
 
     /// A key while you choose.

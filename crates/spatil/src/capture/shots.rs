@@ -84,6 +84,7 @@ const NAME_TRIES: usize = 4;
 impl SpatilState {
     /// Takes `shot` with the next frame. Its outcome comes as a notice and an event.
     pub fn take_shot(&mut self, shot: Shot) {
+        self.wake("a picture is wanted");
         if let Err(why) = self.may_capture() {
             return self.shot_failed(why);
         }

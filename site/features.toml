@@ -21,7 +21,7 @@
 # `body` the two sentences under it.
 
 schema = 1
-as_of = "2026-12-30"
+as_of = "2026-12-31"
 
 [[chapter]]
 n = 0
@@ -105,7 +105,7 @@ n = 11
 slug = "laptop"
 title = "Made for a laptop"
 line = "Built on one laptop, for laptops."
-body = "Gestures, the touchscreen, the lid, the hardware keys and the lock work today. What comes next makes a battery last: dimming, sleeping, and drawing nothing when nothing changes."
+body = "Gestures, the touchscreen, the lid, the hardware keys and the lock work today. And a still desktop draws nothing, so the battery lasts."
 
 [[chapter]]
 n = 12
@@ -1236,13 +1236,15 @@ config = ["session.lid_close"]
 slug = "render-on-demand"
 name = "Render on demand"
 chapter = "laptop"
-status = "planned"
+status = "works"
+shipped = 2026-12-31
 phase = "H1"
 source = "H1"
-summary = "An idle desktop draws nothing. A frame is drawn only when something changes."
+summary = "A still desktop draws nothing. A frame is drawn only when something changes, for each screen by itself."
 demo = "real"
 touch = "This page draws only when something moves; the corner counter falls to 0."
-needs = "Damage tracking across the scene (H1)."
+docs = "configure/battery"
+config = ["shell.second_hand", "debug.always_draw"]
 
 [[feature]]
 slug = "calm-world"

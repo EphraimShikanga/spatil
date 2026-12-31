@@ -225,3 +225,13 @@ fn another_window_opens_beside_the_place_that_is_kept() {
     assert_eq!(villages.address_of(9), Some(Address { floor: 1, ..place(1, 1) }));
     assert_eq!(picks.kept(&villages, never).address_of(100), Some(place(1, 0)));
 }
+
+#[test]
+fn a_pick_says_when_it_will_change_by_itself() {
+    let (clock, mut picks) = (clock(), Picks::default());
+    assert_eq!(picks.next_change(clock.at(0.0)), None, "nothing is opening");
+    picked(&mut picks, 9, Destination::Place(place(1, 2)), 100, clock.at(0.0));
+    let at = picks.next_change(clock.at(0.0)).unwrap();
+    assert!(picks.tick(at - Duration::from_millis(1)).is_empty());
+    assert!(!picks.tick(at).is_empty(), "or the card would stand there until something else happens");
+}

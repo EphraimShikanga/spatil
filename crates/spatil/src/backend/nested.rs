@@ -9,6 +9,7 @@ use crate::backend::OutputTarget;
 use crate::frame_stats::FrameSample;
 use crate::outputs::{OutputSpec, nested_name, parse_output_specs};
 use crate::state::SpatilState;
+use crate::state::frame_callbacks::SLOW_FRAME_INTERVAL;
 
 /// `SPATIL_NESTED_OUTPUTS`, else `[debug] nested_outputs`.
 pub fn specs(config: &SpatilConfig) -> Vec<OutputSpec> {
@@ -40,28 +41,25 @@ impl SpatilState {
 
     /// In the background, or off once a black frame has shown: nothing is drawn and no frame
     /// callbacks go out.
-    pub(super) fn output_dark(&self, index: usize) -> bool {
+    pub(crate) fn output_dark(&self, index: usize) -> bool {
         self.in_background() || self.outputs.get(index).is_some_and(|s| !s.power.on && s.target.dark_shown())
     }
 
     /// One frame of output `index`. `acquire` gives what it is drawn into, or nothing to skip this
-    /// one; `present` hands it on.
+    /// one; `present` hands it on. False: it was skipped.
     pub(super) fn draw_frame<F>(
         &mut self,
         index: usize,
         acquire: impl FnOnce(&mut Self, usize) -> Option<(F, wgpu::TextureView)>,
         present: impl FnOnce(&mut Self, usize, F),
-    ) {
+    ) -> bool {
         let started = Instant::now();
-        self.reveal_pending();
-        let dt_ms = self.cpu_dt_ms();
-        self.tick_animations(dt_ms);
-        if let Some(slot) = self.outputs.get_mut(index) {
-            slot.frame_stats.record_interval(dt_ms);
-        }
+        self.step(index);
         let ticked = Instant::now();
 
-        if let Some((frame, view)) = acquire(self, index) {
+        let acquired = acquire(self, index);
+        let shown = acquired.is_some();
+        if let Some((frame, view)) = acquired {
             self.render_output(index, &view);
             let feedback = self.take_frame_feedback(index);
             // Measured before present: with a window it blocks on the host compositor's vsync.
@@ -82,12 +80,13 @@ impl SpatilState {
             }
             self.frame_submitted(index, feedback);
             self.lock_frame_presented(index);
-            self.send_frame_callbacks(index);
+            self.send_frame_callbacks(index, SLOW_FRAME_INTERVAL);
         } else if let Some(slot) = self.outputs.get_mut(index) {
             slot.frame_stats.record_skipped();
         }
         self.render_capture();
         self.poll_capture();
+        shown
     }
 }
 

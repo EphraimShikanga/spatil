@@ -24,6 +24,8 @@ const NO_CURSOR: (u32, u32) = (24, 24);
 /// The portal gets a window that stands still again this often: its stream drops what it held
 /// whenever it pauses.
 const STILL_AGAIN: Duration = Duration::from_millis(500);
+/// And any app a screen that rests: few expect to wait for ever.
+pub(super) const SCREEN_AGAIN: Duration = Duration::from_millis(300);
 
 /// How long the portal's backend has to ask for one more frame before it is told of the end anyway.
 const TOLD_WITHIN: Duration = Duration::from_secs(1);
@@ -69,6 +71,19 @@ pub struct CursorSession {
     pub given: bool,
     /// Its tip on the source and its hotspot, as last told; None: elsewhere.
     told: Option<((i32, i32), (i32, i32))>,
+}
+
+impl Session {
+    /// When what stays the same is shown again to an app that keeps asking; None: never.
+    pub(super) fn asked_again_at(&self) -> Option<Instant> {
+        let after = match self.source {
+            _ if self.of_cursor => return None,
+            Source::Output(_) => SCREEN_AGAIN,
+            Source::Window(_) if self.portal => STILL_AGAIN,
+            Source::Window(_) => return None,
+        };
+        Some(self.filled_at.map_or_else(Instant::now, |at| at + after))
+    }
 }
 
 impl CursorSession {
@@ -160,7 +175,7 @@ impl SpatilState {
     /// The picture a window's or a cursor's session waits for, when it has something new.
     pub(super) fn due_picture(&self, order: &Order) -> Option<WindowPicture> {
         let session = self.session_of(&order.asker)?;
-        let still = !session.of_cursor && session.portal && session.filled_at.is_none_or(|at| at.elapsed() >= STILL_AGAIN);
+        let still = session.asked_again_at().is_some_and(|at| at <= Instant::now());
         if !session.dirty && !still {
             return None;
         }
@@ -234,6 +249,7 @@ impl SpatilState {
     /// unless it waits for a frame just then, and take every other share with it.
     fn end(&mut self, object: &ExtImageCopyCaptureSessionV1, portal: bool) {
         if portal && !self.capture.orders.awaits(object) {
+            self.wake_at(Instant::now() + TOLD_WITHIN, "a share ends");
             return self.capture.orders.ending.push((object.clone(), Instant::now()));
         }
         object.stopped();

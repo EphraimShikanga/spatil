@@ -1,6 +1,6 @@
 //! CSS timing functions and transitions, for the motions the design specifies exactly.
 
-pub use spatil_world::spring::spring_step;
+pub use spatil_world::spring::{spring_step, spring_to};
 
 pub type Curve = [f32; 4];
 
@@ -51,8 +51,11 @@ impl Tween {
         }
     }
 
-    pub fn tick(&mut self, dt_ms: f32) {
+    /// True: it still moves.
+    #[must_use]
+    pub fn tick(&mut self, dt_ms: f32) -> bool {
         self.elapsed_ms = (self.elapsed_ms + dt_ms).min(self.duration_ms);
+        self.elapsed_ms < self.duration_ms
     }
 
     pub fn progress(&self) -> f32 {
@@ -66,6 +69,9 @@ impl Tween {
     }
 }
 
+/// Of something that goes from 0 to 1: a fifth of a pixel on the widest card, a tenth of a step of colour.
+pub const UNSEEN: f32 = 1.0 / 2048.0;
+
 #[derive(Default, Clone, Copy)]
 pub struct Eased {
     pub value: f32,
@@ -78,11 +84,13 @@ impl Eased {
         self.velocity = 0.0;
     }
 
-    pub fn tick(&mut self, target: f32, stiffness: f32, damping: f32, dt: f32) {
-        let (value, velocity) =
-            spring_step(self.value, self.velocity, target, stiffness, damping, dt);
+    /// True: it still moves.
+    #[must_use]
+    pub fn tick(&mut self, target: f32, stiffness: f32, damping: f32, dt: f32) -> bool {
+        let (value, velocity, moves) = spring_to(self.value, self.velocity, target, stiffness, damping, dt, UNSEEN);
         self.value = value.clamp(-0.2, 1.2);
         self.velocity = velocity;
+        moves
     }
 }
 

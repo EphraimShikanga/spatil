@@ -28,8 +28,10 @@ use crate::cursor::CursorImage;
 use crate::outputs::NewOutput;
 use crate::output::{EdidIdentity, ModeCandidate, OutputInfo, parse_mode_spec, select_mode};
 use crate::frame_stats::FrameSample;
+use crate::redraw::{Paint, Painted, monotonic};
 use crate::renderer::{self, WgpuState};
 use crate::state::SpatilState;
+use crate::state::frame_callbacks::SLOW_FRAME_INTERVAL;
 
 /// Round-robin depth; a buffer's flip always completes before we return to it.
 const RING_LEN: usize = 3;
@@ -318,16 +320,7 @@ fn try_run(config: SpatilConfig) -> Result<(), String> {
                         DrmEventTime::Realtime(_) => None,
                     });
                     state.frame_presented(index, ts, meta.as_ref().map_or(0, |m| m.sequence));
-                    let dt_ms = state.vblank_dt_ms(index, ts);
-                    let locked_flip = state
-                        .outputs
-                        .get_mut(index)
-                        .and_then(|s| s.target.drm_mut())
-                        .is_some_and(|t| std::mem::take(&mut t.locked_flip));
-                    if locked_flip {
-                        state.lock_frame_presented(index);
-                    }
-                    state.render_drm_frame(index, dt_ms, false);
+                    state.flip_landed(index, ts);
                 }
             },
         )
@@ -350,14 +343,14 @@ fn try_run(config: SpatilConfig) -> Result<(), String> {
     state.outputs_settled();
     state.begin_session();
 
-    // First frame does the modeset via commit(); vblanks drive the rest.
-    for index in 0..state.outputs.len() {
-        state.render_drm_frame(index, 0.0, true);
-    }
+    // The first frame does the modeset, and its vblank says that it is there.
+    state.wake("the first frame");
+    state.paint_screens();
 
     tracing::info!("DRM backend up; entering event loop");
     calloop
         .run(None, &mut state, |state| {
+            state.paint_screens();
             state.send_answers();
             if state.should_quit {
                 state.loop_signal.stop();
@@ -374,29 +367,26 @@ impl SpatilState {
         self.outputs.iter().position(|s| s.target.drm().is_some_and(|t| t.crtc == crtc))
     }
 
-    pub fn render_drm_frame(&mut self, index: usize, dt_ms: f32, initial: bool) {
-        if !self.backend.active() {
-            return;
+    /// Output `index`'s last frame is on its screen.
+    fn flip_landed(&mut self, index: usize, at: Option<Duration>) {
+        let active = self.backend.active();
+        let Some(slot) = self.outputs.get_mut(index) else { return };
+        slot.vblank.landed_at(at.unwrap_or_else(monotonic), &mut slot.frame_stats);
+        slot.painting.paint.land();
+        let Some(target) = slot.target.drm_mut() else { return };
+        let locked_flip = std::mem::take(&mut target.locked_flip);
+        if active && target.connected && !target.powered && target.clear_pending {
+            target.clear_output(&mut slot.vblank);
         }
-        {
-            let Some(slot) = self.outputs.get_mut(index) else { return };
-            let vblank = &mut slot.vblank;
-            let Some(target) = slot.target.drm_mut() else { return };
-            if !target.connected {
-                return;
-            }
-            if !target.powered {
-                if target.clear_pending {
-                    target.clear_output(vblank);
-                }
-                return;
-            }
+        if locked_flip {
+            self.lock_frame_presented(index);
         }
+    }
 
+    pub(crate) fn paint_drm(&mut self, index: usize) -> Painted {
         let _retired_ring = self.apply_pending_mode(index);
         let started = Instant::now();
-        self.reveal_pending();
-        self.tick_animations(dt_ms);
+        self.step(index);
         let ticked = Instant::now();
 
         // Clone the view (Arc) + copy the fb handle so no borrow of the slot is held
@@ -404,7 +394,7 @@ impl SpatilState {
         let (idx, view, fb) = {
             let slot = self.outputs.get(index).unwrap();
             let target = slot.target.drm().unwrap();
-            let idx = if initial { 0 } else { (slot.vblank.front + 1) % target.ring.len() };
+            let idx = if slot.vblank.first_flip_done { (slot.vblank.front + 1) % target.ring.len() } else { 0 };
             (idx, target.ring[idx].view.clone(), *target.ring[idx].framebuffer.as_ref())
         };
 
@@ -442,7 +432,7 @@ impl SpatilState {
                  (loop stays responsive -- Super+Shift+q or a VT switch still work)"
             );
             self.frame_dropped(feedback);
-            return;
+            return Painted::Not;
         }
 
         let slot = self.outputs.get_mut(index).unwrap();
@@ -517,7 +507,8 @@ impl SpatilState {
         }
         self.poll_capture();
 
-        self.send_frame_callbacks(index);
+        self.send_frame_callbacks(index, SLOW_FRAME_INTERVAL);
+        if flipped { Painted::Flying } else { Painted::Not }
     }
 
     /// Starts scanout again from a fresh frame: after a VT switch back, the screen coming on,
@@ -541,15 +532,10 @@ impl SpatilState {
             vblank.last = None;
             target.locked_flip = false;
             target.rearm_cursor(&drm.device);
+            // A flip from before never lands.
+            slot.painting.paint = Paint::Resting;
         }
-        // Nothing else is flipping: the animation clock stopped with it, so its gap is no step.
-        let others_live = self.outputs.iter().enumerate().any(|(i, o)| {
-            i != index && o.vblank.first_flip_done && o.target.drm().is_some_and(|t| t.powered && t.connected)
-        });
-        if !others_live {
-            self.vblank_clock = None;
-        }
-        self.render_drm_frame(index, 0.0, true);
+        self.wake("the screen is back");
     }
 
     /// After suspend the CRTC may have been reset under us: forget what smithay thinks it is.
@@ -604,6 +590,7 @@ impl SpatilState {
             let current = target.pending_mode.unwrap_or_else(|| target.surface.pending_mode());
             if mode != current {
                 target.pending_mode = Some(mode);
+                slot.painting.want("another mode");
             }
         }
     }
@@ -611,11 +598,13 @@ impl SpatilState {
     /// Queues `mode` for output `name` (a client's configuration); nested does nothing, since
     /// the window is the mode.
     pub fn request_mode_for(&mut self, name: &str, mode: OutputMode) {
-        let Some(target) = self.outputs.by_name_mut(name).and_then(|s| s.target.drm_mut()) else { return };
+        let Some(slot) = self.outputs.by_name_mut(name) else { return };
+        let Some(target) = slot.target.drm_mut() else { return };
         let Some(wanted) = target.modes.iter().copied().find(|m| OutputMode::from(*m) == mode) else { return };
         let current = target.pending_mode.unwrap_or_else(|| target.surface.pending_mode());
         if wanted != current {
             target.pending_mode = Some(wanted);
+            slot.painting.want("another mode");
         }
     }
 
@@ -649,26 +638,6 @@ impl SpatilState {
         self.resize_output(&name, w as u32, h as u32);
         self.set_output_mode(&name, OutputMode::from(mode));
         Some(retired)
-    }
-
-    /// Records output `index`'s vblank interval; returns the animation step, which is
-    /// shared by every output.
-    pub fn vblank_dt_ms(&mut self, index: usize, now: Option<Duration>) -> f32 {
-        if let Some(slot) = self.outputs.get_mut(index)
-            && let Some(now) = now
-        {
-            if let Some(last) = slot.vblank.last {
-                slot.frame_stats.record_interval(now.saturating_sub(last).as_secs_f32() * 1000.0);
-            }
-            slot.vblank.last = Some(now);
-        }
-        let now = now.unwrap_or_else(|| Duration::from(smithay::utils::Clock::<smithay::utils::Monotonic>::new().now()));
-        let dt = match self.vblank_clock {
-            Some(last) => now.saturating_sub(last).as_secs_f32() * 1000.0,
-            None => 0.0,
-        };
-        self.vblank_clock = Some(now);
-        dt
     }
 
     /// A udev change on the card: new monitors join, unplugged ones leave. The last output is
@@ -942,6 +911,11 @@ impl DrmBackend {
 }
 
 impl DrmTarget {
+    /// What is drawn into it is shown.
+    pub(crate) fn draws(&self) -> bool {
+        self.connected && self.powered
+    }
+
     fn clear_output(&mut self, vblank: &mut crate::outputs::Vblank) {
         match self.surface.clear() {
             Ok(()) => {

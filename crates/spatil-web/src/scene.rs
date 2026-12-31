@@ -891,7 +891,7 @@ impl Scene {
         }
         moving |= self.turn_sky(dt);
         if let Some((_, back)) = &mut self.leaving {
-            back.tick(dt_ms);
+            let _ = back.tick(dt_ms);
             moving = true;
             if back.progress() >= 1.0 {
                 self.leaving = None;
@@ -899,7 +899,7 @@ impl Scene {
         }
         for t in [&mut self.aether, &mut self.present, &mut self.dim, &mut self.world_mix] {
             moving |= t.progress() < 1.0;
-            t.tick(dt_ms);
+            let _ = t.tick(dt_ms);
         }
         if self.presented.is_some() && self.present.progress() >= 1.0 && self.present.value() <= 0.0 {
             self.presented = None;

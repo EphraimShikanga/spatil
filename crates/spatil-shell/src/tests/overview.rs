@@ -115,3 +115,28 @@ fn what_the_battery_panel_is_called_follows_the_computer() {
     f.system.power.modes = None;
     assert_eq!(f.battery_name(), None, "nothing to show and no way to it");
 }
+
+/// A shell that has been left alone for long enough to have stopped.
+fn left_alone(second_hand: &str, idle: bool) -> crate::Next {
+    let mut config = spatil_config::SpatilConfig::default();
+    config.shell.second_hand = second_hand.into();
+    let mut f = Shell::new(&config);
+    f.zone = crate::geom::Rect { x: 0, y: 0, w: 1920, h: 1080 };
+    f.seconds_of_day = 10.25;
+    f.idle_for_ms = if idle { f.params.idle_ms + 1.0 } else { 0.0 };
+    let mut next = crate::Next::Now;
+    for _ in 0..600 {
+        f.now_ms += 16.0;
+        next = f.tick_orb(16.0);
+    }
+    next.map(|at| at - f.now_ms)
+}
+
+#[test]
+fn a_shell_left_alone_waits_for_its_clock() {
+    let crate::Next::At(ms) = left_alone("ticks", true) else { panic!("it never rests") };
+    assert!((740.0..800.0).contains(&ms), "the next second is in 750 ms, not {ms}");
+    assert_eq!(left_alone("sweeps", true), crate::Next::Now, "a sweeping hand moves all the time");
+    let crate::Next::At(ms) = left_alone("sweeps", false) else { panic!("it never rests") };
+    assert!(ms > 1000.0, "without a second hand there is nothing to do for {ms} ms");
+}

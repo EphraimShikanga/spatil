@@ -12,6 +12,7 @@ use crate::state::SpatilState;
 pub fn init_calendar(loop_handle: &LoopHandle<'static, SpatilState>) -> CalendarLive {
     let (tx, rx) = channel();
     let inserted = loop_handle.insert_source(rx, |event, _, state: &mut SpatilState| {
+        state.wake("the calendar");
         if let Event::Msg(update) = event {
             state.calendar.model.apply(update);
         }

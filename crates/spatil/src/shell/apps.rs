@@ -44,9 +44,10 @@ pub struct AppsRuntime {
 
 impl SpatilState {
     /// Every frame: the first reading, the icons at the drawer's scale, and those that have come.
-    pub(crate) fn tick_apps(&mut self) {
+    /// True: more icons wait for a frame.
+    pub(crate) fn tick_apps(&mut self) -> bool {
         if !self.shell.params.enabled || self.shell.sampled || !super::services::live_services() {
-            return;
+            return false;
         }
         if self.apps.worker.is_none() {
             self.shell.set_pins(SessionState::load().shell.pinned_apps);
@@ -64,13 +65,20 @@ impl SpatilState {
         for (key, icon) in self.apps.icons.drain(..UPLOADS.min(self.apps.icons.len())) {
             self.wgpu_state.hud.upload_tray_icon(key, icon.width, icon.height, &icon.bgra);
         }
+        !self.apps.icons.is_empty()
     }
 
     fn start_reading_apps(&mut self) -> Sender<Ask> {
         let (reports, rx) = channel();
         let inserted = self.loop_handle.insert_source(rx, |event, _, state: &mut SpatilState| match event {
-            Event::Msg(Report::Apps(list)) => state.apps_read(list),
-            Event::Msg(Report::Icon(key, icon)) => state.apps.icons.push_back((key, icon)),
+            Event::Msg(Report::Apps(list)) => {
+                state.wake("the list of apps");
+                state.apps_read(list);
+            }
+            Event::Msg(Report::Icon(key, icon)) => {
+                state.wake("an app's icon");
+                state.apps.icons.push_back((key, icon));
+            }
             Event::Closed => {}
         });
         if let Err(err) = inserted {

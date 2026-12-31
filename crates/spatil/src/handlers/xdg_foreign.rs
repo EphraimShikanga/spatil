@@ -15,6 +15,7 @@ impl XdgForeignHandler for SpatilState {
 
 impl XdgDialogHandler for SpatilState {
     fn modal_changed(&mut self, toplevel: ToplevelSurface, is_modal: bool) {
+        self.wake("a dialog");
         self.set_dialog_modal(&toplevel, is_modal);
     }
 }

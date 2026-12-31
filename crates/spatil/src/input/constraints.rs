@@ -295,7 +295,7 @@ impl SpatilState {
     fn constrain_motion(&mut self, target: Point<f64, Logical>) {
         self.cursor.touched = false;
         match self.active_constraint() {
-            Some((_, Active::Locked)) => self.note_input(),
+            Some((_, Active::Locked)) => self.saw_input(),
             Some((surface, Active::Confined(region))) => {
                 let at = self.confine(&surface, region.as_ref(), target);
                 self.dispatch_pointer_motion_absolute(at.x, at.y);

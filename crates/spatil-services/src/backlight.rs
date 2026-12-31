@@ -251,11 +251,14 @@ impl Backlight {
         self.worker.is_some()
     }
 
-    pub fn apply(&mut self, level: Level) {
+    /// True: it is another level than before.
+    pub fn apply(&mut self, level: Level) -> bool {
         // A read that overtook a newer drag would snap the knob back for a second.
-        if level.generation == self.generation {
-            self.current = level.raw.min(self.max);
+        if level.generation != self.generation {
+            return false;
         }
+        let before = std::mem::replace(&mut self.current, level.raw.min(self.max));
+        before != self.current
     }
 
     /// Starts `spatil-backlight`: one thread, so at most one SetBrightness is ever in flight.

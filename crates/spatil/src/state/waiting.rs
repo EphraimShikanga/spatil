@@ -15,6 +15,7 @@ use crate::shell::launch::app_command;
 use crate::handlers::foreign_toplevel_list::title_and_app_id;
 use crate::scene::WORLD_SCALE;
 use crate::scene::components::{PickedBy, SteppedOut, Unplaced, WaylandSurface};
+use crate::redraw::Next;
 use crate::state::SpatilState;
 use crate::state::asked::Launched;
 use crate::state::panels::{Flight, Panel};
@@ -291,9 +292,9 @@ impl SpatilState {
             || there.is_none_or(|place| place.window != stood.place.window || !place.pose.close_to(&stood.place.pose))
     }
 
-    pub(crate) fn tick_waiting(&mut self) {
+    pub(crate) fn tick_waiting(&mut self) -> Next {
         if self.waiting.panels.is_empty() && self.waiting.stood.is_none() {
-            return;
+            return Next::Rest;
         }
         if !self.session_locked() {
             if self.waiting.stood.as_ref().is_some_and(|stood| self.went_elsewhere(stood)) {
@@ -306,7 +307,9 @@ impl SpatilState {
             }
         }
         self.waiting.picks.end_turned_away(Instant::now(), has_ended);
-        for change in self.waiting.picks.tick(Instant::now()) {
+        let changes = self.waiting.picks.tick(Instant::now());
+        let changed = !changes.is_empty();
+        for change in changes {
             match change {
                 Change::Failed(number) if self.opened_unnoticed(number) => self.give_up(number),
                 Change::Failed(_) => {}
@@ -318,6 +321,7 @@ impl SpatilState {
         if let Some(stood) = self.waiting.stood.take_if(|_| over) {
             self.go_back(stood);
         }
+        Next::moving(changed).or(Next::at(self.waiting.picks.next_change(Instant::now())))
     }
 
     /// A process asked for X11 and there is none. If it is one you wait for, its panel can say why nothing comes.

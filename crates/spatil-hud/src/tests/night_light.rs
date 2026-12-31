@@ -41,7 +41,7 @@ fn the_toggle_eases_over_about_a_second_without_overshoot() {
     let mut t = 0.0;
     let mut half_at = None;
     while !light.settled() && t < 3000.0 {
-        light.tick(1000.0 / 60.0);
+        let _ = light.tick(1000.0 / 60.0);
         t += 1000.0 / 60.0;
         let p = progress(&light);
         assert!(p <= 1.0 + 1e-3, "overshoot at {t} ms: {p}");
@@ -61,14 +61,14 @@ fn retargeting_mid_ease_does_not_jump() {
     let mut light = NightLight::new(false, 4000.0);
     light.enabled = true;
     for _ in 0..15 {
-        light.tick(16.0);
+        let _ = light.tick(16.0);
     }
     let mid = light.current();
     light.enabled = false;
-    light.tick(0.0);
+    let _ = light.tick(0.0);
     assert!(close(light.current(), mid, 1e-6));
     for _ in 0..200 {
-        light.tick(16.0);
+        let _ = light.tick(16.0);
     }
     assert_eq!(light.current(), [1.0; 3]);
     assert!(!light.active());

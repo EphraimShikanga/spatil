@@ -132,12 +132,12 @@ fn a_message_that_comes_while_the_card_closes_waits_for_it() {
     // As drawing it leaves it.
     shell.card.rect = Some([0.0, 0.0, 380.0, 400.0]);
     shell.banner.arrival = Some((crate::sample::Alert::default(), 0.0));
-    (0..60).for_each(|_| shell.tick_banner(16.0));
+    (0..60).for_each(|_| { let _ = shell.tick_banner(16.0); });
     assert!(shell.banner.arrival.is_some() && !shell.banner.shows(), "it waits, unseen");
     shell.card.rect = None;
-    shell.tick_banner(16.0);
+    let _ = shell.tick_banner(16.0);
     assert!(shell.banner.arrival.is_some() && shell.banner.shows());
     shell.open_orb();
-    shell.tick_banner(16.0);
+    let _ = shell.tick_banner(16.0);
     assert!(shell.banner.arrival.is_none(), "an open card has it in Alerts");
 }

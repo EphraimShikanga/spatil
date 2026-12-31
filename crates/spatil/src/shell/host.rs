@@ -28,6 +28,7 @@ use crate::shell::control::WifiNetwork;
 use crate::shell::level::LevelKind;
 use crate::shell::module::{ModuleId, ModuleState};
 use crate::shell::sample::{BtState, Source};
+use crate::redraw::Next;
 use crate::state::SpatilState;
 use crate::state::glass::GAP;
 
@@ -131,8 +132,15 @@ fn nm_network(net: &WifiNetwork) -> nm::WifiNetwork {
 }
 
 impl SpatilState {
-    /// Runs something the shell does, then what it asked for.
+    /// Runs something the shell does, then what it asked for. It may show, also when it is done
+    /// after the shell's own part of a frame.
     pub fn shell_do<R>(&mut self, act: impl FnOnce(&mut Shell) -> R) -> R {
+        self.wake("the orb");
+        self.shell_feels(act)
+    }
+
+    /// The same for each movement of the pointer, which often changes nothing: the caller finds out.
+    pub(crate) fn shell_feels<R>(&mut self, act: impl FnOnce(&mut Shell) -> R) -> R {
         self.shell_facts();
         let out = act(&mut self.shell);
         self.run_shell_requests();
@@ -217,6 +225,7 @@ impl SpatilState {
             artist: now.track.artist.clone(),
             playing: now.playback == Playback::Playing,
             progress: now.progress(),
+            lasts_ms: now.lasts_ms(),
         });
         if self.shell.sampled {
             return;
@@ -671,10 +680,10 @@ impl SpatilState {
         (name, code)
     }
 
-    pub fn tick_shell(&mut self, dt_ms: f32) {
+    pub fn tick_shell(&mut self, dt_ms: f32) -> Next {
         self.sync_hud();
-        self.tick_apps();
-        self.tick_drawer();
+        let uploads = Next::moving(self.tick_apps());
+        let repeats = self.tick_drawer();
         self.tick_notifications();
         let modules = self.shell_modules();
         self.shell_facts();
@@ -682,14 +691,17 @@ impl SpatilState {
         self.show_what_is_open();
         self.shell.reach = self.reach();
         let was_whole = self.shell.orb_whole();
-        self.shell.tick_orb(dt_ms);
+        let mut next = self.shell.tick_orb(dt_ms);
+        let mut again = false;
         if self.drawer_crossed() {
             self.sync_hud();
             self.shell_facts();
-            self.shell.tick_orb(0.0);
+            next = next.or(self.shell.tick_orb(0.0));
+            again = true;
         }
         if self.shell.focused && self.shell.orb_whole() != was_whole && self.shell.reach == Reach::Free {
             self.point_if_still();
+            again = true;
         }
         self.cursor_hidden = self.shell.flight.is_some();
         self.cursor.flight = self.shell.flight.map(|flight| FlightCursor {
@@ -709,10 +721,13 @@ impl SpatilState {
         self.wgpu_state.gap_lines = self.shell.gap_lines();
         let on = self.drawer_output().unwrap_or_default();
         self.wgpu_state.drawer_dim = (on, self.shell.drawer_dim());
-        self.shell.tick_tooltip(dt_ms);
-        self.shell.tick_chooser(dt_ms);
-        self.shell.tick_menu(dt_ms);
+        next = next.or(self.shell.tick_tooltip(dt_ms)).or(self.shell.tick_chooser(dt_ms)).or(self.shell.tick_menu(dt_ms));
+        // What it asks for shows with the next frame.
+        again |= !self.shell.requests.is_empty();
         self.run_shell_requests();
+        // The shell counts on its own clock, which starts with ours.
+        let moment = |ms: f64| self.start_time + Duration::from_secs_f64(ms.max(0.0) / 1000.0);
+        next.map(moment).or(uploads).or(repeats).or(Next::moving(again))
     }
 
     /// The orb as IPC and bug bundles report it, with what only the compositor knows.

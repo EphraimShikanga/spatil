@@ -254,6 +254,7 @@ impl SpatilState {
 
     /// Asks for a bundle of every output, with the next frame.
     pub fn request_bundle(&mut self) {
+        self.wake("a picture is wanted");
         match self.may_capture() {
             Ok(()) => self.capture.bundle_wanted = true,
             Err(why) => self.capture_finished(Outcome { kind: Kind::BugBundle, result: Err(why) }),
@@ -330,6 +331,7 @@ impl SpatilState {
         }
         let scene = self.bundle_report();
         self.capture.in_flight = Some(InFlight { shots, started: Instant::now(), stamp: stamp_now(), scene });
+        self.watch_flights();
         true
     }
 
@@ -424,6 +426,7 @@ impl SpatilState {
     }
 
     fn capture_finished(&mut self, outcome: Outcome) {
+        self.wake("a picture is done");
         let kind = outcome.kind;
         let data = match outcome.result {
             Ok(Saved { path, copy }) => {

@@ -13,7 +13,7 @@ use spatil_hud::widgets::{inside, with_alpha};
 
 use crate::agent::{AgentEvent, AgentPhase};
 use crate::system::Request;
-use crate::Shell;
+use crate::{Next, Shell};
 
 const INSET: f32 = 12.0;
 const PILL: [f32; 3] = [352.0, 76.0, 38.0];
@@ -106,6 +106,8 @@ pub struct BannerRuntime {
     pub arrival: Option<(crate::sample::Alert, f32)>,
     /// How long the arrival holds before it folds: 4s, or 10s for a critical notification.
     pub arrival_hold_ms: f32,
+    /// It was on show at the last frame.
+    arrival_shows: bool,
     held_back: bool,
 }
 
@@ -122,6 +124,7 @@ impl Default for BannerRuntime {
             plan: None,
             arrival: None,
             arrival_hold_ms: ALERT_HOLD_MS,
+            arrival_shows: false,
             held_back: false,
         }
     }
@@ -240,13 +243,14 @@ impl Shell {
         text
     }
 
-    pub fn tick_banner(&mut self, dt_ms: f32) {
+    pub(crate) fn tick_banner(&mut self, dt_ms: f32) -> Next {
         let kind = self.banner_kind();
         let card_open = self.orb_expanded();
         // One that comes behind the open drawer, a fullscreen window or a closing card waits.
         let waits = self.drawer.out() || self.stands_aside || !card_open && self.card_rect().is_some();
+        let passed = self.held_for(self.banner.arrival_shows, dt_ms);
         if let Some((alert, ms)) = self.banner.arrival.as_mut().filter(|_| !waits) {
-            *ms += dt_ms;
+            *ms += passed;
             if *ms >= self.banner.arrival_hold_ms || card_open || self.dimmed {
                 // A live notification's dot follows the model (tick_notifications).
                 if alert.id == 0 {
@@ -255,6 +259,8 @@ impl Shell {
                 self.banner.arrival = None;
             }
         }
+        self.banner.arrival_shows = self.banner.arrival.is_some() && !waits;
+        let folds = self.banner.arrival.as_ref().filter(|_| !waits).map(|(_, ms)| self.now_ms + f64::from(self.banner.arrival_hold_ms - ms));
         let kind = if kind == Some(Kind::Alert) && self.banner.arrival.is_none() { None } else { kind };
         let target = match kind {
             Some(Kind::Alert | Kind::TimeUp) => ALERT,
@@ -266,10 +272,10 @@ impl Shell {
         let banner = &mut self.banner;
         banner.target = target;
         banner.opacity.set(kind.is_some() as u8 as f32);
-        banner.opacity.tick(dt_ms);
+        let mut moves = banner.opacity.tick(dt_ms);
         for (tween, value) in banner.size.iter_mut().zip(target) {
             tween.set(value);
-            tween.tick(dt_ms);
+            moves |= tween.tick(dt_ms);
         }
         if banner.shown != kind {
             banner.shown = kind;
@@ -277,9 +283,11 @@ impl Shell {
         } else {
             banner.content_ms += dt_ms;
         }
+        moves |= kind.is_some() && banner.content_ms < APPEAR_DELAY_MS + APPEAR_MS;
         if kind == Some(Kind::TimeUp) {
             self.timer_seen();
         }
+        Next::moving(moves).or(Next::at(folds))
     }
 
     /// An agent banner (not an arrival or a timer) is out or on its way.

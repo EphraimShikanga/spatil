@@ -18,6 +18,7 @@ use crate::input::carry_village::Carried;
 use crate::input::raycast::raycast_entity;
 use crate::scene::animation::Tween;
 use crate::scene::components::{Spring, Transform, Velocity, WaylandSurface};
+use crate::redraw::Next;
 use crate::state::SpatilState;
 use crate::state::scenery::Light;
 
@@ -430,10 +431,15 @@ impl SpatilState {
 
     /// Every frame: a window pushed against a side turns you; held at the top or the bottom, it
     /// takes you up or down a floor.
-    pub(crate) fn tick_carrying(&mut self, dt_ms: f32) {
+    pub(crate) fn tick_carrying(&mut self, dt_ms: f32) -> Next {
         if !self.carrying() {
-            return;
+            return Next::Rest;
         }
+        self.carry_on(dt_ms);
+        Next::Now
+    }
+
+    fn carry_on(&mut self, dt_ms: f32) {
         let dt = dt_ms / 1000.0;
         let animated = self.config.animation.enabled;
         if let Some(drag) = &mut self.drag {

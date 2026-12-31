@@ -1,13 +1,13 @@
 //! The orb's label, the tooltip beside a tray icon, and the HUD's overlay layer it shares with menus and choices.
 
 use crate::geom::{Point, Rect};
-use spatil_hud::motion::spring_step;
+use spatil_hud::motion::{UNSEEN, spring_to};
 use spatil_hud::render::panel::{PanelInstance, PanelKind};
 use spatil_hud::render::HudRenderer;
 use spatil_hud::render::text::TextRun;
 
 use crate::module::ModuleId;
-use crate::Shell;
+use crate::{Next, Shell};
 use crate::signs::{IN_A_LINE, Mark};
 
 const PAD_X: f32 = 9.0;
@@ -116,7 +116,7 @@ impl Shell {
         self.tooltip.hovered = module.map(|id| (id, self.now_ms));
     }
 
-    pub fn tick_tooltip(&mut self, dt_ms: f32) {
+    pub fn tick_tooltip(&mut self, dt_ms: f32) -> Next {
         let dt = dt_ms / 1000.0;
         let font_size = self.theme.font_size;
         let due = self
@@ -139,25 +139,20 @@ impl Shell {
         if !now.is_empty() {
             (self.tooltip.shown, self.tooltip.lines) = (due, now);
         }
-        let (alpha, velocity) = spring_step(
-            self.tooltip.alpha,
-            self.tooltip.velocity,
-            target,
-            220.0,
-            26.0,
-            dt,
-        );
+        let (alpha, velocity, moves) = spring_to(self.tooltip.alpha, self.tooltip.velocity, target, 220.0, 26.0, dt, UNSEEN);
+        let shows = self.tooltip.hovered.as_ref().map(|(_, since)| since + f64::from(self.theme.label_ms)).filter(|at| *at > self.now_ms);
+        let next = Next::moving(moves).or(Next::at(shows));
         self.tooltip.alpha = alpha.clamp(0.0, 1.0);
         self.tooltip.velocity = velocity;
 
         if !self.tooltip.visible() {
-            return;
+            return next;
         }
         let Some(id) = self.tooltip.shown.clone() else {
-            return;
+            return next;
         };
         let Some(anchor) = self.module_rect(&id) else {
-            return;
+            return next;
         };
 
         let font = self.theme.font.clone();
@@ -178,6 +173,7 @@ impl Shell {
             Some(card) => outside(anchor, card, width, height, self.zone),
             None => place(anchor, width, height, self.zone),
         };
+        next
     }
 
     /// The HUD text and tooltip as drawn; the host adds its modules.

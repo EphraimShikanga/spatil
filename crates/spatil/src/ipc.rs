@@ -111,6 +111,11 @@ fn accept_ipc_client(state: &mut SpatilState, stream: UnixStream) {
     }
 }
 
+/// A question changes nothing, so it must not wake the screen it asks about.
+fn only_asks(command: &str) -> bool {
+    command.ends_with("_state") || matches!(command, "frame_stats" | "frame_stats_reset" | "outputs" | "input_devices" | "idle_status" | "alerts" | "child_env")
+}
+
 impl SpatilState {
     /// Writes an event to every connected script, dropping any whose write fails.
     pub fn broadcast_event(&mut self, event: &SpatilEvent) {
@@ -128,6 +133,7 @@ impl SpatilState {
     }
 
     fn ipc_client_gone(&mut self, id: u64) {
+        self.wake("a script left");
         self.ipc_clients.retain(|client| client.id != id);
         self.asker_gone(id);
     }
@@ -171,7 +177,12 @@ impl SpatilState {
                 }
                 self.ask_to_share(id, cmd.lines);
             }
-            Ok(cmd) => self.apply_ipc_command(cmd),
+            Ok(cmd) => {
+                if !only_asks(&cmd.command) {
+                    self.wake("a script");
+                }
+                self.apply_ipc_command(cmd);
+            }
             Err(err) => tracing::warn!("ignoring malformed IPC command: {err}"),
         }
     }

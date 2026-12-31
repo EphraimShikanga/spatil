@@ -1,0 +1,46 @@
+---
+title: Battery
+lead: Spatil draws only when something on the screen changes. A still desktop costs almost nothing.
+order: 7
+---
+import Key from '../../../components/Key.astro';
+
+## A still desktop rests
+
+While you read, or look away, nothing is drawn. The graphics chip sleeps and the processor has nothing to do. As soon as you press a key, a window changes or a message comes, the screen is drawn at once.
+
+There is nothing to turn on. It works the same in Strata and in Aether, on mains and on battery, and for each monitor by itself: a video on one doesn't keep the other busy.
+
+- **Windows you can't see** behind a window that fills the screen draw at most four times a second.
+- **Moving the pointer** over a still desktop draws nothing on most computers, because the screen lays the pointer over the picture by itself.
+- **Recordings and shared screens** work at rest too. A recording of a still desktop has its true length.
+
+A still screen is also easier on your eyes: in a world that rests, nothing moves unless you or an app moves it.
+
+## The second hand
+
+When you leave the computer, the orb becomes a clock with a second hand. By default it ticks once a second, and the screen rests in between.
+
+```toml
+[shell]
+second_hand = "sweeps"
+```
+
+With <Key k="shell.second_hand" /> on `"sweeps"` it glides without stopping. The screen is then drawn all the time and uses more battery. With reduced motion it always ticks.
+
+## Power modes
+
+Click **Battery** in [the control centre](/docs/start/orb/#the-control-centre) to see the charge, the time left and the battery's health, and to choose **Saver**, **Balanced** or **Performance**. A computer without a battery has a **Power mode** tile there instead. Without power-profiles-daemon there are no modes to choose.
+
+When Spatil dims, locks and sleeps by itself is in [Session, idle and power](/docs/configure/session/#when-you-leave-it).
+
+## If something on the screen stands still
+
+If part of the screen stays old until you move the pointer, it's a bug. Turn on <Key k="debug.always_draw" />, which draws all the time:
+
+```toml
+[debug]
+always_draw = true
+```
+
+If that cures it, please report it, and say what was on the screen. To see what your screen is doing, run `spatil msg frame_stats` and look at `screens`: `frames_last_second` is how often it was drawn, and `last_frame_for` is why.

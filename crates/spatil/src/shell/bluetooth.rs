@@ -91,6 +91,7 @@ impl BluetoothStatus {
 pub fn init_bluetooth(loop_handle: &LoopHandle<'static, SpatilState>) -> Option<Sender<BtRequest>> {
     let (tx, rx) = channel::<BtEvent>();
     let inserted = loop_handle.insert_source(rx, |event, _, state: &mut SpatilState| {
+        state.wake("bluetooth");
         if let Event::Msg(event) = event {
             state.bluetooth_event(event);
         }

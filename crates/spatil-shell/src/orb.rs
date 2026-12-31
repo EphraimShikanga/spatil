@@ -3,9 +3,10 @@
 use crate::geom::{Point, Rect};
 use spatil_config::Corner;
 use spatil_hud::motion::{Eased, spring_step};
+use spatil_config::SecondHand;
 
 use crate::frame::OrbFrame;
-use crate::Shell;
+use crate::{Next, Shell};
 use crate::system::Request;
 use spatil_hud::orb::{FACE, flight_pose};
 
@@ -31,6 +32,8 @@ const SETTLED: f32 = 0.5;
 
 
 const HOLD_MS: f32 = 300.0;
+/// The seconds of a day are only this exact, so a hand looks a little after the moment it moves at.
+const CLOCK_ERROR_MS: f32 = 20.0;
 
 /// What a press on the orb has turned out to be so far.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -151,24 +154,24 @@ fn clamp_orb(pos: (f32, f32), size: f32, zone: Rect) -> (f32, f32) {
 }
 
 impl Shell {
-    pub fn tick_orb(&mut self, dt_ms: f32) {
-        self.tick_drawer(dt_ms / 1000.0);
-        self.tick_timer();
+    pub fn tick_orb(&mut self, dt_ms: f32) -> Next {
+        let mut next = self.tick_drawer(dt_ms / 1000.0).or(self.tick_timer());
         if !self.params.enabled || self.away() {
             if self.orb.expanded {
                 self.close_orb();
             }
             self.clear_orb();
-            return;
+            return next;
         }
         let params = &self.params;
 
         // Kept awake (the toggle or a counting inhibitor) holds off Spatil's own idle.
         // Locked, the idle flight would hide the real cursor over the locker.
-        let idle = !self.kept_awake()
-            && !self.locked
-            && !self.drawer.out()
-            && self.idle_for_ms >= params.idle_ms;
+        let may_idle = !self.kept_awake() && !self.locked && !self.drawer.out();
+        let idle = may_idle && self.idle_for_ms >= params.idle_ms;
+        if may_idle && !idle {
+            next = next.or(self.after(f64::from(params.idle_ms - self.idle_for_ms)));
+        }
         let (stiffness, damping) = (
             self.theme.stiffness,
             self.theme.damping,
@@ -176,31 +179,33 @@ impl Shell {
         let dt = dt_ms / 1000.0;
 
         let (hovered, expanded) = (self.orb.hovered, self.orb.expanded);
-        self.orb.hover.tick(hovered as u8 as f32, stiffness, damping, dt);
-        self.orb.open.tick(expanded as u8 as f32, stiffness, damping, dt);
+        let mut moves = self.orb.hover.tick(hovered as u8 as f32, stiffness, damping, dt);
+        moves |= self.orb.open.tick(expanded as u8 as f32, stiffness, damping, dt);
         let busy = self.agent.phase() != crate::agent::AgentPhase::Idle;
         let ambient_target = (idle && !hovered && !expanded && !busy && self.orb_whole()) as u8 as f32;
-        self.orb.ambient.tick(ambient_target, stiffness, damping, dt);
+        moves |= self.orb.ambient.tick(ambient_target, stiffness, damping, dt);
         // The rim is the closed orb's; the card's Foot orb has none.
-        self.orb.kept.tick((self.kept_awake() && !expanded) as u8 as f32, stiffness, damping, dt);
+        moves |= self.orb.kept.tick((self.kept_awake() && !expanded) as u8 as f32, stiffness, damping, dt);
         let mut look = self.agent.tick(dt_ms, stiffness, damping);
-        self.tick_banner(dt_ms);
+        moves |= self.agent.moves();
+        next = next.or(self.tick_banner(dt_ms));
         let open = self.orb.open.value.clamp(0.0, 1.0);
-        self.tick_card(dt_ms, open);
-        self.tick_crown(dt_ms);
-        self.tick_level(dt_ms);
+        next = next.or(self.tick_card(dt_ms, open)).or(self.tick_crown(dt_ms)).or(self.tick_level(dt_ms));
         let level = self.level_look(&mut look);
 
-        self.advance_holds();
+        next = next.or(self.advance_holds());
         self.settle_orb(dt);
-        self.tick_tuck(dt);
+        moves |= self.orb.settling() && self.orb.drag.is_none();
+        moves |= self.tick_tuck(dt);
+        next = next.or(Next::moving(moves));
         let Some(rect) = self.orb_rect() else {
             self.clear_orb();
-            return;
+            return next;
         };
 
-        let secs = self.orb.frozen_clock.unwrap_or(self.seconds_of_day);
         let ambient = self.orb.ambient.value.clamp(0.0, 1.0);
+        let (secs, turns) = self.clock(ambient > 0.0);
+        next = next.or(turns);
         let home = self.tucked(rect);
         let drawn = self.pose_drawer(home);
         let half = drawn.rect[2] * 0.5;
@@ -236,10 +241,26 @@ impl Shell {
         });
 
         self.flight = flight.hide_real_cursor.then_some(flight);
+        next
+    }
+
+    /// The time the hands show, and when they are next somewhere else.
+    fn clock(&self, seconds_show: bool) -> (f32, Next) {
+        if let Some(frozen) = self.orb.frozen_clock {
+            return (frozen, Next::Rest);
+        }
+        let now = self.seconds_of_day;
+        let ticks = self.params.second_hand == SecondHand::Ticks || self.theme.still || self.theme.fades;
+        let every = |seconds: f32| self.after(f64::from((seconds - now % seconds) * 1000.0 + CLOCK_ERROR_MS));
+        match seconds_show {
+            false => (now, every(60.0)),
+            true if ticks => (now.floor(), every(1.0)),
+            true => (now, Next::Now),
+        }
     }
 
     /// A still pointer sends no motion, so a hold is noticed here rather than in the input path.
-    fn advance_holds(&mut self) {
+    fn advance_holds(&mut self) -> Next {
         use crate::agent::AgentEvent;
         let can_talk = self.agent.phase().can_talk();
         let now = self.now_ms;
@@ -259,6 +280,10 @@ impl Shell {
             key.held = true;
             self.agent.apply(AgentEvent::Hold);
         }
+        let presses = self.orb.drag.as_ref().filter(|drag| drag.press == Press::Pending).map(|drag| drag.since_ms);
+        let keys = self.orb.talk_key.as_ref().filter(|key| !key.held).map(|key| key.since_ms);
+        let holds = |since: Option<f64>| Next::at(since.map(|since| since + f64::from(HOLD_MS)).filter(|at| *at > now));
+        holds(presses).or(holds(keys))
     }
 
     pub fn talk_key_down(&mut self, keycode: u32) {

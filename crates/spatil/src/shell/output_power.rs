@@ -48,6 +48,7 @@ impl SpatilState {
 
     /// The one way the screen goes off or on.
     pub fn set_output_power(&mut self, on: bool, cause: PowerCause) {
+        self.wake("a screen's power");
         let mut changed = Vec::new();
         for (index, slot) in self.outputs.iter_mut().enumerate() {
             if slot.power.on != on {

@@ -13,6 +13,8 @@ pub const SAYS_SO: Duration = Duration::from_secs(3);
 pub const SAYS_WHY: Duration = Duration::from_secs(8);
 /// How long a pick whose window came is remembered: as long as its token is good.
 const REMEMBERED: Duration = Duration::from_secs(30);
+/// How often an app that got no X11 is looked at, to see whether it has given up.
+const LOOKS_AGAIN: Duration = Duration::from_millis(250);
 
 #[derive(Debug, Clone)]
 pub struct Pick<W> {
@@ -146,6 +148,19 @@ impl<W: Copy + PartialEq> Picks<W> {
     pub fn dismiss(&mut self, number: u32) -> Option<Pick<W>> {
         let at = self.list.iter().position(|pick| pick.number == number)?;
         Some(self.list.remove(at))
+    }
+
+    /// When the next one changes by itself. One that was turned away has to be looked after, since
+    /// nothing says that its process ended.
+    pub fn next_change(&self, now: Instant) -> Option<Instant> {
+        let open = self.list.iter().filter(|pick| pick.window.is_none());
+        open.map(|pick| match (pick.failed, pick.turned_away) {
+            (Some(at), Some(_)) => at + SAYS_WHY,
+            (Some(at), None) => at + SAYS_SO,
+            (None, Some(_)) => now + LOOKS_AGAIN,
+            (None, None) => pick.since + GIVES_UP,
+        })
+        .min()
     }
 
     pub fn tick(&mut self, now: Instant) -> Vec<Change> {

@@ -12,8 +12,10 @@ use crate::state::SpatilState;
 
 impl SpatilState {
     pub fn process_input_event(&mut self, event: InputEvent<LibinputInputBackend>) {
-        if is_activity(&event) {
-            self.note_input();
+        match event {
+            InputEvent::PointerMotion { .. } | InputEvent::PointerMotionAbsolute { .. } => self.saw_input(),
+            _ if is_activity(&event) => self.note_input(),
+            _ => {}
         }
         match event {
             InputEvent::Keyboard { event } => {

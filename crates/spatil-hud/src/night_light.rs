@@ -90,7 +90,9 @@ impl NightLight {
         self.current.iter().any(|c| *c < 1.0 - SETTLE)
     }
 
-    pub fn tick(&mut self, dt_ms: f32) {
+    /// True: it is still getting there.
+    #[must_use]
+    pub fn tick(&mut self, dt_ms: f32) -> bool {
         let target = self.target();
         if !self.settled() {
             let dt = dt_ms.clamp(0.0, 50.0) / 1000.0;
@@ -100,10 +102,12 @@ impl NightLight {
                 self.velocity[i] = vel;
             }
         }
-        if self.settled() {
+        let settled = self.settled();
+        if settled {
             self.current = target;
             self.velocity = [0.0; 3];
         }
+        !settled
     }
 }
 

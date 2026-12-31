@@ -672,11 +672,15 @@ impl Switches {
             .clamp(0.0, 1.0)
     }
 
-    pub fn tick(&mut self, stiffness: f32, damping: f32, dt: f32) {
+    /// True: one still slides.
+    #[must_use]
+    pub fn tick(&mut self, stiffness: f32, damping: f32, dt: f32) -> bool {
+        let mut moves = false;
         for (key, eased) in self.values.iter_mut() {
             let target = self.targets.get(key).copied().unwrap_or(eased.value);
-            eased.tick(target, stiffness, damping, dt);
+            moves |= eased.tick(target, stiffness, damping, dt);
         }
+        moves
     }
 }
 

@@ -73,6 +73,7 @@ impl XdgShellHandler for SpatilState {
     }
 
     fn toplevel_destroyed(&mut self, surface: ToplevelSurface) {
+        self.wake("a window");
         let id_to_remove = surface.wl_surface().id();
         self.unlist_toplevel(&id_to_remove);
         self.stop_capturing(&id_to_remove);
@@ -146,6 +147,7 @@ impl XdgShellHandler for SpatilState {
 
     // Clients fullscreen themselves, so this path must work without our keybinding.
     fn fullscreen_request(&mut self, surface: ToplevelSurface, output: Option<WlOutput>) {
+        self.wake("a window");
         match self.entity_for_surface(&surface.wl_surface().id()) {
             // A tethered dialog's place is in front of its window.
             Some(entity) if self.is_dialog(entity) => {
@@ -167,6 +169,7 @@ impl XdgShellHandler for SpatilState {
     }
 
     fn unfullscreen_request(&mut self, surface: ToplevelSurface) {
+        self.wake("a window");
         match self.entity_for_surface(&surface.wl_surface().id()) {
             Some(entity) => self.return_to_ambient(entity),
             None => {
@@ -176,6 +179,7 @@ impl XdgShellHandler for SpatilState {
     }
 
     fn move_request(&mut self, surface: ToplevelSurface, _seat: WlSeat, serial: Serial) {
+        self.wake("a window");
         if self.session_locked() || self.world_is_modal() {
             return;
         }
@@ -202,6 +206,7 @@ impl XdgShellHandler for SpatilState {
         serial: Serial,
         edges: xdg_toplevel::ResizeEdge,
     ) {
+        self.wake("a window");
         if self.session_locked() || self.world_is_modal() {
             return;
         }
@@ -225,6 +230,7 @@ impl XdgShellHandler for SpatilState {
     }
 
     fn maximize_request(&mut self, surface: ToplevelSurface) {
+        self.wake("a window");
         match self.entity_for_surface(&surface.wl_surface().id()) {
             Some(entity) if self.is_dialog(entity) => {
                 answer(&surface);
@@ -237,6 +243,7 @@ impl XdgShellHandler for SpatilState {
     }
 
     fn unmaximize_request(&mut self, surface: ToplevelSurface) {
+        self.wake("a window");
         match self.entity_for_surface(&surface.wl_surface().id()) {
             Some(entity) => self.unmaximize_window(entity),
             None => {
@@ -246,25 +253,30 @@ impl XdgShellHandler for SpatilState {
     }
 
     fn minimize_request(&mut self, surface: ToplevelSurface) {
+        self.wake("a window");
         if let Some(entity) = self.entity_for_surface(&surface.wl_surface().id()) {
             self.send_back(entity);
         }
     }
 
     fn title_changed(&mut self, surface: ToplevelSurface) {
+        self.wake("a window");
         self.relist_toplevel(&surface);
     }
 
     fn app_id_changed(&mut self, surface: ToplevelSurface) {
+        self.wake("a window");
         self.wgpu_state.remove_back(&surface.wl_surface().id());
         self.relist_toplevel(&surface);
     }
 
     fn parent_changed(&mut self, surface: ToplevelSurface) {
+        self.wake("a window");
         self.tether_to_parent(&surface);
     }
 
     fn ack_configure(&mut self, surface: WlSurface, configure: Configure) {
+        self.wake("a window");
         if let Configure::Toplevel(configure) = configure {
             self.resize_acked(&surface, configure.serial);
             self.line_acked(&surface, configure.serial);
@@ -278,10 +290,12 @@ impl XdgShellHandler for SpatilState {
         _serial: Serial,
         location: Point<i32, Logical>,
     ) {
+        self.wake("a window");
         tracing::debug!(surface = ?surface.wl_surface().id(), ?location, "show_window_menu: there is no window menu");
     }
 
     fn new_popup(&mut self, surface: PopupSurface, _positioner: PositionerState) {
+        self.wake("an app's menu");
         let popup = PopupKind::Xdg(surface.clone());
         if let Err(err) = self.popups.track_popup(popup.clone()) {
             tracing::warn!("failed to track popup: {err}");
@@ -295,6 +309,7 @@ impl XdgShellHandler for SpatilState {
     }
 
     fn grab(&mut self, surface: PopupSurface, _seat: WlSeat, serial: Serial) {
+        self.wake("an app's menu");
         let popup = PopupKind::Xdg(surface);
         let Ok(root) = find_popup_root_surface(&popup) else {
             return;
@@ -337,6 +352,7 @@ impl XdgShellHandler for SpatilState {
         positioner: PositionerState,
         token: u32,
     ) {
+        self.wake("an app's menu");
         surface.with_pending_state(|state| {
             state.geometry = positioner.get_geometry();
             state.positioner = positioner;
@@ -345,6 +361,7 @@ impl XdgShellHandler for SpatilState {
     }
 
     fn popup_destroyed(&mut self, surface: PopupSurface) {
+        self.wake("an app's menu");
         self.despawn_popup(&surface.wl_surface().id());
     }
 }
@@ -352,6 +369,7 @@ impl XdgShellHandler for SpatilState {
 impl SpatilState {
     /// The first configure: the size it will have where it opens, so it draws itself once.
     pub(crate) fn begin_toplevel(&mut self, toplevel: &ToplevelSurface) {
+        self.wake("a window");
         let Some(entity) = self.entity_for_surface(&toplevel.wl_surface().id()) else { return };
         let centred = self.world.satisfies::<&Spotlight>(entity).unwrap_or(false);
         if self.is_dialog(entity) {

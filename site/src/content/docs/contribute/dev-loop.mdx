@@ -20,7 +20,7 @@ scripts/run-nested.sh --devices touchpad    # and borrow the real touchpad
 SPATIL_BACKEND=headless cargo run -p spatil
 ```
 
-Everything runs, but nothing is shown: each monitor is drawn into a picture in memory, 60 times a second. Use it for scripts and tests, so they don't take your screen while you work. It hears no mouse or keyboard and never connects to the desktop you started it from. Drive it with `spatil msg`, and look at it with `spatil msg screenshot`. <Key k="debug.nested_outputs" /> sets its monitors, as it does for windows.
+Everything runs, but nothing is shown: each monitor is drawn into a picture in memory, at most 60 times a second. Use it for scripts and tests, so they don't take your screen while you work. It hears no mouse or keyboard and never connects to the desktop you started it from. Drive it with `spatil msg`, and look at it with `spatil msg screenshot`. <Key k="debug.nested_outputs" /> sets its monitors, as it does for windows.
 
 It still talks to your session's D-Bus and sound. For a test that must touch nothing of yours, give it its own `XDG_RUNTIME_DIR` and `DBUS_SESSION_BUS_ADDRESS`.
 
@@ -33,6 +33,16 @@ On a text console, `scripts/run-tty.sh` runs Spatil on the hardware.
 Normally Spatil waits for the GPU to finish a frame before showing it. With <Key k="debug.scanout_fence" /> on, the display does the waiting, and Spatil can handle input and apps meanwhile. It is experimental, only affects the real screen, and is read once at startup. If your driver can't do it, Spatil says so in the log and waits as usual.
 
 To see whether frames use it, run `spatil msg frame_stats` and look at `fenced_frames`.
+
+## See what is drawn, and why
+
+A screen is drawn only when something on it changes. `spatil msg frame_stats` tells you about each screen under `screens`: how many frames it drew in the last second, whether it rests, and what the last frame was for.
+
+```json
+"screens": { "eDP-1": { "frames_last_second": 1, "resting": true, "last_frame_for": "the orb", "last_frame_ms_ago": 412 } }
+```
+
+Asking doesn't draw a frame. If you add something that moves or changes, it must ask for its frames itself, or it stands still until something else does. <Key k="debug.always_draw" /> draws all the time, so you can tell whether that is what's wrong.
 
 ## Logs
 

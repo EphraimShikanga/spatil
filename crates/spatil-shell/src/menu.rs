@@ -5,7 +5,7 @@ use spatil_hud::menu::{MenuNode, OpenMenu, Toggle};
 use spatil_hud::render::panel::PanelInstance;
 use spatil_hud::render::text::TextRun;
 
-use crate::Shell;
+use crate::{Next, Shell};
 use crate::system::Request;
 
 impl Shell {
@@ -58,10 +58,10 @@ impl Shell {
         was_open
     }
 
-    pub fn tick_menu(&mut self, dt_ms: f32) {
+    pub fn tick_menu(&mut self, dt_ms: f32) -> Next {
         let (font, size, zone) = (self.theme.font.clone(), self.theme.font_size, self.zone);
         let zone = zone.to_f32();
-        self.menu.tick_in(dt_ms, &font, size, zone);
+        Next::moving(self.menu.tick_in(dt_ms, &font, size, zone))
     }
 
     pub fn menu_at(&self, point: Point) -> Option<usize> {

@@ -137,6 +137,8 @@ pub struct NowPlaying {
     pub playing: bool,
     /// 0..1 of the track.
     pub progress: f32,
+    /// How long the whole track takes at the speed it plays, in ms; 0 when unknown.
+    pub lasts_ms: f32,
 }
 
 /// One enabled monitor, as the Displays panel draws it.

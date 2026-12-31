@@ -340,6 +340,10 @@ impl SpatilState {
     fn set_lock_phase(&mut self, phase: LockPhase) {
         let previous = self.session_lock.phase;
         self.session_lock.phase = phase;
+        if previous != phase {
+            // Each frame that shows the lock comes by here.
+            self.wake("the lock");
+        }
         if previous.is_locked() && phase == LockPhase::Unlocked {
             self.end_lock();
         }

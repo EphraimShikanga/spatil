@@ -19,6 +19,7 @@ use crate::outputs::OutputSlot;
 use crate::scene::WORLD_SCALE;
 use crate::scene::animation::{AnimSnapshot, Tween};
 use crate::scene::components::{Leaving, OnGlass, Opening, Presentation, SteppedOut, Transform, WaylandSurface};
+use crate::redraw::Next;
 use crate::state::SpatilState;
 
 /// The strip of world round the tiles and between them.
@@ -316,12 +317,14 @@ impl SpatilState {
     }
 
     /// Once a frame: tiles follow the room they have, as a panel or the output changes it.
-    pub(crate) fn tick_glass(&mut self) {
+    pub(crate) fn tick_glass(&mut self) -> Next {
         let areas: Vec<(String, Area)> = self.outputs.iter().map(|s| (s.name().to_string(), self.glass_area(s.name()))).collect();
-        if areas != self.glass_areas {
+        let changed = areas != self.glass_areas;
+        if changed {
             self.glass_areas = areas;
             self.settle_glass();
         }
+        Next::moving(changed)
     }
 
     /// Whether the windows on `output`'s glass hide the world behind them.

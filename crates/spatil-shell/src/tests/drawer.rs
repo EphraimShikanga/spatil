@@ -103,7 +103,7 @@ fn only_the_bottom_edge_follows_what_was_found() {
     let full = pose(1.0, 0.0, orb_at(20.0, 20.0), SCREEN, LIST, None);
     let now = pose(1.0, 0.0, orb_at(20.0, 20.0), SCREEN, drawer.list, None);
     assert_eq!((now.orb, &now.card[..3]), (full.orb, &full.card[..3]));
-    (0..60).for_each(|_| drawer.tick(0.016, &theme(false), SCREEN, false));
+    (0..60).for_each(|_| { let _ = drawer.tick(0.016, &theme(false), SCREEN, false); });
     assert_eq!(drawer.list, two_rows);
 }
 
@@ -115,7 +115,7 @@ fn shell(apps: &[&str]) -> Shell {
     shell.pointer = Point { x: 960.0, y: 1000.0 };
     shell.set_apps(apps.iter().map(|name| DrawerApp { id: name.to_lowercase(), name: name.to_string(), ..Default::default() }).collect());
     shell.open_drawer(None);
-    shell.tick_orb(16.0);
+    let _ = shell.tick_orb(16.0);
     shell
 }
 
@@ -148,7 +148,7 @@ fn enter_opens_the_first_that_was_found() {
     shell.drawer_key(DrawerKey::Enter);
     assert_eq!(opened(&mut shell), ["zen mm"]);
     assert!(!shell.drawer.is_open());
-    shell.tick_orb(16.0);
+    let _ = shell.tick_orb(16.0);
     assert!(shell.drawer.input.text.is_empty() && shell.drawer.found.is_empty(), "what was typed is forgotten");
 }
 
@@ -192,17 +192,17 @@ fn the_choice_stays_in_sight() {
     let mut shell = shell(&names.iter().map(String::as_str).collect::<Vec<_>>());
     for key in [DrawerKey::Down; 10].into_iter().chain([DrawerKey::Up; 6]).chain([DrawerKey::End, DrawerKey::Home]) {
         shell.drawer_key(key);
-        shell.tick_orb(16.0);
+        let _ = shell.tick_orb(16.0);
         let rect = shell.app_rect(shell.drawer.chosen.unwrap()).expect("in sight");
         let card = shell.drawer.pose.unwrap().card;
         assert!(rect[1] >= card[1] + BOX && rect[1] + rect[3] <= card[1] + card[3], "{rect:?}");
     }
     assert_eq!(shell.drawer.scroll, 0.0, "the first row shows its heading");
     shell.drawer_key(DrawerKey::PageDown);
-    shell.tick_orb(16.0);
+    let _ = shell.tick_orb(16.0);
     assert!(shell.drawer.scroll > 300.0);
     shell.drawer_scroll(-100.0, 0.0);
-    shell.tick_orb(16.0);
+    let _ = shell.tick_orb(16.0);
     assert_eq!(shell.drawer.scroll, 0.0);
 }
 
@@ -227,7 +227,7 @@ fn a_click_opens_an_app_and_one_outside_closes() {
     shell.drawer_release(over);
     assert_eq!(opened(&mut shell), ["ee"]);
     shell.open_drawer(None);
-    shell.tick_orb(16.0);
+    let _ = shell.tick_orb(16.0);
     shell.drawer_press(Point { x: 5.0, y: 500.0 }, false, false);
     assert!(!shell.drawer.is_open() && opened(&mut shell).is_empty());
 }
@@ -253,11 +253,11 @@ fn a_right_click_or_a_held_finger_pins_and_unpins() {
     assert_eq!(shell.menu.open.as_ref().unwrap().root.children[0].label, "Pin");
     shell.menu_activate(0);
     assert_eq!(shell.requests.pop(), Some(Request::Pins(vec!["bb".into()])));
-    shell.tick_orb(16.0);
+    let _ = shell.tick_orb(16.0);
     let pinned = middle_of(&shell, (Shelf::Pinned, 0));
     shell.drawer_press(pinned, false, true);
     shell.now_ms += 600.0;
-    shell.tick_orb(16.0);
+    let _ = shell.tick_orb(16.0);
     assert_eq!(shell.menu.open.as_ref().unwrap().root.children[0].label, "Unpin");
     shell.menu_activate(0);
     assert_eq!(shell.requests.pop(), Some(Request::Pins(vec![])));
@@ -344,7 +344,7 @@ fn only_an_app_has_a_menu() {
     let mut shell = shell(&LETTERS);
     shell.set_open(windows(&[(1, "Mm notes")]), vec![]);
     shell.drawer_text("mm n");
-    shell.tick_orb(16.0);
+    let _ = shell.tick_orb(16.0);
     shell.drawer_press(middle_of(&shell, (Shelf::Found, 0)), true, false);
     assert!(shell.menu.open.is_none() && shell.drawer.is_open());
 }
@@ -372,7 +372,7 @@ fn a_typing_mistake_is_forgiven_unless_told_not_to() {
     shell.drawer_text("fierfox");
     assert_eq!(chosen(&shell).as_deref(), Some("Firefox"));
     shell.theme.forgive_typos = false;
-    shell.tick_orb(16.0);
+    let _ = shell.tick_orb(16.0);
     shell.drawer_key(DrawerKey::Backspace);
     assert_eq!(chosen(&shell), None);
 }

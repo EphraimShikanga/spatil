@@ -6,7 +6,7 @@ use spatil_hud::motion::Eased;
 use spatil_hud::motion::{EASE, Tween};
 
 use crate::agent::{AgentPhase, MARKS};
-use crate::Shell;
+use crate::{Next, Shell};
 use spatil_hud::render::HudRenderer;
 
 const STRIP_W: f32 = 228.0;
@@ -180,6 +180,8 @@ pub enum Show {
 pub struct LevelTimer {
     kind: Option<LevelKind>,
     left_ms: f32,
+    /// It has been on show for a frame.
+    runs: bool,
 }
 
 impl LevelTimer {
@@ -190,7 +192,7 @@ impl LevelTimer {
             Some(_) => Show::Swap,
         };
         self.kind = Some(kind);
-        self.left_ms = LEVEL_HOLD_MS;
+        (self.left_ms, self.runs) = (LEVEL_HOLD_MS, false);
         change
     }
 
@@ -198,7 +200,7 @@ impl LevelTimer {
         if self.kind.is_none() {
             return;
         }
-        self.left_ms -= dt_ms;
+        (self.left_ms, self.runs) = (self.left_ms - dt_ms, true);
         if self.left_ms <= 0.0 {
             self.hide();
         }
@@ -206,7 +208,7 @@ impl LevelTimer {
 
     pub fn hide(&mut self) {
         self.kind = None;
-        self.left_ms = 0.0;
+        (self.left_ms, self.runs) = (0.0, false);
     }
 
     pub fn kind(&self) -> Option<LevelKind> {
@@ -410,16 +412,17 @@ impl Shell {
         }
     }
 
-    pub fn tick_level(&mut self, dt_ms: f32) {
+    pub(crate) fn tick_level(&mut self, dt_ms: f32) -> Next {
         self.tick_idle_countdown();
         if self.locked {
             self.level.timer.hide();
             self.level.strip = Tween::new(0.0, STRIP_MS, STRIP_CURVE);
             self.level.strip_alpha = Tween::new(0.0, STRIP_FADE_MS, EASE);
             self.level.dial.snap(0.0);
-            return;
+            return Next::Rest;
         }
-        self.level.timer.tick(dt_ms);
+        let passed = self.held_for(self.level.timer.runs, dt_ms);
+        self.level.timer.tick(passed);
         let (stiffness, damping) = (self.theme.stiffness, self.theme.damping);
         let dt = dt_ms / 1000.0;
         let showing = self.level.timer.kind();
@@ -432,19 +435,23 @@ impl Shell {
 
         let level = &mut self.level;
         level.strip.set(out as u8 as f32);
-        level.strip.tick(dt_ms);
+        let mut moves = level.strip.tick(dt_ms);
         level.strip_alpha.set(out as u8 as f32);
-        level.strip_alpha.tick(dt_ms);
-        level.dial.tick(dial_on as u8 as f32, stiffness, damping, dt);
+        moves |= level.strip_alpha.tick(dt_ms);
+        moves |= level.dial.tick(dial_on as u8 as f32, stiffness, damping, dt);
         if let Some(c) = &content {
             if let Some(v) = c.dial {
-                level.level.tick(v, stiffness, damping, dt);
+                moves |= level.level.tick(v, stiffness, damping, dt);
             }
-            level.muted.tick(c.muted as u8 as f32, stiffness, damping, dt);
+            moves |= level.muted.tick(c.muted as u8 as f32, stiffness, damping, dt);
         }
         if showing.is_none() && level.strip.value() < 0.01 && level.dial.value < 0.01 {
             level.pinned = None;
         }
+        let hides = showing.map(|_| self.now_ms + f64::from(self.level.timer.left_ms));
+        // The countdown is in whole seconds, rounded up.
+        let counts = self.idle_countdown.map(|c| self.now_ms + c.left_ms(self.now_ms) % 1000.0 + 1.0).filter(|_| showing == Some(LevelKind::Idle));
+        Next::moving(moves).or(Next::at(counts.or(hides)))
     }
 
     /// The dial for the orb shader, with the lit opacities written into `marks` while the

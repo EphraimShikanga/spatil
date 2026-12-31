@@ -29,6 +29,7 @@ impl Default for PowerLive {
 pub fn init_power(loop_handle: &LoopHandle<'static, SpatilState>) -> Option<std::sync::mpsc::Sender<PowerRequest>> {
     let (tx, rx) = channel::<BatteryUpdate>();
     let inserted = loop_handle.insert_source(rx, |event, _, state: &mut SpatilState| {
+        state.wake("the battery");
         if let Event::Msg(update) = event {
             match update {
                 Some((status, icon)) => {
@@ -52,6 +53,7 @@ pub fn init_power(loop_handle: &LoopHandle<'static, SpatilState>) -> Option<std:
 
     let (tx, rx) = channel::<PowerEvent>();
     let inserted = loop_handle.insert_source(rx, |event, _, state: &mut SpatilState| {
+        state.wake("the battery");
         if let Event::Msg(event) = event {
             match event {
                 PowerEvent::Profiles(profiles) => state.power.profiles = profiles,

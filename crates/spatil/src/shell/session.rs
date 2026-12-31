@@ -43,6 +43,7 @@ pub fn dry_run_now() -> bool {
 pub fn init_logind(state: &mut SpatilState) {
     let (tx, rx) = channel::<LogindEvent>();
     let inserted = state.loop_handle.insert_source(rx, |event, _, state: &mut SpatilState| {
+        state.wake("the session");
         if let Event::Msg(event) = event {
             state.logind_event(event);
         }

@@ -17,6 +17,7 @@ pub mod output_config;
 pub mod outputs;
 pub mod pick_share;
 pub mod portal;
+pub mod redraw;
 pub mod renderer;
 pub mod scene;
 pub mod shell;

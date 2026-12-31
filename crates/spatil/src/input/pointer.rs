@@ -1,3 +1,5 @@
+use std::time::Duration;
+
 use smithay::backend::input::{Axis, AxisSource, ButtonState};
 use smithay::input::pointer::{AxisFrame, ButtonEvent, MotionEvent};
 use smithay::utils::{Logical, Point, Serial, SERIAL_COUNTER};
@@ -10,9 +12,21 @@ use crate::scene::components::WaylandSurface;
 use crate::state::SpatilState;
 use crate::state::subsurfaces::carrier_of;
 
+/// After this long without input, the orb and the idle stages may have noticed.
+const AWAY: Duration = Duration::from_secs(1);
+
 impl SpatilState {
     /// Activity: the one idle clock, and ext_idle_notify's.
     pub fn note_input(&mut self) {
+        self.wake("input");
+        self.saw_input();
+    }
+
+    /// The same for a pointer that moves: what that changes on the screen is looked at apart.
+    pub(crate) fn saw_input(&mut self) {
+        if self.last_input.elapsed() > AWAY {
+            self.wake("input after a pause");
+        }
         self.last_input = std::time::Instant::now();
         self.idle_notifier_state.notify_activity(&self.seat);
         self.idle_input();
@@ -31,9 +45,20 @@ impl SpatilState {
         if self.wake_gate(crate::input::wake::WakeInput::Motion) {
             return;
         }
-        self.note_input();
+        self.saw_input();
+        let before = self.pointed_at();
         self.pointer_location = (x, y).into();
         self.point_again();
+        if before.0 || self.pointed_at() != before || self.shell_feels(|shell| shell.feels_pointer()) {
+            self.wake("the pointer");
+        }
+        self.redraw.pointer = true;
+    }
+
+    /// Whether every movement of the pointer shows, and which name it is on.
+    fn pointed_at(&self) -> (bool, Option<u32>) {
+        let shows = self.cursor.hud_hover || self.drag.is_some() || self.busy_with_a_window() || self.holding_a_line() || self.choosing_a_picture() || self.travel.going();
+        (shows, self.names.over())
     }
 
     /// Settles what is under the pointer, as if it had just moved to where it is.
@@ -45,7 +70,7 @@ impl SpatilState {
         if self.choosing_motion() {
             return;
         }
-        let hover = self.shell_do(|f| f.pointer_hover(f.pointer));
+        let hover = self.shell_feels(|f| f.pointer_hover(f.pointer));
         self.cursor.hud_hover = hover.over_hud;
         self.move_hw_cursor();
         // A dragged orb carries the shell onto the output the pointer crosses to.
@@ -56,7 +81,7 @@ impl SpatilState {
             self.hud_output = Some(here);
             self.sync_hud();
         }
-        if self.shell_do(|f| f.orb_drag_motion(f.pointer)) {
+        if self.shell_feels(|f| f.orb_drag_motion(f.pointer)) {
             return;
         }
         if self.drag_name() {

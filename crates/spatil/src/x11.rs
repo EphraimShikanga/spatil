@@ -156,6 +156,7 @@ impl SpatilState {
         let (tx, rx) = channel();
         let asked = program.clone();
         let listens = self.loop_handle.insert_source(rx, move |event, _, state: &mut SpatilState| {
+            state.wake("X11 apps");
             if let Event::Msg(answer) = event {
                 state.x11_program_answered(&asked, answer);
             }
@@ -295,6 +296,7 @@ impl SpatilState {
         });
         let ended = self.children.end_of(child).map(|end| Generic::new(end, Interest::READ, Mode::Level));
         let watched = ended.map(|end| self.loop_handle.insert_source(end, |_, _, state: &mut SpatilState| {
+            state.wake("X11 apps");
             state.x11_ended();
             Ok(PostAction::Remove)
         }));
@@ -324,6 +326,7 @@ impl SpatilState {
         }
         self.x11.resting = true;
         let rested = self.loop_handle.insert_source(Timer::from_duration(wait), |_, _, state: &mut SpatilState| {
+            state.wake("X11 apps");
             state.x11.resting = false;
             // It failed on them: with them still there it would start again at once.
             if let Some(door) = &state.x11.door {
@@ -367,6 +370,7 @@ impl SpatilState {
         let Some(display) = running.door.as_ref().or(self.x11.door.as_ref()).map(Door::display) else { return };
         let (leader, (tx, rx)) = (running.leader, channel());
         let listens = self.loop_handle.insert_source(rx, move |event, _, state: &mut SpatilState| {
+            state.wake("X11 apps");
             let Some(running) = state.x11.running.as_mut().filter(|running| running.leader == leader) else { return };
             match event {
                 Event::Msg(apps) => running.apps = apps,
@@ -409,6 +413,7 @@ impl SpatilState {
             return;
         }
         let waited = self.loop_handle.insert_source(Timer::from_duration(DONE_AFTER), move |_, _, state: &mut SpatilState| {
+            state.wake("X11 apps");
             let closed_lately = |running: &Running| running.last_closed.is_some_and(|at| at.elapsed() < DONE_AFTER);
             if done(&state.x11)
                 && let Some(running) = state.x11.running.as_mut().filter(|running| !closed_lately(running))

@@ -20,7 +20,9 @@ use crate::handlers::foreign_toplevel_list::title_and_app_id;
 use crate::input::raycast::{cursor_ray, raycast_entity};
 use crate::renderer::textures::Choice;
 use crate::scene::components::{LastUsed, Popup, SteppedOut, Tethered, WaylandSurface};
+use crate::redraw::Next;
 use crate::state::SpatilState;
+use crate::state::jobs::step_to;
 use crate::state::window_back::name_plate;
 
 /// How long the windows you haven't chosen take to dim, and to brighten again.
@@ -482,7 +484,8 @@ impl SpatilState {
         self.tile_beside(&output, window, Side::Right);
     }
 
-    pub fn tick_switching(&mut self, dt_ms: f32) {
+    pub fn tick_switching(&mut self, dt_ms: f32) -> Next {
+        let mut next = Next::Rest;
         if self.session_locked() && self.switching.is_some() {
             self.finish_switch(false);
         }
@@ -494,12 +497,14 @@ impl SpatilState {
             if switching.choosing && gone || !switching.choosing && switching.since.elapsed().as_secs_f32() * 1000.0 >= self.config.input.hold_ms {
                 self.show_candidate(&mut switching);
             }
+            if !switching.choosing {
+                next = Next::At(switching.since + std::time::Duration::from_secs_f32(self.config.input.hold_ms.max(0.0) / 1000.0));
+            }
             self.switching = Some(switching);
         }
         let step = if self.config.animation.enabled { dt_ms / DIMS_MS } else { 1.0 };
         let target = if self.wgpu_state.choosing { 1.0 } else { 0.0 };
-        let dim = &mut self.wgpu_state.choice_dim;
-        *dim += (target - *dim).clamp(-step, step);
+        next.or(Next::moving(step_to(&mut self.wgpu_state.choice_dim, target, step)))
     }
 
     fn name_of_stop(&self, stop: Stop, among: &[Stop]) -> String {

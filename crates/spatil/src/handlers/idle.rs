@@ -16,10 +16,12 @@ delegate_idle_notify!(SpatilState);
 // Whether one counts is decided every frame (`tick_idle_holds`), not here.
 impl IdleInhibitHandler for SpatilState {
     fn inhibit(&mut self, surface: WlSurface) {
+        self.wake("what keeps the screen on");
         self.add_idle_inhibitor(surface);
     }
 
     fn uninhibit(&mut self, surface: WlSurface) {
+        self.wake("what keeps the screen on");
         self.remove_idle_inhibitor(&surface);
     }
 }

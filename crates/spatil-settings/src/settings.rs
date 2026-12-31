@@ -671,9 +671,9 @@ impl Settings {
     }
 
     pub fn tick(&mut self, dt_ms: f32, stiffness: f32, damping: f32) {
-        self.switches.tick(stiffness, damping, dt_ms / 1000.0);
+        let _ = self.switches.tick(stiffness, damping, dt_ms / 1000.0);
         let zone = [0.0, 0.0, WIDTH, HEIGHT];
         let font = self.font.clone();
-        self.menu.tick_in(dt_ms, &font, 13.0, zone);
+        let _ = self.menu.tick_in(dt_ms, &font, 13.0, zone);
     }
 }

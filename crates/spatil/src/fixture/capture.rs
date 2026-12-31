@@ -82,7 +82,7 @@ fn pictures(out_dir: &Path, behind: &Path) -> Result<(), String> {
             state.shell_facts();
             state.shell.sources.capture = Source::Live;
             state.shell.pointer = spatil_shell::geom::Point::new(200.0, 1000.0);
-            state.shell.tick_orb(FRAME_MS);
+            let _ = state.shell.tick_orb(FRAME_MS);
         }
     };
     let shoot = |state: &mut SpatilState, name: &str| match capture_frame(&shooter, state, name) {

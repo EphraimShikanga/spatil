@@ -107,6 +107,8 @@ pub struct Shell {
     pub params: OrbParams,
     /// The host's monotonic clock.
     pub now_ms: f64,
+    /// Since the last frame, however long that was; what moves steps by less after a rest. Zero: the same.
+    pub passed_ms: f32,
     pub seconds_of_day: f32,
     pub idle_for_ms: f32,
     /// The part of the screen no panel reserves.
@@ -171,12 +173,16 @@ pub struct Shell {
     pub requests: Vec<Request>,
 }
 
+/// When something of the shell changes by itself, on `Shell::now_ms`.
+pub type Next = spatil_world::next::Next<f64>;
+
 impl Shell {
     pub fn new(config: &spatil_config::SpatilConfig) -> Self {
         Self {
             theme: Theme::from_config(config),
             params: OrbParams::from_config(&config.shell),
             now_ms: 0.0,
+            passed_ms: 0.0,
             seconds_of_day: 0.0,
             idle_for_ms: 0.0,
             zone: Rect::default(),
@@ -261,6 +267,16 @@ impl Shell {
 
     pub(crate) fn would(&mut self, line: &str, does: &str) {
         self.sampled(line, system::Sampled::Would(does.to_string()));
+    }
+
+    /// So many milliseconds from now.
+    pub(crate) fn after(&self, ms: f64) -> Next {
+        Next::At(self.now_ms + ms)
+    }
+
+    /// How much of a hold has passed: one that wasn't running at the last frame begins with this one.
+    pub(crate) fn held_for(&self, was_running: bool, dt_ms: f32) -> f32 {
+        if was_running { self.passed_ms.max(dt_ms) } else { dt_ms }
     }
 
     /// Something on show is on a timer, so frames that look still are about to change.

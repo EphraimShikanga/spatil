@@ -32,6 +32,7 @@ impl XdgActivationHandler for SpatilState {
         token_data: XdgActivationTokenData,
         surface: WlSurface,
     ) {
+        self.wake("a window");
         if self.session_locked() {
             tracing::debug!("ignoring an activation request while the session is locked");
             return;

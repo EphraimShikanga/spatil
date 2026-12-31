@@ -2,7 +2,7 @@
 
 use bytemuck::{Pod, Zeroable};
 
-use spatil_config::{Corner, FocusedOrb, ShellConfig, parse_hex_color};
+use spatil_config::{Corner, FocusedOrb, SecondHand, ShellConfig, parse_hex_color};
 
 /// The ambient second hand's tip, 24 of the face's 28 design units.
 pub const SECOND_HAND: f32 = 24.0 / 28.0;
@@ -18,6 +18,7 @@ pub struct OrbParams {
     pub idle_ms: f32,
     pub digits: bool,
     pub focused: FocusedOrb,
+    pub second_hand: SecondHand,
     pub body_color: [f32; 4],
     pub accent_color: [f32; 4],
     pub palette: OrbPalette,
@@ -79,6 +80,10 @@ impl OrbParams {
             tracing::warn!("unknown focused_orb {:?}; falling back to rim", shell.focused_orb);
             FocusedOrb::default()
         });
+        let second_hand = SecondHand::parse(&shell.second_hand).unwrap_or_else(|| {
+            tracing::warn!("unknown second_hand {:?}; falling back to ticks", shell.second_hand);
+            SecondHand::default()
+        });
         Self {
             enabled: shell.orb_enabled,
             corner,
@@ -87,6 +92,7 @@ impl OrbParams {
             idle_ms: shell.idle_ms as f32,
             digits: shell.orb_clock.eq_ignore_ascii_case("digital"),
             focused,
+            second_hand,
             body_color: parse_hex_color(&shell.orb_color),
             accent_color: parse_hex_color(&shell.accent),
             palette: OrbPalette::new(parse_hex_color(&shell.orb_color)),

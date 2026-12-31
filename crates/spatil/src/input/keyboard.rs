@@ -121,6 +121,7 @@ impl SpatilState {
 
     /// Nested: lets go of the modifiers the host no longer holds.
     pub fn follow_host_modifiers(&mut self, host: winit::keyboard::ModifiersState) {
+        self.wake("a key");
         // This comes with every key, before it or after it. If the key's own release still comes, it was a tap.
         let tap = std::mem::take(&mut self.tap);
         self.release_keys(|sym| match sym.raw() {
@@ -135,6 +136,7 @@ impl SpatilState {
 
     /// Lets go of the held keys whose symbol passes `lost`.
     pub fn release_keys(&mut self, lost: impl Fn(Keysym) -> bool) {
+        self.wake("a key");
         // Nobody let go of them.
         self.tap.spoil();
         let Some(keyboard) = self.seat.get_keyboard() else {

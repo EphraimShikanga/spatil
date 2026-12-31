@@ -386,7 +386,8 @@ impl Shell {
 
     /// Steps the card's flow on `dt`: thinking turns into the plan, running steps every 1.5s
     /// in step with the rim's progress arc, and the finish hands over to the answer banner.
-    pub fn tick_agent_flow(&mut self, dt_ms: f32) {
+    /// True: it goes on by itself.
+    pub(crate) fn tick_agent_flow(&mut self, dt_ms: f32) -> bool {
         match self.card.ask.flow {
             Flow::Thinking(ms) => {
                 let ms = ms + dt_ms;
@@ -423,6 +424,7 @@ impl Shell {
         if self.orb_expanded() && self.agent.phase() == AgentPhase::WaitingForYou {
             self.show_plan();
         }
+        self.card.ask.flow != Flow::None
     }
 
     /// The plan one layer deeper; the orb rests while the card shows it.

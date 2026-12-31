@@ -18,6 +18,7 @@ impl SpatilState {
     /// The screen is ours again, and the backend is already active. It counts as input, so the
     /// idle stages start from zero.
     pub fn back_in_front(&mut self) {
+        self.wake("back in front");
         self.cover_until_locked();
         self.handle_connector_hotplug();
         if self.screen_off() {
@@ -30,6 +31,7 @@ impl SpatilState {
 
     /// Plays another desktop taking the screen, or giving it back.
     pub fn debug_background(&mut self, on: bool) {
+        self.wake("back in front");
         let BackendState::Nested { away, .. } = &mut self.backend else {
             return tracing::warn!("debug_background is nested only");
         };

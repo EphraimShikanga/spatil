@@ -16,6 +16,7 @@ design-fixture = ["spatil-hud/design-fixture"]
 spatil-config.workspace = true
 spatil-find.workspace = true
 spatil-hud.workspace = true
+spatil-world.workspace = true
 serde_json.workspace = true
 tracing.workspace = true
 

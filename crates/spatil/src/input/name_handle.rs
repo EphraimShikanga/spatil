@@ -12,7 +12,9 @@ use spatil_world::scenery::{Spot, signs};
 
 use crate::input::drag::{BTN_LEFT, BTN_RIGHT, TAP_SLOP};
 use crate::input::raycast::{Ray, cursor_ray, raycast_entity};
+use crate::redraw::Next;
 use crate::state::SpatilState;
+use crate::state::jobs::step_to;
 
 pub(crate) const MENU: &str = "workspace";
 const RENAME: i32 = 0;
@@ -83,6 +85,10 @@ impl NameHandle {
         Some((r.input.text.clone(), Typing { caret: r.input.cursor(), selected: r.selected }))
     }
 
+    pub(crate) fn over(&self) -> Option<u32> {
+        self.over
+    }
+
     pub(crate) fn hovered(&self) -> bool {
         self.over.is_some()
     }
@@ -131,7 +137,7 @@ impl SpatilState {
 
     /// Every frame: names brighten and dim, a held finger opens the menu, and a menu or a name
     /// being typed ends with its workspace.
-    pub(crate) fn tick_names_held(&mut self, dt_ms: f32) {
+    pub(crate) fn tick_names_held(&mut self, dt_ms: f32) -> Next {
         if !self.shell.menu_is_open() {
             self.names.menu = None;
         }
@@ -153,10 +159,13 @@ impl SpatilState {
         if let Some(village) = lit {
             self.names.glow.entry(village).or_insert(0.0);
         }
+        let mut changes = false;
         self.names.glow.retain(|village, glow| {
-            *glow = (*glow + if lit == Some(*village) { step } else { -step }).min(1.0);
+            changes |= step_to(glow, if lit == Some(*village) { 1.0 } else { 0.0 }, step);
             *glow > 0.0
         });
+        let press = self.names.press.filter(|press| press.finger).map(|press| press.since + LONG_PRESS);
+        Next::moving(changes).or(Next::at(press))
     }
 
     /// True when the press was on a name.

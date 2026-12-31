@@ -19,11 +19,12 @@ use smithay::wayland::dmabuf::get_dmabuf;
 use smithay::wayland::shm::with_buffer_contents_mut;
 use spatil_hud::render::snapshot::Readback;
 
-use super::sessions::{CursorSession, Session};
+use super::sessions::{CursorSession, SCREEN_AGAIN, Session};
 use super::window::WindowPicture;
 use super::{Mapped, READBACK_TIMEOUT};
 use crate::renderer::FrameDraw;
 use crate::renderer::rotate::{piece_matrix, turned};
+use crate::redraw::{PICTURE, PICTURE_AGAIN};
 use crate::state::SpatilState;
 
 /// How often a picture on the GPU is asked whether it is done.
@@ -114,8 +115,8 @@ pub struct Orders {
     /// Apps' own buffers, to draw into.
     drawables: HashMap<ObjectId, wgpu::Texture>,
     polling: bool,
+    spares_watched: bool,
     dark: bool,
-    drawn_at: Option<Instant>,
     used_at: Option<Instant>,
 }
 
@@ -232,6 +233,13 @@ impl Orders {
         })
     }
 
+    /// Output `name` is drawn anew. A session that has no order waiting would miss it.
+    fn touch_output(&mut self, name: &str) {
+        for session in &mut self.sessions {
+            session.dirty |= !session.of_cursor && matches!(&session.source, Source::Output(output) if output == name);
+        }
+    }
+
     /// The session's source looks different now.
     pub(super) fn touch(&mut self, window: &ObjectId) {
         for session in &mut self.sessions {
@@ -299,9 +307,43 @@ impl SpatilState {
         if !self.note_asked(&order) {
             return self.picture_failed(order, false);
         }
+        self.wake_for(&order);
         self.capture.orders.waiting.push(order);
         self.capture.orders.used_at = Some(Instant::now());
         self.watch_the_dark();
+    }
+
+    /// Has a frame drawn for an order that needn't wait for something to change.
+    fn wake_for(&mut self, order: &Order) {
+        let session = self.session_of(&order.asker);
+        let now = !order.held
+            && match &order.asker {
+                Asker::Own(_) => true,
+                Asker::Screencopy { damage, .. } => !damage,
+                Asker::Session(_) => session.is_some_and(|s| s.dirty),
+            };
+        let later = match &order.asker {
+            // It waits for a change, but a recorder can't be stopped while it waits.
+            Asker::Screencopy { .. } => Some(Instant::now() + SCREEN_AGAIN),
+            _ => session.and_then(|session| session.asked_again_at()),
+        }
+        .filter(|_| !order.held && !now);
+        if now {
+            self.wake_source(&order.source.clone(), PICTURE);
+        } else if let Some(at) = later {
+            self.wake_at(at, PICTURE_AGAIN);
+        }
+    }
+
+    /// A screen, or whichever is on for a window: its picture is drawn with any frame.
+    pub(crate) fn wake_source(&mut self, source: &Source, why: &'static str) {
+        let index = match source {
+            Source::Output(name) => self.outputs.index_of(name),
+            Source::Window(_) => (0..self.outputs.len()).find(|i| self.can_draw(*i)),
+        };
+        if let Some(index) = index {
+            self.wake_output(index, why);
+        }
     }
 
     /// The screen's next frame is wanted by an app too.
@@ -315,6 +357,9 @@ impl SpatilState {
     /// Draws output `index` once for its screen and for every app that waits for it. None: no app
     /// does.
     pub(crate) fn draw_shared(&mut self, index: usize, view: &wgpu::TextureView) -> Option<FrameDraw> {
+        if let Some(slot) = self.outputs.get(index).filter(|slot| slot.painting.news()) {
+            self.capture.orders.touch_output(slot.name());
+        }
         if !self.wanted(index) {
             return None;
         }
@@ -423,7 +468,7 @@ impl SpatilState {
                 }
             }
             let view = self.capture.orders.drawables[&key].create_view(&wgpu::TextureViewDescriptor::default());
-            self.paint(&order, picture, &view);
+            self.draw_picture(&order, picture, &view);
             self.wgpu_state.queue.on_submitted_work_done(move || {
                 if let Ok(mut done) = done.lock() {
                     *done = Some(Ok(()));
@@ -451,7 +496,7 @@ impl SpatilState {
             }
             None => {
                 let texture = orders.blank(&self.wgpu_state, order.size);
-                self.paint(&order, picture, &texture.create_view(&wgpu::TextureViewDescriptor::default()));
+                self.draw_picture(&order, picture, &texture.create_view(&wgpu::TextureViewDescriptor::default()));
                 readback.copy_from(&mut encoder, &texture);
                 Some(texture)
             }
@@ -466,7 +511,7 @@ impl SpatilState {
         self.watch_flights();
     }
 
-    fn paint(&self, order: &Order, picture: &Picture, view: &wgpu::TextureView) {
+    fn draw_picture(&self, order: &Order, picture: &Picture, view: &wgpu::TextureView) {
         let gpu = &self.wgpu_state;
         match picture {
             Picture::Frame { view: frame, size, transform, .. } => {
@@ -478,16 +523,19 @@ impl SpatilState {
         }
     }
 
-    fn watch_flights(&mut self) {
+    pub(super) fn watch_flights(&mut self) {
         if std::mem::replace(&mut self.capture.orders.polling, true) {
             return;
         }
         let watched = self.loop_handle.insert_source(Timer::from_duration(POLL_INTERVAL), |_, _, state: &mut SpatilState| {
-            state.deliver_pictures();
-            state.capture.orders.polling = !state.capture.orders.flights.is_empty();
+            state.poll_capture();
+            state.capture.orders.polling = !state.capture.orders.flights.is_empty() || state.capture.in_flight.is_some();
             match state.capture.orders.polling {
                 true => TimeoutAction::ToDuration(POLL_INTERVAL),
-                false => TimeoutAction::Drop,
+                false => {
+                    state.watch_spares();
+                    TimeoutAction::Drop
+                }
             }
         });
         if let Err(err) = watched {
@@ -500,7 +548,7 @@ impl SpatilState {
     /// Hands over the pictures the GPU has finished, without waiting for it.
     pub(crate) fn deliver_pictures(&mut self) {
         if self.capture.orders.flights.is_empty() {
-            return self.drop_spares();
+            return;
         }
         let _ = self.wgpu_state.device.poll(wgpu::PollType::Poll);
         for flight in std::mem::take(&mut self.capture.orders.flights) {
@@ -547,6 +595,25 @@ impl SpatilState {
         }
     }
 
+    /// What pictures were made with is kept for the next ones, for a while.
+    fn watch_spares(&mut self) {
+        if std::mem::replace(&mut self.capture.orders.spares_watched, true) {
+            return;
+        }
+        let watched = self.loop_handle.insert_source(Timer::from_duration(KEEP_SPARES), |_, _, state: &mut SpatilState| {
+            state.drop_spares();
+            state.capture.orders.spares_watched = state.capture.orders.used_at.is_some();
+            match state.capture.orders.spares_watched {
+                true => TimeoutAction::ToDuration(KEEP_SPARES),
+                false => TimeoutAction::Drop,
+            }
+        });
+        if let Err(err) = watched {
+            self.capture.orders.spares_watched = false;
+            tracing::warn!("cannot time what captures leave: {err}");
+        }
+    }
+
     fn drop_spares(&mut self) {
         let orders = &mut self.capture.orders;
         if orders.used_at.is_some_and(|at| at.elapsed() > KEEP_SPARES) {
@@ -555,11 +622,6 @@ impl SpatilState {
             orders.textures.clear();
             orders.readbacks.clear();
         }
-    }
-
-    /// An output has drawn: the dark clock is not needed.
-    pub(crate) fn pictures_drawn(&mut self) {
-        self.capture.orders.drawn_at = Some(Instant::now());
     }
 
     /// Nothing drives a frame while every screen is off; a window may still be captured.
@@ -572,8 +634,7 @@ impl SpatilState {
                 state.capture.orders.dark = false;
                 return TimeoutAction::Drop;
             }
-            let drawing = state.capture.orders.drawn_at.is_some_and(|at| at.elapsed() < DARK_AFTER);
-            if drawing || !state.backend.active() {
+            if state.screens_draw() || !state.backend.active() {
                 return TimeoutAction::ToDuration(DARK_AFTER);
             }
             state.serve_pictures();

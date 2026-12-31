@@ -68,6 +68,7 @@ pub fn master_status(sound: &SoundState) -> Option<AudioStatus> {
 pub fn init_sound(loop_handle: &LoopHandle<'static, SpatilState>) -> Option<std::sync::mpsc::Sender<Request>> {
     let (tx, rx) = channel::<pipewire::Event>();
     let inserted = loop_handle.insert_source(rx, |event, _, state: &mut SpatilState| {
+        state.wake("the sound");
         if let Event::Msg(event) = event {
             match event {
                 pipewire::Event::State(sound) => state.set_sound_from_worker(sound),

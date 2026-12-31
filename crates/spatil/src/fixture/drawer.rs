@@ -93,7 +93,7 @@ fn pictures(out_dir: &Path, behind: Option<&Path>) -> Result<(), String> {
                 state.shell.pointer = spatil_shell::geom::Point::new(960.0, 900.0);
                 state.shell.focused = scene == "focused";
                 state.shell.stands_aside = scene == "fullscreen";
-                state.shell.tick_orb(left.min(FRAME_MS));
+                let _ = state.shell.tick_orb(left.min(FRAME_MS));
                 left -= FRAME_MS;
             }
         };

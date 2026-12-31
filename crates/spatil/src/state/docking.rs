@@ -117,6 +117,7 @@ impl SpatilState {
         }
         self.sync_lid_inhibitor();
         self.broadcast_outputs();
+        self.wake("the screens");
     }
 
     /// Once the outputs Spatil starts with are all in.
@@ -133,11 +134,7 @@ impl SpatilState {
                 target.show_black(&self.wgpu_state.device, &self.wgpu_state.queue);
                 true
             }
-            OutputTarget::Headless(target) => {
-                self.park_headless(target);
-                true
-            }
-            OutputTarget::OnRequest => true,
+            OutputTarget::Headless(_) | OutputTarget::OnRequest => true,
         }
     }
 

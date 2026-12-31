@@ -76,6 +76,15 @@ impl NowPlaying {
         (position / self.track.length_us as f64).clamp(0.0, 1.0) as f32
     }
 
+    /// How long the whole track takes at the speed it plays; 0 when unknown or paused.
+    pub fn lasts_ms(&self) -> f32 {
+        if self.playback == Playback::Playing && self.rate > 0.0 && self.track.length_us > 0 {
+            (self.track.length_us as f64 / 1000.0 / self.rate) as f32
+        } else {
+            0.0
+        }
+    }
+
     pub fn report(&self) -> serde_json::Value {
         serde_json::json!({
             "bus": self.bus,

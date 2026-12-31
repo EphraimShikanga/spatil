@@ -184,3 +184,15 @@ fn the_cursor_is_loaded_at_its_output_scale() {
     };
     assert_eq!(image.logical(), ((24.0, 24.0), (4.0, 2.0)));
 }
+
+#[test]
+fn an_animated_pointer_says_when_its_next_picture_is_due() {
+    let cursor = XCursor::from_images(vec![image(24, 100, 1), image(24, 50, 2), image(24, 200, 3)], 24).unwrap();
+    assert_eq!(cursor.stays_ms(0), Some(100));
+    assert_eq!(cursor.stays_ms(99), Some(1));
+    assert_eq!(cursor.stays_ms(100), Some(50));
+    assert_eq!(cursor.stays_ms(349), Some(1));
+    assert_eq!(cursor.stays_ms(350), Some(100), "and round again");
+    let still = XCursor::from_images(vec![image(24, 0, 1)], 24).unwrap();
+    assert_eq!(still.stays_ms(12345), None, "a still one never asks");
+}

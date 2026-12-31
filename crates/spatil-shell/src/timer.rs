@@ -3,7 +3,7 @@
 use spatil_hud::gap_line::{GapLine, Round};
 use spatil_hud::widgets::{hex, mix};
 
-use crate::Shell;
+use crate::{Next, Shell};
 
 const SECOND: u64 = 1000;
 const MINUTE: u64 = 60 * SECOND;
@@ -211,12 +211,23 @@ impl TimerRuntime {
 }
 
 impl Shell {
-    pub(crate) fn tick_timer(&mut self) {
+    pub(crate) fn tick_timer(&mut self) -> Next {
         self.timer.line = self.theme.timer_line;
         self.timer.tick();
         if self.timer.leaves && (!self.stands_aside || self.gone_into_the_corner()) {
             self.timer.leaves = false;
         }
+        let Some((left, _)) = self.timer.left() else { return Next::Rest };
+        let said = self.drawer.out() || self.tooltip.visible();
+        let says = if said { self.after(SECOND as f64) } else { Next::Rest };
+        self.after(left as f64).or(self.line_moves()).or(says)
+    }
+
+    /// The line is a pixel shorter, or a step with less motion.
+    fn line_moves(&self) -> Next {
+        let Some(running) = self.timer.running.as_ref().filter(|_| self.timer_line().is_some()) else { return Next::Rest };
+        let steps = if self.theme.fades { STEPS } else { Round::new(self.zone.to_f32(), self.gap).length().max(1.0) };
+        self.after(running.lasts as f64 / f64::from(steps))
     }
 
     /// How long it still runs, in words.

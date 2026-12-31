@@ -11,6 +11,7 @@ use crate::state::SpatilState;
 pub fn init_network(loop_handle: &LoopHandle<'static, SpatilState>) {
     let (tx, rx) = channel::<NetworkUpdate>();
     let inserted = loop_handle.insert_source(rx, |event, _, state: &mut SpatilState| {
+        state.wake("the network");
         if let Event::Msg((status, icon)) = event {
             state.network = Some(module(&status, icon));
         }

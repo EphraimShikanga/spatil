@@ -88,6 +88,7 @@ impl SpatilState {
 
     /// One question at a time; while locked, the answer is no.
     fn ask(&mut self, by: By) {
+        self.wake("an app wants to see the screen");
         if self.may_capture().is_err() || self.sharing_asked() {
             return self.answer(by, None);
         }
@@ -116,6 +117,7 @@ impl SpatilState {
             }
             (By::Held(session), Some(_)) => {
                 self.capture.orders.let_go(&session);
+                self.wake("a share begins");
                 self.portal_shows(&session);
             }
             (By::Held(session), None) => self.stop_session(&session),
@@ -251,6 +253,10 @@ impl SpatilState {
     }
 
     /// With a frame: a few of the pictures the picker still lacks. True: it drew some.
+    pub(super) fn has_undrawn_offers(&self) -> bool {
+        self.open_share().is_some_and(|share| share.shown.iter().any(|shown| !shown.drawn))
+    }
+
     pub(super) fn draw_offers(&mut self) -> bool {
         let Some(share) = self.open_share().filter(|_| self.may_capture().is_ok()) else { return false };
         let undrawn = share.shown.iter().enumerate().filter(|(_, shown)| !shown.drawn);

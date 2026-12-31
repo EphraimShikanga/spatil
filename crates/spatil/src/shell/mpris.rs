@@ -10,6 +10,7 @@ use crate::state::SpatilState;
 pub fn init_mpris(loop_handle: &LoopHandle<'static, SpatilState>) -> Option<std::sync::mpsc::Sender<MprisRequest>> {
     let (tx, rx) = channel::<Option<NowPlaying>>();
     let inserted = loop_handle.insert_source(rx, |event, _, state: &mut SpatilState| {
+        state.wake("what is playing");
         if let Event::Msg(now) = event {
             state.set_now_playing(now);
         }

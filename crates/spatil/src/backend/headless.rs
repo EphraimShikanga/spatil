@@ -4,14 +4,13 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::{Duration, Instant};
 
-use smithay::reexports::calloop::RegistrationToken;
-use smithay::reexports::calloop::timer::{TimeoutAction, Timer};
 use spatil_config::SpatilConfig;
 use spatil_hud::render::snapshot::FORMAT;
 
 use crate::backend::{self, OutputTarget, nested};
 use crate::output::OutputInfo;
 use crate::outputs::{NewOutput, OutputRequest, OutputSpec};
+use crate::redraw::Painted;
 use crate::renderer::WgpuState;
 use crate::state::SpatilState;
 
@@ -24,13 +23,14 @@ pub struct HeadlessTarget {
     view: wgpu::TextureView,
     /// Frames the GPU hasn't finished.
     on_gpu: Arc<AtomicUsize>,
-    timer: Option<RegistrationToken>,
+    /// When the last frame was there: the next ones keep to its beat.
+    beat: Option<Instant>,
     pub(super) dark_shown: bool,
 }
 
 impl HeadlessTarget {
     fn new(gpu: &WgpuState, width: u32, height: u32) -> Self {
-        Self { view: picture(gpu, width, height), on_gpu: Arc::default(), timer: None, dark_shown: false }
+        Self { view: picture(gpu, width, height), on_gpu: Arc::default(), beat: None, dark_shown: false }
     }
 }
 
@@ -67,40 +67,16 @@ impl SpatilState {
         }
     }
 
-    /// Output `index` draws from now on, at its refresh rate.
+    /// Output `index` draws from now on.
     pub(crate) fn headless_rejoin(&mut self, index: usize) {
         let Some(slot) = self.outputs.get_mut(index) else { return };
-        let (name, refresh) = (slot.info.name.clone(), slot.info.current.refresh.max(1000));
         let OutputTarget::Headless(target) = &mut slot.target else { return };
-        target.dark_shown = false;
-        let period = Duration::from_secs(1000) / refresh as u32;
-        let beating = target.timer.take();
-        if let Some(timer) = beating {
-            self.loop_handle.remove(timer);
-        }
-        let inserted = self.loop_handle.insert_source(Timer::immediate(), move |due, _, state: &mut SpatilState| {
-            let Some(index) = state.outputs.index_of(&name) else { return TimeoutAction::Drop };
-            state.headless_frame(index);
-            TimeoutAction::ToInstant(next_due(due, Instant::now(), period))
-        });
-        match (inserted, self.outputs.get_mut(index).map(|s| &mut s.target)) {
-            (Ok(token), Some(OutputTarget::Headless(target))) => target.timer = Some(token),
-            (Err(err), _) => tracing::error!("no timer for the frames of a headless output: {err}"),
-            _ => {}
-        }
+        (target.dark_shown, target.beat) = (false, None);
+        self.wake("a screen");
     }
 
-    pub(crate) fn park_headless(&mut self, target: &mut HeadlessTarget) {
-        if let Some(timer) = target.timer.take() {
-            self.loop_handle.remove(timer);
-        }
-    }
-
-    fn headless_frame(&mut self, index: usize) {
-        if self.output_dark(index) {
-            return;
-        }
-        self.draw_frame(
+    pub(crate) fn paint_headless(&mut self, index: usize) -> Painted {
+        let shown = self.draw_frame(
             index,
             |state, index| {
                 // Only asks: a frame is left out rather than waited for.
@@ -118,6 +94,15 @@ impl SpatilState {
                 });
             },
         );
+        if !shown {
+            return Painted::Not;
+        }
+        let (now, period) = (Instant::now(), self.period_of(index));
+        let Some(OutputTarget::Headless(target)) = self.outputs.get_mut(index).map(|slot| &mut slot.target) else { return Painted::Not };
+        // Not on the beat of a frame before a rest: this one would be there too soon.
+        let there = target.beat.filter(|beat| now < *beat + period).map_or(now + period, |beat| next_due(beat, now, period));
+        target.beat = Some(there);
+        Painted::Until(there)
     }
 
     fn serve_headless_requests(&mut self) {
@@ -128,14 +113,11 @@ impl SpatilState {
         for request in requests {
             match request {
                 OutputRequest::Add(spec) => self.add_headless(spec),
-                OutputRequest::Remove(name) => match self.detach_output(&name) {
-                    Ok(slot) => {
-                        if let OutputTarget::Headless(mut target) = slot.target {
-                            self.park_headless(&mut target);
-                        }
+                OutputRequest::Remove(name) => {
+                    if let Err(err) = self.detach_output(&name) {
+                        tracing::warn!("debug_output_remove: {err}");
                     }
-                    Err(err) => tracing::warn!("debug_output_remove: {err}"),
-                },
+                }
                 OutputRequest::Resize(name, width, height) => {
                     let view = picture(&self.wgpu_state, width, height);
                     match self.outputs.by_name_mut(&name).map(|s| &mut s.target) {
@@ -182,6 +164,7 @@ fn try_run(config: SpatilConfig) -> Result<(), String> {
     calloop
         .run(None, &mut state, |state| {
             state.serve_headless_requests();
+            state.paint_screens();
             state.send_answers();
             if state.should_quit {
                 state.loop_signal.stop();

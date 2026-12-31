@@ -2,6 +2,7 @@
 
 use std::collections::HashMap;
 use std::sync::{Arc, OnceLock};
+use std::time::{Duration, Instant};
 
 use smithay::input::pointer::{CursorIcon, CursorImageStatus, CursorImageSurfaceData};
 use smithay::reexports::wayland_server::Resource;
@@ -107,6 +108,22 @@ impl XCursor {
             t -= frame.delay_ms;
         }
         (self.frames.len() - 1, self.frames.last().unwrap())
+    }
+
+    /// How long the picture of that moment stays; None: it always does.
+    pub fn stays_ms(&self, elapsed_ms: u64) -> Option<u64> {
+        if !self.is_animated() {
+            return None;
+        }
+        let at = (elapsed_ms % u64::from(self.cycle_ms)) as u32;
+        let mut end = 0;
+        for frame in &self.frames {
+            end += frame.delay_ms;
+            if at < end {
+                return Some(u64::from(end - at));
+            }
+        }
+        None
     }
 
     /// The arrow shown when no theme is installed at all.
@@ -540,6 +557,29 @@ impl SpatilState {
         });
         self.wgpu_state.cursor_draw = draw.clone().filter(|_| !on_plane && self.cursor.inside);
         self.wgpu_state.cursor_plane_draw = draw.filter(|_| on_plane);
+    }
+
+    /// When the pointer, if it can be seen, shows its next picture by itself.
+    pub(crate) fn pointer_changes(&self) -> Option<Instant> {
+        let seen = self.wgpu_state.cursor_draw.is_some() || self.wgpu_state.cursor_plane_draw.is_some();
+        let Pixels::Theme(cursor, _) = &self.cursor.shown.as_ref().filter(|_| seen)?.pixels else { return None };
+        let elapsed = self.start_time.elapsed().as_millis() as u64;
+        Some(self.start_time + Duration::from_millis(elapsed + cursor.stays_ms(elapsed)?))
+    }
+
+    /// An app drew its own pointer.
+    pub(crate) fn pointer_drew(&mut self, surface: &WlSurface) {
+        let news = crate::state::commits::take_news(surface);
+        if self.client_cursor_surface().as_ref() != Some(surface) {
+            return;
+        }
+        self.redraw.pointer = true;
+        self.redraw.pointer_drawn |= news.looks;
+        // As part of the picture it is answered by the frame that shows it.
+        let drawn = news.looks && self.wgpu_state.cursor_draw.is_some();
+        if news.waits && !drawn && let Some(index) = self.outputs.index_at(self.pointer_location) {
+            self.answer_apps_at(self.next_refresh(index));
+        }
     }
 
     fn client_cursor_image(&mut self) -> Option<CursorImage> {

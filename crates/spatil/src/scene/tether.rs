@@ -20,6 +20,9 @@ pub const NUDGE_SPEED: f32 = 1.2;
 const MAX_LEVEL: u32 = 16;
 /// Further than this many parent widths away, a re-pinned dialog is pulled back in reach.
 const MAX_SPOT: f32 = 2.0;
+/// As near its place as can be seen, in world units, and as slow, per second.
+const NEAR: f32 = 1e-4;
+const SLOW: f32 = 1e-3;
 
 #[derive(Debug, Clone, Copy)]
 pub struct ParentPose {
@@ -127,8 +130,9 @@ pub fn by_level(parents: &HashMap<Entity, Entity>) -> Vec<(Entity, Entity, u32)>
 }
 
 /// Pulls every dialog toward its spot, after the windows have moved. `None` stiffness is rigid;
-/// `held` dialogs (dragged, resized) are left where the user has them.
-pub fn tether_dialogs(world: &mut World, dt_ms: f32, stiffness: Option<f32>, held: &[Entity]) {
+/// `held` dialogs (dragged, resized) are left where the user has them. True: one is not there yet.
+pub fn tether_dialogs(world: &mut World, dt_ms: f32, stiffness: Option<f32>, held: &[Entity]) -> bool {
+    let mut follows = false;
     let dt = dt_ms / 1000.0;
     let deepest = deepest_menus(world);
     for (entity, parent, level) in dialogs_by_level(world) {
@@ -152,8 +156,15 @@ pub fn tether_dialogs(world: &mut World, dt_ms: f32, stiffness: Option<f32>, hel
                 tethered.velocity = velocity;
                 (tethered.grow, tethered.grow_velocity) =
                     critical_spring_step_scalar(tethered.grow, tethered.grow_velocity, 1.0, k, dt);
+                let there = (position - goal).magnitude() < NEAR && velocity.magnitude() < SLOW;
+                let grown = (tethered.grow - 1.0).abs() < NEAR && tethered.grow_velocity.abs() < SLOW;
+                if there && grown {
+                    transform.translation = goal;
+                    (tethered.velocity, tethered.grow, tethered.grow_velocity) = (Vector3::zero(), 1.0, 0.0);
+                }
+                follows |= !(there && grown);
             }
-            Some(_) => {}
+            Some(_) => follows = true,
             None => {
                 transform.translation = goal;
                 tethered.velocity = Vector3::zero();
@@ -163,6 +174,7 @@ pub fn tether_dialogs(world: &mut World, dt_ms: f32, stiffness: Option<f32>, hel
         }
         transform.opacity = pose.opacity * rise_alpha(tethered.grow);
     }
+    follows
 }
 
 /// Turns and sizes each dialog from its parent's final pose; runs once windows are posed

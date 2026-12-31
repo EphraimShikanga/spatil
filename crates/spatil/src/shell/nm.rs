@@ -7,6 +7,7 @@ use crate::state::SpatilState;
 pub fn init_nm(loop_handle: &LoopHandle<'static, SpatilState>) -> Option<std::sync::mpsc::Sender<NetRequest>> {
     let (tx, rx) = channel::<NetEvent>();
     let inserted = loop_handle.insert_source(rx, |event, _, state: &mut SpatilState| {
+        state.wake("the network");
         if let Event::Msg(event) = event {
             match event {
                 NetEvent::State(net) => state.net = net,

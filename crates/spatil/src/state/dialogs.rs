@@ -11,7 +11,9 @@ use crate::scene::components::{
 };
 use crate::scene::animation::Tween;
 use crate::scene::tether;
+use crate::redraw::Next;
 use crate::state::SpatilState;
+use crate::state::jobs::step_to;
 use crate::state::glass::FILLING;
 
 /// Parent chains are cut here; smithay refuses loops, this is a backstop.
@@ -208,14 +210,14 @@ impl SpatilState {
         Some(dialog)
     }
 
-    pub fn tick_dialogs(&mut self, dt_ms: f32) {
+    pub fn tick_dialogs(&mut self, dt_ms: f32) -> Next {
         self.drop_orphaned_dialogs();
         let stiffness = self.config.animation.tether_stiffness;
         let stiffness = (!self.config.reduced_motion() && stiffness > 0.0).then_some(stiffness);
         let mut held: Vec<Entity> = self.drag.as_ref().and_then(|d| d.window()).into_iter().collect();
         held.extend(self.resize.as_ref().filter(|r| !r.released).map(|r| r.entity));
-        tether::tether_dialogs(&mut self.world, dt_ms, stiffness, &held);
-        self.tick_modal_dims(dt_ms);
+        let follows = tether::tether_dialogs(&mut self.world, dt_ms, stiffness, &held);
+        Next::moving(self.tick_modal_dims(dt_ms) || follows)
     }
 
     fn drop_orphaned_dialogs(&mut self) {
@@ -235,7 +237,8 @@ impl SpatilState {
         }
     }
 
-    fn tick_modal_dims(&mut self, dt_ms: f32) {
+    /// True: one still gets darker or lighter.
+    fn tick_modal_dims(&mut self, dt_ms: f32) -> bool {
         let wanted: Vec<Entity> = self
             .world
             .query::<(&Tethered, &Modal, &WaylandSurface)>()
@@ -255,17 +258,19 @@ impl SpatilState {
         } else {
             1.0
         };
+        let mut changes = false;
         for entity in dimmed {
             let target = if wanted.contains(&entity) { 1.0 } else { 0.0 };
             let Ok(mut dim) = self.world.get::<&mut ModalDim>(entity) else {
                 continue;
             };
-            dim.0 = if dim.0 < target { (dim.0 + step).min(target) } else { (dim.0 - step).max(target) };
+            changes |= step_to(&mut dim.0, target, step);
             let gone = dim.0 <= 0.0 && target == 0.0;
             drop(dim);
             if gone {
                 let _ = self.world.remove_one::<ModalDim>(entity);
             }
         }
+        changes
     }
 }

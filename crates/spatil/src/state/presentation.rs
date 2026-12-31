@@ -12,7 +12,9 @@ use crate::scene::animation::{self, AnimSnapshot, OnComplete};
 use crate::scene::components::{
     Modal, ModalDim, OnGlass, Opening, Popup, Presentation, SteppedOut, Tethered, Transform, Transient, WaylandSurface, WindowState,
 };
+use crate::redraw::Next;
 use crate::state::SpatilState;
+use crate::state::jobs::step_to;
 
 impl SpatilState {
     /// The focused window's family root: window actions on a dialog act on its window.
@@ -428,7 +430,8 @@ impl SpatilState {
     }
 
     /// A spotlit window dims the world on its own output.
-    pub fn tick_backdrop(&mut self, dt_ms: f32) {
+    pub fn tick_backdrop(&mut self, dt_ms: f32) -> Next {
+        let mut changes = false;
         let dimming: Vec<String> = self
             .world
             .query::<(&Presentation, &WaylandSurface)>()
@@ -443,7 +446,8 @@ impl SpatilState {
         for name in names {
             let target = if dimming.contains(&name) { 1.0 } else { 0.0 };
             let current = dims.entry(name).or_insert(0.0);
-            *current = if *current < target { (*current + step).min(target) } else { (*current - step).max(target) };
+            changes |= step_to(current, target, step);
         }
+        Next::moving(changes)
     }
 }

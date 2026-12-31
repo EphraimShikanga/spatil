@@ -23,15 +23,28 @@ use crate::frame_stats::FrameStats;
 use crate::output::OutputInfo;
 use crate::renderer::{FrameDraw, LockView, RenderTarget};
 use crate::renderer::rotate::{Rotated, turned};
+use crate::redraw::{Next, Painting};
 use spatil_config::OutputModel;
 use crate::state::SpatilState;
 
 /// Scanout bookkeeping for one CRTC (unused nested).
 #[derive(Debug, Default, Clone, Copy)]
 pub struct Vblank {
+    /// When the last frame got there; None after a rest.
     pub last: Option<Duration>,
+    /// The same, until the next frame has taken its step from it.
+    pub landed: Option<Duration>,
     pub front: usize,
     pub first_flip_done: bool,
+}
+
+impl Vblank {
+    pub fn landed_at(&mut self, now: Duration, stats: &mut FrameStats) {
+        if let Some(last) = self.last.replace(now) {
+            stats.record_interval(now.saturating_sub(last).as_secs_f32() * 1000.0);
+        }
+        self.landed = Some(now);
+    }
 }
 
 /// The output's part of a session lock.
@@ -69,6 +82,7 @@ pub struct OutputSlot {
     pub idle_dimmed: bool,
     pub lock: LockSlot,
     pub last_frame: FrameDraw,
+    pub painting: Painting,
 }
 
 impl OutputSlot {
@@ -596,6 +610,7 @@ impl SpatilState {
             idle_dimmed: false,
             lock: LockSlot::default(),
             last_frame: FrameDraw::default(),
+            painting: Painting::default(),
         });
         if index == 0
             && let Some(old) = old_primary
@@ -609,6 +624,7 @@ impl SpatilState {
         self.repose_raised();
         self.sync_output_heads();
         self.sync_ddc();
+        self.wake("a screen");
         name
     }
 
@@ -684,6 +700,7 @@ impl SpatilState {
             self.outputs.active = primary.name().to_string();
         }
         self.repose_raised();
+        self.wake("a screen");
         tracing::info!("output {name} removed");
         Ok(slot)
     }
@@ -734,7 +751,6 @@ impl SpatilState {
         if let Some(slot) = self.outputs.get_mut(index) {
             slot.last_frame = frame;
         }
-        self.pictures_drawn();
         self.serve_pictures();
         frame
     }
@@ -911,11 +927,12 @@ impl SpatilState {
 
     /// The other outputs' own bodies finish their trips; leaving `independent`, they travel to
     /// the primary's and then give way to it.
-    pub(crate) fn tick_output_views(&mut self, dt_ms: f32) {
+    pub(crate) fn tick_output_views(&mut self, dt_ms: f32) -> Next {
         let independent = self.independent();
         if !independent && !self.outputs.views_settling {
-            return;
+            return Next::Rest;
         }
+        let mut moves = false;
         let (live, family) = (self.wgpu_state.body, self.wgpu_state.family());
         let travel = self.travel();
         let active = self.outputs.active.clone();
@@ -925,11 +942,14 @@ impl SpatilState {
                 slot.view.go(live.place(), travel);
             }
             slot.view.tick(dt_ms / 1000.0, Walk::default(), family);
+            moves |= slot.view.moving();
             settled &= !slot.view.moving() && slot.view.pose().close_to(live.pose());
         }
         if !independent && settled {
             self.outputs.views_settling = false;
+            moves = true;
         }
+        Next::moving(moves || self.outputs.views_settling)
     }
 
     /// Level, straight ahead, at eye height; another output in `independent` goes back to its
@@ -978,13 +998,14 @@ impl SpatilState {
         self.repose_raised();
     }
 
-    pub(crate) fn tick_lens_ease(&mut self, dt_ms: f32) {
+    pub(crate) fn tick_lens_ease(&mut self, dt_ms: f32) -> Next {
         if let Some(ease) = self.outputs.lens_ease.as_mut() {
             ease.elapsed_ms += dt_ms;
             if ease.elapsed_ms >= ease.duration_ms {
                 self.outputs.lens_ease = None;
             }
         }
+        Next::moving(self.outputs.lens_ease.is_some())
     }
 
     /// The camera that sees `point`: the one of the output under it.

@@ -14,6 +14,7 @@ use spatil_services::idle::{Act, Facts as StageFacts, Machine, Plan, Stage};
 use crate::shell::output_power::PowerCause;
 use crate::outputs::quad_in_view;
 use crate::scene::components::{Popup, Transform, WaylandSurface};
+use crate::redraw::Next;
 use crate::state::SpatilState;
 
 /// How often the stages and the lock screen are checked, drawn or not.
@@ -270,8 +271,9 @@ pub struct IdlePolicy {
 
 pub fn init_idle_policy(state: &mut SpatilState) {
     let inserted = state.loop_handle.insert_source(Timer::from_duration(POLICY_EVERY), |_, _, state: &mut SpatilState| {
-        // Frames do this too, but none are drawn in the background or with the screens off.
+        // Frames do this too, but a still screen has none.
         state.tick_session_lock();
+        state.tick_idle_holds();
         state.watch_starting_locker();
         state.run_idle_policy();
         TimeoutAction::ToDuration(POLICY_EVERY)
@@ -375,6 +377,8 @@ impl SpatilState {
         let before = self.idle_policy.machine.stage();
         let acts = self.idle_policy.machine.tick(&plan(&self.config.idle), &facts);
         self.apply_idle(before, acts);
+        let counted = self.shell.idle_countdown.is_some();
+        let now_ms = self.start_time.elapsed().as_secs_f64() * 1000.0;
         self.shell.idle_countdown = self
             .idle_policy
             .machine
@@ -385,12 +389,18 @@ impl SpatilState {
                     Stage::Suspend => IdleNext::Sleep,
                     Stage::Dim | Stage::Lock => IdleNext::Lock,
                 },
-                ends_ms: self.shell.now_ms + c.left_s * 1000.0,
+                ends_ms: now_ms + c.left_s * 1000.0,
                 length_ms: c.length_s * 1000.0,
             });
+        if self.shell.idle_countdown.is_some() != counted {
+            self.wake("the idle countdown");
+        }
     }
 
     fn apply_idle(&mut self, before: Option<Stage>, acts: Vec<Act>) {
+        if !acts.is_empty() {
+            self.wake("the idle stages");
+        }
         for act in acts {
             tracing::info!("idle: {act:?}");
             match act {
@@ -458,19 +468,21 @@ impl SpatilState {
 
     /// Once a frame: the dim's weight on the `[animation]` spring, for the overlay and the
     /// camera's step back.
-    pub fn tick_idle_dim(&mut self, dt_ms: f32) {
+    pub fn tick_idle_dim(&mut self, dt_ms: f32) -> Next {
         let target = self.idle_dimmed() as u8 as f32;
-        let (value, velocity) = spatil_world::spring::spring_step(
+        let (value, velocity, moves) = spatil_world::spring::spring_to(
             self.idle_policy.dim,
             self.idle_policy.dim_velocity,
             target,
             self.config.animation.spring_stiffness,
             self.config.animation.spring_damping,
             dt_ms / 1000.0,
+            spatil_hud::motion::UNSEEN,
         );
         self.idle_policy.dim = value.clamp(0.0, 1.0);
         self.idle_policy.dim_velocity = velocity;
         self.wgpu_state.idle_dim = self.idle_policy.dim;
+        Next::moving(moves)
     }
 
     /// The fixture's dim: dimmed with this countdown (of a 30s dim), or none and the dim gone at once.

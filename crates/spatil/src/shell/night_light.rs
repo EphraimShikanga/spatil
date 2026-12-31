@@ -2,6 +2,7 @@
 
 pub use spatil_hud::night_light::*;
 
+use crate::redraw::Next;
 use crate::state::SpatilState;
 
 impl SpatilState {
@@ -19,9 +20,10 @@ impl SpatilState {
         self.night_light.temperature = new.temperature;
     }
 
-    pub fn tick_night_light(&mut self, dt_ms: f32) {
-        self.night_light.tick(dt_ms);
+    pub fn tick_night_light(&mut self, dt_ms: f32) -> Next {
+        let changes = self.night_light.tick(dt_ms);
         self.wgpu_state.night_light = self.night_light.current();
+        Next::moving(changes)
     }
 
     pub fn night_light_report(&self) -> serde_json::Value {

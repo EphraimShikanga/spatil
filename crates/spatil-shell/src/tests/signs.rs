@@ -20,8 +20,8 @@ fn row(app: &str, does: &'static str) -> PrivacyRow {
 fn run(f: &mut Shell, ms: f32) {
     for _ in 0..(ms / 16.0) as usize {
         f.now_ms += 16.0;
-        f.tick_orb(16.0);
-        f.tick_tooltip(16.0);
+        let _ = f.tick_orb(16.0);
+        let _ = f.tick_tooltip(16.0);
     }
 }
 

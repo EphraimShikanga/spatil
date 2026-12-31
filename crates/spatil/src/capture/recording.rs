@@ -17,6 +17,7 @@ use super::choosing::{Purpose, Wanted};
 use super::{home, stamp_now, unique_path, user_dirs};
 use crate::children::ChildId;
 use crate::scene::components::WaylandSurface;
+use crate::redraw::Next;
 use crate::state::SpatilState;
 
 const RECORDER: &str = "spatil-record";
@@ -24,6 +25,7 @@ const RECORDER: &str = "spatil-record";
 const FINISHES_WITHIN: Duration = Duration::from_secs(10);
 /// PipeWire may name a recorder's microphone this long after it ended.
 const LINGERS: Duration = Duration::from_secs(2);
+const SECOND: Duration = Duration::from_secs(1);
 
 /// What is recorded.
 #[derive(Debug, Clone, PartialEq)]
@@ -260,6 +262,7 @@ impl SpatilState {
         let mut told = Vec::new();
         let source = Generic::new(said, Interest::READ, Mode::Level);
         let hear = self.loop_handle.insert_source(source, move |_, said, state: &mut SpatilState| {
+            state.wake("a recording");
             let mut bytes = [0u8; 1024];
             // SAFETY: read from, never closed or replaced.
             let came = unsafe { said.get_mut() }.read(&mut bytes).unwrap_or(0);
@@ -415,8 +418,13 @@ impl SpatilState {
     }
 
     /// Every frame: the time on the orb's line, and a recorder that doesn't come to its end.
-    pub(crate) fn tick_recording(&mut self) {
-        let Some(recording) = &self.capture.recordings.now else { return };
+    pub(crate) fn tick_recording(&mut self) -> Next {
+        let Some(recording) = &self.capture.recordings.now else { return Next::Rest };
+        let next = match (recording.stopping, recording.began) {
+            (Some(since), _) => Next::At((since + FINISHES_WITHIN).max(Instant::now() + SECOND)),
+            (None, Some(began)) => Next::At(began + SECOND * (began.elapsed().as_secs() as u32 + 1)),
+            (None, None) => Next::Rest,
+        };
         if recording.stopping.is_some_and(|since| since.elapsed() > FINISHES_WITHIN)
             && let Some(id) = recording.child
         {
@@ -424,6 +432,7 @@ impl SpatilState {
             self.children.kill(id);
         }
         self.show_recording();
+        next
     }
 
     fn show_recording(&mut self) {

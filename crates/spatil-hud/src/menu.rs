@@ -1,6 +1,6 @@
 use crate::render::panel::{PanelInstance, PanelKind};
 use crate::render::text::TextRun;
-use crate::motion::spring_step;
+use crate::motion::{UNSEEN, spring_to};
 
 const PAD_X: f32 = 12.0;
 const PAD_Y: f32 = 5.0;
@@ -97,19 +97,22 @@ impl MenuRuntime {
     }
 
     /// Eases the menu in or out and lays it out inside `zone`.
-    pub fn tick_in(&mut self, dt_ms: f32, font: &str, font_size: f32, zone: [f32; 4]) {
+    /// True: it still moves.
+    #[must_use]
+    pub fn tick_in(&mut self, dt_ms: f32, font: &str, font_size: f32, zone: [f32; 4]) -> bool {
         let dt = dt_ms / 1000.0;
         let target = if self.open.is_some() { 1.0 } else { 0.0 };
-        let (alpha, velocity) = spring_step(self.alpha, self.velocity, target, 240.0, 27.0, dt);
+        let (alpha, velocity, moves) = spring_to(self.alpha, self.velocity, target, 240.0, 27.0, dt, UNSEEN);
         self.alpha = alpha.clamp(0.0, 1.0);
         self.velocity = velocity;
         let Some(open) = &self.open else {
-            return;
+            return moves;
         };
         let (width, height, rows) = layout(open.level(), font, font_size);
         let rect = place(open.anchor, width, height, zone);
         self.rect = rect;
         self.rows = rows.into_iter().map(|(index, r)| (index, [rect[0] + r[0], rect[1] + r[1], r[2], r[3]])).collect();
+        moves
     }
 
     pub fn row_at(&self, point: impl Into<(f64, f64)>) -> Option<usize> {

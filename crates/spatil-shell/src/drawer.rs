@@ -7,7 +7,7 @@ use spatil_hud::text;
 use spatil_hud::menu::MenuNode;
 use spatil_hud::widgets::{InputKey, TextInput, hex, section_label};
 
-use crate::{Shell, Theme};
+use crate::{Next, Shell, Theme};
 use crate::finds::{SCREEN_ICON, self, DrawerWindow, DrawerWorkspace, Finds, Picture, Row, Target};
 use crate::geom::Point;
 use crate::system::Request;
@@ -315,13 +315,14 @@ impl DrawerRuntime {
     }
 
     /// The bottom edge glides to the last row of what was found.
-    fn tick_list(&mut self, dt: f32, zone: [f32; 4], still: bool) {
+    fn tick_list(&mut self, dt: f32, zone: [f32; 4], still: bool) -> bool {
         let to = self.list_in(zone).1;
         let there = still || self.clock <= 0.0 || (to - self.list).abs() < 0.5;
         self.list = if there { to } else { mix(to, self.list, (-GLIDES * dt).exp()) };
         self.scrolls_to = self.scrolls_to.clamp(0.0, self.furthest(zone));
         let far = self.scrolls_to - self.scroll;
         self.scroll = if still || far.abs() < 0.5 { self.scrolls_to } else { mix(self.scrolls_to, self.scroll, (-SCROLLS * dt).exp()) };
+        self.list != to || self.scroll != self.scrolls_to
     }
 
     /// How far the list can be scrolled.
@@ -433,14 +434,15 @@ impl DrawerRuntime {
         (self.scroll, self.scrolls_to) = (0.0, 0.0);
     }
 
-    pub(crate) fn tick(&mut self, dt: f32, theme: &Theme, zone: [f32; 4], waits: bool) {
+    /// True: it still moves.
+    pub(crate) fn tick(&mut self, dt: f32, theme: &Theme, zone: [f32; 4], waits: bool) -> bool {
         let (still, opens_s) = (theme.still, theme.drawer_s);
         self.fades = theme.fades;
         self.forgiving = theme.forgive_typos;
         if self.kinds != theme.finds {
             self.kinds.clone_from(&theme.finds);
         }
-        self.tick_list(dt, zone, theme.fades);
+        let glides = self.tick_list(dt, zone, theme.fades);
         let target = self.open as u8 as f32;
         self.clock = match self.open {
             _ if still => target,
@@ -453,6 +455,7 @@ impl DrawerRuntime {
             self.forget();
             self.crossing = None;
         }
+        self.clock != target || self.out() && glides
     }
 
     /// What the list holds in a drawer this wide, and how tall it is.
@@ -758,14 +761,16 @@ impl Shell {
         self.ask(Request::Pins(pins));
     }
 
-    pub(crate) fn tick_drawer(&mut self, dt: f32) {
+    pub(crate) fn tick_drawer(&mut self, dt: f32) -> Next {
         let waits = self.orb.open_value() > 0.05;
-        self.drawer.tick(dt, &self.theme, self.zone.to_f32(), waits);
+        let moves = self.drawer.tick(dt, &self.theme, self.zone.to_f32(), waits);
         let held = |p: &&Pressed| p.finger && !p.drags && self.now_ms - p.since_ms >= HELD_MS;
         if let Some((app, at)) = self.drawer.pressed.as_ref().filter(held).map(|p| (p.app, p.at)) {
             self.drawer.pressed = None;
             self.open_pin_menu(app, at);
         }
+        let holds = self.drawer.pressed.as_ref().filter(|p| p.finger && !p.drags).map(|p| p.since_ms + HELD_MS);
+        Next::moving(moves).or(Next::at(holds))
     }
 
     /// The drawer without a word of what is in it.

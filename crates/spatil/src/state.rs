@@ -2,12 +2,14 @@ pub mod asked;
 pub mod background;
 pub mod client;
 pub mod clipboard;
+pub mod commits;
 pub mod layers;
 pub mod lock;
 pub mod lock_phase;
 pub mod popups;
 pub mod subsurfaces;
 pub mod held_buffers;
+pub mod jobs;
 pub mod presentation;
 pub mod presentation_time;
 pub mod dialogs;
@@ -215,9 +217,7 @@ pub struct SpatilState {
     /// Autostart entries, hooks and the locker, ended on exit.
     pub children: crate::children::Children,
     pub x11: crate::x11::X11,
-    pub last_frame: std::time::Instant,
-    /// The last vblank that ticked the animations, from whichever output (DRM).
-    pub vblank_clock: Option<Duration>,
+    pub redraw: crate::redraw::Redraw,
     pub(crate) drag: Option<Drag>,
     pub(crate) pull: Option<Pull>,
     pub(crate) line_drag: Option<LineDrag>,
@@ -516,8 +516,7 @@ impl SpatilState {
             portal_told: false,
             children: Default::default(),
             x11: Default::default(),
-            last_frame: std::time::Instant::now(),
-            vblank_clock: None,
+            redraw: Default::default(),
             drag: None,
             pull: None,
             line_drag: None,
@@ -601,6 +600,8 @@ impl SpatilState {
         state.load_lid_actions(&config.session, true);
         state.init_keyboard();
         state.shell.card.night_light = state.night_light.enabled;
+        // A lock and a locker that is starting are watched whatever services there are.
+        crate::shell::idle::init_idle_policy(&mut state);
         if crate::shell::services::live_services() {
             let tray_requests = init_tray(&state.loop_handle);
             state.tray.attach(tray_requests);
@@ -608,7 +609,6 @@ impl SpatilState {
             state.power_requests = init_power(&state.loop_handle);
             state.calendar = crate::shell::calendar::init_calendar(&state.loop_handle);
             crate::shell::session::init_logind(&mut state);
-            crate::shell::idle::init_idle_policy(&mut state);
             state.bt_requests = init_bluetooth(&state.loop_handle);
             state.sound_requests = crate::shell::audio::init_sound(&state.loop_handle);
             state.net_requests = crate::shell::nm::init_nm(&state.loop_handle);
@@ -623,10 +623,8 @@ impl SpatilState {
         state
     }
 
-    /// Resolves the pending `wl_surface.frame()` callbacks of what `index` shows, so clients
-    /// draw their next frame. Called by both backends after an output presents a frame;
-    /// without it real clients freeze after their first.
-    pub fn reveal_pending(&mut self) {
+    /// Shows the windows that have waited long enough for a script to place them.
+    pub fn reveal_pending(&mut self) -> crate::redraw::Next {
         let timeout = Duration::from_millis(self.config.windows.map_timeout_ms);
         // One that only waits for an answer places no windows.
         let has_ipc = self.ipc_clients.iter().any(|client| !client.asks);
@@ -634,8 +632,13 @@ impl SpatilState {
         for &entity in &revealed {
             self.land_opened(entity);
         }
+        let waits = self.world.query::<&WaylandSurface>().iter()
+            .filter(|(_, surface)| !surface.visible)
+            .filter_map(|(_, surface)| surface.committed_at)
+            .min();
+        let next = crate::redraw::Next::at(waits.map(|since| since + timeout));
         if revealed.is_empty() || !self.config.animation.enabled {
-            return;
+            return next;
         }
         let mode = self.config.scene_graph.scene_mode();
         let open_ms = self.config.animation.open_ms;
@@ -666,6 +669,7 @@ impl SpatilState {
                 OnComplete::Remove,
             );
         }
+        next
     }
 
     fn raise_pending_spotlights(&mut self) {
@@ -682,68 +686,7 @@ impl SpatilState {
         }
     }
 
-    pub fn tick_animations(&mut self, dt_ms: f32) {
-        self.popups.cleanup();
-        self.raise_pending_spotlights();
-        self.update_hud_layout();
-        let dt_ms = dt_ms.min(50.0);
-        for id in animation::update(&mut self.world, dt_ms) {
-            self.wgpu_state.remove_texture(&id);
-        }
-        let physics = self.physics();
-        animation::integrate(&mut self.world, dt_ms, physics);
-        self.tick_opening(dt_ms);
-        self.tick_dialogs(dt_ms);
-        self.tick_switching(dt_ms);
-        self.tick_choosing();
-        self.tick_recording();
-        self.tick_watchers();
-        self.tick_waiting();
-        self.tick_giving(dt_ms);
-        self.tick_names_held(dt_ms);
-        self.follow_layout();
-        self.tick_carrying(dt_ms);
-        let family = self.standing_family();
-        let pace = self.travel_pace();
-        let was_moving = self.wgpu_state.body.moving();
-        self.wgpu_state.body.tick(dt_ms / 1000.0, pace, family);
-        self.hold_window();
-        let arrived = was_moving && !self.wgpu_state.body.moving();
-        if arrived && self.drag.is_none() && !self.travel.going() && !self.cursor.touched && !self.screen_off() {
-            self.point_again();
-        }
-        self.tick_output_views(dt_ms);
-        self.carry_raised();
-        self.carry_leaving();
-        self.carry_panels(dt_ms);
-        self.wgpu_state.scene_transition.tick(dt_ms);
-        self.tick_lens_ease(dt_ms);
-        self.tick_backdrop(dt_ms);
-        self.tick_glass();
-        self.tick_session_lock();
-        self.tick_night_light(dt_ms);
-        self.tick_idle_holds();
-        self.tick_idle_dim(dt_ms);
-        self.tick_shell(dt_ms);
-        self.flush_resize();
-        self.flush_line();
-        // Focus changes and moving windows both start or end constraints; never from inside
-        // focus_changed, which may run under the pointer's lock.
-        self.refresh_pointer_constraint();
-        self.refresh_shortcuts_inhibitors();
-        self.sync_input_method();
-        self.tell_modifiers();
-        self.update_cursor();
-        self.shell.publish_hud_text(&mut self.wgpu_state.hud);
-        self.draw_choosing();
-        self.wgpu_state.pose_world(&mut self.world);
-        self.derive_output_cameras();
-        self.tick_picked_icon(dt_ms);
-        self.tick_window_backs();
-        self.tick_scenery(dt_ms);
-    }
-
-    fn physics(&self) -> Physics {
+    pub(crate) fn physics(&self) -> Physics {
         Physics {
             damping: self.config.animation.damping,
             spring_stiffness: self.config.animation.spring_stiffness,
@@ -758,7 +701,9 @@ impl SpatilState {
         let Some(primary) = self.outputs.primary() else {
             return crate::frame_stats::FrameStats::new(false).report(backend, dmabuf, &self.commit_stats);
         };
-        primary.frame_stats.report(backend, dmabuf, &self.commit_stats)
+        let mut report = primary.frame_stats.report(backend, dmabuf, &self.commit_stats);
+        report["screens"] = self.painting_report();
+        report
     }
 
     pub fn reset_frame_stats(&mut self) {
@@ -766,14 +711,6 @@ impl SpatilState {
         for slot in self.outputs.iter_mut() {
             slot.frame_stats.reset();
         }
-    }
-
-    /// CPU-clock frame delta (winit backend). DRM uses the vblank timestamp instead.
-    pub fn cpu_dt_ms(&mut self) -> f32 {
-        let now = std::time::Instant::now();
-        let dt = (now - self.last_frame).as_secs_f32() * 1000.0;
-        self.last_frame = now;
-        dt
     }
 
     pub fn expect_centred_window(&mut self) {
@@ -912,6 +849,7 @@ impl SpatilState {
     }
 
     pub fn apply_config(&mut self, config: SpatilConfig) {
+        self.wake("the settings");
         self.keybindings = config.compile_keybindings();
         if config.shell.orb_corner != self.config.shell.orb_corner {
             self.forget_orb_corner();

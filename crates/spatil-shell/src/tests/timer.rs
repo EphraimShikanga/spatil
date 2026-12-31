@@ -84,7 +84,7 @@ fn shell() -> Shell {
 
 fn pass(shell: &mut Shell, ms: u64) {
     shell.timer.now += ms;
-    (0..60).for_each(|_| shell.tick_orb(16.0));
+    (0..60).for_each(|_| { let _ = shell.tick_orb(16.0); });
 }
 
 fn start(shell: &mut Shell, ms: u64) {
@@ -227,9 +227,9 @@ fn a_notification_goes_first_and_it_comes_back() {
     start(&mut shell, MINUTE);
     pass(&mut shell, MINUTE);
     shell.banner.arrival = Some((crate::sample::Alert::default(), 0.0));
-    shell.tick_orb(16.0);
+    let _ = shell.tick_orb(16.0);
     assert!(!shell.banner_shows_timer());
-    (0..300).for_each(|_| shell.tick_orb(16.0));
+    (0..300).for_each(|_| { let _ = shell.tick_orb(16.0); });
     assert!(shell.banner.arrival.is_none() && shell.banner_shows_timer());
 }
 

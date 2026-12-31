@@ -199,6 +199,7 @@ pub struct AgentRuntime {
     /// The phase came from IPC, so the stand-in timeline keeps its hands off.
     scripted: bool,
     level_fresh_ms: f32,
+    moves: bool,
 }
 
 impl AgentRuntime {
@@ -319,6 +320,12 @@ impl AgentRuntime {
         self.privacy_light.value.clamp(0.0, 1.0)
     }
 
+    /// Its look changes by itself, as of the last tick.
+    pub(crate) fn moves(&self) -> bool {
+        use AgentPhase::*;
+        self.moves || matches!(self.phase, Listening | Thinking | Answering | Done) || !self.scripted && matches!(self.phase, Working { .. })
+    }
+
     pub fn tick(&mut self, dt_ms: f32, stiffness: f32, damping: f32) -> AgentLook {
         use AgentPhase::*;
         let dt = dt_ms / 1000.0;
@@ -332,7 +339,8 @@ impl AgentRuntime {
         }
         let phase = self.phase;
         let on = |b: bool| b as u8 as f32;
-        let spring = |e: &mut Eased, target: f32| e.tick(target, stiffness, damping, dt);
+        let mut moves = false;
+        let mut spring = |e: &mut Eased, target: f32| moves |= e.tick(target, stiffness, damping, dt);
 
         let live = self.live_level();
         spring(&mut self.level, live);
@@ -351,12 +359,12 @@ impl AgentRuntime {
             let fraction = if total == 0 { 0.0 } else { (step.min(total) as f32) / total as f32 };
             self.progress.set(fraction);
         }
-        self.progress.tick(dt_ms);
         if phase == Done {
             self.park.snap(1.0 - sweep_curve(self.phase_ms / DONE_MS));
         } else {
             spring(&mut self.park, on(phase == WaitingForYou));
         }
+        self.moves = moves | self.progress.tick(dt_ms);
         if phase == Thinking {
             let tick = (self.phase_ms / THINK_STEP_MS).floor() as u32 % MARKS as u32;
             self.step_angle = std::f32::consts::TAU * tick as f32 / MARKS as f32;

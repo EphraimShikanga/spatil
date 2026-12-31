@@ -19,7 +19,7 @@ fn shell(look: FocusedOrb) -> Shell {
 fn run(shell: &mut Shell, seconds: f32) {
     for _ in 0..(seconds * 60.0) as usize {
         shell.now_ms += 1000.0 / 60.0;
-        shell.tick_orb(1000.0 / 60.0);
+        let _ = shell.tick_orb(1000.0 / 60.0);
     }
 }
 
@@ -175,7 +175,7 @@ fn what_it_has_to_say_brings_it_back() {
 #[test]
 fn music_alone_does_not_keep_it_out_but_a_media_key_does() {
     let mut f = shell(FocusedOrb::Rim);
-    f.system.now_playing = Some(NowPlaying { title: "Evening mix".into(), artist: String::new(), playing: true, progress: 0.3 });
+    f.system.now_playing = Some(NowPlaying { title: "Evening mix".into(), artist: String::new(), playing: true, progress: 0.3, lasts_ms: 0.0 });
     run(&mut f, 2.0);
     assert!(!f.orb_whole());
     f.flash_crown();
@@ -187,10 +187,10 @@ fn music_alone_does_not_keep_it_out_but_a_media_key_does() {
 fn with_animations_off_it_changes_at_once() {
     let mut f = shell(FocusedOrb::Rim);
     f.theme.fades = true;
-    f.tick_orb(16.0);
+    let _ = f.tick_orb(16.0);
     assert_eq!(f.small(), 1.0);
     f.focused = false;
-    f.tick_orb(16.0);
+    let _ = f.tick_orb(16.0);
     assert_eq!(f.small(), 0.0);
 }
 

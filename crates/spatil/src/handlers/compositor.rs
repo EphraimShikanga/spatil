@@ -1,11 +1,14 @@
+use std::sync::Mutex;
+use std::sync::atomic::{AtomicBool, Ordering};
+
 use smithay::reexports::wayland_server::protocol::wl_buffer::WlBuffer;
 use smithay::reexports::wayland_server::protocol::wl_shm;
 use smithay::reexports::wayland_server::protocol::wl_surface::WlSurface;
 use smithay::reexports::wayland_server::{Client, Resource};
 use smithay::wayland::buffer::BufferHandler;
 use smithay::wayland::compositor::{
-    BufferAssignment, CompositorClientState, CompositorHandler, CompositorState, SurfaceAttributes,
-    TraversalAction, is_sync_subsurface, with_states, with_surface_tree_downward,
+    BufferAssignment, CompositorClientState, CompositorHandler, CompositorState, SurfaceAttributes, SurfaceData,
+    TraversalAction, add_pre_commit_hook, is_sync_subsurface, with_states, with_surface_tree_downward,
 };
 use smithay::backend::allocator::Buffer;
 use smithay::reexports::wayland_server::backend::ObjectId;
@@ -16,6 +19,7 @@ use smithay::wayland::viewporter::{ViewportCachedState, ensure_viewport_valid};
 use smithay::wayland::shm::{self, ShmHandler, ShmState};
 use smithay::{delegate_compositor, delegate_fractional_scale, delegate_shm, delegate_single_pixel_buffer, delegate_viewporter};
 
+use crate::scene::components::WaylandSurface;
 use crate::state::SpatilState;
 use crate::state::client::ClientState;
 use crate::state::held_buffers::attached_buffer;
@@ -52,8 +56,13 @@ impl CompositorHandler for SpatilState {
             .compositor_state
     }
 
+    fn new_surface(&mut self, surface: &WlSurface) {
+        add_pre_commit_hook::<Self, _>(surface, |_, _, surface| note_attached(surface));
+    }
+
     fn destroyed(&mut self, surface: &WlSurface) {
         self.drop_held_buffer(surface);
+        self.wake("something closed");
         self.cursor_surface_destroyed(surface);
         if is_subsurface(surface) {
             self.despawn_subsurface(&surface.id());
@@ -64,14 +73,26 @@ impl CompositorHandler for SpatilState {
         self.popups.commit(surface);
         self.hold_committed_buffers(surface);
         if self.commit_cursor_surface(surface) {
+            self.pointer_drew(surface);
             return;
         }
+        let size = self.size_shown(surface);
         self.commit_shown(surface);
         self.picture_changed(surface);
+        if self.size_shown(surface) != size {
+            // Its neighbours, its dialogs and the room it has follow.
+            self.wake("a window's size");
+        }
+        self.follow_commit(surface);
     }
 }
 
 impl SpatilState {
+    fn size_shown(&self, surface: &WlSurface) -> Option<(u32, u32)> {
+        let entity = self.entity_for_surface(&surface.id())?;
+        self.world.get::<&WaylandSurface>(entity).ok().map(|s| s.size)
+    }
+
     fn commit_shown(&mut self, surface: &WlSurface) {
         if is_subsurface(surface) {
             note_subsurface_commit(surface);
@@ -209,6 +230,11 @@ impl SpatilState {
             return;
         }
 
+        if self.wgpu_state.has_quad(&target_surface_id) && with_states(surface, |states| already_copied(states, &buffer)) {
+            self.apply_surface_view(&target_surface_id, crop, size);
+            return;
+        }
+
         // Software path: copy SHM bytes out of the client's pool and upload.
         let upload_started = std::time::Instant::now();
         let import_result = shm::with_buffer_contents(&buffer, |ptr, len, data| {
@@ -254,6 +280,7 @@ impl SpatilState {
                     has_alpha,
                 );
                 self.commit_stats.record_shm_upload(upload_started.elapsed());
+                with_states(surface, |states| note_copied(states, &buffer));
                 self.apply_surface_view(&target_surface_id, crop, size);
             }
             Ok(None) => {
@@ -271,6 +298,42 @@ impl SpatilState {
         self.set_window_size(id, size.0, size.1);
         self.anchor_resized_window(id);
     }
+}
+
+/// The buffer whose pixels a surface's texture has.
+#[derive(Default)]
+struct Copied(Mutex<Option<ObjectId>>);
+
+/// An app attached a buffer, perhaps the one it shows already, since its last picture was copied.
+/// Some say no more than that when they have drawn.
+#[derive(Default)]
+struct Attached(AtomicBool);
+
+fn note_attached(surface: &WlSurface) {
+    with_states(surface, |states| {
+        if matches!(states.cached_state.get::<SurfaceAttributes>().pending().buffer, Some(BufferAssignment::NewBuffer(_))) {
+            states.data_map.insert_if_missing_threadsafe(Attached::default);
+            states.data_map.get::<Attached>().unwrap().0.store(true, Ordering::Relaxed);
+        }
+    });
+}
+
+/// Whether it did since this was last asked.
+pub(crate) fn take_attached(states: &SurfaceData) -> bool {
+    states.data_map.get::<Attached>().is_some_and(|attached| attached.0.swap(false, Ordering::Relaxed))
+}
+
+fn note_copied(states: &SurfaceData, buffer: &WlBuffer) {
+    states.data_map.insert_if_missing_threadsafe(Copied::default);
+    *states.data_map.get::<Copied>().unwrap().0.lock().unwrap() = Some(buffer.id());
+}
+
+/// Whether the commit brought no buffer and no damage.
+fn already_copied(states: &SurfaceData, buffer: &WlBuffer) -> bool {
+    let attached = states.data_map.get::<Attached>().is_some_and(|attached| attached.0.load(Ordering::Relaxed));
+    !attached
+        && states.cached_state.get::<SurfaceAttributes>().current().damage.is_empty()
+        && states.data_map.get::<Copied>().is_some_and(|copied| copied.0.lock().unwrap().as_ref() == Some(&buffer.id()))
 }
 
 fn buffer_size(buffer: &WlBuffer) -> Option<(u32, u32)> {

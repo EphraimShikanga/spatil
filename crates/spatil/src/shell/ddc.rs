@@ -44,6 +44,7 @@ pub fn init_ddc(state: &SpatilState) -> Option<DdcMonitors> {
     }
     let (tx, rx) = channel::<DdcEvent>();
     let inserted = state.loop_handle.insert_source(rx, |event, _, state: &mut SpatilState| {
+        state.wake("brightness");
         if let Event::Msg(event) = event
             && state.ddc.as_mut().is_some_and(|d| d.apply(event))
         {

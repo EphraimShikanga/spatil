@@ -8,6 +8,7 @@ use smithay::reexports::wayland_server::backend::ClientId;
 
 use super::orders::{Asker, Order, Source};
 use super::sessions::{pid_of, program_of};
+use crate::redraw::Next;
 use crate::state::SpatilState;
 
 /// A program that takes one picture is not watching. It is once it asks for a second of the same
@@ -59,6 +60,16 @@ pub struct Watchers {
 /// Whether a second request makes it watching, or starts the count again.
 fn watches(since_last: Duration) -> bool {
     since_last < SECOND_WITHIN
+}
+
+/// When `over` may turn true by itself.
+fn over_at(alive: bool, asked: Instant, lit: Option<Instant>, portal: bool) -> Option<Instant> {
+    match lit {
+        Some(_) if alive => None,
+        Some(lit) if portal => Some(lit + LIT_AT_LEAST),
+        Some(lit) => Some((lit + LIT_AT_LEAST).max(asked + DONE_AFTER)),
+        None => Some(asked + SECOND_WITHIN),
+    }
 }
 
 /// It has stopped, and the light has been on long enough.
@@ -149,10 +160,7 @@ impl SpatilState {
     }
 
     /// Every frame: drops who has stopped.
-    pub(crate) fn tick_watchers(&mut self) {
-        if self.capture.watchers.seen.is_empty() {
-            return;
-        }
+    pub(crate) fn tick_watchers(&mut self) -> Next {
         let gone: Vec<u64> = self.capture.watchers.seen.iter()
             .filter(|seen| over(self.still_capturing(seen), seen.asked.elapsed(), seen.lit.map(|at| at.elapsed()), seen.portal.is_some()))
             .map(|seen| seen.id)
@@ -161,6 +169,8 @@ impl SpatilState {
             self.capture.watchers.seen.retain(|seen| !gone.contains(&seen.id));
             self.sync_privacy();
         }
+        let seen = self.capture.watchers.seen.iter();
+        Next::at(seen.filter_map(|seen| over_at(self.still_capturing(seen), seen.asked, seen.lit, seen.portal.is_some())).min())
     }
 
     /// PipeWire says who takes a picture the portal hands out. Its streams and our sessions begin in

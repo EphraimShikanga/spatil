@@ -1,11 +1,15 @@
+use std::os::fd::{AsFd, AsRawFd, BorrowedFd};
 use std::sync::Arc;
-use std::time::Instant;
+use std::time::{Duration, Instant};
 
 use smithay::reexports::calloop::EventLoop as CalloopEventLoop;
+use smithay::reexports::calloop::generic::Generic;
+use smithay::reexports::calloop::{Interest, LoopHandle, LoopSignal, Mode, PostAction};
 use smithay::reexports::wayland_server::DisplayHandle;
 use winit::application::ApplicationHandler;
 use winit::event::{DeviceEvent, DeviceId, WindowEvent};
 use winit::event_loop::{ActiveEventLoop, EventLoop};
+use winit::platform::pump_events::{EventLoopExtPumpEvents, PumpStatus};
 use winit::platform::wayland::WindowAttributesExtWayland;
 use winit::window::{Window, WindowId};
 use spatil_config::SpatilConfig;
@@ -13,6 +17,7 @@ use spatil_config::SpatilConfig;
 use crate::backend::{self, OutputTarget, nested};
 use crate::output::OutputInfo;
 use crate::outputs::{NewOutput, OutputRequest, OutputSpec};
+use crate::redraw::{Paint, Painted};
 use crate::renderer::WgpuState;
 use crate::state::SpatilState;
 
@@ -26,7 +31,8 @@ struct SpatilApp {
     /// window dropped while a host configure for it is still queued panics inside winit.
     retired: Vec<NestedTarget>,
     display_handle: DisplayHandle,
-    calloop: CalloopEventLoop<'static, SpatilState>,
+    loop_handle: LoopHandle<'static, SpatilState>,
+    loop_signal: LoopSignal,
     config: SpatilConfig,
     _config_watcher: Option<notify::RecommendedWatcher>,
     socket_name: String,
@@ -109,11 +115,34 @@ impl SpatilState {
             target.surface_config.height = size.height.max(1);
             target.surface.configure(&device, &target.surface_config);
         }
-        target.window.request_redraw();
         if resized {
             self.resize_output(&name, size.width, size.height);
             self.outputs.relayout();
         }
+        self.wake("a screen");
+    }
+
+    /// The host has shown the last frame of window `index`, or wants one.
+    fn window_answered(&mut self, index: usize) {
+        let Some(slot) = self.outputs.get_mut(index) else { return };
+        let painting = &mut slot.painting;
+        let hidden = std::mem::take(&mut painting.unanswered);
+        let flying = matches!(painting.paint, Paint::Flying { .. });
+        painting.paint.land();
+        if hidden || !flying {
+            painting.want("the host's window");
+        }
+    }
+
+    pub(crate) fn paint_window(&mut self, index: usize) -> Painted {
+        let hidden = self.outputs.get(index).is_some_and(|slot| slot.painting.unanswered);
+        // The host would keep us waiting for a picture that nobody sees.
+        let acquire = move |state: &mut Self, index| if hidden { None } else { acquire_window(state, index) };
+        let shown = self.draw_frame(index, acquire, present_window);
+        if shown && let Some(target) = self.outputs.get(index).and_then(|slot| slot.target.nested()) {
+            target.window.request_redraw();
+        }
+        if shown || hidden { Painted::Flying } else { Painted::Not }
     }
 }
 
@@ -137,11 +166,10 @@ impl SpatilApp {
         let render_size = (surface_config.width, surface_config.height);
         state.add_output(NewOutput {
             info,
-            target: OutputTarget::Nested(nested_target(window.clone(), surface, surface_config)),
+            target: OutputTarget::Nested(nested_target(window, surface, surface_config)),
             target_size: render_size,
         });
         state.note_scale(&name, spec);
-        window.request_redraw();
     }
 
     fn retire(&mut self, target: OutputTarget) {
@@ -216,8 +244,8 @@ impl ApplicationHandler for SpatilApp {
             let render_size = (surface_config.width, surface_config.height);
             let mut state = SpatilState::new(
                 self.display_handle.clone(),
-                self.calloop.handle(),
-                self.calloop.get_signal(),
+                self.loop_handle.clone(),
+                self.loop_signal.clone(),
                 wgpu_state,
                 self.config.clone(),
             );
@@ -242,8 +270,9 @@ impl ApplicationHandler for SpatilApp {
         }
     }
 
-    fn about_to_wait(&mut self, _event_loop: &ActiveEventLoop) {
+    fn about_to_wait(&mut self, event_loop: &ActiveEventLoop) {
         self.retired.clear();
+        self.serve_output_requests(event_loop);
     }
 
     fn device_event(&mut self, _event_loop: &ActiveEventLoop, _device: DeviceId, event: DeviceEvent) {
@@ -262,7 +291,6 @@ impl ApplicationHandler for SpatilApp {
     }
 
     fn window_event(&mut self, event_loop: &ActiveEventLoop, id: WindowId, event: WindowEvent) {
-        self.serve_output_requests(event_loop);
         let state = if let Some(state) = &mut self.state {
             state
         } else {
@@ -306,10 +334,12 @@ impl ApplicationHandler for SpatilApp {
             WindowEvent::CursorEntered { .. } => {
                 self.hovered.insert(id);
                 state.cursor.inside = true;
+                state.wake("the pointer");
             }
             WindowEvent::CursorLeft { .. } => {
                 self.hovered.remove(&id);
                 state.cursor.inside = !self.hovered.is_empty();
+                state.wake("the pointer");
             }
             WindowEvent::CursorMoved { position, .. } => {
                 state.handle_pointer_motion(index, position);
@@ -331,23 +361,12 @@ impl ApplicationHandler for SpatilApp {
                     state.release_keys(|_| true);
                 }
                 state.borrow_focus(focused);
+                state.wake("the window's focus");
             }
+            // Shown again: the host has kept none of it.
+            WindowEvent::Occluded(false) => state.wake("the window is seen again"),
             WindowEvent::RedrawRequested => {
-                let dark = state.output_dark(index);
-                if !dark {
-                    state.draw_frame(index, acquire_window, present_window);
-                }
-                let wait = if dark { 16 } else { 1 };
-                self.calloop.dispatch(Some(std::time::Duration::from_millis(wait)), state).unwrap();
-                state.send_answers();
-                if state.should_quit {
-                    event_loop.exit();
-                    return;
-                }
-                // By window: the dispatch may have removed an output and moved the slots.
-                if let Some(target) = state.nested_slot(id).and_then(|i| state.outputs.get(i)).and_then(|s| s.target.nested()) {
-                    target.window.request_redraw();
-                }
+                state.window_answered(index);
             }
             _ => (),
         }
@@ -386,6 +405,10 @@ fn acquire_window(state: &mut SpatilState, index: usize) -> Option<(wgpu::Surfac
 }
 
 fn present_window(state: &mut SpatilState, index: usize, texture: wgpu::SurfaceTexture) {
+    // Asks the host to say when it has shown this one.
+    if let Some(target) = state.outputs.get(index).and_then(|s| s.target.nested()) {
+        target.window.pre_present_notify();
+    }
     state.wgpu_state.queue.present(texture);
     let device = state.wgpu_state.device.clone();
     if let Some(target) = state.outputs.get_mut(index).and_then(|s| s.target.nested_mut())
@@ -409,10 +432,52 @@ fn nested_output(window: &Window) -> OutputInfo {
     OutputInfo::nested(size.width as i32, size.height as i32, refresh_of(window))
 }
 
+/// winit's own file descriptor, readable when the host said something.
+struct Host(std::os::fd::RawFd);
+
+impl Host {
+    /// # Safety
+    /// `event_loop` must outlive what is made of it.
+    unsafe fn of(event_loop: &EventLoop<()>) -> Self {
+        Self(event_loop.as_raw_fd())
+    }
+}
+
+impl AsFd for Host {
+    fn as_fd(&self) -> BorrowedFd<'_> {
+        // SAFETY: by the promise made to `Host::of`.
+        unsafe { BorrowedFd::borrow_raw(self.0) }
+    }
+}
+
+/// Our loop runs, and winit is a source in it: with nothing to draw, apps and timers are still heard.
+fn run_in_window(event_loop: &mut EventLoop<()>, calloop: &mut CalloopEventLoop<'static, SpatilState>, app: &mut SpatilApp) {
+    let mut exits = false;
+    let mut pump = |app: &mut SpatilApp| matches!(event_loop.pump_app_events(Some(Duration::ZERO), app), PumpStatus::Exit(_));
+    while !exits {
+        exits = pump(app);
+        let Some(state) = app.state.as_mut() else { continue };
+        let painted = state.paint_screens();
+        state.send_answers();
+        if state.should_quit {
+            break;
+        }
+        // Presenting reads the host's socket, so what it said may be waiting in memory.
+        let wait = painted.then_some(Duration::ZERO);
+        if let Err(err) = calloop.dispatch(wait, state) {
+            tracing::error!("event loop: {err}");
+            break;
+        }
+    }
+    if !exits && let Some(state) = app.state.as_mut() {
+        state.send_answers();
+    }
+}
+
 pub fn run(config: SpatilConfig) {
-    let event_loop = EventLoop::new().unwrap();
+    let mut event_loop = EventLoop::new().unwrap();
     let backend::Harness {
-        calloop,
+        mut calloop,
         display_handle,
         config_watcher,
         socket_name,
@@ -430,13 +495,21 @@ pub fn run(config: SpatilConfig) {
         retired: Vec::new(),
         hovered: Default::default(),
         display_handle,
-        calloop,
+        loop_handle: calloop.handle(),
+        loop_signal: calloop.get_signal(),
         config,
         _config_watcher: config_watcher,
         socket_name,
     };
 
-    event_loop.run_app(&mut app).unwrap();
+    // SAFETY: `event_loop` outlives `calloop`'s last turn, below.
+    let host = Generic::new(unsafe { Host::of(&event_loop) }, Interest::READ, Mode::Level);
+    let watched = calloop.handle().insert_source(host, |_, _, _: &mut SpatilState| Ok(PostAction::Continue));
+    if let Err(err) = watched {
+        tracing::error!("Spatil cannot start: the desktop's events can't be watched: {err}");
+        std::process::exit(1);
+    }
+    run_in_window(&mut event_loop, &mut calloop, &mut app);
     if let Some(state) = app.state.as_mut() {
         state.shutdown();
     }

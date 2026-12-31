@@ -33,3 +33,16 @@ fn a_program_is_named_by_its_file() {
     assert_eq!(as_a_name("wf-recorder"), "Wf-recorder");
     assert_eq!(as_a_name(""), "A program");
 }
+
+#[test]
+fn the_moment_it_is_looked_at_again_is_when_it_is_over() {
+    let asked = Instant::now();
+    for (lit, portal) in [(None, false), (Some(SECOND / 10), false), (Some(SECOND * 9), false), (Some(SECOND / 10), true)] {
+        let since = lit.map(|ago| asked + SECOND * 9 - ago);
+        let at = over_at(false, asked, since, portal).expect("it ends by itself");
+        let is_over = |now: Instant| over(false, now - asked, since.map(|lit| now.saturating_duration_since(lit)), portal);
+        assert!(is_over(at), "too early for {lit:?}, {portal}");
+        assert!(!is_over(at - Duration::from_millis(1)), "too late for {lit:?}, {portal}");
+    }
+    assert_eq!(over_at(true, asked, Some(asked), false), None, "while it runs nothing ends it");
+}

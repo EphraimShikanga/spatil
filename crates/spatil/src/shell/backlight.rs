@@ -13,9 +13,9 @@ pub fn init_backlight(loop_handle: &LoopHandle<'static, SpatilState>, backlight:
     let (tx, rx) = channel::<Level>();
     let inserted = loop_handle.insert_source(rx, |event, _, state: &mut SpatilState| {
         if let Event::Msg(level) = event
-            && let Some(backlight) = state.backlight.as_mut()
+            && state.backlight.as_mut().is_some_and(|backlight| backlight.apply(level))
         {
-            backlight.apply(level);
+            state.wake("brightness");
         }
     });
     if let Err(err) = inserted {

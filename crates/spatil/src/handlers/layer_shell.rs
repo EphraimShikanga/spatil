@@ -21,6 +21,7 @@ impl WlrLayerShellHandler for SpatilState {
         layer: Layer,
         namespace: String,
     ) {
+        self.wake("a panel");
         if matches!(layer, Layer::Background | Layer::Bottom) {
             tracing::warn!(
                 %namespace,
@@ -46,6 +47,7 @@ impl WlrLayerShellHandler for SpatilState {
     }
 
     fn layer_destroyed(&mut self, surface: LayerSurface) {
+        self.wake("a panel");
         let wl_surface = surface.wl_surface().clone();
         self.outputs.bound_layers.remove(&wl_surface.id());
         self.despawn_layer_popups(&wl_surface);
@@ -64,6 +66,7 @@ impl WlrLayerShellHandler for SpatilState {
     }
 
     fn new_popup(&mut self, _parent: LayerSurface, popup: PopupSurface) {
+        self.wake("a panel's menu");
         let popup = PopupKind::Xdg(popup);
         if let Err(err) = self.popups.track_popup(popup.clone()) {
             tracing::warn!("failed to track layer popup: {err}");

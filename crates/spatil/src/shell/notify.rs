@@ -144,6 +144,7 @@ fn until_midnight(now: &Stamp) -> Duration {
 pub fn init_notifications(state: &mut SpatilState) {
     let (tx, rx) = channel::<NotifyEvent>();
     let inserted = state.loop_handle.insert_source(rx, |event, _, state: &mut SpatilState| {
+        state.wake("a message");
         if let Event::Msg(event) = event {
             state.on_notify_event(event);
         }

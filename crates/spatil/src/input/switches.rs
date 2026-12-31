@@ -7,6 +7,7 @@ use crate::state::SpatilState;
 
 impl SpatilState {
     pub fn dispatch_lid(&mut self, closed: bool) {
+        self.wake("the lid");
         if !closed {
             self.note_input();
             self.set_output_power(true, crate::shell::output_power::PowerCause::Lid);
@@ -34,6 +35,7 @@ impl SpatilState {
     }
 
     pub fn dispatch_tablet_mode(&mut self, on: bool) {
+        self.wake("the lid");
         self.broadcast_event(&SpatilEvent::with_data("tablet_mode", serde_json::json!({ "on": on })));
     }
 

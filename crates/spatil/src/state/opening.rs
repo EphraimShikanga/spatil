@@ -10,7 +10,9 @@ use spatil_world::growth::{Drawn, Growth};
 
 use crate::scene::animation::{AnimSnapshot, OnComplete, Tween, tween_entity};
 use crate::scene::components::{Leaving, OnGlass, Opening, Presentation, Spring, Transform, Velocity, WaylandSurface};
+use crate::redraw::Next;
 use crate::state::SpatilState;
+use crate::state::jobs::in_ms;
 use crate::state::glass::NEARLY;
 
 /// How long what a new window doesn't hide takes to fade away under it.
@@ -209,23 +211,31 @@ impl SpatilState {
         })
     }
 
-    pub(crate) fn tick_opening(&mut self, dt_ms: f32) {
+    pub(crate) fn tick_opening(&mut self, dt_ms: f32) -> Next {
+        let passed = self.passed_ms(dt_ms) / 1000.0;
+        let mut next = Next::Rest;
         let mut done: Vec<Entity> = Vec::new();
         for (window, (opening, surface, on, raised)) in
             self.world.query_mut::<(&mut Opening, &WaylandSurface, Option<&OnGlass>, Option<&Presentation>)>()
         {
-            opening.0.tick(dt_ms / 1000.0);
+            opening.0.tick(if opening.0.grows() { dt_ms / 1000.0 } else { passed });
             if surface.closing || on.is_none() && raised.is_none() || opening.0.over_and_done() {
                 done.push(window);
+            } else {
+                next = next.or(if opening.0.grows() { Next::Now } else { in_ms(opening.0.finds_size_for() * 1000.0) });
             }
         }
+        // What was under it may go now.
+        let ended = !done.is_empty();
         for window in done {
             let _ = self.world.remove_one::<Opening>(window);
         }
-        self.tick_leaving(dt_ms);
+        next.or(Next::moving(self.tick_leaving(dt_ms) || ended))
     }
 
-    fn tick_leaving(&mut self, dt_ms: f32) {
+    /// True: one fades.
+    fn tick_leaving(&mut self, dt_ms: f32) -> bool {
+        let mut fades = false;
         let leaving: Vec<(Entity, Entity, String)> =
             self.world.query::<&Leaving>().iter().map(|(window, l)| (window, l.under, l.output.clone())).collect();
         let mut back: Vec<Entity> = Vec::new();
@@ -241,6 +251,7 @@ impl SpatilState {
                     l.left -= dt_ms / FADES_MS;
                     l.left <= 0.0 || l.drawn.opacity <= 0.0
                 });
+                fades |= !gone;
                 if gone {
                     self.appear_at_home(window);
                 }
@@ -254,6 +265,7 @@ impl SpatilState {
         for window in back {
             self.send_home(window);
         }
+        fades
     }
 
     /// A window held under another goes to its place, as it does from the glass.

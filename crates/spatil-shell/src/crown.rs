@@ -8,7 +8,7 @@ use spatil_hud::render::text::TextRun;
 use spatil_hud::text::REGULAR;
 use spatil_hud::widgets::{inside, with_alpha};
 
-use crate::Shell;
+use crate::{Next, Shell};
 use crate::system::{MediaRequest, Request};
 use spatil_hud::render::HudRenderer;
 
@@ -230,7 +230,7 @@ impl Shell {
         true
     }
 
-    pub fn tick_crown(&mut self, dt_ms: f32) {
+    pub(crate) fn tick_crown(&mut self, dt_ms: f32) -> Next {
         let (stiffness, damping) = (
             self.theme.stiffness,
             self.theme.damping,
@@ -248,12 +248,21 @@ impl Shell {
         // A banner lies over the side the crown faces, so the crown steps aside for it.
         let visible = self.system.now_playing.is_some() && self.banner_rect().is_none() && !level && self.orb_whole();
         let crown = &mut self.crown;
-        crown.shown.tick(visible as u8 as f32, stiffness, damping, dt);
+        let mut moves = crown.shown.tick(visible as u8 as f32, stiffness, damping, dt);
         let target = out as u8 as f32;
         crown.strip.set(target);
-        crown.strip.tick(dt_ms);
+        moves |= crown.strip.tick(dt_ms);
         crown.strip_alpha.set(target);
-        crown.strip_alpha.tick(dt_ms);
+        moves |= crown.strip_alpha.tick(dt_ms);
+        let ends = flashing.then_some(self.crown.flash_until).flatten();
+        Next::moving(moves).or(Next::at(ends)).or(self.track_moves(out))
+    }
+
+    /// The line under the title is a pixel longer.
+    fn track_moves(&self, out: bool) -> Next {
+        let Some(now) = self.system.now_playing.as_ref().filter(|now| out && now.playing && now.progress < 1.0) else { return Next::Rest };
+        let pixels = self.crown.geometry.map_or(0.0, |g| g.line[2]);
+        if now.lasts_ms <= 0.0 || pixels < 1.0 { Next::Rest } else { self.after(f64::from(now.lasts_ms / pixels)) }
     }
 
     pub fn crown_rect(&self) -> Option<[f32; 4]> {
