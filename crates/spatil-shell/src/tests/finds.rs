@@ -84,7 +84,7 @@ fn a_row_says_what_enter_does() {
     assert_eq!(says(Target::Window(4)), row("Trip to Zanzibar", "Go to this window in Writing", "Zen"));
     assert_eq!(says(Target::Workspace(1)), row("Writing", "Go to this workspace", "3 windows"));
     assert_eq!(says(Target::Workspace(2)), row("Workspace 2", "Go to this workspace", "Empty"));
-    assert_eq!(says(Target::Panel(Panel::Wifi)), row("Wi-Fi", "Open this panel", "Familiar"));
+    assert_eq!(says(Target::Panel(Panel::Wifi)), row("Wi-Fi", "Open this panel", "Control centre"));
     assert_eq!(says(Target::App("zed".into())), row("Zed", "New window", ""));
     assert_eq!(says(Target::Window(5)), None);
 }

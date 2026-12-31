@@ -69,7 +69,7 @@ fn the_orb_opens_the_card_above_its_corner_and_closes_again() {
     assert!(d.key("Escape", false));
     run(&mut d, 900.0);
     assert!(!d.shell.orb_expanded());
-    assert!(!d.press(Point::new(200.0, 200.0), false), "a press beside Familiar is the page's");
+    assert!(!d.press(Point::new(200.0, 200.0), false), "a press beside the shell is the page's");
 }
 
 #[test]

@@ -242,7 +242,7 @@ impl Finds {
             }
             Target::Panel(panel) => {
                 let PanelWords(_, name, icon, _) = words_of(*panel)?;
-                Row { picture: Picture::Icon(icon), name: name.to_string(), does: "Open this panel".into(), kind: "Familiar".into() }
+                Row { picture: Picture::Icon(icon), name: name.to_string(), does: "Open this panel".into(), kind: "Control centre".into() }
             }
             Target::Record => {
                 Row { picture: Picture::Icon("record"), name: RECORD.into(), does: "Choose what to record, and its sound".into(), kind: "Capture".into() }

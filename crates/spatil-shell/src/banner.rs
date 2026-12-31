@@ -3,7 +3,7 @@
 use std::hash::{DefaultHasher, Hash, Hasher};
 
 use crate::geom::Point;
-use spatil_config::{Corner, parse_hex_color};
+use spatil_config::{AGENT_NAME, Corner, parse_hex_color};
 use spatil_hud::motion::{EASE, EASE_OUT, Tween, cubic_bezier};
 use spatil_hud::render::HudRenderer;
 use spatil_hud::render::panel::PanelInstance;
@@ -457,7 +457,7 @@ impl Shell {
                 let line = 13.0 * 1.4;
                 let block = NORMAL * 11.0 + 3.0 + line * lines.len().max(1) as f32;
                 let top = rect[1] + (rect[3] - block) * 0.5 + rise;
-                paint.line(&mut runs, "Familiar", x, top, 11.0, REGULAR, ink.label);
+                paint.line(&mut runs, AGENT_NAME, x, top, 11.0, REGULAR, ink.label);
                 for (i, l) in lines.iter().enumerate() {
                     let line_top = top + NORMAL * 11.0 + 3.0 + i as f32 * line;
                     paint.line(&mut runs, l, x, line_y(line_top, line, 13.0), 13.0, REGULAR, ink.text);

@@ -178,7 +178,7 @@ impl TimerRuntime {
         match row {
             TimerRow::Start { ms, name } => {
                 let lasting = lasting(*ms);
-                let tells = if self.line { "A line round the screen shows what is left" } else { "Familiar tells you when it is over" };
+                let tells = if self.line { "A line round the screen shows what is left" } else { "The orb tells you when it is over" };
                 let what = format!("Start {} {lasting} timer", article(&lasting));
                 let named = if name.is_empty() { what } else { format!("{what} for \u{201c}{name}\u{201d}") };
                 let does = left.map_or(tells.to_string(), |left| format!("Replaces the one with {left} left"));

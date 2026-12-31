@@ -1,6 +1,6 @@
 //! The sections the design draws (World, The orb, Agent), on the HUD toolkit.
 
-use spatil_config::{ACCENTS, IDLE_CHOICES, SpatilConfig, edit};
+use spatil_config::{ACCENTS, AGENT_NAME, IDLE_CHOICES, SpatilConfig, edit};
 use spatil_hud::canvas::{Align, Canvas};
 use spatil_hud::css3d::{self, M4};
 use spatil_hud::menu::{MenuNode, MenuRuntime, Toggle};
@@ -12,8 +12,8 @@ pub const HEIGHT: f32 = 620.0;
 const MAIN_X: f32 = 228.0;
 const NAV: [(&str, &str); 9] = [
     ("World", "nav-world"),
-    ("Familiar", "nav-orb"),
-    ("Familiar agent", "nav-agent"),
+    ("The orb", "nav-orb"),
+    (AGENT_NAME, "nav-agent"),
     ("Windows & motion", "nav-motion"),
     ("Navigation", "nav-navigation"),
     ("Sound", "nav-sound"),
@@ -373,7 +373,7 @@ impl Settings {
     // ---- The orb ----
 
     fn draw_orb(&mut self, c: &mut Canvas) {
-        self.header(c, "Familiar", "The orb in the corner: your clock, your controls, and the agent you talk to.", 0.0);
+        self.header(c, "The orb", "The orb in the corner: your clock, your controls, and the agent you talk to.", 0.0);
         // Corner
         c.plate("corner.plate", [260.0, 98.0, 326.0, 254.0], 14.0, hex("#1A1E24"));
         c.text("corner.title", "Corner", 276.0, 114.0, 13.0, 500, 0.0, hex("#F2F4F8"));
@@ -455,7 +455,7 @@ impl Settings {
         let idle = IDLE_CHOICES[self.values.idle];
         self.dropdown(c, "clock.dropdown", "idle", 912.0, 488.0, idle);
         c.text("own.title", "Use my own shell instead", 276.0, 542.95, 13.0, 400, 0.0, hex("#F2F4F8"));
-        c.paragraph("own.detail", "Hide Familiar and let QuickShell, waybar or ags take over. They run here unchanged.", 276.0, 562.95, 584.0, 11.5, 400, 16.1, hex("#9AA3AF"), Align::Left);
+        c.paragraph("own.detail", "Hide the orb and let QuickShell, waybar or ags take over. They run here unchanged.", 276.0, 562.95, 584.0, 11.5, 400, 16.1, hex("#9AA3AF"), Align::Left);
         let own = self.values.own_shell;
         self.switch(c, "own.switch", "own", 876.0, 551.0, own);
     }
@@ -464,7 +464,7 @@ impl Settings {
 
     fn draw_agent(&mut self, c: &mut Canvas) {
         let dy = -self.scroll;
-        self.header(c, "Familiar agent", "Arrange your world by asking. It always shows a plan first.", dy);
+        self.header(c, AGENT_NAME, "Arrange your world by asking. It always shows a plan first.", dy);
         let a = self.values.agent.clone();
         self.switch(c, "agent.switch", "agent", 892.0, 32.0 + dy, a.agent_on);
         // Model and key
@@ -494,7 +494,7 @@ impl Settings {
         let tw = c.measure(talk, 12.5, 400, 0.0);
         c.text("talk.value", talk, 912.0 - tw, 259.5 + dy, 12.5, 400, 0.0, hex("#9AA3AF"));
         c.text("name.title", "Answer to its name", 276.0, 304.0 + dy, 13.0, 400, 0.0, hex("#F2F4F8"));
-        let note = "Say \"Familiar\" to start. Listening for the name happens on this computer.";
+        let note = "Say its name to start. Listening for the name happens on this computer.";
         c.text("name.detail", note, 276.0, 324.0 + dy, 11.5, 400, 0.0, hex("#9AA3AF"));
         self.switch(c, "name.switch", "name", 876.0, 311.5 + dy, a.answer_to_name);
         c.text("speak.title", "Speak answers aloud", 276.0, 366.0 + dy, 13.0, 400, 0.0, hex("#F2F4F8"));

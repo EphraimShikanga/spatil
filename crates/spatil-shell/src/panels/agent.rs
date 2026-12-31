@@ -1,7 +1,7 @@
 //! The card-open agent: typing (`AgentAsk`), the plan (`AgentPlan`), the run
 //! (`AgentRun`), and the card-open voice flow (`VoiceCard`), driving the agent's phases.
 
-use spatil_config::Corner;
+use spatil_config::{AGENT_NAME, Corner};
 use spatil_hud::canvas::{Align, Canvas, Run, Tag};
 use spatil_hud::render::panel::PanelInstance;
 use spatil_hud::widgets::{self, Step, Style, TextInput, hex, over, with_canvas_alpha};
@@ -155,8 +155,8 @@ impl Shell {
                 continue;
             }
             match (panel, section) {
-                (Panel::AgentRun, 0) => self.panel_head(c, x0, top, "Familiar", HeadEnd::None),
-                (_, 0) => self.panel_head(c, x0, top, "Familiar", HeadEnd::Action("History")),
+                (Panel::AgentRun, 0) => self.panel_head(c, x0, top, AGENT_NAME, HeadEnd::None),
+                (_, 0) => self.panel_head(c, x0, top, AGENT_NAME, HeadEnd::Action("History")),
                 (Panel::AgentAsk, 1) => {
                     c.paragraph("intro", INTRO, x0 + 18.0, top, 344.0, 13.0, 400, 19.5, hex("#C9CFD8"), Align::Left);
                 }

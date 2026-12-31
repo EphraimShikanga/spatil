@@ -660,6 +660,8 @@ pub fn parse(src: &str) -> Result<SpatilConfig, String> {
     Value::Table(table).try_into().map_err(|e: toml::de::Error| e.to_string())
 }
 
+/// What the agent is called until it can be given a name.
+pub const AGENT_NAME: &str = "Agent";
 /// The choices a client offers for `shell.idle_ms`.
 pub const IDLE_CHOICES: [&str; 5] = ["3 seconds", "5 seconds", "10 seconds", "30 seconds", "Never"];
 /// The choices a client offers for `shell.accent`.
