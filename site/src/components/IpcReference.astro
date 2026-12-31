@@ -12,7 +12,7 @@ const known = ipcRef.groups.flatMap((g) => g.commands.flatMap((c) => [c.name, ..
 {
   ipcRef.groups.map((g) => (
     <section class="group">
-      <h3 id={`commands-${g.name.toLowerCase()}`}>{g.name}</h3>
+      <h3 id={`commands-${g.name.toLowerCase().replaceAll(' ', '-')}`}>{g.name}</h3>
       {g.commands.map((c) => (
         <article class="command" id={`command-${c.name}`}>
           <header>

@@ -55,7 +55,7 @@ mkdirSync(path.join(out, 'small'), { recursive: true });
 const slugs = await c.js("[...document.querySelectorAll('section.stop')].map((s) => s.id)");
 for (let n = 0; n < slugs.length; n++) {
   await c.js(`scrollTo({ top: ${n + 1} * innerHeight, behavior: 'instant' })`);
-  await sleep(['familiar', 'ask'].includes(slugs[n]) ? 6000 : 3200);
+  await sleep(['orb', 'ask'].includes(slugs[n]) ? 6000 : 3200);
   const file = path.join(out, `${slugs[n]}.webp`);
   const small = await c.js(`(${frameChapter})(${n}, true)`);
   await c.capture(path.join(out, 'small', `${slugs[n]}.webp`), 'webp', 82, { ...small, scale: 512 / small.width });

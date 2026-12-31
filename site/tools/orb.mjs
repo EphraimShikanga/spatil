@@ -49,7 +49,7 @@ if (!(await until("document.documentElement.dataset.live === 'on'", 30000))) {
 // ── 5: the orb becomes the shell's, and its card opens ──
 await chapter('shape');
 check('nothing of the shell shows before its chapters', !(await canvasShown()));
-await chapter('familiar');
+await chapter('orb');
 await until('document.documentElement.dataset.shellLive', 20000);
 await sleep(2500);
 await shot('orb');
@@ -156,7 +156,7 @@ check('doing the plan really moves the windows', acted && code.w > 220 && kitty.
 const commands = await js("document.querySelectorAll('[data-agent-log] p').length");
 check('each move is a command a script could send', commands === 5, commands);
 
-await chapter('familiar', 2200);
+await chapter('orb', 2200);
 await chapter('ask', 3200);
 const at = await orbAt();
 await key('Escape');
@@ -205,7 +205,7 @@ check('it unlocks itself', await until("document.querySelector('[data-lock]').hi
 
 await c.send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 2, mobile: true });
 await sleep(800);
-await chapter('familiar', 3000);
+await chapter('orb', 3000);
 await shot('phone-orb');
 const small = await orbAt();
 await click([small[0] + small[2] / 2, small[1] + small[2] / 2]);

@@ -53,13 +53,13 @@ wlr-randr --output eDP-1 --off
 
 A nested Spatil's modes are its windows' sizes, so a tool can move, turn and switch off a nested screen but can't change its mode.
 
-### In Familiar
+### In the control centre
 
-Open the card and click the link at the end of the brightness row to open **Displays**. It draws your screens as they are laid out:
+Open the control centre and click the link at the end of the brightness row to open **Displays**. It draws your screens as they are laid out:
 
 - **Drag a screen** to move it. It lands edge to edge beside the screen it is nearest, tops lined up when they are close, and the place is written to its `[[output]]` entry (a new entry, matched by connector, if it has none).
 - **Click a screen** to choose it. Below, it shows its name, mode, brightness and scale. Brightness is greyed out for a monitor that doesn't answer DDC/CI (see Brightness below). The scale, 100% to 200%, is written to the entry too.
-- **Drag the small dot** to another screen to move Familiar there.
+- **Drag the small dot** to another screen to move the orb there.
 - **One world, Each its own, Mirror** set <Key k="outputs.model" />.
 
 ### From a script
@@ -82,7 +82,7 @@ Spatil renders on the GPU your screen is connected to. On a hybrid laptop that i
 
 Every connected screen lights up, each with its own refresh rate. Unless their entries place them, they sit side by side, left to right, tops aligned, and the pointer moves straight from one to the next.
 
-One screen is the main one, and it holds Familiar. <Key k="outputs.primary" value /> picks the laptop's own panel, or the first other screen when there is none. Name a screen to choose it, such as `"DP-1"`. Saving moves Familiar to it straight away.
+One screen is the main one, and it holds the orb. <Key k="outputs.primary" value /> picks the laptop's own panel, or the first other screen when there is none. Name a screen to choose it, such as `"DP-1"`. Saving moves the orb to it straight away.
 
 <Key k="outputs.model" value /> decides what the screens show:
 
@@ -102,13 +102,13 @@ Saving a new model eases the screens from one view to the other; leaving `indepe
 
 Each screen has its own [group of windows](/docs/start/tiling/). A window you go to comes up on the screen under the pointer, at that screen's size, and the other screens keep theirs. Fullscreen covers the screen the window is on, and an app that asks for a particular screen gets that one. In `mirror` there is one group, and it uses the main screen.
 
-Familiar lives on one screen: the main one, until you drag the orb to a corner of another. It remembers that screen, and its card, Level, banners and crown open there. While a fullscreen window covers that screen, the orb stands aside; a fullscreen window on another screen doesn't move it.
+The orb lives on one screen: the main one, until you drag it to a corner of another. It remembers that screen, and the control centre, the volume display, banners and what is playing open there. While a fullscreen window covers that screen, the orb stands aside; a fullscreen window on another screen doesn't move it.
 
 Bars and panels go on the screen they ask for, each with its own exclusive zone, and the ones that ask for none go on the main screen. Window switching frames each window on the screen the pointer is on.
 
 ## Scale
 
-A screen's <Key k="output.scale" /> sets how many of its pixels make one point. At `2`, a 2880x1800 panel is 1440x900 points, so windows, bars, Familiar and the cursor are as big as on a 1440x900 screen and twice as sharp. Screens line up by their size in points, so a 2x laptop panel and a 1x monitor beside it meet at the same height, and the pointer crosses between them without a jump.
+A screen's <Key k="output.scale" /> sets how many of its pixels make one point. At `2`, a 2880x1800 panel is 1440x900 points, so windows, bars, the orb and the cursor are as big as on a 1440x900 screen and twice as sharp. Screens line up by their size in points, so a 2x laptop panel and a 1x monitor beside it meet at the same height, and the pointer crosses between them without a jump.
 
 Apps are told the scale of the screen they are on, and are told again when they move to another one:
 
@@ -118,7 +118,7 @@ Apps are told the scale of the screen they are on, and are told again when they 
 
 A window is the same size in the world at any scale, so dragging it from a 2x screen to a 1x one doesn't make it jump in size. A window on your screen or fullscreen, from an app that supports fractional scaling lands at one of its pixels per screen pixel.
 
-The scale can change while Spatil runs: save the config, use a display tool or Familiar's Displays panel, or run `spatil msg output eDP-1 scale 1.5`. Apps on that screen are told the new scale straight away.
+The scale can change while Spatil runs: save the config, use a display tool or the control centre's Displays panel, or run `spatil msg output eDP-1 scale 1.5`. Apps on that screen are told the new scale straight away.
 
 ## Plugging screens in and out
 
@@ -127,7 +127,7 @@ Plug a screen in and it lights up as its entry says, or else at its preferred mo
 - Every window keeps its place. One that only that screen showed is still beside the others: turn or walk to it, or use <kbd>Super</kbd> with an arrow.
 - A window that filled it, fullscreen or tiled, goes back to its place in the world.
 - Bars and panels that asked for that screen close, as the protocol expects. Ones that didn't ask move to the main screen.
-- If it held Familiar, Familiar moves to the main screen. It goes back when that screen returns, if you had left it there.
+- If it held the orb, the orb moves to the main screen. It goes back when that screen returns, if you had left it there.
 
 Unplugging your only screen leaves Spatil waiting, and a screen plugged in later takes over. Plugging a screen in while the session is locked shows only the lock screen on it; your locker's lock surface replaces that as soon as the locker draws one.
 
@@ -140,7 +140,7 @@ While another screen is on, closing the laptop's lid doesn't use <Key k="session
 - `"suspend"`: the laptop sleeps.
 - `"ignore"`: nothing happens; the panel stays on.
 
-Opening the lid brings the panel back as the first screen, holding Familiar again. Unplug the last monitor while the lid is closed and the panel comes back, then <Key k="session.lid_close" /> applies as if you had just closed the lid. Plug a monitor into a closed laptop and the panel stays dark while the monitor lights up.
+Opening the lid brings the panel back as the first screen, holding the orb again. Unplug the last monitor while the lid is closed and the panel comes back, then <Key k="session.lid_close" /> applies as if you had just closed the lid. Plug a monitor into a closed laptop and the panel stays dark while the monitor lights up.
 
 While docked, Spatil holds logind's lid inhibitor whatever <Key k="session.lid_close" /> says, so closing the lid never suspends unless you ask for it. `spatil msg session_state` shows whether you are docked, which screen is parked and whether Spatil holds the lid.
 
@@ -150,11 +150,11 @@ lid_close = "suspend"          # on the go: closing the lid sleeps
 lid_close_docked = "disable_panel"   # at the desk: it just turns the panel off
 ```
 
-Apps see each screen as its own output, with its real name, make, model and modes, so tools like `wlr-randr` and `wayland-info` list them all. Ask Spatil with `spatil msg outputs`: each screen's place, size and power, and which one holds Familiar. A screenshot takes one screen: `spatil msg screenshot DP-1`, or the first screen when none is named. A bug bundle saves every screen.
+Apps see each screen as its own output, with its real name, make, model and modes, so tools like `wlr-randr` and `wayland-info` list them all. Ask Spatil with `spatil msg outputs`: each screen's place, size and power, and which one holds the orb. A screenshot takes one screen: `spatil msg screenshot DP-1`, or the first screen when none is named. A bug bundle saves every screen.
 
 ## Brightness
 
-The brightness keys and Familiar's Level change the screen the pointer is on: the laptop's panel through its backlight, a monitor through DDC/CI, the same channel its own buttons use. `spatil msg output DP-1 brightness 60` sets one from a script, from 0 to 100, and `spatil msg outputs` shows each screen's brightness and what controls it.
+The brightness keys change the screen the pointer is on, and the orb shows how bright it is now. The laptop's panel changes through its backlight, a monitor through DDC/CI, the same channel its own buttons use. `spatil msg output DP-1 brightness 60` sets one from a script, from 0 to 100, and `spatil msg outputs` shows each screen's brightness and what controls it.
 
 For a monitor to answer:
 

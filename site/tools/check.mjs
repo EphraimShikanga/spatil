@@ -112,7 +112,7 @@ check('the 404 closes its window', await until(`document.querySelector('[data-cl
 await send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 2, mobile: true });
 await go('/');
 await shot('landing-phone');
-await go('/docs/start/familiar/');
+await go('/docs/start/orb/');
 await shot('docs-phone');
 
 const origin = new URL(base).origin;

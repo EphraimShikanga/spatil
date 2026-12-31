@@ -3,6 +3,7 @@ import { ClientRouter } from 'astro:transitions';
 import Orb from '../components/Orb.astro';
 import '../styles/global.css';
 import { ogImage } from '../og';
+import { placesOn } from '../data/moved';
 
 interface Props {
   title: string;
@@ -14,6 +15,7 @@ interface Props {
 const { title, description, surface, centred = surface === 'docs' } = Astro.props;
 // Absolute once the site has an address (`site` in astro.config); until then, from the root.
 const at = (p: string) => (Astro.site ? new URL(p, Astro.site).href : p);
+const places = placesOn(Astro.url.pathname);
 const image = at(`/og/${ogImage(Astro.url.pathname)}.jpg`);
 ---
 
@@ -48,6 +50,19 @@ const image = at(`/og/${ogImage(Astro.url.pathname)}.jpg`);
         if (corner) h.dataset.orb = corner;
       })();
     </script>
+    {places && (
+      <script is:inline define:vars={{ places }}>
+        // Before the page looks for its place: an old name of it leads to the new one.
+        {
+          const url = new URL(location.href);
+          const chapter = places[url.searchParams.get('chapter')];
+          if (chapter) url.searchParams.set('chapter', chapter);
+          if (chapter) history.replaceState(history.state, '', url);
+          const place = places[location.hash.slice(1)];
+          if (place) location.replace('#' + place);
+        }
+      </script>
+    )}
     <ClientRouter />
   </head>
   <body>

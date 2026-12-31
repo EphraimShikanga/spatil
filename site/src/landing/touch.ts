@@ -105,7 +105,7 @@ export function wireTouches(l: Landing): void {
     const n = l.track.current();
     const card = l.root.querySelector<HTMLElement>(`[data-chapter-card="${n}"] .card`);
     const phone = innerWidth <= 860;
-    const centre = ['familiar', 'ask'].includes(l.data.chapters[n].slug) && innerWidth > 1180;
+    const centre = ['orb', 'ask'].includes(l.data.chapters[n].slug) && innerWidth > 1180;
     const left = phone || !card ? 12 : card.getBoundingClientRect().right + 16;
     s.set_reach(left, innerWidth - (centre ? 428 : 24), 16);
   };

@@ -60,10 +60,10 @@ body = "Strata stands windows on a floor, with shadows and fog. Aether lets them
 
 [[chapter]]
 n = 5
-slug = "familiar"
-title = "Familiar"
+slug = "orb"
+title = "The orb"
 line = "No bar. One orb that knows the time, your alerts and your music."
-body = "Familiar is Spatil's shell: a clock that opens into one card. Wi-Fi, Bluetooth, sound, power, calendar and alerts are inside it, and all of them are live."
+body = "The orb is Spatil's whole shell: a clock that opens into the control centre. Wi-Fi, Bluetooth, sound, power, calendar and alerts are inside it, and all of them are live."
 
 [[chapter]]
 n = 6
@@ -112,7 +112,7 @@ n = 12
 slug = "others"
 title = "Plays well with others"
 line = "No lock-in. Spatil speaks the protocols everyone else speaks."
-body = "Bars, launchers, input methods and lockers written for other compositors run on Spatil unchanged. Turn Familiar off and use your own shell, or run both."
+body = "Bars, launchers, input methods and lockers written for other compositors run on Spatil unchanged. Turn the orb off and use your own shell, or run both."
 
 [[chapter]]
 n = 13
@@ -198,7 +198,7 @@ line = "Windows gain four states, and the clipboard works between apps."
 
 [[step]]
 until = 2026-11-29
-title = "Familiar"
+title = "The orb"
 line = "The orb opens into a control centre that runs on the real system: sound, networks, battery, alerts and the lock."
 
 [[step]]
@@ -224,7 +224,7 @@ line = "Pick Spatil at the login screen: systemd, the environment apps expect, a
 [[step]]
 until = 2026-12-21
 title = "Every screen"
-line = "Plug in monitors and each looks into the same world, at its own mode, place, rotation and scale. Display tools, scripts and Familiar's Displays panel arrange them."
+line = "Plug in monitors and each looks into the same world, at its own mode, place, rotation and scale. Display tools, scripts and the control centre's Displays panel arrange them."
 
 
 [[step]]
@@ -485,7 +485,7 @@ chapter = "find"
 status = "designed"
 phase = "I1"
 source = "I1"
-summary = "Zoom out until every window is in frame, then click one to fly to it. Also Familiar's Windows destination."
+summary = "Zoom out until every window is in frame, then click one to fly to it. It is also what Windows opens in the control centre."
 demo = "preview"
 touch = "Press Esc."
 needs = "Live data from the scene graph (I1); the UI runs on demo data."
@@ -542,30 +542,30 @@ summary = "Bring two windows together and they become a workspace, with a name. 
 demo = "none"
 docs = "start/workspaces"
 
-# ── 5 Familiar ──────────────────────────────────────────────────────────────────────
+# ── 5 The orb ──────────────────────────────────────────────────────────────────────
 
 [[feature]]
 slug = "orb"
 name = "The orb"
-chapter = "familiar"
+chapter = "orb"
 status = "works"
 shipped = 2026-08-26
 phase = ""
-source = "Familiar"
+source = "The orb"
 summary = "A clock in any corner of the screen, analog or digital, remembered between sessions. It's the whole shell."
 demo = "real"
 touch = "Drag it to a corner."
-docs = "start/familiar"
+docs = "start/orb"
 config = ["shell.orb_corner", "shell.orb_clock", "shell.accent"]
 
 [[feature]]
 slug = "small-orb"
 name = "An orb that gets out of the way"
-chapter = "familiar"
+chapter = "orb"
 status = "works"
 shipped = 2026-12-28
 phase = ""
-source = "Familiar"
+source = "The orb"
 summary = "While windows fill the screen, only a piece of the orb's rim stays in its corner, or a small clock. It comes back when you reach for it, or when it has something to show."
 demo = "none"
 docs = "start/tiling"
@@ -574,58 +574,58 @@ config = ["shell.focused_orb"]
 [[feature]]
 slug = "control-centre"
 name = "The control centre"
-chapter = "familiar"
+chapter = "orb"
 status = "works"
 shipped = 2026-11-29
 phase = ""
-source = "Familiar backends"
-summary = "Click the orb: one card with Wi-Fi, Bluetooth, sound, power, alerts and the session, all live. A click on the speaker mutes, and one on the microphone turns it off."
+source = "The shell's services"
+summary = "Click the orb: one place for Wi-Fi, Bluetooth, sound, power, alerts and the session, all live. A click on the speaker mutes, and one on the microphone turns it off."
 demo = "real"
 touch = "Click the orb. Every panel works."
-docs = "start/familiar"
+docs = "start/orb"
 
 [[feature]]
 slug = "calendar"
 name = "Calendar"
-chapter = "familiar"
+chapter = "orb"
 status = "works"
 shipped = 2026-11-29
 phase = "I4"
 source = "I4"
-summary = "Your events in the card, from evolution-data-server, whichever provider they come from."
+summary = "Your events in the control centre, from evolution-data-server, whichever provider they come from."
 demo = "real"
-docs = "start/familiar"
+docs = "start/orb"
 
 [[feature]]
 slug = "tray"
 name = "System tray"
-chapter = "familiar"
+chapter = "orb"
 status = "works"
 shipped = 2026-08-27
 phase = ""
-source = "Familiar"
-summary = "Tray icons and their menus live inside the card, beside a third-party bar's if you run one."
+source = "The orb"
+summary = "Tray icons and their menus live inside the control centre, beside a third-party bar's if you run one."
 demo = "real"
 touch = "Right-click a tray icon."
-docs = "start/familiar"
+docs = "start/orb"
 
 [[feature]]
 slug = "notifications"
 name = "Notifications"
-chapter = "familiar"
+chapter = "orb"
 status = "works"
 shipped = 2026-11-29
 phase = "D1"
 source = "D1"
-summary = "Spatil is the notification server. A banner grows out of the orb, alerts gather in the card, and Focus holds them back."
+summary = "Spatil is the notification server. A banner grows out of the orb, alerts gather in the control centre, and Focus holds them back."
 demo = "real"
 touch = "Send a notification."
-docs = "start/familiar"
+docs = "start/orb"
 
 [[feature]]
 slug = "timers"
 name = "Timers round the screen"
-chapter = "familiar"
+chapter = "orb"
 status = "works"
 shipped = 2026-12-30
 phase = ""
@@ -637,7 +637,7 @@ docs = "start/app-drawer"
 [[feature]]
 slug = "notifications-in-place"
 name = "Notifications where they come from"
-chapter = "familiar"
+chapter = "orb"
 status = "idea"
 phase = ""
 source = "Ideas #4"
@@ -649,20 +649,20 @@ needs = "A rule for Focus, and for windows that are visible but far away."
 [[feature]]
 slug = "now-playing"
 name = "Now playing"
-chapter = "familiar"
+chapter = "orb"
 status = "works"
 shipped = 2026-11-27
 phase = ""
-source = "Familiar"
-summary = "A crown on the orb shows the track that's playing, from any MPRIS player. The media keys drive it."
+source = "The orb"
+summary = "The orb shows the track that's playing, from any MPRIS player. The media keys drive it."
 demo = "real"
 touch = "Play a track (visual only)."
-docs = "start/familiar"
+docs = "start/orb"
 
 [[feature]]
 slug = "level"
-name = "Level"
-chapter = "familiar"
+name = "The volume display"
+chapter = "orb"
 status = "works"
 shipped = 2026-12-16
 phase = "B4"
@@ -670,29 +670,29 @@ source = "B4"
 summary = "The orb is the on-screen display. Its hands fold away and its twelve marks fill to the volume or brightness, and the speaker beside it shows how loud it is."
 demo = "real"
 touch = "Scroll on the orb."
-docs = "start/familiar"
+docs = "start/orb"
 
 [[feature]]
 slug = "privacy-light"
 name = "Privacy light"
-chapter = "familiar"
+chapter = "orb"
 status = "works"
 shipped = 2026-11-29
 phase = ""
-source = "Familiar backends"
+source = "The shell's services"
 summary = "A ringed amber dot on the orb while any app hears or sees you. Rest the pointer on the orb and it says which, and whether your microphone is off."
 demo = "real"
-docs = "start/familiar"
+docs = "start/orb"
 
 [[feature]]
 slug = "night-light"
 name = "Night light"
-chapter = "familiar"
+chapter = "orb"
 status = "works"
 shipped = 2026-11-29
 phase = ""
-source = "Familiar"
-summary = "The whole scene warms to the colour temperature you choose, from the card or the config."
+source = "The orb"
+summary = "The whole scene warms to the colour temperature you choose, from the control centre or the config."
 demo = "real"
 touch = "A slider warms the scene."
 docs = "configure/night-light"
@@ -701,21 +701,21 @@ config = ["night_light"]
 [[feature]]
 slug = "second-hand"
 name = "The second hand"
-chapter = "familiar"
+chapter = "orb"
 status = "works"
 shipped = 2026-08-26
 phase = ""
-source = "Familiar"
+source = "The orb"
 summary = "Leave the mouse alone and the cursor glides onto the orb and sweeps as its second hand. Touch the mouse and it's yours again."
 demo = "real"
 touch = "Happens by itself when you're idle."
-docs = "start/familiar"
+docs = "start/orb"
 config = ["shell.idle_ms"]
 
 [[feature]]
 slug = "capture-panel"
 name = "Screenshots"
-chapter = "familiar"
+chapter = "orb"
 status = "works"
 shipped = 2026-12-30
 phase = ""
@@ -728,7 +728,7 @@ config = ["capture.pictures"]
 [[feature]]
 slug = "recording"
 name = "Recording"
-chapter = "familiar"
+chapter = "orb"
 status = "works"
 shipped = 2026-12-31
 phase = ""
@@ -741,15 +741,15 @@ config = ["recording.folder", "recording.quality", "recording.fps", "recording.f
 [[feature]]
 slug = "settings-app"
 name = "Settings"
-chapter = "familiar"
+chapter = "orb"
 status = "works"
 shipped = 2026-11-29
 phase = ""
 source = "spatil-settings"
-summary = "A settings app drawn with Familiar's toolkit. It edits spatil.toml in place and keeps your comments."
+summary = "A settings app drawn with the same toolkit as the orb. It edits spatil.toml in place and keeps your comments."
 demo = "capture"
 touch = "A settings pane with live previews."
-docs = "start/familiar"
+docs = "start/orb"
 
 # ── 6 Ask ───────────────────────────────────────────────────────────────────────────
 
@@ -990,7 +990,7 @@ status = "works"
 shipped = 2026-12-21
 phase = "E5"
 source = "E5"
-summary = "Mode, position, scale, rotation and brightness per monitor, set in config, by kanshi or wdisplays, from a script, or in Familiar's Displays panel."
+summary = "Mode, position, scale, rotation and brightness per monitor, set in config, by kanshi or wdisplays, from a script, or in the control centre's Displays panel."
 demo = "none"
 docs = "configure/outputs"
 config = ["output"]
@@ -1265,7 +1265,7 @@ status = "works"
 shipped = 2026-08-20
 phase = ""
 source = "layer-shell"
-summary = "Waybar, QuickShell, eww, wofi and mako run unmodified. Turn Familiar off, or run both."
+summary = "Waybar, QuickShell, eww, wofi and mako run unmodified. Turn the orb off, or run both."
 demo = "real"
 touch = "Switch the orb off and a bar appears along the top."
 docs = "configure/your-own-shell"
@@ -1618,7 +1618,7 @@ chapter = "open"
 status = "works"
 shipped = 2026-11-27
 phase = ""
-source = "Familiar"
+source = "The orb"
 summary = "Spatil renders its own shell headless and checks every screen against the design, to the pixel."
 demo = "none"
 docs = "contribute/design-harness"

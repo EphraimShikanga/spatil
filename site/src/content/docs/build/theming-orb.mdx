@@ -1,6 +1,6 @@
 ---
-title: Theming Familiar
-lead: Familiar's look comes from a handful of keys in the shell section of your config. Each one applies the moment you save.
+title: Theming the orb
+lead: The orb and the control centre get their look from a handful of keys in the shell section of your config. Each one applies the moment you save.
 order: 2
 ---
 import Key from '../../../components/Key.astro';
@@ -30,9 +30,9 @@ orb_clock = "digital"
 ## How it behaves
 
 - <Key k="shell.idle_ms" value /> is how long the pointer must be still before the orb goes ambient.
-- <Key k="shell.spotlight_fill" value /> is how much of the view a window launched from Familiar covers.
+- <Key k="shell.spotlight_fill" value /> is how much of the view a window launched from the control centre covers.
 - <Key k="shell.orb_enabled" value /> set to `false` hands the screen to [your own shell](/docs/configure/your-own-shell/).
 
 ## Matching the scene
 
-Familiar sits over the scene, so a theme usually changes both. The floor and the void are <Key k="scene_graph.strata.grid_color" /> and <Key k="scene_graph.strata.void_color" /> in Strata, <Key k="scene_graph.aether.void_color" /> and <Key k="scene_graph.aether.particle_color" /> in Aether. The focused window's outline is <Key k="input.focus_border_color" />, and the shade behind a window Familiar opened for you <Key k="input.backdrop_dim_color" />. Colours are `#RRGGBB` or `#RRGGBBAA`, as a colour picker gives them.
+The orb sits over the scene, so a theme usually changes both. The floor and the void are <Key k="scene_graph.strata.grid_color" /> and <Key k="scene_graph.strata.void_color" /> in Strata, <Key k="scene_graph.aether.void_color" /> and <Key k="scene_graph.aether.particle_color" /> in Aether. The focused window's outline is <Key k="input.focus_border_color" />, and the shade behind a window the control centre opened for you <Key k="input.backdrop_dim_color" />. Colours are `#RRGGBB` or `#RRGGBBAA`, as a colour picker gives them.

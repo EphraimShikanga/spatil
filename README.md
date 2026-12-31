@@ -43,23 +43,23 @@ Windows do not have to flatly face the viewport. Because surfaces are mapped ont
 
 ## Native UI & Interaction Layers
 
-### 1. "Familiar" Core Shell Interface
+### 1. The Orb
 
-Spatil replaces traditional 2D taskbars and status bars (e.g., Waybar) with **Familiar**, a native, contextual orb interface:
+Spatil replaces traditional 2D taskbars and status bars (e.g., Waybar) with **the orb**, a clock in the corner that opens into the control centre:
 
 * **Placement:** The orb can be anchor-positioned dynamically into any screen corner — set in config, dragged with the mouse, or bound to a key, and remembered between sessions. While windows fill the screen it shrinks to a piece of its rim, or to a small clock.
 * **System Tray:** Clicking the orb expands a compact, spatial interface revealing system tray status items, controls, and active applets.
 * **Integrated Chronometer:** The orb body functions as the system clock. When the cursor is idle, the mouse cursor itself glides onto the orb and becomes the sweeping second hand, returning to your hand the moment you touch the mouse again.
 
-**Familiar is the default, not a requirement.** Spatil implements
+**The orb is the default, not a requirement.** Spatil implements
 `zwlr_layer_shell_v1`, the same protocol bars and launchers use on sway, Hyprland
 and niri, so **QuickShell, waybar, ags, eww, wofi, mako and friends run on Spatil
 unmodified** — write against the standard protocol and your shell is portable off
 Spatil as much as onto it. There is deliberately no Spatil-specific plugin API to
 lock anyone in. Set `orb_enabled = false` to hand the screen entirely to your
-own shell, or leave Familiar on and run both: the orb keeps out of any exclusive
+own shell, or leave the orb on and run both: it keeps out of any exclusive
 zone a panel reserves, and the tray specification permits many consumers, so a
-third-party tray and Familiar's can show the same icons side by side. Anything a
+third-party tray and the control centre's can show the same icons side by side. Anything a
 Wayland protocol cannot express — where you stand, the scene mode, a window's place
 in the world — is available over Spatil's JSON IPC socket instead.
 
@@ -93,7 +93,7 @@ Spatil incorporates a local orchestration engine powered by Gemini. By utilizing
    +-------------------------------------------------------+
    |                        Spatil                         |
    |   [Scene Graph] -> [Camera Viewport] -> [Renderer]    |
-   |   [Familiar UI]    [Spatial Minimap]   [Gemini Agent] |
+   |   [Orb & Panels]   [Spatial Minimap]   [Gemini Agent] |
    +-------------------------------------------------------+
                               |
                               v

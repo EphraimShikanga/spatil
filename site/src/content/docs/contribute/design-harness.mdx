@@ -1,6 +1,6 @@
 ---
 title: The design harness
-lead: Spatil can draw Familiar's screens offscreen, in fixed states with a frozen clock, so a change to the HUD can be looked at and compared without a session.
+lead: Spatil can draw the orb and its panels offscreen, in fixed states with a frozen clock, so a change to the HUD can be looked at and compared without a session.
 order: 4
 ---
 
@@ -10,7 +10,7 @@ order: 4
 cargo run -p spatil -- --hud-snapshot out/
 ```
 
-This starts Spatil headless, steps Familiar through its states (the orb, each panel, banners, Level, the agent's cards and more) and writes a PNG of each to `out/`. The clock reads 14:32 in every shot, so two runs differ only where the drawing does.
+This starts Spatil headless, steps the shell through its states (the orb, each panel, banners, the volume display, the agent's cards and more) and writes a PNG of each to `out/`. The clock reads 14:32 in every shot, so two runs differ only where the drawing does.
 
 ## The design fixture
 
@@ -20,7 +20,7 @@ cargo run -p spatil -- --hud-snapshot out/ --fixture design --screen wifi
 cargo run -p spatil -- --hud-snapshot out/ --fixture design --hud-frame
 ```
 
-The design fixture fills Familiar with fixed sample data and renders each screen at 440 × 820, at 1× and 2×. Beside every PNG it writes `<screen>.layout.json`: each drawn rectangle with its id, colour and corner radius, and each run of text with its box, size, weight and tracking. Tools can compare those numbers with a design instead of comparing pixels. `--screen` renders just one, and `--hud-frame` also writes the frame's draw list.
+The design fixture fills the shell with fixed sample data and renders each screen at 440 × 820, at 1× and 2×. Beside every PNG it writes `<screen>.layout.json`: each drawn rectangle with its id, colour and corner radius, and each run of text with its box, size, weight and tracking. Tools can compare those numbers with a design instead of comparing pixels. `--screen` renders just one, and `--hud-frame` also writes the frame's draw list.
 
 The fixture is behind the `design-fixture` feature, which is on by default. Packaged builds leave it out with `--no-default-features`.
 

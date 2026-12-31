@@ -83,7 +83,7 @@ export class ShellHost {
   constructor(private readonly l: Landing) {
     this.canvas = l.root.querySelector('[data-shell-canvas]')!;
     const n = (slug: string) => l.data.chapters.findIndex((c) => c.slug === slug);
-    this.chapters = [n('familiar'), n('ask')];
+    this.chapters = [n('orb'), n('ask')];
     l.onChapter.push(() => this.sync());
     const signal = l.ac.signal;
     const watch = new MutationObserver(() => this.sync());

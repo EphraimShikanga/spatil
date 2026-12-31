@@ -16,7 +16,7 @@ const TOUCH: Record<string, string> = {
   focus: 'Click a pane: it comes forward and the world dims. Esc puts it back. A dialog floats in front of its window: open one, then drag the window.',
   find: 'The camera frames each pane in turn.',
   shape: 'Switch the scene: it crossfades in half a second, then the switch stays in the corner.',
-  familiar: 'The orb was here all along. Drag it to a corner, then click it: every panel works.',
+  orb: 'The orb was here all along. Drag it to a corner, then click it: every panel works.',
   ask: 'Hold the orb.',
   screens: 'Drag a window from one monitor to the other. Then unplug a monitor: its windows walk over.',
   others: 'Switch the orb off, and a bar of your own takes the top of the screen.',
@@ -56,7 +56,7 @@ const touch = ch.slug === 'get' ? undefined : (TOUCH[ch.slug] ?? focus?.touch ??
     {
       ch.slug === 'others' && (
         <div class="switch-row">
-          <span id="orb-switch">Familiar</span>
+          <span id="orb-switch">The orb</span>
           <button type="button" role="switch" aria-checked="true" aria-labelledby="orb-switch" data-shell>
             <span />
           </button>
@@ -110,7 +110,7 @@ const touch = ch.slug === 'get' ? undefined : (TOUCH[ch.slug] ?? focus?.touch ??
               </button>
             </div>
           )}
-          {ch.slug === 'familiar' && (
+          {ch.slug === 'orb' && (
             <div class="passes">
               <button type="button" class="act" data-act="open">
                 Open it

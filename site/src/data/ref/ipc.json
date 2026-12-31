@@ -410,7 +410,7 @@
           "lines": null,
           "name": "outputs",
           "reply": "outputs",
-          "summary": "Every output: its name, make, model and serial, place and size in the layout, mode and modes, transform, scale, power, brightness and what controls it (backlight, ddc, probing or none), which one is primary, which one Familiar is on, how many layer surfaces it drew last frame, and where you see it from (eye and target). Disabled outputs come last, with enabled false.",
+          "summary": "Every output: its name, make, model and serial, place and size in the layout, mode and modes, transform, scale, power, brightness and what controls it (backlight, ddc, probing or none), which one is primary, which one the orb is on, how many layer surfaces it drew last frame, and where you see it from (eye and target). Disabled outputs come last, with enabled false.",
           "text": null,
           "window": null
         },
@@ -647,7 +647,7 @@
           "lines": null,
           "name": "orb_state",
           "reply": "orb_state",
-          "summary": "The orb: its corner, whether its card is open, and what it shows.",
+          "summary": "The orb: its corner, whether the control centre is open, and what it shows.",
           "text": null,
           "window": null
         },
@@ -701,7 +701,7 @@
           "lines": null,
           "name": "level_state",
           "reply": "level_state",
-          "summary": "What Level, the on-screen display, is showing.",
+          "summary": "What the volume display is showing.",
           "text": null,
           "window": null
         },
@@ -950,7 +950,7 @@
           "lines": null,
           "name": "level",
           "reply": null,
-          "summary": "Shows Level for a change, as a media key would.",
+          "summary": "Shows the volume display for a change, as a media key would.",
           "text": "volume, brightness, mic or layout",
           "window": null
         },
@@ -1026,7 +1026,7 @@
           "lines": null,
           "name": "session",
           "reply": null,
-          "summary": "Does what the card's session buttons do.",
+          "summary": "Does what the control centre's session buttons do.",
           "text": "lock, sleep, logout, restart or shutdown",
           "window": null
         },
@@ -1046,7 +1046,7 @@
           "lines": null,
           "name": "privacy",
           "reply": null,
-          "summary": "Shows or hides the privacy complication.",
+          "summary": "Shows or hides the privacy light.",
           "text": null,
           "window": null
         },
@@ -1066,7 +1066,7 @@
           "lines": null,
           "name": "focus_mode",
           "reply": null,
-          "summary": "Shows or hides the Focus complication.",
+          "summary": "Turns Focus on or off.",
           "text": null,
           "window": null
         },
@@ -1109,7 +1109,7 @@
           "window": null
         }
       ],
-      "name": "Familiar"
+      "name": "The orb"
     },
     {
       "commands": [

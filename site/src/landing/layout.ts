@@ -131,7 +131,7 @@ const OPTIONS: Record<string, LayoutOptions> = {
   focus: { rx0: 690, rx1: 1400, focus: 'window-states' },
   find: { w: 290, h: 190, focus: 'window-switching' },
   shape: { w: 290, h: 190, focus: 'aether' },
-  familiar: { rx0: 640, rx1: 1010, w: 200, h: 136, rowStep: 260, bandGap: 300, maxFront: 2, focus: 'orb' },
+  orb: { rx0: 640, rx1: 1010, w: 200, h: 136, rowStep: 260, bandGap: 300, maxFront: 2, focus: 'orb' },
   ask: { rx0: 640, rx1: 1010, w: 210, h: 146, start: -200, skip: new Set(['agent']) },
   hear: { skip: new Set(['spatial-audio']) },
   others: { rx0: 690, rx1: 1400, w: 210, h: 144, focus: 'layer-shell' },
@@ -146,7 +146,7 @@ export const FOCUS: Record<string, string> = {
   focus: 'window-states',
   find: 'window-switching',
   shape: 'aether',
-  familiar: 'night-light',
+  orb: 'night-light',
   others: 'layer-shell',
   glass: 'renderer',
   script: 'ipc',
@@ -291,7 +291,7 @@ function chapterPanes(ch: Chapter, [ox, oz]: [number, number]): WorldPane[] {
       });
     }
   }
-  if (ch.slug === 'familiar') {
+  if (ch.slug === 'orb') {
     const from = out.find((p) => p.feature?.slug === 'calendar');
     if (from) {
       const [x, , z] = from.pos;

@@ -50,7 +50,7 @@ model = "continuous"   # continuous: every screen is a pane of glass onto one wo
                        # independent: the same to begin with, but each screen looks and walks
                        #   on its own, from the input over it.
                        # mirror: every screen shows the main screen's view.
-primary = ""           # The screen that holds Familiar, by connector name, e.g. "DP-1".
+primary = ""           # The screen that holds the orb, by connector name, e.g. "DP-1".
                        #   Empty: the laptop's panel, else the first other screen.
 
 # The pointer's xcursor theme and size, for Spatil and every app it starts (as
@@ -260,7 +260,7 @@ unpair = 1.4        # and stay apart from here
 merge = 0.15        # two workspaces become one from this overlap, 0 to 0.9
 split = 0.0         # and are two again below this one; under 0 the circles are apart
 
-# Familiar: the native orb that replaces a taskbar/status bar. It is the system
+# The orb: it replaces a taskbar or status bar. It is the system
 # clock, and after `idle_ms` of stillness your mouse cursor glides onto the orb and
 # becomes the sweeping second hand until you touch the mouse again. It stays quiet
 # unless something needs you: an amber arc means a module is in trouble (battery
@@ -269,14 +269,14 @@ split = 0.0         # and are two again below this one; under 0 the circles are 
 # show sample data until they are built), and your background (tray) apps. Escape or
 # a click outside closes it.
 #
-# Familiar is the default, not a requirement. Spatil speaks zwlr_layer_shell_v1, so
+# The orb is the default, not a requirement. Spatil speaks zwlr_layer_shell_v1, so
 # QuickShell, waybar, ags, eww, wofi and mako all run here unmodified -- launch them
 # from [autostart] below and they inherit WAYLAND_DISPLAY automatically. Set
 # orb_enabled = false to hand the screen to your own shell, or leave it true and
 # run both: the orb places itself outside any exclusive zone a panel reserves, so a
 # top bar and a bottom-right orb coexist with no extra configuration.
 #
-# While Familiar is on, Spatil is the notification server (org.freedesktop.Notifications)
+# While the orb is on, Spatil is the notification server (org.freedesktop.Notifications)
 # unless another daemon such as mako or dunst holds the name and does not allow it to be
 # replaced; Alerts then says which one. With orb_enabled = false it lets the name go,
 # and Super+L is left to your shell. A nested Spatil only takes the name when started
@@ -397,7 +397,7 @@ exec = [
 [session]
 lock_command = "hyprlock"   # any ext-session-lock client: hyprlock, swaylock, gtklock
 lock_before_sleep = true    # lock first when the system goes to sleep
-power_key = "menu"          # menu: the power key opens Familiar's Session panel (press
+power_key = "menu"          # menu: the power key opens the control centre's Session panel (press
                             #   again or Escape to close; while locked it suspends), and
                             #   Spatil holds logind's power-key inhibitor while it runs.
                             # logind: logind's HandlePowerKey applies (often power off).
@@ -423,7 +423,7 @@ on_lid_open = ""            #   "lock", "exec <cmd>", "hook <script>". Empty doe
                             #   emits a "lid" event either way.
 
 # The environment of everything Spatil starts: autostart, keybinding `exec`s and hooks,
-# the locker, Settings and the apps Familiar opens. Spatil always sets WAYLAND_DISPLAY,
+# the locker, Settings and the apps opened from the orb. Spatil always sets WAYLAND_DISPLAY,
 # SPATIL_SOCKET, XDG_CURRENT_DESKTOP=spatil and XDG_SESSION_TYPE=wayland, tells Electron,
 # Qt, SDL and Firefox to use Wayland, passes on your cursor theme, and removes DISPLAY
 # (Spatil has no Xwayland yet, so an X11-only app fails instead of opening on another
@@ -519,7 +519,7 @@ temperature = 4000
 #                      Meant for one-shot hooks that do a thing and exit; a
 #                      long-running hook belongs in [autostart] instead.
 #   "app_drawer"     — open the drawer with every app, or close it. Type to find one. Not
-#                      there while Familiar is off (orb_enabled = false).
+#                      there while the orb is off (orb_enabled = false).
 #   "close_window"   — close the focused window.
 #   "quit"           — exit the compositor.
 #   "toggle_scene"   — switch between the Strata and Aether scene graphs.
@@ -559,14 +559,14 @@ temperature = 4000
 #   "volume <up|down>" / "volume mute" / "mic mute" — volume_step (capped at 100%) or mute toggle on the
 #                      default output; "mic mute" toggles the default input.
 #   "brightness <up|down>" — 5% on the backlight (down stops at 1%, never black).
-#   "media <play_pause|pause|play|next|previous|stop>" — the player Familiar's crown
-#                      shows (nothing happens with nothing playing); the crown's strip
+#   "media <play_pause|pause|play|next|previous|stop>" — the player the orb
+#                      shows as now playing (nothing happens with nothing playing); its strip
 #                      slides out for a moment. Works while locked.
 #   "layout <next|prev>" — switch to the next or previous layout in [keyboard]
 #                      xkb_layout; the orb shows the new one. Unbound by default,
 #                      e.g. "Super+k" = "layout next" (or use an xkb option
 #                      such as grp:alt_shift_toggle instead).
-#   "lock"           — lock the session (Super+L). Left unbound while Familiar is
+#   "lock"           — lock the session (Super+L). Left unbound while the orb is
 #                      off (orb_enabled = false), so your own shell owns it.
 #   "screen_off"     — turn the screen off now. Any key, click, touch or mouse move
 #                      turns it back on, and that input goes nowhere else. Unbound by
@@ -639,7 +639,7 @@ temperature = 4000
 # "Super+h" = "minimize"
 "Alt+Tab" = "focus_next"
 "Alt+Shift+Tab" = "focus_prev"
-# Move Familiar between corners without the mouse:
+# Move the orb between corners without the mouse:
 # "Super+Shift+1" = "orb top_left"
 # "Super+Shift+2" = "orb top_right"
 # "Super+Shift+3" = "orb bottom_left"

@@ -13,7 +13,7 @@
       ]
     },
     {
-      "description": "open the drawer with every app, or close it. Type to find one. Not there while Familiar is off (orb_enabled = false).",
+      "description": "open the drawer with every app, or close it. Type to find one. Not there while the orb is off (orb_enabled = false).",
       "names": [
         "app_drawer"
       ]
@@ -155,7 +155,7 @@
       ]
     },
     {
-      "description": "the player Familiar's crown shows (nothing happens with nothing playing); the crown's strip slides out for a moment. Works while locked.",
+      "description": "the player the orb shows as now playing (nothing happens with nothing playing); its strip slides out for a moment. Works while locked.",
       "names": [
         "media <play_pause|pause|play|next|previous|stop>"
       ]
@@ -167,7 +167,7 @@
       ]
     },
     {
-      "description": "lock the session (Super+L). Left unbound while Familiar is off (orb_enabled = false), so your own shell owns it.",
+      "description": "lock the session (Super+L). Left unbound while the orb is off (orb_enabled = false), so your own shell owns it.",
       "names": [
         "lock"
       ]
@@ -534,7 +534,7 @@
       "lead": [
         {
           "kind": "p",
-          "text": "Move Familiar between corners without the mouse:"
+          "text": "Move the orb between corners without the mouse:"
         }
       ],
       "note": ""

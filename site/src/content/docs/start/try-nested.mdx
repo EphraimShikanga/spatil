@@ -5,7 +5,7 @@ order: 2
 ---
 import Key from '../../../components/Key.astro';
 
-When Spatil starts inside a graphical session (with `WAYLAND_DISPLAY` or `DISPLAY` set), it opens a window instead of taking over the screen. Inside that window is a complete Spatil: its own Wayland socket, its own windows, Familiar and the scene.
+When Spatil starts inside a graphical session (with `WAYLAND_DISPLAY` or `DISPLAY` set), it opens a window instead of taking over the screen. Inside that window is a complete Spatil: its own Wayland socket, its own windows, the orb and the scene.
 
 ## Build and run
 
@@ -54,7 +54,7 @@ A Spatil in a window is a guest, and it behaves like one:
 - **It doesn't dim, lock or sleep your computer.** The idle stages are off in a window. Turn them on with <Key k="debug.nested_idle" /> to try them: the dim is drawn in the window only (your backlight is left alone), the lock runs your locker inside the window, the screen off is a black window, and suspend is logged, not done.
 - **It doesn't lock when your computer does.** Your own lock screen already covers the window, so your session locking or going to sleep starts no second one inside it. <kbd>Super</kbd>+<kbd>L</kbd> in the window still locks the window.
 - **It doesn't change your monitors.** Display tools and `spatil msg output` move and turn the window's screens, never yours, and monitor brightness is off unless <Key k="debug.nested_ddc" /> names a monitor.
-- **It doesn't take your notifications.** Your notification daemon keeps them. Start Spatil with `--own-notifications` to test Familiar's.
+- **It doesn't take your notifications.** Your notification daemon keeps them. Start Spatil with `--own-notifications` to test its own.
 - **It doesn't open your devices.** Your compositor keeps the keyboard, mouse and touchpad. To test touchpad gestures, the lid or a touchscreen in the window, list the devices in <Key k="debug.nested_devices" />, or run `scripts/run-nested.sh --devices touchpad`. They are given back when the window loses focus, when Spatil quits, and if it crashes.
 
 The window's Wayland app id is `spatil-nested`, so window rules in your compositor can match it.

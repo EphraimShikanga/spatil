@@ -84,7 +84,7 @@ exec = ["hooks/auto_place.py"]
 - **Tidy up.** `join_workspaces`, `move_workspace` and `delete_workspace` act on whole workspaces. `delete_workspace` asks every app in it to close at once. Only Delete in the workspace's menu asks you first.
 - **What's on your screen.** `scene_state` has `glass`: for each screen, the windows on it (`shown`), its `group`, and the area they fill. `spatil msg action toggle_group` and `spatil msg action tile_floor` do what the keys do.
 - **Where you are.** `scene_state` has a `body`: your position, where you look, whether you are moving, and the `window` you're at, if any.
-- **A status bar.** Ask `orb_state`, `night_light_state` or `session_state` on a timer and print what you need. [Your own shell](/docs/configure/your-own-shell/) covers turning Familiar off.
+- **A status bar.** Ask `orb_state`, `night_light_state` or `session_state` on a timer and print what you need. [Your own shell](/docs/configure/your-own-shell/) covers turning the orb off.
 - **A screenshot key.** `spatil msg screenshot` answers with the path of the PNG it wrote.
 
 ## Every command

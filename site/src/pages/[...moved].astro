@@ -1,0 +1,30 @@
+---
+// A page that is somewhere else now: it leads there and keeps the `#place`.
+import { movedPages, placesOn } from '../data/moved';
+
+export function getStaticPaths() {
+  return Object.entries(movedPages).map(([from, to]) => ({ params: { moved: from.slice(1, -1) }, props: { to } }));
+}
+
+const { to } = Astro.props;
+const places = placesOn(to) ?? {};
+---
+
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex" />
+    <meta name="color-scheme" content="dark light" />
+    <title>Moved · Spatil</title>
+    <script is:inline define:vars={{ to, places }}>
+      const place = location.hash.slice(1);
+      location.replace(to + (place && !to.includes('?') ? '#' + (places[place] || place) : ''));
+    </script>
+    <noscript><meta http-equiv="refresh" content={`0; url=${to}`} /></noscript>
+  </head>
+  <body>
+    <p>This page has moved. <a href={to}>Go to its new place</a>.</p>
+  </body>
+</html>

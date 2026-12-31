@@ -166,7 +166,7 @@
           "description": [],
           "name": "primary",
           "optional": false,
-          "summary": "The screen that holds Familiar, by connector name, e.g. \"DP-1\". Empty: the laptop's panel, else the first other screen.",
+          "summary": "The screen that holds the orb, by connector name, e.g. \"DP-1\". Empty: the laptop's panel, else the first other screen.",
           "type": "string",
           "value": "\"\""
         }
@@ -1105,15 +1105,15 @@
       "description": [
         {
           "kind": "p",
-          "text": "Familiar: the native orb that replaces a taskbar/status bar. It is the system clock, and after `idle_ms` of stillness your mouse cursor glides onto the orb and becomes the sweeping second hand until you touch the mouse again. It stays quiet unless something needs you: an amber arc means a module is in trouble (battery critical, offline). Click it and it opens into the control centre -- time and date, Wi-Fi / Bluetooth / Sound / Battery, Alerts / Calendar, Windows / Map (these two show sample data until they are built), and your background (tray) apps. Escape or a click outside closes it."
+          "text": "The orb: it replaces a taskbar or status bar. It is the system clock, and after `idle_ms` of stillness your mouse cursor glides onto the orb and becomes the sweeping second hand until you touch the mouse again. It stays quiet unless something needs you: an amber arc means a module is in trouble (battery critical, offline). Click it and it opens into the control centre -- time and date, Wi-Fi / Bluetooth / Sound / Battery, Alerts / Calendar, Windows / Map (these two show sample data until they are built), and your background (tray) apps. Escape or a click outside closes it."
         },
         {
           "kind": "p",
-          "text": "Familiar is the default, not a requirement. Spatil speaks zwlr_layer_shell_v1, so QuickShell, waybar, ags, eww, wofi and mako all run here unmodified -- launch them from [autostart] below and they inherit WAYLAND_DISPLAY automatically. Set orb_enabled = false to hand the screen to your own shell, or leave it true and run both: the orb places itself outside any exclusive zone a panel reserves, so a top bar and a bottom-right orb coexist with no extra configuration."
+          "text": "The orb is the default, not a requirement. Spatil speaks zwlr_layer_shell_v1, so QuickShell, waybar, ags, eww, wofi and mako all run here unmodified -- launch them from [autostart] below and they inherit WAYLAND_DISPLAY automatically. Set orb_enabled = false to hand the screen to your own shell, or leave it true and run both: the orb places itself outside any exclusive zone a panel reserves, so a top bar and a bottom-right orb coexist with no extra configuration."
         },
         {
           "kind": "p",
-          "text": "While Familiar is on, Spatil is the notification server (org.freedesktop.Notifications) unless another daemon such as mako or dunst holds the name and does not allow it to be replaced; Alerts then says which one. With orb_enabled = false it lets the name go, and Super+L is left to your shell. A nested Spatil only takes the name when started with --own-notifications."
+          "text": "While the orb is on, Spatil is the notification server (org.freedesktop.Notifications) unless another daemon such as mako or dunst holds the name and does not allow it to be replaced; Alerts then says which one. With orb_enabled = false it lets the name go, and Super+L is left to your shell. A nested Spatil only takes the name when started with --own-notifications."
         },
         {
           "kind": "p",
@@ -1527,7 +1527,7 @@
           "description": [],
           "name": "power_key",
           "optional": false,
-          "summary": "menu: the power key opens Familiar's Session panel (press again or Escape to close; while locked it suspends), and Spatil holds logind's power-key inhibitor while it runs. logind: logind's HandlePowerKey applies (often power off). With orb_enabled = false the key is always logind's.",
+          "summary": "menu: the power key opens the control centre's Session panel (press again or Escape to close; while locked it suspends), and Spatil holds logind's power-key inhibitor while it runs. logind: logind's HandlePowerKey applies (often power off). With orb_enabled = false the key is always logind's.",
           "type": "string",
           "value": "\"menu\""
         },
@@ -1572,7 +1572,7 @@
       "description": [
         {
           "kind": "p",
-          "text": "The environment of everything Spatil starts: autostart, keybinding `exec`s and hooks, the locker, Settings and the apps Familiar opens. Spatil always sets WAYLAND_DISPLAY, SPATIL_SOCKET, XDG_CURRENT_DESKTOP=spatil and XDG_SESSION_TYPE=wayland, tells Electron, Qt, SDL and Firefox to use Wayland, passes on your cursor theme, and removes DISPLAY (Spatil has no Xwayland yet, so an X11-only app fails instead of opening on another session's X server). Entries here are applied last: a value sets the variable, and \"\" removes it, including one Spatil sets. `spatil msg child_env` shows the result, and scripts/spatil-run starts a program from any terminal with the same environment."
+          "text": "The environment of everything Spatil starts: autostart, keybinding `exec`s and hooks, the locker, Settings and the apps opened from the orb. Spatil always sets WAYLAND_DISPLAY, SPATIL_SOCKET, XDG_CURRENT_DESKTOP=spatil and XDG_SESSION_TYPE=wayland, tells Electron, Qt, SDL and Firefox to use Wayland, passes on your cursor theme, and removes DISPLAY (Spatil has no Xwayland yet, so an X11-only app fails instead of opening on another session's X server). Entries here are applied last: a value sets the variable, and \"\" removes it, including one Spatil sets. `spatil msg child_env` shows the result, and scripts/spatil-run starts a program from any terminal with the same environment."
         }
       ],
       "keys": [

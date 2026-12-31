@@ -31,7 +31,7 @@ pub struct EventDoc {
 }
 
 pub const GROUPS: &[&str] = &[
-    "Windows", "Movement", "State", "Familiar", "Agent", "Capture", "Input",
+    "Windows", "Movement", "State", "The orb", "Agent", "Capture", "Input",
 ];
 
 const fn cmd(
@@ -191,7 +191,7 @@ pub const COMMANDS: &[CommandDoc] = &[
     ),
     state(
         "outputs",
-        "Every output: its name, make, model and serial, place and size in the layout, mode and modes, transform, scale, power, brightness and what controls it (backlight, ddc, probing or none), which one is primary, which one Familiar is on, how many layer surfaces it drew last frame, and where you see it from (eye and target). Disabled outputs come last, with enabled false.",
+        "Every output: its name, make, model and serial, place and size in the layout, mode and modes, transform, scale, power, brightness and what controls it (backlight, ddc, probing or none), which one is primary, which one the orb is on, how many layer surfaces it drew last frame, and where you see it from (eye and target). Disabled outputs come last, with enabled false.",
     ),
     CommandDoc {
         text: "the output's name, a key (mode, position, scale, transform, enabled or brightness) and its value",
@@ -249,7 +249,7 @@ pub const COMMANDS: &[CommandDoc] = &[
     ),
     state(
         "orb_state",
-        "The orb: its corner, whether its card is open, and what it shows.",
+        "The orb: its corner, whether the control centre is open, and what it shows.",
     ),
     state(
         "tray_state",
@@ -261,20 +261,20 @@ pub const COMMANDS: &[CommandDoc] = &[
     ),
     state(
         "level_state",
-        "What Level, the on-screen display, is showing.",
+        "What the volume display is showing.",
     ),
     CommandDoc {
         window: "the tray item's place in `tray_state`, from 0",
         ..cmd(
             "tray_activate",
-            "Familiar",
+            "The orb",
             "Activates a tray item, as a click on its icon would.",
             "tray_activate -w 0",
         )
     },
     cmd(
         "menu_close",
-        "Familiar",
+        "The orb",
         "Closes an open tray menu.",
         "menu_close",
     ),
@@ -283,8 +283,8 @@ pub const COMMANDS: &[CommandDoc] = &[
         text: "volume, brightness, mic or layout",
         ..cmd(
             "level",
-            "Familiar",
-            "Shows Level for a change, as a media key would.",
+            "The orb",
+            "Shows the volume display for a change, as a media key would.",
             "level volume 0.4 0",
         )
     },
@@ -292,7 +292,7 @@ pub const COMMANDS: &[CommandDoc] = &[
         args: "1 for on, 0 for off",
         ..cmd(
             "night_light",
-            "Familiar",
+            "The orb",
             "Turns night light on or off.",
             "night_light 1",
         )
@@ -301,7 +301,7 @@ pub const COMMANDS: &[CommandDoc] = &[
         args: "1 for on, 0 for off",
         ..cmd(
             "keep_awake",
-            "Familiar",
+            "The orb",
             "Turns Keep awake on or off, as the control centre's toggle does.",
             "keep_awake 1",
         )
@@ -310,7 +310,7 @@ pub const COMMANDS: &[CommandDoc] = &[
         text: "invoke <id> <key>, or clear",
         ..cmd(
             "notification",
-            "Familiar",
+            "The orb",
             "Runs a notification's action, or clears them all.",
             "notification clear",
         )
@@ -319,8 +319,8 @@ pub const COMMANDS: &[CommandDoc] = &[
         text: "lock, sleep, logout, restart or shutdown",
         ..cmd(
             "session",
-            "Familiar",
-            "Does what the card's session buttons do.",
+            "The orb",
+            "Does what the control centre's session buttons do.",
             "session lock",
         )
     },
@@ -328,8 +328,8 @@ pub const COMMANDS: &[CommandDoc] = &[
         args: "1 for on, 0 for off",
         ..cmd(
             "privacy",
-            "Familiar",
-            "Shows or hides the privacy complication.",
+            "The orb",
+            "Shows or hides the privacy light.",
             "privacy 1",
         )
     },
@@ -337,8 +337,8 @@ pub const COMMANDS: &[CommandDoc] = &[
         args: "1 for on, 0 for off",
         ..cmd(
             "focus_mode",
-            "Familiar",
-            "Shows or hides the Focus complication.",
+            "The orb",
+            "Turns Focus on or off.",
             "focus_mode 1",
         )
     },
@@ -346,14 +346,14 @@ pub const COMMANDS: &[CommandDoc] = &[
         args: "how many",
         ..cmd(
             "alerts",
-            "Familiar",
+            "The orb",
             "Sets the alert count the orb shows.",
             "alerts 2",
         )
     },
     cmd(
         "demo_alert",
-        "Familiar",
+        "The orb",
         "Plays a sample alert on the orb.",
         "demo_alert",
     ),

@@ -1,6 +1,6 @@
 ---
 title: Your own bar or shell
-lead: Waybar, QuickShell, eww, wofi and mako run on Spatil unmodified. Turn Familiar off and use yours, or run both side by side.
+lead: Waybar, QuickShell, eww, wofi and mako run on Spatil unmodified. Turn the orb off and use yours, or run both side by side.
 order: 7
 ---
 import Key from '../../../components/Key.astro';
@@ -24,11 +24,11 @@ With <Key k="shell.orb_enabled" /> set to `false`:
 - the screen is all yours, with no orb
 - Spatil leaves `org.freedesktop.Notifications` for your own daemon
 - <kbd>Super</kbd>+<kbd>L</kbd> is left unbound, so your shell can take it
-- a tap on <kbd>Super</kbd> does nothing, and Familiar's [app drawer](/docs/start/app-drawer/) is gone
+- a tap on <kbd>Super</kbd> does nothing, and the [app drawer](/docs/start/app-drawer/) is gone
 
 ## Use your own launcher
 
-Give it the tap on <kbd>Super</kbd>, with Familiar on or off:
+Give it the tap on <kbd>Super</kbd>, with the orb on or off:
 
 ```toml
 [keybindings]
@@ -37,7 +37,7 @@ Give it the tap on <kbd>Super</kbd>, with Familiar on or off:
 
 ## Running both
 
-Leave Familiar on and start your bar anyway. The orb places itself outside any exclusive zone a panel reserves, so a top bar and a corner orb fit together without extra settings. The tray protocol allows many readers, so your bar's tray and Familiar's show the same apps.
+Leave the orb on and start your bar anyway. The orb places itself outside any exclusive zone a panel reserves, so a top bar and a corner orb fit together without extra settings. The tray protocol allows many readers, so your bar's tray and the control centre's show the same apps.
 
 ## What works
 
@@ -48,7 +48,7 @@ Leave Familiar on and start your bar anyway. The orb places itself outside any e
 | Show notifications | Yes | The Overlay layer, once Spatil isn't the notification server |
 | Lock the screen | Yes | Any `ext-session-lock-v1` locker; see [Session](/docs/configure/session/) |
 | Run swayidle or hypridle | Yes | `ext-idle-notify-v1`: every key, click, scroll, touch, gesture and the lid opening counts as activity, and notifications or windows appearing don't |
-| Show a system tray | Yes | Spatil runs the `StatusNotifierWatcher`, so trays work with Familiar on or off |
+| Show a system tray | Yes | Spatil runs the `StatusNotifierWatcher`, so trays work with the orb on or off |
 | Draw a wallpaper | No | The Background and Bottom layers are never drawn: the 3D world fills the screen |
 | Show a window list | Not yet | It needs a foreign-toplevel protocol, which Spatil doesn't offer yet |
 
