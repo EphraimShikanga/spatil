@@ -21,7 +21,7 @@ use crate::input::resize::Edges;
 use crate::state::SpatilState;
 use crate::scene::animation::{self, AnimSnapshot, OnComplete};
 use crate::scene::components::{
-    OnGlass, Spotlight, Transform, Transient, Unplaced, WaylandSurface,
+    OnGlass, Spotlight, Tethered, Transform, Transient, Unplaced, WaylandSurface,
 };
 
 /// The configure a request is owed. Before the first one, that one answers it.
@@ -77,7 +77,7 @@ impl XdgShellHandler for SpatilState {
         self.stop_capturing(&id_to_remove);
         self.toplevels
             .retain(|t| t.wl_surface().id() != id_to_remove);
-            
+
         let mut entity_to_close = None;
         let mut closed_window_id = None;
         for (entity, wayland_surface) in self.world.query::<&WaylandSurface>().iter() {
@@ -89,6 +89,8 @@ impl XdgShellHandler for SpatilState {
         }
 
         if let Some(entity) = entity_to_close {
+            let had_keyboard = self.seat.get_keyboard().and_then(|k| k.current_focus()).is_some_and(|s| s.id() == id_to_remove);
+            let asked_by = self.world.get::<&Tethered>(entity).ok().map(|t| t.parent).filter(|_| had_keyboard);
             self.drop_drag_of(entity);
             self.leave_glass(entity);
             self.villages.close(entity);
@@ -127,6 +129,10 @@ impl XdgShellHandler for SpatilState {
             } else {
                 let _ = self.world.despawn(entity);
                 self.wgpu_state.remove_texture(&id_to_remove);
+            }
+            // A dialog gives the keyboard back to its window.
+            if let Some(window) = asked_by {
+                self.focus_entity(window);
             }
         }
 
