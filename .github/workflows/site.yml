@@ -7,7 +7,7 @@ on:
       - site/**
       - crates/spatil-web/**
       - crates/spatil-hud/**
-      - crates/spatil-familiar/**
+      - crates/spatil-shell/**
       - crates/spatil-config/**
       - crates/spatil-ipc/**
       - crates/spatil-world/**
