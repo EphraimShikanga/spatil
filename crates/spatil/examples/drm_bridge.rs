@@ -328,8 +328,8 @@ fn pick_output(
                 Ok(e) => e,
                 Err(_) => continue,
             };
-            for crtc in res.filter_crtcs(enc.possible_crtcs()) {
-                return Ok((*conn_handle, mode, crtc));
+            if let Some(crtc) = res.filter_crtcs(enc.possible_crtcs()).first() {
+                return Ok((*conn_handle, mode, *crtc));
             }
         }
     }
