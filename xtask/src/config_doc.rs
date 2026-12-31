@@ -206,7 +206,7 @@ fn header(text: &str) -> Option<(String, bool)> {
         Some(inner) => (inner, true),
         None => (name, false),
     };
-    (!name.is_empty() && name.chars().all(|c| c.is_ascii_lowercase() || c == '_' || c == '.'))
+    (!name.is_empty() && name.chars().all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '_' || c == '.'))
         .then(|| (name.to_string(), array))
 }
 
