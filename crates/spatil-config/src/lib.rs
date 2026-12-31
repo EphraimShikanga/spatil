@@ -14,6 +14,7 @@ mod removed;
 mod scene_mode;
 mod search;
 mod state;
+mod x11;
 
 pub use bootstrap::{EXAMPLE_CONFIG, bootstrap_config_dir};
 pub use capture::{Capture, CaptureState, Quality, Recording, RecordingState};
@@ -24,6 +25,7 @@ pub use keybindings::{Action, Direction, KeyCombo, MediaCommand, Modifier};
 pub use scene_mode::SceneMode;
 pub use search::{Search, Timer};
 pub use state::{Hints, SessionState};
+pub use x11::{X11, X11_PROGRAM};
 
 use std::collections::{BTreeMap, HashMap};
 use std::path::{Path, PathBuf};
@@ -52,6 +54,7 @@ pub struct SpatilConfig {
     pub recording: Recording,
     pub autostart: Autostart,
     pub session: Session,
+    pub x11: X11,
     pub night_light: NightLightConfig,
     pub idle: IdleConfig,
     pub debug: DebugOptions,
@@ -954,6 +957,7 @@ impl Default for SpatilConfig {
             shell: ShellConfig::default(),
             autostart: Autostart::default(),
             session: Session::default(),
+            x11: X11::default(),
             night_light: NightLightConfig::default(),
             idle: IdleConfig::default(),
             search: Search::default(),

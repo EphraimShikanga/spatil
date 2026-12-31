@@ -101,7 +101,7 @@ impl Recording {
 }
 
 /// `~/x`, `$HOME/x` and `x` are all in the home folder.
-fn expand(path: &str, home: &Path) -> PathBuf {
+pub(crate) fn expand(path: &str, home: &Path) -> PathBuf {
     let in_home = path.strip_prefix("~/").or_else(|| path.strip_prefix("$HOME/"));
     match in_home {
         Some(rest) => home.join(rest),

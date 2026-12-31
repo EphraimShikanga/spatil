@@ -1572,7 +1572,7 @@
       "description": [
         {
           "kind": "p",
-          "text": "The environment of everything Spatil starts: autostart, keybinding `exec`s and hooks, the locker, Settings and the apps opened from the orb. Spatil always sets WAYLAND_DISPLAY, SPATIL_SOCKET, XDG_CURRENT_DESKTOP=spatil and XDG_SESSION_TYPE=wayland, tells Electron, Qt, SDL and Firefox to use Wayland, passes on your cursor theme, and removes DISPLAY (Spatil has no Xwayland yet, so an X11-only app fails instead of opening on another session's X server). Entries here are applied last: a value sets the variable, and \"\" removes it, including one Spatil sets. `spatil msg child_env` shows the result, and scripts/spatil-run starts a program from any terminal with the same environment."
+          "text": "The environment of everything Spatil starts: autostart, keybinding `exec`s and hooks, the locker, Settings and the apps opened from the orb. Spatil always sets WAYLAND_DISPLAY, SPATIL_SOCKET, XDG_CURRENT_DESKTOP=spatil, XDG_SESSION_TYPE=wayland and DISPLAY (for X11 apps, see [x11]), tells Electron, Qt, SDL and Firefox to use Wayland if they can, and passes on your cursor theme. Entries here are applied last: a value sets the variable, and \"\" removes it, including one Spatil sets. `spatil msg child_env` shows the result, and scripts/spatil-run starts a program from any terminal with the same environment."
         }
       ],
       "keys": [
@@ -1582,7 +1582,7 @@
           "optional": true,
           "summary": "",
           "type": "string",
-          "value": "\"wayland;xcb\""
+          "value": "\"xcb\""
         },
         {
           "description": [],
@@ -1594,6 +1594,35 @@
         }
       ],
       "name": "session.child_env"
+    },
+    {
+      "array": false,
+      "commented": false,
+      "description": [
+        {
+          "kind": "p",
+          "text": "Older apps that only speak X11. They open as windows like any other, through a program called xwayland-satellite, which starts with the first of them. X11 apps can read each other's keys and see each other's windows, so you may want none. Apps that speak Wayland keep using it either way."
+        }
+      ],
+      "keys": [
+        {
+          "description": [],
+          "name": "enabled",
+          "optional": false,
+          "summary": "false: an X11 app can't open, and says so. Those already open stay until you close them",
+          "type": "bool",
+          "value": "true"
+        },
+        {
+          "description": [],
+          "name": "program",
+          "optional": false,
+          "summary": "the program, by its name or its path. A new one takes over once no X11 window is open",
+          "type": "string",
+          "value": "\"xwayland-satellite\""
+        }
+      ],
+      "name": "x11"
     },
     {
       "array": false,
