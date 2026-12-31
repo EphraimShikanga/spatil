@@ -1,4 +1,4 @@
-// Drives the landing's previews in headless Chrome on WebGL2: depth of field, X-ray, the tidy
+// Drives the landing's previews in headless Chrome on WebGL2: X-ray, the tidy
 // desk, the minimap and curved walls, each from its chapter card.
 // node tools/previews.mjs BASE_URL [screenshot_dir]
 import path from 'node:path';
@@ -24,7 +24,6 @@ const chapter = async (slug) => {
 const rect = (slug) => js(`(() => { const b = document.querySelector('[data-world] > [data-slug="${slug}"]').getBoundingClientRect(); return { x: b.left + b.width / 2, y: b.top + b.height / 2, w: b.width, h: b.height, l: b.left, t: b.top, r: b.right, b: b.bottom }; })()`);
 const chip = (slug) => js(`document.querySelector('[data-chapter-card].active [data-preview-for="${slug}"]').click()`);
 const pressed = (slug) => js(`document.querySelector('[data-chapter-card].active [data-preview-for="${slug}"]').getAttribute('aria-pressed')`);
-const blur = (slug) => js(`Number((document.querySelector('[data-world] > [data-slug="${slug}"]').style.filter.match(/blur\\(([\\d.]+)px\\)/) ?? [0, 0])[1])`);
 const t0 = () => Date.now() / 1000;
 const drag = async (from, to, steps = 8, gap = 16) => {
   const start = t0();
@@ -53,19 +52,8 @@ if (!(await until("document.documentElement.dataset.live === 'on'", 30000))) {
   process.exit(1);
 }
 
-// ── depth of field ──
-await chapter('space');
-await chip('depth-of-field');
-const hero = await rect('throw');
-await mouse('mouseMoved', hero.x, hero.y, { buttons: 0 });
-await sleep(1500);
-const [heroBlur, farBlur] = [await blur('throw'), await blur('depth-of-field')];
-await shot('dof');
-check('depth of field softens the far panes and keeps the hovered one sharp', heroBlur < 0.2 && farBlur > 1, { heroBlur, farBlur });
-await chapter('focus');
-check('leaving the chapter ends a preview', (await blur('depth-of-field')) === 0 && (await js(`document.querySelector('[data-world] > [data-slug="throw"]').style.filter`)) === '');
-
 // ── X-ray ──
+await chapter('focus');
 const clear = () => js(`document.querySelectorAll('[data-world] > .pane.xray').length`);
 await send('Input.dispatchKeyEvent', { type: 'rawKeyDown', key: 'x', code: 'KeyX', windowsVirtualKeyCode: 88 });
 await sleep(500);
@@ -86,6 +74,10 @@ check('the tidy desk sends back what you left alone and keeps what you touched',
 await chip('tidy-desk');
 const back = await settle('window-states');
 check('ending the tidy desk brings the panes home', Math.abs(back.w - left.w) < 2, { back: back.w, was: left.w });
+await chip('tidy-desk');
+const tidying = await pressed('tidy-desk');
+await chapter('find');
+check('leaving the chapter ends a preview', tidying === 'true' && (await js(`document.querySelector('[data-preview-for="tidy-desk"]').getAttribute('aria-pressed')`)) === 'false', tidying);
 
 // ── the minimap ──
 await chapter('find');

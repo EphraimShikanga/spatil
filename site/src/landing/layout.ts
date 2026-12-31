@@ -155,7 +155,6 @@ export const FOCUS: Record<string, string> = {
 
 /** Features that aren't built yet but can be tried on the page: what their pane offers. */
 export const PREVIEW: Record<string, 'try' | 'hold' | 'map' | 'bend' | 'overview' | 'places' | 'fps'> = {
-  'depth-of-field': 'try',
   'x-ray-peek': 'hold',
   'tidy-desk': 'try',
   overview: 'overview',

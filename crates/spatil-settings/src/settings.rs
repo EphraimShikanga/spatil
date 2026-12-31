@@ -68,7 +68,6 @@ pub struct AgentValues {
 #[derive(Debug, Clone, PartialEq)]
 pub struct Values {
     pub aether: bool,
-    pub dof: bool,
     pub shadows: bool,
     pub floor: String,
     pub space: String,
@@ -87,7 +86,6 @@ impl Values {
     pub fn design() -> Self {
         Self {
             aether: false,
-            dof: true,
             shadows: true,
             floor: "#2A2A30".into(),
             space: "#0A0A0C".into(),
@@ -289,24 +287,22 @@ impl Settings {
             c.text(&format!("style.{i}.detail"), detail, card[0] + 14.0, card[1] + 183.0, 12.0, 400, 0.0, hex("#9AA3AF"));
             self.hits.push(Hit::Style(i), card);
         }
-        self.group(c, "rows.group", 330.0, &[55.0, 55.0, 54.0]);
-        self.row_text(c, "dof", 276.0, 340.5, "Depth of field", Some("Soften windows that are far from the one you are using"));
-        let (dof, shadows) = (self.values.dof, self.values.shadows);
-        self.switch(c, "dof.switch", "dof", 876.0, 347.0, dof);
-        self.row_text(c, "shadows", 276.0, 395.5, "Shadows on the floor", Some("Windows cast soft shadows onto the grid"));
-        self.switch(c, "shadows.switch", "shadows", 876.0, 402.0, shadows);
-        c.text("colours.title", "Colours", 276.0, 458.0, 13.0, 400, 0.0, hex("#F2F4F8"));
+        self.group(c, "rows.group", 330.0, &[55.0, 54.0]);
+        let shadows = self.values.shadows;
+        self.row_text(c, "shadows", 276.0, 340.5, "Shadows on the floor", Some("Windows cast soft shadows onto the grid"));
+        self.switch(c, "shadows.switch", "shadows", 876.0, 347.0, shadows);
+        c.text("colours.title", "Colours", 276.0, 403.0, 13.0, 400, 0.0, hex("#F2F4F8"));
         let (floor, space) = (self.values.floor.clone(), self.values.space.clone());
         let space_w = c.measure("Space", 12.0, 400, 0.0);
         let space_x = 890.0 - 8.0 - space_w;
-        c.text("colours.space.label", "Space", space_x, 458.5, 12.0, 400, 0.0, hex("#9AA3AF"));
-        widgets::colour_well(c, "colours.space", [890.0, 456.0, 22.0, 22.0], 6.0, &space);
+        c.text("colours.space.label", "Space", space_x, 403.5, 12.0, 400, 0.0, hex("#9AA3AF"));
+        widgets::colour_well(c, "colours.space", [890.0, 401.0, 22.0, 22.0], 6.0, &space);
         let floor_x = space_x - 16.0 - 22.0;
         let floor_w = c.measure("Floor", 12.0, 400, 0.0);
-        c.text("colours.floor.label", "Floor", floor_x - 8.0 - floor_w, 458.5, 12.0, 400, 0.0, hex("#9AA3AF"));
-        widgets::colour_well(c, "colours.floor", [floor_x, 456.0, 22.0, 22.0], 6.0, &floor);
-        self.hits.push(Hit::Swatch("floor"), [floor_x, 456.0, 22.0, 22.0]);
-        self.hits.push(Hit::Swatch("space"), [890.0, 456.0, 22.0, 22.0]);
+        c.text("colours.floor.label", "Floor", floor_x - 8.0 - floor_w, 403.5, 12.0, 400, 0.0, hex("#9AA3AF"));
+        widgets::colour_well(c, "colours.floor", [floor_x, 401.0, 22.0, 22.0], 6.0, &floor);
+        self.hits.push(Hit::Swatch("floor"), [floor_x, 401.0, 22.0, 22.0]);
+        self.hits.push(Hit::Swatch("space"), [890.0, 401.0, 22.0, 22.0]);
     }
 
     /// The Strata card's picture: a floor tipped `rotateX(66deg)` under `perspective: 380px`
@@ -593,10 +589,6 @@ impl Settings {
     fn toggle(&mut self, key: &str) {
         let v = &mut self.values;
         match key {
-            "dof" => {
-                v.dof = !v.dof;
-                self.not_wired("depth of field");
-            }
             "shadows" => {
                 v.shadows = !v.shadows;
                 let on = v.shadows;

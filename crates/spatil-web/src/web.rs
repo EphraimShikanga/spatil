@@ -536,17 +536,6 @@ impl Spatil {
     }
 }
 
-/// Depth of field's blur, px, for a pane `gap` page units from the focus.
-#[wasm_bindgen]
-pub fn blur(gap: f32) -> f32 {
-    focus::blur(gap / SITE_SCALE)
-}
-
-#[wasm_bindgen]
-pub fn pull_focus(current: f32, target: f32, dt: f32) -> f32 {
-    focus::pull_focus(current, target, dt)
-}
-
 /// Whether the X-ray peek clears a pane `distance` page units away, given the farthest in view.
 #[wasm_bindgen]
 pub fn see_through(distance: f32, farthest: f32) -> bool {

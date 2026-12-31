@@ -83,7 +83,6 @@ Spatil incorporates a local orchestration engine powered by Gemini. By utilizing
 
 * **Smithay-Backed Infrastructure:** Leverages Rust's compile-time memory safety to guarantee stable state management, abstracting kernel-mode setting (KMS), hardware allocation, and core Wayland protocol parsing.
 * **Places, not coordinates:** Every window in a workspace has an address (workspace, building, floor, place), and its position in the world is worked out from it. Both scenes share one arrangement, and unplugging a monitor moves nothing.
-* **Depth of Field Rendering:** Integrated shaders dynamically manage blurring and focus algorithms based on a window’s proximity to the active camera viewport plane.
 * **Raycast Input Resolution:** Mouse interactions map from 2D screen coordinate space into the 3D coordinate frame via ray-surface intersection algorithms to pinpoint target surfaces accurately.
 
 ---

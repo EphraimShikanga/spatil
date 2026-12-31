@@ -92,8 +92,6 @@ export interface Module {
   load_fonts(files: Uint8Array[]): void;
   accents(): string;
   night_light(kelvin: number): Float32Array;
-  blur(gap: number): number;
-  pull_focus(current: number, target: number, dt: number): number;
   see_through(distance: number, farthest: number): boolean;
   command_json(line: string): string;
   idle_flight(ambient: number, px: number, py: number, cx: number, cy: number, radius: number, secondAngle: number): Float32Array;

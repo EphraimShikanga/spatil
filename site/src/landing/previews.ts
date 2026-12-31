@@ -1,5 +1,5 @@
-// Previews of features that aren't built yet, each on its own pane: depth of field, X-ray peek,
-// the tidy desk, the minimap and curved walls.
+// Previews of features that aren't built yet, each on its own pane: X-ray peek, the tidy
+// desk, the minimap and curved walls.
 import { DISTANCE, STRIDE, type Landing } from './live';
 
 const html = document.documentElement;
@@ -33,39 +33,6 @@ export function wirePreviews(l: Landing): void {
   // Every preview ends when its chapter goes out of view.
   const ends: (() => void)[] = [];
   l.onChapter.push(() => ends.forEach((end) => end()));
-
-  // ── depth of field: a focus pull to the pane under the cursor ──
-  const dof = bySlug('depth-of-field');
-  if (dof >= 0) {
-    const panes = windowsOf(Number(els[dof].dataset.chapter));
-    const b = button(dof, '[data-try]')!;
-    let on = false;
-    let hovered = -1;
-    let focus = NaN;
-    let last = 0;
-    for (const { el, i } of panes) el.addEventListener('pointerenter', () => ((hovered = i), kick()), { signal });
-    const set = (v: boolean) => {
-      on = v;
-      label(b, v ? 'Stop' : 'Try it', v);
-      if (!v) for (const { el } of panes) el.style.filter = '';
-      focus = NaN;
-      kick();
-    };
-    b.addEventListener('click', () => set(!on), { signal });
-    ends.push(() => on && set(false));
-    l.onFrame.push((a, now) => {
-      if (!on) return;
-      const near = Math.min(...panes.map(({ i }) => a[i * STRIDE + DISTANCE]));
-      const target = hovered >= 0 && panes.some(({ i }) => i === hovered) ? a[hovered * STRIDE + DISTANCE] : near;
-      focus = Number.isNaN(focus) ? target : m.pull_focus(focus, target, (now - last) / 1000);
-      last = now;
-      if (Math.abs(target - focus) > 0.002) kick();
-      for (const { el, i } of panes) {
-        const px = m.blur(a[i * STRIDE + DISTANCE] - focus);
-        el.style.filter = px > 0.15 ? `blur(${px.toFixed(2)}px)` : 'none';
-      }
-    });
-  }
 
   // ── X-ray peek: hold X, and the panes in front go clear ──
   const xray = bySlug('x-ray-peek');

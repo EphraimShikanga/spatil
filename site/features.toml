@@ -364,18 +364,6 @@ demo = "real"
 touch = "Flick a pane down and it sinks back."
 docs = "start/tiling"
 
-[[feature]]
-slug = "depth-of-field"
-name = "Depth of field"
-chapter = "space"
-status = "planned"
-phase = "H4"
-source = "pillar"
-summary = "Far windows soften, and focus follows the window you're working in."
-demo = "preview"
-touch = "Hover a pane and the focus pulls to it."
-needs = "The blur engine (H4), which waits for render on demand (H1)."
-
 # ── 2 Focus ─────────────────────────────────────────────────────────────────────────
 
 [[feature]]
@@ -1491,21 +1479,21 @@ chapter = "glass"
 status = "planned"
 phase = "H3"
 source = "H3"
-summary = "Windows that are fully hidden or far behind stop being asked to draw."
+summary = "Windows that are fully hidden stop being asked to draw."
 demo = "none"
 needs = "Occlusion tests against the scene (H3)."
 
 [[feature]]
 slug = "glass"
-name = "Blur and glass"
+name = "Frosted glass"
 chapter = "glass"
-status = "planned"
-phase = "H4"
-source = "H4"
-summary = "The world blurs behind the window you're working in, and panes can be frosted glass."
+status = "idea"
+phase = ""
+source = "Ideas #18"
+summary = "What is behind a see-through window goes soft, so it doesn't mix with the window's own text. Off until you turn it on."
 demo = "preview"
 touch = "A glass switch."
-needs = "Render on demand (H1), then the blur engine (H4)."
+needs = "A desktop that draws nothing while nothing changes (H1), and people who ask for it."
 
 # ── 14 Script it ────────────────────────────────────────────────────────────────────
 
