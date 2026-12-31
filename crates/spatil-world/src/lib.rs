@@ -11,6 +11,7 @@ pub mod landing;
 pub mod layout;
 pub mod memory;
 pub mod mode;
+pub mod next;
 pub mod overlook;
 pub mod placing;
 pub mod scenery;

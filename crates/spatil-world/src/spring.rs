@@ -19,6 +19,18 @@ pub fn spring_step(
     (pos + vel * dt, vel)
 }
 
+/// How fast something may still be going when it has arrived, in distances that can't be seen per second.
+const SLOW: f32 = 10.0;
+
+/// One step of the same spring, which ends: within `near` of its target and hardly moving, it is
+/// there. True: it still moves.
+#[must_use]
+pub fn spring_to(pos: f32, vel: f32, target: f32, stiffness: f32, damping: f32, dt: f32, near: f32) -> (f32, f32, bool) {
+    let (pos, vel) = spring_step(pos, vel, target, stiffness, damping, dt);
+    let there = (pos - target).abs() < near && vel.abs() < near * SLOW;
+    if there { (target, 0.0, false) } else { (pos, vel, true) }
+}
+
 /// A critically damped spring toward `target`, so the dialog settles without overshoot.
 pub fn critical_spring_step(
     position: Vector3<f32>,

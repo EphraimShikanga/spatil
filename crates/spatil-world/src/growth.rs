@@ -133,6 +133,11 @@ impl Growth {
         !self.grows() && self.elapsed >= FINDS_SIZE_S
     }
 
+    /// How long until it is `over_and_done`, in seconds; it doesn't grow any more.
+    pub fn finds_size_for(&self) -> f32 {
+        (FINDS_SIZE_S - self.elapsed).max(0.0)
+    }
+
     /// How much of the way it has come.
     pub fn eased_share(&self) -> f32 {
         self.eased((self.elapsed / self.length).clamp(0.0, 1.0))
