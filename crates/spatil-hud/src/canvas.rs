@@ -526,20 +526,16 @@ pub fn commit(hud: &mut HudRenderer, log: &mut HudLog, canvas: Canvas) {
                 end: [base[0] + end[0], base[1] + end[1], base[2] + end[2]],
             });
         }
-        // A textured quad carries one uniform, so each placement of an icon gets its own quad.
-        let mut seen: std::collections::HashMap<String, usize> = std::collections::HashMap::new();
+        // A textured quad carries one uniform, so each placement of an icon in the frame, in
+        // whichever canvas, gets its own quad.
         for icon in canvas.icons {
             if icon.uploaded {
-                let n = seen.entry(icon.name.clone()).or_insert(0);
-                let key = hud.icon_again(&icon.name, *n);
-                *n += 1;
+                let key = hud.icon_again(&icon.name);
                 hud.tray_layout.push(TrayQuad { key, rect: icon.rect, alpha: icon.alpha, corners: None });
                 continue;
             }
             let variant = crate::icons::variant_key(&icon.name, scale, &icon.recolor, icon.fit.then_some((icon.rect[2], icon.rect[3])));
-            let n = seen.entry(variant.clone()).or_insert(0);
-            let key = format!("{variant}#{n}");
-            *n += 1;
+            let key = format!("{variant}#{}", hud.placed(&variant, '#'));
             if !hud.has_tray_icon(&key) {
                 let pixmap = match &icon.markup {
                     Some(svg) => crate::icons::rasterize_fit(svg, icon.rect[2], icon.rect[3], scale),
@@ -553,7 +549,10 @@ pub fn commit(hud: &mut HudRenderer, log: &mut HudLog, canvas: Canvas) {
             }
             hud.tray_layout.push(TrayQuad { key, rect: icon.rect, alpha: icon.alpha, corners: icon.corners });
         }
-        hud.tray_layout.extend(canvas.pixmaps);
+        for pixmap in canvas.pixmaps {
+            let key = hud.icon_again(&pixmap.key);
+            hud.tray_layout.push(TrayQuad { key, ..pixmap });
+        }
         hud.panels.extend(canvas.panels);
         hud.text_runs.extend(canvas.runs);
         log.append(canvas.log);

@@ -273,9 +273,16 @@ impl HudRenderer {
         self.tray_icons.retain(|other, _| other.strip_prefix(key).is_none_or(|end| !end.starts_with(AGAIN)));
     }
 
+    /// How often the icon `key` is in this frame already, its copies being `key`, `mark` and a number.
+    pub(crate) fn placed(&self, key: &str, mark: char) -> usize {
+        let copy = |quad: &&TrayQuad| quad.key.strip_prefix(key).is_some_and(|end| end.is_empty() || end.starts_with(mark));
+        self.tray_layout.iter().filter(copy).count()
+    }
+
     /// The key under which an uploaded icon can be drawn in one more place this frame: a quad of
     /// its own over the same texture.
-    pub(crate) fn icon_again(&mut self, key: &str, nth: usize) -> String {
+    pub(crate) fn icon_again(&mut self, key: &str) -> String {
+        let nth = self.placed(key, AGAIN);
         if nth == 0 {
             return key.to_string();
         }

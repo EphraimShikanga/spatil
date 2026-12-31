@@ -46,3 +46,25 @@ fn paragraphs_wrap_at_the_spec_width() {
     // A space never starts a line.
     assert!(f.iter().all(|p| !p.text.starts_with(' ')));
 }
+
+#[test]
+fn an_icon_in_two_canvases_of_one_frame_shows_in_both() {
+    crate::text::ensure_fonts();
+    let Ok(mut hud) = HudRenderer::headless((400, 200), 1.0, &spatil_config::SpatilConfig::default().shell) else {
+        return;
+    };
+    hud.upload_tray_icon("an app's".into(), 1, 1, &[255; 4]);
+    let mut log = HudLog::default();
+    // The card, with the speaker twice, then the strip on the orb.
+    for places in [&[20.0, 60.0][..], &[300.0]] {
+        let mut canvas = Canvas::new("Noto Sans", false);
+        for x in places {
+            canvas.icon("speaker", "volume", *x, 40.0);
+            canvas.pixmap("app", "an app's", [*x, 80.0, 18.0, 18.0]);
+        }
+        commit(&mut hud, &mut log, canvas);
+    }
+    let keys: std::collections::HashSet<&str> = hud.tray_layout.iter().map(|quad| quad.key.as_str()).collect();
+    assert_eq!((hud.tray_layout.len(), keys.len()), (6, 6), "every place has a quad of its own");
+    assert_eq!(hud.icon_count(), 6, "and each has a picture");
+}
