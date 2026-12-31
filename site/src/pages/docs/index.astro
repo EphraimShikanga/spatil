@@ -12,12 +12,13 @@ const W = 0.3;
 const H = 0.17;
 const PLACES: [number, number][] = [[0, 0], [2.2, -2.6], [-2.5, -3.6], [0.4, -6.4], [-3.2, -7.6]];
 const place = (n: number): [number, number] => PLACES[n] ?? [Math.sin(n * 2.4) * 3, -n * 1.7];
-/** A page's spot in its constellation: a sunflower spiral, wider than deep; the further back, the higher it floats. Ten or more would cover each other, so they stand in rows of four, each further back and higher. */
-const ROW = 4;
+/** A page's spot in its constellation: a sunflower spiral, wider than deep; the further back, the higher it floats. Ten or more would cover each other, so they stand in three rows, each further back and higher: a fourth would reach the intro. */
+const ROWS = 3;
 const spot = (k: number, count: number): [number, number, number] => {
   if (count > 9) {
-    const [row, col] = [Math.floor(k / ROW), k % ROW];
-    const inRow = Math.min(ROW, count - row * ROW);
+    const most = Math.ceil(count / ROWS);
+    const [row, col] = [Math.floor(k / most), k % most];
+    const inRow = Math.min(most, count - row * most);
     return [(col - (inRow - 1) / 2) * 0.38 + (row % 2 ? 0.07 : -0.07), 0.03 + row * 0.23 + (col % 2) * 0.03, 0.04 - row * 0.32 - (col % 2) * 0.06];
   }
   const r = 0.24 * Math.sqrt(k + 1);
