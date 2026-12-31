@@ -13,6 +13,7 @@ pub mod old_names;
 mod removed;
 mod scene_mode;
 mod search;
+mod second_hand;
 mod state;
 mod x11;
 
@@ -24,6 +25,7 @@ pub use habits::Habits;
 pub use keybindings::{Action, Direction, KeyCombo, MediaCommand, Modifier};
 pub use scene_mode::SceneMode;
 pub use search::{Search, Timer};
+pub use second_hand::SecondHand;
 pub use state::{Hints, SessionState};
 pub use x11::{X11, X11_PROGRAM};
 
@@ -77,6 +79,7 @@ pub struct ShellConfig {
     pub font_size: f32,
     pub orb_clock: String,
     pub focused_orb: String,
+    pub second_hand: String,
     /// How dark everything behind the app drawer gets, 0 to 0.9.
     pub drawer_dim: f32,
     pub hint_ms: f32,
@@ -110,6 +113,7 @@ impl Default for ShellConfig {
             font_size: 12.0,
             orb_clock: "analog".to_string(),
             focused_orb: "rim".to_string(),
+            second_hand: "ticks".to_string(),
             drawer_dim: 0.55,
             hint_ms: 2200.0,
             label_ms: 450.0,
@@ -737,6 +741,8 @@ pub struct DebugOptions {
     /// DRM: the display waits for each frame's GPU work itself, instead of the CPU. Read at
     /// startup.
     pub scanout_fence: bool,
+    /// Draw every screen at every refresh, even when nothing changes.
+    pub always_draw: bool,
 }
 
 /// Seconds without input before each idle stage; 0 skips it.

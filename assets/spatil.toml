@@ -322,6 +322,11 @@ orb_clock = "analog"          # "analog" | "digital"
 # when the pointer reaches its corner, or when it has something to show you.
 focused_orb = "rim"               # "rim" | "clock"
 
+# The second hand while you are idle. "ticks" moves once a second, and the screen rests in
+# between. "sweeps" glides round without stopping, which keeps the screen drawing and uses
+# more battery. With reduced motion it always ticks.
+second_hand = "ticks"             # "ticks" | "sweeps"
+
 drawer_dim = 0.55                 # how dark everything behind the app drawer gets: 0 (not at all) to 0.9
 hint_ms = 2200                    # how long a small line such as "Super+space to step back" stays, in
                                   # ms (1000 to 10000)
@@ -504,12 +509,18 @@ temperature = 4000
 # scanout_fence: experimental, for the real screen. The display itself waits for the GPU to
 # finish each frame, so Spatil's CPU side no longer does. Where the driver can't do it,
 # Spatil waits as usual. Read once, at startup.
+#
+# always_draw: draw every screen at every refresh, as if something always moved. A screen
+# normally draws only when something on it changes. If a part of the screen stays stale until
+# you move the pointer, turn this on: if that cures it, it is a bug worth reporting. It costs
+# battery. Takes effect at once.
 # [debug]
 # nested_devices = []
 # nested_idle = false
 # nested_outputs = ""
 # nested_ddc = []
 # scanout_fence = false
+# always_draw = false
 
 # Keybindings: "Combo" = "action".
 #

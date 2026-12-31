@@ -1241,6 +1241,19 @@
           "value": "\"rim\""
         },
         {
+          "description": [
+            {
+              "kind": "p",
+              "text": "The second hand while you are idle. \"ticks\" moves once a second, and the screen rests in between. \"sweeps\" glides round without stopping, which keeps the screen drawing and uses more battery. With reduced motion it always ticks."
+            }
+          ],
+          "name": "second_hand",
+          "optional": false,
+          "summary": "\"ticks\" | \"sweeps\"",
+          "type": "string",
+          "value": "\"ticks\""
+        },
+        {
           "description": [],
           "name": "drawer_dim",
           "optional": false,
@@ -1753,6 +1766,10 @@
         {
           "kind": "p",
           "text": "scanout_fence: experimental, for the real screen. The display itself waits for the GPU to finish each frame, so Spatil's CPU side no longer does. Where the driver can't do it, Spatil waits as usual. Read once, at startup."
+        },
+        {
+          "kind": "p",
+          "text": "always_draw: draw every screen at every refresh, as if something always moved. A screen normally draws only when something on it changes. If a part of the screen stays stale until you move the pointer, turn this on: if that cures it, it is a bug worth reporting. It costs battery. Takes effect at once."
         }
       ],
       "keys": [
@@ -1791,6 +1808,14 @@
         {
           "description": [],
           "name": "scanout_fence",
+          "optional": true,
+          "summary": "",
+          "type": "bool",
+          "value": "false"
+        },
+        {
+          "description": [],
+          "name": "always_draw",
           "optional": true,
           "summary": "",
           "type": "bool",
