@@ -6,7 +6,7 @@ mod screens;
 use cgmath::Vector3;
 use serde::Deserialize;
 use spatil_config::SpatilConfig;
-use spatil_world::{arrange, focus, memory};
+use spatil_world::{focus, memory};
 use wasm_bindgen::prelude::*;
 use web_sys::HtmlCanvasElement;
 
