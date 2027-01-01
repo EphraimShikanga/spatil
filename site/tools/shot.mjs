@@ -258,6 +258,8 @@ await say('{"command": "reset_view"}');
 
 // ── the overview ──
 await chapter(1);
+// A pointer that rests where a chapter's window opens chooses it: out of the way first.
+await mouse('mouseMoved', 1435, 895, { buttons: 0 });
 await key('Escape');
 const overview = await until("document.querySelector('[data-landing]').hasAttribute('data-overview')");
 await sleep(2500);
