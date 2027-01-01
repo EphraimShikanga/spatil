@@ -8,6 +8,8 @@ use super::WgpuState;
 pub struct SurfaceQuad {
     pub quad: TexturedQuad,
     pub shadow_bind_group: wgpu::BindGroup,
+    /// Nobody else has its texture: it can take the app's next picture.
+    ours: bool,
 }
 
 /// What you're choosing.
@@ -57,11 +59,41 @@ impl WgpuState {
         bytes: &[u8],
         has_alpha: bool,
     ) {
-        let quad = self.hud.quads.texture(&self.device, &self.queue, width, height, stride, bytes, has_alpha);
-        self.set_quad(id, quad);
-        if self.unsent.add(bytes.len() as u64) {
+        self.copy_picture(id, (width, height), stride, bytes, has_alpha, None);
+    }
+
+    /// Puts an app's picture on its surface's quad: `pieces` of it, if the rest is there already.
+    /// Returns the bytes copied, and whether that was less than all of it.
+    pub fn copy_picture(
+        &mut self,
+        id: ObjectId,
+        (width, height): (u32, u32),
+        stride: u32,
+        bytes: &[u8],
+        has_alpha: bool,
+        pieces: Option<&[[u32; 4]]>,
+    ) -> (u64, bool) {
+        let whole = [[0, 0, width, height]];
+        let kept = self.quads.iter().find(|(qid, _)| *qid == id).map(|(_, surface)| surface).filter(|surface| {
+            surface.ours && (surface.quad.width, surface.quad.height, surface.quad.has_alpha) == (width, height, has_alpha)
+        });
+        let pieces = pieces.filter(|_| kept.is_some());
+        match kept {
+            Some(surface) => {
+                for piece in pieces.unwrap_or(&whole) {
+                    surface.quad.write(&self.queue, bytes, stride, *piece);
+                }
+            }
+            None => {
+                let quad = self.hud.quads.texture(&self.device, &self.queue, width, height, stride, bytes, has_alpha);
+                self.set_quad(id, quad, true);
+            }
+        }
+        let copied = pieces.unwrap_or(&whole).iter().map(|[_, _, w, h]| u64::from(*w) * u64::from(*h) * 4).sum();
+        if self.unsent.add(copied) {
             self.send_pictures();
         }
+        (copied, pieces.is_some())
     }
 
     /// Attaches a previously imported dmabuf texture (keyed by `wl_buffer` id) to a
@@ -81,7 +113,7 @@ impl WgpuState {
             *uv_scale,
             *has_alpha,
         );
-        self.set_quad(surface_id, quad);
+        self.set_quad(surface_id, quad, false);
         true
     }
 
@@ -131,7 +163,7 @@ impl WgpuState {
         self.backs.retain(|(qid, _)| qid != id);
     }
 
-    pub(super) fn surface_quad(&self, quad: TexturedQuad) -> SurfaceQuad {
+    pub(super) fn surface_quad(&self, quad: TexturedQuad, ours: bool) -> SurfaceQuad {
         let shadow_bind_group = self.device.create_bind_group(&wgpu::BindGroupDescriptor {
             label: Some("quad shadow bind group"),
             layout: &self.shadow_pipeline.quad_bind_group_layout,
@@ -140,11 +172,11 @@ impl WgpuState {
                 resource: quad.uniform_buffer.as_entire_binding(),
             }],
         });
-        SurfaceQuad { quad, shadow_bind_group }
+        SurfaceQuad { quad, shadow_bind_group, ours }
     }
 
-    fn set_quad(&mut self, id: ObjectId, quad: TexturedQuad) {
-        let quad = self.surface_quad(quad);
+    fn set_quad(&mut self, id: ObjectId, quad: TexturedQuad, ours: bool) {
+        let quad = self.surface_quad(quad, ours);
         if let Some(existing) = self.quads.iter_mut().find(|(qid, _)| *qid == id) {
             existing.1 = quad;
         } else {

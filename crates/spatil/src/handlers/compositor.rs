@@ -19,6 +19,7 @@ use smithay::wayland::viewporter::{ViewportCachedState, ensure_viewport_valid};
 use smithay::wayland::shm::{self, ShmHandler, ShmState};
 use smithay::{delegate_compositor, delegate_fractional_scale, delegate_shm, delegate_single_pixel_buffer, delegate_viewporter};
 
+use super::pieces::{Fit, Piece, changed};
 use crate::scene::components::WaylandSurface;
 use crate::state::SpatilState;
 use crate::state::client::ClientState;
@@ -208,6 +209,7 @@ impl SpatilState {
 
         if let Ok(pixel) = get_single_pixel_buffer(&buffer) {
             let [r, g, b, a] = pixel.rgba8888();
+            with_states(surface, forget_copied);
             self.wgpu_state.upload_shm_texture(target_surface_id.clone(), 1, 1, 4, &[b, g, r, a], pixel.has_alpha());
             self.apply_surface_view(&target_surface_id, crop, size);
             return;
@@ -217,6 +219,7 @@ impl SpatilState {
         // (zero-copy) at buffer-creation time in `dmabuf_imported`; a commit
         // just attaches the cached texture to the committing surface's quad.
         if get_dmabuf(&buffer).is_ok() {
+            with_states(surface, forget_copied);
             if !self
                 .wgpu_state
                 .attach_dmabuf_texture(target_surface_id.clone(), &buffer.id())
@@ -235,58 +238,46 @@ impl SpatilState {
             return;
         }
 
-        // Software path: copy SHM bytes out of the client's pool and upload.
-        let upload_started = std::time::Instant::now();
-        let import_result = shm::with_buffer_contents(&buffer, |ptr, len, data| {
+        let fit = with_states(surface, |states| fit_of(states, buffer_size));
+        let pieces = with_states(surface, |states| pieces_to_copy(states, &fit)).filter(|_| surface.id() == target_surface_id);
+        let started = std::time::Instant::now();
+        let gpu = &mut self.wgpu_state;
+        let id = target_surface_id.clone();
+        let copied = shm::with_buffer_contents(&buffer, |ptr, len, data| {
             if !matches!(
                 data.format,
                 wl_shm::Format::Argb8888 | wl_shm::Format::Xrgb8888
             ) {
-                return None;
+                return Err("its format isn't one we read");
             }
             // `ptr`/`len` describe the WHOLE mapped SHM pool, not just this
             // buffer -- clients commonly double-buffer inside one pool, so the
             // active buffer's pixels start at `data.offset`, not byte 0.
             let offset = data.offset as usize;
             let required = data.stride as usize * data.height as usize;
-            if offset + required > len {
-                tracing::warn!(
-                    "SHM buffer out of bounds (offset={offset}, required={required}, pool len={len})"
-                );
-                return None;
+            if offset + required > len || data.stride < data.width * 4 {
+                return Err("it is larger than its memory");
             }
             // SAFETY: `ptr` is valid for `len` bytes for the duration of this
             // closure, per `with_buffer_contents`'s contract; `offset + required`
             // was just bounds-checked against `len` above.
-            let bytes = unsafe { std::slice::from_raw_parts(ptr.add(offset), required) }.to_vec();
-            Some((
-                bytes,
-                data.width as u32,
-                data.height as u32,
-                data.stride as u32,
-                data.format == wl_shm::Format::Argb8888,
-            ))
+            let bytes = unsafe { std::slice::from_raw_parts(ptr.add(offset), required) };
+            let (size, alpha) = ((data.width as u32, data.height as u32), data.format == wl_shm::Format::Argb8888);
+            Ok(gpu.copy_picture(id, size, data.stride as u32, bytes, alpha, pieces.as_deref()))
         });
 
-        match import_result {
-            Ok(Some((bytes, width, height, stride, has_alpha))) => {
-                tracing::trace!(surface_id = ?surface.id(), width, height, stride, "uploading SHM texture");
-                self.wgpu_state.upload_shm_texture(
-                    target_surface_id.clone(),
-                    width,
-                    height,
-                    stride,
-                    &bytes,
-                    has_alpha,
-                );
-                self.commit_stats.record_shm_upload(upload_started.elapsed());
-                with_states(surface, |states| note_copied(states, &buffer));
+        match copied {
+            Ok(Ok((bytes, partial))) => {
+                self.commit_stats.record_shm_upload(started.elapsed(), bytes, partial);
+                with_states(surface, |states| note_copied(states, &buffer, fit));
                 self.apply_surface_view(&target_surface_id, crop, size);
             }
-            Ok(None) => {
-                tracing::warn!("unsupported SHM buffer format, skipping texture import");
+            Ok(Err(why)) => {
+                with_states(surface, forget_copied);
+                tracing::warn!("an app's picture was left out: {why}");
             }
             Err(err) => {
+                with_states(surface, forget_copied);
                 tracing::warn!("failed to access SHM buffer contents: {err}");
             }
         }
@@ -300,9 +291,25 @@ impl SpatilState {
     }
 }
 
-/// The buffer whose pixels a surface's texture has.
+/// What a surface's texture has of its buffers.
 #[derive(Default)]
-struct Copied(Mutex<Option<ObjectId>>);
+struct Copied(Mutex<LastCopy>);
+
+#[derive(Default)]
+struct LastCopy {
+    buffer: Option<ObjectId>,
+    /// None: the next copy is of everything.
+    fit: Option<Fit>,
+    /// What the commit being handled drew is in the texture.
+    took: bool,
+    /// As last committed, whether or not it was ever copied.
+    committed: Option<Fit>,
+}
+
+fn last_copy(states: &SurfaceData) -> std::sync::MutexGuard<'_, LastCopy> {
+    states.data_map.insert_if_missing_threadsafe(Copied::default);
+    states.data_map.get::<Copied>().unwrap().0.lock().unwrap()
+}
 
 /// An app attached a buffer, perhaps the one it shows already, since its last picture was copied.
 /// Some say no more than that when they have drawn.
@@ -311,10 +318,27 @@ struct Attached(AtomicBool);
 
 fn note_attached(surface: &WlSurface) {
     with_states(surface, |states| {
-        if matches!(states.cached_state.get::<SurfaceAttributes>().pending().buffer, Some(BufferAssignment::NewBuffer(_))) {
-            states.data_map.insert_if_missing_threadsafe(Attached::default);
-            states.data_map.get::<Attached>().unwrap().0.store(true, Ordering::Relaxed);
+        let (attached, scale, transform) = {
+            let mut attributes = states.cached_state.get::<SurfaceAttributes>();
+            let pending = attributes.pending();
+            let attached = match &pending.buffer {
+                Some(BufferAssignment::NewBuffer(buffer)) => Some(buffer.clone()),
+                _ => None,
+            };
+            (attached, pending.buffer_scale, pending.buffer_transform.into())
+        };
+        let Some(buffer) = attached else { return };
+        states.data_map.insert_if_missing_threadsafe(Attached::default);
+        states.data_map.get::<Attached>().unwrap().0.store(true, Ordering::Relaxed);
+        let viewport = *states.cached_state.get::<ViewportCachedState>().pending();
+        let fit = buffer_size(&buffer).map(|size| Fit { buffer: size, scale, transform, crop: viewport.src, size: viewport.dst });
+        let mut last = last_copy(states);
+        // A part that waits for its window may change twice before it shows: its damage is then in
+        // pixels of two kinds.
+        if last.committed != fit {
+            last.fit = None;
         }
+        last.committed = fit;
     });
 }
 
@@ -323,9 +347,41 @@ pub(crate) fn take_attached(states: &SurfaceData) -> bool {
     states.data_map.get::<Attached>().is_some_and(|attached| attached.0.swap(false, Ordering::Relaxed))
 }
 
-fn note_copied(states: &SurfaceData, buffer: &WlBuffer) {
-    states.data_map.insert_if_missing_threadsafe(Copied::default);
-    *states.data_map.get::<Copied>().unwrap().0.lock().unwrap() = Some(buffer.id());
+fn note_copied(states: &SurfaceData, buffer: &WlBuffer, fit: Fit) {
+    let mut last = last_copy(states);
+    (last.buffer, last.fit, last.took) = (Some(buffer.id()), Some(fit), true);
+}
+
+/// The texture isn't what the next damage is against.
+fn forget_copied(states: &SurfaceData) {
+    let mut last = last_copy(states);
+    (last.buffer, last.fit) = (None, None);
+}
+
+/// After a commit, before its damage is dropped: what isn't in the texture by now never will be.
+pub(crate) fn settle_copy(states: &SurfaceData, drew: bool) {
+    let mut last = last_copy(states);
+    if !std::mem::take(&mut last.took) && drew {
+        last.fit = None;
+    }
+}
+
+fn fit_of(states: &SurfaceData, buffer: (u32, u32)) -> Fit {
+    let (scale, transform) = {
+        let mut attributes = states.cached_state.get::<SurfaceAttributes>();
+        let current = attributes.current();
+        (current.buffer_scale, current.buffer_transform.into())
+    };
+    let viewport = *states.cached_state.get::<ViewportCachedState>().current();
+    Fit { buffer, scale, transform, crop: viewport.src, size: viewport.dst }
+}
+
+/// None: all of it.
+fn pieces_to_copy(states: &SurfaceData, fit: &Fit) -> Option<Vec<Piece>> {
+    if last_copy(states).fit.as_ref() != Some(fit) {
+        return None;
+    }
+    changed(&states.cached_state.get::<SurfaceAttributes>().current().damage, fit)
 }
 
 /// Whether the commit brought no buffer and no damage.
@@ -333,7 +389,7 @@ fn already_copied(states: &SurfaceData, buffer: &WlBuffer) -> bool {
     let attached = states.data_map.get::<Attached>().is_some_and(|attached| attached.0.load(Ordering::Relaxed));
     !attached
         && states.cached_state.get::<SurfaceAttributes>().current().damage.is_empty()
-        && states.data_map.get::<Copied>().is_some_and(|copied| copied.0.lock().unwrap().as_ref() == Some(&buffer.id()))
+        && last_copy(states).buffer.as_ref() == Some(&buffer.id())
 }
 
 fn buffer_size(buffer: &WlBuffer) -> Option<(u32, u32)> {

@@ -7,14 +7,14 @@ use smithay::reexports::wayland_server::backend::ObjectId;
 use smithay::reexports::wayland_server::protocol::wl_surface::WlSurface;
 use smithay::utils::{Logical, Rectangle, Size, Transform};
 use smithay::wayland::compositor::{
-    SubsurfaceCachedState, SurfaceAttributes, SurfaceData, TraversalAction, with_states, with_surface_tree_downward,
+    SubsurfaceCachedState, SurfaceAttributes, SurfaceData, TraversalAction, is_sync_subsurface, with_states, with_surface_tree_downward,
 };
 use smithay::wayland::presentation::PresentationFeedbackCachedState;
 use smithay::wayland::shell::wlr_layer::LayerSurfaceCachedState;
 use smithay::wayland::shell::xdg::SurfaceCachedState;
 use smithay::wayland::viewporter::ViewportCachedState;
 
-use crate::handlers::compositor::take_attached;
+use crate::handlers::compositor::{settle_copy, take_attached};
 use crate::scene::components::WaylandSurface;
 use crate::state::SpatilState;
 use crate::state::held_buffers::attached_buffer;
@@ -86,18 +86,20 @@ pub fn take_news(surface: &WlSurface) -> News {
         |_, _, _| TraversalAction::DoChildren(()),
         |part, states, _| {
             stack.push(part.id());
+            let mut drew = take_attached(states);
             {
                 let mut attributes = states.cached_state.get::<SurfaceAttributes>();
                 let current = attributes.current();
-                news.looks |= !current.damage.is_empty();
+                drew |= !current.damage.is_empty();
                 current.damage.clear();
                 news.waits |= !current.frame_callbacks.is_empty();
             }
+            settle_copy(states, drew);
             news.asks_when |= !states.cached_state.get::<PresentationFeedbackCachedState>().current().callbacks.is_empty();
             states.data_map.insert_if_missing_threadsafe(Shown::default);
             let looks = looks_of(states);
             let mut shown = states.data_map.get::<Shown>().unwrap().0.lock().unwrap();
-            news.looks |= take_attached(states) || *shown != looks;
+            news.looks |= drew || *shown != looks;
             *shown = looks;
         },
         |_, _, _| true,
@@ -115,6 +117,10 @@ impl SpatilState {
     /// After a commit has done what it does: the screens it shows on are drawn, or the app gets its
     /// answer without a frame.
     pub(crate) fn follow_commit(&mut self, surface: &WlSurface) {
+        if is_sync_subsurface(surface) {
+            // None of it counts before its window's next commit.
+            return;
+        }
         let news = take_news(surface);
         let carrier = carrier_of(surface);
         let root = self.root_surface(&carrier);

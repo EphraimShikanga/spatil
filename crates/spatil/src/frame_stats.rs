@@ -80,12 +80,17 @@ pub struct FrameStats {
 pub struct CommitStats {
     shm_upload: Series,
     shm_commits: u64,
+    /// Those of them that copied only what had changed.
+    shm_partial: u64,
+    shm_bytes: u64,
     dmabuf_commits: u64,
 }
 
 impl CommitStats {
-    pub fn record_shm_upload(&mut self, took: Duration) {
+    pub fn record_shm_upload(&mut self, took: Duration, bytes: u64, partial: bool) {
         self.shm_commits += 1;
+        self.shm_partial += u64::from(partial);
+        self.shm_bytes += bytes;
         self.shm_upload.push(ms(took));
     }
 
@@ -184,6 +189,8 @@ impl FrameStats {
             "missed_refreshes": self.missed_refreshes,
             "rests": self.rests,
             "shm_commits": commits.shm_commits,
+            "shm_partial": commits.shm_partial,
+            "shm_bytes": commits.shm_bytes,
             "dmabuf_commits": commits.dmabuf_commits,
             "tick_ms": self.tick.summary(),
             "render_cpu_ms": self.render_cpu.summary(),

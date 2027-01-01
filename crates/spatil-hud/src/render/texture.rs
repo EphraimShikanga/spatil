@@ -72,45 +72,28 @@ impl TexturedQuad {
             view_formats: &[],
         });
 
-        let bytes_per_pixel = 4;
-        let packed_stride = width * bytes_per_pixel;
-        let packed_bytes: std::borrow::Cow<[u8]> = if stride == packed_stride {
-            std::borrow::Cow::Borrowed(bytes)
-        } else {
-            let mut packed = Vec::with_capacity((packed_stride * height) as usize);
-            for row in 0..height {
-                let start = (row * stride) as usize;
-                let end = start + packed_stride as usize;
-                packed.extend_from_slice(&bytes[start..end]);
-            }
-            std::borrow::Cow::Owned(packed)
-        };
+        let quad = Self::assemble(device, bind_group_layout, texture, width, height, [1.0, 1.0], has_alpha);
+        quad.write(queue, bytes, stride, [0, 0, width, height]);
+        quad
+    }
 
+    /// Copies `[x, y, w, h]` of a picture as large as this one, whose rows are `stride` apart in `bytes`.
+    pub fn write(&self, queue: &wgpu::Queue, bytes: &[u8], stride: u32, [x, y, width, height]: [u32; 4]) {
         queue.write_texture(
             wgpu::TexelCopyTextureInfo {
-                texture: &texture,
+                texture: &self.texture,
                 mip_level: 0,
-                origin: wgpu::Origin3d::ZERO,
+                origin: wgpu::Origin3d { x, y, z: 0 },
                 aspect: wgpu::TextureAspect::All,
             },
-            &packed_bytes,
+            bytes,
             wgpu::TexelCopyBufferLayout {
-                offset: 0,
-                bytes_per_row: Some(packed_stride),
-                rows_per_image: Some(height),
+                offset: u64::from(y) * u64::from(stride) + u64::from(x) * 4,
+                bytes_per_row: Some(stride),
+                rows_per_image: None,
             },
-            size,
+            wgpu::Extent3d { width, height, depth_or_array_layers: 1 },
         );
-
-        Self::assemble(
-            device,
-            bind_group_layout,
-            texture,
-            width,
-            height,
-            [1.0, 1.0],
-            has_alpha,
-        )
     }
 
     /// Wraps an already-created texture (the zero-copy dmabuf path); no upload.

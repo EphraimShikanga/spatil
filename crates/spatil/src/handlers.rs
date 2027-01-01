@@ -14,4 +14,5 @@ pub mod idle;
 pub mod image_copy_capture;
 pub mod output_management;
 pub mod output_power;
+pub(crate) mod pieces;
 pub mod xdg_foreign;

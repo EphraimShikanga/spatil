@@ -53,7 +53,7 @@ fn reset_clears_samples_but_keeps_refresh_rate() {
     let mut stats = FrameStats::new(false);
     let mut commits = CommitStats::default();
     stats.set_refresh_hz(144);
-    commits.record_shm_upload(Duration::from_millis(2));
+    commits.record_shm_upload(Duration::from_millis(2), 64, true);
     commits.record_dmabuf_commit();
     stats.reset();
     commits.reset();

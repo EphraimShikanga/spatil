@@ -73,7 +73,7 @@ impl WgpuState {
         let window = Window { centre: Vector3::zero(), rotation: Quaternion::one(), size: [1e-3; 2], pixel: 1.0 };
         let label = Label { per_pixel: 1.0, whole_pixels: None };
         let plate = self.hud.quads.texture(&self.device, &self.queue, 1, 1, 4, &[255; 4], false);
-        let plate = self.surface_quad(plate);
+        let plate = self.surface_quad(plate, false);
         self.waiting.push(WaitingPanel { number, window, shown: 0.0, words: 0.0, failed: false, raised: None, label, plate, labels: [None, None] });
     }
 
