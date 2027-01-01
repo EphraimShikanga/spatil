@@ -104,7 +104,7 @@ fn pictures(out_dir: &Path, behind: &Path) -> Result<(), String> {
             let _ = f.tick_tooltip(FRAME_MS);
             left -= FRAME_MS;
         }
-        state.draw_shell_for_fixture();
+        state.show_shell();
         state.shell.publish_hud_text(&mut state.wgpu_state.hud);
         match capture_frame(&shooter, &mut state, name) {
             Ok(path) => println!("{}", path.display()),

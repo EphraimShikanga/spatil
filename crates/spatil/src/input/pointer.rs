@@ -143,7 +143,7 @@ impl SpatilState {
         if self.choosing_button(button_code, button_state) {
             return;
         }
-        if self.drawer_button(button_code, button_state) {
+        if self.password_button(button_code, button_state) || self.drawer_button(button_code, button_state) {
             return;
         }
         if self.travel_button(button_code, button_state) {
@@ -309,7 +309,7 @@ impl SpatilState {
             self.travel.scroll_began(&frame);
             return;
         }
-        if self.drawer_axis(&frame) {
+        if self.password_axis(&frame) || self.drawer_axis(&frame) {
             return;
         }
         let (up, right) = wheel_notches(&frame);

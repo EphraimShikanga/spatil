@@ -55,6 +55,8 @@ pub struct FrameDraw {
     pub bare: bool,
     /// Nothing was drawn: the screen has the app's own picture.
     pub straight: bool,
+    /// The card that asks for a password, which no picture of the screen has.
+    pub private: bool,
 }
 
 /// Further than anything on the glass is from anything else on it.
@@ -430,6 +432,7 @@ impl WgpuState {
             (self.frozen.as_ref().is_some_and(|(on, _)| on == name), "the screen stands still to be captured"),
             (self.hud_layout.iter().any(|quad| quad.output == name), "a panel of another program"),
             (hud && self.orb_frame.is_some(), "the orb"),
+            (hud && self.private.is_some(), "the question for a password"),
             (hud && !self.hud.is_empty(), "a panel or words of Spatil"),
             (self.flying_icon.as_ref().is_some_and(|icon| icon.output == name), "an icon on its way"),
             (cursor && self.cursor_quad().is_some(), "the pointer, which has no plane of its own"),
@@ -437,6 +440,20 @@ impl WgpuState {
             (self.choosing || self.choice.is_some(), "you are choosing a window"),
         ];
         here.into_iter().find_map(|(shows, what)| shows.then_some(what))
+    }
+
+    /// The same for the monitor itself, with what only you may see.
+    pub(crate) fn render_for_you(&mut self, world: &hecs::World, target: &RenderTarget) -> FrameDraw {
+        if !target.hud || target.lock.is_some() {
+            return self.render(world, target);
+        }
+        let Some((contents, orb)) = self.private.take() else { return self.render(world, target) };
+        let others = (self.hud.swap_contents(contents), self.orb_frame.replace(orb));
+        let frame = self.render(world, target);
+        let orb = std::mem::replace(&mut self.orb_frame, others.1);
+        self.private = orb.map(|orb| (self.hud.swap_contents(others.0), orb));
+        // Its counts would tell how many letters there are.
+        FrameDraw { private: true, panels: 0, text_glyphs: 0, tray: 0, ..frame }
     }
 
     fn prepare_hud(&mut self) {

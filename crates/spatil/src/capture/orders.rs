@@ -357,13 +357,18 @@ impl SpatilState {
     /// Draws output `index` once for its screen and for every app that waits for it. None: no app
     /// does.
     pub(crate) fn draw_shared(&mut self, index: usize, view: &wgpu::TextureView) -> Option<FrameDraw> {
-        if let Some(slot) = self.outputs.get(index).filter(|slot| slot.painting.news()) {
-            self.capture.orders.touch_output(slot.name());
+        let name = self.outputs.get(index)?.name().to_string();
+        let apart = self.keeps_apart(&name);
+        if self.capture.orders.busy() && !self.picture_is_due(&name) {
+            return None;
+        }
+        if apart || self.outputs.get(index).is_some_and(|slot| slot.painting.news()) {
+            self.capture.orders.touch_output(&name);
         }
         if !self.wanted(index) {
             return None;
         }
-        let (name, size, transform) = self.outputs.get(index).map(|s| (s.name().to_string(), s.render_size, s.transform))?;
+        let (size, transform) = self.outputs.get(index).map(|s| (s.render_size, s.transform))?;
         let gpu = &self.wgpu_state;
         let kept = self.capture.orders.masters.remove(&name).filter(|m| size_of(&m.texture) == size);
         let master = kept.unwrap_or_else(|| {
@@ -372,23 +377,9 @@ impl SpatilState {
             Master { texture, view }
         });
         let mut frame = self.with_target(index, &master.view, false, |gpu, world, target| gpu.render(world, target))?;
-
-        let upright = self.outputs.get_mut(index).and_then(|s| s.rotated.take());
-        let screen = upright.as_ref().map_or(view, |rotated| &rotated.view);
-        let gpu = &self.wgpu_state;
-        let whole = piece_matrix(Transform::Normal, [0, 0, size.0, size.1], size);
-        gpu.rotate_pipeline.copy(&gpu.device, &gpu.queue, &master.view, whole, screen);
-        let shown = self.with_target(index, screen, true, |gpu, _, target| {
-            let cursor = gpu.cursor_draw.clone();
-            gpu.paint_over(target, cursor, true)
-        });
-        (frame.cursor, frame.night_light) = shown.unwrap_or_default();
-        if let Some(rotated) = &upright {
-            let gpu = &self.wgpu_state;
-            gpu.rotate_pipeline.draw(&gpu.device, &gpu.queue, rotated, view);
-        }
-        if let Some(slot) = self.outputs.get_mut(index) {
-            slot.rotated = upright;
+        match apart {
+            true => frame = self.draw_turned(index, view),
+            false => (frame.cursor, frame.night_light) = self.show_master(index, &master, size, view),
         }
 
         let mut orders = self.capture.orders.take(|o| o.wants(&name));
@@ -405,6 +396,27 @@ impl SpatilState {
         }
         self.capture.orders.masters.insert(name, master);
         Some(frame)
+    }
+
+    /// Puts an output's frame on its screen, with the cursor and night light over it. Whether those were drawn.
+    fn show_master(&mut self, index: usize, master: &Master, size: (u32, u32), view: &wgpu::TextureView) -> (bool, bool) {
+        let upright = self.outputs.get_mut(index).and_then(|s| s.rotated.take());
+        let screen = upright.as_ref().map_or(view, |rotated| &rotated.view);
+        let gpu = &self.wgpu_state;
+        let whole = piece_matrix(Transform::Normal, [0, 0, size.0, size.1], size);
+        gpu.rotate_pipeline.copy(&gpu.device, &gpu.queue, &master.view, whole, screen);
+        let shown = self.with_target(index, screen, true, |gpu, _, target| {
+            let cursor = gpu.cursor_draw.clone();
+            gpu.paint_over(target, cursor, true)
+        });
+        if let Some(rotated) = &upright {
+            let gpu = &self.wgpu_state;
+            gpu.rotate_pipeline.draw(&gpu.device, &gpu.queue, rotated, view);
+        }
+        if let Some(slot) = self.outputs.get_mut(index) {
+            slot.rotated = upright;
+        }
+        shown.unwrap_or_default()
     }
 
     /// After an output's frame, or in the dark: windows that changed, and black for what may not

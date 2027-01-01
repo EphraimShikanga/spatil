@@ -160,6 +160,7 @@ impl SpatilState {
         self.session_locked()
             || self.switching()
             || self.choosing_a_picture()
+            || self.shell.password.is_open()
             || self.drag.is_some()
             || self.pull.is_some()
             || self.holding_a_line()

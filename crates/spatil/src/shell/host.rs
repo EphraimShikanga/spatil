@@ -683,7 +683,7 @@ impl SpatilState {
     pub fn tick_shell(&mut self, dt_ms: f32) -> Next {
         self.sync_hud();
         let uploads = Next::moving(self.tick_apps());
-        let repeats = self.tick_drawer();
+        let repeats = self.tick_drawer().or(self.tick_password_host());
         self.tick_notifications();
         let modules = self.shell_modules();
         self.shell_facts();
@@ -693,7 +693,7 @@ impl SpatilState {
         let was_whole = self.shell.orb_whole();
         let mut next = self.shell.tick_orb(dt_ms);
         let mut again = false;
-        if self.drawer_crossed() {
+        if self.drawer_crossed() | self.password_crossed() {
             self.sync_hud();
             self.shell_facts();
             next = next.or(self.shell.tick_orb(0.0));
@@ -712,15 +712,7 @@ impl SpatilState {
         });
         self.sync_module_icons(&modules);
         self.shell.trouble = trouble(&modules);
-        let hud = &mut self.wgpu_state.hud;
-        hud.panels.clear();
-        hud.text_runs.clear();
-        hud.segments.clear();
-        self.shell.draw(hud);
-        self.wgpu_state.orb_frame = self.shell.frame.clone();
-        self.wgpu_state.gap_lines = self.shell.gap_lines();
-        let on = self.drawer_output().unwrap_or_default();
-        self.wgpu_state.drawer_dim = (on, self.shell.drawer_dim());
+        self.show_shell();
         next = next.or(self.shell.tick_tooltip(dt_ms)).or(self.shell.tick_chooser(dt_ms)).or(self.shell.tick_menu(dt_ms));
         // What it asks for shows with the next frame.
         again |= !self.shell.requests.is_empty();
@@ -728,6 +720,23 @@ impl SpatilState {
         // The shell counts on its own clock, which starts with ours.
         let moment = |ms: f64| self.start_time + Duration::from_secs_f64(ms.max(0.0) / 1000.0);
         next.map(moment).or(uploads).or(repeats).or(Next::moving(again))
+    }
+
+    /// Hands the shell as it stands to the renderer.
+    pub(crate) fn show_shell(&mut self) {
+        let hud = &mut self.wgpu_state.hud;
+        hud.panels.clear();
+        hud.text_runs.clear();
+        hud.segments.clear();
+        self.shell.draw(hud);
+        self.wgpu_state.private = self.shell.draw_private(hud);
+        self.wgpu_state.orb_frame = self.shell.frame.clone().filter(|_| self.wgpu_state.private.is_none());
+        self.wgpu_state.gap_lines = self.shell.gap_lines();
+        let (on, dim) = match self.shell.password.out() {
+            true => (self.password_output(), self.shell.password_dim()),
+            false => (self.drawer_output(), self.shell.drawer_dim()),
+        };
+        self.wgpu_state.drawer_dim = (on.unwrap_or_default(), dim);
     }
 
     /// The orb as IPC and bug bundles report it, with what only the compositor knows.
@@ -739,6 +748,7 @@ impl SpatilState {
         report["crown"]["now_playing"] = self.now_playing.as_ref().map(|n| n.report()).into();
         report["capture"] = self.choosing_report();
         report["output"] = self.orb_slot().map(|s| s.name().to_string()).into();
+        report["password"]["output"] = self.hud_slot().filter(|_| self.shell.password.out()).map(|s| s.name().to_string()).into();
         report["drawer"]["output"] = self.hud_slot().filter(|_| self.shell.drawer.out()).map(|s| s.name().to_string()).into();
         report
     }

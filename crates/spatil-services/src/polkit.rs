@@ -48,6 +48,16 @@ pub enum PasswordEvent {
     Ended { id: u64 },
 }
 
+impl PasswordEvent {
+    /// The question it is about.
+    pub fn id(&self) -> u64 {
+        match self {
+            Self::Asked(request) => request.id,
+            Self::Wants { id, .. } | Self::Says { id, .. } | Self::Wrong { id } | Self::Broken { id } | Self::Ended { id } => *id,
+        }
+    }
+}
+
 enum Input {
     Bus(Message),
     Said { attempt: u64, line: Option<Line> },
@@ -262,7 +272,9 @@ fn run(config: Config, events: calloop::channel::Sender<PasswordEvent>, own: Sen
         Err(err) => return tracing::info!("passwords: no system bus ({err}); apps can't ask for one"),
     };
     let env = std::env::var("XDG_SESSION_ID").ok();
-    let Some(session) = pollster::block_on(crate::logind::session_of_this(&connection, env.as_deref())) else {
+    // A helper that was named is a stand-in, where no login session has to be.
+    let stand_in = config.helper.as_ref().map(|_| "test".to_string());
+    let Some(session) = pollster::block_on(crate::logind::session_of_this(&connection, env.as_deref())).or(stand_in) else {
         return tracing::info!("passwords: no login session; apps can't ask for one");
     };
     if !listen(&connection, own.clone()) {

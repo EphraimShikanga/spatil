@@ -31,6 +31,7 @@ const SLACK: f64 = 4.0;
 
 pub(crate) const AREA_KEYS: &[(&str, &str)] =
     &[("Drag", "a new box"), ("Arrows", "move"), ("Shift + arrows", "size"), ("Enter or click", "take it"), ("Esc", "cancel")];
+const ASKS: &str = "Spatil is asking for a password";
 const AREA_TO_RECORD: &[(&str, &str)] =
     &[("Drag", "a new box"), ("Arrows", "move"), ("Shift + arrows", "size"), ("Enter or click", "record it"), ("Esc", "cancel")];
 const POINT_TO_RECORD: &[(&str, &str)] = &[("Click", "record it"), ("Tab", "the next one"), ("Enter", "record the lit one"), ("Esc", "cancel")];
@@ -162,6 +163,12 @@ impl SpatilState {
                 Purpose::Record { .. } => self.recording_failed(&why),
             };
         }
+        if self.shell.password.out() && wanted.target != CaptureTarget::View {
+            return match wanted.purpose {
+                Purpose::Picture { .. } => self.shot_failed(ASKS.into()),
+                Purpose::Record { .. } => self.recording_failed(ASKS),
+            };
+        }
         self.stop_choosing();
         // Not in the middle of a drag, nor of Alt+Tab.
         if self.handling_a_window() {
@@ -226,6 +233,10 @@ impl SpatilState {
         let Some((output, wanted)) = self.capture.asking.freeze.take() else { return false };
         if let Err(why) = self.may_capture() {
             self.shot_failed(why);
+            return false;
+        }
+        if self.shell.password.out() {
+            self.shot_failed(ASKS.into());
             return false;
         }
         let Some(index) = self.outputs.index_of(&output).filter(|_| !self.handling_a_window()) else { return false };

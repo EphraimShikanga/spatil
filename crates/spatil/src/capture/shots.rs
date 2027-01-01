@@ -175,8 +175,8 @@ impl SpatilState {
     /// Output `index` as a picture of it: no card, banner or hint, no night light, and the cursor
     /// only when asked for.
     pub(super) fn draw_bare(&mut self, index: usize, view: &wgpu::TextureView, cursor: bool) {
-        // An open drawer is what you're looking at.
-        let aside = (!self.shell.drawer.out()).then(|| self.leave_orb_alone());
+        // An open drawer is what you're looking at, and so is the note in the place of a question for a password.
+        let aside = (!self.shell.drawer.out() && !self.shell.password.out()).then(|| self.leave_orb_alone());
         self.with_target(index, view, false, |gpu, world, target| gpu.render(world, target));
         if let Some(aside) = aside {
             let gpu = &mut self.wgpu_state;

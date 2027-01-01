@@ -286,6 +286,10 @@ impl SpatilState {
                 true => tracing::warn!("debug_drawer is nested only"),
                 false => self.broadcast_event(&SpatilEvent::with_data("debug_drawer", self.drawer_contents())),
             },
+            "debug_password" => match self.backend.native() {
+                true => tracing::warn!("debug_password is nested only"),
+                false => self.broadcast_event(&SpatilEvent::with_data("debug_password", self.password_contents())),
+            },
             "debug_pointer" => match cmd.args[..] {
                 [x, y] if !self.backend.native() && cmd.text.as_deref().map(str::trim) == Some("wheel") => {
                     self.handle_pointer_axis(winit::event::MouseScrollDelta::LineDelta(-x, y), false)

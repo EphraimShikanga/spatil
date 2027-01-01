@@ -9,7 +9,7 @@ use smithay::backend::allocator::Modifier;
 use smithay::reexports::wayland_server::backend::ObjectId;
 use spatil_config::{Input, SceneGraph, SceneMode, ShellConfig, SpatilConfig};
 use spatil_hud::render::texture::TexturedQuad;
-use spatil_hud::render::{HudRenderer, gpu};
+use spatil_hud::render::{HudContents, HudRenderer, gpu};
 use spatil_world::body::{Body, Family, Pose};
 use spatil_world::camera::Camera;
 use spatil_world::mode;
@@ -84,6 +84,8 @@ pub struct WgpuState {
     pub orb_pipeline: OrbPipeline,
     pub orb: OrbParams,
     pub orb_frame: Option<OrbFrame>,
+    /// What only the HUD's own monitor shows, in place of `hud`'s contents and `orb_frame`.
+    pub(crate) private: Option<(HudContents, OrbFrame)>,
     pub gap_line_pipeline: GapLinePipeline,
     /// The timer's line, and the orb's rim over it.
     pub gap_lines: [Option<GapLine>; LINES],
@@ -294,6 +296,7 @@ impl WgpuState {
             orb_pipeline,
             orb: OrbParams::from_config(&config.shell),
             orb_frame: None,
+            private: None,
             gap_line_pipeline,
             gap_lines: [None; LINES],
             night_light_pipeline,

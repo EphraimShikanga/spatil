@@ -534,6 +534,15 @@ pub const COMMANDS: &[CommandDoc] = &[
         )
     },
     CommandDoc {
+        reply: Some("debug_password"),
+        ..cmd(
+            "debug_password",
+            "State",
+            "Nested only: what the question for a password says and where its parts are on the screen. Never what is typed, nor how much.",
+            "debug_password",
+        )
+    },
+    CommandDoc {
         text: "by: move by a mouse delta instead, as the real screen's mouse does; wheel: turn the wheel instead; fingers: scroll with two fingers instead",
         args: "x, y: a point in the layout of every screen, in logical pixels; with by, a delta; with wheel, notches right and up; with fingers, pixels right and up, and 0 0 lifts them",
         ..cmd(

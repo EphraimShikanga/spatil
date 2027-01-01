@@ -92,7 +92,7 @@ fn pictures(out_dir: &Path, behind: &Path) -> Result<(), String> {
     let mut over = |state: &mut SpatilState, name: &str, scene: &str, draw: &dyn Fn(&mut Canvas)| {
         backdrop(state, Some(behind), scene);
         settle(state, 40.0);
-        state.draw_shell_for_fixture();
+        state.show_shell();
         let mut canvas = Canvas::new(&font, false);
         draw(&mut canvas);
         state.shell.commit_canvas(&mut state.wgpu_state.hud, canvas);
@@ -124,7 +124,7 @@ fn pictures(out_dir: &Path, behind: &Path) -> Result<(), String> {
         state.shell_do(|f| f.card_push(Panel::Capture));
         settle(&mut state, 1500.0);
         backdrop(&mut state, Some(behind), &format!("{mode}-world"));
-        state.draw_shell_for_fixture();
+        state.show_shell();
         shoot(&mut state, &format!("{mode}-panel-{target:?}").to_lowercase());
         state.reset_for_fixture();
     }

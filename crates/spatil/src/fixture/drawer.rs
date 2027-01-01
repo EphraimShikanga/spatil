@@ -101,7 +101,7 @@ fn pictures(out_dir: &Path, behind: Option<&Path>) -> Result<(), String> {
         state.shell.open_drawer(None);
         set(&mut state);
         play(&mut state, ms);
-        state.draw_shell_for_fixture();
+        state.show_shell();
         match capture_frame(&shooter, &mut state, name) {
             Ok(path) => println!("{}", path.display()),
             Err(err) => eprintln!("hud-snapshot {name}: {err}"),
@@ -229,18 +229,4 @@ fn panel(path: &Path, says: Says, font: &str) -> Result<(), String> {
         }
     }
     write_png(path, w, h, &rgba)
-}
-
-impl SpatilState {
-    /// The shell as it stands, without ticking anything else.
-    pub(super) fn draw_shell_for_fixture(&mut self) {
-        let hud = &mut self.wgpu_state.hud;
-        hud.panels.clear();
-        hud.text_runs.clear();
-        hud.segments.clear();
-        self.shell.draw(hud);
-        self.wgpu_state.orb_frame = self.shell.frame.clone();
-        self.wgpu_state.gap_lines = self.shell.gap_lines();
-        self.wgpu_state.drawer_dim = (self.drawer_output().unwrap_or_default(), self.shell.drawer_dim());
-    }
 }

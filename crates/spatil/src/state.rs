@@ -19,6 +19,7 @@ pub mod glass;
 pub mod landing;
 pub mod opening;
 pub mod panels;
+pub mod password;
 pub mod picks;
 pub mod places;
 pub mod scenery;
@@ -294,6 +295,7 @@ pub struct SpatilState {
     /// The output the orb asked to live on, by name; the primary when absent.
     pub hud_output: Option<String>,
     pub drawer: drawer::DrawerHost,
+    pub passwords: password::PasswordHost,
     pub apps: crate::shell::apps::AppsRuntime,
     /// Whether the key held now is a tap on a modifier.
     pub tap: crate::input::tap::Tap,
@@ -575,6 +577,7 @@ impl SpatilState {
             lid_inhibitor: false,
             hud_output: None,
             drawer: Default::default(),
+            passwords: Default::default(),
             apps: Default::default(),
             tap: Default::default(),
             hud_host: (String::new(), (0, 0)),
@@ -619,6 +622,7 @@ impl SpatilState {
             }
             state.mpris_requests = crate::shell::mpris::init_mpris(&state.loop_handle);
             state.ddc = crate::shell::ddc::init_ddc(&state);
+            state.follow_password_setting();
         }
         state
     }
@@ -908,6 +912,9 @@ impl SpatilState {
         self.notify_config_changed(&config);
         let old = std::mem::replace(&mut self.config, config);
         let old_outputs = old.outputs;
+        if old.passwords != self.config.passwords {
+            self.follow_password_setting();
+        }
         if old.output != self.config.output {
             self.apply_output_config();
         }

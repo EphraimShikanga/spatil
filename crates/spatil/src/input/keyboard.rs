@@ -13,6 +13,7 @@ use crate::shell::level::LevelKind;
 use crate::input::travel::walks;
 use crate::state::SpatilState;
 use crate::state::drawer::leaves_the_drawer_open;
+use crate::state::password::works_meanwhile;
 use crate::state::lock_phase::{self, KeyRoute, LockedKey};
 
 /// One `look` key's turn, in radians.
@@ -37,6 +38,7 @@ enum Handled {
     ReleaseGrab,
     Walk,
     Drawer(Keysym, ModifiersState),
+    Password(Keysym, ModifiersState),
     Choosing(Keysym, ModifiersState),
     Panel(Keysym, ModifiersState),
     /// The drawer closes for this.
@@ -176,6 +178,7 @@ impl SpatilState {
                 tapped = data.tap.released(keycode.raw(), now, Duration::from_secs_f32(data.config.input.tap_ms / 1000.0));
                 data.drawer_key_up(keycode.raw());
                 data.choosing_key_up(keycode.raw());
+                data.password_key_up(keycode.raw());
                 let kept = data.kept_keys.released(keycode.raw());
                 if data.travel.took_key(keycode.raw()) {
                     return FilterResult::Intercept(Handled::Walk);
@@ -193,6 +196,9 @@ impl SpatilState {
             }
             if let Some(route) = data.locked_key_route(mods, sym) {
                 return route;
+            }
+            if data.shell.password.is_open() {
+                return FilterResult::Intercept(data.password_key_route(mods, sym));
             }
             // Fixed, like the VT keys: in "menu" mode the power key never reaches a client.
             if sym.raw() == keysyms::KEY_XF86PowerOff && data.power_key_menu(&data.config) {
@@ -326,6 +332,7 @@ impl SpatilState {
             Some(Handled::PowerKey) => self.power_key_pressed(),
             Some(Handled::ReleaseGrab) => self.release_borrowed_grabs(),
             Some(Handled::Drawer(sym, mods)) => self.drawer_keysym(keycode.raw(), sym, mods),
+            Some(Handled::Password(sym, mods)) => self.password_keysym(keycode.raw(), sym, mods),
             Some(Handled::Choosing(sym, mods)) => self.choosing_key(keycode.raw(), sym, mods),
             Some(Handled::Panel(sym, mods)) => {
                 if let Some(key) = panel_key(sym, &mods) {
@@ -347,7 +354,7 @@ impl SpatilState {
 
     /// Tells the focused app of modifiers that changed under a kept key, once it has the keys again.
     pub(crate) fn tell_modifiers(&mut self) {
-        let typing = self.choosing_a_picture() || self.shell.panel_has_keys() || self.shell.menu_is_open() || self.shell.drawer.is_open() || self.renaming() || self.shell.hud_input_focused();
+        let typing = self.shell.password.is_open() || self.choosing_a_picture() || self.shell.panel_has_keys() || self.shell.menu_is_open() || self.shell.drawer.is_open() || self.renaming() || self.shell.hud_input_focused();
         if !self.kept_keys.modifiers_due || typing || self.ime_keyboard_grabbed() {
             return;
         }
@@ -465,6 +472,17 @@ impl SpatilState {
         match self.keybindings.get(&key_combo(mods, sym)) {
             Some(action) if works_while_choosing(action) => Handled::Act(action.clone()),
             _ => Handled::Choosing(sym, *mods),
+        }
+    }
+
+    /// While a password is asked for, only what changes nothing about that works as always.
+    fn password_key_route(&self, mods: &ModifiersState, sym: Keysym) -> Handled {
+        if let Some(vt) = vt_switch_target(sym) {
+            return Handled::Act(Action::ChangeVt(vt));
+        }
+        match self.keybindings.get(&key_combo(mods, sym)) {
+            Some(action) if works_meanwhile(action) => Handled::Act(action.clone()),
+            _ => Handled::Password(sym, *mods),
         }
     }
 

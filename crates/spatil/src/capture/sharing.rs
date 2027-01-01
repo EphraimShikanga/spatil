@@ -162,6 +162,7 @@ impl SpatilState {
         }
         if self.capture.sharing.waiting.is_some()
             && !self.handling_a_window()
+            && !self.shell.password.out()
             && let Some(by) = self.capture.sharing.waiting.take()
         {
             self.open_picker(by);

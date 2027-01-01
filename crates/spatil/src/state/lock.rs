@@ -79,11 +79,17 @@ impl SpatilState {
             Ok(child) => {
                 tracing::info!("session lock: running {command:?} ({why})");
                 self.drop_drawer();
+                self.drop_password();
                 let child = self.children.track(&child, &command);
                 self.session_lock.starting = Some(Started { at: Instant::now(), child });
             }
             Err(err) => tracing::warn!("session lock: failed to run {command:?}: {err}"),
         }
+    }
+
+    /// A lock screen was started and hasn't locked yet.
+    pub(crate) fn locker_starts(&self) -> bool {
+        self.session_lock.starting.is_some()
     }
 
     fn starting_locker(&self) -> Option<Starting> {

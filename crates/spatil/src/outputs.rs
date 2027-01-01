@@ -758,16 +758,21 @@ impl SpatilState {
         frame
     }
 
-    fn draw_turned(&mut self, index: usize, view: &wgpu::TextureView) -> FrameDraw {
+    /// For the monitor itself: this is the only way to what nobody else may see.
+    fn draw_for_you(&mut self, index: usize, view: &wgpu::TextureView) -> FrameDraw {
+        self.with_target(index, view, true, |gpu, world, target| gpu.render_for_you(world, target)).unwrap_or_default()
+    }
+
+    pub(crate) fn draw_turned(&mut self, index: usize, view: &wgpu::TextureView) -> FrameDraw {
         let upright = self.outputs.get_mut(index).and_then(|s| s.rotated.take());
         let frame = match &upright {
             Some(rotated) => {
-                let frame = self.draw_output(index, &rotated.view);
+                let frame = self.draw_for_you(index, &rotated.view);
                 let gpu = &self.wgpu_state;
                 gpu.rotate_pipeline.draw(&gpu.device, &gpu.queue, rotated, view);
                 frame
             }
-            None => self.draw_output(index, view),
+            None => self.draw_for_you(index, view),
         };
         if let Some(slot) = self.outputs.get_mut(index) {
             slot.rotated = upright;
@@ -1024,7 +1029,7 @@ impl SpatilState {
     /// The output the orb and its HUD are on: the one it was left on, else the
     /// primary.
     pub fn hud_slot(&self) -> Option<&OutputSlot> {
-        self.choosing_slot().or(self.drawer_slot()).or(self.orb_slot())
+        self.choosing_slot().or(self.password_slot()).or(self.drawer_slot()).or(self.orb_slot())
     }
 
     /// The output the orb lives on, wherever the drawer has taken it.
