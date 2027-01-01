@@ -59,10 +59,33 @@ impl Action {
     }
 }
 
+/// logind's SD_LOGIND_SKIP_INHIBITORS.
+const SKIP_INHIBITORS: u64 = 1 << 4;
+
+/// Who keeps the computer from shutting down or restarting, and why.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Hold {
+    pub who: String,
+    pub why: String,
+}
+
+/// One entry of `ListInhibitors`: what, who, why, mode, uid and pid.
+pub type Listed = (String, String, String, String, u32, u32);
+
+/// Those of the list that would make logind refuse user `uid`.
+pub fn holds(listed: Vec<Listed>, uid: u32) -> Vec<Hold> {
+    let refuses = |mode: &str, owner: u32| mode == "block" || mode == "block-weak" && owner != uid;
+    let clean = |text: &str| crate::sanitize::sanitize(text).trim().to_string();
+    let held = listed.into_iter().filter(|(what, _, _, mode, owner, _)| what.split(':').any(|what| what == "shutdown") && refuses(mode, *owner));
+    held.map(|(_, who, why, ..)| Hold { who: clean(&who), why: clean(&why) }).collect()
+}
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Call {
     /// Suspend/Reboot/PowerOff with `interactive = false`.
     Power(&'static str),
+    /// The same past whoever holds it back; logind may ask for a password.
+    PowerAnyway(&'static str),
     /// TerminateSession/LockSession on our session id.
     Session(&'static str, String),
 }
@@ -86,6 +109,15 @@ pub fn plan(action: Action, dry_run: bool, session_id: Option<&str>) -> Plan {
             Some(id) => Plan::Call(Call::Session(action.method(), id.to_string())),
             None => Plan::NoSession,
         },
+    }
+}
+
+/// The same for a shutdown or restart that you insist on.
+pub fn plan_anyway(action: Action, dry_run: bool, session_id: Option<&str>) -> Plan {
+    match (plan(action, dry_run, session_id), action) {
+        (Plan::Call(_), Action::Reboot) => Plan::Call(Call::PowerAnyway("RebootWithFlags")),
+        (Plan::Call(_), Action::PowerOff) => Plan::Call(Call::PowerAnyway("PowerOffWithFlags")),
+        (plan, _) => plan,
     }
 }
 
@@ -137,6 +169,7 @@ pub fn failure_note(action: Action, error_name: Option<&str>) -> String {
             ": permission required"
         }
         Some("org.freedesktop.login1.OperationInProgress") => ": already in progress",
+        Some("org.freedesktop.login1.BlockedByInhibitorLock") => ": another program holds it back",
         _ => "",
     };
     format!("Couldn't {verb}{why}")
@@ -241,6 +274,10 @@ pub struct Config {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum LogindRequest {
     Perform(Action),
+    /// Whoever holds it back.
+    PerformAnyway(Action),
+    /// Who holds a shutdown back now? Always answered with `Held`.
+    Holds,
     KeepAwake(bool),
     /// Can* is not signalled; re-read it when the Power panel opens.
     RefreshGates,
@@ -271,6 +308,7 @@ pub enum LogindEvent {
     PrepareForSleep(bool),
     /// Keep awake as the toggle should read; under dry-run, the wanted state.
     KeepAwake(bool),
+    Held(Vec<Hold>),
     /// logind accepted the action; on TerminateSession the compositor quits.
     Done(Action),
     /// The action failed; the text is a note the UI can show (`failure_note`).
@@ -481,6 +519,29 @@ async fn watch(
     }
 }
 
+async fn insist(connection: &Connection, method: &str) -> zbus::Result<zbus::Message> {
+    let message = zbus::Message::method_call(MANAGER_PATH, method)?
+        .destination(SERVICE)?
+        .interface(MANAGER)?
+        .with_flags(zbus::message::Flags::AllowInteractiveAuth)?
+        .build(&(SKIP_INHIBITORS,))?;
+    let mut replies = MessageStream::from(connection);
+    let serial = message.primary_header().serial_num();
+    connection.send(&message).await?;
+    while let Some(reply) = replies.next().await {
+        let reply = reply?;
+        if reply.header().reply_serial() != Some(serial) {
+            continue;
+        }
+        match reply.message_type() {
+            MessageType::MethodReturn => return Ok(reply),
+            MessageType::Error => return Err(reply.into()),
+            _ => {}
+        }
+    }
+    Err(zbus::Error::InvalidReply)
+}
+
 struct Rpc {
     connection: Option<Connection>,
     events: Sender<LogindEvent>,
@@ -513,7 +574,12 @@ impl Rpc {
 
     async fn handle(&mut self, request: LogindRequest) {
         match request {
-            LogindRequest::Perform(action) => self.perform(action).await,
+            LogindRequest::Perform(action) => self.perform(action, plan).await,
+            LogindRequest::PerformAnyway(action) => self.perform(action, plan_anyway).await,
+            LogindRequest::Holds => {
+                let held = self.holds().await;
+                let _ = self.events.send(LogindEvent::Held(held));
+            }
             LogindRequest::KeepAwake(on) => {
                 self.inhibit(Inhibitor::KeepAwake, on).await;
                 let _ = self.events.send(LogindEvent::KeepAwake(keep_awake_reading(self.config.dry_run, on, self.keep_awake.is_some())));
@@ -543,7 +609,20 @@ impl Rpc {
         }
     }
 
-    async fn perform(&mut self, action: Action) {
+    async fn holds(&self) -> Vec<Hold> {
+        let Some(connection) = &self.connection else { return Vec::new() };
+        let reply = connection.call_method(Some(SERVICE), MANAGER_PATH, Some(MANAGER), "ListInhibitors", &()).await;
+        match reply.and_then(|reply| reply.body().deserialize::<Vec<Listed>>()) {
+            // SAFETY: always succeeds.
+            Ok(listed) => holds(listed, unsafe { libc::getuid() }),
+            Err(err) => {
+                tracing::warn!("logind: ListInhibitors failed: {err}");
+                Vec::new()
+            }
+        }
+    }
+
+    async fn perform(&mut self, action: Action, plan: fn(Action, bool, Option<&str>) -> Plan) {
         let call = match plan(action, self.config.dry_run, self.session.as_ref().map(|s| s.id.as_str())) {
             Plan::DryRun(line) => {
                 tracing::info!("{line}");
@@ -563,6 +642,7 @@ impl Rpc {
         };
         let reply = match &call {
             Call::Power(method) => connection.call_method(Some(SERVICE), MANAGER_PATH, Some(MANAGER), *method, &(false,)).await,
+            Call::PowerAnyway(method) => insist(connection, method).await,
             Call::Session(method, id) => connection.call_method(Some(SERVICE), MANAGER_PATH, Some(MANAGER), *method, &(id.as_str(),)).await,
         };
         match reply {

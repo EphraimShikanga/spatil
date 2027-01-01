@@ -157,3 +157,27 @@ fn the_session_is_looked_up_by_id_then_pid_then_auto() {
     assert_eq!(lookups(None, 42), vec![Lookup::ByPid(42), Lookup::Auto]);
     assert_eq!(lookups(Some(""), 42), vec![Lookup::ByPid(42), Lookup::Auto]);
 }
+
+#[test]
+fn only_who_would_make_logind_refuse_holds_a_shutdown_back() {
+    let entry = |what: &str, who: &str, mode: &str, uid: u32| (what.to_string(), who.to_string(), "Installing updates".to_string(), mode.to_string(), uid, 7);
+    let listed = vec![
+        entry("shutdown:sleep", "PackageKit", "block", 0),
+        entry("shutdown", "Waits a little", "delay", 0),
+        entry("sleep:handle-power-key", "Spatil", "block", 1000),
+        entry("shutdown", "My own", "block-weak", 1000),
+        entry("idle:shutdown", "Somebody's", "block-weak", 0),
+    ];
+    let who: Vec<String> = holds(listed, 1000).into_iter().map(|hold| hold.who).collect();
+    assert_eq!(who, ["PackageKit", "Somebody's"]);
+}
+
+#[test]
+fn insisting_goes_past_what_holds_it_back_and_never_past_a_dry_run() {
+    assert_eq!(plan_anyway(Action::PowerOff, false, None), Plan::Call(Call::PowerAnyway("PowerOffWithFlags")));
+    assert_eq!(plan_anyway(Action::Reboot, false, None), Plan::Call(Call::PowerAnyway("RebootWithFlags")));
+    assert_eq!(plan_anyway(Action::TerminateSession, false, Some("3")), plan(Action::TerminateSession, false, Some("3")));
+    for action in [Action::PowerOff, Action::Reboot, Action::TerminateSession] {
+        assert_eq!(plan_anyway(action, true, Some("3")), Plan::DryRun(format!("dry-run: {}", action.method())));
+    }
+}
