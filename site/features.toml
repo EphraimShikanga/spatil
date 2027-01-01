@@ -250,7 +250,7 @@ line = "Take a screenshot, share a window in a call or record a video. A window 
 [[step]]
 until = 2027-01-01
 title = "Less work for the battery"
-line = "Windows you can't see are asked for a picture once a second and are back before you see them, and only what changed in a window is copied."
+line = "Windows you can't see rest, and wake before you see them. When a window changes, only the changed part is copied."
 
 # ── 1 Space ─────────────────────────────────────────────────────────────────────────
 
