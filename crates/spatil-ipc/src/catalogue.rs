@@ -563,6 +563,15 @@ pub const COMMANDS: &[CommandDoc] = &[
         )
     },
     CommandDoc {
+        text: "none, or any of: takes any, takes linear, takes nothing, refuses question, refuses flip, refuses arrival, table yes, pointer plane",
+        ..cmd(
+            "debug_screen",
+            "State",
+            "Without a window only: puts a made-up screen behind every output, which a fullscreen app's picture can go straight to. For testing what happens when a screen says yes or no.",
+            "debug_screen 'takes any table yes'",
+        )
+    },
+    CommandDoc {
         text: "on or off",
         ..cmd(
             "output_power",

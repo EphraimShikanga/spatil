@@ -4,6 +4,7 @@ pub mod scanout_fence;
 pub mod fence_race;
 pub mod headless;
 pub mod nested;
+pub mod straight;
 pub mod winit;
 
 use std::sync::{Arc, OnceLock};

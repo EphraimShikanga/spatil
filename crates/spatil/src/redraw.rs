@@ -85,6 +85,11 @@ impl Painting {
         self.paint.want();
     }
 
+    /// Which frame is the newest.
+    pub(crate) fn flight(&self) -> u64 {
+        self.flight
+    }
+
     /// The frame being drawn may look different from the last one.
     pub(crate) fn news(&self) -> bool {
         !for_a_picture(self.drawn_for)
@@ -125,6 +130,8 @@ pub enum Painted {
     Until(Instant),
     /// Nothing was shown; again one refresh later.
     Not,
+    /// For tests: a screen that never says so.
+    Lost,
 }
 
 #[derive(Debug, Default)]
@@ -246,6 +253,7 @@ impl SpatilState {
         };
         match painted {
             Painted::Flying if self.backend.native() => {}
+            Painted::Lost => {}
             Painted::Flying => self.land_at(name, flight, now + UNANSWERED, true),
             Painted::Until(at) => self.land_at(name, flight, at, false),
             Painted::Not => {
@@ -257,12 +265,14 @@ impl SpatilState {
 
     fn land_at(&mut self, name: String, flight: u64, at: Instant, unanswered: bool) {
         let landed = self.loop_handle.insert_source(Timer::from_deadline(at), move |_, _, state: &mut SpatilState| {
-            if let Some(slot) = state.outputs.by_name_mut(&name)
+            if let Some(index) = state.outputs.index_of(&name)
+                && let Some(slot) = state.outputs.get_mut(index)
                 && slot.painting.flight == flight
                 && matches!(slot.painting.paint, Paint::Flying { .. })
             {
                 slot.painting.unanswered |= unanswered;
                 slot.painting.paint.land();
+                state.straight_landed(index);
             }
             TimeoutAction::Drop
         });
@@ -415,7 +425,11 @@ impl SpatilState {
     /// For `frame_stats`: what every screen is doing.
     pub(crate) fn painting_report(&self) -> serde_json::Value {
         let screens: serde_json::Map<String, serde_json::Value> =
-            self.outputs.iter().map(|slot| (slot.name().to_string(), slot.painting.report())).collect();
+            self.outputs.iter().enumerate().map(|(index, slot)| {
+                let mut report = slot.painting.report();
+                self.report_straight(index, &mut report);
+                (slot.name().to_string(), report)
+            }).collect();
         screens.into()
     }
 }

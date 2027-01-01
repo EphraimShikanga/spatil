@@ -19,6 +19,7 @@ pub mod pick_share;
 pub mod portal;
 pub mod redraw;
 pub mod renderer;
+pub mod scanout;
 pub mod scene;
 pub mod shell;
 pub mod state;

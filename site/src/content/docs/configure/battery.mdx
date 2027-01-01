@@ -1,6 +1,6 @@
 ---
 title: Battery
-lead: Spatil draws only when something on the screen changes. A still desktop costs almost nothing.
+lead: Spatil draws only when something on the screen changes. A still desktop costs almost nothing, and a fullscreen film goes straight to the screen.
 order: 7
 ---
 import Key from '../../../components/Key.astro';
@@ -17,6 +17,27 @@ There is nothing to turn on. It works the same in Strata and in Aether, on mains
 - **Recordings and shared screens** work at rest too. A recording of a still desktop has its true length.
 
 A still screen is also easier on your eyes: in a world that rests, nothing moves unless you or an app moves it.
+
+## Fullscreen films
+
+A fullscreen film goes straight to the screen: Spatil hands over the player's own picture and draws nothing. So do games and other apps that fill the screen. There is nothing to turn on.
+
+It works when the picture has exactly as many pixels as the screen and nothing else is to be seen there. mpv and Chrome do this as they come; Chrome first shows its "Press Esc" bubble for a few seconds.
+
+- **As soon as something must show over it,** such as a menu, the app drawer or a finished timer, Spatil draws again, and hands over again afterwards. Messages and the volume wait until you leave fullscreen, as always.
+- **While you record or share,** Spatil draws, so the recording has everything in it.
+- **Night light** is done by the screen itself meanwhile. If your screen can't, Spatil draws.
+
+To see whether it happens, run `spatil msg frame_stats` while the film plays and look at `screens`: `straight` says so, and `drawn_because` tells you why not.
+
+If a fullscreen film flickers, stays black or has wrong colours, turn <Key k="debug.direct_scanout" /> off, and please report it:
+
+```toml
+[debug]
+direct_scanout = false
+```
+
+It applies at once. If you can't see anything, switch to a text console with <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>F4</kbd>, log in and write it there, or run `scripts/films-back.sh` from the source folder.
 
 ## The second hand
 

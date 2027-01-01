@@ -1,13 +1,12 @@
 use std::sync::Mutex;
-use std::sync::atomic::{AtomicBool, Ordering};
 
 use smithay::reexports::wayland_server::protocol::wl_buffer::WlBuffer;
 use smithay::reexports::wayland_server::protocol::wl_shm;
 use smithay::reexports::wayland_server::protocol::wl_surface::WlSurface;
-use smithay::reexports::wayland_server::{Client, Resource};
+use smithay::reexports::wayland_server::{Client, DisplayHandle, Resource};
 use smithay::wayland::buffer::BufferHandler;
 use smithay::wayland::compositor::{
-    BufferAssignment, CompositorClientState, CompositorHandler, CompositorState, SurfaceAttributes, SurfaceData,
+    BufferAssignment, Cacheable, CompositorClientState, CompositorHandler, CompositorState, SurfaceAttributes, SurfaceData,
     TraversalAction, add_pre_commit_hook, is_sync_subsurface, with_states, with_surface_tree_downward,
 };
 use smithay::backend::allocator::Buffer;
@@ -58,7 +57,10 @@ impl CompositorHandler for SpatilState {
     }
 
     fn new_surface(&mut self, surface: &WlSurface) {
-        add_pre_commit_hook::<Self, _>(surface, |_, _, surface| note_attached(surface));
+        add_pre_commit_hook::<Self, _>(surface, |state, _, surface| {
+            note_attached(surface);
+            state.wait_for_the_drawing(surface);
+        });
     }
 
     fn destroyed(&mut self, surface: &WlSurface) {
@@ -312,9 +314,19 @@ fn last_copy(states: &SurfaceData) -> std::sync::MutexGuard<'_, LastCopy> {
 }
 
 /// An app attached a buffer, perhaps the one it shows already, since its last picture was copied.
-/// Some say no more than that when they have drawn.
+/// Some say no more than that when they have drawn. Kept with the commit, which may have to wait.
 #[derive(Default)]
-struct Attached(AtomicBool);
+struct Attached(bool);
+
+impl Cacheable for Attached {
+    fn commit(&mut self, _: &DisplayHandle) -> Self {
+        std::mem::take(self)
+    }
+
+    fn merge_into(self, into: &mut Self, _: &DisplayHandle) {
+        into.0 |= self.0;
+    }
+}
 
 fn note_attached(surface: &WlSurface) {
     with_states(surface, |states| {
@@ -328,8 +340,7 @@ fn note_attached(surface: &WlSurface) {
             (attached, pending.buffer_scale, pending.buffer_transform.into())
         };
         let Some(buffer) = attached else { return };
-        states.data_map.insert_if_missing_threadsafe(Attached::default);
-        states.data_map.get::<Attached>().unwrap().0.store(true, Ordering::Relaxed);
+        states.cached_state.get::<Attached>().pending().0 = true;
         let viewport = *states.cached_state.get::<ViewportCachedState>().pending();
         let fit = buffer_size(&buffer).map(|size| Fit { buffer: size, scale, transform, crop: viewport.src, size: viewport.dst });
         let mut last = last_copy(states);
@@ -344,7 +355,7 @@ fn note_attached(surface: &WlSurface) {
 
 /// Whether it did since this was last asked.
 pub(crate) fn take_attached(states: &SurfaceData) -> bool {
-    states.data_map.get::<Attached>().is_some_and(|attached| attached.0.swap(false, Ordering::Relaxed))
+    std::mem::take(&mut states.cached_state.get::<Attached>().current().0)
 }
 
 fn note_copied(states: &SurfaceData, buffer: &WlBuffer, fit: Fit) {
@@ -386,13 +397,13 @@ fn pieces_to_copy(states: &SurfaceData, fit: &Fit) -> Option<Vec<Piece>> {
 
 /// Whether the commit brought no buffer and no damage.
 fn already_copied(states: &SurfaceData, buffer: &WlBuffer) -> bool {
-    let attached = states.data_map.get::<Attached>().is_some_and(|attached| attached.0.load(Ordering::Relaxed));
+    let attached = states.cached_state.get::<Attached>().current().0;
     !attached
         && states.cached_state.get::<SurfaceAttributes>().current().damage.is_empty()
         && last_copy(states).buffer.as_ref() == Some(&buffer.id())
 }
 
-fn buffer_size(buffer: &WlBuffer) -> Option<(u32, u32)> {
+pub(crate) fn buffer_size(buffer: &WlBuffer) -> Option<(u32, u32)> {
     if get_single_pixel_buffer(buffer).is_ok() {
         return Some((1, 1));
     }
@@ -440,6 +451,7 @@ impl BufferHandler for SpatilState {
         // GPU texture per destroyed dmabuf buffer.
         self.wgpu_state.remove_dmabuf_texture(&buffer.id());
         self.capture.orders.forget_buffer(&buffer.id());
+        self.forget_framed(&buffer.id());
     }
 }
 

@@ -44,6 +44,10 @@ A screen is drawn only when something on it changes. `spatil msg frame_stats` te
 
 Asking doesn't draw a frame. If you add something that moves or changes, it must ask for its frames itself, or it stands still until something else does. <Key k="debug.always_draw" /> draws all the time, so you can tell whether that is what's wrong.
 
+## Try a picture that goes straight to the screen
+
+A fullscreen app's picture can go straight to the screen, without being drawn. Without a window Spatil has no screen to hand it to, so give it a made-up one: `spatil msg debug_screen 'takes any pointer plane'`. It can also refuse, fail or show nothing, to see that Spatil draws instead. `spatil msg frame_stats` then has `straight` and `drawn_because` under `screens`. If you draw something new over windows, name it in `drawn_besides_windows`: what isn't named there can't be seen over a film.
+
 ## Logs
 
 Each run writes a log to `~/.local/state/spatil/logs/`, and `latest.log` always points at the newest. Set `RUST_LOG` for more, for example `RUST_LOG=spatil=debug`.

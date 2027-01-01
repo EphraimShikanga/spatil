@@ -65,6 +65,8 @@ memchr = "2"
 toml_edit = "0.25"
 # Make, model and serial of DRM outputs from their EDID.
 libdisplay-info = "0.4"
+# In the tree through smithay. Hands the kernel a colour table of any length; `drm` takes only a fixed one.
+drm-ffi = "0.9"
 xcursor = "0.3"
 # In the tree through winit already. Asks the X server which process an X11 window is from.
 x11rb = { version = "0.13", features = ["res"] }

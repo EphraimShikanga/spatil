@@ -107,6 +107,12 @@ pub struct Asking {
     pub last_area: Option<[u32; 4]>,
 }
 
+impl Asking {
+    pub(super) fn waits_for_a_frame(&self) -> bool {
+        self.freeze.is_some()
+    }
+}
+
 /// The numbers a count shows: 3, 2, 1.
 fn seconds_left(left: Duration) -> u32 {
     left.as_secs_f32().ceil().max(1.0) as u32

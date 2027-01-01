@@ -51,6 +51,10 @@ pub struct FrameDraw {
     pub night_light: bool,
     /// The screen is off: a black frame.
     pub off: bool,
+    /// Nothing but a fullscreen window.
+    pub bare: bool,
+    /// Nothing was drawn: the screen has the app's own picture.
+    pub straight: bool,
 }
 
 /// Further than anything on the glass is from anything else on it.
@@ -330,9 +334,7 @@ impl WgpuState {
                 bytemuck::cast_slice(&[BackdropUniform { color: [clear[0], clear[1], clear[2], veil] }]),
             );
         }
-        let drawer_dim = if self.drawer_dim.0 == target.name { self.drawer_dim.1 } else { 0.0 };
-        let idle_dim = 1.0 - (1.0 - self.idle_dim.clamp(0.0, 1.0) * IDLE_DIM) * (1.0 - drawer_dim);
-        let idle_dim = if target.world_only { 0.0 } else { idle_dim };
+        let idle_dim = if target.world_only { 0.0 } else { self.dimmed(target.name) };
         if idle_dim > 0.001 {
             self.queue.write_buffer(
                 &self.idle_backdrop.uniform_buffer,
@@ -395,7 +397,11 @@ impl WgpuState {
 
         self.submit_frame(encoder.finish());
         let hud = target.hud;
+        let others = [&windows.ambient, &windows.fading, &windows.spotlit, &windows.names];
+        let shell = hud && (self.orb_frame.is_some() || !self.hud.is_empty());
+        let bare = world_hidden && others.iter().all(|list| list.is_empty()) && layers.is_empty() && !shell && !icon_flies && !cursor_drawn;
         FrameDraw {
+            bare: bare && idle_dim <= 0.001,
             windows: [&windows.ambient, &windows.fading, &windows.raised, &windows.spotlit]
                 .iter()
                 .map(|list| list.iter().filter(|(drawn, _)| matches!(drawn, Drawn::Surface(_))).count())
@@ -409,6 +415,28 @@ impl WgpuState {
             night_light,
             ..FrameDraw::default()
         }
+    }
+
+    /// How dark everything but the orb is on output `name`: idle, or behind the app drawer.
+    fn dimmed(&self, name: &str) -> f32 {
+        let drawer = if self.drawer_dim.0 == name { self.drawer_dim.1 } else { 0.0 };
+        1.0 - (1.0 - self.idle_dim.clamp(0.0, 1.0) * IDLE_DIM) * (1.0 - drawer)
+    }
+
+    /// What `render` would draw over a fullscreen window of output `name` besides other windows.
+    /// `hud` and `cursor` as in its `RenderTarget`.
+    pub(crate) fn drawn_besides_windows(&self, name: &str, hud: bool, cursor: bool) -> Option<&'static str> {
+        let here = [
+            (self.frozen.as_ref().is_some_and(|(on, _)| on == name), "the screen stands still to be captured"),
+            (self.hud_layout.iter().any(|quad| quad.output == name), "a panel of another program"),
+            (hud && self.orb_frame.is_some(), "the orb"),
+            (hud && !self.hud.is_empty(), "a panel or words of Spatil"),
+            (self.flying_icon.as_ref().is_some_and(|icon| icon.output == name), "an icon on its way"),
+            (cursor && self.cursor_quad().is_some(), "the pointer, which has no plane of its own"),
+            (self.dimmed(name) > 0.001, "the screen is dimmed"),
+            (self.choosing || self.choice.is_some(), "you are choosing a window"),
+        ];
+        here.into_iter().find_map(|(shows, what)| shows.then_some(what))
     }
 
     fn prepare_hud(&mut self) {
@@ -460,7 +488,7 @@ impl WgpuState {
             .map(|(entity, transform)| (entity, view.nearness(&transform.world_matrix)))
             .collect();
         let window_alpha = 1.0 + (self.aether.glass_alpha - 1.0) * presence;
-        let window_tint = lerp4([0.0; 4], self.aether.glass_tint, presence);
+        let glass_tint = lerp4([0.0; 4], self.aether.glass_tint, presence);
 
         // Each quad writes its own uniform buffer so both the shadow and color
         // passes read final values without a mid-pass rewrite.
@@ -527,7 +555,8 @@ impl WgpuState {
                 continue;
             }
             // Aether's glass would let the clear colour bleed through the pane.
-            let alpha = if state == Some(Raised::Fullscreen) { 1.0 } else { window_alpha };
+            // Nor is one that fills the screen seen through tinted glass: it has the app's colours.
+            let (alpha, window_tint) = if state == Some(Raised::Fullscreen) { (1.0, [0.0; 4]) } else { (window_alpha, glass_tint) };
             if let Some(idx) = self
                 .quads
                 .iter()

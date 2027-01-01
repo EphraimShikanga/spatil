@@ -2,13 +2,18 @@ use smithay::backend::allocator::{Buffer as _, Fourcc};
 use smithay::backend::allocator::dmabuf::Dmabuf;
 use smithay::delegate_dmabuf;
 use smithay::reexports::wayland_server::Resource;
-use smithay::wayland::dmabuf::{DmabufGlobal, DmabufHandler, DmabufState, ImportNotifier};
+use smithay::reexports::wayland_server::protocol::wl_surface::WlSurface;
+use smithay::wayland::dmabuf::{DmabufFeedback, DmabufGlobal, DmabufHandler, DmabufState, ImportNotifier};
 
 use crate::state::SpatilState;
 
 impl DmabufHandler for SpatilState {
     fn dmabuf_state(&mut self) -> &mut DmabufState {
         &mut self.dmabuf_state
+    }
+
+    fn new_surface_feedback(&mut self, surface: &WlSurface, _global: &DmabufGlobal) -> Option<DmabufFeedback> {
+        self.feedback_for(surface)
     }
 
     fn dmabuf_imported(

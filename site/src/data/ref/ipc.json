@@ -895,6 +895,24 @@
         {
           "aliases": [],
           "args": null,
+          "example": "spatil msg debug_screen 'takes any table yes'",
+          "json": {
+            "args": [],
+            "command": "debug_screen",
+            "lines": [],
+            "text": "takes any table yes",
+            "window_id": null
+          },
+          "lines": null,
+          "name": "debug_screen",
+          "reply": null,
+          "summary": "Without a window only: puts a made-up screen behind every output, which a fullscreen app's picture can go straight to. For testing what happens when a screen says yes or no.",
+          "text": "none, or any of: takes any, takes linear, takes nothing, refuses question, refuses flip, refuses arrival, table yes, pointer plane",
+          "window": null
+        },
+        {
+          "aliases": [],
+          "args": null,
           "example": "spatil msg output_power off",
           "json": {
             "args": [],

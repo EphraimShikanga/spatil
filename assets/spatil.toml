@@ -514,6 +514,11 @@ temperature = 4000
 # normally draws only when something on it changes. If a part of the screen stays stale until
 # you move the pointer, turn this on: if that cures it, it is a bug worth reporting. It costs
 # battery. Takes effect at once.
+#
+# direct_scanout: give a fullscreen app's own picture to the screen as it is, so that Spatil
+# draws nothing while a film plays. It happens only when nothing else is to be seen on that
+# screen and the screen says that it can. If a fullscreen film flickers, stays black or has
+# wrong colours, turn this off: Spatil then draws it like any window. Takes effect at once.
 # [debug]
 # nested_devices = []
 # nested_idle = false
@@ -521,6 +526,7 @@ temperature = 4000
 # nested_ddc = []
 # scanout_fence = false
 # always_draw = false
+# direct_scanout = true
 
 # Keybindings: "Combo" = "action".
 #

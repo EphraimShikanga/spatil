@@ -7,6 +7,7 @@ use std::time::{Duration, Instant};
 use spatil_config::SpatilConfig;
 use spatil_hud::render::snapshot::FORMAT;
 
+use crate::backend::straight::MadeUp;
 use crate::backend::{self, OutputTarget, nested};
 use crate::output::OutputInfo;
 use crate::outputs::{NewOutput, OutputRequest, OutputSpec};
@@ -26,11 +27,13 @@ pub struct HeadlessTarget {
     /// When the last frame was there: the next ones keep to its beat.
     beat: Option<Instant>,
     pub(super) dark_shown: bool,
+    /// `debug_screen`'s.
+    pub(super) made_up: Option<MadeUp>,
 }
 
 impl HeadlessTarget {
     fn new(gpu: &WgpuState, width: u32, height: u32) -> Self {
-        Self { view: picture(gpu, width, height), on_gpu: Arc::default(), beat: None, dark_shown: false }
+        Self { view: picture(gpu, width, height), on_gpu: Arc::default(), beat: None, dark_shown: false, made_up: None }
     }
 }
 
@@ -98,7 +101,11 @@ impl SpatilState {
             return Painted::Not;
         }
         let (now, period) = (Instant::now(), self.period_of(index));
+        let straight = self.outputs.get(index).is_some_and(|slot| slot.last_frame.straight);
         let Some(OutputTarget::Headless(target)) = self.outputs.get_mut(index).map(|slot| &mut slot.target) else { return Painted::Not };
+        if straight && target.made_up.as_ref().is_some_and(MadeUp::swallows) {
+            return Painted::Lost;
+        }
         // Not on the beat of a frame before a rest: this one would be there too soon.
         let there = target.beat.filter(|beat| now < *beat + period).map_or(now + period, |beat| next_due(beat, now, period));
         target.beat = Some(there);

@@ -24,6 +24,7 @@ use spatil_hud::render::gpu;
 
 use crate::backend::{self, BackendState, OutputTarget};
 use crate::backend::scanout_fence;
+use crate::backend::straight::Table;
 use crate::cursor::CursorImage;
 use crate::outputs::NewOutput;
 use crate::output::{EdidIdentity, ModeCandidate, OutputInfo, parse_mode_spec, select_mode};
@@ -62,7 +63,7 @@ struct HwCursor {
 pub struct DrmBackend {
     session: LibSeatSession,
     device: DrmDevice,
-    _gbm: GbmDevice<DrmDeviceFd>, // keeps the buffers/framebuffers valid
+    pub(super) gbm: GbmDevice<DrmDeviceFd>, // keeps the buffers/framebuffers valid
     drm_fd: DrmDeviceFd,
     allocator: GbmAllocator<DrmDeviceFd>,
     render_mods: Vec<Modifier>,
@@ -72,7 +73,7 @@ pub struct DrmBackend {
 
 /// One connector on its CRTC: what an output slot scans out through.
 pub struct DrmTarget {
-    surface: DrmSurface,
+    pub(super) surface: DrmSurface,
     connector: connector::Handle,
     /// The connector's modes, in the order `OutputInfo::modes` lists them.
     modes: Vec<Mode>,
@@ -80,7 +81,9 @@ pub struct DrmTarget {
     pending_mode: Option<Mode>,
     crtc: crtc::Handle,
     ring: Vec<ScanoutBuffer>,
-    mode_size: (i32, i32),
+    pub(super) mode_size: (i32, i32),
+    /// Its colour table, which does the night light while an app's picture goes straight.
+    pub(super) table: Option<Table>,
     /// Plugged in; an unplugged connector pauses its scanout.
     connected: bool,
     /// The screen is on (not off for idle, the lid or a client).
@@ -250,7 +253,7 @@ fn try_run(config: SpatilConfig) -> Result<(), String> {
     state.backend = BackendState::Drm(Box::new(DrmBackend {
         session: session.clone(),
         device: drm,
-        _gbm: gbm,
+        gbm,
         drm_fd,
         allocator,
         render_mods,
@@ -288,6 +291,8 @@ fn try_run(config: SpatilConfig) -> Result<(), String> {
                 SessionEvent::PauseSession => {
                     tracing::info!("session paused (VT switch away)");
                     drm.active = false;
+                    state.stop_tinting();
+                    let Some(drm) = state.backend.drm_mut() else { return };
                     drm.device.pause();
                     libinput.suspend();
                     state.gone_to_background();
@@ -377,6 +382,11 @@ impl SpatilState {
         if active && target.connected && !target.powered && target.clear_pending {
             target.clear_output(&mut slot.vblank);
         }
+        let dark = !target.powered && !target.clear_pending;
+        match dark {
+            true => self.straight_cleared(index),
+            false => self.straight_landed(index),
+        }
         if locked_flip {
             self.lock_frame_presented(index);
         }
@@ -387,6 +397,10 @@ impl SpatilState {
         let started = Instant::now();
         self.step(index);
         let ticked = Instant::now();
+        if self.go_straight(index) {
+            self.after_straight(index, started, ticked);
+            return Painted::Flying;
+        }
 
         // Clone the view (Arc) + copy the fb handle so no borrow of the slot is held
         // across the mutable render below.
@@ -408,7 +422,8 @@ impl SpatilState {
         let can_fence = !captured
             && !frame.locked
             && self.outputs.get(index).is_some_and(|slot| {
-                slot.vblank.first_flip_done && slot.target.drm().is_some_and(|t| t.fences)
+                // The flip that empties the colour table is our own, and takes none.
+                slot.vblank.first_flip_done && slot.target.drm().is_some_and(|t| t.fences && !t.tints())
             });
         let sealed = if can_fence { self.seal_frame() } else { None };
 
@@ -438,8 +453,9 @@ impl SpatilState {
         let vblank = &mut slot.vblank;
         let target = slot.target.drm_mut().unwrap();
         let (w, h) = target.mode_size;
+        let handle = target.surface.plane();
         let plane = |fence| PlaneState {
-            handle: target.surface.plane(),
+            handle,
             config: Some(PlaneConfig {
                 src: Rectangle::from_size(Size::from((w as f64, h as f64))),
                 dst: Rectangle::from_size(Size::from((w, h))),
@@ -451,7 +467,22 @@ impl SpatilState {
             }),
         };
 
-        let mut result = if vblank.first_flip_done {
+        if !vblank.first_flip_done {
+            target.start_untinted();
+        }
+        // This frame has the night light in it, so the table that did it until now goes as it comes.
+        let untint = target.tints();
+        let in_one = untint && match target.flip_with(fb, [0, 0, w as u32, h as u32], None) {
+            Ok(_) => true,
+            Err(err) => {
+                tracing::warn!("{}: the colour table can't go with a flip ({err}); it goes before", slot.info.name);
+                target.stop_tinting();
+                false
+            }
+        };
+        let mut result = if in_one {
+            Ok(())
+        } else if vblank.first_flip_done {
             target.surface.page_flip([plane(sealed.as_ref().map(|s| s.fd()))], true)
         } else {
             target.surface.commit([plane(None)], true)
@@ -486,7 +517,11 @@ impl SpatilState {
             }
         };
         match flipped {
-            true => slot.presentation_in_flight.extend(feedback),
+            true => {
+                slot.presentation_in_flight.extend(feedback);
+                self.sent_drawn(index);
+                self.redraw.pointer |= untint;
+            }
             false => self.frame_dropped(feedback),
         }
         let sample = FrameSample {
@@ -518,10 +553,11 @@ impl SpatilState {
         }
     }
 
-    fn restart_output(&mut self, index: usize) {
+    pub(super) fn restart_output(&mut self, index: usize) {
         if !self.backend.active() {
             return;
         }
+        self.forget_answers(index);
         {
             let Some(drm) = self.backend.drm() else { return };
             let Some(slot) = self.outputs.get_mut(index) else { return };
@@ -572,6 +608,9 @@ impl SpatilState {
                 }
                 target.clear_pending = true;
                 target.clear_output(vblank);
+                if !target.clear_pending {
+                    self.straight_cleared(index);
+                }
                 return;
             }
             target.clear_pending = false;
@@ -634,6 +673,7 @@ impl SpatilState {
         vblank.first_flip_done = false;
         vblank.last = None;
         let name = slot.info.name.clone();
+        self.forget_answers(index);
         self.resize_output(&name, w as u32, h as u32);
         self.set_output_mode(&name, OutputMode::from(mode));
         Some(retired)
@@ -771,6 +811,7 @@ impl SpatilState {
     }
 
     pub fn change_vt(&mut self, vt: i32) {
+        self.stop_tinting();
         match self.backend.drm_mut() {
             Some(drm) => {
                 if let Err(err) = drm.session.change_vt(vt) {
@@ -800,9 +841,8 @@ impl SpatilState {
     /// Puts `image` on the cursor plane of the output under the pointer, or clears it; false
     /// when the image must be drawn as a HUD quad instead (always, nested).
     pub fn show_hw_cursor(&mut self, image: Option<&CursorImage>) -> bool {
-        let fill = crate::shell::night_light::tint_srgb8([255; 3], self.wgpu_state.night_light);
         let active = self.backend.active();
-        let Some(drm) = self.backend.drm() else { return false };
+        let Some(drm) = self.backend.drm() else { return self.made_up_pointer() };
         let Some(index) = self.outputs.index_at(self.pointer_location) else { return false };
         // One pointer: the plane follows it to the output it is on.
         for (i, slot) in self.outputs.iter_mut().enumerate() {
@@ -821,6 +861,8 @@ impl SpatilState {
         if !active || !target.powered {
             return true;
         }
+        let light = if target.tints() { [1.0; 3] } else { self.wgpu_state.night_light };
+        let fill = crate::shell::night_light::tint_srgb8([255; 3], light);
         if !upright {
             if let Some(cursor) = target.cursor.as_mut() {
                 disarm(&drm.device, target.crtc, cursor);
@@ -950,6 +992,7 @@ fn scanout_target(
         .create_surface(picked.crtc, picked.mode, &[picked.connector])
         .map_err(|e| format!("create_surface: {e}"))?;
     let fences = !surface.is_legacy() && takes_fence(drm, surface.plane());
+    let table = Table::of(&surface);
     let ring = build_ring(device, drm_fd, allocator, render_mods, w, h)?;
     tracing::info!("{}: allocated {} scanout buffers", picked.info.name, ring.len());
     Ok(DrmTarget {
@@ -964,6 +1007,7 @@ fn scanout_target(
         powered: true,
         clear_pending: false,
         cursor: init_cursor(drm),
+        table,
         locked_flip: false,
         fences,
     })

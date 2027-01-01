@@ -1471,15 +1471,28 @@ docs = "start/install"
 
 [[feature]]
 slug = "direct-scanout"
-name = "Direct scanout, VRR and explicit sync"
+name = "Films straight to the screen"
 chapter = "glass"
-status = "planned"
+status = "works"
+shipped = 2027-01-01
 phase = "H2"
 source = "H2"
-summary = "A fullscreen game or video goes straight to the screen with no compositing, and the refresh rate follows it."
+summary = "A fullscreen film or game whose picture fits the screen goes straight to it, and Spatil draws nothing. Anything that has to show over it is drawn at once."
 demo = "preview"
 touch = "Go fullscreen and the passes collapse into one."
-needs = "Plane checks per output, and drm_syncobj (H2)."
+docs = "configure/battery"
+config = ["debug.direct_scanout"]
+
+[[feature]]
+slug = "vrr"
+name = "VRR and explicit sync"
+chapter = "glass"
+status = "planned"
+phase = "H5"
+source = "H5"
+summary = "The screen's refresh rate follows a fullscreen game, and apps say exactly when their picture is ready."
+demo = "none"
+needs = "A screen that can, and drm_syncobj (H5)."
 
 [[feature]]
 slug = "occlusion"

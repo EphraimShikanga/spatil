@@ -1770,6 +1770,10 @@
         {
           "kind": "p",
           "text": "always_draw: draw every screen at every refresh, as if something always moved. A screen normally draws only when something on it changes. If a part of the screen stays stale until you move the pointer, turn this on: if that cures it, it is a bug worth reporting. It costs battery. Takes effect at once."
+        },
+        {
+          "kind": "p",
+          "text": "direct_scanout: give a fullscreen app's own picture to the screen as it is, so that Spatil draws nothing while a film plays. It happens only when nothing else is to be seen on that screen and the screen says that it can. If a fullscreen film flickers, stays black or has wrong colours, turn this off: Spatil then draws it like any window. Takes effect at once."
         }
       ],
       "keys": [
@@ -1820,6 +1824,14 @@
           "summary": "",
           "type": "bool",
           "value": "false"
+        },
+        {
+          "description": [],
+          "name": "direct_scanout",
+          "optional": true,
+          "summary": "",
+          "type": "bool",
+          "value": "true"
         }
       ],
       "name": "debug"

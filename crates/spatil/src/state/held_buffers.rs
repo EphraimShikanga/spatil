@@ -54,9 +54,6 @@ impl SpatilState {
     /// After a commit: takes over the dmabufs that became current in `surface`'s tree, so a
     /// replaced one is released only once the GPU has stopped reading it.
     pub fn hold_committed_buffers(&mut self, surface: &WlSurface) {
-        if !self.holds_buffers {
-            return;
-        }
         let mut changes = Vec::new();
         with_surface_tree_downward(
             surface,
@@ -68,6 +65,7 @@ impl SpatilState {
         for (taken, replaced) in changes {
             if let Some(taken) = taken {
                 self.scanout_fences.in_flight.reclaim(&taken);
+                self.owe_no_longer(&taken);
             }
             if let Some(replaced) = replaced {
                 self.release_when_unread(replaced);
@@ -84,7 +82,11 @@ impl SpatilState {
         }
     }
 
-    fn release_when_unread(&mut self, buffer: WlBuffer) {
+    /// Once no screen shows it and no frame that is being drawn reads it.
+    pub(super) fn release_when_unread(&mut self, buffer: WlBuffer) {
+        if self.owe(&buffer) {
+            return;
+        }
         if let Some(buffer) = self.scanout_fences.in_flight.hold(buffer) {
             buffer.release();
         }

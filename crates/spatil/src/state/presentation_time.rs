@@ -95,11 +95,12 @@ impl SpatilState {
         if feedback.is_empty() {
             return;
         }
-        let output = slot.output.clone();
+        let (output, straight) = (slot.output.clone(), slot.straight.on.is_straight());
         let (time, flags) = match time {
             Some(time) => (time, Kind::Vsync | Kind::HwClock | Kind::HwCompletion),
             None => (Duration::from(Clock::<Monotonic>::new().now()), Kind::Vsync | Kind::HwCompletion),
         };
+        let flags = if straight { flags | Kind::ZeroCopy } else { flags };
         let refresh = self.frame_refresh(index);
         for callback in feedback {
             callback.presented(&output, time, refresh, sequence as u64, flags);
@@ -108,13 +109,13 @@ impl SpatilState {
 
     /// The nested frame was handed to the host: no vblank, so the time it was submitted.
     pub fn frame_submitted(&mut self, index: usize, feedback: Vec<PresentationFeedbackCallback>) {
-        let Some(output) = self.outputs.get(index).map(|o| o.output.clone()) else {
+        let Some((output, straight)) = self.outputs.get(index).map(|o| (o.output.clone(), o.straight.on.is_straight())) else {
             return self.frame_dropped(feedback);
         };
         let now = Duration::from(Clock::<Monotonic>::new().now());
         let refresh = self.frame_refresh(index);
         for callback in feedback {
-            callback.presented(&output, now, refresh, 0, Kind::empty());
+            callback.presented(&output, now, refresh, 0, if straight { Kind::ZeroCopy } else { Kind::empty() });
         }
     }
 

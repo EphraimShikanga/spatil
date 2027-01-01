@@ -55,6 +55,10 @@ impl SpatilState {
         let started = Instant::now();
         self.step(index);
         let ticked = Instant::now();
+        if self.go_straight(index) {
+            self.after_straight(index, started, ticked);
+            return true;
+        }
 
         let acquired = acquire(self, index);
         let shown = acquired.is_some();
@@ -77,6 +81,8 @@ impl SpatilState {
                 let off = !slot.power.on;
                 slot.target.set_dark_shown(off);
             }
+            self.sent_drawn(index);
+            self.made_up_drawn(index);
             self.frame_submitted(index, feedback);
             self.lock_frame_presented(index);
             self.send_frame_callbacks(index);

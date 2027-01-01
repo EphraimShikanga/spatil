@@ -83,6 +83,7 @@ pub struct OutputSlot {
     pub lock: LockSlot,
     pub last_frame: FrameDraw,
     pub painting: Painting,
+    pub(crate) straight: crate::state::straight::Straight,
 }
 
 impl OutputSlot {
@@ -611,6 +612,7 @@ impl SpatilState {
             lock: LockSlot::default(),
             last_frame: FrameDraw::default(),
             painting: Painting::default(),
+            straight: Default::default(),
         });
         if index == 0
             && let Some(old) = old_primary
@@ -666,6 +668,7 @@ impl SpatilState {
         let returned = self.return_presented_from(&output);
         self.forget_output(&output);
         let slot = self.outputs.remove(index);
+        self.let_go_of_buffers();
         self.display_handle.disable_global::<SpatilState>(slot.global.clone());
         let global = slot.global.clone();
         let removed = self.loop_handle.insert_source(

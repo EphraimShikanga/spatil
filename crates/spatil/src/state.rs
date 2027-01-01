@@ -23,6 +23,7 @@ pub mod picks;
 pub mod places;
 pub mod scenery;
 pub mod stepping_back;
+pub mod straight;
 pub mod stranded;
 pub mod docking;
 pub mod drawer;
@@ -277,8 +278,8 @@ pub struct SpatilState {
     pub cursor: crate::cursor::CursorRuntime,
     pub commit_stats: crate::frame_stats::CommitStats,
     pub scanout_fences: crate::backend::scanout_fence::ScanoutFences,
-    /// `[debug] scanout_fence` at startup: Spatil, not Smithay, releases apps' dmabufs.
-    pub holds_buffers: bool,
+    /// Apps' pictures that go straight to a screen.
+    pub(crate) straight: straight::StraightBuffers,
     /// `SPATIL_FRAME_STATS`: each output's frame stats log a summary.
     pub frame_stats_log: bool,
     pub capture: crate::capture::Capture,
@@ -433,7 +434,6 @@ impl SpatilState {
 
         let keybindings = config.compile_keybindings();
         let shell = Shell::new(&config);
-        let holds_buffers = config.debug.scanout_fence;
         let cursor = crate::cursor::CursorRuntime::new(crate::cursor::CursorSettings::from_config(&config.cursor));
         crate::shell::launch::set_child_overrides(&config.session.child_env);
 
@@ -565,7 +565,7 @@ impl SpatilState {
             cursor,
             commit_stats: Default::default(),
             scanout_fences: Default::default(),
-            holds_buffers,
+            straight: Default::default(),
             frame_stats_log: env_flag("SPATIL_FRAME_STATS"),
             capture: crate::capture::Capture::default(),
             input_devices: Vec::new(),
@@ -746,6 +746,7 @@ impl SpatilState {
             env.restore();
             crate::portal::let_go(&std::env::var("WAYLAND_DISPLAY").unwrap_or_default());
         }
+        self.stop_tinting();
         self.children.terminate(crate::children::GRACE);
         self.x11 = Default::default();
     }

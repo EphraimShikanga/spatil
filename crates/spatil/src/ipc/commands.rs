@@ -268,6 +268,7 @@ impl SpatilState {
                 Some("off") => self.debug_scanout_fence(false),
                 _ => tracing::warn!("debug_scanout_fence needs text \"on\" or \"off\"; got {cmd:?}"),
             },
+            "debug_screen" => self.debug_screen(cmd.text.as_deref().unwrap_or("none")),
             "debug_background" => match cmd.text.as_deref().map(str::trim) {
                 Some("on") => self.debug_background(true),
                 Some("off") => self.debug_background(false),

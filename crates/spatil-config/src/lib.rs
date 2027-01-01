@@ -724,7 +724,7 @@ impl Default for NightLightConfig {
     }
 }
 
-#[derive(Debug, Clone, Default, PartialEq, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Deserialize)]
 #[serde(default)]
 pub struct DebugOptions {
     /// Real devices nested Spatil opens itself: "touchpad", "touchscreen", "switches",
@@ -743,6 +743,22 @@ pub struct DebugOptions {
     pub scanout_fence: bool,
     /// Draw every screen at every refresh, even when nothing changes.
     pub always_draw: bool,
+    /// Hand a fullscreen app's own picture to the screen when nothing else is to be seen.
+    pub direct_scanout: bool,
+}
+
+impl Default for DebugOptions {
+    fn default() -> Self {
+        Self {
+            nested_devices: Vec::new(),
+            nested_idle: false,
+            nested_outputs: String::new(),
+            nested_ddc: Vec::new(),
+            scanout_fence: false,
+            always_draw: false,
+            direct_scanout: true,
+        }
+    }
 }
 
 /// Seconds without input before each idle stage; 0 skips it.

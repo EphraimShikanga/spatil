@@ -335,6 +335,11 @@ impl HudRenderer {
         self.placed_icons().count()
     }
 
+    /// Nothing has been asked for.
+    pub fn is_empty(&self) -> bool {
+        self.panel_count() == 0 && self.text_runs.is_empty() && self.overlay_runs.is_empty() && self.icon_count() == 0
+    }
+
     pub fn panel_count(&self) -> usize {
         self.panels.len() + self.overlay_panels.len()
     }

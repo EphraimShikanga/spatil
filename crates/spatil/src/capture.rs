@@ -90,6 +90,13 @@ pub struct Capture {
     done: Option<Sender<Outcome>>,
 }
 
+impl Capture {
+    /// An app's picture or one of our own needs a drawn frame.
+    pub fn busy(&self) -> bool {
+        self.orders.busy() || !self.shots.is_empty() || self.bundle_wanted || self.asking.waits_for_a_frame()
+    }
+}
+
 /// Local time as `YYYY-MM-DD_HH-MM-SS`.
 pub fn stamp_now() -> String {
     let now = unsafe { libc::time(std::ptr::null_mut()) };
