@@ -278,12 +278,18 @@ impl SpatilState {
         }
     }
 
-    /// Every frame, before the shell.
-    pub(crate) fn tick_password_host(&mut self) -> Next {
+    /// Tells the agent when the screen is locked and when it is open again. True: nobody is asked now.
+    pub(crate) fn close_to_questions(&mut self) -> bool {
         let closed = self.nobody_is_asked();
         if std::mem::replace(&mut self.passwords.closed, closed) != closed {
             self.tell_agent(|agent| agent.closed(closed));
         }
+        closed
+    }
+
+    /// Every frame, before the shell.
+    pub(crate) fn tick_password_host(&mut self) -> Next {
+        let closed = self.close_to_questions();
         let gone = self.passwords.on.as_deref().is_some_and(|name| self.outputs.by_name(name).is_none());
         let pending = self.shell.password.out() || self.passwords.asked.is_some() || !self.passwords.later.is_empty();
         if closed && pending || gone {
