@@ -70,6 +70,8 @@ pub struct Painting {
     flight: u64,
     /// The host desktop didn't show the last one.
     pub(crate) unanswered: bool,
+    /// The view the last frame was drawn from.
+    pub(crate) seen_from: Option<cgmath::Matrix4<f32>>,
     /// When the frames of the last second began.
     lately: VecDeque<Instant>,
 }
@@ -303,6 +305,7 @@ impl SpatilState {
             }
         }
         self.redraw.moving = moves;
+        self.greet_returning(index);
     }
 
     /// Screens with nothing to do stop their clocks, and what is due by itself gets its timer.

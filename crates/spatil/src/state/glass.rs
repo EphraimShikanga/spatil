@@ -341,6 +341,13 @@ impl SpatilState {
             })
     }
 
+    /// The same, and nothing shows through them either.
+    pub(crate) fn glass_is_solid(&self, output: &str) -> bool {
+        self.wgpu_state.windows_are_solid()
+            && self.glass_covers(output)
+            && self.glasses.shown(output).iter().all(|window| self.frame_of(*window).is_some_and(|frame| self.is_solid(*window, frame)))
+    }
+
     /// Whether `location` is in the gap, on one of its lines, or on the panel of an app that is
     /// still opening: nothing there is the world's.
     pub(crate) fn in_the_gap(&self, location: Point<f64, Logical>) -> bool {

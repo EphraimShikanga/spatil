@@ -9,7 +9,6 @@ use crate::backend::OutputTarget;
 use crate::frame_stats::FrameSample;
 use crate::outputs::{OutputSpec, nested_name, parse_output_specs};
 use crate::state::SpatilState;
-use crate::state::frame_callbacks::SLOW_FRAME_INTERVAL;
 
 /// `SPATIL_NESTED_OUTPUTS`, else `[debug] nested_outputs`.
 pub fn specs(config: &SpatilConfig) -> Vec<OutputSpec> {
@@ -80,7 +79,7 @@ impl SpatilState {
             }
             self.frame_submitted(index, feedback);
             self.lock_frame_presented(index);
-            self.send_frame_callbacks(index, SLOW_FRAME_INTERVAL);
+            self.send_frame_callbacks(index);
         } else if let Some(slot) = self.outputs.get_mut(index) {
             slot.frame_stats.record_skipped();
         }

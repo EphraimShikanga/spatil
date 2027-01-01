@@ -247,6 +247,11 @@ until = 2026-12-31
 title = "Show it to others"
 line = "Take a screenshot, share a window in a call or record a video. A window comes out flat and sharp wherever you walk, and the orb always says who sees or hears you."
 
+[[step]]
+until = 2027-01-01
+title = "Less work for the battery"
+line = "Windows you can't see are asked for a picture once a second and are back before you see them."
+
 # ── 1 Space ─────────────────────────────────────────────────────────────────────────
 
 [[feature]]
@@ -1480,12 +1485,13 @@ needs = "Plane checks per output, and drm_syncobj (H2)."
 slug = "occlusion"
 name = "Hidden windows rest"
 chapter = "glass"
-status = "planned"
+status = "works"
+shipped = 2027-01-01
 phase = "H3"
 source = "H3"
-summary = "Windows that are fully hidden stop being asked to draw."
+summary = "Windows you can't see are asked for a picture once a second, and are back at full speed before you see them. Shared and recorded ones never slow down."
 demo = "none"
-needs = "Occlusion tests against the scene (H3)."
+docs = "configure/battery"
 
 [[feature]]
 slug = "glass"

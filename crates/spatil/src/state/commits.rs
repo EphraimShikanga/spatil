@@ -1,7 +1,6 @@
 //! What an app's commit asks of the screens: a frame, or only an answer.
 
 use std::sync::Mutex;
-use std::time::{Duration, Instant};
 
 use smithay::reexports::wayland_server::Resource;
 use smithay::reexports::wayland_server::backend::ObjectId;
@@ -147,7 +146,7 @@ impl SpatilState {
         }
         let at = match screens.iter().map(|i| self.next_refresh(*i)).min() {
             Some(at) => at,
-            None => Instant::now() + self.throttle_of(root),
+            None => self.next_answer(root),
         };
         self.answer_apps_at(at);
     }
@@ -164,26 +163,8 @@ impl SpatilState {
         }
         for index in 0..self.outputs.len() {
             if !self.outputs.get(index).is_some_and(|slot| slot.painting.paint.due() && self.can_draw(index)) {
-                // Half as long: those that wait are told together, so the computer wakes once for all.
-                self.send_frame_callbacks(index, super::frame_callbacks::SLOW_FRAME_INTERVAL / 2);
+                self.send_frame_callbacks(index);
             }
         }
-        if self.someone_waits() {
-            self.answer_apps_at(Instant::now() + Duration::from_millis(125));
-        }
-    }
-
-    fn someone_waits(&self) -> bool {
-        let mut waits = false;
-        for toplevel in &self.toplevels {
-            with_surface_tree_downward(
-                toplevel.wl_surface(),
-                (),
-                |_, _, _| TraversalAction::DoChildren(()),
-                |_, states, _| waits |= !states.cached_state.get::<SurfaceAttributes>().current().frame_callbacks.is_empty(),
-                |_, _, _| true,
-            );
-        }
-        waits
     }
 }

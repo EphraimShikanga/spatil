@@ -78,6 +78,11 @@ impl SpatilState {
         self.fullscreen_windows().into_iter().find(|(_, on)| on == output).map(|(window, _)| window)
     }
 
+    /// Nothing but it is drawn on `output`. One that still opens leaves the rest in sight.
+    pub(crate) fn fullscreen_covers(&self, output: &str) -> bool {
+        self.fullscreen_windows().iter().any(|(window, on)| on == output && !self.is_opening(*window))
+    }
+
     /// The fullscreen window that hides the world where you are: on the pointer's output.
     pub(crate) fn fullscreen_here(&self) -> Option<Entity> {
         self.fullscreen_on(&self.glass_here())

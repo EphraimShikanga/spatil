@@ -108,7 +108,7 @@ impl SpatilState {
     }
 
     /// Asked last, since any job may have started one.
-    fn windows_move(&self) -> bool {
+    pub(crate) fn windows_move(&self) -> bool {
         self.world.query::<&Tween>().iter().next().is_some()
             || self.world.query::<(&Velocity, &Spring)>().iter().next().is_some()
             || self.world.query::<&Give>().iter().next().is_some()

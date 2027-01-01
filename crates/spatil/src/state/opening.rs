@@ -169,7 +169,7 @@ impl SpatilState {
         !see_through && self.fills_its_tile(entity) && self.frame_of(entity).is_some_and(|frame| self.is_solid(entity, frame))
     }
 
-    fn frame_of(&self, entity: Entity) -> Option<Rectangle<i32, Logical>> {
+    pub(super) fn frame_of(&self, entity: Entity) -> Option<Rectangle<i32, Logical>> {
         let size = self.world.get::<&WaylandSurface>(entity).ok()?.size;
         Some(self.window_geometry(self.toplevel_for(entity)?.wl_surface(), size))
     }
@@ -196,7 +196,7 @@ impl SpatilState {
     }
 
     /// Whether the app draws every pixel of `frame`.
-    fn is_solid(&self, entity: Entity, frame: Rectangle<i32, Logical>) -> bool {
+    pub(super) fn is_solid(&self, entity: Entity, frame: Rectangle<i32, Logical>) -> bool {
         /// Points looked at each way.
         const POINTS: i32 = 6;
         let Some(surface) = self.world.get::<&WaylandSurface>(entity).ok().map(|s| s.surface.clone()) else { return false };

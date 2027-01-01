@@ -31,7 +31,6 @@ use crate::frame_stats::FrameSample;
 use crate::redraw::{Paint, Painted, monotonic};
 use crate::renderer::{self, WgpuState};
 use crate::state::SpatilState;
-use crate::state::frame_callbacks::SLOW_FRAME_INTERVAL;
 
 /// Round-robin depth; a buffer's flip always completes before we return to it.
 const RING_LEN: usize = 3;
@@ -507,7 +506,7 @@ impl SpatilState {
         }
         self.poll_capture();
 
-        self.send_frame_callbacks(index, SLOW_FRAME_INTERVAL);
+        self.send_frame_callbacks(index);
         if flipped { Painted::Flying } else { Painted::Not }
     }
 
