@@ -19,7 +19,9 @@ const spot = (k: number, count: number): [number, number, number] => {
     const most = Math.ceil(count / ROWS);
     const [row, col] = [Math.floor(k / most), k % most];
     const inRow = Math.min(most, count - row * most);
-    return [(col - (inRow - 1) / 2) * 0.38 + (row % 2 ? 0.07 : -0.07), 0.03 + row * 0.23 + (col % 2) * 0.03, 0.04 - row * 0.32 - (col % 2) * 0.06];
+    // Six in a row stand closer, or the camera steps back until no name can be read.
+    const step = most > 5 ? 0.33 : 0.38;
+    return [(col - (inRow - 1) / 2) * step + (row % 2 ? 0.07 : -0.07), 0.03 + row * 0.23 + (col % 2) * 0.03, 0.04 - row * 0.32 - (col % 2) * 0.06];
   }
   const r = 0.24 * Math.sqrt(k + 1);
   const a = (k + 1) * 2.39996;
