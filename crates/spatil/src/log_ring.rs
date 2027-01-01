@@ -4,6 +4,8 @@ use std::collections::VecDeque;
 use std::io::Write;
 use std::sync::{Mutex, OnceLock};
 
+use tracing::{Level, Metadata};
+use tracing_subscriber::filter::filter_fn;
 use tracing_subscriber::layer::SubscriberExt;
 use tracing_subscriber::util::SubscriberInitExt;
 use tracing_subscriber::{EnvFilter, fmt};
@@ -74,9 +76,16 @@ impl Drop for RingWriter {
     }
 }
 
+/// Smithay names every key it handles in its finest lines. No log may hold them, whatever RUST_LOG
+/// says: one of them could be a letter of a password.
+fn names_no_keys(line: &Metadata<'_>) -> bool {
+    *line.level() != Level::TRACE || !line.target().starts_with("smithay::input::keyboard")
+}
+
 /// `fmt::init()`'s output and RUST_LOG filtering, with every printed line also kept in the ring.
 pub fn init() {
     tracing_subscriber::registry()
+        .with(filter_fn(names_no_keys))
         .with(EnvFilter::from_default_env())
         .with(fmt::layer())
         .with(fmt::layer().with_ansi(false).with_writer(|| RingWriter(Vec::new())))
