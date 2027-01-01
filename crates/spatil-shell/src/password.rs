@@ -4,7 +4,8 @@ use spatil_hud::canvas::Canvas;
 use spatil_hud::render::panel::PanelInstance;
 use spatil_hud::render::{HudContents, HudRenderer};
 use spatil_hud::text;
-use spatil_hud::widgets::{HitList, centred_text, hex, hovered};
+use spatil_hud::tone::{Tone, paint};
+use spatil_hud::widgets::{HitList, centred_text};
 
 use crate::choosing::{INK, KEY, QUIET, surface};
 use crate::flight::{self, Crossing, Pose, Stand, mix};
@@ -40,11 +41,11 @@ const MOST_SAID: usize = 4;
 /// Enter does nothing for this long after the card comes: you may have been typing to an app.
 const NO_ENTER_MS: f64 = 1000.0;
 
-const PLATE: &str = "#1D2128";
-const FIELD: &str = "#0F1216";
-const ACCENT: &str = "#4A90E2";
-const AMBER: &str = "#F5A524";
-const REST: &str = "#5F6672";
+const PLATE: Tone = Tone::Plate;
+const FIELD: Tone = Tone::Well;
+const ACCENT: Tone = Tone::Accent;
+const AMBER: Tone = Tone::Amber;
+const REST: Tone = Tone::Hollow;
 
 pub const NOBODY: &str = "It doesn't say which program asks";
 const WRONG: &str = "That password isn't right. Try again.";
@@ -369,7 +370,7 @@ fn sign(bad: bool) -> String {
         true => (AMBER, r#"<path d="M8 1.6 15 14H1Z" fill="none" stroke="INK" stroke-width="1.6" stroke-linejoin="round"/><path d="M8 6v4M8 11.6v.6" stroke="INK" stroke-width="1.7" stroke-linecap="round"/>"#),
         false => (QUIET, r#"<circle cx="8" cy="8" r="6.6" fill="none" stroke="INK" stroke-width="1.5"/><path d="M8 7.4v4M8 4.6v.5" stroke="INK" stroke-width="1.7" stroke-linecap="round"/>"#),
     };
-    format!(r#"<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16">{}</svg>"#, shape.replace("INK", ink))
+    format!(r#"<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16">{}</svg>"#, shape.replace("INK", &ink.to_string()))
 }
 
 pub(crate) fn check() -> String {
@@ -394,7 +395,7 @@ pub(crate) fn telling_sign(c: &mut Canvas, id: &str, rect: [f32; 4]) {
 /// The ring round what the keys are on.
 pub fn focus_ring(c: &mut Canvas, rect: [f32; 4], radius: f32) {
     let out = [rect[0] - 6.0, rect[1] - 6.0, rect[2] + 12.0, rect[3] + 12.0];
-    c.panel("focus.ring", "outline", PanelInstance::outline(out, radius + 6.0, 2.0, hex(ACCENT)), None);
+    c.panel("focus.ring", "outline", PanelInstance::outline(out, radius + 6.0, 2.0, ACCENT.rgba()), None);
 }
 
 impl Shell {
@@ -613,8 +614,8 @@ impl Shell {
         let size = [(wide + 44.0).round(), 74.0];
         let [x, y] = [(zone[0] + (zone[2] - size[0]) * 0.5).round(), stand(zone).head[1]];
         surface(&mut c, "password.note", [x, y, size[0], size[1]], 16.0);
-        centred_text(&mut c, "password.note.what", NOTE[0], [x, y + 14.0, size[0], 24.0], 15.0, 500, hex(INK));
-        centred_text(&mut c, "password.note.why", NOTE[1], [x, y + 40.0, size[0], 18.0], 13.0, 400, hex(QUIET));
+        centred_text(&mut c, "password.note.what", NOTE[0], [x, y + 14.0, size[0], 24.0], 15.0, 500, INK.rgba());
+        centred_text(&mut c, "password.note.why", NOTE[1], [x, y + 40.0, size[0], 18.0], 13.0, 400, QUIET.rgba());
         self.commit_canvas(hud, c);
     }
 
@@ -643,8 +644,8 @@ impl Shell {
         c.alpha = pose.text;
         let from = password.asked.from.as_ref().map_or_else(|| NOBODY.to_string(), |app| format!("Asked from {app}"));
         let (from, _) = text::fit(&from, &c.font, 13.5, 400, width - TEXT_X - PAD);
-        line(c, "Password needed", x + TEXT_X, y + 19.0, 24.0, 18.0, 600, hex(INK));
-        line(c, &from, x + TEXT_X, y + 43.0, 18.0, 13.5, 400, hex(QUIET));
+        line(c, "Password needed", x + TEXT_X, y + 19.0, 24.0, 18.0, 600, INK.rgba());
+        line(c, &from, x + TEXT_X, y + 43.0, 18.0, 13.5, 400, QUIET.rgba());
 
         let middle = [x, y + HEAD, width, (height - HEAD - FOOT - 12.0).max(0.0)];
         let ring = password.open.then_some(password.spot());
@@ -669,10 +670,10 @@ impl Shell {
         }
         c.end_clip();
         if password.scroll > 0.5 {
-            c.plate("edge", [x, middle[1], width, 1.0], 0.0, hex(KEY));
+            c.plate("edge", [x, middle[1], width, 1.0], 0.0, KEY.rgba());
         }
         if password.scroll + 0.5 < password.furthest(&c.font, self.zone.to_f32()) {
-            c.plate("edge", [x, middle[1] + middle[3], width, 1.0], 0.0, hex(KEY));
+            c.plate("edge", [x, middle[1] + middle[3], width, 1.0], 0.0, KEY.rgba());
         }
         self.draw_password_foot(c, [x, y + height - FOOT, width, FOOT], ring, &mut hits);
         hits
@@ -684,20 +685,20 @@ impl Shell {
         match part {
             Part::Wants => {
                 for (i, words) in lines(&password.asked.wants, &c.font.clone(), 15.0, w).iter().enumerate() {
-                    line(c, words, x, y + 21.0 * i as f32, 21.0, 15.0, 400, hex(INK));
+                    line(c, words, x, y + 21.0 * i as f32, 21.0, 15.0, 400, INK.rgba());
                 }
             }
             Part::Label(words) => {
                 let (words, _) = text::fit(words, &c.font, 13.0, 400, w);
-                line(c, &words, x, y, 18.0, 13.0, 400, hex(QUIET));
+                line(c, &words, x, y, 18.0, 13.0, 400, QUIET.rgba());
             }
             Part::Person(i) => {
                 let chosen = *i == password.person;
                 if chosen || password.hovered == Some(Spot::Person(*i)) {
-                    c.plate("person", rect, 10.0, hex(if chosen { KEY } else { PLATE }));
+                    c.plate("person", rect, 10.0, paint(if chosen { KEY } else { PLATE }));
                 }
                 let (name, _) = text::fit(&password.asked.people[*i], &c.font, 14.0, 400, w - 56.0);
-                line(c, &name, x + 14.0, y, PERSON_H, 14.0, 400, hex(INK));
+                line(c, &name, x + 14.0, y, PERSON_H, 14.0, 400, INK.rgba());
                 if chosen {
                     c.svg("check", check(), [x + w - 14.0 - SIGN, y + (PERSON_H - SIGN) * 0.5, SIGN, SIGN]);
                 }
@@ -706,16 +707,16 @@ impl Shell {
             Part::Says(words, bad) => {
                 c.svg("sign", sign(*bad), [x, y + 1.5, SIGN, SIGN]);
                 for (i, words) in lines(words, &c.font.clone(), 13.5, w - SIGN - 8.0).iter().enumerate() {
-                    line(c, words, x + SIGN + 8.0, y + 19.0 * i as f32, 19.0, 13.5, 400, hex(INK));
+                    line(c, words, x + SIGN + 8.0, y + 19.0 * i as f32, 19.0, 13.5, 400, INK.rgba());
                 }
             }
             Part::Facts => {
-                c.plate("facts", rect, 12.0, hex(PLATE));
+                c.plate("facts", rect, 12.0, PLATE.rgba());
                 let mut top = y + 10.0;
                 for (name, value) in &password.asked.facts {
-                    line(c, name, x + 14.0, top, 19.0, 12.5, 400, hex(QUIET));
+                    line(c, name, x + 14.0, top, 19.0, 12.5, 400, QUIET.rgba());
                     for words in fact_lines(value, &c.font.clone(), w) {
-                        line(c, &words, x + 14.0 + 86.0, top, 19.0, 12.5, 400, hex(INK));
+                        line(c, &words, x + 14.0 + 86.0, top, 19.0, 12.5, 400, INK.rgba());
                         top += 19.0;
                     }
                 }
@@ -733,26 +734,26 @@ impl Shell {
             _ if password.at_the_field() => ACCENT,
             _ => REST,
         };
-        c.plate("field", rect, 12.0, hex(FIELD));
-        c.panel("field.edge", "outline", PanelInstance::outline(rect, 12.0, 1.5, hex(edge)), None);
+        c.plate("field", rect, 12.0, FIELD.rgba());
+        c.panel("field.edge", "outline", PanelInstance::outline(rect, 12.0, 1.5, paint(edge)), None);
         let mut right = x + w - 14.0;
         if let Some(layout) = &password.layout {
             let wide = c.measure(layout, 12.5, 400, 0.0) + 16.0;
             right -= wide;
-            c.plate("layout", [right, y + (h - 22.0) * 0.5, wide, 22.0], 6.0, hex(KEY));
-            line(c, layout, right + 8.0, y, h, 12.5, 400, hex(QUIET));
+            c.plate("layout", [right, y + (h - 22.0) * 0.5, wide, 22.0], 6.0, KEY.rgba());
+            line(c, layout, right + 8.0, y, h, 12.5, 400, QUIET.rgba());
             right -= 10.0;
         }
         // The last ones stay in sight.
         let left = x + 14.0;
         let fits = ((right - left - 4.0) / DOT_STEP).floor().max(1.0) as usize;
         let dots = password.letters.min(fits);
-        let ink = if checks { hex(QUIET) } else { hex(INK) };
+        let ink = if checks { QUIET.rgba() } else { INK.rgba() };
         for i in 0..dots {
             c.plate("dot", [left + DOT_STEP * i as f32, y + (h - DOT) * 0.5, DOT, DOT], DOT * 0.5, ink);
         }
         if !checks && password.at_the_field() && password.open {
-            c.plate("caret", [left + DOT_STEP * dots as f32, y + (h - 22.0) * 0.5, 1.5, 22.0], 0.0, hex(INK));
+            c.plate("caret", [left + DOT_STEP * dots as f32, y + (h - 22.0) * 0.5, 1.5, 22.0], 0.0, INK.rgba());
         }
     }
 
@@ -766,13 +767,13 @@ impl Shell {
         };
         let hover = |spot: Spot| password.hovered == Some(spot);
         let mut right = x + width - PAD;
-        let mut button = |c: &mut Canvas, spot: Spot, label: &str, fill: &str, ink: &str, weight: u16| {
+        let mut button = |c: &mut Canvas, spot: Spot, label: &str, fill: Tone, ink: Tone, weight: u16| {
             let wide = (c.measure(label, 14.0, weight, 0.0) + 36.0).round();
             right -= wide;
             let rect = [right, y, wide, BUTTON_H];
-            let fill = if hover(spot) && !matches!(fill, INK | PLATE) { hovered(fill) } else { fill };
-            c.plate("button", rect, 12.0, hex(fill));
-            centred_text(c, "button", label, rect, 14.0, weight, hex(ink));
+            let fill = if hover(spot) && !matches!(fill, INK | PLATE) { fill.hovered() } else { fill };
+            c.plate("button", rect, 12.0, paint(fill));
+            centred_text(c, "button", label, rect, 14.0, weight, paint(ink));
             if ring == Some(spot) {
                 focus_ring(c, rect, 12.0);
             }
@@ -790,7 +791,7 @@ impl Shell {
         let wide = c.measure("Details", 13.5, 400, 0.0) + 18.0;
         let rect = [x + PAD, y + 6.0, wide, BUTTON_H - 12.0];
         c.svg("arrow", arrow(password.facts), [rect[0], rect[1] + (rect[3] - 12.0) * 0.5, 12.0, 12.0]);
-        line(c, "Details", rect[0] + 18.0, rect[1], rect[3], 13.5, 400, hex(if hover(Spot::Details) { INK } else { QUIET }));
+        line(c, "Details", rect[0] + 18.0, rect[1], rect[3], 13.5, 400, paint(if hover(Spot::Details) { INK } else { QUIET }));
         if ring == Some(Spot::Details) {
             focus_ring(c, rect, 6.0);
         }

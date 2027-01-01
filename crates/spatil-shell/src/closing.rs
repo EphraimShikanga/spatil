@@ -3,7 +3,8 @@
 use spatil_hud::canvas::Canvas;
 use spatil_hud::render::HudRenderer;
 use spatil_hud::text;
-use spatil_hud::widgets::{HitList, centred_text, hex, hovered};
+use spatil_hud::tone::{Tone, paint};
+use spatil_hud::widgets::{HitList, centred_text};
 
 use crate::choosing::{INK, KEY, QUIET, surface};
 use crate::flight::mix;
@@ -26,8 +27,8 @@ const ROWS_PAD: f32 = 4.0;
 const BUTTON_H: f32 = 40.0;
 const FOOT: f32 = BUTTON_H + 22.0;
 const SIGN: f32 = 16.0;
-const PLATE: &str = "#1D2128";
-const DARK_INK: &str = "#0F1216";
+const PLATE: Tone = Tone::Plate;
+const DARK_INK: Tone = Tone::DarkInk;
 
 const FADE_MS: f32 = 160.0;
 /// How fast its bottom edge follows, per second.
@@ -419,22 +420,22 @@ impl Shell {
             }
             None => words.title.clone(),
         };
-        line(c, &title, x + TEXT_X, y + 19.0, 24.0, 18.0, 600, hex(INK));
+        line(c, &title, x + TEXT_X, y + 19.0, 24.0, 18.0, 600, INK.rgba());
         let under = text::fit(&words.under, &c.font, 13.5, 400, room).0;
-        line(c, &under, x + TEXT_X, y + 43.0, 18.0, 13.5, 400, hex(QUIET));
+        line(c, &under, x + TEXT_X, y + 43.0, 18.0, 13.5, 400, QUIET.rgba());
 
         c.begin_clip(all);
         let (rows, more) = card.shown_rows(zone);
         if !rows.is_empty() {
             let count = rows.len() + (more > 0) as usize;
             let list = [x + PAD, y + HEAD, width - 2.0 * PAD, ROW_H * count as f32 + 2.0 * ROWS_PAD];
-            c.plate("closing.rows", list, 12.0, hex(PLATE));
+            c.plate("closing.rows", list, 12.0, PLATE.rgba());
             for (i, row) in rows.iter().enumerate() {
                 draw_row(c, row, [list[0] + 14.0, list[1] + ROWS_PAD + ROW_H * i as f32, list[2] - 28.0, ROW_H]);
             }
             if more > 0 {
                 let top = list[1] + ROWS_PAD + ROW_H * rows.len() as f32;
-                line(c, &format!("and {more} more"), list[0] + 14.0 + SIGN + 10.0, top, ROW_H, 13.5, 400, hex(QUIET));
+                line(c, &format!("and {more} more"), list[0] + 14.0 + SIGN + 10.0, top, ROW_H, 13.5, 400, QUIET.rgba());
             }
         }
         let (mut right, top) = (x + width - PAD, all[1] + all[3] - FOOT);
@@ -448,9 +449,9 @@ impl Shell {
             let wide = (c.measure(&label, 14.0, weight, 0.0) + 36.0).round();
             right -= wide;
             let rect = [right, top, wide, BUTTON_H];
-            let fill = if card.hovered == Some(*did) && !first { hovered(fill) } else { fill };
-            c.plate("closing.button", rect, 12.0, hex(fill));
-            centred_text(c, "closing.button", &label, rect, 14.0, weight, hex(ink));
+            let fill = if card.hovered == Some(*did) && !first { fill.hovered() } else { fill };
+            c.plate("closing.button", rect, 12.0, paint(fill));
+            centred_text(c, "closing.button", &label, rect, 14.0, weight, paint(ink));
             if card.at == Some(*did) && card.open && !card.lent {
                 focus_ring(c, rect, 12.0);
             }
@@ -472,9 +473,9 @@ fn draw_row(c: &mut Canvas, row: &Row, [x, y, w, h]: [f32; 4]) {
     let left = x + SIGN + 10.0;
     let room = x + w - left;
     let (name, wide) = text::fit(&row.name, &c.font, 14.5, 400, room * 0.55);
-    line(c, &name, left, y, h, 14.5, 400, hex(INK));
+    line(c, &name, left, y, h, 14.5, 400, INK.rgba());
     let (what, far) = text::fit(&row.what, &c.font, 13.5, 400, room - wide - 16.0);
-    line(c, &what, x + w - far, y, h, 13.5, 400, hex(QUIET));
+    line(c, &what, x + w - far, y, h, 13.5, 400, QUIET.rgba());
 }
 
 /// The orb's face as a picture, to the minute.
@@ -491,7 +492,10 @@ fn clock(seconds_of_day: f32) -> String {
     };
     let hands = hand(minutes * 0.5 % 360.0, 14.0, 3.0) + &hand(minutes * 6.0 % 360.0, 22.0, 2.4);
     format!(
-        r##"<svg xmlns="http://www.w3.org/2000/svg" width="60" height="60" viewBox="0 0 60 60"><circle cx="30" cy="30" r="28" fill="#12161C" stroke="#343A43" stroke-width=".8"/>{marks}{hands}<circle cx="30" cy="30" r="2.6" fill="#4A90E2"/></svg>"##
+        r#"<svg xmlns="http://www.w3.org/2000/svg" width="60" height="60" viewBox="0 0 60 60"><circle cx="30" cy="30" r="28" fill="{}" stroke="{}" stroke-width=".8"/>{marks}{hands}<circle cx="30" cy="30" r="2.6" fill="{}"/></svg>"#,
+        Tone::OrbFace,
+        Tone::Raised,
+        Tone::Accent,
     )
 }
 

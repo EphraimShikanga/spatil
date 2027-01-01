@@ -3,7 +3,8 @@
 use spatil_hud::canvas::Canvas;
 use spatil_hud::render::HudRenderer;
 use spatil_hud::render::panel::PanelInstance;
-use spatil_hud::widgets::{self, Style, hex};
+use spatil_hud::tone::Tone;
+use spatil_hud::widgets::{self, Style};
 
 use crate::banner::BannerButton;
 use crate::signs::{Mark, Sign};
@@ -207,7 +208,7 @@ impl Shell {
         c.alpha = alpha;
         let last = low == Low::Last;
         let (chip, title) = if last { (top + 22.0, top + 19.0) } else { (top + 25.0, top + 22.5) };
-        c.plate("battery.chip", [x, chip, 30.0, 30.0], 9.0, hex("#2B3037"));
+        c.plate("battery.chip", [x, chip, 30.0, 30.0], 9.0, Tone::Key.rgba());
         let color = widgets::with_canvas_alpha(&c, self.low_color(low));
         for (i, panel) in battery_shape([x + 15.0, chip + 15.0], SHAPE, low, color).into_iter().enumerate() {
             c.panel(&format!("battery.shape.{i}"), "sign", panel, None);
@@ -223,10 +224,10 @@ impl Shell {
         let wide = |c: &Canvas, label: &str| c.measure(label, 12.5, 500, 0.0) + 28.0;
         let mut at = if last { left } else { x + width - buttons.first().map_or(0.0, |(_, label)| wide(&c, label)) };
         let words = if last { room } else { at - left - 10.0 };
-        c.text("battery.title", &self.battery_title(), left, title, 13.0, 500, 0.0, hex("#F2F4F8"));
+        c.text("battery.title", &self.battery_title(), left, title, 13.0, 500, 0.0, Tone::Text.rgba());
         for (i, line) in self.battery_lines_of(low).iter().enumerate() {
             let line = spatil_hud::text::fit(line, &c.font, 12.0, 400, words).0;
-            c.text(&format!("battery.line.{i}"), &line, left, title + 18.0 + LINE * i as f32, 12.0, 400, 0.0, hex("#B4BCC8"));
+            c.text(&format!("battery.line.{i}"), &line, left, title + 18.0 + LINE * i as f32, 12.0, 400, 0.0, Tone::QuietOver.rgba());
         }
         let down = if last { top + 60.0 + LINE * self.battery_lines_of(low).len() as f32 } else { top + 22.0 };
         let mut placed = Vec::new();

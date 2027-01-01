@@ -1,11 +1,12 @@
 //! The now-playing crown on the orb and the strip it draws out into on hover.
 
 use crate::geom::Point;
-use spatil_config::{Corner, parse_hex_color};
+use spatil_config::Corner;
 use spatil_hud::motion::Eased;
 use spatil_hud::motion::{EASE, Tween};
 use spatil_hud::render::text::TextRun;
 use spatil_hud::text::REGULAR;
+use spatil_hud::tone::Tone;
 use spatil_hud::widgets::{inside, with_alpha};
 
 use crate::{Next, Shell};
@@ -301,9 +302,9 @@ impl Shell {
         let strip_alpha = self.crown.strip_alpha.value().clamp(0.0, 1.0);
         let strip = geometry.strip_at(self.crown.strip.value());
                 let (strip_color, raised) = if geometry.in_card {
-            (parse_hex_color("#22272F"), 0.0)
+            (Tone::Strip.rgba(), 0.0)
         } else {
-            (parse_hex_color("#171B22"), 1.0)
+            (Tone::Card.rgba(), 1.0)
         };
         let centre = |r: [f32; 4]| [r[0] + r[2] * 0.5, r[1] + r[3] * 0.5];
         let [pcx, pcy] = centre(geometry.pause);
@@ -339,7 +340,7 @@ impl Shell {
             y: top,
             size: 12.5,
             weight: 500,
-            color: with_alpha(parse_hex_color("#F2F4F8"), text_alpha),
+            color: with_alpha(Tone::Text.rgba(), text_alpha),
             tracking: 0.0,
         });
         runs.push(TextRun {
@@ -348,7 +349,7 @@ impl Shell {
             y: top + NORMAL * 12.5,
             size: 11.0,
             weight: REGULAR,
-            color: with_alpha(parse_hex_color("#9AA3AF"), text_alpha),
+            color: with_alpha(Tone::Quiet.rgba(), text_alpha),
             tracking: 0.0,
         });
     }

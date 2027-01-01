@@ -14,7 +14,8 @@ pub mod windows;
 
 use spatil_config::Corner;
 use spatil_hud::canvas::Canvas;
-use spatil_hud::widgets::{self, Style, hex};
+use spatil_hud::tone::Tone;
+use spatil_hud::widgets::{self, Style};
 
 use crate::card::Target;
 use crate::Shell;
@@ -89,11 +90,11 @@ impl Shell {
         let whole = [back[0], back[1], 40.0 + c.measure(title, 15.0, 600, 0.0) + 12.0, back[3]];
         c.hit("head.back", back);
         if self.hovering(&Target::Back) {
-            c.plate("head.back.hover", whole, 10.0, hex("#1D2128"));
+            c.plate("head.back.hover", whole, 10.0, Tone::Plate.rgba());
         }
         c.icon("head.back.icon", "back", x0 + 17.0, top + 11.0);
         self.card.hits.push(Target::Back, whole);
-        c.text("head.title", title, x0 + 50.0, top + 10.0, 15.0, 600, 0.0, hex("#F2F4F8"));
+        c.text("head.title", title, x0 + 50.0, top + 10.0, 15.0, 600, 0.0, Tone::Text.rgba());
         match end {
             HeadEnd::None => {}
             HeadEnd::Switch(key, on) => {
@@ -114,17 +115,17 @@ impl Shell {
                 let rect = [x0 + 364.0 - w, top + 5.0, w, 30.0];
                 let hover = self.hovering(&Target::HeadAction);
                 if hover {
-                    c.plate("head.action.hover", rect, 9.0, hex("#1D2128"));
+                    c.plate("head.action.hover", rect, 9.0, Tone::Plate.rgba());
                 }
                 c.hit("head.action", rect);
-                widgets::centred_text(c, "head.action", label, rect, 12.0, 500, widgets::fill("#9AA3AF", hover));
+                widgets::centred_text(c, "head.action", label, rect, 12.0, 500, widgets::fill(Tone::Quiet, hover));
                 self.card.hits.push(Target::HeadAction, rect);
             }
             HeadEnd::Label(label) => {
                 let w = c.measure(label, 12.0, 500, 0.0) + 20.0;
                 let rect = [x0 + 364.0 - w, top + 5.0, w, 30.0];
                 c.hit("head.action", rect);
-                widgets::centred_text(c, "head.action", label, rect, 12.0, 500, hex("#9AA3AF"));
+                widgets::centred_text(c, "head.action", label, rect, 12.0, 500, Tone::Quiet.rgba());
             }
         }
     }

@@ -3,8 +3,10 @@
 
 use spatil_config::{AGENT_NAME, Corner};
 use spatil_hud::canvas::{Align, Canvas, Run, Tag};
+use spatil_hud::icons::NONE;
 use spatil_hud::render::panel::PanelInstance;
-use spatil_hud::widgets::{self, Step, Style, TextInput, hex, over, with_canvas_alpha};
+use spatil_hud::tone::{Tone, paint};
+use spatil_hud::widgets::{self, Step, Style, TextInput, over, with_canvas_alpha};
 
 use crate::agent::AgentPhase;
 use crate::card::{Panel, Target};
@@ -45,18 +47,18 @@ fn line_count(font: &str, text: &str, size: f32, weight: u16, width: f32) -> usi
 }
 
 fn plan_runs(step: &[Inline], i: usize) -> Vec<Run> {
-    let tag = Tag { fill: hex("#2B3037"), pad: 7.0, height: 21.0, radius: 6.0 };
+    let tag = Tag { fill: Tone::Key.rgba(), pad: 7.0, height: 21.0, radius: 6.0 };
     let (mut tags, mut strongs) = (0, 0);
     step.iter()
         .map(|part| match part {
-            Inline::Text(t) => Run::text(t.clone(), 400, hex("#F2F4F8")),
+            Inline::Text(t) => Run::text(t.clone(), 400, Tone::Text.rgba()),
             Inline::Strong(t) => {
                 strongs += 1;
-                Run::text(t.clone(), 500, hex("#F2F4F8")).id(format!("step.{i}.strong.{}", strongs - 1))
+                Run::text(t.clone(), 500, Tone::Text.rgba()).id(format!("step.{i}.strong.{}", strongs - 1))
             }
             Inline::Tag(t) => {
                 tags += 1;
-                Run::text(t.clone(), 400, hex("#F2F4F8")).tag(tag).id(format!("step.{i}.tag.{}", tags - 1))
+                Run::text(t.clone(), 400, Tone::Text.rgba()).tag(tag).id(format!("step.{i}.tag.{}", tags - 1))
             }
         })
         .collect()
@@ -73,12 +75,12 @@ fn run_runs(step: &[Inline], i: usize, state: Step) -> Vec<Run> {
                 Inline::Strong(t) => (t.clone(), true),
             };
             let (weight, color) = match (state, strong) {
-                (Step::Done, true) => (400, "#F2F4F8"),
-                (Step::Done, false) => (400, "#9AA3AF"),
-                (Step::Current, _) => (500, "#F2F4F8"),
-                (Step::Pending, _) => (400, "#5F6672"),
+                (Step::Done, true) => (400, Tone::Text),
+                (Step::Done, false) => (400, Tone::Quiet),
+                (Step::Current, _) => (500, Tone::Text),
+                (Step::Pending, _) => (400, Tone::Later),
             };
-            let run = Run::text(text, weight, hex(color));
+            let run = Run::text(text, weight, paint(color));
             if strong && state == Step::Done {
                 strongs += 1;
                 run.id(format!("step.{i}.strong.{}", strongs - 1))
@@ -158,14 +160,14 @@ impl Shell {
                 (Panel::AgentRun, 0) => self.panel_head(c, x0, top, AGENT_NAME, HeadEnd::None),
                 (_, 0) => self.panel_head(c, x0, top, AGENT_NAME, HeadEnd::Action("History")),
                 (Panel::AgentAsk, 1) => {
-                    c.paragraph("intro", INTRO, x0 + 18.0, top, 344.0, 13.0, 400, 19.5, hex("#C9CFD8"), Align::Left);
+                    c.paragraph("intro", INTRO, x0 + 18.0, top, 344.0, 13.0, 400, 19.5, Tone::Soft.rgba(), Align::Left);
                 }
                 (Panel::AgentAsk, 2) => self.draw_suggestions(c, x0, top),
                 (Panel::AgentAsk, 3) => self.draw_ask_field(c, x0, top),
                 (Panel::AgentPlan, 1) => {
-                    c.text("asked.label", "You asked", x0 + 18.0, top, 11.0, 400, 0.0, hex("#9AA3AF"));
+                    c.text("asked.label", "You asked", x0 + 18.0, top, 11.0, 400, 0.0, Tone::Quiet.rgba());
                     let request = self.demo.request.clone();
-                    c.paragraph("asked.text", &request, x0 + 18.0, top + 19.0, 344.0, 13.0, 400, 19.5, hex("#F2F4F8"), Align::Left);
+                    c.paragraph("asked.text", &request, x0 + 18.0, top + 19.0, 344.0, 13.0, 400, 19.5, Tone::Text.rgba(), Align::Left);
                 }
                 (Panel::AgentPlan, 2) => self.draw_plan(c, x0, top, h),
                 (Panel::AgentPlan, 3) => {
@@ -174,19 +176,19 @@ impl Shell {
                     let doit = [x0 + 16.0, top, change[0] - 8.0 - (x0 + 16.0), 40.0];
                     widgets::button(c, "doit", doit, 12.0, Style::Primary, "Do it", 13.0, 600, false);
                     let hover = self.hovering(&Target::PlanChange);
-                    widgets::button(c, "change", change, 12.0, Style::Icon(Some("#2B3037")), "Change", 13.0, 500, hover);
+                    widgets::button(c, "change", change, 12.0, Style::Icon(Some(Tone::Key)), "Change", 13.0, 500, hover);
                     self.card.hits.push(Target::PlanDoIt, doit);
                     self.card.hits.push(Target::PlanChange, change);
                 }
                 (Panel::AgentRun, 1) => self.draw_run(c, x0, top, h),
                 (Panel::AgentRun, 2) => {
-                    c.paragraph("run.note", RUN_NOTE, x0 + 18.0, top, 344.0, 11.5, 400, 17.25, hex("#9AA3AF"), Align::Left);
+                    c.paragraph("run.note", RUN_NOTE, x0 + 18.0, top, 344.0, 11.5, 400, 17.25, Tone::Quiet.rgba(), Align::Left);
                 }
                 (Panel::AgentRun, 3) => {
                     let w = c.measure("Stop", 12.5, 500, 0.0) + 32.0;
                     let r = [x0 + 364.0 - w, top, w, 36.0];
                     let hover = self.hovering(&Target::RunStop);
-                    widgets::button(c, "stop", r, 11.0, Style::Icon(Some("#2B3037")), "Stop", 12.5, 500, hover);
+                    widgets::button(c, "stop", r, 11.0, Style::Icon(Some(Tone::Key)), "Stop", 12.5, 500, hover);
                     self.card.hits.push(Target::RunStop, r);
                 }
                 _ => {}
@@ -201,24 +203,24 @@ impl Shell {
         for (i, s) in self.demo.suggestions.clone().iter().enumerate() {
             let r = [x0 + 16.0, top + 23.0 + 53.0 * i as f32, 348.0, 51.0];
             if i == lit {
-                c.plate(&format!("suggestion.{i}"), r, 12.0, hex("#1D2128"));
+                c.plate(&format!("suggestion.{i}"), r, 12.0, Tone::Plate.rgba());
             } else {
                 c.hit(&format!("suggestion.{i}"), r);
             }
             self.card.hits.push(Target::AskSuggestion(i), r);
             // The design's glyphs shrink as flex items beside the text (15.59, 15.2, 13.34 wide).
             let icon_w = [15.59, 15.2, 13.34].get(i).copied().unwrap_or(16.0);
-            c.icon_in(&format!("suggestion.{i}.icon"), s.icon, [x0 + 28.0, r[1] + 17.5, icon_w, 16.0], &[]);
+            c.icon_in(&format!("suggestion.{i}.icon"), s.icon, [x0 + 28.0, r[1] + 17.5, icon_w, 16.0], &NONE);
             let tx = x0 + 28.0 + icon_w + 12.0;
-            c.paragraph(&format!("suggestion.{i}.text"), &s.text, tx, r[1] + 8.0, x0 + 352.0 - tx, 12.5, 400, 17.5, hex("#F2F4F8"), Align::Left);
+            c.paragraph(&format!("suggestion.{i}.text"), &s.text, tx, r[1] + 8.0, x0 + 352.0 - tx, 12.5, 400, 17.5, Tone::Text.rgba(), Align::Left);
         }
     }
 
     fn draw_ask_field(&mut self, c: &mut Canvas, x0: f32, top: f32) {
         let field = [x0 + 16.0, top, 348.0, 46.0];
-        c.plate("ask.field", field, 14.0, hex("#0F1216"));
+        c.plate("ask.field", field, 14.0, Tone::Well.rgba());
         if self.card.ask.focused {
-            let ring = hex("#4A90E2");
+            let ring = Tone::Accent.rgba();
             c.panel("ask.field.ring", "outline", PanelInstance::outline(field, 14.0, 1.5, with_canvas_alpha(c, ring)), Some(ring));
         }
         self.card.hits.push(Target::AskField, field);
@@ -232,16 +234,16 @@ impl Shell {
         let scroll = (caret_x - (text_rect[2] - 2.0)).max(0.0);
         c.note("ask.text", "input", [text_rect[0], top + 14.5, text_rect[2], 17.0], None, 0.0);
         c.begin_clip(text_rect);
-        c.text("ask.text", &input.text, text_rect[0] - scroll, ty, 13.0, 400, 0.0, hex("#F2F4F8"));
+        c.text("ask.text", &input.text, text_rect[0] - scroll, ty, 13.0, 400, 0.0, Tone::Text.rgba());
         if self.card.ask.focused {
-            c.plate("ask.caret", [text_rect[0] - scroll + caret_x, ty, 1.0, h], 0.0, hex("#F2F4F8"));
+            c.plate("ask.caret", [text_rect[0] - scroll + caret_x, ty, 1.0, h], 0.0, Tone::Text.rgba());
         }
         c.end_clip();
         let send = [x0 + 324.0, top + 6.0, 34.0, 34.0];
         widgets::button(c, "ask.send", send, 10.0, Style::Primary, "", 0.0, 0, false);
         c.icon("ask.send.icon", "send", send[0] + 9.0, send[1] + 9.0);
         self.card.hits.push(Target::AskSend, send);
-        c.paragraph("ask.hint", ASK_HINT, x0 + 20.0, top + 52.0, 340.0, 11.0, 400, 15.0, hex("#9AA3AF"), Align::Left);
+        c.paragraph("ask.hint", ASK_HINT, x0 + 20.0, top + 52.0, 340.0, 11.0, 400, 15.0, Tone::Quiet.rgba(), Align::Left);
     }
 
     fn draw_plan(&mut self, c: &mut Canvas, x0: f32, top: f32, h: f32) {
@@ -251,17 +253,17 @@ impl Shell {
         let heights = self.plan_step_heights();
         for (i, step) in self.demo.plan.clone().iter().enumerate() {
             let circle = [x0 + 30.0, y, 20.0, 20.0];
-            let ring = hex("#5F6672");
+            let ring = Tone::Hollow.rgba();
             c.panel(&format!("step.{i}.number"), "outline", PanelInstance::outline(circle, 10.0, 1.5, with_canvas_alpha(c, ring)), Some(ring));
             let n = (i + 1).to_string();
             let nw = c.measure(&n, 11.0, 600, 0.0);
-            c.text(&format!("step.{i}.number"), &n, circle[0] + (20.0 - nw) * 0.5, y + 2.5, 11.0, 600, 0.0, hex("#C9CFD8"));
+            c.text(&format!("step.{i}.number"), &n, circle[0] + (20.0 - nw) * 0.5, y + 2.5, 11.0, 600, 0.0, Tone::Soft.rgba());
             c.flow(&format!("step.{i}.text"), &plan_runs(step, i), x0 + 62.0, y, 288.0, 12.5, 21.25, Align::Left);
             y += heights.get(i).copied().unwrap_or(21.25) + 12.0;
         }
         let note_top = y;
-        c.plate("plan.note.rule", [x0 + 30.0, note_top, 320.0, 1.0], 0.0, over("#FFFFFF", 0.06, "#1D2128"));
-        c.text("plan.note", PLAN_NOTE, x0 + 30.0, note_top + 11.0, 11.5, 400, 0.0, hex("#9AA3AF"));
+        c.plate("plan.note.rule", [x0 + 30.0, note_top, 320.0, 1.0], 0.0, over(Tone::White, 0.06, Tone::Plate));
+        c.text("plan.note", PLAN_NOTE, x0 + 30.0, note_top + 11.0, 11.5, 400, 0.0, Tone::Quiet.rgba());
     }
 
     fn run_step(&self) -> usize {
@@ -282,7 +284,7 @@ impl Shell {
         widgets::section_label(c, "run", x0 + 30.0, top + 14.0, x0 + 350.0, &label, false, None);
         let watch = "Watch the world behind";
         let ww = c.measure(watch, 11.0, 400, 0.0);
-        c.text("run.watch", watch, x0 + 350.0 - ww, top + 14.0, 11.0, 400, 0.0, hex("#9AA3AF"));
+        c.text("run.watch", watch, x0 + 350.0 - ww, top + 14.0, 11.0, 400, 0.0, Tone::Quiet.rgba());
         for (i, step) in self.demo.run.clone().iter().enumerate() {
             let y = top + 41.0 + 32.0 * i as f32;
             let state = widgets::step_of(i, current);
@@ -307,14 +309,14 @@ impl Shell {
         let col_x = if left { x0 + 80.0 } else { x0 + 16.0 };
         let col_w = 284.0;
         let label = if listening { "Listening · let go to send · or start typing" } else { "Thinking" };
-        c.text("voice.label", label, col_x, top + 9.5, 11.0, 400, 0.0, hex("#9AA3AF"));
+        c.text("voice.label", label, col_x, top + 9.5, 11.0, 400, 0.0, Tone::Quiet.rgba());
         let caret = if listening { 3.5 } else { 0.0 };
         let (tail, tw) = spatil_hud::text::fit_tail(&self.agent.transcript, &c.font, 15.0, 400, col_w - caret);
-        let color = hex(if listening { "#F2F4F8" } else { "#9AA3AF" });
+        let color = paint(if listening { Tone::Text } else { Tone::Quiet });
         let tx = col_x + col_w - caret - tw;
         c.text("voice.transcript", &tail, tx, top + 26.5, 15.0, 400, 0.0, color);
         if listening {
-            c.plate("voice.caret", [col_x + col_w - 1.5, top + 29.5, 1.5, 16.0], 0.0, hex("#F2F4F8"));
+            c.plate("voice.caret", [col_x + col_w - 1.5, top + 29.5, 1.5, 16.0], 0.0, Tone::Text.rgba());
         }
     }
 
@@ -336,7 +338,7 @@ impl Shell {
         let plate = if bottom { [card[0], card[1], card[2], content[3] + r] } else { [card[0], content[1] - r, card[2], content[3] + r] };
         c.layer();
         c.begin_clip(content);
-        let mut dim = hex("#171B22");
+        let mut dim = Tone::Card.rgba();
         dim[3] = VOICE_DIM * amount;
         c.panel("dim", "plate", PanelInstance::fill(plate, r, with_canvas_alpha(c, dim)), None);
         c.end_clip();

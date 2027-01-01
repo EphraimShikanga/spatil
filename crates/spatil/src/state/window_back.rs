@@ -6,6 +6,7 @@ use smithay::reexports::calloop::channel::{Event, Sender, channel};
 use smithay::reexports::wayland_server::Resource;
 use spatil_config::X11_PROGRAM;
 use spatil_hud::text;
+use spatil_hud::tone::Tone;
 use spatil_services::apps::{self, Entry, locale};
 use spatil_services::running::app_label;
 use spatil_services::tray::{TrayPixmap, icon};
@@ -29,8 +30,6 @@ const HELP_SIZE: f32 = 18.0 * LABEL_SCALE as f32;
 const HELP_GAP: f32 = 8.0 * LABEL_SCALE as f32;
 /// A waiting panel's icon, in window pixels.
 pub(crate) const WAITING_ICON: u32 = ICON / LABEL_SCALE;
-/// sRGB, blue first.
-const INK: [u8; 3] = [0xF8, 0xF4, 0xF2];
 const NO_ICON: &str = "application-x-executable";
 
 /// What a label is drawn for. A window that names no app goes by its title.
@@ -221,18 +220,19 @@ pub(crate) fn name_plate(name: &str, font: &str) -> TrayPixmap {
     const SIZE: f32 = 15.0 * LABEL_SCALE as f32;
     const WIDEST: f32 = 320.0 * LABEL_SCALE as f32;
     const PAD: (u32, u32) = (14 * LABEL_SCALE, 7 * LABEL_SCALE);
-    const PLATE: [u8; 4] = [30, 25, 22, 225];
+    const SOLID: u8 = 225;
     text::ensure_fonts();
     let (name, _) = text::fit(name, font, SIZE, WEIGHT, WIDEST);
     let words = line(&name, font, SIZE, WEIGHT);
     let (width, height) = (words.width + 2 * PAD.0, words.height + 2 * PAD.1);
     let radius = (height as f32 / 2.0).min(10.0 * LABEL_SCALE as f32);
     let mut out = TrayPixmap { width, height, bgra: vec![0; (width * height * 4) as usize] };
+    let [b, g, r] = Tone::NamePlate.bgr();
     for (y, x) in (0..height).flat_map(|y| (0..width).map(move |x| (y, x))) {
         let past = |at: u32, side: u32| ((at as f32 + 0.5 - side as f32 / 2.0).abs() - side as f32 / 2.0 + radius).max(0.0);
-        let covered = (radius + 0.5 - past(x, width).hypot(past(y, height))).clamp(0.0, 1.0) * PLATE[3] as f32 / 255.0;
+        let covered = (radius + 0.5 - past(x, width).hypot(past(y, height))).clamp(0.0, 1.0) * SOLID as f32 / 255.0;
         let colour = |c: u8| (c as f32 * covered) as u8;
-        over(&mut out, x as i32, y as i32, [colour(PLATE[0]), colour(PLATE[1]), colour(PLATE[2]), (covered * 255.0) as u8]);
+        over(&mut out, x as i32, y as i32, [colour(b), colour(g), colour(r), (covered * 255.0) as u8]);
     }
     for (i, px) in words.bgra.as_chunks::<4>().0.iter().enumerate() {
         let (x, y) = (i as u32 % words.width, i as u32 / words.width);
@@ -249,8 +249,9 @@ pub(crate) fn typed_line(text: &str, typing: &Typing, font: &str, size: f32, wei
     let caret = text::measure(&before, font, size, weight).round() as i32;
     let width = glyphs.width.max(caret as u32) + 2 * CARET as u32;
     let mut out = TrayPixmap { width, height: glyphs.height, bgra: vec![0; (width * glyphs.height * 4) as usize] };
+    let [b, g, r] = Tone::Text.bgr();
     let mut bar = |from: i32, to: i32, alpha: u8| {
-        let px = [INK[0], INK[1], INK[2], 255].map(|c| (c as u16 * alpha as u16 / 255) as u8);
+        let px = [b, g, r, 255].map(|c| (c as u16 * alpha as u16 / 255) as u8);
         for (x, y) in (from..to).flat_map(|x| (0..glyphs.height as i32).map(move |y| (x, y))) {
             over(&mut out, x, y, px);
         }
@@ -281,14 +282,13 @@ fn compose(icon: Option<&TrayPixmap>, name: &text::ShapedText, text_h: u32, gap:
         }
     }
     let (left, baseline) = ((width - text_w) as i32 / 2, icon_size.1 as i32 + name.ascent.round() as i32);
-    glyphs_over(&mut out, name, left, baseline, INK);
+    glyphs_over(&mut out, name, left, baseline, Tone::Text.bgr());
     out
 }
 
-/// Words in a colour such as "#F2F4F8", from `left` along `baseline`.
-pub(crate) fn words_over(out: &mut TrayPixmap, text: &text::ShapedText, left: i32, baseline: i32, ink: &str) {
-    let part = |at: usize| ink.get(at..at + 2).and_then(|hex| u8::from_str_radix(hex, 16).ok()).unwrap_or(255);
-    glyphs_over(out, text, left, baseline, [part(5), part(3), part(1)]);
+/// Words in `ink`, from `left` along `baseline`.
+pub(crate) fn words_over(out: &mut TrayPixmap, text: &text::ShapedText, left: i32, baseline: i32, ink: Tone) {
+    glyphs_over(out, text, left, baseline, ink.bgr());
 }
 
 fn glyphs_over(out: &mut TrayPixmap, text: &text::ShapedText, left: i32, baseline: i32, ink: [u8; 3]) {

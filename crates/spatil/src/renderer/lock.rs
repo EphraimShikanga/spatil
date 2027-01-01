@@ -1,11 +1,11 @@
 use smithay::reexports::wayland_server::backend::ObjectId;
-use spatil_config::parse_hex_color;
 use spatil_hud::render::gpu::begin_pass;
 use spatil_hud::render::quad::{QuadUniform, hud_mvp};
+use spatil_hud::tone::Tone;
 
 use super::{FrameDraw, RenderTarget, WgpuState};
 
-const LOCK_CLEAR: &str = "#0A0A0C";
+const LOCK_CLEAR: Tone = Tone::Locked;
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct LockView {
@@ -26,7 +26,7 @@ impl WgpuState {
             self.queue.write_buffer(&quad.uniform_buffer, 0, bytemuck::cast_slice(&[QuadUniform::flat(mvp, quad, 1.0)]));
         }
         let cursor_drawn = target.cursor && self.prepare_cursor(target);
-        let clear = parse_hex_color(LOCK_CLEAR);
+        let clear = LOCK_CLEAR.rgba();
         let night_light = self.prepare_night_light();
         let mut encoder = self
             .device

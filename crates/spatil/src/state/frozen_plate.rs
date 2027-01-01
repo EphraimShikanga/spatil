@@ -2,18 +2,19 @@
 
 use spatil_hud::icons;
 use spatil_hud::text;
+use spatil_hud::tone::Tone;
 use spatil_services::tray::TrayPixmap;
 
 use crate::state::window_back::words_over;
 
-const INK: &str = "#F2F4F8";
-const QUIET: &str = "#B4BCC8";
-const SURFACE: &str = "#171B22";
-const KEY: &str = "#2B3037";
+const INK: Tone = Tone::Text;
+const QUIET: Tone = Tone::QuietOver;
+const SURFACE: Tone = Tone::Card;
+const KEY: Tone = Tone::Key;
 /// A button under the pointer.
-const LIT: &str = "#3A414A";
-const ACCENT: &str = "#4A90E2";
-const AMBER: &str = "#F5A524";
+const LIT: Tone = Tone::KeyLit;
+const ACCENT: Tone = Tone::Accent;
+const AMBER: Tone = Tone::Amber;
 
 const TITLE: f32 = 15.0;
 const LABEL: f32 = 14.0;
@@ -95,10 +96,10 @@ pub(crate) fn draw(look: &Look) -> Option<Plate> {
     // A blur, as rings that add up.
     for i in 0..13 {
         let out = i as f32 * 2.0 - 4.0;
-        shapes += &rounded([-out, 6.0 - out, size[0] + 2.0 * out, size[1] + 2.0 * out], RADIUS + out, "#000", 0.045);
+        shapes += &rounded([-out, 6.0 - out, size[0] + 2.0 * out, size[1] + 2.0 * out], RADIUS + out, Tone::Black, 0.045);
     }
     shapes += &rounded([0.0, 0.0, size[0], size[1]], RADIUS, SURFACE, 1.0);
-    shapes += &outline([0.5, 0.5, size[0] - 1.0, size[1] - 1.0], RADIUS - 0.5, 1.0, "#FFF", 0.1);
+    shapes += &outline([0.5, 0.5, size[0] - 1.0, size[1] - 1.0], RADIUS - 0.5, 1.0, Tone::White, 0.1);
     for (rect, choice) in buttons.into_iter().zip([Choice::Wait, Choice::Close]) {
         shapes += &rounded(rect, 12.0, if look.lit == Some(choice) { LIT } else { KEY }, 1.0);
         if look.ring == Some(choice) {
@@ -115,7 +116,7 @@ pub(crate) fn draw(look: &Look) -> Option<Plate> {
     let drawn = icons::rasterize(&svg, look.scale)?;
     let mut picture = TrayPixmap { width: drawn.width, height: drawn.height, bgra: drawn.bgra };
 
-    let mut write = |words: &str, at: [f32; 2], line: f32, size: f32, weight: u16, ink: &str| {
+    let mut write = |words: &str, at: [f32; 2], line: f32, size: f32, weight: u16, ink: Tone| {
         let k = look.scale;
         let (height, ascent) = text::css_box(font, size * k, weight);
         let baseline = (AROUND + at[1]) * k + (line * k - height) / 2.0 + ascent;
@@ -136,11 +137,11 @@ pub(crate) fn draw(look: &Look) -> Option<Plate> {
     Some(Plate { picture, size, buttons })
 }
 
-fn rounded([x, y, w, h]: [f32; 4], radius: f32, fill: &str, alpha: f32) -> String {
+fn rounded([x, y, w, h]: [f32; 4], radius: f32, fill: Tone, alpha: f32) -> String {
     format!(r#"<rect x="{x}" y="{y}" width="{w}" height="{h}" rx="{radius}" fill="{fill}" fill-opacity="{alpha}"/>"#)
 }
 
-fn outline([x, y, w, h]: [f32; 4], radius: f32, thick: f32, ink: &str, alpha: f32) -> String {
+fn outline([x, y, w, h]: [f32; 4], radius: f32, thick: f32, ink: Tone, alpha: f32) -> String {
     format!(
         r#"<rect x="{x}" y="{y}" width="{w}" height="{h}" rx="{radius}" fill="none" stroke="{ink}" stroke-opacity="{alpha}" stroke-width="{thick}"/>"#
     )

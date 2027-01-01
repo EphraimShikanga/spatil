@@ -2,14 +2,15 @@
 
 use spatil_hud::canvas::Canvas;
 use spatil_hud::render::panel::PanelInstance;
-use spatil_hud::widgets::{hex, with_alpha};
+use spatil_hud::tone::Tone;
+use spatil_hud::widgets::with_alpha;
 
 use crate::geom::Rect;
 
-pub(crate) const INK: &str = "#F2F4F8";
-pub(crate) const QUIET: &str = "#B4BCC8";
-const SURFACE: &str = "#171B22";
-pub(crate) const KEY: &str = "#2B3037";
+pub(crate) const INK: Tone = Tone::Text;
+pub(crate) const QUIET: Tone = Tone::QuietOver;
+const SURFACE: Tone = Tone::Card;
+pub(crate) const KEY: Tone = Tone::Key;
 
 /// The area's edge, and the dark line round it that keeps it visible on white.
 const EDGE: f32 = 2.0;
@@ -62,7 +63,7 @@ pub fn draw_area(c: &mut Canvas, screen: [f32; 4], area: [f32; 4], pixels: (u32,
         let (r, b) = ((x + w + by).min(screen[0] + screen[2]), (y + h + by).min(screen[1] + screen[3]));
         [l, t, r - l, b - t]
     };
-    let dark = with_alpha(hex("#000000"), 0.6);
+    let dark = with_alpha(Tone::Black.rgba(), 0.6);
     c.panel("area.halo", "outline", PanelInstance::outline(around(EDGE + HALO), 0.0, HALO, dark), None);
     c.panel("area.edge", "outline", PanelInstance::outline(around(EDGE), 0.0, EDGE, accent), Some(accent));
 
@@ -89,7 +90,7 @@ pub fn draw_area(c: &mut Canvas, screen: [f32; 4], area: [f32; 4], pixels: (u32,
         c.plate(&format!("area.mark.{i}.halo"), [mx - HALO, my - HALO, mw + 2.0 * HALO, mh + 2.0 * HALO], 1.5, dark);
     }
     for (i, rect) in marks(MARK, long).into_iter().enumerate() {
-        c.plate(&format!("area.mark.{i}"), rect, 1.0, hex(INK));
+        c.plate(&format!("area.mark.{i}"), rect, 1.0, INK.rgba());
     }
 
     c.layer();
@@ -99,14 +100,14 @@ pub fn draw_area(c: &mut Canvas, screen: [f32; 4], area: [f32; 4], pixels: (u32,
     let [lx, ly] = size_spot(area, size, screen);
     surface(c, "area.size", [lx, ly, size[0], size[1]], 8.0);
     let (box_h, _) = spatil_hud::text::css_box(&c.font, TEXT, 600);
-    c.text("area.size.text", &label, lx + 12.0, ly + (LABEL_H - box_h) / 2.0, TEXT, 600, 0.0, hex(INK));
+    c.text("area.size.text", &label, lx + 12.0, ly + (LABEL_H - box_h) / 2.0, TEXT, 600, 0.0, INK.rgba());
 }
 
 pub(crate) fn surface(c: &mut Canvas, id: &str, rect: [f32; 4], radius: f32) {
-    let shadow = PanelInstance::shadow(rect, radius, 0.0, 6.0, 20.0, with_alpha(hex("#000000"), 0.45));
+    let shadow = PanelInstance::shadow(rect, radius, 0.0, 6.0, 20.0, with_alpha(Tone::Black.rgba(), 0.45));
     c.panel(&format!("{id}.shadow"), "shadow", shadow, None);
-    c.plate(id, rect, radius, hex(SURFACE));
-    let ring = with_alpha(hex("#FFFFFF"), 0.10);
+    c.plate(id, rect, radius, SURFACE.rgba());
+    let ring = with_alpha(Tone::White.rgba(), 0.10);
     c.panel(&format!("{id}.ring"), "outline", PanelInstance::outline(rect, radius, 1.0, ring), None);
 }
 
@@ -152,15 +153,15 @@ pub fn draw_keys(c: &mut Canvas, screen: [f32; 4], what: &str, keys: &[(&str, &s
     let (title_h, _) = spatil_hud::text::css_box(&c.font, TEXT, 600);
     let (cap_h, _) = spatil_hud::text::css_box(&c.font, CAP, 600);
     let middle = |line: usize, h: f32| y + LINE_H * line as f32 + (ROW_H - h) / 2.0;
-    c.text("keys.what", what, x + PAD, middle(0, title_h), TEXT, 600, 0.0, hex(INK));
+    c.text("keys.what", what, x + PAD, middle(0, title_h), TEXT, 600, 0.0, INK.rgba());
     for (i, ((key, does), (line, start))) in keys.iter().zip(places).enumerate() {
         let mut at = x + PAD + start + GAP;
         let cap = cap_w(c, key);
-        c.plate(&format!("keys.{i}.cap"), [at, middle(line, CAP_H), cap, CAP_H], 6.0, hex(KEY));
+        c.plate(&format!("keys.{i}.cap"), [at, middle(line, CAP_H), cap, CAP_H], 6.0, KEY.rgba());
         let text = c.measure(key, CAP, 600, 0.0);
-        c.text(&format!("keys.{i}.key"), key, at + (cap - text) / 2.0, middle(line, cap_h), CAP, 600, 0.0, hex(INK));
+        c.text(&format!("keys.{i}.key"), key, at + (cap - text) / 2.0, middle(line, cap_h), CAP, 600, 0.0, INK.rgba());
         at += cap + 8.0;
-        c.text(&format!("keys.{i}.does"), does, at, middle(line, title_h), TEXT, 400, 0.0, hex(QUIET));
+        c.text(&format!("keys.{i}.does"), does, at, middle(line, title_h), TEXT, 400, 0.0, QUIET.rgba());
     }
 }
 
@@ -172,7 +173,7 @@ pub fn draw_count(c: &mut Canvas, orb: Rect, left: u32) {
     let (label, size) = (left.to_string(), w * 0.5);
     let (box_h, _) = spatil_hud::text::css_box(&c.font, size, 600);
     let text = c.measure(&label, size, 600, 0.0);
-    c.text("count.text", &label, x + (w - text) / 2.0, y + (h - box_h) / 2.0, size, 600, 0.0, hex(INK));
+    c.text("count.text", &label, x + (w - text) / 2.0, y + (h - box_h) / 2.0, size, 600, 0.0, INK.rgba());
 }
 
 #[cfg(test)]

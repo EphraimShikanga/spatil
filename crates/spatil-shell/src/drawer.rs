@@ -5,7 +5,8 @@ use spatil_hud::canvas::Canvas;
 use spatil_hud::render::HudRenderer;
 use spatil_hud::text;
 use spatil_hud::menu::MenuNode;
-use spatil_hud::widgets::{InputKey, TextInput, hex, section_label};
+use spatil_hud::tone::{Tone, paint};
+use spatil_hud::widgets::{InputKey, TextInput, section_label};
 
 use crate::{Next, Shell, Theme};
 use crate::flight::{self, Crossing, Pose, Stand, appeared_by, mix};
@@ -56,8 +57,8 @@ const STAGGERED: usize = 14;
 /// What the menu of an app in the drawer goes by.
 pub(crate) const PIN_MENU: &str = "shell:pin";
 
-const CHOSEN: &str = "#2B3037";
-const TILE: &str = "#262B33";
+const CHOSEN: Tone = Tone::Key;
+const TILE: Tone = Tone::Round;
 
 /// An app as the drawer shows it.
 #[derive(Debug, Clone, Default, PartialEq)]
@@ -752,12 +753,12 @@ impl Shell {
         let caret = c.measure(&before, TEXT_SIZE, 400, 0.0);
         c.begin_clip([x - 1.0, y, room + 1.0, BOX]);
         if input.text.is_empty() {
-            c.text("drawer.hint", finds::hint(&self.drawer.kinds), x + 3.0, top, TEXT_SIZE, 400, 0.0, hex("#9AA3AF"));
+            c.text("drawer.hint", finds::hint(&self.drawer.kinds), x + 3.0, top, TEXT_SIZE, 400, 0.0, Tone::Quiet.rgba());
         } else {
             // A long search keeps the caret in sight.
-            c.text("drawer.text", &input.text, x - (caret + 2.0 - room).max(0.0), top, TEXT_SIZE, 400, 0.0, hex("#F2F4F8"));
+            c.text("drawer.text", &input.text, x - (caret + 2.0 - room).max(0.0), top, TEXT_SIZE, 400, 0.0, Tone::Text.rgba());
         }
-        c.plate("drawer.caret", [x + caret.min(room - 2.0), top + 1.0, 1.5, height - 2.0], 0.0, hex("#F2F4F8"));
+        c.plate("drawer.caret", [x + caret.min(room - 2.0), top + 1.0, 1.5, height - 2.0], 0.0, Tone::Text.rgba());
         c.end_clip();
     }
 
@@ -794,7 +795,7 @@ impl Shell {
                     let line = format!("Nothing is called \u{201c}{}\u{201d}", self.drawer.input.text.trim());
                     let (line, _) = text::fit(&line, &c.font, 14.0, 400, rect[2] - TEXT_X + PAD);
                     let (h, _) = text::css_box(&c.font, 14.0, 400);
-                    c.text("drawer.nothing", &line, x + TEXT_X, rect[1] + (ROW - h) * 0.5, 14.0, 400, 0.0, hex("#9AA3AF"));
+                    c.text("drawer.nothing", &line, x + TEXT_X, rect[1] + (ROW - h) * 0.5, 14.0, 400, 0.0, Tone::Quiet.rgba());
                 }
                 Item::App { shelf, app } => {
                     let chosen = self.drawer.chosen == Some((*shelf, place));
@@ -811,7 +812,7 @@ impl Shell {
         c.end_clip();
         if scroll > 0.0 {
             c.alpha = (scroll / 8.0).min(1.0) * pose.text;
-            c.plate("drawer.edge", [x, sight[1], width, 1.0], 0.0, hex("#25292F"));
+            c.plate("drawer.edge", [x, sight[1], width, 1.0], 0.0, Tone::CardLine.rgba());
         }
     }
 }
@@ -830,16 +831,16 @@ fn draw_icon(c: &mut Canvas, hud: &HudRenderer, rect: [f32; 4], shelf: Shelf, id
     if hud.has_tray_icon(&key) {
         return c.picture(&key, &key, rect);
     }
-    c.plate(&key, rect, rect[2] * 0.27, hex(TILE));
+    c.plate(&key, rect, rect[2] * 0.27, TILE.rgba());
     let letter = name.chars().next().map(|l| l.to_uppercase().to_string()).unwrap_or_default();
-    spatil_hud::widgets::centred_text(c, &key, &letter, rect, rect[2] * 0.42, 500, hex("#C9CFD8"));
+    spatil_hud::widgets::centred_text(c, &key, &letter, rect, rect[2] * 0.42, 500, Tone::Soft.rgba());
 }
 
 /// One of the shell's own icons, on a plate the size of an app's.
 fn draw_glyph(c: &mut Canvas, rect: [f32; 4], icon: &str) {
     let inset = (rect[2] - GLYPH) * 0.5;
-    c.plate("drawer.plate", rect, rect[2] * 0.27, hex(TILE));
-    c.icon_in("drawer.icon", icon, [rect[0] + inset, rect[1] + inset, GLYPH, GLYPH], &[("currentColor", "#F2F4F8")]);
+    c.plate("drawer.plate", rect, rect[2] * 0.27, TILE.rgba());
+    c.icon_in("drawer.icon", icon, [rect[0] + inset, rect[1] + inset, GLYPH, GLYPH], &[(Tone::Bare, Tone::Text)]);
 }
 
 fn draw_cell(c: &mut Canvas, hud: &HudRenderer, rect: [f32; 4], shelf: Shelf, app: &DrawerApp, chosen: bool) {
@@ -847,10 +848,10 @@ fn draw_cell(c: &mut Canvas, hud: &HudRenderer, rect: [f32; 4], shelf: Shelf, ap
     const LINE: f32 = 16.0;
     let [x, y, w, _] = rect;
     if chosen {
-        c.plate("drawer.chosen", rect, PLATE_RADIUS, hex(CHOSEN));
+        c.plate("drawer.chosen", rect, PLATE_RADIUS, CHOSEN.rgba());
     }
     draw_icon(c, hud, icon_rect(shelf, rect), shelf, Some(&app.id), &app.name);
-    let ink = hex(if chosen { "#F2F4F8" } else { "#C9CFD8" });
+    let ink = paint(if chosen { Tone::Text } else { Tone::Soft });
     for (i, line) in text::wrap(&app.name, &c.font, SIZE, 400, w - 8.0, 2).iter().enumerate() {
         let wide = c.measure(line, SIZE, 400, 0.0);
         c.text("drawer.app", line, (x + (w - wide) * 0.5).round(), y + 67.0 + LINE * i as f32, SIZE, 400, 0.0, ink);
@@ -860,7 +861,7 @@ fn draw_cell(c: &mut Canvas, hud: &HudRenderer, rect: [f32; 4], shelf: Shelf, ap
 fn draw_row(c: &mut Canvas, hud: &HudRenderer, rect: [f32; 4], row: &Row, chosen: bool) {
     let [x, y, w, _] = rect;
     if chosen {
-        c.plate("drawer.chosen", rect, PLATE_RADIUS, hex(CHOSEN));
+        c.plate("drawer.chosen", rect, PLATE_RADIUS, CHOSEN.rgba());
     }
     let at = icon_rect(Shelf::Found, rect);
     match row.picture {
@@ -870,11 +871,11 @@ fn draw_row(c: &mut Canvas, hud: &HudRenderer, rect: [f32; 4], row: &Row, chosen
     let (left, right) = (x + 12.0 + ROW_ICON + 14.0, x + w - 14.0);
     let (kind, wide) = text::fit(&row.kind, &c.font, 12.5, 400, w * 0.35);
     let (h, _) = text::css_box(&c.font, 12.5, 400);
-    c.text("drawer.kind", &kind, right - wide, y + (ROW - h) * 0.5, 12.5, 400, 0.0, hex("#9AA3AF"));
+    c.text("drawer.kind", &kind, right - wide, y + (ROW - h) * 0.5, 12.5, 400, 0.0, Tone::Quiet.rgba());
     let (name, _) = text::fit(&row.name, &c.font, 14.0, 500, right - wide - 14.0 - left);
-    c.text("drawer.name", &name, left, y + 9.0, 14.0, 500, 0.0, hex("#F2F4F8"));
+    c.text("drawer.name", &name, left, y + 9.0, 14.0, 500, 0.0, Tone::Text.rgba());
     let (does, _) = text::fit(&row.does, &c.font, 12.5, 400, right - wide - 14.0 - left);
-    c.text("drawer.does", &does, left, y + 30.0, 12.5, 400, 0.0, hex("#9AA3AF"));
+    c.text("drawer.does", &does, left, y + 30.0, 12.5, 400, 0.0, Tone::Quiet.rgba());
 }
 
 #[cfg(test)]

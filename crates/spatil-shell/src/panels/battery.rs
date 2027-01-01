@@ -2,7 +2,8 @@
 
 use spatil_config::Corner;
 use spatil_hud::canvas::{Align, Canvas};
-use spatil_hud::widgets::{self, hex};
+use spatil_hud::tone::{Tone, paint};
+use spatil_hud::widgets::self;
 
 use crate::card::{Panel, Target};
 use crate::sample::{PowerMode, Source};
@@ -106,14 +107,14 @@ impl Shell {
                 Section::Ring => {
                     let percent = data.battery.as_ref().map_or(0, |b| b.percent);
                     let ring = [x0 + 20.0, top, 76.0, 76.0];
-                    widgets::big_ring(c, "ring", ring, percent as f32 / 100.0, "#171B22");
+                    widgets::big_ring(c, "ring", ring, percent as f32 / 100.0, Tone::Card);
                     let label = format!("{percent}%");
                     let w = c.measure(&label, 18.0, 300, 0.0);
                     let (bh, _) = spatil_hud::text::css_box(&c.font, 18.0, 300);
-                    c.text("ring.percent", &label, ring[0] + (76.0 - w) * 0.5, ring[1] + (76.0 - bh) * 0.5, 18.0, 300, 0.0, hex("#F2F4F8"));
+                    c.text("ring.percent", &label, ring[0] + (76.0 - w) * 0.5, ring[1] + (76.0 - bh) * 0.5, 18.0, 300, 0.0, Tone::Text.rgba());
                     let (left, detail) = self.battery_lines();
-                    c.text("time.left", &left, x0 + 112.0, top + 18.5, 15.0, 500, 0.0, hex("#F2F4F8"));
-                    c.text("time.detail", &detail, x0 + 112.0, top + 40.5, 12.0, 400, 0.0, hex("#9AA3AF"));
+                    c.text("time.left", &left, x0 + 112.0, top + 18.5, 15.0, 500, 0.0, Tone::Text.rgba());
+                    c.text("time.detail", &detail, x0 + 112.0, top + 40.5, 12.0, 400, 0.0, Tone::Quiet.rgba());
                 }
                 Section::Mode => {
                     let Some((chosen, available)) = self.power_modes() else { continue };
@@ -124,23 +125,23 @@ impl Shell {
                     }
                     let track = [x0 + 16.0, top, 348.0, 58.0];
                     let segs = widgets::segment_rects(track, 3, 3.0, 3.0, 52.0, None);
-                    widgets::segmented(c, "mode", track, 13.0, "#1D2128", &segs, 10.0, chosen.unwrap_or(usize::MAX), "#2E333B");
+                    widgets::segmented(c, "mode", track, 13.0, Tone::Plate, &segs, 10.0, chosen.unwrap_or(usize::MAX), Tone::Chosen);
                     for (i, (mode, r)) in PowerMode::ALL.iter().zip(segs).enumerate() {
                         let (ix, iy) = (r[0] + (r[2] - 17.0) * 0.5, r[1] + 8.0);
                         let color = if !available[i] {
                             widgets::disabled_icon(c, &format!("mode.{i}.icon"), mode.icon(), ix, iy);
                             widgets::TEXT_3
                         } else {
-                            let color = if chosen == Some(i) { "#F2F4F8" } else { "#9AA3AF" };
-                            c.icon_with(&format!("mode.{i}.icon"), mode.icon(), ix, iy, &[("currentColor", color)]);
+                            let color = if chosen == Some(i) { Tone::Text } else { Tone::Quiet };
+                            c.icon_with(&format!("mode.{i}.icon"), mode.icon(), ix, iy, &[(Tone::Bare, color)]);
                             self.card.hits.push(Target::PowerMode(i), r);
                             color
                         };
                         let w = c.measure(mode.label(), 11.5, 500, 0.0);
-                        c.text(&format!("mode.{i}"), mode.label(), r[0] + (r[2] - w) * 0.5, r[1] + 29.0, 11.5, 500, 0.0, hex(color));
+                        c.text(&format!("mode.{i}"), mode.label(), r[0] + (r[2] - w) * 0.5, r[1] + 29.0, 11.5, 500, 0.0, paint(color));
                     }
                     if let Some(line) = self.mode_line() {
-                        c.paragraph("mode.line", line, x0 + 18.0, top + 66.0, 344.0, 11.5, 400, 16.675, hex("#9AA3AF"), Align::Left);
+                        c.paragraph("mode.line", line, x0 + 18.0, top + 66.0, 344.0, 11.5, 400, 16.675, Tone::Quiet.rgba(), Align::Left);
                     }
                 }
                 Section::Foot => self.draw_foot(c, x0, top, corner, &data.date, false),

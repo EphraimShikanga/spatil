@@ -4,7 +4,8 @@ use spatil_config::Corner;
 use spatil_hud::canvas::{Align, Canvas};
 use spatil_hud::css3d::{self, M4};
 use spatil_hud::render::panel::PanelInstance;
-use spatil_hud::widgets::{self, hex, over, with_canvas_alpha};
+use spatil_hud::tone::{Tone, paint};
+use spatil_hud::widgets::{self, over, with_canvas_alpha};
 
 use crate::card::Target;
 use crate::sample::{CaptureKind, CaptureTarget, DELAYS, DELAYS_S, Sound, Source};
@@ -248,9 +249,9 @@ impl Shell {
                     let track = [x0 + 16.0, top, 348.0, 38.0];
                     let segs = widgets::segment_rects(track, 2, 3.0, 3.0, 32.0, None);
                     let chosen = (cap.kind == CaptureKind::Recording) as usize;
-                    widgets::segmented(c, "kind", track, 12.0, "#1D2128", &segs, 9.0, chosen, "#2E333B");
+                    widgets::segmented(c, "kind", track, 12.0, Tone::Plate, &segs, 9.0, chosen, Tone::Chosen);
                     for (i, (label, r)) in ["Screenshot", "Recording"].iter().zip(segs).enumerate() {
-                        let color = hex(if i == chosen { "#F2F4F8" } else { "#9AA3AF" });
+                        let color = paint(if i == chosen { Tone::Text } else { Tone::Quiet });
                         widgets::centred_text(c, &format!("kind.{i}"), label, r, 12.0, 500, color);
                         self.card.hits.push(Target::CaptureKind(i), r);
                     }
@@ -265,39 +266,39 @@ impl Shell {
                         };
                         let chosen = if video { cap.video.target } else { cap.target } == target;
                         let hover = self.hovering(&Target::CaptureTarget(i)) && !chosen;
-                        let ring = chosen.then(|| (2.0, hex("#F2F4F8")));
-                        widgets::card(c, &format!("target.{i}"), rect, 14.0, widgets::fill("#1D2128", hover), ring);
+                        let ring = chosen.then(|| (2.0, Tone::Text.rgba()));
+                        widgets::card(c, &format!("target.{i}"), rect, 14.0, widgets::fill(Tone::Plate, hover), ring);
                         self.draw_capture_art(c, i, target, rect);
                         let label = match target {
                             CaptureTarget::Workspace if !self.capture_live() => DESIGN_WORKSPACE,
                             _ => target.label(),
                         };
                         let w = c.measure(label, 12.0, 500, 0.0);
-                        let color = hex(if chosen { "#F2F4F8" } else { "#C9CFD8" });
+                        let color = paint(if chosen { Tone::Text } else { Tone::Soft });
                         c.text(&format!("target.{i}.label"), label, rect[0] + (rect[2] - w) * 0.5, rect[1] + 71.5, 12.0, 500, 0.0, color);
                         self.card.hits.push(Target::CaptureTarget(i), rect);
                     }
                 }
                 Section::Options => {
                     let group = [x0 + 16.0, top, 348.0, 134.0];
-                    c.plate("options.group", group, 14.0, hex("#1D2128"));
+                    c.plate("options.group", group, 14.0, Tone::Plate.rgba());
                     // `border-bottom: 1px solid rgba(255,255,255,.05)` under the first two rows.
                     for (i, y) in [top + 44.0, top + 89.0].into_iter().enumerate() {
-                        c.plate(&format!("options.divider.{i}"), [x0 + 16.0, y, 348.0, 1.0], 0.0, over("#FFFFFF", 0.05, "#1D2128"));
+                        c.plate(&format!("options.divider.{i}"), [x0 + 16.0, y, 348.0, 1.0], 0.0, over(Tone::White, 0.05, Tone::Plate));
                     }
                     let (bh, _) = spatil_hud::text::css_box(&c.font, 12.5, 400);
                     let label_top = |row: f32| row + (44.0 - bh) * 0.5;
-                    c.text("delay.label", "Delay", x0 + 28.0, label_top(top), 12.5, 400, 0.0, hex("#F2F4F8"));
+                    c.text("delay.label", "Delay", x0 + 28.0, label_top(top), 12.5, 400, 0.0, Tone::Text.rgba());
                     let hover = self.hovering(&Target::CaptureDelay);
-                    let rect = widgets::dropdown(c, "delay.dropdown", x0 + 352.0, top + 8.0, 28.0, 8.0, "#2B3037", DELAYS[delay], 12.0, (10.0, 6.0, 8.0), ("chevron-down", 11.0), hover);
+                    let rect = widgets::dropdown(c, "delay.dropdown", x0 + 352.0, top + 8.0, 28.0, 8.0, Tone::Key, DELAYS[delay], 12.0, (10.0, 6.0, 8.0), ("chevron-down", 11.0), hover);
                     self.card.hits.push(Target::CaptureDelay, rect);
-                    c.text("cursor.label", "Show the cursor", x0 + 28.0, label_top(top + 45.0), 12.5, 400, 0.0, hex("#F2F4F8"));
+                    c.text("cursor.label", "Show the cursor", x0 + 28.0, label_top(top + 45.0), 12.5, 400, 0.0, Tone::Text.rgba());
                     self.switch_at(c, "cursor.switch", "capture-cursor", [x0 + 316.0, top + 57.0, 36.0, 20.0], cursor, Target::CaptureCursor);
                     if video {
                         self.draw_sound_row(c, x0, top + 90.0, label_top(top + 90.0), cap.video.sound);
                         continue;
                     }
-                    c.text("clipboard.label", "Also copy to clipboard", x0 + 28.0, label_top(top + 90.0), 12.5, 400, 0.0, hex("#F2F4F8"));
+                    c.text("clipboard.label", "Also copy to clipboard", x0 + 28.0, label_top(top + 90.0), 12.5, 400, 0.0, Tone::Text.rgba());
                     self.switch_at(c, "clipboard.switch", "capture-clipboard", [x0 + 316.0, top + 102.0, 36.0, 20.0], cap.clipboard, Target::CaptureClipboard);
                 }
                 Section::Primary => {
@@ -305,10 +306,10 @@ impl Shell {
                     let (primary, hint) = self.capture_primary();
                     widgets::button(c, "primary", rect, 12.0, widgets::Style::Primary, &primary, 13.0, 600, false);
                     self.card.hits.push(Target::CapturePrimary, rect);
-                    c.paragraph("hint", &hint, x0 + 16.0, top + 48.0, 348.0, 11.0, 400, HINT_LINE, hex("#9AA3AF"), Align::Center);
+                    c.paragraph("hint", &hint, x0 + 16.0, top + 48.0, 348.0, 11.0, 400, HINT_LINE, Tone::Quiet.rgba(), Align::Center);
                     if let Some(remark) = self.capture_remark() {
                         let under = top + 48.0 + HINT_LINE * self.capture_hint_lines() as f32;
-                        c.paragraph("remark", remark, x0 + 16.0, under, 348.0, 11.0, 400, HINT_LINE, hex("#9AA3AF"), Align::Center);
+                        c.paragraph("remark", remark, x0 + 16.0, under, 348.0, 11.0, 400, HINT_LINE, Tone::Quiet.rgba(), Align::Center);
                     }
                 }
                 Section::Foot => self.draw_foot(c, x0, top, corner, &date, false),
@@ -326,13 +327,13 @@ impl Shell {
     }
 
     fn draw_sound_row(&mut self, c: &mut Canvas, x0: f32, top: f32, label: f32, sound: Sound) {
-        c.text("sound.label", "Sound", x0 + 28.0, label, 12.5, 400, 0.0, hex("#F2F4F8"));
+        c.text("sound.label", "Sound", x0 + 28.0, label, 12.5, 400, 0.0, Tone::Text.rgba());
         let track = [x0 + 90.0, top + 7.0, 262.0, 30.0];
         let segs = widgets::segment_rects(track, Sound::ALL.len(), 3.0, 2.0, 24.0, Some(&[46.0, 74.0, 84.0, 46.0]));
         let chosen = Sound::ALL.iter().position(|s| *s == sound).unwrap_or(0);
-        widgets::segmented(c, "sound", track, 9.0, "#14171C", &segs, 7.0, chosen, "#2E333B");
+        widgets::segmented(c, "sound", track, 9.0, Tone::Groove, &segs, 7.0, chosen, Tone::Chosen);
         for (i, (sound, rect)) in Sound::ALL.into_iter().zip(segs).enumerate() {
-            let color = hex(if i == chosen { "#F2F4F8" } else { "#9AA3AF" });
+            let color = paint(if i == chosen { Tone::Text } else { Tone::Quiet });
             widgets::centred_text(c, &format!("sound.{i}"), sound.label(), rect, 12.0, 500, color);
             self.card.hits.push(Target::CaptureSound(i), rect);
         }
@@ -347,15 +348,15 @@ impl Shell {
                 let m = M4::translate(bx as f64, by as f64, 0.0)
                     .mul(&css3d::perspective(160.0, [35.0, 23.0]))
                     .mul(&css3d::element([9.0, 6.0], M4::rotate_y(-22.0), [26.0, 17.0]));
-                self.projected(c, &format!("target.{i}.art"), &m, 52.0, 34.0, |r| PanelInstance::fill(r, 3.0, hex("#3A404A")), Some(hex("#3A404A")));
-                self.projected(c, &format!("target.{i}.art.inset"), &m, 52.0, 34.0, |r| PanelInstance::inset(r, 3.0, 0.0, 6.0, 0.0, hex("#4A515C")), None);
+                self.projected(c, &format!("target.{i}.art"), &m, 52.0, 34.0, |r| PanelInstance::fill(r, 3.0, Tone::ArtWindow.rgba()), Some(Tone::ArtWindow.rgba()));
+                self.projected(c, &format!("target.{i}.art.inset"), &m, 52.0, 34.0, |r| PanelInstance::inset(r, 3.0, 0.0, 6.0, 0.0, Tone::ArtWindowEdge.rgba()), None);
             }
             CaptureTarget::Area => {
                 let (bx, by) = (middle - 35.0, top);
-                let dashed = PanelInstance::border([bx + 8.0, by + 4.0, 54.0, 38.0], 3.0, 1.5, 15, Some((3.0, 1.5)), with_canvas_alpha(c, hex("#9AA3AF")));
+                let dashed = PanelInstance::border([bx + 8.0, by + 4.0, 54.0, 38.0], 3.0, 1.5, 15, Some((3.0, 1.5)), with_canvas_alpha(c, Tone::Quiet.rgba()));
                 c.panel(&format!("target.{i}.art"), "border", dashed, None);
                 let mark = |c: &mut Canvas, id: &str, rect: [f32; 4], sides: u8| {
-                    let p = PanelInstance::border(rect, 0.0, 2.0, sides, None, with_canvas_alpha(c, hex("#F2F4F8")));
+                    let p = PanelInstance::border(rect, 0.0, 2.0, sides, None, with_canvas_alpha(c, Tone::Text.rgba()));
                     c.panel(id, "border", p, None);
                 };
                 mark(c, &format!("target.{i}.corner.0"), [bx + 4.0, by, 12.0, 12.0], 1 | 8);
@@ -365,20 +366,20 @@ impl Shell {
                 let (bx, by) = (middle - 40.0, top);
                 let p = M4::translate(bx as f64, by as f64, 0.0).mul(&css3d::perspective(160.0, [40.0, 23.0]));
                 let side = |x: f64, deg: f64| p.mul(&css3d::element([x, 9.0], M4::rotate_y(deg), [12.0, 14.0]));
-                self.projected(c, &format!("target.{i}.art.0"), &side(0.0, 32.0), 24.0, 28.0, |r| PanelInstance::fill(r, 2.0, hex("#30363F")), Some(hex("#30363F")));
-                c.plate(&format!("target.{i}.art.1"), [bx + 27.0, by + 7.0, 26.0, 32.0], 2.0, hex("#3A404A"));
-                self.projected(c, &format!("target.{i}.art.2"), &side(56.0, -32.0), 24.0, 28.0, |r| PanelInstance::fill(r, 2.0, hex("#30363F")), Some(hex("#30363F")));
+                self.projected(c, &format!("target.{i}.art.0"), &side(0.0, 32.0), 24.0, 28.0, |r| PanelInstance::fill(r, 2.0, Tone::ArtWindowAside.rgba()), Some(Tone::ArtWindowAside.rgba()));
+                c.plate(&format!("target.{i}.art.1"), [bx + 27.0, by + 7.0, 26.0, 32.0], 2.0, Tone::ArtWindow.rgba());
+                self.projected(c, &format!("target.{i}.art.2"), &side(56.0, -32.0), 24.0, 28.0, |r| PanelInstance::fill(r, 2.0, Tone::ArtWindowAside.rgba()), Some(Tone::ArtWindowAside.rgba()));
             }
             CaptureTarget::View => {
                 let (bx, by) = (middle - 35.0, top);
                 let screen = [bx, by, 70.0, 46.0];
-                c.plate(&format!("target.{i}.art"), screen, 4.0, hex("#0F1216"));
-                let ring = PanelInstance::outline(screen, 4.0, 1.5, with_canvas_alpha(c, hex("#9AA3AF")));
-                c.panel(&format!("target.{i}.art.ring"), "outline", ring, Some(hex("#9AA3AF")));
+                c.plate(&format!("target.{i}.art"), screen, 4.0, Tone::ArtGlass.rgba());
+                let ring = PanelInstance::outline(screen, 4.0, 1.5, with_canvas_alpha(c, Tone::Quiet.rgba()));
+                c.panel(&format!("target.{i}.art.ring"), "outline", ring, Some(Tone::Quiet.rgba()));
                 let m = M4::translate(bx as f64, by as f64, 0.0)
                     .mul(&css3d::perspective(80.0, [35.0, 23.0]))
                     .mul(&css3d::element([-20.0, 24.0], M4::rotate_x(60.0), [55.0, 26.0]));
-                let mut line = hex("#F2F4F8");
+                let mut line = Tone::Text.rgba();
                 line[3] = 0.45;
                 self.projected(
                     c,
@@ -386,10 +387,10 @@ impl Shell {
                     &m,
                     110.0,
                     26.0,
-                    |r| PanelInstance::grid(r, 0.0, 6.0, 1.0, line).over(hex("#0F1216")).clipped(screen, 4.0),
+                    |r| PanelInstance::grid(r, 0.0, 6.0, 1.0, line).over(Tone::ArtGlass.rgba()).clipped(screen, 4.0),
                     None,
                 );
-                c.plate(&format!("target.{i}.window"), [bx + 25.0, by + 8.0, 20.0, 13.0], 1.0, hex("#3A404A"));
+                c.plate(&format!("target.{i}.window"), [bx + 25.0, by + 8.0, 20.0, 13.0], 1.0, Tone::ArtWindow.rgba());
             }
         }
     }

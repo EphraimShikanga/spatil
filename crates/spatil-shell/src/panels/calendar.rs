@@ -2,7 +2,8 @@
 
 use spatil_config::Corner;
 use spatil_hud::canvas::Canvas;
-use spatil_hud::widgets::{self, Style, hex};
+use spatil_hud::tone::{Tone, paint};
+use spatil_hud::widgets::{self, Style};
 
 use crate::card::{Panel, Target};
 use crate::sample::{CalendarEvent, Source};
@@ -85,14 +86,14 @@ impl Shell {
                 Section::Head => self.panel_head(c, x0, top, "Calendar", HeadEnd::None),
                 Section::Month => {
                     let title = format!("{} {year}", widgets::MONTHS[(month - 1) as usize]);
-                    c.text("month.title", &title, x0 + 18.0, top + 6.0, 13.0, 500, 0.0, hex("#F2F4F8"));
+                    c.text("month.title", &title, x0 + 18.0, top + 6.0, 13.0, 500, 0.0, Tone::Text.rgba());
                     for (id, icon, x, target) in [
                         ("month.prev", "chevron-left", x0 + 298.0, Target::MonthPrev),
                         ("month.next", "chevron-right", x0 + 332.0, Target::MonthNext),
                     ] {
                         let rect = [x, top, 30.0, 30.0];
                         let hover = self.hovering(&target);
-                        widgets::button(c, id, rect, 9.0, Style::Icon(Some("#1D2128")), "", 0.0, 0, hover);
+                        widgets::button(c, id, rect, 9.0, Style::Icon(Some(Tone::Plate)), "", 0.0, 0, hover);
                         c.icon(&format!("{id}.icon"), icon, x + 8.0, top + 8.0);
                         self.card.hits.push(target, rect);
                     }
@@ -117,7 +118,7 @@ impl Shell {
         for (i, wd) in WEEKDAYS.iter().enumerate() {
             let w = c.measure(wd, 11.0, 500, 0.0);
             let cx = x0 + 16.0 + col * i as f32;
-            c.text(&format!("weekday.{i}"), wd, cx + (col - w) * 0.5, top + 2.5, 11.0, 500, 0.0, hex("#9AA3AF"));
+            c.text(&format!("weekday.{i}"), wd, cx + (col - w) * 0.5, top + 2.5, 11.0, 500, 0.0, Tone::Quiet.rgba());
         }
         let today = self.calendar_today();
         for (n, day) in widgets::month_cells(year, month).into_iter().enumerate() {
@@ -131,21 +132,21 @@ impl Shell {
             if is_today {
                 let content = 28.0 + if dot { 5.0 } else { 0.0 };
                 let ct = cell[1] + (CELL_H - content) * 0.5;
-                c.plate(&format!("{id}.today"), [cx - 14.0, ct, 28.0, 28.0], 14.0, hex("#F2F4F8"));
+                c.plate(&format!("{id}.today"), [cx - 14.0, ct, 28.0, 28.0], 14.0, Tone::Text.rgba());
                 let w = c.measure(&label, 12.5, 600, 0.0);
-                c.text(&id, &label, cx - w * 0.5, ct + 5.5, 12.5, 600, 0.0, hex("#0F1216"));
+                c.text(&id, &label, cx - w * 0.5, ct + 5.5, 12.5, 600, 0.0, Tone::DarkInk.rgba());
                 if dot {
-                    c.plate(&format!("{id}.dot"), [cx - 2.0, ct + 29.0, 4.0, 4.0], 2.0, hex("#9AA3AF"));
+                    c.plate(&format!("{id}.dot"), [cx - 2.0, ct + 29.0, 4.0, 4.0], 2.0, Tone::Quiet.rgba());
                 }
             } else {
                 let content = 20.0 + if dot { 5.0 } else { 0.0 };
                 let ct = cell[1] + (CELL_H - content) * 0.5;
                 let w = c.measure(&label, 12.5, 400, 0.0);
-                let color = hex(if day.in_month { "#F2F4F8" } else { "#5F6672" });
+                let color = paint(if day.in_month { Tone::Text } else { Tone::OtherDay });
                 let off = spatil_hud::text::line_box_offset(&c.font, 12.5, 400, 20.0);
                 c.text(&id, &label, cx - w * 0.5, ct + off, 12.5, 400, 0.0, color);
                 if dot {
-                    c.plate(&format!("{id}.dot"), [cx - 2.0, ct + 21.0, 4.0, 4.0], 2.0, hex("#9AA3AF"));
+                    c.plate(&format!("{id}.dot"), [cx - 2.0, ct + 21.0, 4.0, 4.0], 2.0, Tone::Quiet.rgba());
                 }
             }
         }
@@ -154,23 +155,23 @@ impl Shell {
     fn draw_event(&mut self, c: &mut Canvas, i: usize, x0: f32, top: f32, h: f32, ev: &CalendarEvent) {
         let id = format!("event.{i}");
         if i == 0 {
-            c.plate(&format!("{id}.plate"), [x0 + 16.0, top, 348.0, h], 12.0, hex("#1D2128"));
+            c.plate(&format!("{id}.plate"), [x0 + 16.0, top, 348.0, h], 12.0, Tone::Plate.rgba());
         }
         let lh = 14.95;
         let off = spatil_hud::text::line_box_offset(&c.font, 11.5, 400, lh);
         match (&ev.day_label, &ev.end) {
             (Some(day), _) => {
                 let t = top + (h - lh) * 0.5;
-                c.text(&format!("{id}.start"), day, x0 + 28.0, t + off, 11.5, 400, 0.0, hex("#9AA3AF"));
+                c.text(&format!("{id}.start"), day, x0 + 28.0, t + off, 11.5, 400, 0.0, Tone::Quiet.rgba());
             }
             (None, Some(end)) => {
                 let t = top + (h - lh * 2.0) * 0.5;
-                c.text(&format!("{id}.start"), &ev.start, x0 + 28.0, t + off, 11.5, 500, 0.0, hex("#F2F4F8"));
-                c.text(&format!("{id}.end"), end, x0 + 28.0, t + lh + off, 11.5, 400, 0.0, hex("#9AA3AF"));
+                c.text(&format!("{id}.start"), &ev.start, x0 + 28.0, t + off, 11.5, 500, 0.0, Tone::Text.rgba());
+                c.text(&format!("{id}.end"), end, x0 + 28.0, t + lh + off, 11.5, 400, 0.0, Tone::Quiet.rgba());
             }
             (None, None) => {
                 let t = top + (h - lh) * 0.5;
-                c.text(&format!("{id}.start"), &ev.start, x0 + 28.0, t + off, 11.5, 500, 0.0, hex("#F2F4F8"));
+                c.text(&format!("{id}.start"), &ev.start, x0 + 28.0, t + off, 11.5, 500, 0.0, Tone::Text.rgba());
             }
         }
         let weight = if i == 0 { 500 } else { 400 };
@@ -182,17 +183,17 @@ impl Shell {
             Some(detail) => {
                 let t = top + (h - 33.0) * 0.5;
                 let detail = spatil_hud::text::fit(detail, &c.font, 11.5, 400, text_w).0;
-                c.text(&format!("{id}.title"), &title, x0 + 82.0, t, 13.0, weight, 0.0, hex("#F2F4F8"));
-                c.text(&format!("{id}.detail"), &detail, x0 + 82.0, t + 18.0, 11.5, 400, 0.0, hex("#9AA3AF"));
+                c.text(&format!("{id}.title"), &title, x0 + 82.0, t, 13.0, weight, 0.0, Tone::Text.rgba());
+                c.text(&format!("{id}.detail"), &detail, x0 + 82.0, t + 18.0, 11.5, 400, 0.0, Tone::Quiet.rgba());
             }
             None => {
-                c.text(&format!("{id}.title"), &title, x0 + 82.0, top + (h - 18.0) * 0.5, 13.0, weight, 0.0, hex("#F2F4F8"));
+                c.text(&format!("{id}.title"), &title, x0 + 82.0, top + (h - 18.0) * 0.5, 13.0, weight, 0.0, Tone::Text.rgba());
             }
         }
         if ev.join {
             let rect = [x0 + 352.0 - join_w, top + (h - 30.0) * 0.5, join_w, 30.0];
             let hover = self.hovering(&Target::EventJoin(i));
-            widgets::button(c, &format!("{id}.join"), rect, 9.0, Style::Icon(Some("#2B3037")), "Join", 12.0, 500, hover);
+            widgets::button(c, &format!("{id}.join"), rect, 9.0, Style::Icon(Some(Tone::Key)), "Join", 12.0, 500, hover);
             self.card.hits.push(Target::EventJoin(i), rect);
         }
     }

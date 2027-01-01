@@ -1,10 +1,10 @@
 //! A row of names in the middle of the screen, to choose from while a key is held, or one line that hints.
 
-use spatil_config::parse_hex_color;
 use spatil_hud::motion::Eased;
 use spatil_hud::render::panel::{PanelInstance, PanelKind};
 use spatil_hud::render::text::TextRun;
 use spatil_hud::text::{REGULAR, fit, line_height, measure};
+use spatil_hud::tone::Tone;
 
 use crate::{Next, Shell};
 
@@ -141,11 +141,11 @@ impl Shell {
                 panels.push(PanelInstance::new(cell, CELL_RADIUS, alpha, PanelKind::Highlight));
                 // Not by its shade alone.
                 let under = [at + CELL_X, y + height - PAD_Y - LINE, widths[index] - CELL_X * 2.0, LINE];
-                let mut color = parse_hex_color("#F2F4F8");
+                let mut color = Tone::Text.rgba();
                 color[3] = alpha;
                 panels.push(PanelInstance { color, ..PanelInstance::new(under, LINE / 2.0, alpha, PanelKind::Fill) });
             }
-            let mut color = parse_hex_color("#F2F4F8");
+            let mut color = Tone::Text.rgba();
             color[3] = if chosen || chooser.chosen.is_none() { alpha } else { alpha * QUIET };
             runs.push(TextRun {
                 text: chooser.names[index].clone(),

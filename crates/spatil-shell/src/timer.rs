@@ -1,7 +1,8 @@
 //! A timer started from the drawer, the line that shows what is left of it, and its end.
 
 use spatil_hud::gap_line::{GapLine, Round};
-use spatil_hud::widgets::{hex, mix};
+use spatil_hud::tone::Tone;
+use spatil_hud::widgets::mix;
 
 use crate::{Next, Shell};
 
@@ -268,7 +269,7 @@ impl Shell {
         let round = Round::new(self.zone.to_f32(), self.gap);
         let width = self.theme.timer_line_width * self.gaps();
         // Lighter than the focus border it runs beside, which is often the same colour.
-        let color = mix(self.params.accent_color, hex("#F2F4F8"), 0.4);
+        let color = mix(self.params.accent_color, Tone::Text.rgba(), 0.4);
         // Whole pixels, so it changes only when there is something to see.
         let len = (round.length() * share).round();
         Some(GapLine::about(round, round.corner(self.orb_corner()), len, width, color))

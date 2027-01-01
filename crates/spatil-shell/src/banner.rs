@@ -3,12 +3,13 @@
 use std::hash::{DefaultHasher, Hash, Hasher};
 
 use crate::geom::Point;
-use spatil_config::{AGENT_NAME, Corner, parse_hex_color};
+use spatil_config::{AGENT_NAME, Corner};
 use spatil_hud::motion::{EASE, EASE_OUT, Tween, cubic_bezier};
 use spatil_hud::render::HudRenderer;
 use spatil_hud::render::panel::PanelInstance;
 use spatil_hud::render::text::TextRun;
 use spatil_hud::text::REGULAR;
+use spatil_hud::tone::Tone;
 use spatil_hud::widgets::{inside, with_alpha};
 
 use crate::agent::{AgentEvent, AgentPhase};
@@ -161,12 +162,12 @@ struct Ink {
 impl Ink {
     fn new(body: [f32; 4]) -> Self {
         Self {
-            text: parse_hex_color("#F2F4F8"),
-            label: parse_hex_color("#9AA3AF"),
-            said: parse_hex_color("#C9CFD8"),
-            ring: parse_hex_color("#5F6672"),
-            button: parse_hex_color("#2B3037"),
-            on_primary: parse_hex_color("#0F1216"),
+            text: Tone::Text.rgba(),
+            label: Tone::Quiet.rgba(),
+            said: Tone::Soft.rgba(),
+            ring: Tone::Hollow.rgba(),
+            button: Tone::Key.rgba(),
+            on_primary: Tone::DarkInk.rgba(),
             // The orb shader's card surface.
             surface: [body[0] * 1.3, body[1] * 1.3, body[2] * 1.3, 1.0],
         }
@@ -533,7 +534,6 @@ impl Shell {
     /// An arrival's content, and that of a timer that is over: padding 20 at the far end and 84 at the orb's, a 30px chip
     /// with the app's icon, the title and one ellipsised line of the body.
     fn draw_arrival(&mut self, hud: &mut HudRenderer, corner: Corner, rect: [f32; 4], alpha: f32, rise: f32) {
-        use spatil_hud::widgets::hex;
         let alert = match (self.banner.shown, &self.banner.arrival) {
             (Some(Kind::TimeUp), _) => {
                 let what = self.timer_over().unwrap_or_default().to_string();
@@ -549,19 +549,19 @@ impl Shell {
         let top = rect[1] + rise;
         let mut c = spatil_hud::canvas::Canvas::new(&self.theme.font, self.hud_log.enabled());
         c.alpha = alpha;
-        c.plate("alert.chip", [x, top + 25.0, 30.0, 30.0], 9.0, hex("#2B3037"));
+        c.plate("alert.chip", [x, top + 25.0, 30.0, 30.0], 9.0, Tone::Key.rgba());
         match &alert.pixmap {
             Some(key) => c.pixmap("alert.icon", key, [x + 7.0, top + 32.0, 16.0, 16.0]),
             None => c.icon("alert.icon", alert.icon, x + 7.0, top + 32.0),
         }
         let text_x = x + 42.0;
         let text_w = width - 42.0;
-        c.text("alert.title", &alert.title, text_x, top + 22.5, 13.0, 500, 0.0, hex("#F2F4F8"));
+        c.text("alert.title", &alert.title, text_x, top + 22.5, 13.0, 500, 0.0, Tone::Text.rgba());
         let body = alert.preview.clone().unwrap_or_else(|| spatil_hud::text::fit(&alert.body, &c.font, 12.0, 400, text_w).0);
-        c.text("alert.body", &body, text_x, top + 40.5, 12.0, 400, 0.0, hex("#9AA3AF"));
+        c.text("alert.body", &body, text_x, top + 40.5, 12.0, 400, 0.0, Tone::Quiet.rgba());
         self.commit_canvas(hud, c);
         if self.hud_log.enabled() {
-            self.hud_log.shape("banner", "plate", rect, Some(hex("#171B22")), ALERT[2]);
+            self.hud_log.shape("banner", "plate", rect, Some(Tone::Card.rgba()), ALERT[2]);
         }
     }
 }

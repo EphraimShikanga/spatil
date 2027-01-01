@@ -4,7 +4,8 @@ use spatil_config::Corner;
 use spatil_hud::canvas::{Align, Canvas, Run};
 use spatil_hud::css3d::{self, M4};
 use spatil_hud::render::panel::PanelInstance;
-use spatil_hud::widgets::{self, Style, hex, over};
+use spatil_hud::tone::{Tone, paint};
+use spatil_hud::widgets::{self, Style, over};
 
 use crate::card::Target;
 use crate::sample::{DemoWindow, WindowGroup};
@@ -15,7 +16,7 @@ use crate::system::Sampled;
 const GAP: f32 = 12.0;
 /// Further groups are drawn at 62% (`opacity: 0.62`), composited over the card in sRGB.
 const FAR: f32 = 0.62;
-const LINES: [(f32, &str); 4] = [(0.64, "#2E333B"), (0.86, "#262B33"), (0.48, "#262B33"), (0.72, "#262B33")];
+const LINES: [(f32, Tone); 4] = [(0.64, Tone::ArtLineLit), (0.86, Tone::ArtLine), (0.48, Tone::ArtLine), (0.72, Tone::ArtLine)];
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Section {
@@ -66,7 +67,7 @@ impl Shell {
                     self.draw_far_group(c, i, x0, top, &g);
                 }
                 Section::Divider(i) => {
-                    c.plate(&format!("divider.{i}"), [x0 + 16.0, top, 348.0, 1.0], 0.0, over("#FFFFFF", 0.06, "#171B22"));
+                    c.plate(&format!("divider.{i}"), [x0 + 16.0, top, 348.0, 1.0], 0.0, over(Tone::White, 0.06, Tone::Card));
                 }
                 Section::Lone => self.draw_lone(c, x0, top),
                 Section::Foot => self.draw_foot(c, x0, top, corner, &date, false),
@@ -75,16 +76,16 @@ impl Shell {
     }
 
     fn draw_front_group(&mut self, c: &mut Canvas, g_i: usize, x0: f32, top: f32, g: &WindowGroup) {
-        let w = c.text(&format!("group.{g_i}.name"), &g.name, x0 + 18.0, top, 13.0, 500, 0.0, hex("#F2F4F8"));
-        c.text(&format!("group.{g_i}.where"), &g.where_, x0 + 18.0 + w + 8.0, top + 2.0, 11.5, 400, 0.0, hex("#9AA3AF"));
+        let w = c.text(&format!("group.{g_i}.name"), &g.name, x0 + 18.0, top, 13.0, 500, 0.0, Tone::Text.rgba());
+        c.text(&format!("group.{g_i}.where"), &g.where_, x0 + 18.0 + w + 8.0, top + 2.0, 11.5, 400, 0.0, Tone::Quiet.rgba());
         let col = (348.0 - 20.0) / 3.0;
         let thumb_h = col * 10.0 / 16.0;
         for (i, win) in g.windows.iter().enumerate().take(3) {
             let x = x0 + 16.0 + (col + 10.0) * i as f32;
             let y = top + 28.0;
             self.draw_thumb(c, i, x, y, col, thumb_h, win);
-            c.text(&format!("win.{i}.name"), &win.app, x + 2.0, y + thumb_h + 6.0, 12.0, 500, 0.0, hex("#F2F4F8"));
-            c.text(&format!("win.{i}.detail"), &win.title, x + 2.0, y + thumb_h + 23.0, 11.0, 400, 0.0, hex("#9AA3AF"));
+            c.text(&format!("win.{i}.name"), &win.app, x + 2.0, y + thumb_h + 6.0, 12.0, 500, 0.0, Tone::Text.rgba());
+            c.text(&format!("win.{i}.detail"), &win.title, x + 2.0, y + thumb_h + 23.0, 11.0, 400, 0.0, Tone::Quiet.rgba());
             self.hit_area(c, &format!("win.{i}"), Target::WindowThumb(g_i, i), [x, y, col, 106.33]);
         }
     }
@@ -93,55 +94,55 @@ impl Shell {
     #[allow(clippy::too_many_arguments)]
     fn draw_thumb(&mut self, c: &mut Canvas, i: usize, x: f32, y: f32, w: f32, h: f32, win: &DemoWindow) {
         let m = css3d::element([x as f64, y as f64], M4::rotate_y(win.yaw as f64), [w as f64 / 2.0, h as f64 / 2.0]);
-        let mut shadow = hex("#000000");
+        let mut shadow = Tone::Black.rgba();
         shadow[3] = 0.45;
         self.projected(c, &format!("win.{i}.shadow"), &m, w, h, |r| PanelInstance::shadow(r, 8.0, 0.0, 8.0, 18.0, shadow), None);
-        let ring = over("#FFFFFF", 0.06, "#171B22");
+        let ring = over(Tone::White, 0.06, Tone::Card);
         self.projected(c, &format!("win.{i}.ring"), &m, w, h, |r| PanelInstance::ring(r, 8.0, 1.0, ring), None);
-        self.projected(c, &format!("win.{i}.thumb"), &m, w, h, |r| PanelInstance::fill(r, 8.0, hex("#0F1216")), Some(hex("#0F1216")));
+        self.projected(c, &format!("win.{i}.thumb"), &m, w, h, |r| PanelInstance::fill(r, 8.0, Tone::ArtGlass.rgba()), Some(Tone::ArtGlass.rgba()));
         // The title bar is clipped by the plate's rounded corners: a rounded bar whose lower
         // half is covered again in the plate's colour.
-        self.projected(c, &format!("win.{i}.bar"), &m, w, 18.0, |r| PanelInstance::fill(r, 8.0, hex("#1A1E25")), Some(hex("#1A1E25")));
-        self.projected(c, &format!("win.{i}.bar.cut"), &m, w, h, |_| PanelInstance::fill([0.0, 10.0, w, 8.0], 0.0, hex("#0F1216")), None);
+        self.projected(c, &format!("win.{i}.bar"), &m, w, 18.0, |r| PanelInstance::fill(r, 8.0, Tone::ArtBar.rgba()), Some(Tone::ArtBar.rgba()));
+        self.projected(c, &format!("win.{i}.bar.cut"), &m, w, h, |_| PanelInstance::fill([0.0, 10.0, w, 8.0], 0.0, Tone::ArtGlass.rgba()), None);
         c.log_as(&format!("win.{i}.bar"), css3d::bounds(&m.corners(w as f64, 10.0)));
         let inner = w - 16.0;
         for (j, (frac, color)) in LINES.iter().enumerate() {
             let r = [8.0, 17.0 + 8.0 * j as f32, inner * frac, 3.0];
             let lm = m.mul(&M4::translate(r[0] as f64, r[1] as f64, 0.0));
-            self.projected(c, &format!("win.{i}.line.{j}"), &lm, r[2], 3.0, |rr| PanelInstance::fill(rr, 2.0, hex(color)), Some(hex(color)));
+            self.projected(c, &format!("win.{i}.line.{j}"), &lm, r[2], 3.0, |rr| PanelInstance::fill(rr, 2.0, paint(*color)), Some(paint(*color)));
         }
         if win.focused {
-            self.projected(c, &format!("win.{i}.focus"), &m, w, h, |r| PanelInstance::outline(r, 8.0, 2.0, hex("#4A90E2")), Some(hex("#4A90E2")));
+            self.projected(c, &format!("win.{i}.focus"), &m, w, h, |r| PanelInstance::outline(r, 8.0, 2.0, Tone::Accent.rgba()), Some(Tone::Accent.rgba()));
         }
     }
 
     fn draw_far_group(&mut self, c: &mut Canvas, g_i: usize, x0: f32, top: f32, g: &WindowGroup) {
-        let w = c.text(&format!("group.{g_i}.name"), &g.name, x0 + 18.0, top + 5.0, 13.0, 500, 0.0, hex("#F2F4F8"));
+        let w = c.text(&format!("group.{g_i}.name"), &g.name, x0 + 18.0, top + 5.0, 13.0, 500, 0.0, Tone::Text.rgba());
         let ax = x0 + 18.0 + w + 8.0;
         if let Some(arrow) = g.arrow {
             c.icon(&format!("group.{g_i}.arrow"), arrow, ax, top + 8.0);
         }
-        c.text(&format!("group.{g_i}.where"), &g.where_, ax + 16.0, top + 6.5, 11.5, 400, 0.0, hex("#9AA3AF"));
+        c.text(&format!("group.{g_i}.where"), &g.where_, ax + 16.0, top + 6.5, 11.5, 400, 0.0, Tone::Quiet.rgba());
         let bw = c.measure("Bring here", 12.0, 500, 0.0) + 20.0;
         let bring = [x0 + 362.0 - bw, top, bw, 28.0];
         let hover = self.hovering(&Target::BringHere(g_i));
-        widgets::button(c, &format!("group.{g_i}.bring"), bring, 8.0, Style::Icon(Some("#1D2128")), "Bring here", 12.0, 500, hover);
+        widgets::button(c, &format!("group.{g_i}.bring"), bring, 8.0, Style::Icon(Some(Tone::Plate)), "Bring here", 12.0, 500, hover);
         self.card.hits.push(Target::BringHere(g_i), bring);
         let y = top + 36.0;
-        let card = hex("#171B22");
+        let card = Tone::Card.rgba();
         c.group = Some((FAR, card));
         for (j, _) in g.windows.iter().enumerate().take(2) {
             let r = [x0 + 18.0 + 98.0 * j as f32, y, 88.0, 55.0];
-            let ring = c.ink(over("#FFFFFF", 0.05, "#171B22"));
+            let ring = c.ink(over(Tone::White, 0.05, Tone::Card));
             c.panel(&format!("group.{g_i}.thumb.{j}.ring"), "ring", PanelInstance::ring(r, 7.0, 1.0, ring), None);
-            c.plate(&format!("group.{g_i}.thumb.{j}"), r, 7.0, hex("#0F1216"));
-            c.plate(&format!("group.{g_i}.thumb.{j}.bar"), [r[0], r[1], 88.0, 15.0], 7.0, hex("#1A1E25"));
-            c.plate(&format!("group.{g_i}.thumb.{j}.cut"), [r[0], r[1] + 8.0, 88.0, 7.0], 0.0, hex("#0F1216"));
+            c.plate(&format!("group.{g_i}.thumb.{j}"), r, 7.0, Tone::ArtGlass.rgba());
+            c.plate(&format!("group.{g_i}.thumb.{j}.bar"), [r[0], r[1], 88.0, 15.0], 7.0, Tone::ArtBar.rgba());
+            c.plate(&format!("group.{g_i}.thumb.{j}.cut"), [r[0], r[1] + 8.0, 88.0, 7.0], 0.0, Tone::ArtGlass.rgba());
             c.log_as(&format!("group.{g_i}.thumb.{j}.bar"), [r[0], r[1], 88.0, 8.0]);
             self.card.hits.push(Target::WindowThumb(g_i, j), r);
         }
         let lh = 16.1;
-        c.paragraph(&format!("group.{g_i}.apps"), &g.apps, x0 + 214.0, y + (55.0 - lh) * 0.5, 150.0, 11.5, 400, lh, hex("#9AA3AF"), Align::Left);
+        c.paragraph(&format!("group.{g_i}.apps"), &g.apps, x0 + 214.0, y + (55.0 - lh) * 0.5, 150.0, 11.5, 400, lh, Tone::Quiet.rgba(), Align::Left);
         c.group = None;
     }
 
@@ -152,13 +153,13 @@ impl Shell {
             let row = [x0 + 16.0, y, 348.0, 40.0];
             self.hit_area(c, &format!("lone.{i}"), Target::LoneWindow(i), row);
             let runs = [
-                Run::text(format!("{} ", lone.app), 400, hex("#F2F4F8")).id(format!("lone.{i}.name")),
-                Run::text(format!("· {}", lone.title), 400, hex("#9AA3AF")).id(format!("lone.{i}.detail")),
+                Run::text(format!("{} ", lone.app), 400, Tone::Text.rgba()).id(format!("lone.{i}.name")),
+                Run::text(format!("· {}", lone.title), 400, Tone::Quiet.rgba()).id(format!("lone.{i}.detail")),
             ];
             c.flow(&format!("lone.{i}.name"), &runs, x0 + 18.0, y + 11.5, 280.0, 12.5, 17.0, Align::Left);
             c.icon(&format!("lone.{i}.arrow"), lone.arrow, x0 + 348.0, y + 13.0);
             let w = c.measure(&lone.direction, 11.5, 400, 0.0);
-            c.text(&format!("lone.{i}.direction"), &lone.direction, x0 + 336.0 - w, y + 12.5, 11.5, 400, 0.0, hex("#9AA3AF"));
+            c.text(&format!("lone.{i}.direction"), &lone.direction, x0 + 336.0 - w, y + 12.5, 11.5, 400, 0.0, Tone::Quiet.rgba());
         }
     }
 

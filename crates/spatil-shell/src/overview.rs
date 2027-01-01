@@ -2,7 +2,9 @@
 
 use spatil_config::Corner;
 use spatil_hud::canvas::Canvas;
-use spatil_hud::widgets::{self, Style, hex};
+use spatil_hud::icons::NONE;
+use spatil_hud::tone::{Tone, paint};
+use spatil_hud::widgets::{self, Style};
 
 use crate::card::{Destination, Panel, Slider, Target, Toggle};
 use crate::control::ControlData;
@@ -131,17 +133,17 @@ impl Shell {
             let y = top + 52.0 * i as f32;
             let rect = [x0 + 16.0, y, 348.0, 46.0];
             let watched = sign.mark == Mark::Watched;
-            c.plate(&format!("sign.{i}"), rect, 13.0, hex(if watched { "#231E16" } else { "#1D2128" }));
+            c.plate(&format!("sign.{i}"), rect, 13.0, paint(if watched { Tone::Watched } else { Tone::Plate }));
             if watched {
                 // `inset 0 0 0 1px rgba(245,165,36,.22)` over the row's own #231E16.
-                let ring = widgets::over("#F5A524", 0.22, "#231E16");
+                let ring = widgets::over(Tone::Amber, 0.22, Tone::Watched);
                 c.panel(&format!("sign.{i}.ring"), "outline", PanelInstance::outline(rect, 13.0, 1.0, widgets::with_canvas_alpha(c, ring)), Some(ring));
             }
             for panel in self.mark(sign.mark, [x0 + 32.0, y + 23.0], IN_A_LINE) {
                 c.panel(&format!("sign.{i}.mark"), "sign", panel, None);
             }
-            c.icon_in(&format!("sign.{i}.icon"), sign.icon, [x0 + 48.0, y + 15.0, 16.0, 16.0], &[]);
-            let (color, left) = (hex("#F2F4F8"), x0 + 74.0);
+            c.icon_in(&format!("sign.{i}.icon"), sign.icon, [x0 + 48.0, y + 15.0, 16.0, 16.0], &NONE);
+            let (color, left) = (Tone::Text.rgba(), x0 + 74.0);
             let mut runs = Vec::new();
             if let Some(app) = &sign.app {
                 let room = 224.0 - c.measure(&format!(" {}", sign.text), 12.5, 400, 0.0);
@@ -162,7 +164,7 @@ impl Shell {
             let Some(stops) = sign.stops else { continue };
             let w = c.measure("Stop", 12.0, 500, 0.0) + 24.0;
             let stop = [x0 + 358.0 - w, y + 6.0, w, 34.0];
-            c.plate(&format!("sign.{i}.stop"), stop, 9.0, hex(if watched { "#3A3120" } else { "#2B3037" }));
+            c.plate(&format!("sign.{i}.stop"), stop, 9.0, paint(if watched { Tone::WatchedKey } else { Tone::Key }));
             widgets::centred_text(c, &format!("sign.{i}.stop"), "Stop", stop, 12.0, 500, color);
             self.card.hits.push(stops, stop);
         }
@@ -170,7 +172,7 @@ impl Shell {
 
     fn draw_tray(&mut self, c: &mut Canvas, x0: f32, top: f32, data: &ControlData) {
         let label = "RUNNING IN BACKGROUND";
-        let label_w = c.text("tray.label", label, x0 + 16.0, top + 8.5, 11.0, 500, 0.6, hex("#9AA3AF"));
+        let label_w = c.text("tray.label", label, x0 + 16.0, top + 8.5, 11.0, 500, 0.6, Tone::Quiet.rgba());
         let room = ((348.0 - label_w - 12.0 + 12.0) / 44.0).floor().max(0.0) as usize;
         let shown: Vec<_> = data.tray.iter().take(room).collect();
         let n = shown.len() as f32;
@@ -199,7 +201,7 @@ impl Shell {
                 Target::Destination(dest) => (dest.icon(), dest.label()),
                 _ => ("apps", "Apps"),
             };
-            let fill = widgets::fill("#1D2128", self.hovering(&target));
+            let fill = widgets::fill(Tone::Plate, self.hovering(&target));
             c.plate(&format!("dest.{name}.plate"), rect, 14.0, fill);
             c.icon(&format!("dest.{name}.icon"), name, x + 31.0, top + 10.0);
             let alerts = if target == Target::Destination(Destination::Alerts) { self.agent.alerts } else { 0 };
@@ -210,7 +212,7 @@ impl Shell {
                 }
             }
             let w = c.measure(&label, 11.5, 500, 0.0);
-            c.text(&format!("dest.{name}.label"), &label, x + (81.0 - w) * 0.5, top + 35.0, 11.5, 500, 0.0, hex("#9AA3AF"));
+            c.text(&format!("dest.{name}.label"), &label, x + (81.0 - w) * 0.5, top + 35.0, 11.5, 500, 0.0, Tone::Quiet.rgba());
             self.card.hits.push(target, rect);
         }
     }
@@ -222,14 +224,14 @@ impl Shell {
 
     #[allow(clippy::too_many_arguments)]
     fn draw_tile_with(&mut self, c: &mut Canvas, [x, y, width]: [f32; 3], id: &str, icon: Option<&str>, title: &str, detail: &str, leads: bool, target: &Target) {
-        c.plate(&format!("tile.{id}.plate"), [x, y, width, 58.0], 14.0, widgets::fill("#1D2128", self.hovering(target)));
+        c.plate(&format!("tile.{id}.plate"), [x, y, width, 58.0], 14.0, widgets::fill(Tone::Plate, self.hovering(target)));
         if let Some(icon) = icon {
             c.icon(&format!("tile.{id}.icon"), icon, x + 21.0, y + 21.0);
         }
-        c.text(&format!("tile.{id}.title"), title, x + 58.0, y + 12.5, 13.0, 500, 0.0, hex("#F2F4F8"));
+        c.text(&format!("tile.{id}.title"), title, x + 58.0, y + 12.5, 13.0, 500, 0.0, Tone::Text.rgba());
         let room = width - if leads { 88.0 } else { 68.0 };
         let (detail, _) = spatil_hud::text::fit(detail, &c.font, 11.5, 400, room);
-        c.text(&format!("tile.{id}.detail"), &detail, x + 58.0, y + 30.5, 11.5, 400, 0.0, hex("#9AA3AF"));
+        c.text(&format!("tile.{id}.detail"), &detail, x + 58.0, y + 30.5, 11.5, 400, 0.0, Tone::Quiet.rgba());
         if leads {
             c.icon(&format!("tile.{id}.chevron"), "chevron", x + width - 24.0, y + 22.0);
         }
@@ -237,7 +239,7 @@ impl Shell {
 
     fn draw_tiles(&mut self, c: &mut Canvas, x0: f32, top: f32, data: &ControlData) {
         let at = |col: f32, row: f32| (x0 + 16.0 + 178.0 * col, top + 66.0 * row);
-        let chip_color = |on: bool, hover: bool| widgets::fill(if on { "#4A90E2" } else { "#2B3037" }, hover);
+        let chip_color = |on: bool, hover: bool| widgets::fill(if on { Tone::Accent } else { Tone::Key }, hover);
 
         // Wi-Fi: the chip toggles the radio (not when hard-blocked), the text pushes the panel.
         let (x, y) = at(0.0, 0.0);
@@ -247,7 +249,7 @@ impl Shell {
             self.draw_tile(c, [x, y], "wifi", "Wi-Fi", &wifi_detail(data), true, &Target::WifiText);
             let ring_box = [x + 10.0, y + 10.0, 38.0, 38.0];
             let signal = data.current.as_ref().filter(|_| data.wifi_on).map_or(0.0, |n| n.strength as f32 / 100.0);
-            widgets::ring(c, "tile.wifi.ring", ring_box, signal, hex("#F2F4F8"));
+            widgets::ring(c, "tile.wifi.ring", ring_box, signal, Tone::Text.rgba());
             let chip_hover = !data.wifi_blocked && self.hovering(&Target::WifiChip);
             widgets::chip(c, "tile.wifi.chip", ring_box, chip_color(data.wifi_on, chip_hover));
             if !data.wifi_blocked {
@@ -285,8 +287,8 @@ impl Shell {
         } else if let Some((mode, name)) = self.power_mode_now() {
             self.draw_tile_with(c, [x, y, TILE], "power-mode", None, "Power mode", name, true, &Target::Battery);
             let icon = mode.unwrap_or(PowerMode::Balanced).icon();
-            c.icon_with("tile.power-mode.icon", icon, x + 20.5, y + 20.5, &[("currentColor", "#F2F4F8")]);
-            widgets::chip(c, "tile.power-mode.chip", [x + 10.0, y + 10.0, 38.0, 38.0], hex("#2B3037"));
+            c.icon_with("tile.power-mode.icon", icon, x + 20.5, y + 20.5, &[(Tone::Bare, Tone::Text)]);
+            widgets::chip(c, "tile.power-mode.chip", [x + 10.0, y + 10.0, 38.0, 38.0], Tone::Key.rgba());
             self.card.hits.push(Target::Battery, [x, y, TILE, 58.0]);
         } else {
             focus_place = [x, y, 178.0 + TILE];
@@ -305,7 +307,7 @@ impl Shell {
     /// takes no clicks, the text area still pushes `text`'s panel.
     fn draw_absent_tile(&mut self, c: &mut Canvas, id: &str, x: f32, y: f32, title: &str, text: Target) {
         self.draw_tile(c, [x, y], id, title, "Unavailable", true, &text);
-        widgets::chip(c, &format!("tile.{id}.chip"), [x + 10.0, y + 10.0, 38.0, 38.0], hex("#2B3037"));
+        widgets::chip(c, &format!("tile.{id}.chip"), [x + 10.0, y + 10.0, 38.0, 38.0], Tone::Key.rgba());
         self.hit(c, &format!("tile.{id}.text.hit"), text, [x + 48.0, y, 122.0, 58.0]);
     }
 
@@ -313,9 +315,9 @@ impl Shell {
         let ring_box = [x + 10.0, y + 10.0, 38.0, 38.0];
         let (level, detail) = (battery.percent as f32 / 100.0, battery_detail(battery));
         self.draw_tile(c, [x, y], "battery", "Battery", &detail, true, &Target::Battery);
-        let arc = self.low_battery().map_or(hex("#F2F4F8"), |low| self.low_color(low));
+        let arc = self.low_battery().map_or(Tone::Text.rgba(), |low| self.low_color(low));
         widgets::ring(c, "tile.battery.ring", ring_box, level, arc);
-        widgets::chip(c, "tile.battery.chip", ring_box, hex("#2B3037"));
+        widgets::chip(c, "tile.battery.chip", ring_box, Tone::Key.rgba());
         self.card.hits.push(Target::Battery, [x, y, TILE, 58.0]);
     }
 
@@ -331,7 +333,7 @@ impl Shell {
             let x = x0 + 16.0 + 89.0 * i as f32;
             let target = Target::Toggle(toggle);
             let circle = [x + 18.5, top, 44.0, 44.0];
-            let fill = widgets::fill(if on { "#4A90E2" } else { "#262B33" }, self.hovering(&target));
+            let fill = widgets::fill(if on { Tone::Accent } else { Tone::Round }, self.hovering(&target));
             c.plate(&format!("toggle.{id}.circle"), circle, 22.0, fill);
             if toggle == Toggle::World {
                 // The projected plane fills the circle's box; its drawn extent is what Chrome measures.
@@ -340,7 +342,7 @@ impl Shell {
             } else {
                 c.icon(&format!("toggle.{id}.icon"), icon, circle[0] + 13.0, circle[1] + 13.0);
             }
-            let color = hex(if on { "#F2F4F8" } else { "#9AA3AF" });
+            let color = paint(if on { Tone::Text } else { Tone::Quiet });
             let w = c.measure(label, 11.0, 400, 0.0);
             c.text(&format!("toggle.{id}.label"), label, x + (81.0 - w) * 0.5, top + 50.0, 11.0, 400, 0.0, color);
             self.hit(c, &format!("toggle.{id}.hit"), target, [x, top, 81.0, 65.0]);
@@ -378,7 +380,7 @@ impl Shell {
     pub(crate) fn icon_button(&mut self, c: &mut Canvas, id: &str, icon: &str, [x, y]: [f32; 2], target: Option<Target>, hit: [f32; 4]) {
         if let Some(target) = target {
             if self.hovering(&target) {
-                c.plate(&format!("{id}.plate"), [x - 4.0, y - 4.0, 26.0, 26.0], 13.0, hex("#2B3037"));
+                c.plate(&format!("{id}.plate"), [x - 4.0, y - 4.0, 26.0, 26.0], 13.0, Tone::Key.rgba());
             }
             self.card.hits.push(target, hit);
         }
@@ -392,7 +394,7 @@ impl Shell {
         // A live sink's name can be longer than the 74px link; it must not run over the track.
         let (label, _) = spatil_hud::text::fit(label, &c.font, 11.5, 400, chevron_x - 2.0 - link[0]);
         let text_x = chevron_x - 2.0 - c.measure(&label, 11.5, 400, 0.0);
-        let color = widgets::fill("#9AA3AF", self.hovering(&target));
+        let color = widgets::fill(Tone::Quiet, self.hovering(&target));
         c.text(ids.0, &label, text_x, link[1], 11.5, 400, 0.0, color);
         c.icon(ids.1, "chevron-small", chevron_x, row + 10.5);
         self.card.hits.push(target, link);
@@ -423,9 +425,9 @@ impl Shell {
         let covered = self.foot_covered();
         let saved = c.alpha;
         c.alpha *= 1.0 - covered;
-        c.text("foot.time", &time, time_x, top - 0.19, 28.0, 300, 0.5, hex("#F2F4F8"));
+        c.text("foot.time", &time, time_x, top - 0.19, 28.0, 300, 0.5, Tone::Text.rgba());
         let calendar = Target::Destination(Destination::Calendar);
-        let color = widgets::fill("#9AA3AF", leads && self.hovering(&calendar));
+        let color = widgets::fill(Tone::Quiet, leads && self.hovering(&calendar));
         c.text("foot.date", date, date_x, top + 35.17, 12.5, 400, 0.0, color);
         if leads {
             c.icon("foot.date.chevron", "chevron-small", chevron_x, top + 37.17);
@@ -440,7 +442,7 @@ impl Shell {
         for (place, id, icon, target) in [(0.0, "foot.settings", "settings", Target::Settings), (1.0, "foot.power", "power", Target::Power)] {
             let rect = [buttons_x + 42.0 * place, top + 10.0, 36.0, 36.0];
             let hover = self.hovering(&target);
-            widgets::button(c, id, rect, 11.0, Style::Icon(Some("#1D2128")), "", 0.0, 0, hover);
+            widgets::button(c, id, rect, 11.0, Style::Icon(Some(Tone::Plate)), "", 0.0, 0, hover);
             c.icon(&format!("{id}.icon"), icon, rect[0] + 9.5, rect[1] + 9.5);
             if covered < 0.5 {
                 self.card.hits.push(target, rect);

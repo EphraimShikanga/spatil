@@ -1,6 +1,7 @@
 use crate::render::panel::{PanelInstance, PanelKind};
 use crate::render::text::TextRun;
 use crate::motion::{UNSEEN, spring_to};
+use crate::tone::Tone;
 
 const PAD_X: f32 = 12.0;
 const PAD_Y: f32 = 5.0;
@@ -142,8 +143,8 @@ impl MenuRuntime {
 
         panels.push(PanelInstance::new(self.rect, RADIUS, alpha, PanelKind::Surface));
 
-        let mut text = spatil_config::parse_hex_color("#F2F4F8");
-        let mut dim = spatil_config::parse_hex_color("#8A909B");
+        let mut text = Tone::Text.rgba();
+        let mut dim = Tone::MenuOff.rgba();
 
         for (index, rect) in &self.rows {
             let Some(node) = items.get(*index) else {

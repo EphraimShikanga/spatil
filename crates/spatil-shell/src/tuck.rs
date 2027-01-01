@@ -3,7 +3,8 @@
 use spatil_config::{Corner, FocusedOrb};
 use spatil_hud::gap_line::{GapLine, LINES, Round};
 use spatil_hud::motion::Eased;
-use spatil_hud::widgets::{hex, mix};
+use spatil_hud::tone::Tone;
+use spatil_hud::widgets::mix;
 
 use crate::Shell;
 use crate::agent::AgentPhase;
@@ -243,7 +244,7 @@ impl Shell {
         let round = Round::new(self.zone.to_f32(), self.gap);
         let (middle, len, width) = (round.corner(self.orb_corner()), RIM_LEN * self.gaps() * small, self.gap * 0.5);
         let lit = self.agent.privacy_light();
-        let color = mix(hex("#AEB6C2"), self.params.palette.amber, lit);
+        let color = mix(Tone::Tab.rgba(), self.params.palette.amber, lit);
         // Its round ends are under the light's edge, so no timer's line shows between them.
         let open = round.from_corner((LIGHT.max(self.gap) + LIGHT) * 0.5) * lit;
         if open < 0.5 {

@@ -1,5 +1,24 @@
 //! The design's own icons (`spatil/assets/icons/shell/`), rasterised with resvg per HUD scale.
 
+use crate::tone::Tone;
+
+/// One thing changed in an icon's markup.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Swap {
+    Ink(Tone, Tone),
+    /// The width of its lines, as the markup writes it.
+    Line(&'static str, &'static str),
+}
+
+impl From<(Tone, Tone)> for Swap {
+    fn from((from, to): (Tone, Tone)) -> Self {
+        Self::Ink(from, to)
+    }
+}
+
+/// The icon as it is.
+pub const NONE: [Swap; 0] = [];
+
 #[derive(Debug, Clone)]
 pub struct Pixmap {
     pub width: u32,
@@ -133,10 +152,13 @@ pub fn key(name: &str, scale: f32) -> String {
 }
 
 /// The key of one rendering of an icon: its scale, colour substitutions and fitted size.
-pub fn variant_key(name: &str, scale: f32, recolor: &[(String, String)], fit: Option<(f32, f32)>) -> String {
+pub fn variant_key(name: &str, scale: f32, recolor: &[Swap], fit: Option<(f32, f32)>) -> String {
     let mut key = key(name, scale);
-    for (from, to) in recolor {
-        key.push_str(&format!(":{from}>{to}"));
+    for swap in recolor {
+        match swap {
+            Swap::Ink(from, to) => key.push_str(&format!(":{from}>{to}")),
+            Swap::Line(from, to) => key.push_str(&format!(":{from}>{to}")),
+        }
     }
     if let Some((w, h)) = fit {
         key.push_str(&format!(":{w}x{h}"));
@@ -144,13 +166,30 @@ pub fn variant_key(name: &str, scale: f32, recolor: &[(String, String)], fit: Op
     key
 }
 
-/// The markup with every `from` colour replaced by its `to`.
-pub fn recolored(svg: &str, recolor: &[(String, String)]) -> String {
-    recolor.iter().fold(svg.to_string(), |s, (from, to)| s.replace(from.as_str(), to.as_str()))
+/// The markup with each of its colours replaced once, so that one's new colour is never taken for another's old one.
+pub fn recolored(svg: &str, recolor: &[Swap]) -> String {
+    let mut out = String::with_capacity(svg.len());
+    let mut rest = svg;
+    'next: while let Some(first) = rest.chars().next() {
+        for swap in recolor {
+            let (from, to) = match swap {
+                Swap::Ink(from, to) => (from.design(), to.to_string()),
+                Swap::Line(from, to) => (*from, to.to_string()),
+            };
+            if let Some(after) = rest.strip_prefix(from) {
+                out.push_str(&to);
+                rest = after;
+                continue 'next;
+            }
+        }
+        out.push(first);
+        rest = &rest[first.len_utf8()..];
+    }
+    out
 }
 
 /// An icon rasterised at `scale`, recoloured, at its own size or fitted into `fit`.
-pub fn render(name: &str, scale: f32, recolor: &[(String, String)], fit: Option<(f32, f32)>) -> Option<Pixmap> {
+pub fn render(name: &str, scale: f32, recolor: &[Swap], fit: Option<(f32, f32)>) -> Option<Pixmap> {
     let svg = recolored(markup(name)?, recolor);
     match fit {
         None => rasterize(&svg, scale),

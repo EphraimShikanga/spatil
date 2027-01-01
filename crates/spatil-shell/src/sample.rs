@@ -15,6 +15,7 @@ pub fn log(action: &str) {
 }
 
 use crate::control::{Battery, ControlData, TrayEntry, WifiNetwork};
+use spatil_hud::tone::Tone;
 
 // ---- Bluetooth ----
 
@@ -388,7 +389,7 @@ pub struct MapWindow {
     pub at: [f32; 2],
     pub turn: f32,
     pub size: [f32; 2],
-    pub color: &'static str,
+    pub color: Tone,
     pub focused: bool,
 }
 
@@ -672,13 +673,13 @@ impl Demo {
                     focused,
                 };
                 vec![
-                    w("Workbench", [110.0, 64.0], -18.0, [44.0, 30.0], "#252A33", true),
-                    w("Workbench", [156.0, 52.0], 0.0, [48.0, 32.0], "#2C323C", false),
-                    w("Workbench", [206.0, 66.0], 18.0, [44.0, 30.0], "#2C323C", false),
-                    w("Reading", [132.0, 262.0], 180.0, [34.0, 24.0], "#20242B", false),
-                    w("Reading", [172.0, 262.0], 180.0, [34.0, 24.0], "#20242B", false),
-                    w("Music", [30.0, 150.0], -90.0, [38.0, 26.0], "#20242B", false),
-                    w("Mail", [262.0, 110.0], 70.0, [38.0, 26.0], "#20242B", false),
+                    w("Workbench", [110.0, 64.0], -18.0, [44.0, 30.0], Tone::ArtHere, true),
+                    w("Workbench", [156.0, 52.0], 0.0, [48.0, 32.0], Tone::ArtNear, false),
+                    w("Workbench", [206.0, 66.0], 18.0, [44.0, 30.0], Tone::ArtNear, false),
+                    w("Reading", [132.0, 262.0], 180.0, [34.0, 24.0], Tone::ArtFar, false),
+                    w("Reading", [172.0, 262.0], 180.0, [34.0, 24.0], Tone::ArtFar, false),
+                    w("Music", [30.0, 150.0], -90.0, [38.0, 26.0], Tone::ArtFar, false),
+                    w("Mail", [262.0, 110.0], 70.0, [38.0, 26.0], Tone::ArtFar, false),
                 ]
             },
             readout: [(s("CPU"), s("12%")), (s("Memory"), s("5.1 / 16 GB")), (s("Heat"), s("48 °C"))],

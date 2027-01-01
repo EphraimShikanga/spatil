@@ -5,6 +5,7 @@ use crate::render::panel::PanelInstance;
 use crate::render::{HudRenderer, HudSegment};
 use crate::render::text::TextRun;
 use crate::hudlog::HudLog;
+use crate::icons::{NONE, Swap};
 use crate::widgets::with_alpha;
 
 /// One design icon placed this frame.
@@ -13,8 +14,8 @@ pub struct IconDraw {
     pub name: String,
     pub rect: [f32; 4],
     pub alpha: f32,
-    /// Colour substitutions in the markup (`currentColor` included), for state colours.
-    pub recolor: Vec<(String, String)>,
+    /// What its markup has changed, for state colours.
+    pub recolor: Vec<Swap>,
     /// Drawn at `rect`'s size (`preserveAspectRatio` meet) rather than its own.
     pub fit: bool,
     /// Screen corners (TL, TR, BR, BL) when the icon lies in a CSS 3D plane.
@@ -318,18 +319,18 @@ impl Canvas {
 
     /// A design icon by name, its top-left at (`x`, `y`), at its own size.
     pub fn icon(&mut self, id: &str, name: &str, x: f32, y: f32) {
-        self.icon_with(id, name, x, y, &[]);
+        self.icon_with(id, name, x, y, &NONE);
     }
 
     /// An icon with colours substituted in its markup (`currentColor`, or a state colour).
-    pub fn icon_with(&mut self, id: &str, name: &str, x: f32, y: f32, recolor: &[(&str, &str)]) {
+    pub fn icon_with(&mut self, id: &str, name: &str, x: f32, y: f32, recolor: &[impl Into<Swap> + Copy]) {
         let (w, h) = crate::icons::size(name).unwrap_or((0.0, 0.0));
         let rect = [x, y, w, h];
         self.icons.push(IconDraw {
             name: name.to_string(),
             rect,
             alpha: self.alpha,
-            recolor: recolor.iter().map(|(a, b)| (a.to_string(), b.to_string())).collect(),
+            recolor: recolor.iter().map(|&swap| swap.into()).collect(),
             fit: false,
             corners: None,
             markup: None,
@@ -339,12 +340,12 @@ impl Canvas {
     }
 
     /// An icon squeezed into `rect` the way a flex item shrinks an `<svg>` (aspect kept, centred).
-    pub fn icon_in(&mut self, id: &str, name: &str, rect: [f32; 4], recolor: &[(&str, &str)]) {
+    pub fn icon_in(&mut self, id: &str, name: &str, rect: [f32; 4], recolor: &[impl Into<Swap> + Copy]) {
         self.icons.push(IconDraw {
             name: name.to_string(),
             rect,
             alpha: self.alpha,
-            recolor: recolor.iter().map(|(a, b)| (a.to_string(), b.to_string())).collect(),
+            recolor: recolor.iter().map(|&swap| swap.into()).collect(),
             fit: true,
             corners: None,
             markup: None,

@@ -2,6 +2,7 @@
 
 use bytemuck::{Pod, Zeroable};
 
+use crate::tone::Tone;
 use spatil_config::{Corner, FocusedOrb, SecondHand, ShellConfig, parse_hex_color};
 
 /// The ambient second hand's tip, 24 of the face's 28 design units.
@@ -46,7 +47,7 @@ impl OrbPalette {
     /// The hover and ambient faces are the design's hexes for its own `#12161C`, scaled with
     /// whatever `orb_color` is set to.
     fn new(body: [f32; 4]) -> Self {
-        let rest = parse_hex_color("#12161C");
+        let rest = Tone::OrbFace.rgba();
         let follow = |hex: &str| {
             let c = parse_hex_color(hex);
             std::array::from_fn(|i| if i == 3 { 1.0 } else { c[i] * body[i] / rest[i].max(1e-4) })
@@ -55,15 +56,14 @@ impl OrbPalette {
             face_hover: follow("#1A1F27"),
             face_ambient: follow("#0C0E12"),
             hand_ambient: parse_hex_color("#D7E3F2"),
-            card_fill: parse_hex_color("#171B22"),
-            // rgba(255,255,255,.06) over #171B22, composited in sRGB.
-            card_highlight: parse_hex_color("#25292F"),
-            ink: parse_hex_color("#F2F4F8"),
+            card_fill: Tone::Card.rgba(),
+            card_highlight: Tone::CardLine.rgba(),
+            ink: Tone::Text.rgba(),
             hand_ink: parse_hex_color("#F3F5F8"),
             dark: parse_hex_color("#0B0D10"),
-            amber: parse_hex_color("#F5A524"),
-            red: parse_hex_color("#FF6369"),
-            quiet: parse_hex_color("#9AA3AF"),
+            amber: Tone::Amber.rgba(),
+            red: Tone::Red.rgba(),
+            quiet: Tone::Quiet.rgba(),
             // The crown's placeholder art, until real art loads.
             deep: parse_hex_color("#C2703D"),
         }

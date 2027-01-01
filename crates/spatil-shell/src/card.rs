@@ -1,9 +1,10 @@
 //! The control centre: the panel stack, its surface morph and receded band, and input.
 
 use crate::geom::Point;
-use spatil_config::{Corner, parse_hex_color};
+use spatil_config::Corner;
 use spatil_hud::canvas::Canvas;
 use spatil_hud::motion::{Eased, spring_to};
+use spatil_hud::tone::Tone;
 use spatil_hud::widgets::{HitList, InputKey, InputOutcome, TextInput, inside};
 
 use spatil_hud::orb::Band;
@@ -694,7 +695,7 @@ impl Shell {
     }
 
     fn log_card_surface(&mut self, card: [f32; 4]) {
-        self.hud_log.shape("card.surface", "plate", card, Some(parse_hex_color("#171B22")), RADIUS);
+        self.hud_log.shape("card.surface", "plate", card, Some(Tone::Card.rgba()), RADIUS);
         if let Some(frame) = self.frame.as_ref()
             && frame.band.alpha > 0.5
         {
@@ -719,10 +720,10 @@ impl Shell {
         let from = [base[0] + from[0], base[1] + from[1], from[2], from[3]];
         let to = band_rect(corner, card);
         let rect = std::array::from_fn(|i| lerp(from[i], to[i], t));
-        let fill = spatil_hud::widgets::mix(parse_hex_color("#171B22"), parse_hex_color("#12151A"), t);
+        let fill = spatil_hud::widgets::mix(Tone::Card.rgba(), Tone::Band.rgba(), t);
         let highlight = spatil_hud::widgets::mix(
-            parse_hex_color("#25292F"),
-            spatil_hud::widgets::over("#FFFFFF", 0.04, "#12151A"),
+            Tone::CardLine.rgba(),
+            spatil_hud::widgets::over(Tone::White, 0.04, Tone::Band),
             t,
         );
         Band { rect, alpha: open * t.min(1.0), fill, highlight }
@@ -738,7 +739,7 @@ impl Shell {
         let (h, _) = spatil_hud::text::css_box(&c.font, 12.0, 400);
         let saved = c.alpha;
         c.alpha = self.card.note_alpha.value.clamp(0.0, 1.0) * ease((open - 0.88) / 0.12);
-        c.text("note", &text, card[0] + 16.0, gap + (14.0 - h) * 0.5, 12.0, 400, 0.0, parse_hex_color("#9AA3AF"));
+        c.text("note", &text, card[0] + 16.0, gap + (14.0 - h) * 0.5, 12.0, 400, 0.0, Tone::Quiet.rgba());
         c.alpha = saved;
     }
 

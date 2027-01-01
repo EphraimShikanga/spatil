@@ -4,7 +4,8 @@ use spatil_config::{Corner, FocusedOrb};
 use spatil_hud::orb::FACE;
 use spatil_hud::render::HudRenderer;
 use spatil_hud::render::panel::{Dot, PanelInstance};
-use spatil_hud::widgets::{hex, mix, with_alpha};
+use spatil_hud::tone::Tone;
+use spatil_hud::widgets::{mix, with_alpha};
 
 use crate::Shell;
 use crate::low_battery::{Low, battery_shape};
@@ -140,7 +141,7 @@ impl Shell {
             Mark::Awake => PanelInstance::stroke(rect, size * 0.5 - 1.5, 1.5, 0.0, 1.0, false, accent),
             Mark::Timer => {
                 let line = [rect[0], centre[1] - 1.5, size, 3.0];
-                PanelInstance::fill(line, 1.5, mix(accent, hex("#F2F4F8"), 0.4))
+                PanelInstance::fill(line, 1.5, mix(accent, Tone::Text.rgba(), 0.4))
             }
         }]
     }

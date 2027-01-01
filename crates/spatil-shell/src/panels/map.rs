@@ -4,7 +4,8 @@ use spatil_config::Corner;
 use spatil_hud::canvas::{Align, Canvas, Run};
 use spatil_hud::css3d::{self, M4};
 use spatil_hud::render::panel::PanelInstance;
-use spatil_hud::widgets::{self, hex, mix, over};
+use spatil_hud::tone::{Tone, paint};
+use spatil_hud::widgets::{self, mix, over};
 
 use crate::card::Target;
 use crate::panels::{self, HeadEnd};
@@ -14,11 +15,11 @@ use crate::system::Sampled;
 const GAP: f32 = 12.0;
 const WELL: [f32; 2] = [348.0, 270.0];
 /// The Map's labels, at their positions in the well, and their colours.
-const LABELS: [(&str, [f32; 2], &str); 4] = [
-    ("Workbench", [150.0, 22.0], "#F2F4F8"),
-    ("Reading", [236.0, 214.0], "#9AA3AF"),
-    ("Music", [22.0, 150.0], "#9AA3AF"),
-    ("Mail", [266.0, 78.0], "#9AA3AF"),
+const LABELS: [(&str, [f32; 2], Tone); 4] = [
+    ("Workbench", [150.0, 22.0], Tone::Text),
+    ("Reading", [236.0, 214.0], Tone::Quiet),
+    ("Music", [22.0, 150.0], Tone::Quiet),
+    ("Mail", [266.0, 78.0], Tone::Quiet),
 ];
 const LABEL_IDS: [&str; 4] = ["workbench", "reading", "music", "mail"];
 const ZOOM_STEP: f32 = 1.15;
@@ -125,7 +126,7 @@ impl Shell {
                 }
                 Section::Well => self.draw_model(c, [x0 + 16.0, top]),
                 Section::Hint => {
-                    c.text("hint", "Click to fly there. Drag to turn the model.", x0 + 18.0, top, 11.5, 400, 0.0, hex("#9AA3AF"));
+                    c.text("hint", "Click to fly there. Drag to turn the model.", x0 + 18.0, top, 11.5, 400, 0.0, Tone::Quiet.rgba());
                 }
                 Section::Views => {
                     let mut x = x0 + 16.0;
@@ -144,12 +145,12 @@ impl Shell {
                     self.card.hits.push(Target::MapSave, r);
                 }
                 Section::Readout => {
-                    c.plate("readout.rule", [x0 + 16.0, top, 348.0, 1.0], 0.0, over("#FFFFFF", 0.06, "#171B22"));
+                    c.plate("readout.rule", [x0 + 16.0, top, 348.0, 1.0], 0.0, over(Tone::White, 0.06, Tone::Card));
                     let mut x = x0 + 18.0;
                     for (i, (k, v)) in self.demo.readout.clone().iter().enumerate() {
                         let runs = [
-                            Run::text(format!("{k} "), 400, hex("#9AA3AF")).id(format!("readout.{i}.key")),
-                            Run::text(v.clone(), 400, hex("#F2F4F8")).id(format!("readout.{i}.value")),
+                            Run::text(format!("{k} "), 400, Tone::Quiet.rgba()).id(format!("readout.{i}.key")),
+                            Run::text(v.clone(), 400, Tone::Text.rgba()).id(format!("readout.{i}.value")),
                         ];
                         c.flow(&format!("readout.{i}.key"), &runs, x, top + 9.0, 300.0, 11.5, 15.0, Align::Left);
                         x += c.measure(&format!("{k} "), 11.5, 400, 0.0) + c.measure(v, 11.5, 400, 0.0) + 16.0;
@@ -162,29 +163,29 @@ impl Shell {
 
     fn draw_model(&mut self, c: &mut Canvas, at: [f32; 2]) {
         let well = [at[0], at[1], WELL[0], WELL[1]];
-        let bg = "#0C0E11";
-        c.plate("well", well, 14.0, hex(bg));
-        let ring = over("#FFFFFF", 0.05, bg);
+        let bg = Tone::ArtFloor;
+        c.plate("well", well, 14.0, paint(bg));
+        let ring = over(Tone::White, 0.05, bg);
         c.panel("well.ring", "outline", PanelInstance::outline(well, 14.0, 1.0, widgets::with_canvas_alpha(c, ring)), Some(ring));
         self.card.hits.push(Target::MapWell, well);
         let pose = self.card.map_pose;
         let m = floor(at, pose);
         let clip = |p: PanelInstance| p.clipped(well, 14.0);
-        let mut line = hex("#FFFFFF");
+        let mut line = Tone::White.rgba();
         line[3] = 0.08;
-        self.projected(c, "model.floor", &m, 300.0, 300.0, |r| clip(PanelInstance::grid(r, 6.0, 30.0, 1.0, line).over(hex(bg))), None);
+        self.projected(c, "model.floor", &m, 300.0, 300.0, |r| clip(PanelInstance::grid(r, 6.0, 30.0, 1.0, line).over(paint(bg))), None);
         // The "you" group sits at (150, 168) on the floor.
         let you = m.mul(&M4::translate(150.0, 168.0, 0.0));
-        let mut cone = hex("#4A90E2");
+        let mut cone = Tone::Accent.rgba();
         cone[3] = 0.10;
         let cone_m = you.mul(&M4::translate(-70.0, -110.0, 0.0));
-        self.projected(c, "model.cone", &cone_m, 140.0, 110.0, |r| clip(PanelInstance::triangle(r, cone).over(hex(bg))), None);
+        self.projected(c, "model.cone", &cone_m, 140.0, 110.0, |r| clip(PanelInstance::triangle(r, cone).over(paint(bg))), None);
         let dot_m = you.mul(&M4::translate(-7.0, -7.0, 0.0));
-        let mut halo = hex("#4A90E2");
+        let mut halo = Tone::Accent.rgba();
         halo[3] = 0.22;
-        let under = over("#4A90E2", 0.10, bg);
+        let under = over(Tone::Accent, 0.10, bg);
         self.projected(c, "model.you.ring", &dot_m, 14.0, 14.0, |r| clip(PanelInstance::ring(r, 7.0, 4.0, halo).over(under)), None);
-        self.projected(c, "model.you", &dot_m, 14.0, 14.0, |r| clip(PanelInstance::fill(r, 7.0, hex("#4A90E2"))), Some(hex("#4A90E2")));
+        self.projected(c, "model.you", &dot_m, 14.0, 14.0, |r| clip(PanelInstance::fill(r, 7.0, Tone::Accent.rgba())), Some(Tone::Accent.rgba()));
 
         // Painter's order: the farthest window (largest w at its centre) first.
         let windows = self.demo.map_windows.clone();
@@ -202,10 +203,10 @@ impl Shell {
         for (i, _) in order {
             let w = &windows[i];
             let s = standing(&m, w.at, w.turn, w.size);
-            let color = hex(w.color);
+            let color = paint(w.color);
             self.projected(c, &format!("model.window.{i}"), &s, w.size[0], w.size[1], |r| clip(PanelInstance::fill(r, 2.0, color)), Some(color));
             if w.focused {
-                self.projected(c, &format!("model.window.{i}.focus"), &s, w.size[0], w.size[1], |r| clip(PanelInstance::outline(r, 2.0, 2.0, hex("#4A90E2"))), None);
+                self.projected(c, &format!("model.window.{i}.focus"), &s, w.size[0], w.size[1], |r| clip(PanelInstance::outline(r, 2.0, 2.0, Tone::Accent.rgba())), None);
             }
             self.card.map_quads.push((i, s.corners(w.size[0] as f64, w.size[1] as f64)));
         }
@@ -216,12 +217,12 @@ impl Shell {
         for (i, (name, pos, color)) in LABELS.iter().enumerate() {
             let anchor = unproject(&first, [at[0] + pos[0], at[1] + pos[1]]);
             let p = m.project(anchor[0], anchor[1]);
-            c.text(&format!("model.label.{}", LABEL_IDS[i]), name, p[0] as f32, p[1] as f32, 11.0, 400, 0.0, hex(color));
+            c.text(&format!("model.label.{}", LABEL_IDS[i]), name, p[0] as f32, p[1] as f32, 11.0, 400, 0.0, paint(*color));
         }
         c.end_clip();
 
         // Zoom out, zoom in, centre: 30px buttons, 6 apart, 10 from the well's corner.
-        let button_bg = mix(hex(bg), hex("#1D2128"), 0.9);
+        let button_bg = mix(paint(bg), Tone::Plate.rgba(), 0.9);
         for (i, (icon, size, target)) in
             [("zoom-out", 14.0, Target::MapZoomOut), ("zoom-in", 14.0, Target::MapZoomIn), ("centre", 15.0, Target::MapCentre)]
                 .into_iter()
@@ -229,7 +230,7 @@ impl Shell {
         {
             let r = [at[0] + 236.0 + 36.0 * i as f32, at[1] + 230.0, 30.0, 30.0];
             let hover = self.hovering(&target);
-            c.plate(&format!("model.button.{i}"), r, 9.0, if hover { hex("#23272E") } else { button_bg });
+            c.plate(&format!("model.button.{i}"), r, 9.0, if hover { Tone::PlateHover.rgba() } else { button_bg });
             c.icon(&format!("model.button.{i}.icon"), icon, r[0] + (30.0 - size) * 0.5, r[1] + (30.0 - size) * 0.5);
             self.card.hits.push(target, r);
         }

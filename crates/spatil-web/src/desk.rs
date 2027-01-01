@@ -14,6 +14,7 @@ use spatil_shell::system::{MediaRequest, NowPlaying, Request, Sampled, WifiReque
 use spatil_shell::Shell;
 use spatil_hud::menu::{MenuNode, Toggle};
 use spatil_hud::widgets::{self, InputKey};
+use spatil_hud::tone::Tone;
 
 /// The closed orb's gap to the screen's edges, right and bottom; the card stands 12 further out.
 const INSET: (i32, i32) = (44, 36);
@@ -236,7 +237,7 @@ impl Desk {
                 at: w.at,
                 turn: w.turn,
                 size: [44.0, 30.0],
-                color: if w.focused { "#252A33" } else if g == 0 { "#2C323C" } else { "#20242B" },
+                color: if w.focused { Tone::ArtHere } else if g == 0 { Tone::ArtNear } else { Tone::ArtFar },
                 focused: w.focused,
             })
             .collect();

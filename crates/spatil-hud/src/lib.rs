@@ -13,6 +13,7 @@ pub mod night_light;
 pub mod orb;
 pub mod render;
 pub mod text;
+pub mod tone;
 pub mod widgets;
 pub mod world;
 

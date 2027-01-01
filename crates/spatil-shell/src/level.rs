@@ -1,6 +1,6 @@
 //! Level: the orb's on-screen display for volume, brightness, the microphone and the layout.
 
-use spatil_config::{Corner, parse_hex_color};
+use spatil_config::Corner;
 use spatil_hud::canvas::Canvas;
 use spatil_hud::motion::Eased;
 use spatil_hud::motion::{EASE, Tween};
@@ -8,6 +8,7 @@ use spatil_hud::motion::{EASE, Tween};
 use crate::agent::{AgentPhase, MARKS};
 use crate::{Next, Shell};
 use spatil_hud::render::HudRenderer;
+use spatil_hud::tone::Tone;
 
 const STRIP_W: f32 = 228.0;
 const STRIP_H: f32 = 44.0;
@@ -485,18 +486,17 @@ impl Shell {
             return;
         };
         let strip = geometry.strip_at(t);
-        let (fill, raised) = if geometry.in_card { ("#22272F", 0.0) } else { ("#171B22", 1.0) };
+        let (fill, raised) = if geometry.in_card { (Tone::Strip, 0.0) } else { (Tone::Card, 1.0) };
         if let Some(frame) = self.frame.as_mut() {
             frame.crown.strip = strip;
             frame.crown.strip_style = [alpha, raised, 0.0, STRIP_H * 0.5];
-            frame.crown.strip_color = parse_hex_color(fill);
+            frame.crown.strip_color = fill.rgba();
             frame.level.plain_strip = 1.0;
         }
         if self.hud_log.enabled() {
-            self.hud_log.shape("level.strip", "plate", strip, Some(parse_hex_color(fill)), STRIP_H * 0.5);
+            self.hud_log.shape("level.strip", "plate", strip, Some(fill.rgba()), STRIP_H * 0.5);
         }
 
-        let hex = spatil_hud::widgets::hex;
         let mut c = Canvas::new(&self.theme.font, self.hud_log.enabled());
         let shown = |x0: f32, x1: f32| alpha * ((t - geometry.reach(x0, x1)) / 0.06).clamp(0.0, 1.0);
         let [left, right] = geometry.content;
@@ -515,14 +515,14 @@ impl Shell {
                 let (h, _) = spatil_hud::text::css_box(&c.font, 13.0, 500);
                 let w = c.measure(&value, 13.0, weight, 0.0);
                 c.alpha = shown(right - VALUE_BOX, right);
-                c.text("level.value", &value, right - w, cy - h * 0.5, 13.0, weight, 0.0, hex("#F2F4F8"));
+                c.text("level.value", &value, right - w, cy - h * 0.5, 13.0, weight, 0.0, Tone::Text.rgba());
                 right - VALUE_BOX - GAP
             }
             LevelValue::Muted => {
                 let (h, _) = spatil_hud::text::css_box(&c.font, 12.0, 400);
                 let w = c.measure(&value, 12.0, 400, 0.0);
                 c.alpha = shown(right - w, right);
-                c.text("level.value", &value, right - w, cy - h * 0.5, 12.0, 400, 0.0, hex("#9AA3AF"));
+                c.text("level.value", &value, right - w, cy - h * 0.5, 12.0, 400, 0.0, Tone::Quiet.rgba());
                 right - w - GAP
             }
             LevelValue::None => right,
@@ -536,8 +536,8 @@ impl Shell {
         let (title, _) = spatil_hud::text::fit(&content.title, &c.font, 12.5, 500, width);
         let (device, _) = spatil_hud::text::fit(&content.device, &c.font, 11.0, 400, width);
         c.alpha = shown(text_x, text_right);
-        c.text("level.title", &title, text_x, top, 12.5, 500, 0.0, hex("#F2F4F8"));
-        c.text("level.device", &device, text_x, top + title_h, 11.0, 400, 0.0, hex("#9AA3AF"));
+        c.text("level.title", &title, text_x, top, 12.5, 500, 0.0, Tone::Text.rgba());
+        c.text("level.device", &device, text_x, top + title_h, 11.0, 400, 0.0, Tone::Quiet.rgba());
         self.commit_canvas(hud, c);
     }
 

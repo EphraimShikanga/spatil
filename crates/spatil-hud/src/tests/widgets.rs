@@ -3,17 +3,16 @@ use crate::hudlog::hex as hex_out;
 
 #[test]
 fn rgba_composites_match_the_prompt() {
-    assert_eq!(hex_out(over("#F2F4F8", 0.16, "#1D2128")), "#3F4349");
-    assert_eq!(hex_out(over("#FFFFFF", 0.07, "#171B22")), "#272B31");
-    assert_eq!(hex_out(over("#FFFFFF", 0.06, "#171B22")), "#25292F");
+    assert_eq!(hex_out(over(Tone::Text, 0.16, Tone::Plate)), "#3F4349");
+    assert_eq!(hex_out(over(Tone::White, 0.07, Tone::Card)), "#272B31");
+    assert_eq!(hex_out(over(Tone::White, 0.06, Tone::Card)), "#25292F");
 }
 
 #[test]
 fn hover_colours_are_the_defined_ones() {
-    assert_eq!(hovered("#2B3037"), "#333841");
-    assert_eq!(hovered("#4A90E2"), "#5B9BE6");
-    assert_eq!(hovered("transparent"), "#1D2128");
-    assert_eq!(hovered("#9AA3AF"), "#F2F4F8");
+    assert_eq!(Tone::Key.hovered().design(), "#333841");
+    assert_eq!(Tone::Accent.hovered().design(), "#5B9BE6");
+    assert_eq!(Tone::Quiet.hovered().design(), "#F2F4F8");
 }
 
 #[test]

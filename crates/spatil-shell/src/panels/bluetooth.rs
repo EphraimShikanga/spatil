@@ -2,7 +2,8 @@
 
 use spatil_config::Corner;
 use spatil_hud::canvas::Canvas;
-use spatil_hud::widgets::{self, Style, hex, over};
+use spatil_hud::tone::{Tone, paint};
+use spatil_hud::widgets::{self, Style, over};
 
 use crate::card::{Panel, Target};
 use crate::sample::{BtState, Source};
@@ -172,16 +173,16 @@ impl Shell {
                         let y = top + (CONNECTED_ROW + 1.0) * n as f32;
                         if n > 0 {
                             // rgba(255,255,255,.06) over the group's #1D2128
-                            c.plate(&format!("connected.divider.{}", n - 1), [x0 + 72.0, y - 1.0, 280.0, 1.0], 0.0, over("#FFFFFF", 0.06, "#1D2128"));
+                            c.plate(&format!("connected.divider.{}", n - 1), [x0 + 72.0, y - 1.0, 280.0, 1.0], 0.0, over(Tone::White, 0.06, Tone::Plate));
                         }
-                        self.bt_row(c, row, x0, y, CONNECTED_ROW, device, "#2B3037");
+                        self.bt_row(c, row, x0, y, CONNECTED_ROW, device, Tone::Key);
                         row += 1;
                     }
                 }
                 Section::Paired(i) | Section::Nearby(i) => {
                     let state = if matches!(section, Section::Paired(_)) { BtState::Paired } else { BtState::Nearby };
                     if let Some(device) = self.bt_rows(state).into_iter().nth(i) {
-                        self.bt_row(c, row, x0, top, ROW, &device, "#1D2128");
+                        self.bt_row(c, row, x0, top, ROW, &device, Tone::Plate);
                         row += 1;
                     }
                 }
@@ -193,13 +194,13 @@ impl Shell {
 
     /// One device row: a chip with its icon, name and detail, and the action button.
     #[allow(clippy::too_many_arguments)]
-    fn bt_row(&mut self, c: &mut Canvas, n: usize, x0: f32, top: f32, h: f32, device: &Row, button: &'static str) {
+    fn bt_row(&mut self, c: &mut Canvas, n: usize, x0: f32, top: f32, h: f32, device: &Row, button: Tone) {
         let connected = device.connected;
         let chip_y = top + (h - 32.0) * 0.5;
-        c.plate(&format!("dev.{n}.chip"), [x0 + 28.0, chip_y, 32.0, 32.0], 16.0, hex(if connected { "#4A90E2" } else { "#2B3037" }));
+        c.plate(&format!("dev.{n}.chip"), [x0 + 28.0, chip_y, 32.0, 32.0], 16.0, paint(if connected { Tone::Accent } else { Tone::Key }));
         // The design draws a connected device's glyph in #F2F4F8 and the rest in #C9CFD8.
-        let own = if spatil_hud::icons::markup(device.icon).is_some_and(|m| m.contains("#F2F4F8")) { "#F2F4F8" } else { "#C9CFD8" };
-        let want = if connected { "#F2F4F8" } else { "#C9CFD8" };
+        let own = if spatil_hud::icons::markup(device.icon).is_some_and(|m| m.contains(Tone::Text.design())) { Tone::Text } else { Tone::Soft };
+        let want = if connected { Tone::Text } else { Tone::Soft };
         c.icon_with(&format!("dev.{n}.icon"), device.icon, x0 + 35.5, chip_y + 7.5, &[(own, want)]);
         let pad = if connected { 10.0 } else { 12.0 };
         let w = c.measure(device.action, 12.0, 500, 0.0) + pad * 2.0;
@@ -208,9 +209,9 @@ impl Shell {
         let text_top = top + (h - 33.0) * 0.5;
         let weight = if connected { 500 } else { 400 };
         let (name, _) = spatil_hud::text::fit(&device.name, &c.font, 13.0, weight, room);
-        c.text(&format!("dev.{n}.name"), &name, x0 + LIST_TEXT, text_top, 13.0, weight, 0.0, hex("#F2F4F8"));
+        c.text(&format!("dev.{n}.name"), &name, x0 + LIST_TEXT, text_top, 13.0, weight, 0.0, Tone::Text.rgba());
         let (detail, _) = spatil_hud::text::fit(&device.detail, &c.font, 11.5, 400, room);
-        c.text(&format!("dev.{n}.detail"), &detail, x0 + LIST_TEXT, text_top + 18.0, 11.5, 400, 0.0, hex("#9AA3AF"));
+        c.text(&format!("dev.{n}.detail"), &detail, x0 + LIST_TEXT, text_top + 18.0, 11.5, 400, 0.0, Tone::Quiet.rgba());
         let target = Target::Bluetooth(device.index);
         if let Some(id) = &device.id {
             self.card.bt_drawn.insert(device.index, id.clone());

@@ -13,6 +13,6 @@ fn a_confirmation_without_a_body_drops_its_gap() {
 #[test]
 fn glyphs_follow_the_answers() {
     assert!(glyph(SessionAction::ShutDown, true).1.is_empty(), "the confirmation's own glyph");
-    assert!(glyph(SessionAction::ShutDown, false).1.contains(&("#F2F4F8", "#C9CFD8")));
-    assert!(glyph(SessionAction::LogOut, true).1.contains(&("#C9CFD8", "#F2F4F8")));
+    assert!(glyph(SessionAction::ShutDown, false).1.contains(&Swap::Ink(Tone::Text, Tone::Soft)));
+    assert!(glyph(SessionAction::LogOut, true).1.contains(&Swap::Ink(Tone::Soft, Tone::Text)));
 }

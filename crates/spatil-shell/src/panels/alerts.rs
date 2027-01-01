@@ -2,7 +2,8 @@
 
 use spatil_config::Corner;
 use spatil_hud::canvas::{Align, Canvas};
-use spatil_hud::widgets::{self, Style, hex};
+use spatil_hud::tone::Tone;
+use spatil_hud::widgets::{self, Style};
 
 use crate::card::{Panel, Target};
 use crate::sample::{Alert, EarlierAlert, Source};
@@ -140,14 +141,14 @@ impl Shell {
                         match &e.pixmap {
                             Some(key) => c.pixmap(&format!("earlier.{i}.icon"), key, [x0 + 28.0, y + 10.0, 16.0, 16.0]),
                             None if source == Source::Live => {
-                                c.icon_with(&format!("earlier.{i}.icon"), e.icon, x0 + 28.0, y + 10.0, &[("#F2F4F8", "#9AA3AF")])
+                                c.icon_with(&format!("earlier.{i}.icon"), e.icon, x0 + 28.0, y + 10.0, &[(Tone::Text, Tone::Quiet)])
                             }
                             None => c.icon(&format!("earlier.{i}.icon"), e.icon, x0 + 28.0, y + 10.0),
                         }
                         let when_w = c.measure(&e.when, 11.0, 400, 0.0);
                         let (text, _) = spatil_hud::text::fit(&e.text, &c.font, 12.0, 400, 324.0 - 28.0 - 12.0 - when_w);
-                        c.text(&format!("earlier.{i}.text"), &text, x0 + 56.0, y + 9.5, 12.0, 400, 0.0, hex("#9AA3AF"));
-                        c.text(&format!("earlier.{i}.when"), &e.when, x0 + 352.0 - when_w, y + 10.5, 11.0, 400, 0.0, hex("#9AA3AF"));
+                        c.text(&format!("earlier.{i}.text"), &text, x0 + 56.0, y + 9.5, 12.0, 400, 0.0, Tone::Quiet.rgba());
+                        c.text(&format!("earlier.{i}.when"), &e.when, x0 + 352.0 - when_w, y + 10.5, 11.0, 400, 0.0, Tone::Quiet.rgba());
                     }
                 }
                 Section::Foot => self.draw_foot(c, x0, top, corner, &date, false),
@@ -161,39 +162,39 @@ impl Shell {
         if !alert.stacked.is_empty() {
             // Depth slivers peek 10px under the card; their top corners hide behind it.
             let bottom = top + h + 10.0;
-            c.plate(&format!("stack.{i}.sliver.1"), [x0 + 34.0, bottom - 20.0 - 14.0, 312.0, 34.0], 12.0, hex("#181B21"));
-            c.plate(&format!("stack.{i}.sliver.0"), [x0 + 25.0, bottom - 25.0 - 14.0, 330.0, 34.0], 13.0, hex("#1A1E24"));
+            c.plate(&format!("stack.{i}.sliver.1"), [x0 + 34.0, bottom - 20.0 - 14.0, 312.0, 34.0], 12.0, Tone::PeepsFar.rgba());
+            c.plate(&format!("stack.{i}.sliver.0"), [x0 + 25.0, bottom - 25.0 - 14.0, 330.0, 34.0], 13.0, Tone::Peeps.rgba());
             c.log_as(&format!("stack.{i}.sliver.1"), [x0 + 34.0, bottom - 20.0, 312.0, 20.0]);
             c.log_as(&format!("stack.{i}.sliver.0"), [x0 + 25.0, bottom - 25.0, 330.0, 20.0]);
         }
         let target = if alert.stacked.is_empty() { Target::AlertBody(i) } else { Target::AlertStack(i) };
-        c.plate(&format!("alert.{i}"), rect, 14.0, hex("#1D2128"));
+        c.plate(&format!("alert.{i}"), rect, 14.0, Tone::Plate.rgba());
         self.card.hits.push(target, rect);
         let (cx, cy) = (x0 + 28.0, top + 12.0);
-        c.plate(&format!("alert.{i}.chip"), [cx, cy, 30.0, 30.0], 9.0, hex("#2B3037"));
+        c.plate(&format!("alert.{i}.chip"), [cx, cy, 30.0, 30.0], 9.0, Tone::Key.rgba());
         match &alert.pixmap {
             Some(key) => c.pixmap(&format!("alert.{i}.icon"), key, [cx + 7.0, cy + 7.0, 16.0, 16.0]),
             None => c.icon(&format!("alert.{i}.icon"), alert.icon, cx + 7.0, cy + 7.0),
         }
         let tx = x0 + LIST_TEXT;
         let app = if alert.stacked.is_empty() { alert.app.clone() } else { format!("{} · {}", alert.app, alert.stacked.len() + 1) };
-        c.text(&format!("alert.{i}.app"), &app, tx, cy, 11.0, 400, 0.0, hex("#9AA3AF"));
+        c.text(&format!("alert.{i}.app"), &app, tx, cy, 11.0, 400, 0.0, Tone::Quiet.rgba());
         let when_w = c.measure(&alert.when, 11.0, 400, 0.0);
-        c.text(&format!("alert.{i}.when"), &alert.when, x0 + 352.0 - when_w, cy, 11.0, 400, 0.0, hex("#9AA3AF"));
+        c.text(&format!("alert.{i}.when"), &alert.when, x0 + 352.0 - when_w, cy, 11.0, 400, 0.0, Tone::Quiet.rgba());
         let mut y = cy + 15.0;
         if !alert.title.is_empty() {
             let weight = if alert.unread { 500 } else { 400 };
-            c.text(&format!("alert.{i}.title"), &alert.title, tx, y + 2.0, 13.0, weight, 0.0, hex("#F2F4F8"));
+            c.text(&format!("alert.{i}.title"), &alert.title, tx, y + 2.0, 13.0, weight, 0.0, Tone::Text.rgba());
             y += 20.0;
         }
         if !alert.body.is_empty() {
             if !alert.markup.is_empty() && alert.stacked.is_empty() {
-                let runs = crate::markup::markup_runs(&alert.markup, hex("#9AA3AF"));
+                let runs = crate::markup::markup_runs(&alert.markup, Tone::Quiet.rgba());
                 c.flow(&format!("alert.{i}.body"), &runs, tx, y + 2.0, 282.0, 12.0, BODY_LH, Align::Left);
             } else if alert.stacked.is_empty() {
-                c.paragraph(&format!("alert.{i}.body"), &alert.body, tx, y + 2.0, 282.0, 12.0, 400, BODY_LH, hex("#9AA3AF"), Align::Left);
+                c.paragraph(&format!("alert.{i}.body"), &alert.body, tx, y + 2.0, 282.0, 12.0, 400, BODY_LH, Tone::Quiet.rgba(), Align::Left);
             } else {
-                c.text(&format!("alert.{i}.body"), &alert.body, tx, y + 2.0, 12.0, 400, 0.0, hex("#9AA3AF"));
+                c.text(&format!("alert.{i}.body"), &alert.body, tx, y + 2.0, 12.0, 400, 0.0, Tone::Quiet.rgba());
             }
         }
         if !alert.actions.is_empty() {

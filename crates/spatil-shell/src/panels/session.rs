@@ -2,7 +2,9 @@
 
 use spatil_config::Corner;
 use spatil_hud::canvas::{Align, Canvas};
-use spatil_hud::widgets::{self, Style, hex};
+use spatil_hud::icons::Swap;
+use spatil_hud::tone::{Tone, paint};
+use spatil_hud::widgets::{self, Style};
 
 use crate::card::{Panel, Target};
 use crate::sample::{SessionAction, Source};
@@ -35,13 +37,13 @@ fn body_block(lines: usize) -> f32 {
 
 /// A row's glyph as the closed row draws it, and as the confirmation's title draws it
 /// (asked: the row's own glyph in the title's colour and weight; Shut down's the other way).
-fn glyph(action: SessionAction, open: bool) -> (&'static str, Vec<(&'static str, &'static str)>) {
+fn glyph(action: SessionAction, open: bool) -> (&'static str, Vec<Swap>) {
     let name = action.icon();
     match (action, open) {
         (SessionAction::ShutDown, true) => (name, vec![]),
-        (SessionAction::ShutDown, false) => (name, vec![("#F2F4F8", "#C9CFD8"), ("stroke-width=\"2\"", "stroke-width=\"1.9\"")]),
+        (SessionAction::ShutDown, false) => (name, vec![Swap::Ink(Tone::Text, Tone::Soft), Swap::Line("stroke-width=\"2\"", "stroke-width=\"1.9\"")]),
         (_, false) => (name, vec![]),
-        (_, true) => (name, vec![("#C9CFD8", "#F2F4F8"), ("stroke-width=\"1.9\"", "stroke-width=\"2\"")]),
+        (_, true) => (name, vec![Swap::Ink(Tone::Soft, Tone::Text), Swap::Line("stroke-width=\"1.9\"", "stroke-width=\"2\"")]),
     }
 }
 
@@ -101,16 +103,16 @@ impl Shell {
                         let rect = [x0 + 16.0 + 178.0 * i as f32, top, 170.0, 64.0];
                         let enabled = self.session_enabled(command);
                         let hover = enabled && self.hovering(&target);
-                        let (title_color, detail_color) = if enabled { ("#F2F4F8", "#9AA3AF") } else { (widgets::TEXT_3, widgets::TEXT_3) };
-                        c.plate(&format!("big.{i}"), rect, 14.0, widgets::fill("#1D2128", hover));
+                        let (title_color, detail_color) = if enabled { (Tone::Text, Tone::Quiet) } else { (widgets::TEXT_3, widgets::TEXT_3) };
+                        c.plate(&format!("big.{i}"), rect, 14.0, widgets::fill(Tone::Plate, hover));
                         if enabled {
                             c.icon(&format!("big.{i}.icon"), icon, rect[0] + 14.0, top + 22.5);
                             self.card.hits.push(target, rect);
                         } else {
                             widgets::disabled_icon(c, &format!("big.{i}.icon"), icon, rect[0] + 14.0, top + 22.5);
                         }
-                        c.text(&format!("big.{i}.title"), title, rect[0] + 45.0, top + 15.5, 13.0, 500, 0.0, hex(title_color));
-                        c.text(&format!("big.{i}.detail"), detail, rect[0] + 45.0, top + 33.5, 11.5, 400, 0.0, hex(detail_color));
+                        c.text(&format!("big.{i}.title"), title, rect[0] + 45.0, top + 15.5, 13.0, 500, 0.0, paint(title_color));
+                        c.text(&format!("big.{i}.detail"), detail, rect[0] + 45.0, top + 33.5, 11.5, 400, 0.0, paint(detail_color));
                     }
                 }
                 Section::Rows => {
@@ -134,11 +136,11 @@ impl Shell {
                         if self.session_enabled(SessionCommand::Row(action)) {
                             self.hit_area(c, &format!("row.{id}"), Target::SessionRow(action), row);
                             c.icon_with(&format!("row.{id}.icon"), icon, x0 + 30.0, y + 13.0, &recolor);
-                            c.text(&format!("row.{id}.label"), action.label(), x0 + 60.0, y + 13.0, 13.0, 400, 0.0, hex("#F2F4F8"));
+                            c.text(&format!("row.{id}.label"), action.label(), x0 + 60.0, y + 13.0, 13.0, 400, 0.0, Tone::Text.rgba());
                         } else {
                             c.hit(&format!("row.{id}"), row);
                             widgets::disabled_icon(c, &format!("row.{id}.icon"), icon, x0 + 30.0, y + 13.0);
-                            c.text(&format!("row.{id}.label"), action.label(), x0 + 60.0, y + 13.0, 13.0, 400, 0.0, hex(widgets::TEXT_3));
+                            c.text(&format!("row.{id}.label"), action.label(), x0 + 60.0, y + 13.0, 13.0, 400, 0.0, widgets::TEXT_3.rgba());
                         }
                         y += ROW;
                     }
@@ -149,12 +151,12 @@ impl Shell {
     }
 
     fn draw_confirm(&mut self, c: &mut Canvas, x0: f32, top: f32, h: f32, action: SessionAction) {
-        c.plate("confirm.plate", [x0 + 22.0, top, 336.0, h], 11.0, hex("#252A32"));
+        c.plate("confirm.plate", [x0 + 22.0, top, 336.0, h], 11.0, Tone::Question.rgba());
         let (icon, recolor) = glyph(action, true);
         c.icon_with("confirm.icon", icon, x0 + 34.0, top + 12.0, &recolor);
-        c.text("confirm.title", &format!("{}?", action.label()), x0 + 64.0, top + 12.0, 13.0, 500, 0.0, hex("#F2F4F8"));
+        c.text("confirm.title", &format!("{}?", action.label()), x0 + 64.0, top + 12.0, 13.0, 500, 0.0, Tone::Text.rgba());
         let lines = match self.session_body() {
-            Some(body) => c.paragraph("confirm.body", &body, x0 + 64.0, top + 40.0, 282.0, 11.5, 400, 16.675, hex("#9AA3AF"), Align::Left),
+            Some(body) => c.paragraph("confirm.body", &body, x0 + 64.0, top + 40.0, 282.0, 11.5, 400, 16.675, Tone::Quiet.rgba(), Align::Left),
             None => 0,
         };
         let by = top + 40.0 + body_block(lines);
@@ -164,7 +166,7 @@ impl Shell {
         let ok = [x0 + 346.0 - ok_w, by, ok_w, 32.0];
         let cancel = [ok[0] - 8.0 - cancel_w, by, cancel_w, 32.0];
         let hover_cancel = self.hovering(&Target::SessionCancel);
-        widgets::button(c, "confirm.cancel", cancel, 9.0, Style::Icon(Some("#343A43")), "Cancel", 12.0, 500, hover_cancel);
+        widgets::button(c, "confirm.cancel", cancel, 9.0, Style::Icon(Some(Tone::Raised)), "Cancel", 12.0, 500, hover_cancel);
         widgets::button(c, "confirm.ok", ok, 9.0, Style::Primary, verb, 12.0, 600, false);
         self.card.hits.push(Target::SessionCancel, cancel);
         self.card.hits.push(Target::SessionConfirm, ok);

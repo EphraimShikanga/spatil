@@ -1,7 +1,8 @@
 //! "An app wants to see your screen": every window and screen it may be shown, and your answer.
 
 use spatil_hud::canvas::{Align, Canvas};
-use spatil_hud::widgets::{Style, button, card, hex, inside};
+use spatil_hud::tone::{Tone, paint};
+use spatil_hud::widgets::{Style, button, card, inside};
 
 use crate::choosing::{INK, KEY, QUIET, surface};
 
@@ -261,15 +262,15 @@ impl Picker {
         let card = layout.card;
         surface(c, "picker", card, 22.0);
         let (x, inner) = (card[0] + MARGIN, card[2] - 2.0 * MARGIN);
-        c.text("picker.title", self.title(), x, card[1] + 22.0, 20.0, 600, 0.0, hex(INK));
-        c.paragraph("picker.says", self.says(), x, card[1] + 54.0, inner, 14.0, 400, 18.0, hex(QUIET), Align::Left);
+        c.text("picker.title", self.title(), x, card[1] + 22.0, 20.0, 600, 0.0, INK.rgba());
+        c.paragraph("picker.says", self.says(), x, card[1] + 54.0, inner, 14.0, 400, 18.0, QUIET.rgba(), Align::Left);
         if layout.tiles.len() < self.offers.len() {
             let more = format!("{} of {} in sight", layout.tiles.len(), self.offers.len());
             let wide = c.measure(&more, 13.0, 400, 0.0);
-            c.text("picker.more", &more, x + inner - wide, card[1] + 27.0, 13.0, 400, 0.0, hex(QUIET));
+            c.text("picker.more", &more, x + inner - wide, card[1] + 27.0, 13.0, 400, 0.0, QUIET.rgba());
         }
         for (heading, top) in &layout.headings {
-            c.text(&format!("picker.{heading}"), heading, x, *top, 13.0, 600, 0.0, hex(QUIET));
+            c.text(&format!("picker.{heading}"), heading, x, *top, 13.0, 600, 0.0, QUIET.rgba());
         }
         for (index, tile) in &layout.tiles {
             draw_offer(c, *index, &self.offers[*index], *tile, self.chosen == Some(*index), over == Some(Hit::Offer(*index)));
@@ -284,7 +285,7 @@ impl Picker {
         let keys = "Arrows choose · Enter shares · Esc: no";
         if x + c.measure(keys, 13.0, 400, 0.0) < layout.no[0] {
             let (h, _) = spatil_hud::text::css_box(&c.font, 13.0, 400);
-            c.text("picker.keys", keys, x, layout.no[1] + (40.0 - h) / 2.0, 13.0, 400, 0.0, hex(QUIET));
+            c.text("picker.keys", keys, x, layout.no[1] + (40.0 - h) / 2.0, 13.0, 400, 0.0, QUIET.rgba());
         }
     }
 }
@@ -292,13 +293,13 @@ impl Picker {
 fn draw_offer(c: &mut Canvas, index: usize, offer: &Offer, tile: [f32; 4], chosen: bool, over: bool) {
     let id = |part: &str| format!("picker.offer.{index}.{part}");
     let [x, y, w, h] = tile;
-    let ring = chosen.then(|| (2.0, hex(INK)));
+    let ring = chosen.then(|| (2.0, INK.rgba()));
     let color = match (chosen, over) {
         (true, _) => KEY,
-        (false, true) => "#23272F",
-        (false, false) => "#1D2128",
+        (false, true) => Tone::OfferHover,
+        (false, false) => Tone::Plate,
     };
-    card(c, &id("tile"), tile, 14.0, hex(color), ring);
+    card(c, &id("tile"), tile, 14.0, paint(color), ring);
     let room = [x + 10.0, y + 10.0, PICTURE[0], PICTURE[1]];
     if let Some((key, (pw, ph))) = &offer.picture {
         let k = (room[2] / *pw as f32).min(room[3] / *ph as f32);
@@ -307,14 +308,14 @@ fn draw_offer(c: &mut Canvas, index: usize, offer: &Offer, tile: [f32; 4], chose
     }
     let fit = |c: &Canvas, text: &str, size: f32, weight: u16, room: f32| spatil_hud::text::fit(text, &c.font, size, weight, room).0;
     let name = fit(c, &offer.name, 13.5, 500, w - 24.0);
-    c.text(&id("name"), &name, x + 12.0, y + THUMB_H + 8.0, 13.5, 500, 0.0, hex(INK));
+    c.text(&id("name"), &name, x + 12.0, y + THUMB_H + 8.0, 13.5, 500, 0.0, INK.rgba());
     let about = fit(c, &offer.about, 12.5, 400, w - 24.0 - if chosen { 26.0 } else { 0.0 });
-    c.text(&id("about"), &about, x + 12.0, y + THUMB_H + 28.0, 12.5, 400, 0.0, hex(QUIET));
+    c.text(&id("about"), &about, x + 12.0, y + THUMB_H + 28.0, 12.5, 400, 0.0, QUIET.rgba());
     if chosen {
         c.layer();
         let mark = [x + w - 32.0, y + h - 32.0, 22.0, 22.0];
-        c.plate(&id("mark"), mark, 11.0, hex(INK));
-        c.icon_in(&id("check"), "check", [mark[0] + 4.0, mark[1] + 4.0, 14.0, 14.0], &[("#F2F4F8", "#0F1216"), ("#4A90E2", "#0F1216")]);
+        c.plate(&id("mark"), mark, 11.0, INK.rgba());
+        c.icon_in(&id("check"), "check", [mark[0] + 4.0, mark[1] + 4.0, 14.0, 14.0], &[(Tone::Text, Tone::DarkInk), (Tone::Accent, Tone::DarkInk)]);
     }
 }
 

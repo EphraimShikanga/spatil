@@ -2,7 +2,8 @@
 
 use spatil_config::Corner;
 use spatil_hud::canvas::Canvas;
-use spatil_hud::widgets::{self, Style, hex};
+use spatil_hud::tone::Tone;
+use spatil_hud::widgets::{self, Style};
 
 use crate::card::{Panel, Target};
 use crate::control::{ControlData, WifiNetwork};
@@ -135,10 +136,10 @@ impl Shell {
                 Section::Header => self.draw_wifi_header(c, x0, y, data),
                 Section::Current => self.draw_wifi_current(c, x0, y, data),
                 Section::Label => {
-                    let w = c.text("others.label", "OTHER NETWORKS", x0 + 18.0, y + 2.0, 11.0, 500, 0.6, hex("#9AA3AF"));
+                    let w = c.text("others.label", "OTHER NETWORKS", x0 + 18.0, y + 2.0, 11.0, 500, 0.6, Tone::Quiet.rgba());
                     let rule_x = x0 + 18.0 + w + 10.0;
                     // rgba(255,255,255,.07) over #171B22
-                    c.plate("others.rule", [rule_x, y + 9.0, x0 + 362.0 - rule_x, 1.0], 0.0, hex("#272B31"));
+                    c.plate("others.rule", [rule_x, y + 9.0, x0 + 362.0 - rule_x, 1.0], 0.0, Tone::Divider.rgba());
                 }
                 Section::List => {
                     let scroll = self.card.wifi.scroll.clamp(0.0, overflow);
@@ -175,10 +176,10 @@ impl Shell {
             return;
         };
         widgets::group(c, "current.plate", x0, top, 57.0);
-        c.plate("current.chip", [x0 + 28.0, top + 12.5, 32.0, 32.0], 16.0, hex("#4A90E2"));
+        c.plate("current.chip", [x0 + 28.0, top + 12.5, 32.0, 32.0], 16.0, Tone::Accent.rgba());
         c.icon("current.icon", "wifi-current", x0 + 35.5, top + 20.0);
         let (ssid, _) = spatil_hud::text::fit(&net.ssid, &c.font, 13.0, 500, 184.5);
-        c.text("current.ssid", &ssid, x0 + 72.0, top + 12.0, 13.0, 500, 0.0, hex("#F2F4F8"));
+        c.text("current.ssid", &ssid, x0 + 72.0, top + 12.0, 13.0, 500, 0.0, Tone::Text.rgba());
         let security = if net.secured { "Secured" } else { "Open" };
         let (detail, button) = if data.wifi_connecting {
             ("Connecting…".to_string(), "Cancel")
@@ -186,7 +187,7 @@ impl Shell {
             (format!("Connected · {} · {security}", band_name(net.frequency_mhz)), "Disconnect")
         };
         let (detail, _) = spatil_hud::text::fit(&detail, &c.font, 11.5, 400, 184.5);
-        c.text("current.detail", &detail, x0 + 72.0, top + 30.0, 11.5, 400, 0.0, hex("#9AA3AF"));
+        c.text("current.detail", &detail, x0 + 72.0, top + 30.0, 11.5, 400, 0.0, Tone::Quiet.rgba());
         let w = c.measure(button, 12.0, 500, 0.0) + 20.0;
         let rect = [x0 + 352.0 - w, top + 13.5, w, 30.0];
         let hover = self.card.hovered == Some(Target::Disconnect);
@@ -215,7 +216,7 @@ impl Shell {
             let width = if net.secured { 268.0 } else { 294.0 };
             let weight = if open { 500 } else { 400 };
             let (ssid, _) = spatil_hud::text::fit(&net.ssid, &c.font, 13.0, weight, width);
-            c.text(&format!("row.{i}.ssid"), &ssid, x + 42.0, y + 12.0, 13.0, weight, 0.0, hex("#F2F4F8"));
+            c.text(&format!("row.{i}.ssid"), &ssid, x + 42.0, y + 12.0, 13.0, weight, 0.0, Tone::Text.rgba());
             if net.secured {
                 c.icon(&format!("row.{i}.lock"), "lock", x + 322.0, y + 14.0);
             }
@@ -229,7 +230,7 @@ impl Shell {
     }
 
     fn draw_password(&mut self, c: &mut Canvas, i: usize, x: f32, y: f32) {
-        c.text(&format!("row.{i}.password.label"), "Password", x + 12.0, y + 52.0, 11.5, 400, 0.0, hex("#9AA3AF"));
+        c.text(&format!("row.{i}.password.label"), "Password", x + 12.0, y + 52.0, 11.5, 400, 0.0, Tone::Quiet.rgba());
         let input = [x + 12.0, y + 73.0, 324.0, 38.0];
         let focused = self.card.wifi.input_focused;
         let state = self.card.wifi.input.clone();
