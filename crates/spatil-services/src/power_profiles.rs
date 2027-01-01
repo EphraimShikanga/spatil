@@ -205,10 +205,29 @@ pub enum PowerRequest {
     SetProfile(Profile),
 }
 
+/// What the system does by itself when the battery is as good as empty.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum WhenEmpty {
+    TurnsOff,
+    Sleeps,
+}
+
+impl WhenEmpty {
+    /// UPower's `GetCriticalAction`, which is what it can do, not only what it was told.
+    pub fn from_action(action: &str) -> Option<Self> {
+        match action {
+            "PowerOff" => Some(Self::TurnsOff),
+            "HybridSleep" | "Hibernate" | "Suspend" | "Sleep" => Some(Self::Sleeps),
+            _ => None,
+        }
+    }
+}
+
 #[derive(Debug, Clone, PartialEq)]
 pub enum PowerEvent {
     Profiles(Profiles),
     Health(Option<f64>),
+    WhenEmpty(Option<WhenEmpty>),
 }
 
 pub fn spawn(events: Sender<PowerEvent>) -> Option<std::sync::mpsc::Sender<PowerRequest>> {
@@ -372,6 +391,11 @@ async fn batteries(connection: &Connection) -> HashMap<OwnedObjectPath, BatteryD
     found
 }
 
+async fn when_empty(connection: &Connection) -> Option<WhenEmpty> {
+    let reply = connection.call_method(Some(UPOWER), UPOWER_PATH, Some(UPOWER), "GetCriticalAction", &()).await.ok()?;
+    WhenEmpty::from_action(&reply.body().deserialize::<String>().ok()?)
+}
+
 async fn watch_health(connection: &Connection, calls: &Connection, events: &Sender<PowerEvent>) {
     let device_rule = |member: &'static str| {
         MatchRule::builder()
@@ -393,7 +417,13 @@ async fn watch_health(connection: &Connection, calls: &Connection, events: &Send
     let rules = [device_rule("DeviceAdded"), device_rule("DeviceRemoved"), name_owner_rule(UPOWER), changed];
     let mut changes = stream::select_all(signals(connection, rules.into_iter().flatten().collect()).await);
     let mut last: Option<Option<f64>> = None;
+    let mut does = None;
     loop {
+        let empty = when_empty(calls).await;
+        if does != Some(empty) {
+            let _ = events.send(PowerEvent::WhenEmpty(empty));
+            does = Some(empty);
+        }
         let found = batteries(calls).await;
         let watched: HashSet<String> = found.keys().map(|p| p.to_string()).collect();
         let devices: Vec<_> = found.into_values().collect();

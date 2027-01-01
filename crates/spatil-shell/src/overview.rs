@@ -137,7 +137,9 @@ impl Shell {
                 let ring = widgets::over("#F5A524", 0.22, "#231E16");
                 c.panel(&format!("sign.{i}.ring"), "outline", PanelInstance::outline(rect, 13.0, 1.0, widgets::with_canvas_alpha(c, ring)), Some(ring));
             }
-            c.panel(&format!("sign.{i}.mark"), "sign", self.mark(sign.mark, [x0 + 32.0, y + 23.0], IN_A_LINE), None);
+            for panel in self.mark(sign.mark, [x0 + 32.0, y + 23.0], IN_A_LINE) {
+                c.panel(&format!("sign.{i}.mark"), "sign", panel, None);
+            }
             c.icon_in(&format!("sign.{i}.icon"), sign.icon, [x0 + 48.0, y + 15.0, 16.0, 16.0], &[]);
             let (color, left) = (hex("#F2F4F8"), x0 + 74.0);
             let mut runs = Vec::new();
@@ -203,8 +205,9 @@ impl Shell {
             let alerts = if target == Target::Destination(Destination::Alerts) { self.agent.alerts } else { 0 };
             let label = if alerts > 0 { format!("{alerts} new") } else { label.to_string() };
             if alerts > 0 {
-                let mark = self.mark(Mark::Alerts { held: self.agent.focus }, [x + 50.0, top + 13.0], IN_A_LINE);
-                c.panel(&format!("dest.{name}.mark"), "sign", mark, None);
+                for panel in self.mark(Mark::Alerts { held: self.agent.focus }, [x + 50.0, top + 13.0], IN_A_LINE) {
+                    c.panel(&format!("dest.{name}.mark"), "sign", panel, None);
+                }
             }
             let w = c.measure(&label, 11.5, 500, 0.0);
             c.text(&format!("dest.{name}.label"), &label, x + (81.0 - w) * 0.5, top + 35.0, 11.5, 500, 0.0, hex("#9AA3AF"));
@@ -310,7 +313,7 @@ impl Shell {
         let ring_box = [x + 10.0, y + 10.0, 38.0, 38.0];
         let (level, detail) = (battery.percent as f32 / 100.0, battery_detail(battery));
         self.draw_tile(c, [x, y], "battery", "Battery", &detail, true, &Target::Battery);
-        let arc = if level <= 0.10 { hex("#F5A524") } else { hex("#F2F4F8") };
+        let arc = self.low_battery().map_or(hex("#F2F4F8"), |low| self.low_color(low));
         widgets::ring(c, "tile.battery.ring", ring_box, level, arc);
         widgets::chip(c, "tile.battery.chip", ring_box, hex("#2B3037"));
         self.card.hits.push(Target::Battery, [x, y, TILE, 58.0]);

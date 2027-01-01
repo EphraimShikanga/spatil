@@ -82,15 +82,14 @@ fn local_date() -> Option<(i32, i32, i32)> {
     Some((tm.tm_wday, tm.tm_mday, tm.tm_mon))
 }
 
-/// What the orb's amber arc is about, in words.
+/// What the orb's amber arc is about besides the battery, in words.
 fn trouble(modules: &[ModuleState]) -> Vec<String> {
     modules
         .iter()
         .filter(|m| m.urgent)
         .filter_map(|m| match m.id {
             ModuleId::Network => Some("No network".to_string()),
-            ModuleId::Battery => Some(format!("Battery low: {}%", (m.level.unwrap_or(0.0) * 100.0).round())),
-            ModuleId::Bluetooth | ModuleId::Audio | ModuleId::Tray(_) | ModuleId::Orb => None,
+            ModuleId::Battery | ModuleId::Bluetooth | ModuleId::Audio | ModuleId::Tray(_) | ModuleId::Orb => None,
         })
         .collect()
 }
@@ -245,6 +244,7 @@ impl SpatilState {
         self.shell.system.sound = self.sound_shown();
         self.shell.system.levels = self.levels_shown();
         self.shell.system.power = self.power_shown();
+        self.shell.battery_reads(self.battery_reading());
         self.shell.system.session = system::Session {
             gates: self.logind.gates.map(|g| system::Gates {
                 sleep: g.sleep,
@@ -326,6 +326,10 @@ impl SpatilState {
                 Profiles::Absent => None,
                 Profiles::Present { active, available } => Some((active.map(Profile::index), *available)),
             },
+            when_empty: p.when_empty.map(|does| match does {
+                power_profiles::WhenEmpty::TurnsOff => system::WhenEmpty::TurnsOff,
+                power_profiles::WhenEmpty::Sleeps => system::WhenEmpty::Sleeps,
+            }),
         }
     }
 
@@ -401,6 +405,7 @@ impl SpatilState {
             Request::Display(request) => self.display_request(request),
             Request::AppVolume(i, value) => self.set_slider(Slider::App(i), value),
             Request::SoundOutput(i) => self.choose_sound_output(i),
+            Request::BatteryNotice(text) => self.battery_notice(text),
             Request::PowerMode(i) => self.set_power_profile(i),
             Request::ReadRunning => self.read_running_commands(),
             Request::Session(command) => self.session_command(command),

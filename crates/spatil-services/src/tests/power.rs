@@ -28,14 +28,6 @@ fn without_upowers_name_the_level_is_rounded_to_a_stock_icon() {
 }
 
 #[test]
-fn only_a_draining_battery_is_urgent() {
-    assert!(battery(9.0, false).urgent());
-    assert!(!battery(9.0, true).urgent(), "charging is not an emergency");
-    assert!(!battery(80.0, false).urgent());
-    assert!(!BatteryStatus::absent().urgent());
-}
-
-#[test]
 fn a_desktop_without_a_battery_reports_no_level() {
     assert_eq!(BatteryStatus::absent().level(), None);
     assert_eq!(BatteryStatus::absent().summary(), "No battery");

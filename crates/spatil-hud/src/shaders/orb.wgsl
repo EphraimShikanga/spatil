@@ -59,6 +59,7 @@ struct OrbUniform {
     level: vec4<f32>,
     // Tucked in a corner: opacity, how far the hour marks between the quarters show, stroke width.
     small: vec4<f32>,
+    warn_color: vec4<f32>,
 };
 
 @group(0) @binding(0)
@@ -439,7 +440,7 @@ fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
 
         if (orb.warn > 0.001) {
             let band = arc_sd(p, 24.5 * UNIT, TAU * 5.0 / 12.0, TAU / 6.0) - 1.3 * UNIT;
-            f = over(f, vec4<f32>(orb.amber.rgb, fill(band, aa) * orb.warn));
+            f = over(f, vec4<f32>(orb.warn_color.rgb, fill(band, aa) * orb.warn));
         }
 
         if (orb.agent_c.y > 0.001) {

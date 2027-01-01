@@ -289,7 +289,8 @@ impl Shell {
         for (i, (mark, text)) in self.tooltip.lines.iter().enumerate() {
             let (mut x, y) = (rect[0] + pad[0], rect[1] + pad[1] + line * i as f32);
             if let Some(mark) = mark {
-                panels.push(self.mark(*mark, [x + IN_A_LINE * 0.5, y + LINE * 0.5 + 1.0], IN_A_LINE).alpha(alpha));
+                let mark = self.mark(*mark, [x + IN_A_LINE * 0.5, y + LINE * 0.5 + 1.0], IN_A_LINE);
+                panels.extend(mark.into_iter().map(|panel| panel.alpha(alpha)));
             }
             if orb {
                 x += IN_A_LINE + TO_WORDS;

@@ -3,7 +3,8 @@ use std::sync::Arc;
 use smithay::reexports::calloop::LoopHandle;
 use smithay::reexports::calloop::channel::{Event, channel};
 use spatil_services::power::{self, BatteryStatus, BatteryUpdate};
-use spatil_services::power_profiles::{self, Charge, PowerEvent, PowerRequest, Profiles};
+use spatil_services::power_profiles::{self, Charge, PowerEvent, PowerRequest, Profiles, WhenEmpty};
+use spatil_shell::low_battery::{Reading, Supply};
 use spatil_services::tray::TrayPixmap;
 
 use crate::shell::control::Battery;
@@ -17,11 +18,12 @@ pub struct PowerLive {
     pub seconds: i64,
     pub health: Option<f64>,
     pub profiles: Profiles,
+    pub when_empty: Option<WhenEmpty>,
 }
 
 impl Default for PowerLive {
     fn default() -> Self {
-        Self { charge: Charge::Unknown, seconds: 0, health: None, profiles: Profiles::Absent }
+        Self { charge: Charge::Unknown, seconds: 0, health: None, profiles: Profiles::Absent, when_empty: None }
     }
 }
 
@@ -58,6 +60,7 @@ pub fn init_power(loop_handle: &LoopHandle<'static, SpatilState>) -> Option<std:
             match event {
                 PowerEvent::Profiles(profiles) => state.power.profiles = profiles,
                 PowerEvent::Health(health) => state.power.health = health,
+                PowerEvent::WhenEmpty(does) => state.power.when_empty = does,
             }
         }
     });
@@ -76,12 +79,24 @@ fn reading(status: &BatteryStatus) -> Battery {
     }
 }
 
+impl SpatilState {
+    /// What the two warnings go by: the same number as everyone is shown.
+    pub(crate) fn battery_reading(&self) -> Option<Reading> {
+        let battery = self.battery_status.as_ref()?;
+        let supply = match self.power.charge {
+            Charge::Discharging => Supply::Draining,
+            Charge::Charging | Charge::Full | Charge::Pending => Supply::Plugged,
+            Charge::Unknown => Supply::Unsure,
+        };
+        Some(Reading { percent: battery.percent, seconds: battery.seconds, supply })
+    }
+}
+
 fn module(status: &BatteryStatus, icon: Option<TrayPixmap>) -> ModuleState {
     let mut module = ModuleState::new(ModuleId::Battery);
     module.icon = icon.map(Arc::new);
     module.level = status.level();
-    module.active = !status.urgent();
-    module.urgent = status.urgent();
+    module.active = true;
     module.label = status.summary();
     module.tooltip = status.summary();
     module.title = "Battery".to_string();

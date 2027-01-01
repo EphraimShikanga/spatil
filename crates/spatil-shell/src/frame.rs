@@ -18,8 +18,9 @@ pub struct OrbFrame {
     pub card_radius: f32,
     /// Smooth-union distance in pixels between the orb disc and the card.
     pub blend: f32,
-    /// A native module in trouble: the amber arc at six.
+    /// A native module in trouble: the arc at six, in this colour.
     pub warn: f32,
+    pub warn_color: [f32; 4],
     /// Dial angle pointing from the orb toward the screen, where the alerts dot sits.
     pub facing: f32,
     pub agent: crate::agent::AgentLook,
@@ -87,5 +88,6 @@ pub fn uniform(frame: &OrbFrame, params: &OrbParams, screen: [f32; 2], k: f32) -
         band_highlight: frame.band.highlight,
         level: [frame.level.dial, frame.level.muted, frame.level.plain_strip, frame.kept],
         small: [frame.small[0], frame.small[1], frame.small[2], 0.0],
+        warn_color: frame.warn_color,
     }
 }

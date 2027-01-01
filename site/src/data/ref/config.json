@@ -1685,6 +1685,35 @@
       "description": [
         {
           "kind": "p",
+          "text": "The orb warns twice while the battery runs down: first in passing, then, in red, until you close it or plug the charger in. What the computer does at the very end is UPower's choice."
+        }
+      ],
+      "keys": [
+        {
+          "description": [],
+          "name": "warn_at",
+          "optional": false,
+          "summary": "percent left at the first warning (5 to 50)",
+          "type": "integer",
+          "value": "15"
+        },
+        {
+          "description": [],
+          "name": "last_warn_at",
+          "optional": false,
+          "summary": "percent left at the last one (2 to 20, and less than warn_at)",
+          "type": "integer",
+          "value": "5"
+        }
+      ],
+      "name": "battery"
+    },
+    {
+      "array": false,
+      "commented": false,
+      "description": [
+        {
+          "kind": "p",
           "text": "Spatil's own idle stages, each in seconds since your last input (0 skips the stage): the screen dims and the world steps back, with a countdown on the orb, then it locks (with `lock_command`), the screen goes off, and the system suspends. Any input brings everything back; input while dimmed reaches the window as usual. A video you can see (an app's idle inhibitor) or Keep awake in the control centre holds every stage off. Once locked, the screen goes off `locked_screen_off_after` seconds after the later of your last input and the lock. Battery or AC comes from UPower. `spatil msg idle_status` shows where you are, and the IPC socket emits an \"idle\" event at every stage. While another desktop is in front (Ctrl+Alt+F1..F12), only the lock runs."
         },
         {

@@ -135,3 +135,10 @@ fn battery_devices_parse_from_upower_properties() {
     assert!(BatteryDevice::from_properties(&props).is_system_battery());
     assert_eq!(BatteryDevice::from_properties(&HashMap::new()), device(0, false, 0.0, 0.0));
 }
+
+#[test]
+fn what_an_empty_battery_does_is_what_the_system_can_do() {
+    assert_eq!(WhenEmpty::from_action("PowerOff"), Some(WhenEmpty::TurnsOff));
+    assert_eq!(WhenEmpty::from_action("Hibernate"), Some(WhenEmpty::Sleeps));
+    assert_eq!(WhenEmpty::from_action("Ignore"), None);
+}

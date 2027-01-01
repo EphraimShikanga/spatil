@@ -461,6 +461,12 @@ enabled = true                    # false: another program does the asking, such
 silent_s = 5                      # seconds it may say nothing before its window darkens and offers "Wait" and
                                   # "Close it" (3 to 60; 0: never)
 
+# The orb warns twice while the battery runs down: first in passing, then, in red, until you
+# close it or plug the charger in. What the computer does at the very end is UPower's choice.
+[battery]
+warn_at = 15                      # percent left at the first warning (5 to 50)
+last_warn_at = 5                  # percent left at the last one (2 to 20, and less than warn_at)
+
 # Spatil's own idle stages, each in seconds since your last input (0 skips the stage):
 # the screen dims and the world steps back, with a countdown on the orb, then it locks
 # (with `lock_command`), the screen goes off, and the system suspends. Any input brings

@@ -31,6 +31,8 @@ pub struct OrbPalette {
     pub hand_ink: [f32; 4],
     pub dark: [f32; 4],
     pub amber: [f32; 4],
+    /// The last warning.
+    pub red: [f32; 4],
     pub quiet: [f32; 4],
     pub deep: [f32; 4],
     pub face_hover: [f32; 4],
@@ -60,6 +62,7 @@ impl OrbPalette {
             hand_ink: parse_hex_color("#F3F5F8"),
             dark: parse_hex_color("#0B0D10"),
             amber: parse_hex_color("#F5A524"),
+            red: parse_hex_color("#FF6369"),
             quiet: parse_hex_color("#9AA3AF"),
             // The crown's placeholder art, until real art loads.
             deep: parse_hex_color("#C2703D"),
@@ -157,6 +160,8 @@ pub struct OrbUniform {
     pub band_highlight: [f32; 4],
     pub level: [f32; 4],
     pub small: [f32; 4],
+    /// The arc at six.
+    pub warn_color: [f32; 4],
 }
 
 pub struct OrbPipeline {

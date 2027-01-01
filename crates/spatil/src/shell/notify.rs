@@ -40,6 +40,8 @@ pub struct NotifyLive {
     /// Decoded app icons by name, re-uploaded whenever the renderer lost them.
     icons: HashMap<String, IconPixmap>,
     expiry: Option<(u64, RegistrationToken)>,
+    /// The battery's warning under Alerts, by id.
+    battery: Option<u32>,
     /// The rim-dot count last written, so a count set over IPC holds until the model changes.
     waiting: Option<usize>,
     /// The cards as last drawn: a click's index means these, even if a Notify has since
@@ -181,11 +183,19 @@ impl SpatilState {
                 if let Some(file) = incoming.opens.take() {
                     self.notify.opens.insert(incoming.id, file);
                 }
+                // It has been on the screen, and may be out of date by now.
+                let quiet = incoming.battery;
+                if quiet && self.shell.low_battery().is_none() {
+                    return self.notify.closed(vec![incoming.id], CloseReason::Dismissed);
+                }
+                if quiet {
+                    self.notify.battery = Some(incoming.id);
+                }
                 let n = notification(incoming);
                 let font = self.shell.theme.font.clone();
                 self.notify.fitted.insert(n.id, markup::fit_body(&spans(&n.body), &font));
                 let urgency = n.urgency;
-                match self.notify.model.notify(n, self.holds_messages()) {
+                match self.notify.model.notify(n, quiet || self.holds_messages()) {
                     Arrival::Banner { id, hold_ms } => {
                         let showing = self.shell.banner.arrival.as_ref().and_then(|(a, _)| self.notify.model.get(a.id)).map(|n| n.urgency);
                         if notify_model::takes_banner(showing, urgency)
@@ -382,9 +392,25 @@ impl SpatilState {
     /// A notice from Spatil itself, through the notifications worker like any other.
     /// A click on it opens `file`.
     pub fn post_own_notice(&mut self, summary: &str, body: &str, file: Option<std::path::PathBuf>) {
-        let sent = self.notify.requests.as_ref().is_some_and(|tx| {
-            tx.send(NotifyRequest::Post { summary: summary.to_string(), body: body.to_string(), opens: file }).is_ok()
-        });
+        self.post(NotifyRequest::Post { summary: summary.to_string(), body: body.to_string(), opens: file, battery: false });
+    }
+
+    /// The battery's warning as a line under Alerts, or nothing of it any more.
+    pub(crate) fn battery_notice(&mut self, text: Option<[String; 2]>) {
+        if let Some(id) = self.notify.battery.take()
+            && self.notify.model.remove(id)
+        {
+            self.close_notifications(vec![id], CloseReason::Dismissed);
+        }
+        if let Some([summary, body]) = text {
+            self.post(NotifyRequest::Post { summary, body, opens: None, battery: true });
+        }
+    }
+
+    fn post(&mut self, notice: NotifyRequest) {
+        let NotifyRequest::Post { summary, body, .. } = &notice else { return };
+        let (summary, body) = (summary.clone(), body.clone());
+        let sent = self.notify.requests.as_ref().is_some_and(|tx| tx.send(notice).is_ok());
         if !sent {
             tracing::info!("no notifications worker to show {summary:?}: {body}");
         }

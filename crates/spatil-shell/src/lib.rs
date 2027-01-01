@@ -14,6 +14,7 @@ pub mod frame;
 pub mod geom;
 pub mod idle;
 pub mod level;
+pub mod low_battery;
 pub mod markup;
 pub mod menu;
 pub mod module;
@@ -79,6 +80,8 @@ pub struct Theme {
     pub timer_line_width: f32,
     /// A finished timer also shows over a fullscreen window and with Focus on.
     pub timer_interrupts: bool,
+    /// Percent left at the first and the last warning.
+    pub battery_warns_at: [f32; 2],
 }
 
 impl Theme {
@@ -99,6 +102,7 @@ impl Theme {
             timer_line: config.timer.line,
             timer_line_width: config.timer.line_width,
             timer_interrupts: config.timer.interrupts,
+            battery_warns_at: [config.battery.warn_at, config.battery.last_warn_at],
         }
     }
 }
@@ -123,7 +127,7 @@ pub struct Shell {
     pub focused: bool,
     /// The gap round them, in the shell's units.
     pub gap: f32,
-    /// What the amber arc is about.
+    /// What the amber arc is about, besides a low battery.
     pub trouble: Vec<String>,
     pub recording: Option<recording::Running>,
     pub reach: Reach,
@@ -161,6 +165,7 @@ pub struct Shell {
     pub password: password::PasswordRuntime,
     pub level: LevelRuntime,
     pub timer: timer::TimerRuntime,
+    pub battery: low_battery::BatteryRuntime,
     pub menu: MenuRuntime,
     pub tooltip: TooltipRuntime,
     chooser: Chooser,
@@ -219,6 +224,7 @@ impl Shell {
             password: Default::default(),
             level: LevelRuntime::default(),
             timer: timer::TimerRuntime::default(),
+            battery: Default::default(),
             menu: MenuRuntime::default(),
             tooltip: TooltipRuntime::default(),
             chooser: Chooser::default(),
@@ -245,10 +251,10 @@ impl Shell {
         self.capture = sample::Capture::default();
     }
 
-    /// Off the screen, as something else has all of it. An open drawer comes out over that, and so does a
-    /// timer that is over.
+    /// Off the screen, as something else has all of it. An open drawer comes out over that, and so do a
+    /// timer that is over and a low battery.
     pub(crate) fn away(&self) -> bool {
-        self.stands_aside && !self.orb_taken() && !self.timer_shows()
+        self.stands_aside && !self.orb_taken() && !self.shows_over()
     }
 
     /// The app drawer or the card that asks for a password has the orb, or is about to.
@@ -300,14 +306,18 @@ impl Shell {
             || self.label_waits()
             || self.orb_taken()
             || self.timer.is_running()
+            || self.battery_warns().is_some()
             || self.recording.is_some()
     }
 
     /// Draws everything but the overlay into the HUD's base layer.
     pub fn draw(&mut self, hud: &mut HudRenderer) {
         let open = self.frame.as_ref().map_or(0.0, |frame| frame.open);
+        let low = self.low_battery();
+        let warn_color = self.low_color(low.unwrap_or(low_battery::Low::First));
         if let Some(frame) = self.frame.as_mut() {
-            frame.warn = !self.trouble.is_empty() as u8 as f32;
+            frame.warn = (low.is_some() || !self.trouble.is_empty()) as u8 as f32;
+            frame.warn_color = warn_color;
         }
         self.module_slots.clear();
         hud.tray_layout.clear();

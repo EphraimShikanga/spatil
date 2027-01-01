@@ -95,6 +95,14 @@ pub struct Power {
     pub detail: String,
     /// The chosen mode and which answer; none without a power-profiles daemon.
     pub modes: Option<(Option<usize>, [bool; 3])>,
+    /// What the system does by itself when the battery is empty.
+    pub when_empty: Option<WhenEmpty>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum WhenEmpty {
+    TurnsOff,
+    Sleeps,
 }
 
 /// Which session actions the system allows.
@@ -303,6 +311,8 @@ pub enum Request {
     StopSharing,
     /// The system's own settings for a module.
     Launch(crate::module::ModuleId),
+    /// The battery's warning goes under Alerts, or is no longer true.
+    BatteryNotice(Option<[String; 2]>),
     Settings,
     KeepAwake(bool),
     NightLight(bool),

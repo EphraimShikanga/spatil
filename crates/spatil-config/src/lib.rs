@@ -1,6 +1,7 @@
 //! Spatil's configuration: the schema, loading and editing it, and keybinding parsing.
 
 mod apps;
+mod battery;
 mod bootstrap;
 mod capture;
 mod corner;
@@ -19,6 +20,7 @@ mod state;
 mod x11;
 
 pub use apps::{Apps, Passwords};
+pub use battery::BatteryWarnings;
 pub use bootstrap::{EXAMPLE_CONFIG, bootstrap_config_dir};
 pub use capture::{Capture, CaptureState, Quality, Recording, RecordingState};
 pub use corner::Corner;
@@ -61,6 +63,7 @@ pub struct SpatilConfig {
     pub x11: X11,
     pub passwords: Passwords,
     pub apps: Apps,
+    pub battery: BatteryWarnings,
     pub night_light: NightLightConfig,
     pub idle: IdleConfig,
     pub debug: DebugOptions,
@@ -986,6 +989,7 @@ impl Default for SpatilConfig {
             x11: X11::default(),
             passwords: Passwords::default(),
             apps: Apps::default(),
+            battery: BatteryWarnings::default(),
             night_light: NightLightConfig::default(),
             idle: IdleConfig::default(),
             search: Search::default(),

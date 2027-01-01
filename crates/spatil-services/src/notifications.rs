@@ -64,6 +64,8 @@ pub struct Incoming {
     pub arrived_ms: u64,
     /// Spatil's own only: what a click on it opens.
     pub opens: Option<PathBuf>,
+    /// Spatil's own only: the battery's warning, which has been on the screen.
+    pub battery: bool,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -85,7 +87,7 @@ pub enum NotifyRequest {
     /// Take the name (ReplaceExisting) or let it go ("Use my own shell instead").
     Claim(bool),
     /// Spatil's own notice, with an id from the same pool as the bus's.
-    Post { summary: String, body: String, opens: Option<PathBuf> },
+    Post { summary: String, body: String, opens: Option<PathBuf>, battery: bool },
 }
 
 /// The Alerts absent-state line.
@@ -296,6 +298,7 @@ impl Server {
             expire_timeout,
             arrived_ms: now_ms(),
             opens: None,
+            battery: false,
         };
         let _ = self.events.send(NotifyEvent::Notify(incoming));
         Ok(id)
@@ -459,13 +462,14 @@ pub fn own_notice(id: u32, summary: String, body: String, opens: Option<PathBuf>
         expire_timeout: -1,
         arrived_ms,
         opens,
+        battery: false,
     }
 }
 
 async fn handle(connection: &Connection, shared: &Shared, events: &Sender<NotifyEvent>, request: NotifyRequest) {
-    if let NotifyRequest::Post { summary, body, opens } = request {
+    if let NotifyRequest::Post { summary, body, opens, battery } = request {
         let Ok((id, _)) = shared.ids.lock().map(|mut ids| ids.allocate(0)) else { return };
-        let _ = events.send(NotifyEvent::Notify(own_notice(id, summary, body, opens, now_ms())));
+        let _ = events.send(NotifyEvent::Notify(Incoming { battery, ..own_notice(id, summary, body, opens, now_ms()) }));
         return;
     }
     let Ok(emitter) = SignalEmitter::new(connection, PATH) else { return };

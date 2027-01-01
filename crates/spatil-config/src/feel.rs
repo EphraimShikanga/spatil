@@ -6,6 +6,7 @@ use crate::SpatilConfig;
 pub(crate) fn check(config: &mut SpatilConfig) -> Vec<String> {
     let usual = SpatilConfig::default();
     let wait = config.apps.check();
+    let battery = config.battery.check();
     let (input, animation, shell) = (&mut config.input, &mut config.animation, &mut config.shell);
     let (search, timer) = (&mut config.search, &mut config.timer);
     [
@@ -28,6 +29,7 @@ pub(crate) fn check(config: &mut SpatilConfig) -> Vec<String> {
         format!("{name} = {bad}: expected a number from {low} to {high}; using {usual}")
     })
     .chain(wait)
+    .chain(battery)
     .collect()
 }
 

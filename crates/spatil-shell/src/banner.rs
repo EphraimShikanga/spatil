@@ -12,6 +12,7 @@ use spatil_hud::text::REGULAR;
 use spatil_hud::widgets::{inside, with_alpha};
 
 use crate::agent::{AgentEvent, AgentPhase};
+use crate::low_battery::Low;
 use crate::system::Request;
 use crate::{Next, Shell};
 
@@ -39,6 +40,7 @@ enum Kind {
     Alert,
     /// A timer is over.
     TimeUp,
+    Battery(Low),
     Listening,
     Thinking,
     Plan,
@@ -64,15 +66,19 @@ pub enum BannerButton {
     DoIt,
     Change,
     Undo,
+    SavePower,
+    CloseBattery,
 }
 
 impl BannerButton {
-    fn event(self) -> AgentEvent {
-        match self {
+    /// What it tells the agent, if it is about the agent.
+    fn event(self) -> Option<AgentEvent> {
+        Some(match self {
             Self::DoIt => AgentEvent::DoIt,
             Self::Change => AgentEvent::Change,
             Self::Undo => AgentEvent::Undo,
-        }
+            Self::SavePower | Self::CloseBattery => return None,
+        })
     }
 }
 
@@ -211,7 +217,7 @@ impl Shell {
             return None;
         }
         let arrival = self.banner.arrival.as_ref().filter(|_| !self.stands_aside).map(|_| Kind::Alert);
-        Kind::of(self.agent.phase()).or(arrival).or(self.timer_over().map(|_| Kind::TimeUp))
+        Kind::of(self.agent.phase()).or(arrival).or(self.battery_warns().map(Kind::Battery)).or(self.timer_over().map(|_| Kind::TimeUp))
     }
 
     /// `demo_alert`: the next demo notification arrives. With Focus on nothing
@@ -264,6 +270,7 @@ impl Shell {
         let kind = if kind == Some(Kind::Alert) && self.banner.arrival.is_none() { None } else { kind };
         let target = match kind {
             Some(Kind::Alert | Kind::TimeUp) => ALERT,
+            Some(Kind::Battery(low)) => self.battery_banner(low),
             Some(Kind::Plan) => [PLAN_W, self.banner_plan().height, PLAN_R],
             Some(Kind::Answering) => [ANSWER_W, PILL[1], PILL[2]],
             Some(_) => PILL,
@@ -287,12 +294,13 @@ impl Shell {
         if kind == Some(Kind::TimeUp) {
             self.timer_seen();
         }
-        Next::moving(moves).or(Next::at(folds))
+        let warns = self.tick_battery(matches!(kind, Some(Kind::Battery(_))), dt_ms);
+        Next::moving(moves).or(Next::at(folds)).or(warns)
     }
 
-    /// An agent banner (not an arrival or a timer) is out or on its way.
+    /// An agent banner (not a message, a timer or the battery) is out or on its way.
     pub fn voice_banner_out(&self) -> bool {
-        !self.banner.held_back && self.banner_kind().is_some_and(|k| !matches!(k, Kind::Alert | Kind::TimeUp))
+        !self.banner.held_back && self.banner_kind().is_some_and(|k| !matches!(k, Kind::Alert | Kind::TimeUp | Kind::Battery(_)))
     }
 
     /// Ends an arrival's hold now: it folds into its rim dot on the next tick.
@@ -332,8 +340,12 @@ impl Shell {
             return true;
         }
         let hit = self.banner.buttons.iter().find(|(_, r)| inside(*r, point)).map(|(b, _)| *b);
+        if let Some(Kind::Battery(low)) = self.banner.shown {
+            self.press_battery(low, hit);
+            return true;
+        }
         if let Some(button) = hit
-            && self.agent.apply(button.event())
+            && button.event().is_some_and(|event| self.agent.apply(event))
             && button == BannerButton::Undo
         {
             self.ask(Request::AgentUndo);
@@ -377,7 +389,7 @@ impl Shell {
             frame.card_radius = r;
             frame.blend = 96.0 * opacity * (1.0 - opacity);
             frame.surface_alpha = opacity;
-            frame.shadow = if matches!(self.banner.shown, Some(Kind::Alert | Kind::TimeUp)) {
+            frame.shadow = if matches!(self.banner.shown, Some(Kind::Alert | Kind::TimeUp | Kind::Battery(_))) {
                 // CSS `0 18px 44px rgba(0,0,0,0.55)`
                 [0.55 * opacity, 18.0, 44.0]
             } else {
@@ -403,6 +415,13 @@ impl Shell {
             self.draw_arrival(hud, corner, rect, alpha, rise);
             return;
         }
+        if let Kind::Battery(low) = kind {
+            let right = matches!(corner, Corner::TopRight | Corner::BottomRight);
+            let (far, near) = (20.0, ORB_PAD);
+            let x = rect[0] + if right { far } else { near };
+            self.banner.buttons = self.draw_battery_banner(hud, low, [x, rect[1] + rise, rect[2] - far - near], alpha);
+            return;
+        }
         let ink = Ink::new(self.params.body_color);
         let font = self.theme.font.clone();
         let mut panels = std::mem::take(&mut hud.panels);
@@ -411,7 +430,7 @@ impl Shell {
         let paint = Paint { font: &font, alpha };
 
         match kind {
-            Kind::Alert | Kind::TimeUp => {}
+            Kind::Alert | Kind::TimeUp | Kind::Battery(_) => {}
             Kind::Listening | Kind::Thinking => {
                 let listening = kind == Kind::Listening;
                 let label = if listening { "Listening · let go to send" } else { "Thinking" };

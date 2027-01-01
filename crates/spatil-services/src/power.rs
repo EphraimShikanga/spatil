@@ -9,7 +9,6 @@ use super::tray::icon::icon_source;
 
 const SERVICE: &str = "org.freedesktop.UPower";
 const DISPLAY_DEVICE: &str = "/org/freedesktop/UPower/devices/DisplayDevice";
-const LOW: f64 = 15.0;
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct BatteryStatus {
@@ -51,10 +50,6 @@ impl BatteryStatus {
 
     pub fn level(&self) -> Option<f32> {
         self.present.then(|| (self.percentage / 100.0).clamp(0.0, 1.0) as f32)
-    }
-
-    pub fn urgent(&self) -> bool {
-        self.present && !self.charging && !self.full && self.percentage <= LOW
     }
 
     pub fn detail(&self) -> String {

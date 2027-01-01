@@ -50,8 +50,6 @@ pub struct TimerRuntime {
     over: Option<String>,
     /// That has been on the screen.
     seen: bool,
-    /// It was closed over a fullscreen window, and is on its way out.
-    pub(crate) leaves: bool,
 }
 
 /// A number and its unit in one word, such as "90s" or "1.5h", or only one of the two.
@@ -144,7 +142,7 @@ fn article(number: &str) -> &'static str {
 }
 
 /// What is left, in the units that matter: "1 hour 5 minutes", "6 minutes", "40 seconds".
-fn left(ms: u64) -> String {
+pub(crate) fn left(ms: u64) -> String {
     // Minutes are rounded up, so "1 minute" is never less than one.
     let ms = if ms > MINUTE { ms.div_ceil(MINUTE) * MINUTE } else { ms };
     let parts = parts(ms).into_iter().filter(|(n, _)| *n > 0).map(|(n, unit)| format!("{n} {unit}{}", if n == 1 { "" } else { "s" }));
@@ -200,7 +198,7 @@ impl TimerRuntime {
             && let Some(running) = self.running.take()
         {
             let what = if running.name.is_empty() { format!("Your {} timer", lasting(running.lasts)) } else { running.name };
-            (self.over, self.seen, self.leaves) = (Some(what), false, false);
+            (self.over, self.seen) = (Some(what), false);
         }
     }
 
@@ -214,9 +212,6 @@ impl Shell {
     pub(crate) fn tick_timer(&mut self) -> Next {
         self.timer.line = self.theme.timer_line;
         self.timer.tick();
-        if self.timer.leaves && (!self.stands_aside || self.gone_into_the_corner()) {
-            self.timer.leaves = false;
-        }
         let Some((left, _)) = self.timer.left() else { return Next::Rest };
         let said = self.drawer.out() || self.tooltip.visible();
         let says = if said { self.after(SECOND as f64) } else { Next::Rest };
@@ -249,22 +244,16 @@ impl Shell {
         self.timer.over.as_deref().filter(|_| !waits)
     }
 
-    /// Its end has the shell on the screen over a fullscreen window.
-    pub(crate) fn timer_shows(&self) -> bool {
-        self.timer_over().is_some() || self.timer.leaves
-    }
-
     pub(crate) fn timer_seen(&mut self) {
-        if self.stands_aside && !self.timer.seen {
-            self.come_from_the_corner();
+        if !std::mem::replace(&mut self.timer.seen, true) {
+            self.come_over();
         }
-        self.timer.seen = true;
     }
 
     /// Someone has read that the time is up.
     pub(crate) fn close_timer(&mut self) {
         if self.timer.seen && self.timer.over.take().is_some() {
-            self.timer.leaves = self.stands_aside;
+            self.leave_again();
         }
     }
 

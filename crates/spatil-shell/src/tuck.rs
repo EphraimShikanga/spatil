@@ -40,6 +40,10 @@ pub enum Reach {
 pub struct Tuck {
     small: Eased,
     near: bool,
+    /// What showed over a fullscreen window was closed, and the orb is on its way out.
+    leaves: bool,
+    /// The orb is there with something over a fullscreen window.
+    over: bool,
 }
 
 /// The orb as it is drawn: its box, and what its small size does to its look.
@@ -147,8 +151,12 @@ impl Shell {
         let (far, room) = self.corner_reach();
         self.tuck.near = stays_near(self.tuck.near, far, room, self.reach);
 
-        let whole = match self.stands_aside && self.timer_shows() {
-            true => !self.timer.leaves || self.banner.shows(),
+        if self.tuck.leaves && (!self.stands_aside || self.gone_into_the_corner()) {
+            self.tuck.leaves = false;
+        }
+        self.tuck.over &= self.stands_aside && self.shows_over();
+        let whole = match self.stands_aside && self.shows_over() {
+            true => !self.tuck.leaves || self.banner.shows(),
             false => !self.focused || self.tuck.near || self.orb_held() || self.orb_needed(),
         };
         let target = !whole as u8 as f32;
@@ -202,9 +210,26 @@ impl Shell {
         self.tuck.small.value > 0.99
     }
 
-    /// Off the screen until now, it grows out of its corner.
-    pub(crate) fn come_from_the_corner(&mut self) {
-        self.tuck.small.snap(1.0);
+    /// What is important enough has the shell on the screen over a fullscreen window.
+    pub(crate) fn shows_over(&self) -> bool {
+        self.timer_over().is_some() || self.battery_warns().is_some() || self.tuck.leaves
+    }
+
+    /// Something shows over a fullscreen window. Off the screen until now, the orb grows out of its corner.
+    pub(crate) fn come_over(&mut self) {
+        if self.stands_aside && !self.tuck.over {
+            self.tuck.small.snap(1.0);
+        }
+        (self.tuck.over, self.tuck.leaves) = (self.stands_aside, false);
+    }
+
+    /// That was closed: the orb goes back, unless something else still needs it.
+    pub(crate) fn leave_again(&mut self) {
+        self.tuck.leaves = self.stands_aside && self.timer_over().is_none() && self.battery_warns().is_none();
+    }
+
+    pub(crate) fn stay_away(&mut self) {
+        self.tuck.leaves = false;
     }
 
     /// The piece of its rim the orb leaves in the gap, wrapped round its corner. The light has the corner while

@@ -7,6 +7,7 @@ use spatil_hud::render::panel::{Dot, PanelInstance};
 use spatil_hud::widgets::{hex, mix, with_alpha};
 
 use crate::Shell;
+use crate::low_battery::{Low, battery_shape};
 use crate::card::Target;
 use crate::sample::PrivacyRow;
 use crate::tuck::{CLOCK, CLOCK_IN};
@@ -27,6 +28,7 @@ pub enum Mark {
     /// Someone sees or hears you.
     Watched,
     Trouble,
+    Battery(Low),
     Alerts { held: bool },
     Timer,
     Awake,
@@ -46,7 +48,7 @@ pub struct Sign {
 }
 
 impl Sign {
-    fn new(mark: Mark, text: impl Into<String>) -> Self {
+    pub(crate) fn new(mark: Mark, text: impl Into<String>) -> Self {
         Self { mark, app: None, text: text.into(), more: None, icon: "", goes: None, stops: None }
     }
 
@@ -99,6 +101,7 @@ impl Shell {
                 ..Sign::new(Mark::Watched, does(row))
             });
         }
+        out.extend(self.battery_sign());
         out.extend(self.trouble.iter().map(|text| Sign::new(Mark::Trouble, text)));
         let held = self.agent.focus;
         out.extend(alerts_text(self.agent.alerts, held).map(|text| Sign::new(Mark::Alerts { held }, text)));
@@ -118,17 +121,18 @@ impl Shell {
         rows.retain(|sign| match sign.mark {
             Mark::Watched | Mark::Timer => true,
             Mark::Awake => !self.kept_by.is_empty(),
-            Mark::Trouble | Mark::Alerts { .. } => false,
+            Mark::Trouble | Mark::Battery(_) | Mark::Alerts { .. } => false,
         });
         rows
     }
 
     /// `mark` as the orb shows it, `size` across.
-    pub(crate) fn mark(&self, mark: Mark, centre: [f32; 2], size: f32) -> PanelInstance {
+    pub(crate) fn mark(&self, mark: Mark, centre: [f32; 2], size: f32) -> Vec<PanelInstance> {
         let palette = &self.params.palette;
         let accent = self.params.accent_color;
         let rect = [centre[0] - size * 0.5, centre[1] - size * 0.5, size, size];
-        match mark {
+        vec![match mark {
+            Mark::Battery(low) => return battery_shape(centre, size * 1.2, low, self.low_color(low)).into(),
             Mark::Watched => PanelInstance::dot(centre, Dot::ringed(size, palette.amber)),
             Mark::Alerts { held: false } => PanelInstance::dot(centre, Dot::plain(size * 0.7, accent)),
             Mark::Alerts { held: true } => PanelInstance::dot(centre, Dot::hollow(size * 0.7, palette.quiet)),
@@ -138,7 +142,7 @@ impl Shell {
                 let line = [rect[0], centre[1] - 1.5, size, 3.0];
                 PanelInstance::fill(line, 1.5, mix(accent, hex("#F2F4F8"), 0.4))
             }
-        }
+        }]
     }
 
     /// Where the light is and how large: on the orb, or in the corner that is left of it.
@@ -180,6 +184,14 @@ impl Shell {
             let alpha = look.alert * frame.small[0];
             if alpha > 0.01 {
                 hud.panels.push(PanelInstance::dot(centre, dot).alpha(alpha));
+            }
+            // On a small orb there is no room for it, and the arc is still there.
+            let room = frame.small[0] * frame.small[1] * (1.0 - look.fold.max(frame.level.dial));
+            if let Some(low) = self.low_battery().filter(|_| room > 0.01) {
+                let centre = [frame.rect[0] + half, frame.rect[1] + half + 14.6 * unit];
+                let behind = [centre[0] - 11.0 * unit, centre[1] - 7.0 * unit, 22.0 * unit, 14.0 * unit];
+                hud.panels.push(PanelInstance::fill(behind, 4.0 * unit, self.params.body_color).alpha(room));
+                hud.panels.extend(battery_shape(centre, 17.5 * unit, low, self.low_color(low)).map(|panel| panel.alpha(room)));
             }
         }
         let lit = self.agent.privacy_light();

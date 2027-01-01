@@ -75,7 +75,7 @@ fn pictures(out_dir: &Path, behind: &Path) -> Result<(), String> {
         f.agent.privacy = !shot.rows.is_empty();
         let row = |&(app, does, icon): &(&str, &'static str, &'static str)| PrivacyRow { does, app: app.into(), icon, stoppable: does != "sees you", silenced: false };
         f.demo.privacy = shot.rows.iter().map(row).collect();
-        f.trouble = if shot.trouble { vec!["Battery low: 9%".into()] } else { Vec::new() };
+        f.trouble = if shot.trouble { vec!["No network".into()] } else { Vec::new() };
         f.card.keep_awake = false;
         f.timer = Default::default();
         if shot.timer {

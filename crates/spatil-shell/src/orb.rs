@@ -233,6 +233,7 @@ impl Shell {
             card_radius: half * FACE,
             blend: 0.0,
             warn: 0.0,
+            warn_color: self.params.palette.amber,
             facing: self.orb_corner().facing(),
             agent: look,
             crown: Default::default(),
@@ -453,8 +454,8 @@ impl Shell {
     }
 
     pub fn open_orb(&mut self) {
-        self.close_timer();
-        self.timer.leaves = false;
+        self.close_over();
+        self.stay_away();
         self.orb.expanded = true;
         self.ask(Request::CardOpened);
     }
@@ -553,6 +554,7 @@ impl Shell {
             "drawer": self.drawer_report(),
             "password": self.password_report(),
             "timer": self.timer.report(),
+            "battery": self.battery.report(),
         })
     }
 
@@ -626,7 +628,7 @@ impl Shell {
             Press::Hold => {}
             Press::Pending if self.orb.expanded => self.close_orb(),
             // Over a fullscreen window the orb is only there with what is over.
-            Press::Pending if self.stands_aside => self.close_timer(),
+            Press::Pending if self.stands_aside => self.close_over(),
             Press::Pending => self.open_orb(),
             Press::Drag => {
                 if let Some(pos) = self.orb.pos {
