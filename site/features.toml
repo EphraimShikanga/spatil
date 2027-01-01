@@ -1144,12 +1144,14 @@ needs = "spatil-lock, whose clock and password box it shares."
 slug = "closing-down"
 name = "Shutting down asks your apps first"
 chapter = "laptop"
-status = "idea"
+status = "works"
+shipped = 2027-01-01
 phase = ""
-source = "Ideas #17"
-summary = "Each app is asked to close, and its light goes out as it does. One with unsaved work stays lit, and you choose: go to it, or shut down anyway."
+source = "world"
+summary = "Every app is asked to close before the computer shuts down, restarts or logs you out. One with unsaved work stays lit, and you choose: answer it, go to it, or shut down anyway."
 demo = "none"
-needs = "A way to tell which app is still holding on to unsaved work."
+docs = "start/shutting-down"
+config = ["session.ask_apps"]
 
 [[feature]]
 slug = "low-battery"

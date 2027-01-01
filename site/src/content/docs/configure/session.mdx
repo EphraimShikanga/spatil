@@ -137,4 +137,4 @@ While the screen is locked, no app holds it. Keep awake still does.
 
 While anything holds idle off, the orb's rim turns your accent colour. Hover the orb to see who: "Kept awake by Firefox", or "Kept awake by you" for Keep awake. `spatil msg scene_state` lists every app's hold under `idle_inhibitors`, with why it counts or not, and `spatil msg keep_awake 1` turns Keep awake on from a script.
 
-From the power panel you can lock, suspend, restart, power off or log out. A nested Spatil only logs these actions ([Try it nested](/docs/start/try-nested/#what-a-nested-spatil-leaves-alone)).
+From the power panel you can lock, suspend, restart, power off or log out. The last three [ask your apps to close first](/docs/start/shutting-down/), unless <Key k="session.ask_apps" /> is off. A nested Spatil only logs these actions ([Try it nested](/docs/start/try-nested/#what-a-nested-spatil-leaves-alone)).

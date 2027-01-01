@@ -49,7 +49,7 @@ It finds the newest Spatil from its log (or takes `--socket`), asks it for the e
 
 A Spatil in a window is a guest, and it behaves like one:
 
-- **Session actions are dry runs.** Suspend, reboot, power off and log out from the control centre are logged and never sent to the system.
+- **Session actions are dry runs.** Suspend, reboot, power off and log out from the control centre are logged and never sent to the system. Your apps in the window are still [asked to close](/docs/start/shutting-down/), as they would be for real.
 - **It doesn't touch your session's environment.** The systemd and D-Bus activation environment stay exactly as they were, so apps you start in your own session keep opening there.
 - **It doesn't dim, lock or sleep your computer.** The idle stages are off in a window. Turn them on with <Key k="debug.nested_idle" /> to try them: the dim is drawn in the window only (your backlight is left alone), the lock runs your locker inside the window, the screen off is a black window, and suspend is logged, not done.
 - **It doesn't lock when your computer does.** Your own lock screen already covers the window, so your session locking or going to sleep starts no second one inside it. <kbd>Super</kbd>+<kbd>L</kbd> in the window still locks the window.
