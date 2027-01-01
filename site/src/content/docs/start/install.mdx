@@ -25,10 +25,10 @@ rustup default stable
 
 Then add the Vulkan driver for your GPU: `vulkan-intel`, `vulkan-radeon` or `nvidia-utils`. For recording on Intel or AMD, add its VA-API driver too: `intel-media-driver`, or `libva-mesa-driver` if your Mesa doesn't include it.
 
-For sound, sharing your screen and older apps, add what you want of these. Spatil runs without them:
+For sound, sharing your screen, older apps and apps that need admin rights, add what you want of these. Spatil runs without them:
 
 ```sh
-sudo pacman -S --needed wireplumber xdg-desktop-portal xdg-desktop-portal-wlr xdg-desktop-portal-gtk xwayland-satellite
+sudo pacman -S --needed wireplumber xdg-desktop-portal xdg-desktop-portal-wlr xdg-desktop-portal-gtk xwayland-satellite polkit
 ```
 
 ## Other distributions

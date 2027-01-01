@@ -1,0 +1,42 @@
+---
+title: Apps that stop responding
+lead: When an app no longer reacts to you, its window darkens and says so. Wait for it, or close it.
+order: 15
+---
+import Key from '../../../components/Key.astro';
+
+## What you see
+
+You click a window or type in it, and nothing happens. After five seconds the window gets a little darker, with one line near its bottom: **Kitty isn't responding**, and two buttons.
+
+- **Wait** takes the line away and leaves the app in peace until it has reacted once.
+- **Close it** ends the app at once. What it hasn't saved is lost. If other windows belong to the same app, the line names them first.
+
+If the app reacts again, all of it goes by itself.
+
+It works the same on a fullscreen window and on one that stands in the world, where the line is larger.
+
+## With the keyboard
+
+The line never takes your keys. Press <kbd>Super</kbd>+<kbd>Q</kbd>, the key that closes a window, and they go to the buttons, starting at **Wait**. The arrows or <kbd>Tab</kbd> choose, <kbd>Enter</kbd> takes it, and <kbd>Esc</kbd> leaves it. If you chose **Wait** and changed your mind, the same key brings the line back.
+
+## When Spatil looks
+
+Only when you click an app's window, type in it, bring it up or close it, and only that app. An app that hangs in the background costs nothing and is noticed when you get to it.
+
+Time doesn't count while the computer sleeps, or when it was too busy to hear the answer.
+
+## How long is too long
+
+<Key k="apps.silent_s" /> is the number of seconds, from 3 to 60. With 0 you are never told.
+
+```toml
+[apps]
+silent_s = 10
+```
+
+How dark the window gets follows <Key k="input.choice_dim" />.
+
+## X11 apps aren't watched
+
+One helper program shows [all X11 apps](/docs/start/x11-apps/) and answers for each of them, so Spatil can't see that one hangs. End it from a terminal instead, with `pkill` and its name.

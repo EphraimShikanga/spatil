@@ -1366,23 +1366,27 @@ needs = "The map, workspaces that are remembered, and an Android app of its own.
 slug = "password-prompts"
 name = "Password prompts for apps"
 chapter = "others"
-status = "idea"
+status = "works"
+shipped = 2027-01-01
 phase = ""
-source = "Ideas #16"
-summary = "When an app needs administrator rights, Spatil asks for your password. Today you need another program for that, or the app fails."
+source = "world"
+summary = "When an app needs admin rights, the orb comes to the middle and asks for your password. No app hears it, and screenshots, recordings and shared screens show a note in its place."
 demo = "none"
-needs = "A polkit agent, and a prompt no app can imitate."
+docs = "start/passwords"
+config = ["passwords.enabled"]
 
 [[feature]]
 slug = "frozen-apps"
 name = "When an app stops responding"
 chapter = "others"
-status = "idea"
+status = "works"
+shipped = 2027-01-01
 phase = ""
-source = "Ideas #16"
-summary = "Spatil notices and asks you: wait for it, or close it?"
+source = "world"
+summary = "When an app no longer reacts to you, its window darkens and says so, with Wait and Close it. X11 apps aren't watched."
 demo = "none"
-needs = "A ping to each app, and a rule for how long is too long."
+docs = "start/frozen-apps"
+config = ["apps.silent_s"]
 
 [[feature]]
 slug = "crash-survival"
