@@ -165,7 +165,7 @@ impl SpatilState {
         let input = RouteInput {
             fingers,
             enabled: self.config.input.gestures.enabled,
-            locked: self.session_locked() || self.choosing_a_picture(),
+            locked: self.session_locked() || self.choosing_a_picture() || self.is_closing(),
             over_hud: self.cursor.hud_hover,
             constrained: self.pointer_constraint.is_some(),
             modal: self.world_is_modal(),

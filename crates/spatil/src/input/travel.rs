@@ -171,6 +171,7 @@ impl SpatilState {
     /// Whether anything else has the pointer, the keys or the view. Not for use under the keyboard's lock.
     pub(crate) fn may_travel(&self) -> bool {
         !self.busy_with_a_window()
+            && !self.is_closing()
             && !self.shortcuts_inhibited()
             && !self.shell.menu_is_open()
             && !self.shell.drawer.is_open()

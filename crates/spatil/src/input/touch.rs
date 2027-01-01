@@ -251,6 +251,10 @@ impl SpatilState {
         if self.choosing_a_picture() || self.shell.password.is_open() {
             return if self.touch.hud.is_none() { Owner::Hud } else { Owner::Ignored };
         }
+        // Worked like the pointer, but on an app that stays the finger is the app's.
+        if self.is_closing() && !self.closing_lends_to(at) {
+            return if self.touch.hud.is_none() { Owner::Hud } else { Owner::Ignored };
+        }
         // On the way, no app hears a finger either.
         if self.travel.going() {
             return Owner::World;

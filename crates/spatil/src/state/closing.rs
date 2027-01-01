@@ -9,6 +9,7 @@ use smithay::reexports::calloop::timer::{TimeoutAction, Timer};
 use smithay::reexports::wayland_server::Resource;
 use smithay::reexports::wayland_server::backend::{ClientId, ObjectId};
 use smithay::reexports::wayland_server::protocol::wl_surface::WlSurface;
+use smithay::utils::{Logical, Point};
 use spatil_config::LidClose;
 use spatil_services::logind::{self, Hold, LogindRequest};
 use spatil_services::sanitize::sanitize;
@@ -577,12 +578,10 @@ impl SpatilState {
         if !self.is_closing() {
             return false;
         }
-        let point = self.hud_point(self.pointer_location);
-        let on_card = self.shell.closing_contains(point);
-        if !on_card && self.shell.closing.is_open() && !self.shell.hud_at(point) && self.stays_under_pointer() {
-            self.shell_do(|f| f.closing_lends_keys(true));
+        if self.closing_lends_to(self.pointer_location) {
             return false;
         }
+        let on_card = self.shell.closing_contains(self.hud_point(self.pointer_location));
         self.closing.buttons.push(code);
         self.shell_do(|f| {
             if on_card {
@@ -593,8 +592,17 @@ impl SpatilState {
         true
     }
 
-    fn stays_under_pointer(&self) -> bool {
-        let Some(hit) = raycast_entity(self, self.pointer_location) else { return false };
+    /// An app that stays was pressed at `at`: it has the keys now, until the card is pressed.
+    pub(crate) fn closing_lends_to(&mut self, at: Point<f64, Logical>) -> bool {
+        let lends = self.shell.closing.is_open() && !self.shell.hud_at(self.hud_point(at)) && self.stays_at(at);
+        if lends {
+            self.shell_do(|f| f.closing_lends_keys(true));
+        }
+        lends
+    }
+
+    fn stays_at(&self, at: Point<f64, Logical>) -> bool {
+        let Some(hit) = raycast_entity(self, at) else { return false };
         let window = self.window_entity(hit.entity);
         let Some(owner) = self.world.get::<&WaylandSurface>(window).ok().and_then(|s| self.owner_of(&s.surface)) else { return false };
         self.closing.now.as_ref().is_some_and(|closing| closing.apps.iter().any(|app| app.owner == owner && app.is != AppIs::Closed))
