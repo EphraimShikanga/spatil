@@ -179,3 +179,7 @@ fn texture_descriptor(format: wgpu::TextureFormat, (width, height): (u32, u32), 
 fn texture_of(device: &wgpu::Device, format: wgpu::TextureFormat, size: (u32, u32), usage: wgpu::TextureUsages) -> wgpu::Texture {
     device.create_texture(&texture_descriptor(format, size, usage))
 }
+
+#[cfg(test)]
+#[path = "../tests/renderer/magnifier.rs"]
+mod tests;

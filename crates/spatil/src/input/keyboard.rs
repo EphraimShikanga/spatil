@@ -198,10 +198,11 @@ impl SpatilState {
                 return FilterResult::Intercept(Handled::ReleaseGrab);
             }
             // Whoever needs it needs it everywhere: on the lock screen, and in an app that takes every key.
-            if let Some(action @ Action::Magnifier(_)) = data.keybindings.get(&key_combo(mods, sym)) {
+            let bound = data.keybindings.get(&key_combo(mods, sym));
+            if let Some(action @ Action::Magnifier(_)) = bound {
                 return FilterResult::Intercept(Handled::Act(action.clone()));
             }
-            typed = !mods.logo && !sym.is_modifier_key();
+            typed = bound.is_none() && !mods.logo && !sym.is_modifier_key();
             if let Some(route) = data.locked_key_route(mods, sym) {
                 return route;
             }
