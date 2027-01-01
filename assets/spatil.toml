@@ -448,6 +448,19 @@ enabled = true                    # false: an X11 app can't open, and says so. T
 program = "xwayland-satellite"    # the program, by its name or its path. A new one takes over once no X11
                                   # window is open
 
+# When an app needs admin rights, such as to install something, the system asks Spatil and
+# Spatil asks you: the orb comes to the middle with what is wanted and a field for your
+# password. Screenshots, recordings and shared screens never show it.
+[passwords]
+enabled = true                    # false: another program does the asking, such as polkit-kde-agent. With none at
+                                  # all, what needs a password fails
+
+# An app that has stopped reacting. Spatil asks it for a sign of life when you click its
+# window, type in it, bring it up or close it, never in between.
+[apps]
+silent_s = 5                      # seconds it may say nothing before its window darkens and offers "Wait" and
+                                  # "Close it" (3 to 60; 0: never)
+
 # Spatil's own idle stages, each in seconds since your last input (0 skips the stage):
 # the screen dims and the world steps back, with a countdown on the orb, then it locks
 # (with `lock_command`), the screen goes off, and the system suspends. Any input brings

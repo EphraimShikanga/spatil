@@ -5,6 +5,7 @@ use crate::SpatilConfig;
 /// Replaces every value out of its range with the usual one; one message for each.
 pub(crate) fn check(config: &mut SpatilConfig) -> Vec<String> {
     let usual = SpatilConfig::default();
+    let wait = config.apps.check();
     let (input, animation, shell) = (&mut config.input, &mut config.animation, &mut config.shell);
     let (search, timer) = (&mut config.search, &mut config.timer);
     [
@@ -26,6 +27,7 @@ pub(crate) fn check(config: &mut SpatilConfig) -> Vec<String> {
         let bad = std::mem::replace(value, usual);
         format!("{name} = {bad}: expected a number from {low} to {high}; using {usual}")
     })
+    .chain(wait)
     .collect()
 }
 

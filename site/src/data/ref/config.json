@@ -1643,6 +1643,48 @@
       "description": [
         {
           "kind": "p",
+          "text": "When an app needs admin rights, such as to install something, the system asks Spatil and Spatil asks you: the orb comes to the middle with what is wanted and a field for your password. Screenshots, recordings and shared screens never show it."
+        }
+      ],
+      "keys": [
+        {
+          "description": [],
+          "name": "enabled",
+          "optional": false,
+          "summary": "false: another program does the asking, such as polkit-kde-agent. With none at all, what needs a password fails",
+          "type": "bool",
+          "value": "true"
+        }
+      ],
+      "name": "passwords"
+    },
+    {
+      "array": false,
+      "commented": false,
+      "description": [
+        {
+          "kind": "p",
+          "text": "An app that has stopped reacting. Spatil asks it for a sign of life when you click its window, type in it, bring it up or close it, never in between."
+        }
+      ],
+      "keys": [
+        {
+          "description": [],
+          "name": "silent_s",
+          "optional": false,
+          "summary": "seconds it may say nothing before its window darkens and offers \"Wait\" and \"Close it\" (3 to 60; 0: never)",
+          "type": "integer",
+          "value": "5"
+        }
+      ],
+      "name": "apps"
+    },
+    {
+      "array": false,
+      "commented": false,
+      "description": [
+        {
+          "kind": "p",
           "text": "Spatil's own idle stages, each in seconds since your last input (0 skips the stage): the screen dims and the world steps back, with a countdown on the orb, then it locks (with `lock_command`), the screen goes off, and the system suspends. Any input brings everything back; input while dimmed reaches the window as usual. A video you can see (an app's idle inhibitor) or Keep awake in the control centre holds every stage off. Once locked, the screen goes off `locked_screen_off_after` seconds after the later of your last input and the lock. Battery or AC comes from UPower. `spatil msg idle_status` shows where you are, and the IPC socket emits an \"idle\" event at every stage. While another desktop is in front (Ctrl+Alt+F1..F12), only the lock runs."
         },
         {
