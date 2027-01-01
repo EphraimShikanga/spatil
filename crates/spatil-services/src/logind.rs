@@ -339,6 +339,11 @@ async fn connect() -> Option<(Connection, Option<Session>, Gates)> {
     Some((connection, session, gates))
 }
 
+/// The id of the login session Spatil runs in.
+pub async fn session_of_this(connection: &Connection, env: Option<&str>) -> Option<String> {
+    resolve(connection, &lookups(env, std::process::id())).await.map(|session| session.id)
+}
+
 async fn resolve(connection: &Connection, lookups: &[Lookup]) -> Option<Session> {
     for lookup in lookups {
         let path = match lookup {
