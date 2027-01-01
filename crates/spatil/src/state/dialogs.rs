@@ -147,6 +147,11 @@ impl SpatilState {
             .map(|(dialog, _)| dialog)
             .collect();
         for dialog in dialogs {
+            // On its way out already: a place of its own would end that and leave it there for good.
+            if self.world.get::<&WaylandSurface>(dialog).is_ok_and(|s| s.closing) {
+                let _ = self.world.remove_one::<Tethered>(dialog);
+                continue;
+            }
             let spot = grandparent.and_then(|g| tether::spot_now(&self.world, dialog, g));
             match (grandparent, spot) {
                 (Some(grandparent), Some(spot)) => {
