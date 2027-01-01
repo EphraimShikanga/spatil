@@ -25,6 +25,8 @@ const NAME_WIDEST: f32 = 260.0;
 const LINE: f32 = 3.0;
 /// Between a low hint and the bottom of the screen.
 const LOW: f32 = 56.0;
+/// Between a low hint and a message it makes room for.
+const CLEAR: f32 = 10.0;
 
 #[derive(Default)]
 pub struct Chooser {
@@ -42,6 +44,14 @@ pub struct Chooser {
 fn row_top(top: f32, zone: f32, height: f32, low: bool) -> f32 {
     let middle = (zone - height) / 2.0;
     (top + if low { (zone - height - LOW).max(middle) } else { middle }).round()
+}
+
+/// Above `message`, if the row would cover it.
+fn clear_of([x, y, w, h]: [f32; 4], message: Option<[f32; 4]>) -> f32 {
+    match message {
+        Some([mx, my, mw, mh]) if x < mx + mw && mx < x + w && y < my + mh && my < y + h => (my - CLEAR - h).round(),
+        _ => y,
+    }
 }
 
 /// The names around `chosen` that fit in `room`.
@@ -132,6 +142,7 @@ impl Shell {
         let (width, height) = (row + PAD_X * 2.0, line + PAD_Y * 4.0);
         let x = (zone_x + (zone_w - width) / 2.0).round();
         let y = row_top(self.zone.y as f32, self.zone.h as f32, height, chooser.low);
+        let y = clear_of([x, y, width, height], self.banner_rect().filter(|_| chooser.low));
         panels.push(PanelInstance::new([x, y, width, height], RADIUS, alpha, PanelKind::Surface));
         panels.extend(Edge::Plain.round([x, y, width, height], RADIUS, alpha));
         let mut at = x + PAD_X;

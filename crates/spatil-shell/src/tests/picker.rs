@@ -110,3 +110,12 @@ fn a_window_that_closes_leaves_the_choice_alone() {
     p.put_offers(left, None, SCREEN);
     assert_eq!(p.chosen, None, "the chosen one closed: nothing is chosen in its place");
 }
+
+#[test]
+fn it_fits_the_smallest_screen_at_twice_the_size() {
+    let small = [0.0, 0.0, 640.0, 400.0];
+    let layout = picker(5, 2).layout(small, "sans-serif");
+    let [x, y, w, h] = layout.card;
+    assert!(x >= 0.0 && y >= 0.0 && x + w <= 640.0 && y + h <= 400.0, "{:?}", layout.card);
+    assert_eq!(layout.tiles.len(), 2, "one line of what there is");
+}

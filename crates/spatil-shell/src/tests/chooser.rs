@@ -26,3 +26,11 @@ fn a_long_name_is_cut_and_never_lost() {
     assert_eq!(cut("Mail and calendar", first), "Mail");
     assert_eq!(cut("Mail", |_| String::new()), "Mail", "with no fonts to measure with");
 }
+
+#[test]
+fn a_low_hint_makes_room_for_a_message() {
+    let message = Some([700.0, 620.0, 560.0, 160.0]);
+    assert_eq!(clear_of([400.0, 600.0, 440.0, 100.0], message), 510.0, "above it");
+    assert_eq!(clear_of([200.0, 600.0, 440.0, 100.0], message), 600.0, "beside it there is room");
+    assert_eq!(clear_of([400.0, 600.0, 440.0, 100.0], None), 600.0);
+}
