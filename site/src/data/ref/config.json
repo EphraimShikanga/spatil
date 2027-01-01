@@ -1722,6 +1722,59 @@
       "description": [
         {
           "kind": "p",
+          "text": "Easier to see: larger, clearer, or a part of the screen enlarged. `size` is for what Spatil draws itself, on top of the screen's own scale: the orb, panels, menus, messages and names. The magnifier enlarges all of a screen, apps and the lock screen too, up to 8 times: Super+Alt+equal and Super+Alt+minus, or Super+Alt and the wheel, and Super+Alt+0 turns it off. It is never in a screenshot, a recording or what you share."
+        }
+      ],
+      "keys": [
+        {
+          "description": [],
+          "name": "size",
+          "optional": false,
+          "summary": "how large everything Spatil draws is (1 to 2)",
+          "type": "float",
+          "value": "1.0"
+        },
+        {
+          "description": [],
+          "name": "contrast",
+          "optional": false,
+          "summary": "\"normal\" | \"more\": solid backgrounds, brighter text, an edge around everything",
+          "type": "string",
+          "value": "\"normal\""
+        },
+        {
+          "description": [],
+          "name": "magnifier_step",
+          "optional": false,
+          "summary": "how many times larger with one press or one notch of the wheel (1.1 to 2)",
+          "type": "float",
+          "value": "1.25"
+        },
+        {
+          "description": [],
+          "name": "magnifier_follows",
+          "optional": false,
+          "summary": "\"always\": the picture goes with the pointer \"edge\": only when the pointer comes near the edge of what you see",
+          "type": "string",
+          "value": "\"always\""
+        },
+        {
+          "description": [],
+          "name": "magnifier_typing",
+          "optional": false,
+          "summary": "it goes to where you type too, in apps that say where that is",
+          "type": "bool",
+          "value": "true"
+        }
+      ],
+      "name": "seeing"
+    },
+    {
+      "array": false,
+      "commented": false,
+      "description": [
+        {
+          "kind": "p",
           "text": "Spatil's own idle stages, each in seconds since your last input (0 skips the stage): the screen dims and the world steps back, with a countdown on the orb, then it locks (with `lock_command`), the screen goes off, and the system suspends. Any input brings everything back; input while dimmed reaches the window as usual. A video you can see (an app's idle inhibitor) or Keep awake in the control centre holds every stage off. Once locked, the screen goes off `locked_screen_off_after` seconds after the later of your last input and the lock. Battery or AC comes from UPower. `spatil msg idle_status` shows where you are, and the IPC socket emits an \"idle\" event at every stage. While another desktop is in front (Ctrl+Alt+F1..F12), only the lock runs."
         },
         {

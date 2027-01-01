@@ -1,0 +1,76 @@
+---
+title: Easier to see
+lead: Make everything Spatil draws larger or clearer, or enlarge the whole screen with a magnifier, on the lock screen too.
+order: 9
+---
+import Key from '../../../components/Key.astro';
+
+All of this is in `[seeing]` in your config, and changes as soon as you save.
+
+```toml
+[seeing]
+size = 1.5
+contrast = "more"
+```
+
+## Larger
+
+<Key k="seeing.size" /> is how large everything Spatil draws is, from 1 to 2: the orb and its panels, the app drawer, menus, messages, questions, and the names in the world. Text, icons, buttons and gaps grow together.
+
+When a panel gets taller than your screen, its title and the orb's row stay and the middle scrolls, with the wheel, two fingers or the bar at its side.
+
+Apps don't change with it. They have a text size of their own, and a monitor's [scale](/docs/configure/outputs/) makes everything on that monitor larger, apps too. The pointer has its own size, <Key k="cursor.size" />.
+
+## Clearer
+
+With <Key k="seeing.contrast" /> on `"more"`:
+
+- Cards are solid and darker, and grey words are lighter.
+- Every button, row and card has an edge.
+- What is open or chosen has the strongest edge, white and twice as thick.
+- The empty part of a slider is easy to see beside the full one.
+
+Your accent colour stays. If it is a dark one, Spatil uses a lighter shade of it where it has to stand out as a line or a sign.
+
+## The magnifier
+
+It enlarges the whole screen: windows, menus, films, the orb and the lock screen.
+
+| Keys | |
+|---|---|
+| <kbd>Super</kbd>+<kbd>Alt</kbd>+<kbd>=</kbd> | larger |
+| <kbd>Super</kbd>+<kbd>Alt</kbd>+<kbd>-</kbd> | smaller |
+| <kbd>Super</kbd>+<kbd>Alt</kbd> and the wheel | larger or smaller |
+| <kbd>Super</kbd>+<kbd>Alt</kbd>+<kbd>0</kbd> | off, on every monitor |
+
+It goes up to 8 times. One press is <Key k="seeing.magnifier_step" /> times as large, and you can change that. A large label says how far you are and how to turn it off, and goes by itself.
+
+- **It follows the pointer.** The pointer grows too, and a click lands where it points. With <Key k="seeing.magnifier_follows" /> on `"edge"` the picture stands still until the pointer comes near its side.
+- **It follows where you type,** in Spatil's own fields and in apps that say where that is. Move the pointer and it comes back to you. <Key k="seeing.magnifier_typing" /> turns this off.
+- **A finger lands on what you see** under it, but doesn't move the picture.
+- **Each monitor has its own.** The keys enlarge the one your pointer is on.
+- **Nobody else sees it.** Screenshots, recordings and shared screens look as always.
+- **It is off after a restart.**
+
+It enlarges the finished picture, so letters get soft at 4 times and more. For sharp ones, make the text larger in the app.
+
+### The keys on your keyboard
+
+If <kbd>=</kbd> or <kbd>-</kbd> needs <kbd>Shift</kbd> on your keyboard, give the magnifier other keys:
+
+```toml
+[keybindings]
+"Super+Alt+plus" = "magnifier larger"
+"Super+Alt+minus" = "magnifier smaller"
+"Super+Alt+0" = "magnifier off"
+```
+
+These three keys work even if your `[keybindings]` table doesn't name them, so you can't lose them by accident. Set one to `"none"` to free it.
+
+### Where it can't follow your typing
+
+X11 apps, and some others, never say where you type. There the magnifier stays with the pointer.
+
+## Less movement
+
+With <Key k="input.travel" /> set to `"fade"`, or animations off, the magnifier is there at once instead of growing. It still follows you, since that is what it is for.

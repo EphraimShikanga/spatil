@@ -203,6 +203,12 @@
       ]
     },
     {
+      "description": "enlarges the screen your pointer is on by one step ([seeing] magnifier_step), or ends it on every screen. Works everywhere, on the lock screen too.",
+      "names": [
+        "magnifier <larger|smaller|off>"
+      ]
+    },
+    {
       "description": "start a recording as the Capture panel was last set, or stop the one that runs. The first time by key never turns the microphone on. Works while you choose something. Unbound by default.",
       "names": [
         "record"
@@ -503,6 +509,30 @@
       "note": ""
     },
     {
+      "action": "magnifier larger",
+      "builtin": true,
+      "combo": "Super+Alt+equal",
+      "commented": false,
+      "lead": [],
+      "note": ""
+    },
+    {
+      "action": "magnifier smaller",
+      "builtin": true,
+      "combo": "Super+Alt+minus",
+      "commented": false,
+      "lead": [],
+      "note": ""
+    },
+    {
+      "action": "magnifier off",
+      "builtin": true,
+      "combo": "Super+Alt+0",
+      "commented": false,
+      "lead": [],
+      "note": ""
+    },
+    {
       "action": "minimize",
       "builtin": false,
       "combo": "Super+h",
@@ -737,11 +767,11 @@
     },
     {
       "kind": "p",
-      "text": "Super+Escape is fixed and cannot be rebound: when a game or 3D app has locked or confined the pointer, or an app (a VM, a remote desktop) takes every key for itself, the window lets go of both until you focus it again. While an app takes every key, only the \"lock\" binding and VT switches still reach Spatil."
+      "text": "Super+Escape is fixed and cannot be rebound: when a game or 3D app has locked or confined the pointer, or an app (a VM, a remote desktop) takes every key for itself, the window lets go of both until you focus it again. While an app takes every key, only the \"lock\" binding, the magnifier and VT switches still reach Spatil."
     },
     {
       "kind": "p",
-      "text": "NOTE: defining this table replaces the built-in defaults entirely, but for a tap on Super: it opens the drawer unless \"Super\" is in the table. Give it to another launcher with \"Super\" = \"exec <launcher>\", or to nothing with \"Super\" = \"none\"."
+      "text": "NOTE: defining this table replaces the built-in defaults entirely, but for a tap on Super: it opens the drawer unless \"Super\" is in the table. Give it to another launcher with \"Super\" = \"exec <launcher>\", or to nothing with \"Super\" = \"none\". The magnifier's three keys are kept the same way, unless the table gives them or the magnifier's action to something else."
     }
   ],
   "source": "assets/spatil.toml",

@@ -252,6 +252,11 @@ until = 2027-01-01
 title = "Less work for the battery"
 line = "Windows you can't see rest, and wake before you see them. When a window changes, only the changed part is copied."
 
+[[step]]
+until = 2027-01-02
+title = "Easier to see"
+line = "Everything Spatil draws can be twice as large, with stronger contrast. A magnifier enlarges the whole screen, follows the pointer and where you type, and works on the lock screen."
+
 # ── 1 Space ─────────────────────────────────────────────────────────────────────────
 
 [[feature]]
@@ -1416,14 +1421,27 @@ needs = "A service that hears about new drives."
 
 [[feature]]
 slug = "accessibility"
-name = "Easier to see and hear"
+name = "Easier to see"
+chapter = "others"
+status = "works"
+shipped = 2027-01-02
+phase = ""
+source = "Ideas #16"
+summary = "Everything Spatil draws can be up to twice as large and have stronger contrast. A magnifier enlarges the whole screen up to 8 times, follows the pointer and where you type, and works on the lock screen."
+demo = "none"
+docs = "configure/seeing-better"
+config = ["seeing.size", "seeing.contrast", "seeing.magnifier_step", "seeing.magnifier_follows", "seeing.magnifier_typing"]
+
+[[feature]]
+slug = "screen-reader"
+name = "A screen reader"
 chapter = "others"
 status = "idea"
 phase = ""
 source = "Ideas #16"
-summary = "A magnifier that is just a step closer, larger text, stronger contrast, and later a screen reader."
+summary = "The orb, its panels and the app drawer read aloud, and the keys that readers for apps need."
 demo = "none"
-needs = "A place for these in Settings, and the accessibility bus for the screen reader."
+needs = "The accessibility bus, and labels on everything the shell draws."
 
 [[feature]]
 slug = "xwayland"

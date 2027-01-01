@@ -672,6 +672,24 @@
         {
           "aliases": [],
           "args": null,
+          "example": "spatil msg magnifier_state",
+          "json": {
+            "args": [],
+            "command": "magnifier_state",
+            "lines": [],
+            "text": null,
+            "window_id": null
+          },
+          "lines": null,
+          "name": "magnifier_state",
+          "reply": "magnifier_state",
+          "summary": "The screens whose picture is enlarged: how far, which part you see in parts of the screen, what it follows, and its label.",
+          "text": null,
+          "window": null
+        },
+        {
+          "aliases": [],
+          "args": null,
           "example": "spatil msg tray_state",
           "json": {
             "args": [],
@@ -831,6 +849,24 @@
           "reply": "debug_drawer",
           "summary": "Nested only: what is typed in the drawer, what it lists and what is chosen, with where each is on the screen.",
           "text": null,
+          "window": null
+        },
+        {
+          "aliases": [],
+          "args": null,
+          "example": "spatil msg debug_picture /tmp/screen.png",
+          "json": {
+            "args": [],
+            "command": "debug_picture",
+            "lines": [],
+            "text": "/tmp/screen.png",
+            "window_id": null
+          },
+          "lines": null,
+          "name": "debug_picture",
+          "reply": null,
+          "summary": "Without a window only, for tests: what an output shows, enlarged by the magnifier if it is on. Refused while a password is asked for.",
+          "text": "where to write the PNG, then the output if not the first",
           "window": null
         },
         {
