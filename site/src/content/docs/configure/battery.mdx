@@ -1,6 +1,6 @@
 ---
 title: Battery
-lead: Spatil draws only when something on the screen changes. A still desktop costs almost nothing, and a fullscreen film goes straight to the screen.
+lead: Spatil draws only when something on the screen changes, so a still desktop costs almost nothing. The orb warns you twice before the battery is empty.
 order: 7
 ---
 import Key from '../../../components/Key.astro';
@@ -53,6 +53,27 @@ With <Key k="shell.second_hand" /> on `"sweeps"` it glides without stopping. The
 ## Power modes
 
 Click **Battery** in [the control centre](/docs/start/orb/#the-control-centre) to see the charge, the time left and the battery's health, and to choose **Saver**, **Balanced** or **Performance**. A computer without a battery has a **Power mode** tile there instead. Without power-profiles-daemon there are no modes to choose.
+
+## When the battery runs low
+
+The orb warns you twice, in words, with the time that is left if the computer knows it:
+
+- **At <Key k="battery.warn_at" value /> percent** it opens for ten seconds, in amber, and then goes by itself. The message stays under Alerts.
+- **At <Key k="battery.last_warn_at" value /> percent** it opens in red and stays until you close it or plug the charger in. It says what will happen: the computer turns itself off or goes to sleep.
+
+Both show over a fullscreen film too, without stopping it, and both offer **Save power** while the power saver is off. No click is needed for anything: plug the charger in and the warning goes at once.
+
+In between, the orb has a small battery on it, and its arc is amber, then red. Rest the pointer on it to read how much is left.
+
+```toml
+[battery]
+warn_at = 20
+last_warn_at = 8
+```
+
+The first can be from 5 to 50, the last from 2 to 20. Each warning comes once as the battery runs down, and again only after you have charged.
+
+What happens at the very end isn't Spatil's choice but UPower's. Most laptops turn themselves off at about 2 percent, and apps are then **not** asked about unsaved work. You can change it in `/etc/UPower/UPower.conf`, with `CriticalPowerAction` and `PercentageAction`.
 
 When Spatil dims, locks and sleeps by itself is in [Session, idle and power](/docs/configure/session/#when-you-leave-it).
 

@@ -1155,12 +1155,14 @@ needs = "A way to tell which app is still holding on to unsaved work."
 slug = "low-battery"
 name = "A warning before the battery runs out"
 chapter = "laptop"
-status = "idea"
+status = "works"
+shipped = 2027-01-01
 phase = ""
-source = "Ideas #16"
-summary = "The orb tells you in good time, in words, while there is still enough left to find the charger."
+source = "world"
+summary = "The orb warns you twice, in words: first in passing, then in red until you close it or plug in. Over a fullscreen film too."
 demo = "none"
-needs = "A design for how it looks over a fullscreen film."
+docs = "configure/battery"
+config = ["battery.warn_at", "battery.last_warn_at"]
 
 [[feature]]
 slug = "safe-start"
