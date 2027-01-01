@@ -9,6 +9,7 @@ pub mod control;
 pub mod crown;
 pub mod drawer;
 pub mod finds;
+pub mod flight;
 pub mod frame;
 pub mod geom;
 pub mod idle;
@@ -19,6 +20,7 @@ pub mod module;
 pub mod orb;
 pub mod overview;
 pub mod panels;
+pub mod password;
 pub mod picker;
 pub mod sample;
 pub mod signs;
@@ -156,6 +158,7 @@ pub struct Shell {
     pub card: CardRuntime,
     pub crown: CrownRuntime,
     pub drawer: DrawerRuntime,
+    pub password: password::PasswordRuntime,
     pub level: LevelRuntime,
     pub timer: timer::TimerRuntime,
     pub menu: MenuRuntime,
@@ -213,6 +216,7 @@ impl Shell {
             card: CardRuntime::default(),
             crown: CrownRuntime::default(),
             drawer: DrawerRuntime::default(),
+            password: Default::default(),
             level: LevelRuntime::default(),
             timer: timer::TimerRuntime::default(),
             menu: MenuRuntime::default(),
@@ -244,7 +248,12 @@ impl Shell {
     /// Off the screen, as something else has all of it. An open drawer comes out over that, and so does a
     /// timer that is over.
     pub(crate) fn away(&self) -> bool {
-        self.stands_aside && !self.drawer.out() && !self.timer_shows()
+        self.stands_aside && !self.orb_taken() && !self.timer_shows()
+    }
+
+    /// The app drawer or the card that asks for a password has the orb, or is about to.
+    pub(crate) fn orb_taken(&self) -> bool {
+        self.drawer.out() || self.password.out()
     }
 
     pub fn panel_source(&self, panel: Panel) -> Source {
@@ -289,7 +298,7 @@ impl Shell {
             || self.orb_dragging()
             || self.crown_flashing()
             || self.tooltip.waiting()
-            || self.drawer.out()
+            || self.orb_taken()
             || self.timer.is_running()
             || self.recording.is_some()
     }
@@ -302,6 +311,9 @@ impl Shell {
         }
         self.module_slots.clear();
         hud.tray_layout.clear();
+        if self.password.flown() {
+            return self.draw_password_note(hud);
+        }
         if self.drawer.flown() {
             self.draw_drawer(hud);
             return self.draw_dots(hud);

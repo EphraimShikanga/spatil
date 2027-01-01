@@ -271,7 +271,7 @@ impl Shell {
     /// The line round the screen, as long as the time that is left.
     pub fn timer_line(&self) -> Option<GapLine> {
         let (_, share) = self.timer.left()?;
-        let hidden = self.stands_aside || self.locked || !self.params.enabled || self.drawer.crossed();
+        let hidden = self.stands_aside || self.locked || !self.params.enabled || self.drawer.crossed() || self.password.crossed();
         if !self.theme.timer_line || hidden {
             return None;
         }

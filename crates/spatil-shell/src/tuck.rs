@@ -138,7 +138,7 @@ impl Shell {
     /// Every movement of the pointer may change something, wherever it is.
     pub fn feels_pointer(&self) -> bool {
         let (far, room) = self.corner_reach();
-        self.drawer.is_open() || self.menu_is_open() || (self.focused && (self.tuck.near || far < room))
+        self.drawer.is_open() || self.password.is_open() || self.menu_is_open() || (self.focused && (self.tuck.near || far < room))
     }
 
     /// Takes the orb into its corner while windows fill its screen, and out when it is needed.
@@ -165,9 +165,9 @@ impl Shell {
         self.orb_whole() && self.orb.hovered() && self.reach != Reach::Away
     }
 
-    /// How small it is. The drawer has it whole before it takes it from its corner.
+    /// How small it is. A card in the middle has it whole before it takes it from its corner.
     pub(crate) fn small(&self) -> f32 {
-        self.tuck.small.value.clamp(0.0, 1.0) * (1.0 - self.drawer.gathered())
+        self.tuck.small.value.clamp(0.0, 1.0) * (1.0 - self.drawer.gathered().max(self.password.gathered()))
     }
 
     /// It has to become whole before it can go anywhere.

@@ -8,7 +8,8 @@ use smithay::input::pointer::AxisFrame;
 use smithay::utils::{Logical, Point, Rectangle};
 use spatil_config::{Action, KeyCombo};
 use spatil_shell::card::Panel;
-use spatil_shell::drawer::{Crossing, DrawerKey};
+use spatil_shell::drawer::DrawerKey;
+use spatil_shell::flight::Crossing;
 use spatil_shell::finds::{DrawerWindow, DrawerWorkspace};
 use spatil_services::running::app_label;
 use spatil_services::sanitize::sanitize;
@@ -137,7 +138,7 @@ impl SpatilState {
     }
 
     /// From the orb's corner to the monitor called `name`, if that is another.
-    fn way_to(&self, name: &str) -> Option<Crossing> {
+    pub(super) fn way_to(&self, name: &str) -> Option<Crossing> {
         let (from, to) = (self.orb_slot()?, self.outputs.by_name(name)?);
         if from.name() == to.name() {
             return None;

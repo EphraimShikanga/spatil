@@ -8,14 +8,12 @@ use spatil_hud::menu::MenuNode;
 use spatil_hud::widgets::{InputKey, TextInput, hex, section_label};
 
 use crate::{Next, Shell, Theme};
+use crate::flight::{self, Crossing, Pose, Stand, appeared_by, mix};
 use crate::finds::{SCREEN_ICON, self, DrawerWindow, DrawerWorkspace, Finds, Picture, Row, Target};
 use crate::geom::Point;
 use crate::system::Request;
 use crate::timer::{TimerRow, TimerRuntime};
 use crate::tuck::Tucked;
-
-/// Closing takes this much of the time that opening does.
-const CLOSES: f32 = 2.0 / 3.0;
 
 const WIDTH: f32 = 640.0;
 const BOX: f32 = 64.0;
@@ -24,10 +22,6 @@ const LIST: f32 = 430.0;
 const EDGE: f32 = 12.0;
 /// How far down the screen it opens, as a share of its height.
 const DOWN: f32 = 0.14;
-const RADIUS: f32 = 22.0;
-/// The orb while it flies, and as the box's icon.
-const FLYING: f32 = 60.0;
-const RESTING: f32 = 44.0;
 
 const PAD: f32 = 16.0;
 const TEXT_X: f32 = 68.0;
@@ -45,12 +39,6 @@ const PLATE_RADIUS: f32 = 14.0;
 const LAST: f32 = 24.0;
 /// How fast the bottom edge follows what was found, per second.
 const GLIDES: f32 = 16.0;
-/// The part of the clock in which a small or hidden orb becomes whole, before it leaves its corner.
-const GATHERS: f32 = 0.2;
-/// The part of the clock in which the orb is still on its own monitor, when the drawer is on another.
-const CROSSES: f32 = 0.34;
-/// When it fades, the part of the clock in which the orb is still in its corner.
-const HALFWAY: f32 = 0.5;
 /// How fast a scrolled list follows, per second.
 const SCROLLS: f32 = 22.0;
 /// How far a notch of the wheel scrolls.
@@ -119,14 +107,6 @@ pub enum DrawerKey {
     Escape,
 }
 
-/// The way to a drawer on another monitor than the orb's: out over an edge of its own, and in over
-/// one of the other's.
-#[derive(Debug, Clone, Copy, PartialEq)]
-pub struct Crossing {
-    pub out: [f32; 2],
-    pub into: [f32; 2],
-}
-
 /// A button or a finger that went down in the open drawer and hasn't come up.
 struct Pressed {
     at: Point,
@@ -181,40 +161,10 @@ pub struct DrawerRuntime {
     pose: Option<Pose>,
 }
 
-/// The drawer at one moment of its flight.
-#[derive(Debug, Clone, Copy, PartialEq)]
-pub(crate) struct Pose {
-    pub orb: Tucked,
-    pub card: [f32; 4],
-    pub radius: f32,
-    /// How far the card and the text in its box show.
-    pub shown: f32,
-    text: f32,
-    /// How far it has come from its corner.
-    fly: f32,
-}
-
-fn mix(a: f32, b: f32, t: f32) -> f32 {
-    a + (b - a) * t
-}
-
-/// How much of `from..to` the clock has passed.
-fn part(clock: f32, from: f32, to: f32) -> f32 {
-    ((clock - from) / (to - from)).clamp(0.0, 1.0)
-}
-
-fn in_out(t: f32) -> f32 {
-    if t < 0.5 { 4.0 * t * t * t } else { 1.0 - (2.0 - 2.0 * t).powi(3) * 0.5 }
-}
-
-fn out(t: f32) -> f32 {
-    1.0 - (1.0 - t).powi(3)
-}
-
 /// How far item `index` of the list has appeared.
 fn appeared(clock: f32, index: usize) -> f32 {
     let later = index.min(STAGGERED) as f32 * 0.012;
-    out(part(clock, 0.66 + later, 0.84 + later))
+    appeared_by(clock, 0.66 + later, 0.84 + later)
 }
 
 /// The drawer in `zone` with a full list. Its box stays there however little the list holds.
@@ -225,54 +175,9 @@ fn open_rect(zone: [f32; 4]) -> [f32; 4] {
     [zone[0] + (zone[2] - width) * 0.5, zone[1] + top, width, BOX + list].map(f32::round)
 }
 
-/// The drawer at `clock` with a list `list` tall, from an orb whose place is `home`: it flies to the
-/// middle from `leaves` on, widens into the box, then unfolds.
-pub(crate) fn pose(clock: f32, leaves: f32, home: Tucked, zone: [f32; 4], list: f32, crossing: Option<Crossing>) -> Pose {
-    let fly = in_out(part(clock, leaves, 0.56));
-    let wide = out(part(clock, 0.44, 0.78));
-    let tall = out(part(clock, 0.62, 1.0));
+fn stand(zone: [f32; 4]) -> Stand {
     let [x, y, width, _] = open_rect(zone);
-
-    let now_wide = mix(home.rect[2].max(56.0), width, wide);
-    let left = x + (width - now_wide) * 0.5;
-    let to = [left + mix(28.0, 34.0, wide), y + BOX * 0.5];
-    let from = [home.rect[0] + home.rect[2] * 0.5, home.rect[1] + home.rect[3] * 0.5];
-    // Along the edge first, then in.
-    let bend = [mix(from[0], x + width * 0.5, 0.18), mix(from[1], to[1], 0.75)];
-    let back = 1.0 - fly;
-    let centre: [f32; 2] = std::array::from_fn(|i| back * back * from[i] + 2.0 * back * fly * bend[i] + fly * fly * to[i]);
-    let between = |a: [f32; 2], b: [f32; 2], t: f32| [mix(a[0], b[0], t), mix(a[1], b[1], t)];
-    let centre = match crossing {
-        Some(way) if clock < CROSSES => between(from, way.out, part(clock, leaves, CROSSES).powi(2)),
-        Some(way) => between(way.into, to, out(part(clock, CROSSES, 0.6))),
-        None => centre,
-    };
-    let size = mix(home.rect[2], mix(FLYING, RESTING, wide), fly);
-
-    Pose {
-        orb: Tucked {
-            rect: [centre[0] - size * 0.5, centre[1] - size * 0.5, size, size],
-            opacity: mix(home.opacity, 1.0, part(clock, 0.0, 0.2)),
-            minor: mix(home.minor, 1.0, fly),
-            stroke: mix(home.stroke, 1.0, fly),
-        },
-        card: [left, mix(y + 4.0, y, wide), now_wide, mix(56.0, BOX, wide) + list * tall],
-        radius: mix(28.0, RADIUS, tall),
-        shown: part(clock, 0.42, 0.5),
-        text: part(clock, 0.6, 0.8),
-        fly,
-    }
-}
-
-/// The same without a flight: the orb is gone from its place before it shows in the drawer's.
-fn faded(clock: f32, home: Tucked, zone: [f32; 4], list: f32) -> Pose {
-    let there = pose(1.0, 0.0, home, zone, list, None);
-    let orb = match clock < HALFWAY {
-        true => Tucked { opacity: home.opacity * (1.0 - part(clock, 0.0, HALFWAY)), ..home },
-        false => Tucked { opacity: part(clock, HALFWAY, 1.0), ..there.orb },
-    };
-    let shown = part(clock, 0.2, 1.0);
-    Pose { orb, shown, text: shown, fly: clock, ..there }
+    Stand { head: [x, y, width, BOX], orb: [34.0, BOX * 0.5] }
 }
 
 impl DrawerRuntime {
@@ -283,7 +188,7 @@ impl DrawerRuntime {
 
     /// The orb has left its own monitor for the drawer's.
     pub fn crossed(&self) -> bool {
-        self.crossing.is_some() && self.clock >= if self.fades { HALFWAY } else { CROSSES }
+        self.crossing.is_some() && flight::crossed(self.clock, self.fades)
     }
 
     pub fn is_open(&self) -> bool {
@@ -301,10 +206,7 @@ impl DrawerRuntime {
 
     /// How far a small orb has grown back into itself.
     pub(crate) fn gathered(&self) -> f32 {
-        match self.fades {
-            true => (self.clock >= HALFWAY) as u8 as f32,
-            false => out(part(self.clock, 0.0, GATHERS)),
-        }
+        flight::gathered(self.clock, self.fades)
     }
 
     /// Room for the list in `zone`, and how much of it what it holds takes.
@@ -444,13 +346,7 @@ impl DrawerRuntime {
         }
         let glides = self.tick_list(dt, zone, theme.fades);
         let target = self.open as u8 as f32;
-        self.clock = match self.open {
-            _ if still => target,
-            // A card still closing over the orb goes first.
-            true if self.clock <= 0.0 && waits => 0.0,
-            true => (self.clock + dt / opens_s).min(1.0),
-            false => (self.clock - dt / (opens_s * CLOSES)).max(0.0),
-        };
+        self.clock = flight::tick(self.clock, self.open, dt, still, opens_s, waits);
         if !self.out() {
             self.forget();
             self.crossing = None;
@@ -821,21 +717,10 @@ impl Shell {
 
     pub(crate) fn pose_drawer(&mut self, home: Tucked) -> Tucked {
         let zone = self.zone.to_f32();
-        let mut home = home;
-        let mut leaves = if self.tucked_away() { GATHERS } else { 0.0 };
-        if self.stands_aside && self.drawer.out() {
-            // Hidden with nothing of it on the screen: it slides in from its corner before it leaves.
-            leaves = GATHERS;
-            let hidden = (1.0 - self.drawer.gathered()) * (self.params.size + self.params.margin + 2.0);
-            let away = self.corner_way();
-            (home.rect[0], home.rect[1]) = (home.rect[0] + away[0] * hidden, home.rect[1] + away[1] * hidden);
-        }
-        let crossing = self.drawer.crossing;
-        let (clock, list) = (self.drawer.clock, self.drawer.list);
-        self.drawer.pose = self.drawer.out().then(|| match self.drawer.fades {
-            true => faded(clock, home, zone, list),
-            false => pose(clock, leaves, home, zone, list, crossing),
-        });
+        let (home, leaves) = self.leaving(home, self.drawer.out(), self.drawer.gathered());
+        let (clock, list, crossing) = (self.drawer.clock, self.drawer.list, self.drawer.crossing);
+        let fades = self.drawer.fades;
+        self.drawer.pose = self.drawer.out().then(|| flight::pose(clock, leaves, home, stand(zone), list, crossing, fades));
         self.drawer.pose.map_or(home, |pose| pose.orb)
     }
 

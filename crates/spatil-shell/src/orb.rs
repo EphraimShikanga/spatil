@@ -155,8 +155,8 @@ fn clamp_orb(pos: (f32, f32), size: f32, zone: Rect) -> (f32, f32) {
 
 impl Shell {
     pub fn tick_orb(&mut self, dt_ms: f32) -> Next {
-        let mut next = self.tick_drawer(dt_ms / 1000.0).or(self.tick_timer());
-        if !self.params.enabled || self.away() {
+        let mut next = self.tick_drawer(dt_ms / 1000.0).or(self.tick_password(dt_ms / 1000.0)).or(self.tick_timer());
+        if !self.orb_may_show() || self.away() {
             if self.orb.expanded {
                 self.close_orb();
             }
@@ -167,7 +167,7 @@ impl Shell {
 
         // Kept awake (the toggle or a counting inhibitor) holds off Spatil's own idle.
         // Locked, the idle flight would hide the real cursor over the locker.
-        let may_idle = !self.kept_awake() && !self.locked && !self.drawer.out();
+        let may_idle = !self.kept_awake() && !self.locked && !self.orb_taken();
         let idle = may_idle && self.idle_for_ms >= params.idle_ms;
         if may_idle && !idle {
             next = next.or(self.after(f64::from(params.idle_ms - self.idle_for_ms)));
@@ -207,7 +207,10 @@ impl Shell {
         let (secs, turns) = self.clock(ambient > 0.0);
         next = next.or(turns);
         let home = self.tucked(rect);
-        let drawn = self.pose_drawer(home);
+        let drawn = match self.password.flown() {
+            true => self.pose_password(home),
+            false => self.pose_drawer(home),
+        };
         let half = drawn.rect[2] * 0.5;
         let flight = flight_pose(
             ambient,
@@ -380,8 +383,13 @@ impl Shell {
         (alone, self.clock_digits().into_iter().collect())
     }
 
+    /// One that is turned off still brings the question for a password.
+    fn orb_may_show(&self) -> bool {
+        self.params.enabled || self.password.out()
+    }
+
     fn orb_resting_rect(&self) -> Option<Rect> {
-        if self.away() || !self.params.enabled {
+        if self.away() || !self.orb_may_show() {
             return None;
         }
         corner_rect(self.zone, self.orb_corner(), self.params.size, self.params.margin)
@@ -461,6 +469,12 @@ impl Shell {
         if self.menu_is_open() {
             self.menu_hover(point);
         }
+        if self.password.is_open() {
+            self.password_motion(point);
+            self.orb.hovered = false;
+            self.set_hovered_module(None);
+            return Hover { on_orb: true, over_hud: true };
+        }
         if self.drawer.is_open() {
             if !self.menu_is_open() {
                 self.drawer_motion(point);
@@ -492,6 +506,7 @@ impl Shell {
     pub fn hud_at(&self, point: Point) -> bool {
         self.menu_is_open()
             || self.drawer.is_open()
+            || self.password.is_open()
             || self.orb_contains(point)
             || self.card_contains(point)
             || self.banner_contains(point)
@@ -536,6 +551,7 @@ impl Shell {
             "crown": self.crown_report(),
             "card": self.card_report(),
             "drawer": self.drawer_report(),
+            "password": self.password_report(),
             "timer": self.timer.report(),
         })
     }

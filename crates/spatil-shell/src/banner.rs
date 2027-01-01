@@ -207,7 +207,7 @@ fn plan_text(font: &str, said: &str, steps: &[String]) -> PlanText {
 
 impl Shell {
     fn banner_kind(&self) -> Option<Kind> {
-        if self.orb_expanded() || self.card_rect().is_some() || self.banner.held_back || self.drawer.out() {
+        if self.orb_expanded() || self.card_rect().is_some() || self.banner.held_back || self.orb_taken() {
             return None;
         }
         let arrival = self.banner.arrival.as_ref().filter(|_| !self.stands_aside).map(|_| Kind::Alert);
@@ -246,8 +246,8 @@ impl Shell {
     pub(crate) fn tick_banner(&mut self, dt_ms: f32) -> Next {
         let kind = self.banner_kind();
         let card_open = self.orb_expanded();
-        // One that comes behind the open drawer, a fullscreen window or a closing card waits.
-        let waits = self.drawer.out() || self.stands_aside || !card_open && self.card_rect().is_some();
+        // One that comes behind the open drawer, a question for a password, a fullscreen window or a closing card waits.
+        let waits = self.orb_taken() || self.stands_aside || !card_open && self.card_rect().is_some();
         let passed = self.held_for(self.banner.arrival_shows, dt_ms);
         if let Some((alert, ms)) = self.banner.arrival.as_mut().filter(|_| !waits) {
             *ms += passed;

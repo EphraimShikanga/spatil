@@ -1,4 +1,5 @@
 use super::*;
+use crate::flight::{CLOSES, CROSSES, GATHERS, HALFWAY};
 
 const OPENS_S: f32 = 0.62;
 const SCREEN: [f32; 4] = [0.0, 0.0, 1920.0, 1080.0];
@@ -9,6 +10,14 @@ fn orb_at(x: f32, y: f32) -> Tucked {
 
 fn theme(fades: bool) -> Theme {
     Theme { drawer_s: OPENS_S, still: false, fades, ..Theme::from_config(&spatil_config::SpatilConfig::default()) }
+}
+
+fn pose(clock: f32, leaves: f32, home: Tucked, zone: [f32; 4], list: f32, crossing: Option<Crossing>) -> Pose {
+    flight::pose(clock, leaves, home, stand(zone), list, crossing, false)
+}
+
+fn faded(clock: f32, home: Tucked, zone: [f32; 4], list: f32) -> Pose {
+    flight::pose(clock, 0.0, home, stand(zone), list, None, true)
 }
 
 #[test]
