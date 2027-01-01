@@ -67,7 +67,7 @@ impl SpatilState {
     /// The first few times a window fills the screen, a line says how to get out.
     pub(crate) fn hint_the_way_out(&mut self, output: &str) {
         let hints = &self.hints;
-        if hints.stepped_back || hints.step_back_shown >= HINTS || self.session_locked() || self.shell.choosing() {
+        if hints.stepped_back || hints.step_back_shown >= HINTS || self.session_locked() || self.shell.choosing() || self.is_closing() {
             return;
         }
         if self.fullscreen_on(output).is_some() || self.orb_slot().is_none_or(|slot| slot.name() != output) {

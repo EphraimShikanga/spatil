@@ -16,9 +16,10 @@ impl SpatilState {
         self.config.session.lid_close_docked_mode().0
     }
 
-    /// Docked, the lid is Spatil's whatever `lid_close` says.
+    /// Docked, the lid is Spatil's whatever `lid_close` says. So it is during a shutdown, or the computer would
+    /// fall asleep halfway.
     pub fn lid_inhibitor_wanted(&self) -> bool {
-        lid_inhibited(self.lid_close_mode()) || self.outputs.docked()
+        lid_inhibited(self.lid_close_mode()) || self.outputs.docked() || self.is_closing()
     }
 
     /// Takes or drops logind's lid inhibitor when what it should be changed.

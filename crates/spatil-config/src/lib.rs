@@ -804,6 +804,8 @@ pub struct Session {
     /// The ext-session-lock client run by the "lock" action, Super+L and the Session panel.
     pub lock_command: String,
     pub lock_before_sleep: bool,
+    /// Shutting down, restarting and logging out ask every app to close first.
+    pub ask_apps: bool,
     /// "menu": the power key opens the Session panel; "logind": logind's HandlePowerKey.
     pub power_key: String,
     /// "suspend" | "lock" | "screen_off" | "ignore"; all but "suspend" hold logind's lid inhibitor.
@@ -820,7 +822,7 @@ pub struct Session {
 
 impl Default for Session {
     fn default() -> Self {
-        Self { lock_command: "hyprlock".to_string(), lock_before_sleep: true, power_key: "menu".to_string(),
+        Self { lock_command: "hyprlock".to_string(), lock_before_sleep: true, ask_apps: true, power_key: "menu".to_string(),
             lid_close: "suspend".to_string(),
             lid_close_docked: "disable_panel".to_string(),
             on_lid_close: String::new(),

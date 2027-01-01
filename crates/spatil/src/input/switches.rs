@@ -18,6 +18,8 @@ impl SpatilState {
         self.broadcast_event(&SpatilEvent::with_data("lid", serde_json::json!({ "closed": closed })));
         if closed && self.outputs.docked() {
             self.lid_closed_docked();
+        } else if closed && self.is_closing() {
+            self.look_at_closing();
         } else if closed {
             self.lid_closed_acts();
         }

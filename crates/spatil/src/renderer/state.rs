@@ -55,6 +55,16 @@ pub(crate) fn device_features(adapter: &wgpu::Adapter) -> wgpu::Features {
     }
 }
 
+/// A shutdown, as the world shows it.
+#[derive(Default)]
+pub struct Farewell {
+    /// How dark the world is round the windows that stay.
+    pub dim: f32,
+    pub lit: Vec<ObjectId>,
+    /// How dark everything is, those too.
+    pub dark: f32,
+}
+
 pub struct WgpuState {
     pub device: Device,
     pub queue: Queue,
@@ -115,6 +125,9 @@ pub struct WgpuState {
     pub idle_dim: f32,
     /// The app drawer's monitor, and how dark everything behind it is.
     pub drawer_dim: (String, f32),
+    /// The computer is shutting down.
+    pub farewell: Farewell,
+    pub farewell_backdrop: BackdropPipeline,
     pub focused_surface: Option<ObjectId>,
     /// The window lit up while you choose one, and its name.
     pub choice: Option<(Choice, TexturedQuad)>,
@@ -242,6 +255,7 @@ impl WgpuState {
         let scenery = Scenery::new(&device, format);
         let backdrop_pipeline = BackdropPipeline::new(&device, format);
         let idle_backdrop = BackdropPipeline::new(&device, format);
+        let farewell_backdrop = BackdropPipeline::new(&device, format);
         let veil = BackdropPipeline::new(&device, format);
         let orb_pipeline = OrbPipeline::new(&device, &queue, format);
         let gap_line_pipeline = GapLinePipeline::new(&device, format);
@@ -318,6 +332,8 @@ impl WgpuState {
             backdrop_dim: HashMap::new(),
             idle_dim: 0.0,
             drawer_dim: Default::default(),
+            farewell: Farewell::default(),
+            farewell_backdrop,
             focused_surface: None,
             choice: None,
             choosing: false,

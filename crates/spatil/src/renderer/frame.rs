@@ -146,6 +146,8 @@ struct Windows {
     ambient: Vec<(Drawn, f32)>,
     /// In the world, and near enough to see through.
     fading: Vec<(Drawn, f32)>,
+    /// In the world, and lit while the rest of it is dark.
+    lit: Vec<(Drawn, f32)>,
     /// Over it: in a tile, or fullscreen.
     raised: Vec<(Drawn, f32)>,
     /// Over all of those.
@@ -338,6 +340,14 @@ impl WgpuState {
                 bytemuck::cast_slice(&[BackdropUniform { color: [clear[0], clear[1], clear[2], veil] }]),
             );
         }
+        let farewell = if target.world_only { 0.0 } else { self.farewell.dim };
+        if farewell > 0.001 {
+            self.queue.write_buffer(
+                &self.farewell_backdrop.uniform_buffer,
+                0,
+                bytemuck::cast_slice(&[BackdropUniform { color: [0.0, 0.0, 0.0, farewell] }]),
+            );
+        }
         let idle_dim = if target.world_only { 0.0 } else { self.dimmed(target.name) };
         if idle_dim > 0.001 {
             self.queue.write_buffer(
@@ -371,6 +381,12 @@ impl WgpuState {
                 pass.set_bind_group(0, &self.veil.uniform_bind_group, &[]);
                 pass.draw(0..3, 0..1);
             }
+            if farewell > 0.001 {
+                pass.set_pipeline(&self.farewell_backdrop.pipeline);
+                pass.set_bind_group(0, &self.farewell_backdrop.uniform_bind_group, &[]);
+                pass.draw(0..3, 0..1);
+            }
+            self.draw_windows(&mut pass, &self.quad_pipeline.fading, &windows.lit);
             // Everything but an app's settings darkens.
             self.draw_windows(&mut pass, &self.quad_pipeline.over, &windows.raised);
             if draw_backdrop {
@@ -401,12 +417,12 @@ impl WgpuState {
 
         self.submit_frame(encoder.finish());
         let hud = target.hud;
-        let others = [&windows.ambient, &windows.fading, &windows.spotlit, &windows.names];
+        let others = [&windows.ambient, &windows.fading, &windows.lit, &windows.spotlit, &windows.names];
         let shell = hud && (self.orb_frame.is_some() || !self.hud.is_empty());
         let bare = world_hidden && others.iter().all(|list| list.is_empty()) && layers.is_empty() && !shell && !icon_flies && !cursor_drawn;
         FrameDraw {
             bare: bare && idle_dim <= 0.001,
-            windows: [&windows.ambient, &windows.fading, &windows.raised, &windows.spotlit]
+            windows: [&windows.ambient, &windows.fading, &windows.lit, &windows.raised, &windows.spotlit]
                 .iter()
                 .map(|list| list.iter().filter(|(drawn, _)| matches!(drawn, Drawn::Surface(_))).count())
                 .sum(),
@@ -421,10 +437,10 @@ impl WgpuState {
         }
     }
 
-    /// How dark everything but the orb is on output `name`: idle, or behind the app drawer.
+    /// How dark everything but the orb is on output `name`: idle, behind the app drawer, or at the end.
     fn dimmed(&self, name: &str) -> f32 {
         let drawer = if self.drawer_dim.0 == name { self.drawer_dim.1 } else { 0.0 };
-        1.0 - (1.0 - self.idle_dim.clamp(0.0, 1.0) * IDLE_DIM) * (1.0 - drawer)
+        1.0 - (1.0 - self.idle_dim.clamp(0.0, 1.0) * IDLE_DIM) * (1.0 - drawer) * (1.0 - self.farewell.dark)
     }
 
     /// What `render` would draw over a fullscreen window of output `name` besides other windows.
@@ -440,6 +456,7 @@ impl WgpuState {
             (self.flying_icon.as_ref().is_some_and(|icon| icon.output == name), "an icon on its way"),
             (cursor && self.cursor_quad().is_some(), "the pointer, which has no plane of its own"),
             (self.dimmed(name) > 0.001, "the screen is dimmed"),
+            (self.farewell.dim > 0.001, "the computer is shutting down"),
             (self.choosing || self.choice.is_some(), "you are choosing a window"),
         ];
         here.into_iter().find_map(|(shows, what)| shows.then_some(what))
@@ -547,6 +564,11 @@ impl WgpuState {
         let lit_by_choice = |id: &ObjectId| self.choice.as_ref().is_some_and(|(choice, _)| choice.lit.contains(id));
         let chosen_ones: HashSet<hecs::Entity> =
             world.query::<&WaylandSurface>().iter().filter(|(_, s)| lit_by_choice(&s.id)).map(|(entity, _)| family(entity).0).collect();
+        let leaving = self.farewell.dim > 0.001 && !target.world_only;
+        let stays: HashSet<hecs::Entity> = match leaving {
+            true => world.query::<&WaylandSurface>().iter().filter(|(_, s)| self.farewell.lit.contains(&s.id)).map(|(entity, _)| family(entity).0).collect(),
+            false => HashSet::new(),
+        };
         let below_all = self.choice.as_ref().is_some_and(|(choice, _)| choice.below_all_on.is_some());
         let mut around: Vec<Matrix4<f32>> = Vec::new();
         let back_colour = [self.orb.body_color[0] * BACK_LIFT, self.orb.body_color[1] * BACK_LIFT, self.orb.body_color[2] * BACK_LIFT, 1.0];
@@ -592,7 +614,10 @@ impl WgpuState {
                 let passed_over = self.choice.is_some() && !chosen_ones.contains(&family(window).0);
                 let passed = if passed_over && state.is_none() { self.choice_dim } else { 0.0 };
                 let frozen = self.frozen_lines.iter().position(|line| line.id == wayland_surface.id).filter(|_| !behind);
-                let dimmed = frozen.map_or(0.0, |at| self.frozen_lines[at].shown).max(passed) * self.interaction.choice_dim;
+                let stays = stays.contains(&family(window).0);
+                // What is over the world isn't behind the dark that lies on it.
+                let left = if leaving && !stays && state.is_some() { self.farewell.dim } else { 0.0 };
+                let dimmed = (frozen.map_or(0.0, |at| self.frozen_lines[at].shown).max(passed) * self.interaction.choice_dim).max(left);
                 let quad = &self.quads[idx].1.quad;
                 self.queue.write_buffer(
                     &quad.uniform_buffer,
@@ -633,6 +658,7 @@ impl WgpuState {
                 let list = match state {
                     Some(Raised::Spotlit) => &mut windows.spotlit,
                     Some(_) => &mut windows.raised,
+                    None if stays => &mut windows.lit,
                     None if solidity < 1.0 => &mut windows.fading,
                     None => &mut windows.ambient,
                 };
@@ -665,6 +691,7 @@ impl WgpuState {
             |a: &(Drawn, f32), b: &(Drawn, f32)| a.1.partial_cmp(&b.1).unwrap_or(std::cmp::Ordering::Equal);
         windows.ambient.sort_by(back_to_front);
         windows.fading.sort_by(back_to_front);
+        windows.lit.sort_by(back_to_front);
         windows.raised.sort_by(back_to_front);
         windows.spotlit.sort_by(back_to_front);
         windows
@@ -832,7 +859,7 @@ impl WgpuState {
         shadow_pass.set_pipeline(&self.shadow_pipeline.pipeline);
         shadow_pass.set_bind_group(0, &self.shadow_pipeline.light_bind_group, &[]);
         self.hud.quads.bind(&mut shadow_pass);
-        for (drawn, _) in windows.ambient.iter().chain(&windows.fading) {
+        for (drawn, _) in windows.ambient.iter().chain(&windows.fading).chain(&windows.lit) {
             let shadow = match drawn {
                 Drawn::Surface(idx) => &self.quads[*idx].1.shadow_bind_group,
                 Drawn::Plate(idx) => &self.waiting[*idx].plate.shadow_bind_group,

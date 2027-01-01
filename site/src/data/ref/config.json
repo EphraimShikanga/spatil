@@ -1538,6 +1538,14 @@
         },
         {
           "description": [],
+          "name": "ask_apps",
+          "optional": false,
+          "summary": "shutting down, restarting and logging out ask every app to close first, and wait for you when one stays open. false: the computer is told at once, and what isn't saved is lost",
+          "type": "bool",
+          "value": "true"
+        },
+        {
+          "description": [],
           "name": "power_key",
           "optional": false,
           "summary": "menu: the power key opens the control centre's Session panel (press again or Escape to close; while locked it suspends), and Spatil holds logind's power-key inhibitor while it runs. logind: logind's HandlePowerKey applies (often power off). With orb_enabled = false the key is always logind's.",

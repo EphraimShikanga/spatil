@@ -112,13 +112,21 @@ impl SpatilState {
             }
             // Never under dry-run: nothing reaches logind there, so no Done comes back.
             LogindEvent::Done(Action::TerminateSession) => self.should_quit = true,
+            LogindEvent::Done(Action::Reboot | Action::PowerOff) => self.closing_done(),
             LogindEvent::Done(_) => {}
+            LogindEvent::Held(holds) => self.logind_says_who_holds_it(holds),
+            LogindEvent::Failed(Action::Reboot | Action::PowerOff | Action::TerminateSession, note) if self.closing_failed(note.clone()) => {}
             LogindEvent::Failed(_, note) => self.shell.card_message(note),
         }
     }
 
     /// The Session panel's and IPC `session`'s one path (no Can* gating here).
     pub fn session_command(&mut self, command: SessionCommand) {
+        if let SessionCommand::Row(how) = command
+            && self.config.session.ask_apps
+        {
+            return self.start_closing(how);
+        }
         let Some(action) = action(command) else { return self.lock_session() };
         if self.logind.dry_run.intercept(action) {
             return;
@@ -152,6 +160,9 @@ impl SpatilState {
         use crate::shell::card::Panel;
         if self.session_locked() {
             return self.session_command(SessionCommand::Sleep);
+        }
+        if self.is_closing() {
+            return self.shell_do(|f| f.closing_lends_keys(false));
         }
         self.shell_do(|f| {
             if f.orb_expanded() && f.card.top() == Panel::Session {

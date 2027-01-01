@@ -688,7 +688,7 @@ impl SpatilState {
     pub fn tick_shell(&mut self, dt_ms: f32) -> Next {
         self.sync_hud();
         let uploads = Next::moving(self.tick_apps());
-        let repeats = self.tick_drawer().or(self.tick_password_host());
+        let repeats = self.tick_drawer().or(self.tick_password_host()).or(self.tick_closing_host(dt_ms));
         self.tick_notifications();
         let modules = self.shell_modules();
         self.shell_facts();
@@ -753,6 +753,7 @@ impl SpatilState {
         report["crown"]["now_playing"] = self.now_playing.as_ref().map(|n| n.report()).into();
         report["capture"] = self.choosing_report();
         report["output"] = self.orb_slot().map(|s| s.name().to_string()).into();
+        report["closing"]["now"] = self.closing_report();
         report["password"]["output"] = self.hud_slot().filter(|_| self.shell.password.out()).map(|s| s.name().to_string()).into();
         report["drawer"]["output"] = self.hud_slot().filter(|_| self.shell.drawer.out()).map(|s| s.name().to_string()).into();
         report

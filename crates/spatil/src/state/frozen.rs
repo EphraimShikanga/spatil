@@ -145,6 +145,10 @@ impl SpatilState {
         }
     }
 
+    pub(crate) fn is_frozen(&self, client: &ClientId) -> bool {
+        self.frozen.apps.iter().any(|app| app.client == *client && app.asked.frozen)
+    }
+
     /// Asks an app to close a window, as its own close button does.
     pub(crate) fn ask_to_close(&mut self, toplevel: &ToplevelSurface) {
         toplevel.send_close();

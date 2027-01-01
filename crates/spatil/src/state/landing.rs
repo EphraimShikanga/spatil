@@ -252,7 +252,8 @@ impl SpatilState {
 
     /// Nothing else has you: not a trip, not a window in your hands, not a choice.
     pub(crate) fn may_be_moved(&self) -> bool {
-        !self.travel.going()
+        !self.is_closing()
+            && !self.travel.going()
             && !self.shell.drawer.is_open()
             && !self.switching()
             && !self.handling_a_window()

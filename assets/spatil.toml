@@ -402,6 +402,9 @@ exec = [
 [session]
 lock_command = "hyprlock"   # any ext-session-lock client: hyprlock, swaylock, gtklock
 lock_before_sleep = true    # lock first when the system goes to sleep
+ask_apps = true             # shutting down, restarting and logging out ask every app to close first, and wait for
+                            #   you when one stays open. false: the computer is told at once, and what isn't
+                            #   saved is lost
 power_key = "menu"          # menu: the power key opens the control centre's Session panel (press
                             #   again or Escape to close; while locked it suspends), and
                             #   Spatil holds logind's power-key inhibitor while it runs.

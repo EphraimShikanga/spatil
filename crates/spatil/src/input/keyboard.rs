@@ -40,6 +40,7 @@ enum Handled {
     Walk,
     Drawer(Keysym, ModifiersState),
     Password(Keysym, ModifiersState),
+    Closing(Keysym, ModifiersState),
     Choosing(Keysym, ModifiersState),
     Frozen(FrozenKey),
     Panel(Keysym, ModifiersState),
@@ -202,6 +203,9 @@ impl SpatilState {
             if data.shell.password.is_open() {
                 return FilterResult::Intercept(data.password_key_route(mods, sym));
             }
+            if let Some(route) = data.closing_key_route(mods, sym) {
+                return route;
+            }
             // Fixed, like the VT keys: in "menu" mode the power key never reaches a client.
             if sym.raw() == keysyms::KEY_XF86PowerOff && data.power_key_menu(&data.config) {
                 return FilterResult::Intercept(Handled::PowerKey);
@@ -343,6 +347,7 @@ impl SpatilState {
             Some(Handled::ReleaseGrab) => self.release_borrowed_grabs(),
             Some(Handled::Drawer(sym, mods)) => self.drawer_keysym(keycode.raw(), sym, mods),
             Some(Handled::Password(sym, mods)) => self.password_keysym(keycode.raw(), sym, mods),
+            Some(Handled::Closing(sym, mods)) => self.closing_keysym(sym, mods),
             Some(Handled::Frozen(key)) => self.press_frozen_key(key),
             Some(Handled::Choosing(sym, mods)) => self.choosing_key(keycode.raw(), sym, mods),
             Some(Handled::Panel(sym, mods)) => {
@@ -365,7 +370,7 @@ impl SpatilState {
 
     /// Tells the focused app of modifiers that changed under a kept key, once it has the keys again.
     pub(crate) fn tell_modifiers(&mut self) {
-        let typing = self.shell.password.is_open() || self.choosing_a_picture() || self.shell.panel_has_keys() || self.shell.menu_is_open() || self.shell.drawer.is_open() || self.renaming() || self.shell.hud_input_focused();
+        let typing = self.shell.password.is_open() || self.closing_has_keys() || self.choosing_a_picture() || self.shell.panel_has_keys() || self.shell.menu_is_open() || self.shell.drawer.is_open() || self.renaming() || self.shell.hud_input_focused();
         if !self.kept_keys.modifiers_due || typing || self.ime_keyboard_grabbed() {
             return;
         }
@@ -494,6 +499,23 @@ impl SpatilState {
         match self.keybindings.get(&key_combo(mods, sym)) {
             Some(action) if works_meanwhile(action) => Handled::Act(action.clone()),
             _ => Handled::Password(sym, *mods),
+        }
+    }
+
+    /// While the computer shuts down the keys are the card's, or the app's that stays. No shortcut opens anything.
+    fn closing_key_route(&self, mods: &ModifiersState, sym: Keysym) -> Option<FilterResult<Handled>> {
+        if !self.is_closing() {
+            return None;
+        }
+        let act = |action: Action| Some(FilterResult::Intercept(Handled::Act(action)));
+        if let Some(vt) = vt_switch_target(sym) {
+            return act(Action::ChangeVt(vt));
+        }
+        match self.keybindings.get(&key_combo(mods, sym)) {
+            Some(action) if works_meanwhile(action) => act(action.clone()),
+            _ if self.closing_has_keys() || sym.raw() == keysyms::KEY_XF86PowerOff => Some(FilterResult::Intercept(Handled::Closing(sym, *mods))),
+            Some(_) => Some(FilterResult::Intercept(Handled::Unheard)),
+            None => Some(FilterResult::Forward),
         }
     }
 

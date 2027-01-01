@@ -497,7 +497,7 @@ impl SpatilState {
             CursorImageStatus::Surface(surface) => ClientCursor::Surface { alive: surface.alive() },
         };
         CursorContext {
-            flight: self.cursor.flight.is_some(),
+            flight: self.cursor.flight.is_some() || self.shell.closing.ending(),
             touched: self.cursor.touched,
             locked: self.session_locked(),
             travelling: self.travel.going(),

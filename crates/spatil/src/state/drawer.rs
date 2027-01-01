@@ -97,7 +97,8 @@ impl SpatilState {
 
     /// A tap on a modifier, or the drawer's own button, may do something now.
     fn may_tap(&self) -> bool {
-        !self.travel.going()
+        !self.is_closing()
+            && !self.travel.going()
             && !self.handling_a_window()
             && !self.renaming()
             && !self.shell.orb_dragging()

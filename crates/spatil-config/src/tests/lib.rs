@@ -225,6 +225,7 @@ fn the_shipped_example_config_matches_the_built_in_defaults() {
     assert_eq!(example.animation.tether_stiffness, defaults.animation.tether_stiffness);
     assert_eq!(example.session.lock_command, defaults.session.lock_command);
     assert_eq!(example.session.lock_before_sleep, defaults.session.lock_before_sleep);
+    assert_eq!(example.session.ask_apps, defaults.session.ask_apps);
     assert_eq!(example.session.power_key, defaults.session.power_key);
     assert_eq!(example.session.on_lid_close, defaults.session.on_lid_close);
     assert_eq!(example.session.on_lid_open, defaults.session.on_lid_open);

@@ -21,6 +21,7 @@ pub mod glass;
 pub mod landing;
 pub mod opening;
 pub mod panels;
+pub mod closing;
 pub mod password;
 pub mod picks;
 pub mod places;
@@ -298,6 +299,7 @@ pub struct SpatilState {
     pub hud_output: Option<String>,
     pub drawer: drawer::DrawerHost,
     pub passwords: password::PasswordHost,
+    pub closing: closing::ClosingHost,
     pub frozen: frozen::Frozen,
     pub apps: crate::shell::apps::AppsRuntime,
     /// Whether the key held now is a tap on a modifier.
@@ -581,6 +583,7 @@ impl SpatilState {
             hud_output: None,
             drawer: Default::default(),
             passwords: Default::default(),
+            closing: Default::default(),
             frozen: Default::default(),
             apps: Default::default(),
             tap: Default::default(),

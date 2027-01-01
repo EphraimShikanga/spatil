@@ -147,7 +147,7 @@ impl SpatilState {
         if self.choosing_button(button_code, button_state) {
             return;
         }
-        if self.password_button(button_code, button_state) || self.drawer_button(button_code, button_state) {
+        if self.password_button(button_code, button_state) || self.closing_button(button_code, button_state) || self.drawer_button(button_code, button_state) {
             return;
         }
         if self.travel_button(button_code, button_state) {
