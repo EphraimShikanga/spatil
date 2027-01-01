@@ -97,7 +97,8 @@ impl SpatilState {
             return;
         };
         let location = self.pointer_location;
-        let focus = if hover.on_orb || self.names.hovered() {
+        let on_line = !hover.over_hud && self.hover_frozen(location);
+        let focus = if hover.on_orb || self.names.hovered() || on_line {
             None
         } else {
             self.layer_surface_under(location)
@@ -138,6 +139,9 @@ impl SpatilState {
         self.tap.spoil();
         if self.session_locked() {
             self.locked_pointer_button(button_code, button_state);
+            return;
+        }
+        if self.release_frozen(button_code, button_state, button_code == BTN_LEFT) {
             return;
         }
         if self.choosing_button(button_code, button_state) {
@@ -225,6 +229,9 @@ impl SpatilState {
                 return;
             }
             if self.begin_drag(button_code, self.pointer_location) {
+                return;
+            }
+            if self.press_frozen(button_code, button_code == BTN_LEFT, self.pointer_location) {
                 return;
             }
             if let Some(hit) = hit.filter(|hit| self.is_somewhere_to_go(*hit, self.pointer_location)) {
@@ -380,7 +387,10 @@ impl SpatilState {
                     None => hit.map(|hit| carrier_of(&hit.surface)),
                 };
                 match focus {
-                    Some(surface) => keyboard.set_focus(self, Some(surface), serial),
+                    Some(surface) => {
+                        keyboard.set_focus(self, Some(surface.clone()), serial);
+                        self.ask_for_a_sign(&surface);
+                    }
                     None => self.drop_focus(),
                 }
             }

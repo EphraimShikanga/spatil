@@ -262,8 +262,8 @@ impl SpatilState {
             self.focus_at(at, serial);
             return Owner::Client { surface, origin: at - local, plane: None };
         }
-        // A name is worked like the HUD, by the pointer.
-        if self.touch.hud.is_none() && (self.renaming() || self.name_under(at).is_some()) {
+        // A name is worked like the HUD, by the pointer, and so are the buttons on a frozen app.
+        if self.touch.hud.is_none() && (self.renaming() || self.name_under(at).is_some() || self.on_frozen_line(at)) {
             return Owner::Hud;
         }
         if let Some(hit) = raycast_entity(self, at) {

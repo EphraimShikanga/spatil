@@ -75,6 +75,7 @@ impl SpatilState {
 
     /// PrepareForSleep(false): the display, backlight and connector re-read, and the screen on.
     pub fn resume(&mut self) {
+        self.ask_again_after_sleep();
         // CLOCK_MONOTONIC stops during suspend; the wall clock doesn't.
         let asleep = self.logind.asleep_since.take().and_then(|t| t.elapsed().ok());
         self.handle_connector_hotplug();

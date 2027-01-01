@@ -131,6 +131,8 @@ pub struct WgpuState {
     pub backs: Vec<(ObjectId, TexturedQuad)>,
     /// What stands where a picked app's window is about to.
     pub waiting: Vec<super::WaitingPanel>,
+    /// On the windows of apps that don't answer.
+    pub(super) frozen_lines: Vec<super::FrozenLine>,
     pub flying_icon: Option<super::FlyingIcon>,
     pub(super) unsent: super::textures::Unsent,
     pub dmabuf_textures: HashMap<ObjectId, (wgpu::Texture, u32, u32, [f32; 2], bool)>,
@@ -327,6 +329,7 @@ impl WgpuState {
             quads: Vec::new(),
             backs: Vec::new(),
             waiting: Vec::new(),
+            frozen_lines: Vec::new(),
             flying_icon: None,
             unsent: Default::default(),
             dmabuf_textures: HashMap::new(),

@@ -270,7 +270,7 @@ impl SpatilState {
         self.villages.delete(village);
         for window in windows {
             if let Some(toplevel) = self.toplevel_for(window) {
-                toplevel.send_close();
+                self.ask_to_close(&toplevel);
             }
         }
         true

@@ -43,8 +43,9 @@ impl SpatilState {
         };
         if let Some(keyboard) = self.seat.get_keyboard() {
             let serial = SERIAL_COUNTER.next_serial();
-            keyboard.set_focus(self, Some(surface), serial);
+            keyboard.set_focus(self, Some(surface.clone()), serial);
         }
+        self.ask_for_a_sign(&surface);
     }
 
     /// Leaves no window with the keyboard.
@@ -336,6 +337,7 @@ impl SpatilState {
             "choosing": self.switching.as_ref().is_some_and(|s| s.choosing()),
             "opening": self.opening_report(),
             "waiting": self.waiting_report(),
+            "frozen": self.frozen_report(),
             "focused": self.focused_window()
                 .and_then(|e| self.world.get::<&WaylandSurface>(e).ok().map(|s| s.window_id)),
             "windows": windows,
@@ -414,7 +416,7 @@ impl SpatilState {
     /// Asks the client to close; the window leaves when it destroys its toplevel.
     pub fn close_window(&mut self, entity: Entity) {
         if let Some(toplevel) = self.toplevel_for(entity) {
-            toplevel.send_close();
+            self.ask_to_close(&toplevel);
         }
     }
 

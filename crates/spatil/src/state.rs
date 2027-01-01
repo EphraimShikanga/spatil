@@ -14,6 +14,8 @@ pub mod presentation;
 pub mod presentation_time;
 pub mod dialogs;
 pub mod frame_callbacks;
+pub mod frozen;
+pub mod frozen_plate;
 pub mod giving;
 pub mod glass;
 pub mod landing;
@@ -296,6 +298,7 @@ pub struct SpatilState {
     pub hud_output: Option<String>,
     pub drawer: drawer::DrawerHost,
     pub passwords: password::PasswordHost,
+    pub frozen: frozen::Frozen,
     pub apps: crate::shell::apps::AppsRuntime,
     /// Whether the key held now is a tap on a modifier.
     pub tap: crate::input::tap::Tap,
@@ -578,6 +581,7 @@ impl SpatilState {
             hud_output: None,
             drawer: Default::default(),
             passwords: Default::default(),
+            frozen: Default::default(),
             apps: Default::default(),
             tap: Default::default(),
             hud_host: (String::new(), (0, 0)),

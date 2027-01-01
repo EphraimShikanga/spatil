@@ -12,7 +12,7 @@ use smithay::reexports::wayland_server::protocol::wl_seat::WlSeat;
 use smithay::utils::{Logical, Point, Serial, SERIAL_COUNTER};
 use smithay::reexports::wayland_server::protocol::wl_surface::WlSurface;
 use smithay::wayland::shell::xdg::{
-    Configure, PopupSurface, PositionerState, ToplevelSurface, XdgShellHandler, XdgShellState,
+    Configure, PopupSurface, PositionerState, ShellClient, ToplevelSurface, XdgShellHandler, XdgShellState,
 };
 use spatil_world::animation::Easing;
 
@@ -34,6 +34,10 @@ pub(crate) fn answer(toplevel: &ToplevelSurface) {
 impl XdgShellHandler for SpatilState {
     fn xdg_shell_state(&mut self) -> &mut XdgShellState {
         &mut self.xdg_shell_state
+    }
+
+    fn client_pong(&mut self, client: ShellClient) {
+        self.sign_of_life(&client);
     }
 
     fn new_toplevel(&mut self, surface: ToplevelSurface) {

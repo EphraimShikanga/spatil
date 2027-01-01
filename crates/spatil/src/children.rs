@@ -42,6 +42,14 @@ fn pidfd_open(pid: i32) -> std::io::Result<OwnedFd> {
     Ok(unsafe { OwnedFd::from_raw_fd(fd as i32) })
 }
 
+/// Ends a program that isn't ours, at once: one that is frozen hears nothing gentler.
+pub fn end_process(pid: i32) -> std::io::Result<()> {
+    let pidfd = pidfd_open(pid)?;
+    // SAFETY: a signal through a descriptor, which means the process that had the number just now.
+    let sent = unsafe { libc::syscall(libc::SYS_pidfd_send_signal, pidfd.as_raw_fd(), libc::SIGKILL, std::ptr::null::<libc::siginfo_t>(), 0) };
+    if sent < 0 { Err(std::io::Error::last_os_error()) } else { Ok(()) }
+}
+
 /// A pidfd polls readable once its process has exited.
 fn exited(pidfd: &OwnedFd) -> bool {
     let mut poll = libc::pollfd { fd: pidfd.as_raw_fd(), events: libc::POLLIN, revents: 0 };

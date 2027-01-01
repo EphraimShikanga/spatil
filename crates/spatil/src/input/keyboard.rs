@@ -13,6 +13,7 @@ use crate::shell::level::LevelKind;
 use crate::input::travel::walks;
 use crate::state::SpatilState;
 use crate::state::drawer::leaves_the_drawer_open;
+use crate::state::frozen::FrozenKey;
 use crate::state::password::works_meanwhile;
 use crate::state::lock_phase::{self, KeyRoute, LockedKey};
 
@@ -40,6 +41,7 @@ enum Handled {
     Drawer(Keysym, ModifiersState),
     Password(Keysym, ModifiersState),
     Choosing(Keysym, ModifiersState),
+    Frozen(FrozenKey),
     Panel(Keysym, ModifiersState),
     /// The drawer closes for this.
     Instead(Action),
@@ -238,6 +240,9 @@ impl SpatilState {
             if data.shell.hud_input_focused() {
                 return FilterResult::Intercept(Handled::Input(sym));
             }
+            if let Some(key) = data.frozen_key(mods, sym) {
+                return FilterResult::Intercept(Handled::Frozen(key));
+            }
             if carrying && walks(keycode.raw()) {
                 return FilterResult::Intercept(Handled::Walk);
             }
@@ -301,6 +306,11 @@ impl SpatilState {
                 self.switch_keys_released(&mods);
                 self.travel_modifiers(&mods);
                 keyboard.input_forward(self, keycode, key_state, serial, time, mods_changed);
+                if key_state == KeyState::Pressed
+                    && let Some(focus) = keyboard.current_focus()
+                {
+                    self.ask_for_a_sign(&focus);
+                }
                 None
             }
         };
@@ -333,6 +343,7 @@ impl SpatilState {
             Some(Handled::ReleaseGrab) => self.release_borrowed_grabs(),
             Some(Handled::Drawer(sym, mods)) => self.drawer_keysym(keycode.raw(), sym, mods),
             Some(Handled::Password(sym, mods)) => self.password_keysym(keycode.raw(), sym, mods),
+            Some(Handled::Frozen(key)) => self.press_frozen_key(key),
             Some(Handled::Choosing(sym, mods)) => self.choosing_key(keycode.raw(), sym, mods),
             Some(Handled::Panel(sym, mods)) => {
                 if let Some(key) = panel_key(sym, &mods) {
@@ -583,8 +594,11 @@ impl SpatilState {
         let Some(focused) = keyboard.current_focus() else {
             return;
         };
-        if let Some(toplevel) = self.toplevels.iter().find(|t| *t.wl_surface() == focused) {
-            toplevel.send_close();
+        if self.close_by_key(&focused) {
+            return;
+        }
+        if let Some(toplevel) = self.toplevels.iter().find(|t| *t.wl_surface() == focused).cloned() {
+            self.ask_to_close(&toplevel);
         }
     }
 }

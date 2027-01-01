@@ -281,21 +281,31 @@ fn compose(icon: Option<&TrayPixmap>, name: &text::ShapedText, text_h: u32, gap:
         }
     }
     let (left, baseline) = ((width - text_w) as i32 / 2, icon_size.1 as i32 + name.ascent.round() as i32);
-    for glyph in &name.glyphs {
+    glyphs_over(&mut out, name, left, baseline, INK);
+    out
+}
+
+/// Words in a colour such as "#F2F4F8", from `left` along `baseline`.
+pub(crate) fn words_over(out: &mut TrayPixmap, text: &text::ShapedText, left: i32, baseline: i32, ink: &str) {
+    let part = |at: usize| ink.get(at..at + 2).and_then(|hex| u8::from_str_radix(hex, 16).ok()).unwrap_or(255);
+    glyphs_over(out, text, left, baseline, [part(5), part(3), part(1)]);
+}
+
+fn glyphs_over(out: &mut TrayPixmap, text: &text::ShapedText, left: i32, baseline: i32, ink: [u8; 3]) {
+    for glyph in &text.glyphs {
         let Some(image) = text::rasterize(glyph.key) else { continue };
         for (i, px) in image.rgba.as_chunks::<4>().0.iter().enumerate() {
             let (x, y) = (i as u32 % image.width, i as u32 / image.width);
-            let [b, g, r] = if image.color { [px[2], px[1], px[0]] } else { INK };
+            let [b, g, r] = if image.color { [px[2], px[1], px[0]] } else { ink };
             let premultiplied = |c: u8| (c as u16 * px[3] as u16 / 255) as u8;
             over(
-                &mut out,
+                out,
                 left + glyph.x + image.left + x as i32,
                 baseline + glyph.y - image.top + y as i32,
                 [premultiplied(b), premultiplied(g), premultiplied(r), px[3]],
             );
         }
     }
-    out
 }
 
 fn over(out: &mut TrayPixmap, x: i32, y: i32, px: [u8; 4]) {

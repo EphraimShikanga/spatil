@@ -14,7 +14,7 @@ type Job = fn(&mut SpatilState, f32) -> Next;
 
 /// In the order they run. One that isn't here doesn't run, and one that doesn't say when it has to
 /// run again doesn't compile. The names are what `frame_stats` gives as the reason of a frame.
-const JOBS: [(&str, Job); 45] = [
+const JOBS: [(&str, Job); 46] = [
     ("popups", |s, _| s.still(|s| s.popups.cleanup())),
     ("a window in the middle", |s, _| s.still(Self_::raise_pending_spotlights)),
     ("panels of other programs", |s, _| s.still(Self_::update_hud_layout)),
@@ -58,6 +58,7 @@ const JOBS: [(&str, Job); 45] = [
     ("the world", |s, _| s.still(|s| s.wgpu_state.pose_world(&mut s.world))),
     ("the cameras", |s, _| s.still(Self_::derive_output_cameras)),
     ("an icon on its way", Self_::tick_picked_icon),
+    ("an app that doesn't answer", Self_::tick_frozen),
     ("the back of a window", |s, _| s.still(Self_::tick_window_backs)),
     ("names and constellations", Self_::tick_scenery),
     ("a window moves", |s, _| Next::moving(s.windows_move())),

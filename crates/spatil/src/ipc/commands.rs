@@ -388,9 +388,9 @@ impl SpatilState {
         let Some(surface_id) = self.surface_id_for_window(window_id) else {
             return false;
         };
-        match self.toplevels.iter().find(|t| t.wl_surface().id() == surface_id) {
+        match self.toplevels.iter().find(|t| t.wl_surface().id() == surface_id).cloned() {
             Some(toplevel) => {
-                toplevel.send_close();
+                self.ask_to_close(&toplevel);
                 true
             }
             None => false,

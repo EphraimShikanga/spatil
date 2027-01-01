@@ -135,6 +135,8 @@ enum Drawn {
     /// Where a window is about to be, an index into `waiting`: the panel, and what it says.
     Plate(usize),
     Waiting(usize),
+    /// What is said on a window whose app doesn't answer, an index into `frozen_lines`.
+    Frozen(usize),
 }
 
 /// Visible surfaces with their sort keys, back to front.
@@ -431,6 +433,7 @@ impl WgpuState {
         let here = [
             (self.frozen.as_ref().is_some_and(|(on, _)| on == name), "the screen stands still to be captured"),
             (self.hud_layout.iter().any(|quad| quad.output == name), "a panel of another program"),
+            (self.frozen_lines.iter().any(|line| line.on.as_deref() == Some(name) && line.shown > 0.0), "an app that doesn't answer"),
             (hud && self.orb_frame.is_some(), "the orb"),
             (hud && self.private.is_some(), "the question for a password"),
             (hud && !self.hud.is_empty(), "a panel or words of Spatil"),
@@ -587,7 +590,9 @@ impl WgpuState {
                 let pixel = -view.nearness(&model) * screen.pixel;
                 let least = if chosen { CHOSEN_EDGE } else { LIT_EDGE };
                 let passed_over = self.choice.is_some() && !chosen_ones.contains(&family(window).0);
-                let dimmed = if passed_over && state.is_none() { self.choice_dim * self.interaction.choice_dim } else { 0.0 };
+                let passed = if passed_over && state.is_none() { self.choice_dim } else { 0.0 };
+                let frozen = self.frozen_lines.iter().position(|line| line.id == wayland_surface.id).filter(|_| !behind);
+                let dimmed = frozen.map_or(0.0, |at| self.frozen_lines[at].shown).max(passed) * self.interaction.choice_dim;
                 let quad = &self.quads[idx].1.quad;
                 self.queue.write_buffer(
                     &quad.uniform_buffer,
@@ -636,6 +641,12 @@ impl WgpuState {
                     around.push(model);
                 } else if chosen && let Some(name) = self.prepare_name(view, screen, &model, state.is_some()) {
                     windows.names.push((name, key));
+                }
+                // Over the window's own menus, and under its dialogs.
+                if let Some(at) = frozen
+                    && self.prepare_frozen(at, view, &model, wayland_surface.size, transform.opacity * solidity)
+                {
+                    list.push((Drawn::Frozen(at), key + DIALOG_SORT_STEP / 2.0));
                 }
                 if let Some(look) = look.filter(|l| l.behind && popup.is_none())
                     && let Some(label) = self.prepare_back_label(&wayland_surface.id, view, look, alpha * transform.opacity * solidity)
@@ -927,6 +938,10 @@ impl WgpuState {
                 Drawn::Plate(idx) => &self.waiting[idx].plate.quad.bind_group,
                 Drawn::Waiting(idx) => match self.waiting[idx].picture() {
                     Some(label) => &label.bind_group,
+                    None => continue,
+                },
+                Drawn::Frozen(idx) => match &self.frozen_lines[idx].picture {
+                    Some(picture) => &picture.bind_group,
                     None => continue,
                 },
             };
