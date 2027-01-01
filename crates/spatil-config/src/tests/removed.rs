@@ -34,7 +34,7 @@ fn each_removed_setting_is_named_once_and_the_rest_still_loads() {
     }
     let config: SpatilConfig = Value::Table(table).try_into().unwrap();
     let mut bound = config.compile_keybindings();
-    bound.retain(|_, action| *action != Action::AppDrawer);
+    bound.retain(|_, action| !matches!(action, Action::AppDrawer | Action::Magnifier(_)));
     assert_eq!(bound.into_values().collect::<Vec<_>>(), vec![Action::CloseWindow]);
 }
 

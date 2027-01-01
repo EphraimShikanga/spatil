@@ -29,6 +29,8 @@ const TEXT_X: f32 = 72.0;
 const BUTTON_H: f32 = 40.0;
 const FOOT: f32 = BUTTON_H + 22.0;
 const FIELD_H: f32 = 44.0;
+/// As much of the field as the magnifier keeps in sight.
+const FIELD_START: f32 = 120.0;
 const PERSON_H: f32 = 38.0;
 const DOT: f32 = 8.0;
 const DOT_STEP: f32 = 14.0;
@@ -549,6 +551,12 @@ impl Shell {
     pub(crate) fn tick_password(&mut self, dt: f32) -> Next {
         let waits = self.orb.open_value() > 0.05 || self.drawer.out();
         Next::moving(self.password.tick(dt, &self.theme, self.zone.to_f32(), waits))
+    }
+
+    /// The left end of the field, where the first letters go.
+    pub(crate) fn password_field(&self) -> Option<[f32; 4]> {
+        let [x, y, w, h] = self.password.hits.rect_of(|hit| *hit == Spot::Field)?;
+        Some([x, y, w.min(FIELD_START), h])
     }
 
     /// The card, without a word of what is in it or how much was typed.

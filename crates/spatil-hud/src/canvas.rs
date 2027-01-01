@@ -194,6 +194,8 @@ pub struct Canvas {
     segments: Vec<(Option<[f32; 4]>, [usize; 3])>,
     /// What everything is cut to, other clips too, and how long the record was when that began.
     sight: Option<([f32; 4], usize)>,
+    /// Where the next letter goes, if something is typed into here.
+    pub caret: Option<[f32; 4]>,
 }
 
 impl Canvas {
@@ -209,6 +211,7 @@ impl Canvas {
             log: HudLog::new(logging),
             segments: Vec::new(),
             sight: None,
+            caret: None,
         }
     }
 
@@ -279,6 +282,12 @@ impl Canvas {
             None => color,
         };
         with_alpha(c, self.alpha)
+    }
+
+    /// The line before the next letter.
+    pub fn caret(&mut self, id: &str, rect: [f32; 4]) {
+        self.plate(id, rect, 0.0, Tone::Text);
+        self.caret = Some(rect);
     }
 
     pub fn plate(&mut self, id: &str, rect: [f32; 4], radius: f32, color: impl Into<Paint>) {

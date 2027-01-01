@@ -268,7 +268,8 @@ impl SpatilState {
     fn shows_over(&self, film: Entity, index: usize, output: &str) -> Option<&'static str> {
         let hud = self.hud_slot().is_some_and(|slot| slot.name() == output);
         let pointer = self.outputs.index_at(self.pointer_location) == Some(index);
-        self.wgpu_state.drawn_besides_windows(output, hud, pointer).or_else(|| self.windows_over(film, output))
+        let enlarged = self.outputs.get(index).is_some_and(|slot| slot.lens.is_some());
+        enlarged.then_some("the magnifier").or_else(|| self.wgpu_state.drawn_besides_windows(output, hud, pointer)).or_else(|| self.windows_over(film, output))
     }
 
     fn windows_over(&self, film: Entity, output: &str) -> Option<&'static str> {

@@ -38,7 +38,8 @@ impl SpatilState {
             return;
         }
         let (origin, scale) = self.outputs.get(index).map_or((Point::default(), 1.0), |o| (o.position.to_f64(), o.scale));
-        self.dispatch_constrained_motion(origin + Point::from((position.x / scale, position.y / scale)));
+        let at = origin + Point::from((position.x / scale, position.y / scale));
+        self.dispatch_constrained_motion(self.pointed_through(at));
     }
 
     pub fn dispatch_pointer_motion_absolute(&mut self, x: f64, y: f64) {
@@ -48,6 +49,7 @@ impl SpatilState {
         self.saw_input();
         let before = self.pointed_at();
         self.pointer_location = (x, y).into();
+        self.magnifier_pointed();
         self.point_again();
         if before.0 || self.pointed_at() != before || self.shell_feels(|shell| shell.feels_pointer()) {
             self.wake("the pointer");
@@ -137,6 +139,7 @@ impl SpatilState {
             self.asking.note_press(std::time::Instant::now());
         }
         self.tap.spoil();
+        self.magnifier_pointed();
         if self.session_locked() {
             self.locked_pointer_button(button_code, button_state);
             return;
@@ -301,6 +304,10 @@ impl SpatilState {
         }
         self.note_input();
         self.tap.spoil();
+        if let Some(steps) = wheel_steps(&frame).filter(|_| self.magnifier_modifiers()) {
+            self.magnify_by(steps);
+            return;
+        }
         let walked = self.travel.scroll_goes_on(&frame);
         if self.session_locked() {
             if let Some(pointer) = self.seat.get_pointer() {

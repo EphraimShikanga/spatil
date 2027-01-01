@@ -346,6 +346,7 @@ fn ease(t: f32) -> f32 {
 impl Shell {
     /// Hands a canvas to this frame's HUD base layer, uploading icons new to this scale.
     pub fn commit_canvas(&mut self, hud: &mut HudRenderer, canvas: Canvas) {
+        self.caret = canvas.caret.or(self.caret);
         spatil_hud::canvas::commit(hud, &mut self.hud_log, canvas);
     }
 
@@ -442,6 +443,15 @@ impl Shell {
                 Panel::AgentAsk => self.card.ask.focused,
                 _ => false,
             }
+    }
+
+    /// Where you type into one of the shell's own fields.
+    pub fn typing_at(&self) -> Option<[f32; 4]> {
+        // The whole field for a password: its caret would tell how long that is.
+        if self.password.is_open() {
+            return self.password_field();
+        }
+        self.caret.filter(|_| self.drawer.is_open() || self.hud_input_focused())
     }
 
     pub fn hud_input_key(&mut self, key: InputKey) {

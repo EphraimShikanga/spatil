@@ -470,6 +470,18 @@ silent_s = 5                      # seconds it may say nothing before its window
 warn_at = 15                      # percent left at the first warning (5 to 50)
 last_warn_at = 5                  # percent left at the last one (2 to 20, and less than warn_at)
 
+# Easier to see: larger, clearer, or a part of the screen enlarged. `size` is for what Spatil
+# draws itself, on top of the screen's own scale: the orb, panels, menus, messages and names.
+# The magnifier enlarges all of a screen, apps and the lock screen too, up to 8 times: Super+Alt+equal and Super+Alt+minus, or Super+Alt and the wheel, and Super+Alt+0
+# turns it off. It is never in a screenshot, a recording or what you share.
+[seeing]
+size = 1.0                        # how large everything Spatil draws is (1 to 2)
+contrast = "normal"               # "normal" | "more": solid backgrounds, brighter text, an edge around everything
+magnifier_step = 1.25             # how many times larger with one press or one notch of the wheel (1.1 to 2)
+magnifier_follows = "always"      # "always": the picture goes with the pointer
+                                  # "edge": only when the pointer comes near the edge of what you see
+magnifier_typing = true           # it goes to where you type too, in apps that say where that is
+
 # Spatil's own idle stages, each in seconds since your last input (0 skips the stage):
 # the screen dims and the world steps back, with a countdown on the orb, then it locks
 # (with `lock_command`), the screen goes off, and the system suspends. Any input brings
@@ -628,6 +640,9 @@ temperature = 4000
 #   "screenshot window" — the window you are using, flat and sharp, at its own size.
 #   "screenshot workspace" — the whole workspace you are in, seen from above. Unbound by
 #                      default.
+#   "magnifier <larger|smaller|off>" — enlarges the screen your pointer is on by one
+#                      step ([seeing] magnifier_step), or ends it on every screen. Works
+#                      everywhere, on the lock screen too.
 #   "record"         — start a recording as the Capture panel was last set, or stop the one
 #                      that runs. The first time by key never turns the microphone on.
 #                      Works while you choose something. Unbound by default.
@@ -643,11 +658,12 @@ temperature = 4000
 # Super+Escape is fixed and cannot be rebound: when a game or 3D app has locked or
 # confined the pointer, or an app (a VM, a remote desktop) takes every key for itself,
 # the window lets go of both until you focus it again. While an app takes every key,
-# only the "lock" binding and VT switches still reach Spatil.
+# only the "lock" binding, the magnifier and VT switches still reach Spatil.
 #
 # NOTE: defining this table replaces the built-in defaults entirely, but for a tap on Super:
 # it opens the drawer unless "Super" is in the table. Give it to another launcher with
-# "Super" = "exec <launcher>", or to nothing with "Super" = "none".
+# "Super" = "exec <launcher>", or to nothing with "Super" = "none". The magnifier's three keys
+# are kept the same way, unless the table gives them or the magnifier's action to something else.
 [keybindings]
 "Super" = "app_drawer"
 "Super+Return" = "exec kitty"
@@ -684,6 +700,9 @@ temperature = 4000
 "Super+equal" = "step closer"
 "Super+minus" = "step back"
 "Super+0" = "reset_view"
+"Super+Alt+equal" = "magnifier larger"
+"Super+Alt+minus" = "magnifier smaller"
+"Super+Alt+0" = "magnifier off"
 # "Super+h" = "minimize"
 "Alt+Tab" = "focus_next"
 "Alt+Shift+Tab" = "focus_prev"

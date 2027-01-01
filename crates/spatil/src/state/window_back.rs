@@ -233,15 +233,30 @@ pub(crate) fn line(text: &str, font: &str, size: f32, weight: u16) -> TrayPixmap
 pub(crate) fn name_plate(name: &str, font: &str, larger: f32) -> TrayPixmap {
     let px = |side: f32| side * LABEL_SCALE as f32 * larger;
     let (size, widest) = (px(15.0), px(320.0));
-    let pad = (px(14.0).round() as u32, px(7.0).round() as u32);
     let more = Look::worn().more;
-    let solid = if more { 1.0 } else { 225.0 / 255.0 };
-    let rim = if more { px(Edge::Plain.width()) } else { 0.0 };
     text::ensure_fonts();
     let (name, _) = text::fit(name, font, size, WEIGHT, widest);
     let words = line(&name, font, size, WEIGHT);
+    let (solid, rim) = if more { (1.0, px(Edge::Plain.width())) } else { (225.0 / 255.0, 0.0) };
+    plate(&words, (px(14.0), px(7.0)), px(10.0), solid, rim)
+}
+
+/// What the magnifier says, in letters `px` high, or as high as fits in `widest` pixels.
+pub(crate) fn magnifier_plate(lines: &[String], font: &str, px: f32, widest: f32) -> TrayPixmap {
+    text::ensure_fonts();
+    let pad = (1.2, 0.7);
+    let wide = lines.iter().map(|line| text::measure(line, font, px, WEIGHT)).fold(0.0, f32::max) + 2.0 * pad.0 * px;
+    let px = px * (widest / wide).min(1.0);
+    let words = lines.iter().map(|words| line(words, font, px, WEIGHT)).reduce(|top, under| stacked(&top, &under, (px * 0.2) as u32));
+    let words = words.unwrap_or_else(|| line("", font, px, WEIGHT));
+    plate(&words, (pad.0 * px, pad.1 * px), px * 0.8, 1.0, (px * 0.1).max(Edge::Plain.width()))
+}
+
+/// `words` on a dark plate with round corners, `solid` of it, with a rim so wide.
+fn plate(words: &TrayPixmap, pad: (f32, f32), round: f32, solid: f32, rim: f32) -> TrayPixmap {
+    let pad = (pad.0.round() as u32, pad.1.round() as u32);
     let (width, height) = (words.width + 2 * pad.0, words.height + 2 * pad.1);
-    let radius = (height as f32 / 2.0).min(px(10.0));
+    let radius = (height as f32 / 2.0).min(round);
     let mut out = TrayPixmap { width, height, bgra: vec![0; (width * height * 4) as usize] };
     let (fill, edge) = (Tone::NamePlate.bgr(), Tone::Edge.bgr());
     for (y, x) in (0..height).flat_map(|y| (0..width).map(move |x| (y, x))) {

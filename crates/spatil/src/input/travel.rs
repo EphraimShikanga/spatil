@@ -146,6 +146,7 @@ fn keeps_travelling(action: &Action) -> bool {
             | Action::BugBundle
             | Action::StopSharing
             | Action::Record
+            | Action::Magnifier(_)
     )
 }
 

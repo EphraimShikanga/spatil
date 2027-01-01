@@ -237,7 +237,7 @@ impl Shell {
         c.begin_clip(text_rect);
         c.text("ask.text", &input.text, text_rect[0] - scroll, ty, 13.0, 400, 0.0, Tone::Text.rgba());
         if self.card.ask.focused {
-            c.plate("ask.caret", [text_rect[0] - scroll + caret_x, ty, 1.0, h], 0.0, Tone::Text);
+            c.caret("ask.caret", [text_rect[0] - scroll + caret_x, ty, 1.0, h]);
         }
         c.end_clip();
         let send = [x0 + 324.0, top + 6.0, 34.0, 34.0];

@@ -1,11 +1,12 @@
 //! Spatil without a window: each output draws into a texture of its own that nobody is shown.
 
+use std::path::Path;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::{Duration, Instant};
 
 use spatil_config::SpatilConfig;
-use spatil_hud::render::snapshot::FORMAT;
+use spatil_hud::render::snapshot::{FORMAT, Readback, rgba_rows, write_png};
 
 use crate::backend::straight::MadeUp;
 use crate::backend::{self, OutputTarget, nested};
@@ -45,7 +46,7 @@ fn picture(gpu: &WgpuState, width: u32, height: u32) -> wgpu::TextureView {
         sample_count: 1,
         dimension: wgpu::TextureDimension::D2,
         format: gpu.format,
-        usage: wgpu::TextureUsages::RENDER_ATTACHMENT,
+        usage: wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::COPY_SRC,
         view_formats: &[],
     });
     texture.create_view(&wgpu::TextureViewDescriptor::default())
@@ -110,6 +111,25 @@ impl SpatilState {
         let there = target.beat.filter(|beat| now < *beat + period).map_or(now + period, |beat| next_due(beat, now, period));
         target.beat = Some(there);
         Painted::Until(there)
+    }
+
+    /// For tests: what output `name` shows now, as a PNG at `path`. Only here, where nobody types a
+    /// real password, and not while one is asked for.
+    pub(crate) fn debug_picture(&mut self, path: &str, name: Option<&str>) -> Result<(), String> {
+        if self.shell.password.is_open() {
+            return Err("a password is asked for".into());
+        }
+        let slot = name.map_or_else(|| self.outputs.primary(), |name| self.outputs.by_name(name)).ok_or("no such output")?;
+        let OutputTarget::Headless(target) = &slot.target else { return Err("only without a window".into()) };
+        let (texture, gpu) = (target.view.texture(), &self.wgpu_state);
+        let readback = Readback::new(&gpu.device, texture.width(), texture.height(), texture.format());
+        let mut encoder = gpu.device.create_command_encoder(&wgpu::CommandEncoderDescriptor::default());
+        readback.copy_from(&mut encoder, texture);
+        gpu.queue.submit([encoder.finish()]);
+        readback.map(|_| {});
+        gpu.device.poll(wgpu::PollType::wait_indefinitely()).map_err(|e| e.to_string())?;
+        let rows = rgba_rows(&readback.take_padded()?, readback.width, readback.padded_row, readback.format)?;
+        write_png(Path::new(path), readback.width, readback.height, &rows)
     }
 
     fn serve_headless_requests(&mut self) {

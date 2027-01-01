@@ -758,7 +758,7 @@ impl Shell {
             // A long search keeps the caret in sight.
             c.text("drawer.text", &input.text, x - (caret + 2.0 - room).max(0.0), top, TEXT_SIZE, 400, 0.0, Tone::Text.rgba());
         }
-        c.plate("drawer.caret", [x + caret.min(room - 2.0), top + 1.0, 1.5, height - 2.0], 0.0, Tone::Text);
+        c.caret("drawer.caret", [x + caret.min(room - 2.0), top + 1.0, 1.5, height - 2.0]);
         c.end_clip();
     }
 

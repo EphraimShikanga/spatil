@@ -22,6 +22,7 @@ use crate::shell::output_power::{OutputPower, PowerCause};
 use crate::frame_stats::FrameStats;
 use crate::output::OutputInfo;
 use crate::renderer::{FrameDraw, LockView, RenderTarget};
+use crate::renderer::magnifier::Glass;
 use crate::renderer::rotate::{Rotated, turned};
 use crate::redraw::{Next, Painting};
 use spatil_config::OutputModel;
@@ -70,6 +71,8 @@ pub struct OutputSlot {
     pub wanted_position: Option<Point<i32, Logical>>,
     /// Its upright frame, when `transform` turns it onto the target.
     pub rotated: Option<Rotated>,
+    /// Its picture is enlarged.
+    pub(crate) lens: Option<crate::state::magnifier::Lens>,
     pub camera: Camera,
     /// Where you stand on it in `independent`, while the pointer is elsewhere.
     pub view: Body,
@@ -84,6 +87,21 @@ pub struct OutputSlot {
     pub last_frame: FrameDraw,
     pub painting: Painting,
     pub(crate) straight: crate::state::straight::Straight,
+}
+
+/// A frame on its way to a screen that doesn't show it as it is.
+pub(crate) enum Upright {
+    Turned(Rotated),
+    Enlarged(Glass),
+}
+
+impl Upright {
+    pub fn view(&self) -> &wgpu::TextureView {
+        match self {
+            Self::Turned(rotated) => &rotated.view,
+            Self::Enlarged(glass) => &glass.view,
+        }
+    }
 }
 
 impl OutputSlot {
@@ -605,6 +623,7 @@ impl SpatilState {
             render_size: (w, h),
             wanted_position: entry.position,
             rotated,
+            lens: None,
             camera,
             view,
             target,
@@ -769,20 +788,32 @@ impl SpatilState {
     }
 
     pub(crate) fn draw_turned(&mut self, index: usize, view: &wgpu::TextureView) -> FrameDraw {
-        let upright = self.outputs.get_mut(index).and_then(|s| s.rotated.take());
-        let frame = match &upright {
-            Some(rotated) => {
-                let frame = self.draw_for_you(index, &rotated.view);
-                let gpu = &self.wgpu_state;
-                gpu.rotate_pipeline.draw(&gpu.device, &gpu.queue, rotated, view);
-                frame
-            }
-            None => self.draw_for_you(index, view),
-        };
-        if let Some(slot) = self.outputs.get_mut(index) {
-            slot.rotated = upright;
-        }
+        let Some(upright) = self.take_upright(index) else { return self.draw_for_you(index, view) };
+        let frame = self.draw_for_you(index, upright.view());
+        self.show_upright(index, upright, view);
         frame
+    }
+
+    /// What output `index` is drawn into first; None: straight onto its screen.
+    pub(crate) fn take_upright(&mut self, index: usize) -> Option<Upright> {
+        if let Some(glass) = self.take_glass(index) {
+            return Some(Upright::Enlarged(glass));
+        }
+        self.outputs.get_mut(index).and_then(|slot| slot.rotated.take()).map(Upright::Turned)
+    }
+
+    /// Puts it on the screen, and keeps it for the next frame.
+    pub(crate) fn show_upright(&mut self, index: usize, upright: Upright, view: &wgpu::TextureView) {
+        match upright {
+            Upright::Turned(rotated) => {
+                let gpu = &self.wgpu_state;
+                gpu.rotate_pipeline.draw(&gpu.device, &gpu.queue, &rotated, view);
+                if let Some(slot) = self.outputs.get_mut(index) {
+                    slot.rotated = Some(rotated);
+                }
+            }
+            Upright::Enlarged(glass) => self.show_enlarged(index, glass, view),
+        }
     }
 
     /// Draws output `index` into `view`: its camera, its lock surface, the HUD on the primary.

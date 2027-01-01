@@ -175,7 +175,7 @@ impl SpatilState {
         let (may_travel, carrying) = (self.may_travel(), self.carrying());
         let (now, held) = (std::time::Instant::now(), keyboard.modifier_state());
         let alone = !(held.ctrl || held.alt || held.shift || held.logo);
-        let mut tapped = None;
+        let (mut tapped, mut typed) = (None, false);
         let (filtered, mods_changed) = keyboard.input_intercept::<FilterResult<Handled>, _>(self, keycode, key_state, |data, mods, handle| {
             if key_state != KeyState::Pressed {
                 tapped = data.tap.released(keycode.raw(), now, Duration::from_secs_f32(data.config.input.tap_ms / 1000.0));
@@ -197,6 +197,11 @@ impl SpatilState {
             if data.is_grab_release_chord(mods, sym) {
                 return FilterResult::Intercept(Handled::ReleaseGrab);
             }
+            // Whoever needs it needs it everywhere: on the lock screen, and in an app that takes every key.
+            if let Some(action @ Action::Magnifier(_)) = data.keybindings.get(&key_combo(mods, sym)) {
+                return FilterResult::Intercept(Handled::Act(action.clone()));
+            }
+            typed = !mods.logo && !sym.is_modifier_key();
             if let Some(route) = data.locked_key_route(mods, sym) {
                 return route;
             }
@@ -285,6 +290,9 @@ impl SpatilState {
                 None => FilterResult::Forward,
             }
         });
+        if typed {
+            self.magnifier_typed();
+        }
         let mods = keyboard.modifier_state();
         let filtered = match filtered {
             FilterResult::Intercept(Handled::Instead(action)) => {
@@ -465,6 +473,7 @@ impl SpatilState {
             Action::StopSharing => self.stop_sharing(),
             Action::Record => self.record_key(),
             Action::AppDrawer => self.toggle_drawer(),
+            Action::Magnifier(how) => self.magnify(how),
             Action::ScreenOff => self.set_output_power(false, crate::shell::output_power::PowerCause::Action),
         }
     }

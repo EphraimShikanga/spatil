@@ -842,7 +842,9 @@ impl SpatilState {
     /// when the image must be drawn as a HUD quad instead (always, nested).
     pub fn show_hw_cursor(&mut self, image: Option<&CursorImage>) -> bool {
         let active = self.backend.active();
-        let Some(drm) = self.backend.drm() else { return self.made_up_pointer() };
+        // Drawn with the picture, so that it grows with it.
+        let enlarged = self.lens_at_pointer().is_some();
+        let Some(drm) = self.backend.drm() else { return !enlarged && self.made_up_pointer() };
         let Some(index) = self.outputs.index_at(self.pointer_location) else { return false };
         // One pointer: the plane follows it to the output it is on.
         for (i, slot) in self.outputs.iter_mut().enumerate() {
@@ -856,7 +858,7 @@ impl SpatilState {
             }
         }
         // The plane is not turned with the frame: on a turned output the cursor is drawn in it.
-        let upright = self.outputs.get(index).is_some_and(|s| s.transform == Transform::Normal);
+        let upright = self.outputs.get(index).is_some_and(|s| s.transform == Transform::Normal) && !enlarged;
         let Some(target) = self.outputs.get_mut(index).and_then(|s| s.target.drm_mut()) else { return false };
         if !active || !target.powered {
             return true;

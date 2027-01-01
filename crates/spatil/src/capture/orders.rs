@@ -400,8 +400,8 @@ impl SpatilState {
 
     /// Puts an output's frame on its screen, with the cursor and night light over it. Whether those were drawn.
     fn show_master(&mut self, index: usize, master: &Master, size: (u32, u32), view: &wgpu::TextureView) -> (bool, bool) {
-        let upright = self.outputs.get_mut(index).and_then(|s| s.rotated.take());
-        let screen = upright.as_ref().map_or(view, |rotated| &rotated.view);
+        let upright = self.take_upright(index);
+        let screen = upright.as_ref().map_or(view, |upright| upright.view());
         let gpu = &self.wgpu_state;
         let whole = piece_matrix(Transform::Normal, [0, 0, size.0, size.1], size);
         gpu.rotate_pipeline.copy(&gpu.device, &gpu.queue, &master.view, whole, screen);
@@ -409,12 +409,8 @@ impl SpatilState {
             let cursor = gpu.cursor_draw.clone();
             gpu.paint_over(target, cursor, true)
         });
-        if let Some(rotated) = &upright {
-            let gpu = &self.wgpu_state;
-            gpu.rotate_pipeline.draw(&gpu.device, &gpu.queue, rotated, view);
-        }
-        if let Some(slot) = self.outputs.get_mut(index) {
-            slot.rotated = upright;
+        if let Some(upright) = upright {
+            self.show_upright(index, upright, view);
         }
         shown.unwrap_or_default()
     }

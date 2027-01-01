@@ -6,6 +6,7 @@ pub mod dmabuf;
 mod frame;
 mod frozen;
 mod lock;
+pub mod magnifier;
 pub mod night_light;
 pub mod picture;
 pub mod rotate;

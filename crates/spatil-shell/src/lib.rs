@@ -166,6 +166,8 @@ pub struct Shell {
     pub crown: CrownRuntime,
     pub drawer: DrawerRuntime,
     pub password: password::PasswordRuntime,
+    /// The last one drawn in a field of the shell's own.
+    caret: Option<[f32; 4]>,
     pub closing: closing::ClosingRuntime,
     pub level: LevelRuntime,
     pub timer: timer::TimerRuntime,
@@ -228,6 +230,7 @@ impl Shell {
             crown: CrownRuntime::default(),
             drawer: DrawerRuntime::default(),
             password: Default::default(),
+            caret: None,
             closing: Default::default(),
             level: LevelRuntime::default(),
             timer: timer::TimerRuntime::default(),

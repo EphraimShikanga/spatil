@@ -256,6 +256,10 @@ pub const COMMANDS: &[CommandDoc] = &[
         "The orb: its corner, whether the control centre is open, and what it shows.",
     ),
     state(
+        "magnifier_state",
+        "The screens whose picture is enlarged: how far, which part you see in parts of the screen, what it follows, and its label.",
+    ),
+    state(
         "tray_state",
         "The apps in the tray, in the order the orb shows them.",
     ),
@@ -531,6 +535,15 @@ pub const COMMANDS: &[CommandDoc] = &[
             "State",
             "Nested only: what is typed in the drawer, what it lists and what is chosen, with where each is on the screen.",
             "debug_drawer",
+        )
+    },
+    CommandDoc {
+        text: "where to write the PNG, then the output if not the first",
+        ..cmd(
+            "debug_picture",
+            "State",
+            "Without a window only, for tests: what an output shows, enlarged by the magnifier if it is on. Refused while a password is asked for.",
+            "debug_picture /tmp/screen.png",
         )
     },
     CommandDoc {

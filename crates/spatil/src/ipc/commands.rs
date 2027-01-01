@@ -216,6 +216,10 @@ impl SpatilState {
                 let event = SpatilEvent::with_data("session_lock_state", self.session_lock_report());
                 self.broadcast_event(&event);
             }
+            "magnifier_state" => {
+                let event = SpatilEvent::with_data("magnifier_state", self.magnifier_report());
+                self.broadcast_event(&event);
+            }
             "orb_state" => {
                 let event = SpatilEvent::with_data("orb_state", self.orb_report());
                 self.broadcast_event(&event);
@@ -286,6 +290,13 @@ impl SpatilState {
                 true => tracing::warn!("debug_drawer is nested only"),
                 false => self.broadcast_event(&SpatilEvent::with_data("debug_drawer", self.drawer_contents())),
             },
+            "debug_picture" => {
+                let mut words = cmd.text.as_deref().unwrap_or("").split_whitespace();
+                let path = words.next().unwrap_or("").to_string();
+                if let Err(err) = self.debug_picture(&path, words.next()) {
+                    tracing::warn!("debug_picture: {err}");
+                }
+            }
             "debug_password" => match self.backend.native() {
                 true => tracing::warn!("debug_password is nested only"),
                 false => self.broadcast_event(&SpatilEvent::with_data("debug_password", self.password_contents())),
@@ -304,7 +315,7 @@ impl SpatilState {
                 [x, y] if !self.backend.native() => {
                     // Moved here, so it is here, wherever the host's own pointer is.
                     self.cursor.inside = true;
-                    self.dispatch_constrained_motion((x as f64, y as f64).into())
+                    self.dispatch_constrained_motion(self.pointed_through((x as f64, y as f64).into()))
                 }
                 [_, _] => tracing::warn!("debug_pointer is nested only"),
                 _ => tracing::warn!("debug_pointer needs args [x, y]; got {cmd:?}"),

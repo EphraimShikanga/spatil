@@ -104,6 +104,7 @@ pub struct WgpuState {
     pub gap_lines: [Option<GapLine>; LINES],
     pub night_light_pipeline: NightLightPipeline,
     pub rotate_pipeline: super::rotate::RotatePipeline,
+    pub magnifier_pipeline: super::magnifier::MagnifierPipeline,
     #[cfg(feature = "fence-race")]
     pub fence_race: Option<crate::backend::fence_race::FenceRace>,
     /// The linear-light multiplier the last pass applies; white skips it.
@@ -265,6 +266,7 @@ impl WgpuState {
         let gap_line_pipeline = GapLinePipeline::new(&device, format);
         let night_light_pipeline = NightLightPipeline::new(&device, format);
         let rotate_pipeline = super::rotate::RotatePipeline::new(&device, format);
+        let magnifier_pipeline = super::magnifier::MagnifierPipeline::new(&device, format);
         let particle_positions = particles::generate_surrounding(
             aether.particle_count,
             aether.field[0],
@@ -321,6 +323,7 @@ impl WgpuState {
             gap_lines: [None; LINES],
             night_light_pipeline,
             rotate_pipeline,
+            magnifier_pipeline,
             #[cfg(feature = "fence-race")]
             fence_race: None,
             night_light: [1.0; 3],

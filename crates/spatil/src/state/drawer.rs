@@ -61,6 +61,7 @@ pub(crate) fn leaves_the_drawer_open(action: &Action) -> bool {
             | Action::StopSharing
             | Action::Record
             | Action::ScreenOff
+            | Action::Magnifier(_)
     )
 }
 

@@ -231,7 +231,7 @@ impl SpatilState {
     /// winit's touches are in window pixels, the space its cursor uses; it has no frames.
     pub fn handle_touch(&mut self, touch: winit::event::Touch) {
         let slot = TouchSlot::from(Some(touch.id as u32));
-        let at: Point<f64, Logical> = (touch.location.x, touch.location.y).into();
+        let at = self.seen_through((touch.location.x, touch.location.y).into());
         match touch.phase {
             winit::event::TouchPhase::Started => self.dispatch_touch_down(slot, at),
             winit::event::TouchPhase::Moved => self.dispatch_touch_motion(slot, at),
@@ -432,7 +432,7 @@ impl SpatilState {
 
     pub fn touch_command(&mut self, phase: &str, args: &[f32]) -> bool {
         let slot = TouchSlot::from(args.first().map(|s| *s as u32));
-        let at = || -> Option<Point<f64, Logical>> { Some((*args.get(1)? as f64, *args.get(2)? as f64).into()) };
+        let at = || -> Option<Point<f64, Logical>> { Some(self.seen_through((*args.get(1)? as f64, *args.get(2)? as f64).into())) };
         match phase {
             "down" => self.dispatch_touch_down(slot, match at() { Some(p) => p, None => return false }),
             "motion" => self.dispatch_touch_motion(slot, match at() { Some(p) => p, None => return false }),

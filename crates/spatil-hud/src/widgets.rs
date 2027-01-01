@@ -319,7 +319,7 @@ pub fn text_input(c: &mut Canvas, id: &str, rect: Rect, input: &TextInput, focus
     if focused {
         let before: String = shown.chars().take(input.cursor()).collect();
         let cx = x + c.measure(&before, 13.0, 400, tracking);
-        c.plate(&format!("{id}.caret"), [cx, top, 1.0, h], 0.0, Tone::Text);
+        c.caret(&format!("{id}.caret"), [cx, top, 1.0, h]);
     }
 }
 

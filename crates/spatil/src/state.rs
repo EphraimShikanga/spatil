@@ -6,6 +6,7 @@ pub mod commits;
 pub mod layers;
 pub mod lock;
 pub mod lock_phase;
+pub mod magnifier;
 pub mod popups;
 pub mod subsurfaces;
 pub mod held_buffers;

@@ -123,7 +123,19 @@ pub enum Action {
     ScreenOff,
     /// Opens the drawer with every app, or closes it.
     AppDrawer,
+    Magnifier(Magnify),
 }
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Magnify {
+    Larger,
+    Smaller,
+    Off,
+}
+
+/// The magnifier's keys, in a table that says nothing of them too.
+pub const MAGNIFIER_KEYS: [(&str, &str); 3] =
+    [("Super+Alt+equal", "magnifier larger"), ("Super+Alt+minus", "magnifier smaller"), ("Super+Alt+0", "magnifier off")];
 
 /// What a screenshot is of.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -188,6 +200,12 @@ impl Action {
                     "area" => Some(Action::Screenshot(Shot::Area)),
                     "window" => Some(Action::Screenshot(Shot::Window)),
                     "workspace" => Some(Action::Screenshot(Shot::Workspace)),
+                    _ => None,
+                },
+                "magnifier" => match arg {
+                    "larger" => Some(Action::Magnifier(Magnify::Larger)),
+                    "smaller" => Some(Action::Magnifier(Magnify::Smaller)),
+                    "off" => Some(Action::Magnifier(Magnify::Off)),
                     _ => None,
                 },
                 "look" => match arg {

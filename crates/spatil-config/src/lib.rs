@@ -27,7 +27,7 @@ pub use capture::{Capture, CaptureState, Quality, Recording, RecordingState};
 pub use corner::Corner;
 pub use focused_orb::FocusedOrb;
 pub use habits::Habits;
-pub use keybindings::{Action, Direction, KeyCombo, MediaCommand, Modifier};
+pub use keybindings::{Action, Direction, KeyCombo, Magnify, MediaCommand, Modifier};
 pub use scene_mode::SceneMode;
 pub use search::{Search, Timer};
 pub use second_hand::SecondHand;
@@ -35,7 +35,7 @@ pub use seeing::Seeing;
 pub use state::{Hints, SessionState};
 pub use x11::{X11, X11_PROGRAM};
 
-use std::collections::{BTreeMap, HashMap};
+use std::collections::{BTreeMap, HashMap, HashSet};
 use std::path::{Path, PathBuf};
 
 use serde::Deserialize;
@@ -1054,7 +1054,8 @@ fn default_keybindings() -> HashMap<String, String> {
         ("Alt+Print".to_string(), "screenshot window".to_string()),
         ("Super+Print".to_string(), "bug_bundle".to_string()),
     ];
-    keys.into_iter().chain(workspaces).collect()
+    let magnifier = keybindings::MAGNIFIER_KEYS.map(|(keys, action)| (keys.to_string(), action.to_string()));
+    keys.into_iter().chain(workspaces).chain(magnifier).collect()
 }
 
 impl SpatilConfig {
@@ -1121,13 +1122,13 @@ impl SpatilConfig {
         let mut out = HashMap::with_capacity(self.keybindings.len());
         // A table from before a tap on Super did anything still opens the drawer with it.
         let super_tap = KeyCombo::parse("Super");
-        let mut says_super = false;
+        let mut named = HashSet::new();
         for (combo_str, action_str) in &self.keybindings {
             let Some(combo) = KeyCombo::parse(combo_str) else {
                 tracing::warn!("ignoring keybinding with unknown key combo: {combo_str:?}");
                 continue;
             };
-            says_super |= Some(combo) == super_tap;
+            named.insert(combo);
             if action_str.trim() == "none" {
                 continue;
             }
@@ -1147,8 +1148,17 @@ impl SpatilConfig {
             }
             out.insert(combo, action);
         }
-        if let Some(tap) = super_tap.filter(|_| !says_super && self.shell.orb_enabled) {
+        if let Some(tap) = super_tap.filter(|tap| !named.contains(tap) && self.shell.orb_enabled) {
             out.insert(tap, Action::AppDrawer);
+        }
+        // Who needs it can't be left without it by a table from before it was there.
+        for (keys, action) in keybindings::MAGNIFIER_KEYS {
+            if let (Some(combo), Some(action)) = (KeyCombo::parse(keys), Action::parse(action))
+                && !named.contains(&combo)
+                && !out.values().any(|bound| *bound == action)
+            {
+                out.insert(combo, action);
+            }
         }
         out
     }

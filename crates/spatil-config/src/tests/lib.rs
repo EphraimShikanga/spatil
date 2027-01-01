@@ -184,7 +184,7 @@ fn compiles_keybindings_skipping_bad_entries() {
     )
     .unwrap();
     let compiled = cfg.compile_keybindings();
-    assert_eq!(compiled.len(), 2, "the one that is right, and the tap on Super");
+    assert_eq!(compiled.len(), 5, "the one that is right, the tap on Super and the magnifier's three");
     assert!(compiled.values().any(|a| matches!(a, Action::Exec(_))));
 }
 
@@ -202,6 +202,24 @@ fn a_tap_on_super_opens_the_drawer_unless_the_table_says_otherwise() {
     assert_eq!(tap("[keybindings]\n\"Super\" = \"a_typo\"\n"), None);
     assert_eq!(tap("[shell]\norb_enabled = false\n"), None);
     assert_eq!(tap("[shell]\norb_enabled = false\n[keybindings]\n\"Super\" = \"exec fuzzel\"\n"), Some(Action::Exec("fuzzel".into())));
+}
+
+#[test]
+fn the_magnifier_keeps_its_keys_unless_the_table_gives_them_away() {
+    let larger = Action::Magnifier(Magnify::Larger);
+    let on = |table: &str, keys: &str| {
+        let config: SpatilConfig = toml::from_str(table).unwrap();
+        config.compile_keybindings().get(&KeyCombo::parse(keys).unwrap()).cloned()
+    };
+    assert_eq!(on("", "Super+Alt+equal"), Some(larger.clone()));
+    assert_eq!(on("[keybindings]\n\"Super+q\" = \"close_window\"\n", "Super+Alt+equal"), Some(larger.clone()));
+    assert_eq!(on("[keybindings]\n\"Alt+Super+equal\" = \"none\"\n", "Super+Alt+equal"), None);
+    assert_eq!(on("[keybindings]\n\"Super+Alt+equal\" = \"quit\"\n", "Super+Alt+equal"), Some(Action::Quit));
+    let moved = "[keybindings]\n\"F7\" = \"magnifier larger\"\n";
+    assert_eq!((on(moved, "F7"), on(moved, "Super+Alt+equal")), (Some(larger), None));
+    assert_eq!(on(moved, "Super+Alt+0"), Some(Action::Magnifier(Magnify::Off)));
+    assert_eq!(Action::parse("magnifier"), None);
+    assert_eq!(Action::parse("magnifier sideways"), None);
 }
 
 /// The shipped example is both our documentation and what first-run writes, so

@@ -1,17 +1,19 @@
 //! Input methods: text-input v3, input-method v2 and virtual keyboards.
 
+use std::collections::HashMap;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 
-use smithay::reexports::wayland_server::DisplayHandle;
-use smithay::reexports::wayland_server::Resource;
-use smithay::reexports::wayland_server::backend::ObjectId;
+use smithay::reexports::wayland_protocols::wp::text_input::zv3::server::zwp_text_input_manager_v3::ZwpTextInputManagerV3;
+use smithay::reexports::wayland_protocols::wp::text_input::zv3::server::zwp_text_input_v3::{Request as TextRequest, ZwpTextInputV3};
+use smithay::reexports::wayland_server::backend::{ClientId, ObjectId};
+use smithay::reexports::wayland_server::{Client, DataInit, Dispatch, DisplayHandle, Resource, delegate_dispatch, delegate_global_dispatch};
 use smithay::reexports::wayland_server::protocol::wl_surface::WlSurface;
 use smithay::utils::{Logical, Point, Rectangle};
 use smithay::wayland::input_method::{InputMethodHandler, InputMethodManagerState, InputMethodSeat, PopupSurface};
-use smithay::wayland::text_input::{TextInputManagerState, TextInputSeat};
+use smithay::wayland::text_input::{TextInputManagerState, TextInputSeat, TextInputUserData};
 use smithay::wayland::virtual_keyboard::VirtualKeyboardManagerState;
-use smithay::{delegate_input_method_manager, delegate_text_input_manager, delegate_virtual_keyboard_manager};
+use smithay::{delegate_input_method_manager, delegate_virtual_keyboard_manager};
 
 use crate::handlers::compositor::tree_contains;
 use crate::renderer::SurfaceQuad;
@@ -27,8 +29,73 @@ pub struct InputMethodStates {
     pub virtual_keyboards_blocked: Arc<AtomicBool>,
     /// The input method's candidate window, if it has one.
     pub popup: Option<PopupSurface>,
+    /// Where an app says you type.
+    pub typing: TypingPlace,
     /// The shell's HUD input has the keys, so the client's text input is left.
     pub text_input_suppressed: bool,
+}
+
+#[derive(Debug, Default)]
+struct Asked {
+    enable: Option<bool>,
+    caret: Option<Rectangle<i32, Logical>>,
+}
+
+#[derive(Debug)]
+struct Field {
+    id: ObjectId,
+    surface: WlSurface,
+    caret: Option<Rectangle<i32, Logical>>,
+}
+
+/// Where the app you use says its caret is, never what is typed. Smithay only keeps it for an input method.
+#[derive(Debug, Default)]
+pub struct TypingPlace {
+    /// Said, but not committed.
+    asked: HashMap<ObjectId, Asked>,
+    now: Option<Field>,
+}
+
+impl TypingPlace {
+    pub fn place(&self) -> Option<(WlSurface, Rectangle<i32, Logical>)> {
+        let field = self.now.as_ref()?;
+        Some((field.surface.clone(), field.caret?))
+    }
+
+    fn hear(&mut self, from: &ObjectId, request: &TextRequest, focus: Option<WlSurface>) -> bool {
+        match request {
+            TextRequest::Enable => {
+                self.asked.insert(from.clone(), Asked { enable: Some(true), caret: None });
+            }
+            TextRequest::Disable => self.asked.entry(from.clone()).or_default().enable = Some(false),
+            TextRequest::SetCursorRectangle { x, y, width, height } => {
+                let caret = Rectangle::new((*x, *y).into(), ((*width).max(0), (*height).max(0)).into());
+                self.asked.entry(from.clone()).or_default().caret = Some(caret);
+            }
+            TextRequest::Commit => {
+                let asked = self.asked.remove(from).unwrap_or_default();
+                let mine = self.now.as_ref().is_some_and(|field| field.id == *from);
+                match (asked.enable, focus) {
+                    (Some(true), Some(focus)) if focus.id().same_client_as(from) => self.now = Some(Field { id: from.clone(), surface: focus, caret: asked.caret }),
+                    (Some(false), _) if mine => self.now = None,
+                    (None, _) if mine && asked.caret.is_some() => {
+                        if let Some(field) = &mut self.now {
+                            field.caret = asked.caret;
+                        }
+                    }
+                    _ => return false,
+                }
+                return true;
+            }
+            _ => {}
+        }
+        false
+    }
+
+    fn forget(&mut self, from: &ObjectId) {
+        self.asked.remove(from);
+        self.now.take_if(|field| field.id == *from);
+    }
 }
 
 impl InputMethodStates {
@@ -43,6 +110,7 @@ impl InputMethodStates {
             }),
             virtual_keyboards_blocked: blocked,
             popup: None,
+            typing: TypingPlace::default(),
             text_input_suppressed: false,
         }
     }
@@ -178,7 +246,32 @@ impl InputMethodHandler for SpatilState {
     }
 }
 
-delegate_text_input_manager!(SpatilState);
+delegate_global_dispatch!(SpatilState: [ZwpTextInputManagerV3: ()] => TextInputManagerState);
+delegate_dispatch!(SpatilState: [ZwpTextInputManagerV3: ()] => TextInputManagerState);
+
+impl Dispatch<ZwpTextInputV3, TextInputUserData> for SpatilState {
+    fn request(
+        state: &mut Self,
+        client: &Client,
+        text_input: &ZwpTextInputV3,
+        request: TextRequest,
+        data: &TextInputUserData,
+        dh: &DisplayHandle,
+        init: &mut DataInit<'_, Self>,
+    ) {
+        let focus = state.seat.get_keyboard().and_then(|keyboard| keyboard.current_focus());
+        if state.ime.typing.hear(&text_input.id(), &request, focus) && state.outputs.iter().any(|slot| slot.lens.is_some()) {
+            state.wake("the magnifier");
+        }
+        <TextInputManagerState as Dispatch<ZwpTextInputV3, TextInputUserData, Self>>::request(state, client, text_input, request, data, dh, init);
+    }
+
+    fn destroyed(state: &mut Self, client: ClientId, text_input: &ZwpTextInputV3, data: &TextInputUserData) {
+        state.ime.typing.forget(&text_input.id());
+        <TextInputManagerState as Dispatch<ZwpTextInputV3, TextInputUserData, Self>>::destroyed(state, client, text_input, data);
+    }
+}
+
 delegate_input_method_manager!(SpatilState);
 delegate_virtual_keyboard_manager!(SpatilState);
 
