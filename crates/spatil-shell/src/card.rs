@@ -11,6 +11,7 @@ use spatil_hud::orb::Band;
 use crate::system::Request;
 use spatil_hud::render::HudRenderer;
 use crate::module::ModuleId;
+use crate::scroll::Scroll;
 use crate::{Next, Shell};
 
 pub const WIDTH: f32 = 380.0;
@@ -171,6 +172,8 @@ pub enum Target {
     DisplayDot,
     DisplayScale(usize),
     DisplayModel(usize),
+    /// How far a panel that doesn't fit is scrolled.
+    ScrollBar,
 }
 
 #[derive(Default)]
@@ -179,7 +182,6 @@ pub struct WifiUi {
     pub expanded: Option<String>,
     pub input: TextInput,
     pub input_focused: bool,
-    pub scroll: f32,
 }
 
 pub struct CardRuntime {
@@ -224,6 +226,7 @@ pub struct CardRuntime {
     pub displays: crate::panels::displays::DisplaysUi,
     /// Where the keys are in the Capture panel, while it has them.
     pub(crate) capture_at: Option<Target>,
+    pub(crate) scroll: Scroll,
 }
 
 impl Default for CardRuntime {
@@ -259,6 +262,7 @@ impl Default for CardRuntime {
             power_opened: false,
             displays: Default::default(),
             capture_at: None,
+            scroll: Scroll::default(),
         }
     }
 }
@@ -310,6 +314,7 @@ impl CardRuntime {
         self.dragging = None;
         self.power_opened = false;
         self.displays.drag = None;
+        self.scroll.reset();
     }
 }
 
@@ -388,9 +393,6 @@ impl Shell {
         }
         self.card.push(panel);
         self.card.capture_at = None;
-        if panel == Panel::Wifi {
-            self.card.wifi.scroll = 0.0;
-        }
         if panel == Panel::Session {
             self.demo.confirm = None;
         }
@@ -480,6 +482,7 @@ impl Shell {
         if self.card.displays.drag.is_some() {
             self.displays_motion(point);
         }
+        self.drag_scroll(point);
     }
 
     /// A press inside the open card: targets answer, the rest is swallowed so the scene behind
@@ -504,6 +507,7 @@ impl Shell {
                 self.slider_drag(slider, point);
             }
             Target::WifiText => self.card_push(Panel::Wifi),
+            Target::Surface | Target::ScrollBar => self.grab_scroll(point, target == Target::ScrollBar),
             Target::MapWell => self.map_press(point),
             Target::DisplaySlab(_) | Target::DisplayDot => self.displays_press(&target, point),
             other => self.card_activate_panel(other),
@@ -538,17 +542,21 @@ impl Shell {
         if self.displays_release() {
             return true;
         }
-        self.card.dragging.take().is_some()
+        self.card.scroll.let_go() | self.card.dragging.take().is_some()
     }
 
     pub fn card_scroll(&mut self, point: Point, notches: f32) -> bool {
         if !self.card_contains(point) {
             return false;
         }
-        match self.card.hits.at(point) {
-            Some(Target::Slider(slider)) => self.slider_scroll(slider, notches),
-            _ if self.card.top() == Panel::Wifi => self.card.wifi.scroll -= notches * 42.0,
-            _ => {}
+        let slider = match self.card.hits.at(point) {
+            Some(Target::Slider(slider)) => Some(slider),
+            _ => None,
+        };
+        if !self.wheel_scroll(notches, slider.is_some())
+            && let Some(slider) = slider
+        {
+            self.slider_scroll(slider, notches);
         }
         true
     }
@@ -579,6 +587,7 @@ impl Shell {
         };
         if card.shown != card.top() && card.content.value < 0.02 {
             card.shown = card.top();
+            card.scroll.reset();
         }
         let visible = card.shown == card.top() && settled >= 0.88;
         moves |= card.content.tick(visible as u8 as f32, stiffness, damping, dt);
@@ -588,6 +597,7 @@ impl Shell {
         let voice = self.voice_in_card() && self.orb_expanded();
         moves |= self.card.voice.tick(voice as u8 as f32, stiffness, damping, dt);
         moves |= self.tick_agent_flow(dt_ms);
+        moves |= self.tick_scroll(dt);
         let passed = self.held_for(self.card.note.as_ref().is_some_and(|(_, age)| *age > 0.0), dt_ms);
         let card = &mut self.card;
         if let Some((_, age)) = card.note.as_mut() {
@@ -602,13 +612,14 @@ impl Shell {
         Next::moving(moves).or(Next::at(left.map(|left| self.now_ms + f64::from(left))))
     }
 
-    pub fn panel_height(&self, panel: Panel) -> f32 {
+    /// How tall a panel is with everything in sight.
+    pub(crate) fn panel_length(&self, panel: Panel) -> f32 {
         let data = self.control_data();
         match panel {
             Panel::Overview => crate::overview::height(&data, self.sign_rows().len()),
             Panel::Wifi => self.wifi_panel_height(&data),
             Panel::Bluetooth => self.bluetooth_height(),
-        Panel::Sound => self.sound_height(),
+            Panel::Sound => self.sound_height(),
             Panel::Battery => self.battery_height(),
             Panel::Session => self.session_height(),
             Panel::Capture => self.capture_height(),
@@ -659,23 +670,24 @@ impl Shell {
         let mut canvas = Canvas::new(&self.theme.font, self.hud_log.enabled());
         canvas.alpha = alpha;
         if alpha > 0.01 {
-            match self.card.shown {
-                Panel::Overview => self.draw_overview(&mut canvas, full, corner, &data),
-                Panel::Wifi => self.draw_wifi_panel(&mut canvas, full, corner, &data),
-                Panel::Bluetooth => self.draw_bluetooth(&mut canvas, full, corner),
-                Panel::Sound => self.draw_sound(&mut canvas, full, corner),
-                Panel::Battery => self.draw_battery(&mut canvas, full, corner),
-                Panel::Session => self.draw_session(&mut canvas, full, corner),
-                Panel::Capture => self.draw_capture(&mut canvas, full, corner),
-                Panel::Alerts => self.draw_alerts(&mut canvas, full, corner),
-                Panel::Calendar => self.draw_calendar(&mut canvas, full, corner),
-                Panel::Windows => self.draw_windows(&mut canvas, full, corner),
-                Panel::Map => self.draw_map(&mut canvas, full, corner),
-                Panel::AgentAsk | Panel::AgentPlan | Panel::AgentRun => {
-                    let shown = self.card.shown;
-                    self.draw_agent_panel(&mut canvas, full, corner, shown)
-                }
-                Panel::Displays => self.draw_displays(&mut canvas, full, corner),
+            let passes = self.card_passes(corner, full);
+            for pass in &passes {
+                self.begin_pass(&mut canvas, pass);
+                let whole = [full[0], pass.top, full[2], full[3] + self.panel_length(self.card.shown) - self.panel_height(self.card.shown)];
+                self.draw_shown(&mut canvas, whole, corner, &data);
+            }
+            if let Some(scrolls) = passes.last() {
+                // What is drawn over it needs a canvas of its own: pixmaps are the last of theirs.
+                let over = Canvas::new(&self.theme.font, self.hud_log.enabled());
+                canvas.cut(Some(scrolls.sight));
+                self.commit_canvas(hud, std::mem::replace(&mut canvas, over));
+                canvas.alpha = alpha;
+                canvas.layer();
+                self.card.hits.cut(None);
+                self.draw_scroll(&mut canvas, scrolls.sight, full);
+            } else {
+                self.card.scroll.top = full[1];
+                self.draw_shown(&mut canvas, full, corner, &data);
             }
             if self.card.voice.value > 0.002 {
                 let amount = self.card.voice.value.clamp(0.0, 1.0);
@@ -691,6 +703,24 @@ impl Shell {
         self.commit_canvas(hud, canvas);
         if self.hud_log.enabled() {
             self.log_card_surface(full);
+        }
+    }
+
+    fn draw_shown(&mut self, c: &mut Canvas, card: [f32; 4], corner: Corner, data: &crate::control::ControlData) {
+        match self.card.shown {
+            Panel::Overview => self.draw_overview(c, card, corner, data),
+            Panel::Wifi => self.draw_wifi_panel(c, card, corner, data),
+            Panel::Bluetooth => self.draw_bluetooth(c, card, corner),
+            Panel::Sound => self.draw_sound(c, card, corner),
+            Panel::Battery => self.draw_battery(c, card, corner),
+            Panel::Session => self.draw_session(c, card, corner),
+            Panel::Capture => self.draw_capture(c, card, corner),
+            Panel::Alerts => self.draw_alerts(c, card, corner),
+            Panel::Calendar => self.draw_calendar(c, card, corner),
+            Panel::Windows => self.draw_windows(c, card, corner),
+            Panel::Map => self.draw_map(c, card, corner),
+            Panel::AgentAsk | Panel::AgentPlan | Panel::AgentRun => self.draw_agent_panel(c, card, corner, self.card.shown),
+            Panel::Displays => self.draw_displays(c, card, corner),
         }
     }
 
@@ -749,6 +779,7 @@ impl Shell {
             "stack": self.card.stack.iter().map(|p| format!("{p:?}")).collect::<Vec<_>>(),
             "shown": format!("{:?}", self.card.shown),
             "hovered": self.card.hovered.as_ref().map(|t| format!("{t:?}")),
+            "scroll": self.scroll_report(),
             "note": self.card.note.as_ref().map(|(t, _)| t.clone()),
             "wifi_expanded": self.card.wifi.expanded,
             "input_focused": self.card.wifi.input_focused,

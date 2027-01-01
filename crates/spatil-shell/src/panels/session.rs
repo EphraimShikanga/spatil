@@ -152,6 +152,7 @@ impl Shell {
 
     fn draw_confirm(&mut self, c: &mut Canvas, x0: f32, top: f32, h: f32, action: SessionAction) {
         c.plate("confirm.plate", [x0 + 22.0, top, 336.0, h], 11.0, Tone::Question);
+        self.card.scroll.wants(Target::SessionRow(action), [x0 + 22.0, top, 336.0, h]);
         let (icon, recolor) = glyph(action, true);
         c.icon_with("confirm.icon", icon, x0 + 34.0, top + 12.0, &recolor);
         c.text("confirm.title", &format!("{}?", action.label()), x0 + 64.0, top + 12.0, 13.0, 500, 0.0, Tone::Text.rgba());

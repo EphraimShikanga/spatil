@@ -61,34 +61,65 @@ pub fn inside(rect: Rect, point: impl Into<(f64, f64)>) -> bool {
     x >= rect[0] && x < rect[0] + rect[2] && y >= rect[1] && y < rect[1] + rect[3]
 }
 
+/// What two rects share.
+pub fn overlap(a: Rect, b: Rect) -> Option<Rect> {
+    let (x, y) = (a[0].max(b[0]), a[1].max(b[1]));
+    let (w, h) = ((a[0] + a[2]).min(b[0] + b[2]) - x, (a[1] + a[3]).min(b[1] + b[3]) - y);
+    (w > 0.0 && h > 0.0).then_some([x, y, w, h])
+}
+
 /// Targets in draw order; the last one under the pointer wins, as it is drawn on top.
 #[derive(Debug, Clone)]
 pub struct HitList<T> {
-    items: Vec<(T, Rect)>,
+    items: Vec<Hit<T>>,
+    sight: Option<Rect>,
+}
+
+#[derive(Debug, Clone)]
+struct Hit<T> {
+    target: T,
+    /// None: out of sight.
+    shows: Option<Rect>,
+    whole: Rect,
 }
 
 impl<T> Default for HitList<T> {
     fn default() -> Self {
-        Self { items: Vec::new() }
+        Self { items: Vec::new(), sight: None }
     }
 }
 
 impl<T: Clone> HitList<T> {
     pub fn clear(&mut self) {
         self.items.clear();
+        self.sight = None;
+    }
+
+    /// What is pushed from now on can only be pressed inside `sight`.
+    pub fn cut(&mut self, sight: Option<Rect>) {
+        self.sight = sight;
     }
 
     pub fn push(&mut self, target: T, rect: Rect) {
-        self.items.push((target, rect));
+        let shows = match self.sight {
+            Some(sight) => overlap(rect, sight),
+            None => Some(rect),
+        };
+        self.items.push(Hit { target, shows, whole: rect });
     }
 
     pub fn at(&self, point: impl Into<(f64, f64)>) -> Option<T> {
         let point = point.into();
-        self.items.iter().rev().find(|(_, r)| inside(*r, point)).map(|(t, _)| t.clone())
+        self.items.iter().rev().find(|hit| hit.shows.is_some_and(|rect| inside(rect, point))).map(|hit| hit.target.clone())
     }
 
     pub fn rect_of(&self, pred: impl Fn(&T) -> bool) -> Option<Rect> {
-        self.items.iter().find(|(t, _)| pred(t)).map(|(_, r)| *r)
+        self.items.iter().filter(|hit| pred(&hit.target)).find_map(|hit| hit.shows)
+    }
+
+    /// Where the last one is, in sight or not.
+    pub fn whole_of(&self, pred: impl Fn(&T) -> bool) -> Option<Rect> {
+        self.items.iter().rev().find(|hit| pred(&hit.target)).map(|hit| hit.whole)
     }
 }
 

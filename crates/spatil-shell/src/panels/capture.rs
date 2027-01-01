@@ -319,8 +319,9 @@ impl Shell {
             }
         }
         if let Some(at) = self.card.capture_at.clone().filter(|_| self.panel_has_keys())
-            && let Some([x, y, w, h]) = self.card_target_rect(&at)
+            && let Some([x, y, w, h]) = self.card.hits.whole_of(|t| *t == at)
         {
+            self.card.scroll.wants(at.clone(), [x, y, w, h]);
             // Round what is there, not on it: one of the four may have a ring of its own.
             const OFF: f32 = 4.0;
             let (rect, accent) = ([x - OFF, y - OFF, w + 2.0 * OFF, h + 2.0 * OFF], self.params.accent_color);

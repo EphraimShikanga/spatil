@@ -7,7 +7,7 @@ use crate::render::text::TextRun;
 use crate::hudlog::HudLog;
 use crate::icons::{NONE, Swap};
 use crate::tone::{Edge, Look, Paint, Tone};
-use crate::widgets::with_alpha;
+use crate::widgets::{overlap, with_alpha};
 
 /// One design icon placed this frame.
 #[derive(Debug, Clone, PartialEq)]
@@ -192,6 +192,8 @@ pub struct Canvas {
     /// Segment starts in draw order: the scissor each runs under and where it begins in
     /// [panels, icons, runs]. Each segment draws its panels, then icons, then text.
     segments: Vec<(Option<[f32; 4]>, [usize; 3])>,
+    /// What everything is cut to, other clips too, and how long the record was when that began.
+    sight: Option<([f32; 4], usize)>,
 }
 
 impl Canvas {
@@ -206,6 +208,7 @@ impl Canvas {
             pixmaps: Vec::new(),
             log: HudLog::new(logging),
             segments: Vec::new(),
+            sight: None,
         }
     }
 
@@ -229,13 +232,30 @@ impl Canvas {
     }
 
     /// Everything drawn until `end_clip` is cut to `rect` (any number of clips per frame).
-    /// Pixmaps are not clipped; tray icons never sit in a scrolling list.
+    /// Pixmaps are only cut by the last of them: they are drawn after everything else.
     pub fn begin_clip(&mut self, rect: [f32; 4]) {
+        let rect = match self.sight {
+            Some((sight, _)) => overlap(rect, sight).unwrap_or([sight[0], sight[1], 0.0, 0.0]),
+            None => rect,
+        };
         self.mark(Some(rect));
     }
 
     pub fn end_clip(&mut self) {
-        self.mark(None);
+        self.mark(self.sight.map(|(sight, _)| sight));
+    }
+
+    /// Cuts everything from here on to `sight`, also what has a clip of its own.
+    pub fn cut(&mut self, sight: Option<[f32; 4]>) {
+        if let Some((sight, from)) = self.sight.take() {
+            self.log.keep_in(from, sight);
+        }
+        self.sight = sight.map(|sight| (sight, self.log.len()));
+        self.mark(sight);
+    }
+
+    fn sees(&self, rect: [f32; 4]) -> bool {
+        self.sight.is_none_or(|(sight, _)| overlap(rect, sight).is_some())
     }
 
     /// Starts a new z-layer: what follows draws over everything drawn so far, text included.
@@ -331,6 +351,12 @@ impl Canvas {
     }
 
     /// A design icon by name, its top-left at (`x`, `y`), at its own size.
+    fn add_icon(&mut self, icon: IconDraw) {
+        if self.sees(icon.corners.as_ref().map_or(icon.rect, bounds)) {
+            self.icons.push(icon);
+        }
+    }
+
     pub fn icon(&mut self, id: &str, name: &str, x: f32, y: f32) {
         self.icon_with(id, name, x, y, &NONE);
     }
@@ -339,7 +365,7 @@ impl Canvas {
     pub fn icon_with(&mut self, id: &str, name: &str, x: f32, y: f32, recolor: &[impl Into<Swap> + Copy]) {
         let (w, h) = crate::icons::size(name).unwrap_or((0.0, 0.0));
         let rect = [x, y, w, h];
-        self.icons.push(IconDraw {
+        self.add_icon(IconDraw {
             name: name.to_string(),
             rect,
             alpha: self.alpha,
@@ -354,7 +380,7 @@ impl Canvas {
 
     /// An icon squeezed into `rect` the way a flex item shrinks an `<svg>` (aspect kept, centred).
     pub fn icon_in(&mut self, id: &str, name: &str, rect: [f32; 4], recolor: &[impl Into<Swap> + Copy]) {
-        self.icons.push(IconDraw {
+        self.add_icon(IconDraw {
             name: name.to_string(),
             rect,
             alpha: self.alpha,
@@ -372,7 +398,7 @@ impl Canvas {
         use std::hash::{Hash, Hasher};
         let mut h = std::collections::hash_map::DefaultHasher::new();
         markup.hash(&mut h);
-        self.icons.push(IconDraw {
+        self.add_icon(IconDraw {
             name: format!("svg-{:016x}", h.finish()),
             rect,
             alpha: self.alpha,
@@ -387,7 +413,7 @@ impl Canvas {
 
     /// A texture already uploaded under `key`, in order with the icons and clipped like them.
     pub fn picture(&mut self, id: &str, key: &str, rect: [f32; 4]) {
-        self.icons.push(IconDraw {
+        self.add_icon(IconDraw {
             name: key.to_string(),
             rect,
             alpha: self.alpha,
@@ -402,7 +428,7 @@ impl Canvas {
 
     /// An icon whose own `rect` lies in a CSS 3D plane, drawn into its projected corners.
     pub fn icon_projected(&mut self, id: &str, name: &str, rect: [f32; 4], corners: [[f32; 2]; 4]) {
-        self.icons.push(IconDraw {
+        self.add_icon(IconDraw {
             name: name.to_string(),
             rect,
             alpha: self.alpha,
@@ -418,7 +444,9 @@ impl Canvas {
     /// A pixmap drawn into four projected corners.
     pub fn pixmap_projected(&mut self, id: &str, key: &str, corners: [[f32; 2]; 4]) {
         let rect = bounds(&corners);
-        self.pixmaps.push(TrayQuad { key: key.to_string(), rect, alpha: self.alpha, corners: Some(corners) });
+        if self.sees(rect) {
+            self.pixmaps.push(TrayQuad { key: key.to_string(), rect, alpha: self.alpha, corners: Some(corners) });
+        }
         self.log.shape(id, "icon", rect, None, 0.0);
     }
 
@@ -513,7 +541,9 @@ impl Canvas {
 
     /// An application-supplied pixmap (tray icons), already uploaded under `key`.
     pub fn pixmap(&mut self, id: &str, key: &str, rect: [f32; 4]) {
-        self.pixmaps.push(TrayQuad { key: key.to_string(), rect, alpha: self.alpha, corners: None });
+        if self.sees(rect) {
+            self.pixmaps.push(TrayQuad { key: key.to_string(), rect, alpha: self.alpha, corners: None });
+        }
         self.log.shape(id, "icon", rect, None, 0.0);
     }
 

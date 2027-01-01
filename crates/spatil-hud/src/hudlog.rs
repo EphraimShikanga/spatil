@@ -57,6 +57,19 @@ mod record {
             self.entries.retain(|e| e.id != id);
         }
 
+        pub fn len(&self) -> usize {
+            self.entries.len()
+        }
+
+        /// Of what was added since there were `from`, keeps only what is in sight.
+        pub fn keep_in(&mut self, from: usize, sight: [f32; 4]) {
+            let mut i = 0;
+            self.entries.retain(|entry| {
+                i += 1;
+                i <= from || crate::widgets::overlap(entry.rect, sight).is_some()
+            });
+        }
+
         pub fn append(&mut self, other: HudLog) {
             if self.enabled {
                 self.entries.extend(other.entries);
@@ -130,6 +143,12 @@ mod record {
         }
 
         pub fn forget(&mut self, _id: &str) {}
+
+        pub fn len(&self) -> usize {
+            0
+        }
+
+        pub fn keep_in(&mut self, _from: usize, _sight: [f32; 4]) {}
 
         pub fn append(&mut self, _other: HudLog) {}
 

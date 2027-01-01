@@ -109,3 +109,16 @@ fn the_topmost_target_wins() {
     assert_eq!(hits.at((80.0, 20.0)), Some("tile"));
     assert_eq!(hits.at((200.0, 20.0)), None);
 }
+
+#[test]
+fn what_is_out_of_sight_cannot_be_pressed() {
+    let mut hits = HitList::default();
+    hits.cut(Some([0.0, 100.0, 50.0, 100.0]));
+    hits.push('a', [0.0, 20.0, 50.0, 40.0]);
+    hits.push('b', [0.0, 80.0, 50.0, 40.0]);
+    assert_eq!(hits.at((10.0, 30.0)), None);
+    assert_eq!(hits.at((10.0, 90.0)), None, "its upper half is cut off");
+    assert_eq!(hits.at((10.0, 110.0)), Some('b'));
+    assert_eq!(hits.rect_of(|t| *t == 'a'), None);
+    assert_eq!(hits.whole_of(|t| *t == 'a'), Some([0.0, 20.0, 50.0, 40.0]), "but it is known where it is");
+}

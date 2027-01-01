@@ -101,29 +101,14 @@ impl Shell {
         s
     }
 
-    fn wifi_full_height(&self, data: &ControlData) -> f32 {
+    pub fn wifi_panel_height(&self, data: &ControlData) -> f32 {
         let s = self.wifi_sections(data);
         PAD * 2.0 + s.iter().map(|(_, h)| h).sum::<f32>() + GAP * (s.len() as f32 - 1.0)
     }
 
-    /// The list is cut short when the panel would not fit between the orb's insets.
-    fn wifi_overflow(&self, data: &ControlData) -> f32 {
-        let zone = self.zone;
-        let inset = self.params.margin;
-        (self.wifi_full_height(data) - (zone.h as f32 - inset * 2.0)).max(0.0)
-    }
-
-    pub fn wifi_panel_height(&self, data: &ControlData) -> f32 {
-        self.wifi_full_height(data) - self.wifi_overflow(data)
-    }
-
     pub fn draw_wifi_panel(&mut self, c: &mut Canvas, card: [f32; 4], corner: Corner, data: &ControlData) {
         let bottom = matches!(corner, Corner::BottomLeft | Corner::BottomRight);
-        let overflow = self.wifi_overflow(data);
         let mut sections = self.wifi_sections(data);
-        if let Some(list) = sections.iter_mut().find(|(s, _)| *s == Section::List) {
-            list.1 -= overflow;
-        }
         if !bottom {
             // Stacked from the orb, but the PanelHead stays beside the Foot (asked by the user).
             let foot = sections.pop();
@@ -141,17 +126,7 @@ impl Shell {
                     // rgba(255,255,255,.07) over #171B22
                     c.plate("others.rule", [rule_x, y + 9.0, x0 + 362.0 - rule_x, 1.0], 0.0, Tone::Divider);
                 }
-                Section::List => {
-                    let scroll = self.card.wifi.scroll.clamp(0.0, overflow);
-                    self.card.wifi.scroll = scroll;
-                    if overflow > 0.0 {
-                        c.begin_clip([x0, y, card[2], h]);
-                    }
-                    self.draw_wifi_list(c, x0, y - scroll, data);
-                    if overflow > 0.0 {
-                        c.end_clip();
-                    }
-                }
+                Section::List => self.draw_wifi_list(c, x0, y, data),
                 Section::Links => self.draw_wifi_links(c, x0, y),
                 Section::Absent => widgets::empty_line(c, "empty", x0 + LIST_TEXT, y, "No Wi-Fi adapter"),
                 Section::Foot => self.draw_foot(c, x0, y, corner, &data.date, false),
@@ -208,6 +183,7 @@ impl Shell {
             let x = x0 + 16.0;
             if open {
                 widgets::group(c, &format!("row.{i}.group"), x0, y, EXPANDED);
+                self.card.scroll.wants(target.clone(), [x, y, 348.0, EXPANDED]);
                 c.edge([x, y, 348.0, EXPANDED], 14.0, Edge::Chosen);
             } else {
                 widgets::row(c, &format!("row.{i}"), [x, y, 348.0, ROW], self.card.hovered.as_ref() == Some(&target));
