@@ -248,7 +248,7 @@ impl SpatilState {
                 None => Owner::Ignored,
             };
         }
-        if self.choosing_a_picture() {
+        if self.choosing_a_picture() || self.shell.password.is_open() {
             return if self.touch.hud.is_none() { Owner::Hud } else { Owner::Ignored };
         }
         // On the way, no app hears a finger either.
