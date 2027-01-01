@@ -43,7 +43,9 @@ struct App {
 pub struct WindowBacks {
     /// By app; None while it is being drawn.
     labels: HashMap<App, Option<TrayPixmap>>,
-    done: Option<Sender<(App, TrayPixmap)>>,
+    done: Option<Sender<(u32, App, TrayPixmap)>>,
+    /// Counts up when they have to be drawn again.
+    round: u32,
 }
 
 impl SpatilState {
@@ -84,26 +86,36 @@ impl SpatilState {
         }
     }
 
+    /// Draws them again, each when it is next seen: the font, the colours or their size changed.
+    pub(crate) fn redraw_window_backs(&mut self) {
+        self.window_backs.labels.clear();
+        self.window_backs.round += 1;
+        self.wgpu_state.forget_backs();
+    }
+
     fn draw_back_label(&mut self, app: App) {
         self.window_backs.labels.insert(app.clone(), None);
         let Some(done) = self.back_labels_done() else { return };
         let (font, look) = (self.config.shell.font.clone(), Look::worn());
+        let (larger, round) = (self.config.seeing.size, self.window_backs.round);
         let spawned = std::thread::Builder::new().name("spatil-window-back".into()).spawn(move || {
             look.wear();
-            let label = label(&app, &font);
-            let _ = done.send((app, label));
+            let label = label(&app, &font, larger);
+            let _ = done.send((round, app, label));
         });
         if let Err(err) = spawned {
             tracing::warn!("no thread to draw a window's back: {err}");
         }
     }
 
-    fn back_labels_done(&mut self) -> Option<Sender<(App, TrayPixmap)>> {
+    fn back_labels_done(&mut self) -> Option<Sender<(u32, App, TrayPixmap)>> {
         if self.window_backs.done.is_none() {
             let (tx, rx) = channel();
             let inserted = self.loop_handle.insert_source(rx, |event, _, state: &mut SpatilState| {
                 state.wake("the back of a window");
-                if let Event::Msg((app, label)) = event {
+                if let Event::Msg((round, app, label)) = event
+                    && round == state.window_backs.round
+                {
                     state.window_backs.labels.insert(app, Some(label));
                 }
             });
@@ -128,15 +140,16 @@ impl App {
     }
 }
 
-fn label(app: &App, font: &str) -> TrayPixmap {
+fn label(app: &App, font: &str, larger: f32) -> TrayPixmap {
+    let size = (ICON as f32 * larger).round() as u32;
     let entry = (!app.id.is_empty()).then(|| apps::find(&app.id, locale().as_deref())).flatten();
     let name = app.name(entry.as_ref());
     let icon = entry
         .and_then(|e| e.icon)
-        .and_then(|name| icon::icon_fitted(&name, ICON))
-        .or_else(|| icon::icon_fitted(&app.id, ICON))
-        .or_else(|| icon::icon_fitted(NO_ICON, ICON));
-    label_with(icon.as_ref(), &name, font, 1.0)
+        .and_then(|name| icon::icon_fitted(&name, size))
+        .or_else(|| icon::icon_fitted(&app.id, size))
+        .or_else(|| icon::icon_fitted(NO_ICON, size));
+    label_with(icon.as_ref(), &name, font, larger)
 }
 
 fn label_with(icon: Option<&TrayPixmap>, words: &str, font: &str, larger: f32) -> TrayPixmap {
@@ -217,18 +230,18 @@ pub(crate) fn line(text: &str, font: &str, size: f32, weight: u16) -> TrayPixmap
 }
 
 /// A window's name on a dark plate, `LABEL_SCALE` pixels to one of the screen's.
-pub(crate) fn name_plate(name: &str, font: &str) -> TrayPixmap {
-    const SIZE: f32 = 15.0 * LABEL_SCALE as f32;
-    const WIDEST: f32 = 320.0 * LABEL_SCALE as f32;
-    const PAD: (u32, u32) = (14 * LABEL_SCALE, 7 * LABEL_SCALE);
+pub(crate) fn name_plate(name: &str, font: &str, larger: f32) -> TrayPixmap {
+    let px = |side: f32| side * LABEL_SCALE as f32 * larger;
+    let (size, widest) = (px(15.0), px(320.0));
+    let pad = (px(14.0).round() as u32, px(7.0).round() as u32);
     let more = Look::worn().more;
     let solid = if more { 1.0 } else { 225.0 / 255.0 };
-    let rim = if more { Edge::Plain.width() * LABEL_SCALE as f32 } else { 0.0 };
+    let rim = if more { px(Edge::Plain.width()) } else { 0.0 };
     text::ensure_fonts();
-    let (name, _) = text::fit(name, font, SIZE, WEIGHT, WIDEST);
-    let words = line(&name, font, SIZE, WEIGHT);
-    let (width, height) = (words.width + 2 * PAD.0, words.height + 2 * PAD.1);
-    let radius = (height as f32 / 2.0).min(10.0 * LABEL_SCALE as f32);
+    let (name, _) = text::fit(name, font, size, WEIGHT, widest);
+    let words = line(&name, font, size, WEIGHT);
+    let (width, height) = (words.width + 2 * pad.0, words.height + 2 * pad.1);
+    let radius = (height as f32 / 2.0).min(px(10.0));
     let mut out = TrayPixmap { width, height, bgra: vec![0; (width * height * 4) as usize] };
     let (fill, edge) = (Tone::NamePlate.bgr(), Tone::Edge.bgr());
     for (y, x) in (0..height).flat_map(|y| (0..width).map(move |x| (y, x))) {
@@ -244,7 +257,7 @@ pub(crate) fn name_plate(name: &str, font: &str) -> TrayPixmap {
     }
     for (i, px) in words.bgra.as_chunks::<4>().0.iter().enumerate() {
         let (x, y) = (i as u32 % words.width, i as u32 / words.width);
-        over(&mut out, (PAD.0 + x) as i32, (PAD.1 + y) as i32, *px);
+        over(&mut out, (pad.0 + x) as i32, (pad.1 + y) as i32, *px);
     }
     out
 }

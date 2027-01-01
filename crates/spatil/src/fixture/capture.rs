@@ -42,6 +42,8 @@ fn pictures(out_dir: &Path, behind: &Path) -> Result<(), String> {
     while !spatil_hud::text::fonts_ready() {
         std::thread::sleep(Duration::from_millis(10));
     }
+    let larger = config.seeing.size;
+    let (screen, area) = (SCREEN.map(|v| v / larger), AREA.map(|v| v / larger));
     let (font, accent, dim) =
         (config.shell.font.clone(), parse_hex_color(&config.shell.accent), config.input.choice_dim);
     let gpu = headless(&config, SIZE.0, SIZE.1)?;
@@ -71,7 +73,7 @@ fn pictures(out_dir: &Path, behind: &Path) -> Result<(), String> {
     let picker = |chosen: Option<usize>, again: bool| {
         let mut picker = Picker::new(if again { offers[5..6].to_vec() } else { offers.clone() }, again, true);
         if let Some(chosen) = chosen {
-            picker.choose(chosen, SCREEN);
+            picker.choose(chosen, screen);
         }
         picker
     };
@@ -101,22 +103,22 @@ fn pictures(out_dir: &Path, behind: &Path) -> Result<(), String> {
     let pixels = (AREA[2] as u32, AREA[3] as u32);
     for mode in ["strata", "aether"] {
         over(&mut state, &format!("{mode}-area"), &format!("{mode}-world"), &|c| {
-            draw_area(c, SCREEN, AREA, pixels, dim, accent);
-            draw_keys(c, SCREEN, "An area", AREA_KEYS, Some(AREA));
+            draw_area(c, screen, area, pixels, dim, accent);
+            draw_keys(c, screen, "An area", AREA_KEYS, Some(area));
         });
         for (name, what) in [("window", "A window"), ("workspace", "A workspace")] {
             over(&mut state, &format!("{mode}-{name}"), &format!("{mode}-choosing-{name}"), &|c| {
-                draw_keys(c, SCREEN, what, POINT_KEYS, None)
+                draw_keys(c, screen, what, POINT_KEYS, None)
             });
         }
-        over(&mut state, &format!("{mode}-picker"), &format!("{mode}-world"), &|c| picker(Some(1), false).draw(c, SCREEN, dim, None));
+        over(&mut state, &format!("{mode}-picker"), &format!("{mode}-world"), &|c| picker(Some(1), false).draw(c, screen, dim, None));
     }
     over(&mut state, "area-on-white", "focused", &|c| {
-        draw_area(c, SCREEN, [420.0, 120.0, 900.0, 960.0], (900, 960), dim, accent);
+        draw_area(c, screen, [420.0, 120.0, 900.0, 960.0].map(|v| v / larger), (900, 960), dim, accent);
     });
-    over(&mut state, "picker-screen", "focused", &|c| picker(Some(5), false).draw(c, SCREEN, dim, None));
-    over(&mut state, "picker-first", "focused", &|c| picker(None, false).draw(c, SCREEN, dim, Some(Hit::Offer(3))));
-    over(&mut state, "picker-again", "focused", &|c| picker(Some(0), true).draw(c, SCREEN, dim, None));
+    over(&mut state, "picker-screen", "focused", &|c| picker(Some(5), false).draw(c, screen, dim, None));
+    over(&mut state, "picker-first", "focused", &|c| picker(None, false).draw(c, screen, dim, Some(Hit::Offer(3))));
+    over(&mut state, "picker-again", "focused", &|c| picker(Some(0), true).draw(c, screen, dim, None));
     for (mode, target) in [("strata", CaptureTarget::Window), ("aether", CaptureTarget::Workspace), ("strata", CaptureTarget::Area), ("aether", CaptureTarget::View)] {
         state.open_card_for_fixture();
         settle(&mut state, 1200.0);

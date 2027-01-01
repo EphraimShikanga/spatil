@@ -4,7 +4,7 @@ pub mod light;
 pub mod password;
 pub mod snapshot;
 
-/// Handles `--hud-snapshot DIR [--fixture design [--screen NAME] [--hud-frame]]` and
+/// Handles `--hud-snapshot DIR [--fixture design|larger [--screen NAME] [--hud-frame]]` and
 /// `--hud-snapshot DIR --fixture drawer|capture|light|password [--behind DIR]`; false when it was not asked for.
 pub fn run_from_args() -> bool {
     let Some(dir) = std::env::args().skip_while(|a| a != "--hud-snapshot").nth(1) else {
@@ -18,6 +18,10 @@ pub fn run_from_args() -> bool {
             let only = std::env::args().skip_while(|a| a != "--screen").nth(1);
             let frames = std::env::args().any(|a| a == "--hud-frame");
             snapshot::run_design_fixture(std::path::Path::new(&dir), only.as_deref(), frames)
+        }
+        Some("larger") => {
+            let only = std::env::args().skip_while(|a| a != "--screen").nth(1);
+            snapshot::run_larger_fixture(std::path::Path::new(&dir), only.as_deref())
         }
         Some("drawer") => {
             let behind = std::env::args().skip_while(|a| a != "--behind").nth(1);
@@ -35,7 +39,7 @@ pub fn run_from_args() -> bool {
             let behind = std::env::args().skip_while(|a| a != "--behind").nth(1).unwrap_or_else(|| dir.clone());
             password::run(std::path::Path::new(&dir), std::path::Path::new(&behind))
         }
-        Some(other) => eprintln!("hud-snapshot: unknown fixture {other:?}; try `design`, `drawer`, `capture`, `light` or `password`"),
+        Some(other) => eprintln!("hud-snapshot: unknown fixture {other:?}; try `design`, `larger`, `drawer`, `capture`, `light` or `password`"),
         None => snapshot::run(std::path::Path::new(&dir)),
     }
     true

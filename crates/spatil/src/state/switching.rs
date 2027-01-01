@@ -405,7 +405,7 @@ impl SpatilState {
             below_all_on: (switching.between == Between::Workspaces).then(|| switching.output.clone()),
         };
         let name = self.name_of_stop(stop, switching.session.candidates());
-        let label = name_plate(&name, &self.config.shell.font);
+        let label = name_plate(&name, &self.config.shell.font, self.config.seeing.size);
         self.wgpu_state.set_choice(choice, &label);
     }
 

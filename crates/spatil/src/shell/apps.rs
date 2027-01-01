@@ -55,7 +55,7 @@ impl SpatilState {
             self.apps.worker = Some(self.start_reading_apps());
         }
         // The sharpest of the monitors, so opening on another one draws nothing again.
-        let scale = self.outputs.iter().map(|slot| slot.requested_scale as f32).fold(1.0, f32::max);
+        let scale = self.outputs.iter().map(|slot| slot.shell_scale(self.config.seeing.size) as f32).fold(1.0, f32::max);
         if (scale - self.apps.scale).abs() > 1e-3
             && let Some(worker) = &self.apps.worker
         {

@@ -159,6 +159,10 @@ impl WgpuState {
         (self.choice, self.choosing) = (Some((choice, quad)), true);
     }
 
+    pub fn forget_backs(&mut self) {
+        self.backs.clear();
+    }
+
     pub fn remove_back(&mut self, id: &ObjectId) {
         self.backs.retain(|(qid, _)| qid != id);
     }

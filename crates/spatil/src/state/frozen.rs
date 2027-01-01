@@ -242,7 +242,7 @@ impl SpatilState {
                 continue;
             }
             let Ok(id) = self.world.get::<&WaylandSurface>(*window).map(|s| s.id.clone()) else { continue };
-            let larger = if self.is_raised(self.family_root(*window)) { 1.0 } else { LARGER };
+            let larger = if self.is_raised(self.family_root(*window)) { 1.0 } else { LARGER } * self.config.seeing.size;
             self.wgpu_state.add_frozen(id.clone());
             self.frozen.lines.push(Line { window: *window, id, shows: None, drawing: None, size: [1.0; 2], buttons: [[0.0; 4]; 2], shown: 0.0, larger });
         }
@@ -268,7 +268,7 @@ impl SpatilState {
                     lit: self.frozen.lit.filter(|(window, _)| *window == line.window).map(|(_, choice)| choice),
                     font: self.config.shell.font.clone(),
                     tones: tone::Look::worn(),
-                    scale: if raised { scale } else { WORLD_SCALE_OF_PICTURE },
+                    scale: if raised { scale * self.config.seeing.size } else { WORLD_SCALE_OF_PICTURE },
                 };
                 if line.shows.as_ref() != Some(&look) && line.drawing.as_ref() != Some(&look) {
                     line.drawing = Some(look.clone());
@@ -277,8 +277,8 @@ impl SpatilState {
             }
             let there = found.is_some() && line.shows.is_some();
             moves |= step_to(&mut line.shown, if there { 1.0 } else { 0.0 }, step);
-            let larger = if raised { 1.0 } else { LARGER };
-            moves |= step_to(&mut line.larger, larger, if still { LARGER } else { step * LARGER });
+            let larger = if raised { 1.0 } else { LARGER } * self.config.seeing.size;
+            moves |= step_to(&mut line.larger, larger, if still { f32::INFINITY } else { step * LARGER });
             self.wgpu_state.place_frozen(&line.id, output.filter(|_| raised).as_deref(), line.shown, line.larger, line.size, scale);
             found.is_some() || line.shown > 0.0
         });

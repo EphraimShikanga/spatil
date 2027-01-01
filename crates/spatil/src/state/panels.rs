@@ -139,7 +139,7 @@ impl SpatilState {
         self.waiting.panels.push(Panel { number, app: app.clone(), from, stand_in, output: output.to_string(), way, window: None, ends: false });
         self.wgpu_state.add_waiting(number);
         let scale = self.outputs.by_name(output).map_or(1.0, |slot| slot.scale as f32);
-        self.draw_waiting_labels(number, &app, scale);
+        self.draw_waiting_labels(number, &app, scale * self.config.seeing.size);
     }
 
     /// What came to be of a panel that holds windows under it. None if there is none by that name.
@@ -347,7 +347,7 @@ impl SpatilState {
     fn icon_on_screen(&self, output: &str, window: &Window, label: Option<[u32; 2]>, per_pixel: f32) -> Option<[f32; 4]> {
         let slot = self.outputs.by_name(output)?;
         let on_window = |px: f32| px * window.pixel;
-        let icon = WAITING_ICON as f32;
+        let icon = WAITING_ICON as f32 * self.config.seeing.size;
         // As tall as an icon and its line of text until it is drawn.
         let [width, height] = label.map_or([icon, icon * 1.5], |size| size.map(|px| px as f32 / per_pixel));
         let fit = (window.size[0] * LABEL_ROOM / on_window(width)).min(window.size[1] * LABEL_ROOM / on_window(height)).min(1.0);
@@ -384,7 +384,7 @@ impl SpatilState {
         let Some(panel) = self.waiting.panels.iter().find(|panel| panel.number == number) else { return };
         let (name, icon, output) = (panel.app.name.clone(), panel.app.icon.clone().unwrap_or_default(), panel.output.clone());
         let Some(drawn) = self.waiting_labels_drawn() else { return };
-        let scale = self.outputs.by_name(&output).map_or(1.0, |slot| slot.scale as f32);
+        let scale = self.outputs.by_name(&output).map_or(1.0, |slot| slot.scale as f32) * self.config.seeing.size;
         let font = self.config.shell.font.clone();
         let look = Look::worn();
         let spawned = std::thread::Builder::new().name("spatil-waiting".into()).spawn(move || {

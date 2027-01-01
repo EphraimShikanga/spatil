@@ -881,7 +881,10 @@ impl SpatilState {
         crate::shell::launch::set_child_overrides(&config.session.child_env);
 
         let old_mode = self.wgpu_state.scene_mode;
-        Look::from_config(&config).wear();
+        let look = Look::from_config(&config);
+        let redraws = look != Look::worn() || config.seeing.size != self.config.seeing.size || config.shell.font != self.config.shell.font;
+        look.wear();
+        self.wgpu_state.larger = config.seeing.size;
         self.wgpu_state
             .apply_scene_config(
                 &config.scene_graph,
@@ -920,6 +923,11 @@ impl SpatilState {
         self.apply_night_light_config(&night_light, &config.night_light);
         self.notify_config_changed(&config);
         let old = std::mem::replace(&mut self.config, config);
+        if redraws {
+            self.redraw_window_backs();
+            self.wgpu_state.forget_names();
+            self.sync_hud();
+        }
         let old_outputs = old.outputs;
         if old.passwords != self.config.passwords {
             self.follow_password_setting();

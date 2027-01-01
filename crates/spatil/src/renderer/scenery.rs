@@ -95,6 +95,11 @@ impl WgpuState {
         }
     }
 
+    /// They are drawn again with the next frame.
+    pub fn forget_names(&mut self) {
+        self.scenery.names.clear();
+    }
+
     fn lettering(&self, label: &TrayPixmap) -> TexturedQuad {
         self.hud.quads.texture(&self.device, &self.queue, label.width, label.height, label.width * 4, &label.bgra, true)
     }
@@ -185,7 +190,7 @@ impl WgpuState {
         let wide = name.quad.width as f32 / name.quad.height.max(1) as f32;
         match name.now.sign.spot {
             Spot::Above => (self.over_the_village(name.now.sign.at, distance, wide, camera), NAME_ALPHA),
-            Spot::Doorstep(_) => (on_the_floor(&name.now.sign, wide, eye), FLOOR_NAME_ALPHA * (-density * distance).exp()),
+            Spot::Doorstep(_) => (on_the_floor(&name.now.sign, wide, eye, self.larger), FLOOR_NAME_ALPHA * (-density * distance).exp()),
         }
     }
 
@@ -237,7 +242,7 @@ impl WgpuState {
 
     /// Facing you, and as large on the monitor from anywhere.
     fn over_the_village(&self, at: Vector3<f32>, distance: f32, wide: f32, camera: &Camera) -> Matrix4<f32> {
-        let height = NAME_PX / crate::scene::WORLD_SCALE * distance.max(NAME_NEAR) / self.working_distance();
+        let height = NAME_PX * self.larger / crate::scene::WORLD_SCALE * distance.max(NAME_NEAR) / self.working_distance();
         let right = camera.forward().cross(camera.up).normalize();
         let up = right.cross(camera.forward());
         Matrix4::from_cols(
@@ -272,11 +277,11 @@ fn beside(name: &Name, dots: &TexturedQuad) -> [f32; 2] {
     [from, from + width(dots) / wide]
 }
 
-fn on_the_floor(sign: &Sign, wide: f32, eye: Vector3<f32>) -> Matrix4<f32> {
+fn on_the_floor(sign: &Sign, wide: f32, eye: Vector3<f32>, larger: f32) -> Matrix4<f32> {
     let away = eye - sign.at;
     let off = wrap(away.x.atan2(away.z) - sign.heading).clamp(-FLOOR_NAME_TURNS, FLOOR_NAME_TURNS);
     let turned = Quaternion::from_angle_y(Rad(sign.heading + off));
-    let grown = (away.x.hypot(away.z) / FLOOR_NAME_NEAR).clamp(1.0, FLOOR_NAME_GROWS);
+    let grown = (away.x.hypot(away.z) / FLOOR_NAME_NEAR).clamp(1.0, FLOOR_NAME_GROWS) * larger;
     let front = Quaternion::from_angle_y(Rad(sign.heading)) * Vector3::unit_z();
     // It grows towards you, never under the windows.
     let centre = sign.at + front * FLOOR_NAME_DEEP * (grown - 1.0) / 2.0;

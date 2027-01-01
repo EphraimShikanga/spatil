@@ -88,7 +88,7 @@ impl SpatilState {
         let area = self.free_area(output).inset(GAP);
         let orb = self.orb_slot().filter(|orb| orb.name() == output);
         let Some((slot, (strip, on_the_right))) = orb.zip(self.shell.clock_strip()) else { return area };
-        let more = ((strip as f64 * slot.requested_scale.max(0.1) / slot.scale).round() as i32 - GAP).max(0);
+        let more = ((strip as f64 * slot.shell_scale(self.config.seeing.size) / slot.scale).round() as i32 - GAP).max(0);
         Area::new(if on_the_right { area.x } else { area.x + more }, area.y, area.w - more, area.h)
     }
 

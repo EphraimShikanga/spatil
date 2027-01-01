@@ -71,6 +71,8 @@ pub struct WgpuState {
     pub queue: Queue,
     /// Draw no world: clear to this colour, as the design references' flat backdrop.
     pub flat_backdrop: Option<[f32; 4]>,
+    /// How much larger names in the world are drawn.
+    pub larger: f32,
     pub quad_pipeline: QuadPipeline,
     pub grid_pipeline: GridPipeline,
     pub particle_pipeline: ParticlePipeline,
@@ -326,6 +328,7 @@ impl WgpuState {
             cursor_plane_draw: None,
             cursor_images: HashMap::new(),
             flat_backdrop: None,
+            larger: config.seeing.size,
             hud,
             eye: camera,
             body,

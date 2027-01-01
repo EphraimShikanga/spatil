@@ -144,7 +144,7 @@ impl SpatilState {
         if from.name() == to.name() {
             return None;
         }
-        let units = |slot: &OutputSlot| slot.requested_scale.max(0.1) / slot.scale;
+        let units = |slot: &OutputSlot| slot.shell_scale(self.config.seeing.size) / slot.scale;
         let (home, there) = (units(from), units(to));
         let orb = self.shell.orb_rect().map_or([0.0; 2], |r| [r.x as f64 + r.w as f64 * 0.5, r.y as f64 + r.h as f64 * 0.5]);
         let orb = from.rect().loc.to_f64() + Point::from((orb[0] * home, orb[1] * home));

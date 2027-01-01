@@ -96,6 +96,11 @@ impl OutputSlot {
         Rectangle::new(self.position, logical_size(self.render_size, self.scale).into())
     }
 
+    /// Its pixels to one of the shell's units, where what Spatil draws is `size` times as large.
+    pub fn shell_scale(&self, size: f32) -> f64 {
+        self.requested_scale.max(0.1) * f64::from(size)
+    }
+
     /// The target's pixels: `render_size` before the transform.
     pub fn target_size(&self) -> (u32, u32) {
         turned(self.render_size, self.transform)
@@ -1055,7 +1060,7 @@ impl SpatilState {
             let (w, h) = primary.render_size;
             self.wgpu_state.eye.set_aspect(w.max(1) as f32 / h.max(1) as f32);
         }
-        let Some((hud, scale)) = self.hud_slot().map(|s| ((s.name().to_string(), s.render_size), s.requested_scale as f32)) else {
+        let Some((hud, scale)) = self.hud_slot().map(|s| ((s.name().to_string(), s.render_size), s.shell_scale(self.config.seeing.size) as f32)) else {
             return;
         };
         let rescaled = (self.wgpu_state.hud.scale - scale).abs() > 1e-4;

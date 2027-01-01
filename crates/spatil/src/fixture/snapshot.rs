@@ -715,8 +715,45 @@ pub fn run_design_fixture(out_dir: &Path, only: Option<&str>, frames: bool) {
     }
 }
 
+/// `--fixture larger`: the same screens twice as large on two monitors, where many panels don't
+/// fit, in the corner at the bottom and one at the top.
+pub fn run_larger_fixture(out_dir: &Path, only: Option<&str>) {
+    for (w, h) in [(1920, 1080), (1280, 800)] {
+        if let Err(err) = larger_at(out_dir, (w, h), only) {
+            eprintln!("hud-snapshot fixture at {w}x{h}: {err}");
+        }
+    }
+}
+
+fn larger_at(out_dir: &Path, (w, h): (u32, u32), only: Option<&str>) -> Result<(), String> {
+    let (mut state, mut event_loop, shooter) = stage((w, h), 1, out_dir)?;
+    for (corner, cname) in [(Corner::BottomRight, "bottom"), (Corner::TopLeft, "top")] {
+        let shot = |state: &mut SpatilState, name: &str, _crop: Option<Crop>| {
+            state.tick_animations(FRAME_MS);
+            match capture_frame(&shooter, state, &format!("{h}-{cname}-{name}")) {
+                Ok(path) => println!("{}", path.display()),
+                Err(err) => eprintln!("hud-snapshot {name}: {err}"),
+            }
+        };
+        for screen in DESIGN_SCREENS.iter().filter(|s| s.name != "Routing") {
+            if only.is_some_and(|o| !screen.name.split('+').any(|n| n.eq_ignore_ascii_case(o))) {
+                continue;
+            }
+            state.shell.preview_orb_corner(corner);
+            state.reset_for_fixture();
+            settle(&mut state, &mut event_loop, 900.0);
+            (screen.run)(&mut state, &mut event_loop, &shot);
+        }
+    }
+    Ok(())
+}
+
 /// A fresh compositor state at the design viewport, as the fixture and the corner runs use it.
 fn design_state(scale: u32, out_dir: &Path) -> Result<(SpatilState, EventLoop<'static, SpatilState>, Snapshotter), String> {
+    stage((DESIGN_W * scale, DESIGN_H * scale), scale, out_dir)
+}
+
+fn stage((w, h): (u32, u32), scale: u32, out_dir: &Path) -> Result<(SpatilState, EventLoop<'static, SpatilState>, Snapshotter), String> {
     let mut config = SpatilConfig::load();
     config.output = vec![spatil_config::OutputEntry { connector: "nested".into(), scale: scale as f64, ..Default::default() }];
     // The design's orb sits 24px from both edges, so the card lands 12px from them.
@@ -728,9 +765,8 @@ fn design_state(scale: u32, out_dir: &Path) -> Result<(SpatilState, EventLoop<'s
     while !spatil_hud::text::fonts_ready() {
         std::thread::sleep(Duration::from_millis(10));
     }
-    let (w, h) = (DESIGN_W * scale, DESIGN_H * scale);
     let mut gpu = headless(&config, w, h)?;
-    gpu.hud.scale = scale as f32;
+    gpu.hud.scale = scale as f32 * config.seeing.size;
     gpu.hud.keep_icon_pixels();
     gpu.flat_backdrop = Some(spatil_config::parse_hex_color("#0A0A0C"));
     let shooter = Snapshotter::new(&gpu.device, out_dir, w, h)?;
