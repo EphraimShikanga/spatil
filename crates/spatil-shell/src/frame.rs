@@ -1,6 +1,7 @@
 //! One frame of the orb and what hangs off it, and the uniform its shader reads.
 
 use spatil_hud::orb::{Band, OrbParams, OrbUniform};
+use spatil_hud::tone::{Edge, Look};
 
 #[derive(Debug, Clone)]
 pub struct OrbFrame {
@@ -56,7 +57,7 @@ pub fn uniform(frame: &OrbFrame, params: &OrbParams, screen: [f32; 2], k: f32) -
         hand: frame.hand,
         dial: frame.dial,
         warn: frame.warn,
-        pad: 0.0,
+        edge: if Look::worn().more { Edge::Plain.width() * k } else { 0.0 },
         shape: [frame.card_radius * k, frame.blend * k, 0.0, 0.0],
         // Level folds the hands with Listening's fold.
         agent_a: [a.fold.max(frame.level.dial), a.park, a.voice, a.tint],

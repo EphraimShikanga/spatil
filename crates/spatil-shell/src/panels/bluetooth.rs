@@ -2,7 +2,7 @@
 
 use spatil_config::Corner;
 use spatil_hud::canvas::Canvas;
-use spatil_hud::tone::{Tone, paint};
+use spatil_hud::tone::Tone;
 use spatil_hud::widgets::{self, Style, over};
 
 use crate::card::{Panel, Target};
@@ -197,10 +197,10 @@ impl Shell {
     fn bt_row(&mut self, c: &mut Canvas, n: usize, x0: f32, top: f32, h: f32, device: &Row, button: Tone) {
         let connected = device.connected;
         let chip_y = top + (h - 32.0) * 0.5;
-        c.plate(&format!("dev.{n}.chip"), [x0 + 28.0, chip_y, 32.0, 32.0], 16.0, paint(if connected { Tone::Accent } else { Tone::Key }));
-        // The design draws a connected device's glyph in #F2F4F8 and the rest in #C9CFD8.
+        c.plate(&format!("dev.{n}.chip"), [x0 + 28.0, chip_y, 32.0, 32.0], 16.0, if connected { Tone::Accent } else { Tone::Key });
+        // A glyph's own colour differs from file to file.
         let own = if spatil_hud::icons::markup(device.icon).is_some_and(|m| m.contains(Tone::Text.design())) { Tone::Text } else { Tone::Soft };
-        let want = if connected { Tone::Text } else { Tone::Soft };
+        let want = if connected { Tone::OnAccent } else { Tone::Soft };
         c.icon_with(&format!("dev.{n}.icon"), device.icon, x0 + 35.5, chip_y + 7.5, &[(own, want)]);
         let pad = if connected { 10.0 } else { 12.0 };
         let w = c.measure(device.action, 12.0, 500, 0.0) + pad * 2.0;

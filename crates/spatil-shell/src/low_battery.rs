@@ -208,7 +208,7 @@ impl Shell {
         c.alpha = alpha;
         let last = low == Low::Last;
         let (chip, title) = if last { (top + 22.0, top + 19.0) } else { (top + 25.0, top + 22.5) };
-        c.plate("battery.chip", [x, chip, 30.0, 30.0], 9.0, Tone::Key.rgba());
+        c.plate("battery.chip", [x, chip, 30.0, 30.0], 9.0, Tone::Key);
         let color = widgets::with_canvas_alpha(&c, self.low_color(low));
         for (i, panel) in battery_shape([x + 15.0, chip + 15.0], SHAPE, low, color).into_iter().enumerate() {
             c.panel(&format!("battery.shape.{i}"), "sign", panel, None);

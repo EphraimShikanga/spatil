@@ -24,6 +24,7 @@ pub fn run_from_args() -> bool {
 /// with a layout record and the crop of the reference it is (the window at 40,30 in it).
 fn snapshot(dir: &std::path::Path) {
     let config = SpatilConfig::load();
+    spatil_hud::tone::Look::from_config(&config).wear();
     spatil_hud::text::warm_fonts(|| {});
     while !spatil_hud::text::fonts_ready() {
         std::thread::sleep(Duration::from_millis(10));

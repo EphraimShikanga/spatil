@@ -4,7 +4,7 @@ use spatil_hud::motion::Eased;
 use spatil_hud::render::panel::{PanelInstance, PanelKind};
 use spatil_hud::render::text::TextRun;
 use spatil_hud::text::{REGULAR, fit, line_height, measure};
-use spatil_hud::tone::Tone;
+use spatil_hud::tone::{Edge, Tone};
 
 use crate::{Next, Shell};
 
@@ -133,12 +133,14 @@ impl Shell {
         let x = (zone_x + (zone_w - width) / 2.0).round();
         let y = row_top(self.zone.y as f32, self.zone.h as f32, height, chooser.low);
         panels.push(PanelInstance::new([x, y, width, height], RADIUS, alpha, PanelKind::Surface));
+        panels.extend(Edge::Plain.round([x, y, width, height], RADIUS, alpha));
         let mut at = x + PAD_X;
         for index in sight {
             let chosen = chooser.chosen == Some(index);
             if chosen {
                 let cell = [at, y + PAD_Y, widths[index], line + PAD_Y * 2.0];
                 panels.push(PanelInstance::new(cell, CELL_RADIUS, alpha, PanelKind::Highlight));
+                panels.extend(Edge::Chosen.round(cell, CELL_RADIUS, alpha));
                 // Not by its shade alone.
                 let under = [at + CELL_X, y + height - PAD_Y - LINE, widths[index] - CELL_X * 2.0, LINE];
                 let mut color = Tone::Text.rgba();

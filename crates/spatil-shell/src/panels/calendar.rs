@@ -132,11 +132,11 @@ impl Shell {
             if is_today {
                 let content = 28.0 + if dot { 5.0 } else { 0.0 };
                 let ct = cell[1] + (CELL_H - content) * 0.5;
-                c.plate(&format!("{id}.today"), [cx - 14.0, ct, 28.0, 28.0], 14.0, Tone::Text.rgba());
+                c.plate(&format!("{id}.today"), [cx - 14.0, ct, 28.0, 28.0], 14.0, Tone::Text);
                 let w = c.measure(&label, 12.5, 600, 0.0);
                 c.text(&id, &label, cx - w * 0.5, ct + 5.5, 12.5, 600, 0.0, Tone::DarkInk.rgba());
                 if dot {
-                    c.plate(&format!("{id}.dot"), [cx - 2.0, ct + 29.0, 4.0, 4.0], 2.0, Tone::Quiet.rgba());
+                    c.plate(&format!("{id}.dot"), [cx - 2.0, ct + 29.0, 4.0, 4.0], 2.0, Tone::Quiet);
                 }
             } else {
                 let content = 20.0 + if dot { 5.0 } else { 0.0 };
@@ -146,7 +146,7 @@ impl Shell {
                 let off = spatil_hud::text::line_box_offset(&c.font, 12.5, 400, 20.0);
                 c.text(&id, &label, cx - w * 0.5, ct + off, 12.5, 400, 0.0, color);
                 if dot {
-                    c.plate(&format!("{id}.dot"), [cx - 2.0, ct + 21.0, 4.0, 4.0], 2.0, Tone::Quiet.rgba());
+                    c.plate(&format!("{id}.dot"), [cx - 2.0, ct + 21.0, 4.0, 4.0], 2.0, Tone::Quiet);
                 }
             }
         }
@@ -155,7 +155,7 @@ impl Shell {
     fn draw_event(&mut self, c: &mut Canvas, i: usize, x0: f32, top: f32, h: f32, ev: &CalendarEvent) {
         let id = format!("event.{i}");
         if i == 0 {
-            c.plate(&format!("{id}.plate"), [x0 + 16.0, top, 348.0, h], 12.0, Tone::Plate.rgba());
+            c.plate(&format!("{id}.plate"), [x0 + 16.0, top, 348.0, h], 12.0, Tone::Plate);
         }
         let lh = 14.95;
         let off = spatil_hud::text::line_box_offset(&c.font, 11.5, 400, lh);

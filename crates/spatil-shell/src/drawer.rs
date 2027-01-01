@@ -5,7 +5,7 @@ use spatil_hud::canvas::Canvas;
 use spatil_hud::render::HudRenderer;
 use spatil_hud::text;
 use spatil_hud::menu::MenuNode;
-use spatil_hud::tone::{Tone, paint};
+use spatil_hud::tone::{Edge, Tone, paint};
 use spatil_hud::widgets::{InputKey, TextInput, section_label};
 
 use crate::{Next, Shell, Theme};
@@ -758,7 +758,7 @@ impl Shell {
             // A long search keeps the caret in sight.
             c.text("drawer.text", &input.text, x - (caret + 2.0 - room).max(0.0), top, TEXT_SIZE, 400, 0.0, Tone::Text.rgba());
         }
-        c.plate("drawer.caret", [x + caret.min(room - 2.0), top + 1.0, 1.5, height - 2.0], 0.0, Tone::Text.rgba());
+        c.plate("drawer.caret", [x + caret.min(room - 2.0), top + 1.0, 1.5, height - 2.0], 0.0, Tone::Text);
         c.end_clip();
     }
 
@@ -812,7 +812,7 @@ impl Shell {
         c.end_clip();
         if scroll > 0.0 {
             c.alpha = (scroll / 8.0).min(1.0) * pose.text;
-            c.plate("drawer.edge", [x, sight[1], width, 1.0], 0.0, Tone::CardLine.rgba());
+            c.plate("drawer.edge", [x, sight[1], width, 1.0], 0.0, Tone::CardLine);
         }
     }
 }
@@ -831,7 +831,7 @@ fn draw_icon(c: &mut Canvas, hud: &HudRenderer, rect: [f32; 4], shelf: Shelf, id
     if hud.has_tray_icon(&key) {
         return c.picture(&key, &key, rect);
     }
-    c.plate(&key, rect, rect[2] * 0.27, TILE.rgba());
+    c.plate(&key, rect, rect[2] * 0.27, TILE);
     let letter = name.chars().next().map(|l| l.to_uppercase().to_string()).unwrap_or_default();
     spatil_hud::widgets::centred_text(c, &key, &letter, rect, rect[2] * 0.42, 500, Tone::Soft.rgba());
 }
@@ -839,7 +839,7 @@ fn draw_icon(c: &mut Canvas, hud: &HudRenderer, rect: [f32; 4], shelf: Shelf, id
 /// One of the shell's own icons, on a plate the size of an app's.
 fn draw_glyph(c: &mut Canvas, rect: [f32; 4], icon: &str) {
     let inset = (rect[2] - GLYPH) * 0.5;
-    c.plate("drawer.plate", rect, rect[2] * 0.27, TILE.rgba());
+    c.plate("drawer.plate", rect, rect[2] * 0.27, TILE);
     c.icon_in("drawer.icon", icon, [rect[0] + inset, rect[1] + inset, GLYPH, GLYPH], &[(Tone::Bare, Tone::Text)]);
 }
 
@@ -848,7 +848,8 @@ fn draw_cell(c: &mut Canvas, hud: &HudRenderer, rect: [f32; 4], shelf: Shelf, ap
     const LINE: f32 = 16.0;
     let [x, y, w, _] = rect;
     if chosen {
-        c.plate("drawer.chosen", rect, PLATE_RADIUS, CHOSEN.rgba());
+        c.plate("drawer.chosen", rect, PLATE_RADIUS, CHOSEN);
+        c.edge(rect, PLATE_RADIUS, Edge::Chosen);
     }
     draw_icon(c, hud, icon_rect(shelf, rect), shelf, Some(&app.id), &app.name);
     let ink = paint(if chosen { Tone::Text } else { Tone::Soft });
@@ -861,7 +862,10 @@ fn draw_cell(c: &mut Canvas, hud: &HudRenderer, rect: [f32; 4], shelf: Shelf, ap
 fn draw_row(c: &mut Canvas, hud: &HudRenderer, rect: [f32; 4], row: &Row, chosen: bool) {
     let [x, y, w, _] = rect;
     if chosen {
-        c.plate("drawer.chosen", rect, PLATE_RADIUS, CHOSEN.rgba());
+        c.plate("drawer.chosen", rect, PLATE_RADIUS, CHOSEN);
+        c.edge(rect, PLATE_RADIUS, Edge::Chosen);
+    } else {
+        c.edge(rect, PLATE_RADIUS, Edge::Plain);
     }
     let at = icon_rect(Shelf::Found, rect);
     match row.picture {

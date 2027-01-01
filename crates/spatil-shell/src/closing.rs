@@ -429,7 +429,7 @@ impl Shell {
         if !rows.is_empty() {
             let count = rows.len() + (more > 0) as usize;
             let list = [x + PAD, y + HEAD, width - 2.0 * PAD, ROW_H * count as f32 + 2.0 * ROWS_PAD];
-            c.plate("closing.rows", list, 12.0, PLATE.rgba());
+            c.plate("closing.rows", list, 12.0, PLATE);
             for (i, row) in rows.iter().enumerate() {
                 draw_row(c, row, [list[0] + 14.0, list[1] + ROWS_PAD + ROW_H * i as f32, list[2] - 28.0, ROW_H]);
             }
@@ -450,7 +450,7 @@ impl Shell {
             right -= wide;
             let rect = [right, top, wide, BUTTON_H];
             let fill = if card.hovered == Some(*did) && !first { fill.hovered() } else { fill };
-            c.plate("closing.button", rect, 12.0, paint(fill));
+            c.plate("closing.button", rect, 12.0, fill);
             centred_text(c, "closing.button", &label, rect, 14.0, weight, paint(ink));
             if card.at == Some(*did) && card.open && !card.lent {
                 focus_ring(c, rect, 12.0);
@@ -495,7 +495,7 @@ fn clock(seconds_of_day: f32) -> String {
         r#"<svg xmlns="http://www.w3.org/2000/svg" width="60" height="60" viewBox="0 0 60 60"><circle cx="30" cy="30" r="28" fill="{}" stroke="{}" stroke-width=".8"/>{marks}{hands}<circle cx="30" cy="30" r="2.6" fill="{}"/></svg>"#,
         Tone::OrbFace,
         Tone::Raised,
-        Tone::Accent,
+        Tone::AccentLine,
     )
 }
 

@@ -4,7 +4,7 @@ use spatil_config::{Corner, OutputModel};
 use spatil_hud::canvas::Canvas;
 use spatil_hud::css3d::{self, M4};
 use spatil_hud::render::panel::PanelInstance;
-use spatil_hud::tone::{Tone, paint};
+use spatil_hud::tone::{Edge, Look, Tone, paint};
 use spatil_hud::widgets::self;
 
 use crate::Shell;
@@ -188,7 +188,7 @@ impl Shell {
 
     fn draw_arrangement(&mut self, c: &mut Canvas, x0: f32, top: f32, d: &Displays, selected: usize) {
         let plate = [x0 + 16.0, top, 348.0, 118.0];
-        c.plate("arrangement", plate, 14.0, Tone::Well.rgba());
+        c.plate("arrangement", plate, 14.0, Tone::Well);
         let (mut rects, width, _) = slab_layout(&d.screens);
         let drag = self.card.displays.drag;
         if let Some(DisplayDrag::Slab { index, from, to, moved: true }) = drag
@@ -217,6 +217,10 @@ impl Shell {
             let mut white = Tone::White.rgba();
             white[3] = light;
             self.projected(c, &format!("slab.{i}.light"), &at, sw, sh, |r| PanelInstance::inset(r, 4.0, 0.0, 1.0, 0.0, white), None);
+            if Look::worn().more {
+                let round = if chosen { Edge::Chosen } else { Edge::Plain };
+                self.projected(c, &format!("slab.{i}.round"), &at, sw, sh, |r| PanelInstance::outline(r, 4.0, round.width(), round.tone().rgba()), None);
+            }
             let bounds = css3d::bounds(&at.corners(sw as f64, sh as f64));
             self.card.displays.slabs[i] = bounds;
             self.card.hits.push(Target::DisplaySlab(i), bounds);
@@ -230,7 +234,7 @@ impl Shell {
         }
         if let Some(DisplayDrag::Dot { to, .. }) = drag {
             let r = [to[0] as f32 - 4.5, to[1] as f32 - 4.5, 9.0, 9.0];
-            c.plate("orb.dragged", r, 4.5, Tone::Card.rgba());
+            c.plate("orb.dragged", r, 4.5, Tone::Card);
             c.panel("orb.dragged.ring", "ring", PanelInstance::ring(r, 4.5, 1.3, widgets::with_canvas_alpha(c, Tone::Text.rgba())), None);
         }
         // The names, flat in a row under the slabs, each as wide as its slab.

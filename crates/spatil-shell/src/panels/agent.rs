@@ -5,7 +5,7 @@ use spatil_config::{AGENT_NAME, Corner};
 use spatil_hud::canvas::{Align, Canvas, Run, Tag};
 use spatil_hud::icons::NONE;
 use spatil_hud::render::panel::PanelInstance;
-use spatil_hud::tone::{Tone, paint};
+use spatil_hud::tone::{Edge, Tone, paint};
 use spatil_hud::widgets::{self, Step, Style, TextInput, over, with_canvas_alpha};
 
 use crate::agent::AgentPhase;
@@ -203,9 +203,10 @@ impl Shell {
         for (i, s) in self.demo.suggestions.clone().iter().enumerate() {
             let r = [x0 + 16.0, top + 23.0 + 53.0 * i as f32, 348.0, 51.0];
             if i == lit {
-                c.plate(&format!("suggestion.{i}"), r, 12.0, Tone::Plate.rgba());
+                c.plate(&format!("suggestion.{i}"), r, 12.0, Tone::Plate);
             } else {
                 c.hit(&format!("suggestion.{i}"), r);
+                c.edge(r, 12.0, Edge::Plain);
             }
             self.card.hits.push(Target::AskSuggestion(i), r);
             // The design's glyphs shrink as flex items beside the text (15.59, 15.2, 13.34 wide).
@@ -218,9 +219,9 @@ impl Shell {
 
     fn draw_ask_field(&mut self, c: &mut Canvas, x0: f32, top: f32) {
         let field = [x0 + 16.0, top, 348.0, 46.0];
-        c.plate("ask.field", field, 14.0, Tone::Well.rgba());
+        c.plate("ask.field", field, 14.0, Tone::Well);
         if self.card.ask.focused {
-            let ring = Tone::Accent.rgba();
+            let ring = Tone::AccentLine.rgba();
             c.panel("ask.field.ring", "outline", PanelInstance::outline(field, 14.0, 1.5, with_canvas_alpha(c, ring)), Some(ring));
         }
         self.card.hits.push(Target::AskField, field);
@@ -236,7 +237,7 @@ impl Shell {
         c.begin_clip(text_rect);
         c.text("ask.text", &input.text, text_rect[0] - scroll, ty, 13.0, 400, 0.0, Tone::Text.rgba());
         if self.card.ask.focused {
-            c.plate("ask.caret", [text_rect[0] - scroll + caret_x, ty, 1.0, h], 0.0, Tone::Text.rgba());
+            c.plate("ask.caret", [text_rect[0] - scroll + caret_x, ty, 1.0, h], 0.0, Tone::Text);
         }
         c.end_clip();
         let send = [x0 + 324.0, top + 6.0, 34.0, 34.0];
@@ -316,7 +317,7 @@ impl Shell {
         let tx = col_x + col_w - caret - tw;
         c.text("voice.transcript", &tail, tx, top + 26.5, 15.0, 400, 0.0, color);
         if listening {
-            c.plate("voice.caret", [col_x + col_w - 1.5, top + 29.5, 1.5, 16.0], 0.0, Tone::Text.rgba());
+            c.plate("voice.caret", [col_x + col_w - 1.5, top + 29.5, 1.5, 16.0], 0.0, Tone::Text);
         }
     }
 

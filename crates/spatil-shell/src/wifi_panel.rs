@@ -2,7 +2,7 @@
 
 use spatil_config::Corner;
 use spatil_hud::canvas::Canvas;
-use spatil_hud::tone::Tone;
+use spatil_hud::tone::{Edge, Tone};
 use spatil_hud::widgets::{self, Style};
 
 use crate::card::{Panel, Target};
@@ -139,7 +139,7 @@ impl Shell {
                     let w = c.text("others.label", "OTHER NETWORKS", x0 + 18.0, y + 2.0, 11.0, 500, 0.6, Tone::Quiet.rgba());
                     let rule_x = x0 + 18.0 + w + 10.0;
                     // rgba(255,255,255,.07) over #171B22
-                    c.plate("others.rule", [rule_x, y + 9.0, x0 + 362.0 - rule_x, 1.0], 0.0, Tone::Divider.rgba());
+                    c.plate("others.rule", [rule_x, y + 9.0, x0 + 362.0 - rule_x, 1.0], 0.0, Tone::Divider);
                 }
                 Section::List => {
                     let scroll = self.card.wifi.scroll.clamp(0.0, overflow);
@@ -176,8 +176,8 @@ impl Shell {
             return;
         };
         widgets::group(c, "current.plate", x0, top, 57.0);
-        c.plate("current.chip", [x0 + 28.0, top + 12.5, 32.0, 32.0], 16.0, Tone::Accent.rgba());
-        c.icon("current.icon", "wifi-current", x0 + 35.5, top + 20.0);
+        c.plate("current.chip", [x0 + 28.0, top + 12.5, 32.0, 32.0], 16.0, Tone::Accent);
+        c.icon_with("current.icon", "wifi-current", x0 + 35.5, top + 20.0, &[(Tone::Text, Tone::OnAccent)]);
         let (ssid, _) = spatil_hud::text::fit(&net.ssid, &c.font, 13.0, 500, 184.5);
         c.text("current.ssid", &ssid, x0 + 72.0, top + 12.0, 13.0, 500, 0.0, Tone::Text.rgba());
         let security = if net.secured { "Secured" } else { "Open" };
@@ -208,6 +208,7 @@ impl Shell {
             let x = x0 + 16.0;
             if open {
                 widgets::group(c, &format!("row.{i}.group"), x0, y, EXPANDED);
+                c.edge([x, y, 348.0, EXPANDED], 14.0, Edge::Chosen);
             } else {
                 widgets::row(c, &format!("row.{i}"), [x, y, 348.0, ROW], self.card.hovered.as_ref() == Some(&target));
             }

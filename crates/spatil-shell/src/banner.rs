@@ -9,7 +9,7 @@ use spatil_hud::render::HudRenderer;
 use spatil_hud::render::panel::PanelInstance;
 use spatil_hud::render::text::TextRun;
 use spatil_hud::text::REGULAR;
-use spatil_hud::tone::Tone;
+use spatil_hud::tone::{Edge, Look, Tone};
 use spatil_hud::widgets::{inside, with_alpha};
 
 use crate::agent::{AgentEvent, AgentPhase};
@@ -169,7 +169,7 @@ impl Ink {
             button: Tone::Key.rgba(),
             on_primary: Tone::DarkInk.rgba(),
             // The orb shader's card surface.
-            surface: [body[0] * 1.3, body[1] * 1.3, body[2] * 1.3, 1.0],
+            surface: if Look::worn().more { Tone::Card.rgba() } else { [body[0] * 1.3, body[1] * 1.3, body[2] * 1.3, 1.0] },
         }
     }
 }
@@ -549,7 +549,7 @@ impl Shell {
         let top = rect[1] + rise;
         let mut c = spatil_hud::canvas::Canvas::new(&self.theme.font, self.hud_log.enabled());
         c.alpha = alpha;
-        c.plate("alert.chip", [x, top + 25.0, 30.0, 30.0], 9.0, Tone::Key.rgba());
+        c.plate("alert.chip", [x, top + 25.0, 30.0, 30.0], 9.0, Tone::Key);
         match &alert.pixmap {
             Some(key) => c.pixmap("alert.icon", key, [x + 7.0, top + 32.0, 16.0, 16.0]),
             None => c.icon("alert.icon", alert.icon, x + 7.0, top + 32.0),
@@ -647,6 +647,7 @@ impl Paint<'_> {
         text: [f32; 4],
     ) {
         panels.push(PanelInstance::fill(rect, radius, with_alpha(fill, self.alpha)));
+        panels.extend(Edge::Plain.round(rect, radius, self.alpha));
         let w = spatil_hud::text::measure(label, self.font, size, weight);
         let y = line_y(rect[1], rect[3], size);
         self.line(runs, label, rect[0] + (rect[2] - w) * 0.5, y, size, weight, text);

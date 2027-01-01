@@ -7,6 +7,7 @@ fn look(small: &[&str]) -> Look {
         ring: None,
         lit: None,
         font: "sans-serif".into(),
+        tones: spatil_hud::tone::Look::worn(),
         scale: 1.0,
     }
 }

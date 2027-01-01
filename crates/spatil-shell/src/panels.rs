@@ -14,7 +14,7 @@ pub mod windows;
 
 use spatil_config::Corner;
 use spatil_hud::canvas::Canvas;
-use spatil_hud::tone::Tone;
+use spatil_hud::tone::{Edge, Tone};
 use spatil_hud::widgets::{self, Style};
 
 use crate::card::Target;
@@ -76,6 +76,12 @@ impl Shell {
         self.card.hits.push(target, rect);
     }
 
+    /// A row that can be pressed, with the edge it has with more contrast.
+    pub(crate) fn row_area(&mut self, c: &mut Canvas, id: &str, target: Target, rect: [f32; 4], chosen: bool) {
+        self.hit_area(c, id, target, rect);
+        widgets::row_edge(c, rect, if chosen { Edge::Chosen } else { Edge::Plain });
+    }
+
     /// A switch whose knob eases; `key` names it across frames.
     pub(crate) fn switch_at(&mut self, c: &mut Canvas, id: &str, key: &str, rect: [f32; 4], on: bool, target: Target) {
         let v = self.card.switches.value(key, on);
@@ -90,7 +96,9 @@ impl Shell {
         let whole = [back[0], back[1], 40.0 + c.measure(title, 15.0, 600, 0.0) + 12.0, back[3]];
         c.hit("head.back", back);
         if self.hovering(&Target::Back) {
-            c.plate("head.back.hover", whole, 10.0, Tone::Plate.rgba());
+            c.plate("head.back.hover", whole, 10.0, Tone::Plate);
+        } else {
+            c.edge(whole, 10.0, Edge::Plain);
         }
         c.icon("head.back.icon", "back", x0 + 17.0, top + 11.0);
         self.card.hits.push(Target::Back, whole);
@@ -115,10 +123,12 @@ impl Shell {
                 let rect = [x0 + 364.0 - w, top + 5.0, w, 30.0];
                 let hover = self.hovering(&Target::HeadAction);
                 if hover {
-                    c.plate("head.action.hover", rect, 9.0, Tone::Plate.rgba());
+                    c.plate("head.action.hover", rect, 9.0, Tone::Plate);
+                } else {
+                    c.edge(rect, 9.0, Edge::Plain);
                 }
                 c.hit("head.action", rect);
-                widgets::centred_text(c, "head.action", label, rect, 12.0, 500, widgets::fill(Tone::Quiet, hover));
+                widgets::centred_text(c, "head.action", label, rect, 12.0, 500, widgets::fill(Tone::Quiet, hover).rgba());
                 self.card.hits.push(Target::HeadAction, rect);
             }
             HeadEnd::Label(label) => {

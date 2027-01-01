@@ -12,7 +12,8 @@ struct OrbUniform {
     hand: f32,
     dial: f32,
     warn: f32,
-    pad: f32,
+    // The edge of a card with more contrast, in pixels.
+    edge: f32,
     // x: card corner radius px, y: smooth-union blend px
     shape: vec4<f32>,
     // fold, park, voice, tint
@@ -272,6 +273,11 @@ fn vs_main(@builtin(vertex_index) vertex_index: u32) -> VertexOutput {
     return out;
 }
 
+// How much of a pixel lies on the edge of a shape.
+fn edge_at(sd: f32, aa_px: f32) -> f32 {
+    return select(0.0, fill(sd, aa_px) * (1.0 - fill(sd + orb.edge, aa_px)), orb.edge > 0.0);
+}
+
 @fragment
 fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
     let half = max(orb.rect.z, 1.0) * 0.5;
@@ -311,7 +317,7 @@ fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
         let shape = box_sd(in.pixel, orb.band, radius);
         let cover = 1.0 - smoothstep(-soft, soft, shape);
         let below = 1.0 - smoothstep(-soft, soft, box_sd(in.pixel - vec2<f32>(0.0, k), orb.band, radius));
-        let rgb = mix(orb.band_fill.rgb, orb.band_highlight.rgb, clamp(cover - below, 0.0, 1.0));
+        let rgb = mix(orb.band_fill.rgb, orb.band_highlight.rgb, max(clamp(cover - below, 0.0, 1.0), edge_at(shape, aa_px)));
         color = over(color, vec4<f32>(rgb, cover * a));
     }
 
@@ -340,7 +346,7 @@ fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
             ),
             aa_px,
         );
-        let top = clamp(fill(surface_sd, aa_px) - below, 0.0, 1.0);
+        let top = max(clamp(fill(surface_sd, aa_px) - below, 0.0, 1.0), edge_at(surface_sd, aa_px));
         let rgb = mix(orb.card_fill.rgb, orb.card_highlight.rgb, top);
         color = over(color, vec4<f32>(rgb, surface * orb.body_color.a));
     }
@@ -361,6 +367,7 @@ fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
             let below = fill(box_sd(in.pixel - vec2<f32>(0.0, orb.screen.z), orb.strip, radius), aa_px);
             c = mix(c, veil(c, vec3<f32>(1.0), 0.06), cover * (1.0 - below));
         }
+        c = mix(c, orb.card_highlight.rgb, edge_at(shape, aa_px));
 
         if (orb.level.z < 0.5) {
             let art_shape = box_sd(in.pixel, orb.strip_art, 8.0 * orb.screen.z);

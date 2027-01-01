@@ -1,7 +1,7 @@
 use crate::render::panel::{PanelInstance, PanelKind};
 use crate::render::text::TextRun;
 use crate::motion::{UNSEEN, spring_to};
-use crate::tone::Tone;
+use crate::tone::{Edge, Look, Tone};
 
 const PAD_X: f32 = 12.0;
 const PAD_Y: f32 = 5.0;
@@ -142,6 +142,7 @@ impl MenuRuntime {
         let alpha = self.alpha;
 
         panels.push(PanelInstance::new(self.rect, RADIUS, alpha, PanelKind::Surface));
+        panels.extend(Edge::Plain.round(self.rect, RADIUS, alpha));
 
         let mut text = Tone::Text.rgba();
         let mut dim = Tone::MenuOff.rgba();
@@ -157,13 +158,14 @@ impl MenuRuntime {
             }
             if open.highlighted == Some(*index) && node.enabled {
                 panels.push(PanelInstance::new(*rect, RADIUS * 0.5, alpha, PanelKind::Highlight));
+                panels.extend(Edge::Chosen.round(*rect, RADIUS * 0.5, alpha));
             }
 
             let color = if node.enabled {
                 text[3] = alpha;
                 text
             } else {
-                dim[3] = alpha * 0.8;
+                dim[3] = if Look::worn().more { alpha } else { alpha * 0.8 };
                 dim
             };
             let baseline_y = rect[1] + PAD_Y;

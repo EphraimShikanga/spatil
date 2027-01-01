@@ -97,7 +97,7 @@ impl OrbParams {
             focused,
             second_hand,
             body_color: parse_hex_color(&shell.orb_color),
-            accent_color: parse_hex_color(&shell.accent),
+            accent_color: Tone::AccentLine.rgba(),
             palette: OrbPalette::new(parse_hex_color(&shell.orb_color)),
         }
     }
@@ -127,7 +127,8 @@ pub struct OrbUniform {
     pub hand: f32,
     pub dial: f32,
     pub warn: f32,
-    pub pad: f32,
+    /// How thick the edge of a card is, in pixels; 0 is none.
+    pub edge: f32,
     pub shape: [f32; 4],
     pub agent_a: [f32; 4],
     pub agent_b: [f32; 4],

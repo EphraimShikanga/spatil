@@ -37,6 +37,7 @@ use spatil_hud::hudlog::HudLog;
 use spatil_hud::menu::MenuRuntime;
 use spatil_hud::orb::{Flight, OrbParams};
 use spatil_hud::render::HudRenderer;
+use spatil_hud::tone::Look;
 
 use agent::AgentRuntime;
 use banner::BannerRuntime;
@@ -187,7 +188,9 @@ pub struct Shell {
 pub type Next = spatil_world::next::Next<f64>;
 
 impl Shell {
+    /// Everything on this thread is drawn as `config` says from here on.
     pub fn new(config: &spatil_config::SpatilConfig) -> Self {
+        Look::from_config(config).wear();
         Self {
             theme: Theme::from_config(config),
             params: OrbParams::from_config(&config.shell),
@@ -241,6 +244,7 @@ impl Shell {
 
     /// The theme and the orb from a changed config.
     pub fn configure(&mut self, config: &spatil_config::SpatilConfig) {
+        Look::from_config(config).wear();
         self.theme = Theme::from_config(config);
         self.params = OrbParams::from_config(&config.shell);
     }

@@ -6,7 +6,7 @@ use smithay::reexports::calloop::channel::{Event, Sender, channel};
 use smithay::reexports::wayland_server::Resource;
 use spatil_config::X11_PROGRAM;
 use spatil_hud::text;
-use spatil_hud::tone::Tone;
+use spatil_hud::tone::{Edge, Look, Tone};
 use spatil_services::apps::{self, Entry, locale};
 use spatil_services::running::app_label;
 use spatil_services::tray::{TrayPixmap, icon};
@@ -87,8 +87,9 @@ impl SpatilState {
     fn draw_back_label(&mut self, app: App) {
         self.window_backs.labels.insert(app.clone(), None);
         let Some(done) = self.back_labels_done() else { return };
-        let font = self.config.shell.font.clone();
+        let (font, look) = (self.config.shell.font.clone(), Look::worn());
         let spawned = std::thread::Builder::new().name("spatil-window-back".into()).spawn(move || {
+            look.wear();
             let label = label(&app, &font);
             let _ = done.send((app, label));
         });
@@ -220,19 +221,26 @@ pub(crate) fn name_plate(name: &str, font: &str) -> TrayPixmap {
     const SIZE: f32 = 15.0 * LABEL_SCALE as f32;
     const WIDEST: f32 = 320.0 * LABEL_SCALE as f32;
     const PAD: (u32, u32) = (14 * LABEL_SCALE, 7 * LABEL_SCALE);
-    const SOLID: u8 = 225;
+    let more = Look::worn().more;
+    let solid = if more { 1.0 } else { 225.0 / 255.0 };
+    let rim = if more { Edge::Plain.width() * LABEL_SCALE as f32 } else { 0.0 };
     text::ensure_fonts();
     let (name, _) = text::fit(name, font, SIZE, WEIGHT, WIDEST);
     let words = line(&name, font, SIZE, WEIGHT);
     let (width, height) = (words.width + 2 * PAD.0, words.height + 2 * PAD.1);
     let radius = (height as f32 / 2.0).min(10.0 * LABEL_SCALE as f32);
     let mut out = TrayPixmap { width, height, bgra: vec![0; (width * height * 4) as usize] };
-    let [b, g, r] = Tone::NamePlate.bgr();
+    let (fill, edge) = (Tone::NamePlate.bgr(), Tone::Edge.bgr());
     for (y, x) in (0..height).flat_map(|y| (0..width).map(move |x| (y, x))) {
         let past = |at: u32, side: u32| ((at as f32 + 0.5 - side as f32 / 2.0).abs() - side as f32 / 2.0 + radius).max(0.0);
-        let covered = (radius + 0.5 - past(x, width).hypot(past(y, height))).clamp(0.0, 1.0) * SOLID as f32 / 255.0;
-        let colour = |c: u8| (c as f32 * covered) as u8;
-        over(&mut out, x as i32, y as i32, [colour(b), colour(g), colour(r), (covered * 255.0) as u8]);
+        let inside = radius + 0.5 - past(x, width).hypot(past(y, height));
+        let covered = inside.clamp(0.0, 1.0) * solid;
+        let on_rim = 1.0 - (inside - rim).clamp(0.0, 1.0);
+        let [b, g, r] = [0, 1, 2].map(|i| {
+            let colour = if rim > 0.0 { fill[i] as f32 + (edge[i] as f32 - fill[i] as f32) * on_rim } else { fill[i] as f32 };
+            (colour * covered) as u8
+        });
+        over(&mut out, x as i32, y as i32, [b, g, r, (covered * 255.0) as u8]);
     }
     for (i, px) in words.bgra.as_chunks::<4>().0.iter().enumerate() {
         let (x, y) = (i as u32 % words.width, i as u32 / words.width);

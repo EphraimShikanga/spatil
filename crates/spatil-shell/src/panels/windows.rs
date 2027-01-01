@@ -4,7 +4,7 @@ use spatil_config::Corner;
 use spatil_hud::canvas::{Align, Canvas, Run};
 use spatil_hud::css3d::{self, M4};
 use spatil_hud::render::panel::PanelInstance;
-use spatil_hud::tone::{Tone, paint};
+use spatil_hud::tone::{Edge, Look, Tone, paint};
 use spatil_hud::widgets::{self, Style, over};
 
 use crate::card::Target;
@@ -98,7 +98,8 @@ impl Shell {
         shadow[3] = 0.45;
         self.projected(c, &format!("win.{i}.shadow"), &m, w, h, |r| PanelInstance::shadow(r, 8.0, 0.0, 8.0, 18.0, shadow), None);
         let ring = over(Tone::White, 0.06, Tone::Card);
-        self.projected(c, &format!("win.{i}.ring"), &m, w, h, |r| PanelInstance::ring(r, 8.0, 1.0, ring), None);
+        let (wide, ring) = if Look::worn().more { (Edge::Plain.width(), Tone::Edge.rgba()) } else { (1.0, ring) };
+        self.projected(c, &format!("win.{i}.ring"), &m, w, h, |r| PanelInstance::ring(r, 8.0, wide, ring), None);
         self.projected(c, &format!("win.{i}.thumb"), &m, w, h, |r| PanelInstance::fill(r, 8.0, Tone::ArtGlass.rgba()), Some(Tone::ArtGlass.rgba()));
         // The title bar is clipped by the plate's rounded corners: a rounded bar whose lower
         // half is covered again in the plate's colour.
@@ -112,7 +113,8 @@ impl Shell {
             self.projected(c, &format!("win.{i}.line.{j}"), &lm, r[2], 3.0, |rr| PanelInstance::fill(rr, 2.0, paint(*color)), Some(paint(*color)));
         }
         if win.focused {
-            self.projected(c, &format!("win.{i}.focus"), &m, w, h, |r| PanelInstance::outline(r, 8.0, 2.0, Tone::Accent.rgba()), Some(Tone::Accent.rgba()));
+            let (wide, ink) = if Look::worn().more { (Edge::Chosen.width(), Edge::Chosen.tone().rgba()) } else { (2.0, Tone::AccentLine.rgba()) };
+            self.projected(c, &format!("win.{i}.focus"), &m, w, h, |r| PanelInstance::outline(r, 8.0, wide, ink), Some(ink));
         }
     }
 
@@ -130,14 +132,15 @@ impl Shell {
         self.card.hits.push(Target::BringHere(g_i), bring);
         let y = top + 36.0;
         let card = Tone::Card.rgba();
-        c.group = Some((FAR, card));
+        c.group = (!Look::worn().more).then_some((FAR, card));
         for (j, _) in g.windows.iter().enumerate().take(2) {
             let r = [x0 + 18.0 + 98.0 * j as f32, y, 88.0, 55.0];
-            let ring = c.ink(over(Tone::White, 0.05, Tone::Card));
-            c.panel(&format!("group.{g_i}.thumb.{j}.ring"), "ring", PanelInstance::ring(r, 7.0, 1.0, ring), None);
-            c.plate(&format!("group.{g_i}.thumb.{j}"), r, 7.0, Tone::ArtGlass.rgba());
-            c.plate(&format!("group.{g_i}.thumb.{j}.bar"), [r[0], r[1], 88.0, 15.0], 7.0, Tone::ArtBar.rgba());
-            c.plate(&format!("group.{g_i}.thumb.{j}.cut"), [r[0], r[1] + 8.0, 88.0, 7.0], 0.0, Tone::ArtGlass.rgba());
+            let (wide, ring) = if Look::worn().more { (Edge::Plain.width(), Tone::Edge.rgba()) } else { (1.0, over(Tone::White, 0.05, Tone::Card)) };
+            let ring = c.ink(ring);
+            c.panel(&format!("group.{g_i}.thumb.{j}.ring"), "ring", PanelInstance::ring(r, 7.0, wide, ring), None);
+            c.plate(&format!("group.{g_i}.thumb.{j}"), r, 7.0, Tone::ArtGlass);
+            c.plate(&format!("group.{g_i}.thumb.{j}.bar"), [r[0], r[1], 88.0, 15.0], 7.0, Tone::ArtBar);
+            c.plate(&format!("group.{g_i}.thumb.{j}.cut"), [r[0], r[1] + 8.0, 88.0, 7.0], 0.0, Tone::ArtGlass);
             c.log_as(&format!("group.{g_i}.thumb.{j}.bar"), [r[0], r[1], 88.0, 8.0]);
             self.card.hits.push(Target::WindowThumb(g_i, j), r);
         }
@@ -148,18 +151,20 @@ impl Shell {
 
     fn draw_lone(&mut self, c: &mut Canvas, x0: f32, top: f32) {
         widgets::section_label(c, "lone", x0 + 18.0, top, x0 + 362.0, "On their own", false, None);
+        // Away from the row's edge, where it has one.
+        let inset = if Look::worn().more { 12.0 } else { 0.0 };
         for (i, lone) in self.demo.lone.clone().iter().enumerate() {
             let y = top + 21.0 + 42.0 * i as f32;
             let row = [x0 + 16.0, y, 348.0, 40.0];
-            self.hit_area(c, &format!("lone.{i}"), Target::LoneWindow(i), row);
+            self.row_area(c, &format!("lone.{i}"), Target::LoneWindow(i), row, false);
             let runs = [
                 Run::text(format!("{} ", lone.app), 400, Tone::Text.rgba()).id(format!("lone.{i}.name")),
                 Run::text(format!("· {}", lone.title), 400, Tone::Quiet.rgba()).id(format!("lone.{i}.detail")),
             ];
-            c.flow(&format!("lone.{i}.name"), &runs, x0 + 18.0, y + 11.5, 280.0, 12.5, 17.0, Align::Left);
-            c.icon(&format!("lone.{i}.arrow"), lone.arrow, x0 + 348.0, y + 13.0);
+            c.flow(&format!("lone.{i}.name"), &runs, x0 + 18.0 + inset, y + 11.5, 280.0 - 2.0 * inset, 12.5, 17.0, Align::Left);
+            c.icon(&format!("lone.{i}.arrow"), lone.arrow, x0 + 348.0 - inset, y + 13.0);
             let w = c.measure(&lone.direction, 11.5, 400, 0.0);
-            c.text(&format!("lone.{i}.direction"), &lone.direction, x0 + 336.0 - w, y + 12.5, 11.5, 400, 0.0, Tone::Quiet.rgba());
+            c.text(&format!("lone.{i}.direction"), &lone.direction, x0 + 336.0 - inset - w, y + 12.5, 11.5, 400, 0.0, Tone::Quiet.rgba());
         }
     }
 

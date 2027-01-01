@@ -4,7 +4,7 @@ use spatil_config::Corner;
 use spatil_hud::canvas::{Align, Canvas};
 use spatil_hud::css3d::{self, M4};
 use spatil_hud::render::panel::PanelInstance;
-use spatil_hud::tone::{Tone, paint};
+use spatil_hud::tone::{Edge, Tone, paint};
 use spatil_hud::widgets::{self, over, with_canvas_alpha};
 
 use crate::card::Target;
@@ -268,6 +268,9 @@ impl Shell {
                         let hover = self.hovering(&Target::CaptureTarget(i)) && !chosen;
                         let ring = chosen.then(|| (2.0, Tone::Text.rgba()));
                         widgets::card(c, &format!("target.{i}"), rect, 14.0, widgets::fill(Tone::Plate, hover), ring);
+                        if chosen {
+                            c.edge(rect, 14.0, Edge::Chosen);
+                        }
                         self.draw_capture_art(c, i, target, rect);
                         let label = match target {
                             CaptureTarget::Workspace if !self.capture_live() => DESIGN_WORKSPACE,
@@ -281,7 +284,7 @@ impl Shell {
                 }
                 Section::Options => {
                     let group = [x0 + 16.0, top, 348.0, 134.0];
-                    c.plate("options.group", group, 14.0, Tone::Plate.rgba());
+                    c.plate("options.group", group, 14.0, Tone::Plate);
                     // `border-bottom: 1px solid rgba(255,255,255,.05)` under the first two rows.
                     for (i, y) in [top + 44.0, top + 89.0].into_iter().enumerate() {
                         c.plate(&format!("options.divider.{i}"), [x0 + 16.0, y, 348.0, 1.0], 0.0, over(Tone::White, 0.05, Tone::Plate));
@@ -367,13 +370,13 @@ impl Shell {
                 let p = M4::translate(bx as f64, by as f64, 0.0).mul(&css3d::perspective(160.0, [40.0, 23.0]));
                 let side = |x: f64, deg: f64| p.mul(&css3d::element([x, 9.0], M4::rotate_y(deg), [12.0, 14.0]));
                 self.projected(c, &format!("target.{i}.art.0"), &side(0.0, 32.0), 24.0, 28.0, |r| PanelInstance::fill(r, 2.0, Tone::ArtWindowAside.rgba()), Some(Tone::ArtWindowAside.rgba()));
-                c.plate(&format!("target.{i}.art.1"), [bx + 27.0, by + 7.0, 26.0, 32.0], 2.0, Tone::ArtWindow.rgba());
+                c.plate(&format!("target.{i}.art.1"), [bx + 27.0, by + 7.0, 26.0, 32.0], 2.0, Tone::ArtWindow);
                 self.projected(c, &format!("target.{i}.art.2"), &side(56.0, -32.0), 24.0, 28.0, |r| PanelInstance::fill(r, 2.0, Tone::ArtWindowAside.rgba()), Some(Tone::ArtWindowAside.rgba()));
             }
             CaptureTarget::View => {
                 let (bx, by) = (middle - 35.0, top);
                 let screen = [bx, by, 70.0, 46.0];
-                c.plate(&format!("target.{i}.art"), screen, 4.0, Tone::ArtGlass.rgba());
+                c.plate(&format!("target.{i}.art"), screen, 4.0, Tone::ArtGlass);
                 let ring = PanelInstance::outline(screen, 4.0, 1.5, with_canvas_alpha(c, Tone::Quiet.rgba()));
                 c.panel(&format!("target.{i}.art.ring"), "outline", ring, Some(Tone::Quiet.rgba()));
                 let m = M4::translate(bx as f64, by as f64, 0.0)
@@ -390,7 +393,7 @@ impl Shell {
                     |r| PanelInstance::grid(r, 0.0, 6.0, 1.0, line).over(Tone::ArtGlass.rgba()).clipped(screen, 4.0),
                     None,
                 );
-                c.plate(&format!("target.{i}.window"), [bx + 25.0, by + 8.0, 20.0, 13.0], 1.0, Tone::ArtWindow.rgba());
+                c.plate(&format!("target.{i}.window"), [bx + 25.0, by + 8.0, 20.0, 13.0], 1.0, Tone::ArtWindow);
             }
         }
     }

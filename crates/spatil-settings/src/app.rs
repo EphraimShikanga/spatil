@@ -12,6 +12,7 @@ use spatil_config::SpatilConfig;
 use spatil_hud::canvas::Canvas;
 use spatil_hud::hudlog::HudLog;
 use spatil_hud::render::{HudRenderer, gpu};
+use spatil_hud::tone::Look;
 
 use crate::settings::{HEIGHT, Settings, Values, WIDTH};
 
@@ -142,6 +143,7 @@ impl App {
 
 pub fn run() {
     let config = SpatilConfig::load();
+    Look::from_config(&config).wear();
     spatil_hud::text::warm_fonts(|| {});
     while !spatil_hud::text::fonts_ready() {
         std::thread::sleep(Duration::from_millis(10));

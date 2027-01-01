@@ -301,7 +301,7 @@ impl Shell {
         let s = orb[2] / 56.0;
         let strip_alpha = self.crown.strip_alpha.value().clamp(0.0, 1.0);
         let strip = geometry.strip_at(self.crown.strip.value());
-                let (strip_color, raised) = if geometry.in_card {
+        let (strip_color, raised) = if geometry.in_card {
             (Tone::Strip.rgba(), 0.0)
         } else {
             (Tone::Card.rgba(), 1.0)

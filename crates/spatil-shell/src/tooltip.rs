@@ -5,7 +5,7 @@ use spatil_hud::motion::{UNSEEN, spring_to};
 use spatil_hud::render::panel::{PanelInstance, PanelKind};
 use spatil_hud::render::HudRenderer;
 use spatil_hud::render::text::TextRun;
-use spatil_hud::tone::Tone;
+use spatil_hud::tone::{Edge, Tone};
 
 use crate::module::ModuleId;
 use crate::{Next, Shell};
@@ -283,6 +283,7 @@ impl Shell {
         let orb = self.tooltip.shown == Some(ModuleId::Orb);
         let (pad, line, radius) = if orb { (LABEL_PAD, LINE, LABEL_RADIUS) } else { ([PAD_X, PAD_Y], 0.0, RADIUS) };
         panels.push(PanelInstance::new(rect, radius, alpha, PanelKind::Surface));
+        panels.extend(Edge::Plain.round(rect, radius, alpha));
         let mut color = Tone::Text.rgba();
         color[3] = alpha;
         let size = self.theme.font_size;

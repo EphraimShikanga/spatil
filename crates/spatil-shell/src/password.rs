@@ -4,7 +4,7 @@ use spatil_hud::canvas::Canvas;
 use spatil_hud::render::panel::PanelInstance;
 use spatil_hud::render::{HudContents, HudRenderer};
 use spatil_hud::text;
-use spatil_hud::tone::{Tone, paint};
+use spatil_hud::tone::{Edge, Tone, paint};
 use spatil_hud::widgets::{HitList, centred_text};
 
 use crate::choosing::{INK, KEY, QUIET, surface};
@@ -43,7 +43,7 @@ const NO_ENTER_MS: f64 = 1000.0;
 
 const PLATE: Tone = Tone::Plate;
 const FIELD: Tone = Tone::Well;
-const ACCENT: Tone = Tone::Accent;
+const ACCENT: Tone = Tone::AccentLine;
 const AMBER: Tone = Tone::Amber;
 const REST: Tone = Tone::Hollow;
 
@@ -670,10 +670,10 @@ impl Shell {
         }
         c.end_clip();
         if password.scroll > 0.5 {
-            c.plate("edge", [x, middle[1], width, 1.0], 0.0, KEY.rgba());
+            c.plate("edge", [x, middle[1], width, 1.0], 0.0, Tone::Cut);
         }
         if password.scroll + 0.5 < password.furthest(&c.font, self.zone.to_f32()) {
-            c.plate("edge", [x, middle[1] + middle[3], width, 1.0], 0.0, KEY.rgba());
+            c.plate("edge", [x, middle[1] + middle[3], width, 1.0], 0.0, Tone::Cut);
         }
         self.draw_password_foot(c, [x, y + height - FOOT, width, FOOT], ring, &mut hits);
         hits
@@ -695,8 +695,9 @@ impl Shell {
             Part::Person(i) => {
                 let chosen = *i == password.person;
                 if chosen || password.hovered == Some(Spot::Person(*i)) {
-                    c.plate("person", rect, 10.0, paint(if chosen { KEY } else { PLATE }));
+                    c.plate("person", rect, 10.0, if chosen { KEY } else { PLATE });
                 }
+                c.edge(rect, 10.0, if chosen { Edge::Chosen } else { Edge::Plain });
                 let (name, _) = text::fit(&password.asked.people[*i], &c.font, 14.0, 400, w - 56.0);
                 line(c, &name, x + 14.0, y, PERSON_H, 14.0, 400, INK.rgba());
                 if chosen {
@@ -711,7 +712,7 @@ impl Shell {
                 }
             }
             Part::Facts => {
-                c.plate("facts", rect, 12.0, PLATE.rgba());
+                c.plate("facts", rect, 12.0, PLATE);
                 let mut top = y + 10.0;
                 for (name, value) in &password.asked.facts {
                     line(c, name, x + 14.0, top, 19.0, 12.5, 400, QUIET.rgba());
@@ -734,13 +735,13 @@ impl Shell {
             _ if password.at_the_field() => ACCENT,
             _ => REST,
         };
-        c.plate("field", rect, 12.0, FIELD.rgba());
+        c.plate("field", rect, 12.0, FIELD);
         c.panel("field.edge", "outline", PanelInstance::outline(rect, 12.0, 1.5, paint(edge)), None);
         let mut right = x + w - 14.0;
         if let Some(layout) = &password.layout {
             let wide = c.measure(layout, 12.5, 400, 0.0) + 16.0;
             right -= wide;
-            c.plate("layout", [right, y + (h - 22.0) * 0.5, wide, 22.0], 6.0, KEY.rgba());
+            c.plate("layout", [right, y + (h - 22.0) * 0.5, wide, 22.0], 6.0, KEY);
             line(c, layout, right + 8.0, y, h, 12.5, 400, QUIET.rgba());
             right -= 10.0;
         }
@@ -753,7 +754,7 @@ impl Shell {
             c.plate("dot", [left + DOT_STEP * i as f32, y + (h - DOT) * 0.5, DOT, DOT], DOT * 0.5, ink);
         }
         if !checks && password.at_the_field() && password.open {
-            c.plate("caret", [left + DOT_STEP * dots as f32, y + (h - 22.0) * 0.5, 1.5, 22.0], 0.0, INK.rgba());
+            c.plate("caret", [left + DOT_STEP * dots as f32, y + (h - 22.0) * 0.5, 1.5, 22.0], 0.0, INK);
         }
     }
 
@@ -772,7 +773,7 @@ impl Shell {
             right -= wide;
             let rect = [right, y, wide, BUTTON_H];
             let fill = if hover(spot) && !matches!(fill, INK | PLATE) { fill.hovered() } else { fill };
-            c.plate("button", rect, 12.0, paint(fill));
+            c.plate("button", rect, 12.0, fill);
             centred_text(c, "button", label, rect, 14.0, weight, paint(ink));
             if ring == Some(spot) {
                 focus_ring(c, rect, 12.0);
@@ -794,6 +795,8 @@ impl Shell {
         line(c, "Details", rect[0] + 18.0, rect[1], rect[3], 13.5, 400, paint(if hover(Spot::Details) { INK } else { QUIET }));
         if ring == Some(Spot::Details) {
             focus_ring(c, rect, 6.0);
+        } else {
+            c.edge([rect[0] - 8.0, rect[1], rect[2] + 16.0, rect[3]], 8.0, Edge::Plain);
         }
         hits.push(Spot::Details, rect);
     }

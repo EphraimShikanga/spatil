@@ -3,7 +3,7 @@
 use spatil_config::Corner;
 use spatil_hud::canvas::Canvas;
 use spatil_hud::icons::NONE;
-use spatil_hud::tone::{Tone, paint};
+use spatil_hud::tone::{Edge, Tone, paint};
 use spatil_hud::widgets::{self, Style};
 
 use crate::card::{Destination, Panel, Slider, Target, Toggle};
@@ -133,7 +133,7 @@ impl Shell {
             let y = top + 52.0 * i as f32;
             let rect = [x0 + 16.0, y, 348.0, 46.0];
             let watched = sign.mark == Mark::Watched;
-            c.plate(&format!("sign.{i}"), rect, 13.0, paint(if watched { Tone::Watched } else { Tone::Plate }));
+            c.plate(&format!("sign.{i}"), rect, 13.0, if watched { Tone::Watched } else { Tone::Plate });
             if watched {
                 // `inset 0 0 0 1px rgba(245,165,36,.22)` over the row's own #231E16.
                 let ring = widgets::over(Tone::Amber, 0.22, Tone::Watched);
@@ -164,7 +164,7 @@ impl Shell {
             let Some(stops) = sign.stops else { continue };
             let w = c.measure("Stop", 12.0, 500, 0.0) + 24.0;
             let stop = [x0 + 358.0 - w, y + 6.0, w, 34.0];
-            c.plate(&format!("sign.{i}.stop"), stop, 9.0, paint(if watched { Tone::WatchedKey } else { Tone::Key }));
+            c.plate(&format!("sign.{i}.stop"), stop, 9.0, if watched { Tone::WatchedKey } else { Tone::Key });
             widgets::centred_text(c, &format!("sign.{i}.stop"), "Stop", stop, 12.0, 500, color);
             self.card.hits.push(stops, stop);
         }
@@ -218,15 +218,16 @@ impl Shell {
     }
 
     /// What every tile has: its plate, icon, title and detail, and a chevron if it leads somewhere.
-    fn draw_tile(&mut self, c: &mut Canvas, [x, y]: [f32; 2], id: &str, title: &str, detail: &str, leads: bool, target: &Target) {
-        self.draw_tile_with(c, [x, y, TILE], id, Some(id), title, detail, leads, target);
+    #[allow(clippy::too_many_arguments)]
+    fn draw_tile(&mut self, c: &mut Canvas, [x, y]: [f32; 2], id: &str, on: bool, title: &str, detail: &str, leads: bool, target: &Target) {
+        self.draw_tile_with(c, [x, y, TILE], id, Some((id, on)), title, detail, leads, target);
     }
 
     #[allow(clippy::too_many_arguments)]
-    fn draw_tile_with(&mut self, c: &mut Canvas, [x, y, width]: [f32; 3], id: &str, icon: Option<&str>, title: &str, detail: &str, leads: bool, target: &Target) {
+    fn draw_tile_with(&mut self, c: &mut Canvas, [x, y, width]: [f32; 3], id: &str, icon: Option<(&str, bool)>, title: &str, detail: &str, leads: bool, target: &Target) {
         c.plate(&format!("tile.{id}.plate"), [x, y, width, 58.0], 14.0, widgets::fill(Tone::Plate, self.hovering(target)));
-        if let Some(icon) = icon {
-            c.icon(&format!("tile.{id}.icon"), icon, x + 21.0, y + 21.0);
+        if let Some((icon, on)) = icon {
+            c.icon_with(&format!("tile.{id}.icon"), icon, x + 21.0, y + 21.0, &[(Tone::Text, if on { Tone::OnAccent } else { Tone::Text })]);
         }
         c.text(&format!("tile.{id}.title"), title, x + 58.0, y + 12.5, 13.0, 500, 0.0, Tone::Text.rgba());
         let room = width - if leads { 88.0 } else { 68.0 };
@@ -246,7 +247,7 @@ impl Shell {
         if self.panel_source(Panel::Wifi) == Source::Absent {
             self.draw_absent_tile(c, "wifi", x, y, "Wi-Fi", Target::WifiText);
         } else {
-            self.draw_tile(c, [x, y], "wifi", "Wi-Fi", &wifi_detail(data), true, &Target::WifiText);
+            self.draw_tile(c, [x, y], "wifi", data.wifi_on, "Wi-Fi", &wifi_detail(data), true, &Target::WifiText);
             let ring_box = [x + 10.0, y + 10.0, 38.0, 38.0];
             let signal = data.current.as_ref().filter(|_| data.wifi_on).map_or(0.0, |n| n.strength as f32 / 100.0);
             widgets::ring(c, "tile.wifi.ring", ring_box, signal, Tone::Text.rgba());
@@ -269,7 +270,7 @@ impl Shell {
                 (Some(device), true) => device.clone(),
                 (None, true) => "On".to_string(),
             };
-            self.draw_tile(c, [x, y], "bluetooth", "Bluetooth", &detail, true, &Target::BluetoothText);
+            self.draw_tile(c, [x, y], "bluetooth", on, "Bluetooth", &detail, true, &Target::BluetoothText);
             let ring_box = [x + 10.0, y + 10.0, 38.0, 38.0];
             let chip_hover = !data.bluetooth_blocked && self.hovering(&Target::BluetoothChip);
             widgets::chip(c, "tile.bluetooth.chip", ring_box, chip_color(on, chip_hover));
@@ -288,7 +289,7 @@ impl Shell {
             self.draw_tile_with(c, [x, y, TILE], "power-mode", None, "Power mode", name, true, &Target::Battery);
             let icon = mode.unwrap_or(PowerMode::Balanced).icon();
             c.icon_with("tile.power-mode.icon", icon, x + 20.5, y + 20.5, &[(Tone::Bare, Tone::Text)]);
-            widgets::chip(c, "tile.power-mode.chip", [x + 10.0, y + 10.0, 38.0, 38.0], Tone::Key.rgba());
+            widgets::chip(c, "tile.power-mode.chip", [x + 10.0, y + 10.0, 38.0, 38.0], Tone::Key);
             self.card.hits.push(Target::Battery, [x, y, TILE, 58.0]);
         } else {
             focus_place = [x, y, 178.0 + TILE];
@@ -297,7 +298,7 @@ impl Shell {
         // Focus: the whole tile toggles the orb's hollow ring.
         let [x, y, width] = focus_place;
         let focus = self.agent.focus;
-        self.draw_tile_with(c, focus_place, "focus", Some("focus"), "Focus", if focus { "On" } else { "Off" }, false, &Target::Focus);
+        self.draw_tile_with(c, focus_place, "focus", Some(("focus", false)), "Focus", if focus { "On" } else { "Off" }, false, &Target::Focus);
         let ring_box = [x + 10.0, y + 10.0, 38.0, 38.0];
         widgets::chip(c, "tile.focus.chip", ring_box, chip_color(focus, false));
         self.card.hits.push(Target::Focus, [x, y, width, 58.0]);
@@ -306,18 +307,18 @@ impl Shell {
     /// A tile whose service is absent: "Unavailable" on a `#2B3037` chip with no ring; the chip
     /// takes no clicks, the text area still pushes `text`'s panel.
     fn draw_absent_tile(&mut self, c: &mut Canvas, id: &str, x: f32, y: f32, title: &str, text: Target) {
-        self.draw_tile(c, [x, y], id, title, "Unavailable", true, &text);
-        widgets::chip(c, &format!("tile.{id}.chip"), [x + 10.0, y + 10.0, 38.0, 38.0], Tone::Key.rgba());
+        self.draw_tile(c, [x, y], id, false, title, "Unavailable", true, &text);
+        widgets::chip(c, &format!("tile.{id}.chip"), [x + 10.0, y + 10.0, 38.0, 38.0], Tone::Key);
         self.hit(c, &format!("tile.{id}.text.hit"), text, [x + 48.0, y, 122.0, 58.0]);
     }
 
     fn draw_battery_tile(&mut self, c: &mut Canvas, x: f32, y: f32, battery: &crate::control::Battery) {
         let ring_box = [x + 10.0, y + 10.0, 38.0, 38.0];
         let (level, detail) = (battery.percent as f32 / 100.0, battery_detail(battery));
-        self.draw_tile(c, [x, y], "battery", "Battery", &detail, true, &Target::Battery);
+        self.draw_tile(c, [x, y], "battery", false, "Battery", &detail, true, &Target::Battery);
         let arc = self.low_battery().map_or(Tone::Text.rgba(), |low| self.low_color(low));
         widgets::ring(c, "tile.battery.ring", ring_box, level, arc);
-        widgets::chip(c, "tile.battery.chip", ring_box, Tone::Key.rgba());
+        widgets::chip(c, "tile.battery.chip", ring_box, Tone::Key);
         self.card.hits.push(Target::Battery, [x, y, TILE, 58.0]);
     }
 
@@ -340,7 +341,7 @@ impl Shell {
                 c.icon("toggle.world.glyph", icon, circle[0], circle[1]);
                 c.hit("toggle.world.icon", [circle[0] + 10.945, circle[1] + 18.34, 22.11, 8.1]);
             } else {
-                c.icon(&format!("toggle.{id}.icon"), icon, circle[0] + 13.0, circle[1] + 13.0);
+                c.icon_with(&format!("toggle.{id}.icon"), icon, circle[0] + 13.0, circle[1] + 13.0, &[(Tone::Text, if on { Tone::OnAccent } else { Tone::Text })]);
             }
             let color = paint(if on { Tone::Text } else { Tone::Quiet });
             let w = c.measure(label, 11.0, 400, 0.0);
@@ -380,9 +381,10 @@ impl Shell {
     pub(crate) fn icon_button(&mut self, c: &mut Canvas, id: &str, icon: &str, [x, y]: [f32; 2], target: Option<Target>, hit: [f32; 4]) {
         if let Some(target) = target {
             if self.hovering(&target) {
-                c.plate(&format!("{id}.plate"), [x - 4.0, y - 4.0, 26.0, 26.0], 13.0, Tone::Key.rgba());
+                c.plate(&format!("{id}.plate"), [x - 4.0, y - 4.0, 26.0, 26.0], 13.0, Tone::Key);
             }
             self.card.hits.push(target, hit);
+            c.edge([x - 5.0, y - 5.0, 28.0, 28.0], 9.0, Edge::Plain);
         }
         c.icon(id, icon, x, y);
     }
@@ -394,9 +396,10 @@ impl Shell {
         // A live sink's name can be longer than the 74px link; it must not run over the track.
         let (label, _) = spatil_hud::text::fit(label, &c.font, 11.5, 400, chevron_x - 2.0 - link[0]);
         let text_x = chevron_x - 2.0 - c.measure(&label, 11.5, 400, 0.0);
-        let color = widgets::fill(Tone::Quiet, self.hovering(&target));
+        let color = widgets::fill(Tone::Quiet, self.hovering(&target)).rgba();
         c.text(ids.0, &label, text_x, link[1], 11.5, 400, 0.0, color);
         c.icon(ids.1, "chevron-small", chevron_x, row + 10.5);
+        c.edge([text_x - 7.0, link[1] - 6.0, link[0] + link[2] - text_x + 11.0, 27.0], 8.0, Edge::Plain);
         self.card.hits.push(target, link);
     }
 
@@ -427,11 +430,12 @@ impl Shell {
         c.alpha *= 1.0 - covered;
         c.text("foot.time", &time, time_x, top - 0.19, 28.0, 300, 0.5, Tone::Text.rgba());
         let calendar = Target::Destination(Destination::Calendar);
-        let color = widgets::fill(Tone::Quiet, leads && self.hovering(&calendar));
+        let color = widgets::fill(Tone::Quiet, leads && self.hovering(&calendar)).rgba();
         c.text("foot.date", date, date_x, top + 35.17, 12.5, 400, 0.0, color);
         if leads {
             c.icon("foot.date.chevron", "chevron-small", chevron_x, top + 37.17);
             if covered < 0.5 {
+                c.edge([date_x - 7.0, top + 33.0, chevron_x + 20.0 - date_x, 22.0], 8.0, Edge::Plain);
                 self.card.hits.push(calendar, [date_x, top, chevron_x + 13.0 - date_x, 56.0]);
             }
         }

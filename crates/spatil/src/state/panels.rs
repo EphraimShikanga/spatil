@@ -4,6 +4,7 @@
 use cgmath::{EuclideanSpace, InnerSpace, Vector3};
 use hecs::Entity;
 use smithay::reexports::calloop::channel::{Event, Sender, channel};
+use spatil_hud::tone::Look;
 use spatil_services::apps::App;
 use spatil_services::tray::TrayPixmap;
 use spatil_world::animation::Easing;
@@ -366,7 +367,9 @@ impl SpatilState {
         let Some(drawn) = self.waiting_labels_drawn() else { return };
         let (name, font) = (app.name.clone(), self.config.shell.font.clone());
         let icon = app.icon.clone().unwrap_or_default();
+        let look = Look::worn();
         let spawned = std::thread::Builder::new().name("spatil-waiting".into()).spawn(move || {
+            look.wear();
             for says in [Says::Opening, Says::DidNotOpen] {
                 let _ = drawn.send((number, says.clone(), waiting_label(&name, &icon, &says, &font, scale)));
             }
@@ -383,7 +386,9 @@ impl SpatilState {
         let Some(drawn) = self.waiting_labels_drawn() else { return };
         let scale = self.outputs.by_name(&output).map_or(1.0, |slot| slot.scale as f32);
         let font = self.config.shell.font.clone();
+        let look = Look::worn();
         let spawned = std::thread::Builder::new().name("spatil-waiting".into()).spawn(move || {
+            look.wear();
             let label = waiting_label(&name, &icon, &says, &font, scale);
             let _ = drawn.send((number, says, label));
         });

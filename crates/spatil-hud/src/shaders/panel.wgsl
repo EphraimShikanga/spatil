@@ -256,7 +256,7 @@ fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
         let notch = 1.0 - smoothstep(-aa, aa, notch_d);
         color = over(color, vec4<f32>(panel.notch.rgb, panel.notch.a * notch));
     } else if (in.kind == RULE) {
-        color = vec4<f32>(1.0, 1.0, 1.0, 0.09 * inside);
+        color = vec4<f32>(1.0, 1.0, 1.0, panel.screen.w * inside);
     } else if (in.kind == FILL) {
         color = vec4<f32>(in.fill.rgb, in.fill.a * inside);
     } else if (in.kind == ARC) {

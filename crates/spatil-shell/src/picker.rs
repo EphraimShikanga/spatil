@@ -1,7 +1,7 @@
 //! "An app wants to see your screen": every window and screen it may be shown, and your answer.
 
 use spatil_hud::canvas::{Align, Canvas};
-use spatil_hud::tone::{Tone, paint};
+use spatil_hud::tone::{Edge, Tone};
 use spatil_hud::widgets::{Style, button, card, inside};
 
 use crate::choosing::{INK, KEY, QUIET, surface};
@@ -299,7 +299,10 @@ fn draw_offer(c: &mut Canvas, index: usize, offer: &Offer, tile: [f32; 4], chose
         (false, true) => Tone::OfferHover,
         (false, false) => Tone::Plate,
     };
-    card(c, &id("tile"), tile, 14.0, paint(color), ring);
+    card(c, &id("tile"), tile, 14.0, color, ring);
+    if chosen {
+        c.edge(tile, 14.0, Edge::Chosen);
+    }
     let room = [x + 10.0, y + 10.0, PICTURE[0], PICTURE[1]];
     if let Some((key, (pw, ph))) = &offer.picture {
         let k = (room[2] / *pw as f32).min(room[3] / *ph as f32);
@@ -314,8 +317,8 @@ fn draw_offer(c: &mut Canvas, index: usize, offer: &Offer, tile: [f32; 4], chose
     if chosen {
         c.layer();
         let mark = [x + w - 32.0, y + h - 32.0, 22.0, 22.0];
-        c.plate(&id("mark"), mark, 11.0, INK.rgba());
-        c.icon_in(&id("check"), "check", [mark[0] + 4.0, mark[1] + 4.0, 14.0, 14.0], &[(Tone::Text, Tone::DarkInk), (Tone::Accent, Tone::DarkInk)]);
+        c.plate(&id("mark"), mark, 11.0, INK);
+        c.icon_in(&id("check"), "check", [mark[0] + 4.0, mark[1] + 4.0, 14.0, 14.0], &[(Tone::Text, Tone::DarkInk), (Tone::AccentLine, Tone::DarkInk)]);
     }
 }
 

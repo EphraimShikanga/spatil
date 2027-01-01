@@ -43,6 +43,7 @@ use std::time::Duration;
 
 use cgmath::Vector3;
 use spatil_config::{Action, KeyCombo, SceneMode, SessionState, SpatilConfig};
+use spatil_hud::tone::Look;
 use spatil_shell::Shell;
 use spatil_world::animation::{Easing, Physics};
 
@@ -880,6 +881,7 @@ impl SpatilState {
         crate::shell::launch::set_child_overrides(&config.session.child_env);
 
         let old_mode = self.wgpu_state.scene_mode;
+        Look::from_config(&config).wear();
         self.wgpu_state
             .apply_scene_config(
                 &config.scene_graph,

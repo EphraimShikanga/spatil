@@ -5,7 +5,7 @@ use spatil_hud::canvas::{Align, Canvas};
 use spatil_hud::css3d::{self, M4};
 use spatil_hud::menu::{MenuNode, MenuRuntime, Toggle};
 use spatil_hud::render::panel::PanelInstance;
-use spatil_hud::tone::{Tone, paint};
+use spatil_hud::tone::{Edge, Tone, paint};
 use spatil_hud::widgets::{self, HitList, Switches, hex, mix, over, with_canvas_alpha};
 
 pub const WIDTH: f32 = 960.0;
@@ -173,7 +173,7 @@ impl Settings {
     pub fn draw(&mut self, c: &mut Canvas) {
         self.hits.clear();
         let window = [0.0, 0.0, WIDTH, HEIGHT];
-        c.plate("window", window, 16.0, Tone::Window.rgba());
+        c.plate("window", window, 16.0, Tone::Window);
         // `inset 0 1px 0 rgba(255,255,255,.06)`, under the sidebar.
         let hi = over(Tone::White, 0.06, Tone::Window);
         c.panel("window.highlight", "outline", PanelInstance::inset(window, 16.0, 0.0, 1.0, 0.0, with_canvas_alpha(c, hi)), None);
@@ -194,8 +194,8 @@ impl Settings {
     }
 
     fn draw_sidebar(&mut self, c: &mut Canvas) {
-        c.plate("sidebar", [0.0, 0.0, MAIN_X, HEIGHT], 16.0, Tone::Side.rgba());
-        c.plate("sidebar.square", [MAIN_X - 16.0, 0.0, 16.0, HEIGHT], 0.0, Tone::Side.rgba());
+        c.plate("sidebar", [0.0, 0.0, MAIN_X, HEIGHT], 16.0, Tone::Side);
+        c.plate("sidebar.square", [MAIN_X - 16.0, 0.0, 16.0, HEIGHT], 0.0, Tone::Side);
         c.log_as("sidebar", [0.0, 0.0, MAIN_X, HEIGHT]);
         c.text("sidebar.title", "Settings", 22.0, 18.0, 15.0, 600, 0.0, Tone::Text.rgba());
         let selected = match self.section {
@@ -207,9 +207,9 @@ impl Settings {
             let r = [12.0, 54.0 + 38.0 * i as f32, 204.0, 36.0];
             let on = i == selected;
             if on {
-                c.plate(&format!("nav.{}", NAV_IDS[i]), r, 9.0, Tone::Here.rgba());
+                c.plate(&format!("nav.{}", NAV_IDS[i]), r, 9.0, Tone::Here);
             } else if i < 3 && self.hover(&Hit::Nav(i)) {
-                c.plate(&format!("nav.{}.hover", NAV_IDS[i]), r, 9.0, Tone::Group.rgba());
+                c.plate(&format!("nav.{}.hover", NAV_IDS[i]), r, 9.0, Tone::Group);
                 c.hit(&format!("nav.{}", NAV_IDS[i]), r);
             } else {
                 c.hit(&format!("nav.{}", NAV_IDS[i]), r);
@@ -230,7 +230,7 @@ impl Settings {
     /// A rows group: the plate and the `border-bottom` between rows of `heights`.
     fn group(&self, c: &mut Canvas, id: &str, top: f32, heights: &[f32]) {
         let h: f32 = heights.iter().sum();
-        c.plate(id, [260.0, top, 668.0, h], 14.0, Tone::Group.rgba());
+        c.plate(id, [260.0, top, 668.0, h], 14.0, Tone::Group);
         let mut y = top;
         for (i, rh) in heights.iter().enumerate() {
             y += rh;
@@ -272,7 +272,7 @@ impl Settings {
         {
             let card = [260.0 + 342.0 * i as f32, 98.0, 326.0, 212.0];
             let chosen = (i == 1) == self.values.aether;
-            c.plate(&format!("style.{i}"), card, 14.0, Tone::Group.rgba());
+            c.plate(&format!("style.{i}"), card, 14.0, Tone::Group);
             // The inset ring paints under the preview, so it shows only below it.
             let ring = if chosen { (2.0, Tone::Text.rgba()) } else { (1.0, over(Tone::White, 0.06, Tone::Group)) };
             c.panel(&format!("style.{i}.ring"), "outline", PanelInstance::outline(card, 14.0, ring.0, with_canvas_alpha(c, ring.1)), None);
@@ -284,6 +284,7 @@ impl Settings {
                 self.aether_preview(c, preview);
             }
             c.layer();
+            c.edge(card, 14.0, if chosen { Edge::Chosen } else { Edge::Plain });
             c.text(&format!("style.{i}.title"), title, card[0] + 14.0, card[1] + 162.0, 14.0, 600, 0.0, Tone::Text.rgba());
             c.text(&format!("style.{i}.detail"), detail, card[0] + 14.0, card[1] + 183.0, 12.0, 400, 0.0, Tone::Quiet.rgba());
             self.hits.push(Hit::Style(i), card);
@@ -376,7 +377,7 @@ impl Settings {
     fn draw_orb(&mut self, c: &mut Canvas) {
         self.header(c, "The orb", "The orb in the corner: your clock, your controls, and the agent you talk to.", 0.0);
         // Corner
-        c.plate("corner.plate", [260.0, 98.0, 326.0, 254.0], 14.0, Tone::Group.rgba());
+        c.plate("corner.plate", [260.0, 98.0, 326.0, 254.0], 14.0, Tone::Group);
         c.text("corner.title", "Corner", 276.0, 114.0, 13.0, 500, 0.0, Tone::Text.rgba());
         // What it is while windows fill the screen.
         let labels = ["Rim", "Small clock"];
@@ -402,8 +403,8 @@ impl Settings {
             if i == self.values.corner {
                 let big = [x - 2.0, y - 2.0, 26.0, 26.0];
                 c.panel(&format!("corner.{i}.ring"), "ring", PanelInstance::ring(big, 13.0, 1.5, with_canvas_alpha(c, Tone::Text.rgba())), None);
-                c.plate(&format!("corner.{i}"), big, 13.0, Tone::OrbFace.rgba());
-                c.plate("corner.selected.dot", [x + 9.5, y + 9.5, 3.0, 3.0], 1.5, Tone::Accent.rgba());
+                c.plate(&format!("corner.{i}"), big, 13.0, Tone::OrbFace);
+                c.plate("corner.selected.dot", [x + 9.5, y + 9.5, 3.0, 3.0], 1.5, Tone::AccentLine);
             } else {
                 c.panel(&format!("corner.{i}"), "outline", PanelInstance::outline(r, 11.0, 1.5, with_canvas_alpha(c, Tone::HollowFaint.rgba())), None);
             }
@@ -411,13 +412,14 @@ impl Settings {
         }
         c.paragraph("corner.hint", "You can also drag the orb to any corner. A bar from another shell pushes it clear automatically.", 276.0, 306.0, 294.0, 11.5, 400, 15.0, Tone::Quiet.rgba(), Align::Left);
         // Clock face
-        c.plate("face.plate", [602.0, 98.0, 326.0, 254.0], 14.0, Tone::Group.rgba());
+        c.plate("face.plate", [602.0, 98.0, 326.0, 254.0], 14.0, Tone::Group);
         c.text("face.title", "Clock face", 618.0, 114.0, 13.0, 500, 0.0, Tone::Text.rgba());
         for i in 0..2 {
             let r = [618.0 + 152.0 * i as f32, 144.0, 142.0, 150.0];
             let chosen = (i == 1) == self.values.digital;
             let ring = if chosen { Some((2.0, Tone::Text.rgba())) } else { Some((1.0, over(Tone::White, 0.06, Tone::Well))) };
             widgets::card(c, &format!("face.{i}"), r, 10.0, Tone::Well.rgba(), ring);
+            c.edge(r, 10.0, if chosen { Edge::Chosen } else { Edge::Plain });
             let label = if i == 0 { "Analog" } else { "Digital" };
             let w = c.measure(label, 12.0, 400, 0.0);
             c.text(&format!("face.{i}.label"), label, r[0] + (142.0 - w) * 0.5, 243.5, 12.0, 400, 0.0, paint(if chosen { Tone::Text } else { Tone::Soft }));
@@ -425,7 +427,7 @@ impl Settings {
         }
         c.icon("face.0.orb", "face-analog", 661.0, 177.5);
         let disc = [813.0, 177.5, 56.0, 56.0];
-        c.plate("face.1.orb", disc, 28.0, Tone::OrbFace.rgba());
+        c.plate("face.1.orb", disc, 28.0, Tone::OrbFace);
         let ring = over(Tone::White, 0.10, Tone::OrbFace);
         c.panel("face.1.orb.ring", "outline", PanelInstance::outline(disc, 28.0, 1.0, with_canvas_alpha(c, ring)), None);
         let accent = ACCENTS[self.values.accent].1;
@@ -480,7 +482,8 @@ impl Settings {
         let replace_w = c.measure("Replace", 12.5, 400, 0.0) + 24.0;
         let replace = [912.0 - replace_w, 159.0 + dy, replace_w, 32.0];
         let field = [replace[0] - 16.0 - 220.0, 159.0 + dy, 220.0, 32.0];
-        c.plate("key.field", field, 9.0, Tone::Side.rgba());
+        c.plate("key.field", field, 9.0, Tone::Side);
+        c.edge(field, 9.0, Edge::Plain);
         // The key itself is never shown or written: 22 bullets, as the design masks it.
         c.text("key.field.text", &"\u{2022}".repeat(22), field[0] + 12.0, field[1] + 7.5, 12.5, 400, 2.0, Tone::Soft.rgba());
         let hover = self.hover(&Hit::Replace);

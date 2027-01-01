@@ -12,6 +12,7 @@ use smithay::reexports::wayland_server::protocol::wl_surface::WlSurface;
 use smithay::utils::{Logical, Point, SERIAL_COUNTER};
 use smithay::wayland::shell::xdg::{ShellClient, ToplevelSurface};
 use smithay::wayland::shell::PingError;
+use spatil_hud::tone;
 use spatil_world::landing::Window;
 
 use crate::handlers::foreign_toplevel_list::title_and_app_id;
@@ -266,6 +267,7 @@ impl SpatilState {
                     ring: keys,
                     lit: self.frozen.lit.filter(|(window, _)| *window == line.window).map(|(_, choice)| choice),
                     font: self.config.shell.font.clone(),
+                    tones: tone::Look::worn(),
                     scale: if raised { scale } else { WORLD_SCALE_OF_PICTURE },
                 };
                 if line.shows.as_ref() != Some(&look) && line.drawing.as_ref() != Some(&look) {

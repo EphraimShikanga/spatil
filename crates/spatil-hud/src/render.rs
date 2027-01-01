@@ -7,6 +7,7 @@ pub mod snapshot;
 pub mod text;
 pub mod texture;
 
+use crate::tone::{Look, Tone};
 use std::collections::HashMap;
 
 use spatil_config::{ShellConfig, parse_hex_color};
@@ -71,6 +72,9 @@ pub struct HudRenderer {
     /// Icons are stored as RGBA, for WebGL2, which samples BGRA textures as black.
     pub rgba_icons: bool,
 }
+
+/// How light the line between two parts of a menu is.
+const RULE: f32 = 0.09;
 
 /// Between an icon's key and which of its copies one is.
 const AGAIN: char = '\u{1}';
@@ -362,12 +366,14 @@ impl HudRenderer {
 
         if self.panel_count() > 0 {
             let (accent, body) = (self.accent, self.body);
+            // The shader lights it from above by this much.
+            let (fill, rule) = if Look::worn().more { (Tone::Card.rgba().map(|c| c / 1.18), 0.3) } else { (body, RULE) };
             self.queue.write_buffer(
                 &self.panel_pipeline.uniform_buffer,
                 0,
                 bytemuck::cast_slice(&[PanelUniform {
-                    screen: [screen_w, screen_h, k, 0.0],
-                    fill: [body[0], body[1], body[2], 0.97],
+                    screen: [screen_w, screen_h, k, rule],
+                    fill: [fill[0], fill[1], fill[2], 0.97],
                     notch: [accent[0], accent[1], accent[2], 1.0],
                     tint: [accent[0], accent[1], accent[2], 0.16],
                 }]),

@@ -6,6 +6,7 @@ use crate::render::{HudRenderer, HudSegment};
 use crate::render::text::TextRun;
 use crate::hudlog::HudLog;
 use crate::icons::{NONE, Swap};
+use crate::tone::{Edge, Look, Paint, Tone};
 use crate::widgets::with_alpha;
 
 /// One design icon placed this frame.
@@ -260,9 +261,21 @@ impl Canvas {
         with_alpha(c, self.alpha)
     }
 
-    pub fn plate(&mut self, id: &str, rect: [f32; 4], radius: f32, color: [f32; 4]) {
-        self.panels.push(PanelInstance::fill(rect, radius, self.ink(color)));
-        self.log.shape(id, "plate", rect, Some(color), radius);
+    pub fn plate(&mut self, id: &str, rect: [f32; 4], radius: f32, color: impl Into<Paint>) {
+        let Paint { rgba, tone } = color.into();
+        self.panels.push(PanelInstance::fill(rect, radius, self.ink(rgba)));
+        self.log.shape(id, "plate", rect, Some(rgba), radius);
+        if let Some(edge) = tone.and_then(Tone::edge) {
+            self.edge(rect, radius, edge);
+        }
+    }
+
+    /// The outline of what can be pressed or is chosen. Nothing at normal contrast.
+    pub fn edge(&mut self, rect: [f32; 4], radius: f32, edge: Edge) {
+        if Look::worn().more {
+            let radius = radius.min(rect[2].min(rect[3]) * 0.5);
+            self.panels.push(PanelInstance::outline(rect, radius, edge.width(), self.ink(edge.tone().rgba())));
+        }
     }
 
     pub fn panel(&mut self, id: &str, kind: &'static str, panel: PanelInstance, color: Option<[f32; 4]>) {

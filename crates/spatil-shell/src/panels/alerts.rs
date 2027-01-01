@@ -162,16 +162,16 @@ impl Shell {
         if !alert.stacked.is_empty() {
             // Depth slivers peek 10px under the card; their top corners hide behind it.
             let bottom = top + h + 10.0;
-            c.plate(&format!("stack.{i}.sliver.1"), [x0 + 34.0, bottom - 20.0 - 14.0, 312.0, 34.0], 12.0, Tone::PeepsFar.rgba());
-            c.plate(&format!("stack.{i}.sliver.0"), [x0 + 25.0, bottom - 25.0 - 14.0, 330.0, 34.0], 13.0, Tone::Peeps.rgba());
+            c.plate(&format!("stack.{i}.sliver.1"), [x0 + 34.0, bottom - 20.0 - 14.0, 312.0, 34.0], 12.0, Tone::PeepsFar);
+            c.plate(&format!("stack.{i}.sliver.0"), [x0 + 25.0, bottom - 25.0 - 14.0, 330.0, 34.0], 13.0, Tone::Peeps);
             c.log_as(&format!("stack.{i}.sliver.1"), [x0 + 34.0, bottom - 20.0, 312.0, 20.0]);
             c.log_as(&format!("stack.{i}.sliver.0"), [x0 + 25.0, bottom - 25.0, 330.0, 20.0]);
         }
         let target = if alert.stacked.is_empty() { Target::AlertBody(i) } else { Target::AlertStack(i) };
-        c.plate(&format!("alert.{i}"), rect, 14.0, Tone::Plate.rgba());
+        c.plate(&format!("alert.{i}"), rect, 14.0, Tone::Plate);
         self.card.hits.push(target, rect);
         let (cx, cy) = (x0 + 28.0, top + 12.0);
-        c.plate(&format!("alert.{i}.chip"), [cx, cy, 30.0, 30.0], 9.0, Tone::Key.rgba());
+        c.plate(&format!("alert.{i}.chip"), [cx, cy, 30.0, 30.0], 9.0, Tone::Key);
         match &alert.pixmap {
             Some(key) => c.pixmap(&format!("alert.{i}.icon"), key, [cx + 7.0, cy + 7.0, 16.0, 16.0]),
             None => c.icon(&format!("alert.{i}.icon"), alert.icon, cx + 7.0, cy + 7.0),

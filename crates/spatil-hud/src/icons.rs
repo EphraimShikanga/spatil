@@ -1,6 +1,6 @@
 //! The design's own icons (`spatil/assets/icons/shell/`), rasterised with resvg per HUD scale.
 
-use crate::tone::Tone;
+use crate::tone::{Look, Tone};
 
 /// One thing changed in an icon's markup.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -154,6 +154,7 @@ pub fn key(name: &str, scale: f32) -> String {
 /// The key of one rendering of an icon: its scale, colour substitutions and fitted size.
 pub fn variant_key(name: &str, scale: f32, recolor: &[Swap], fit: Option<(f32, f32)>) -> String {
     let mut key = key(name, scale);
+    key.push_str(&Look::worn().name());
     for swap in recolor {
         match swap {
             Swap::Ink(from, to) => key.push_str(&format!(":{from}>{to}")),
@@ -166,7 +167,7 @@ pub fn variant_key(name: &str, scale: f32, recolor: &[Swap], fit: Option<(f32, f
     key
 }
 
-/// The markup with each of its colours replaced once, so that one's new colour is never taken for another's old one.
+/// The markup as this look and `recolor` have it. Each colour is replaced once, so that one's new colour is never taken for another's old one.
 pub fn recolored(svg: &str, recolor: &[Swap]) -> String {
     let mut out = String::with_capacity(svg.len());
     let mut rest = svg;
@@ -181,6 +182,11 @@ pub fn recolored(svg: &str, recolor: &[Swap]) -> String {
                 rest = after;
                 continue 'next;
             }
+        }
+        if let Some(tone) = rest.get(..7).and_then(Tone::in_icon) {
+            out.push_str(&tone.to_string());
+            rest = &rest[7..];
+            continue;
         }
         out.push(first);
         rest = &rest[first.len_utf8()..];

@@ -10,6 +10,7 @@ use smithay::reexports::wayland_server::backend::ObjectId;
 use spatil_config::{Input, SceneGraph, SceneMode, ShellConfig, SpatilConfig};
 use spatil_hud::render::texture::TexturedQuad;
 use spatil_hud::render::{HudContents, HudRenderer, gpu};
+use spatil_hud::tone::Look;
 use spatil_world::body::{Body, Family, Pose};
 use spatil_world::camera::Camera;
 use spatil_world::mode;
@@ -240,6 +241,7 @@ impl WgpuState {
         height: u32,
         config: &SpatilConfig,
     ) -> Self {
+        Look::from_config(config).wear();
         let scene = &config.scene_graph;
         let scene_mode = scene.scene_mode();
         let strata = StrataParams::from_config(&scene.strata);

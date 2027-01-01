@@ -8,7 +8,7 @@ use spatil_config::parse_hex_color;
 use crate::render::panel::PanelInstance;
 use crate::canvas::Canvas;
 use crate::motion::Eased;
-use crate::tone::{Tone, paint};
+use crate::tone::{Edge, Look, Paint, Tone, paint};
 
 pub type Rect = [f32; 4];
 
@@ -16,7 +16,7 @@ pub fn hex(h: &str) -> [f32; 4] {
     parse_hex_color(h)
 }
 
-fn to_srgb(c: f32) -> f32 {
+pub(crate) fn to_srgb(c: f32) -> f32 {
     if c <= 0.003_130_8 { c * 12.92 } else { 1.055 * c.powf(1.0 / 2.4) - 0.055 }
 }
 
@@ -31,9 +31,13 @@ pub fn mix(a: [f32; 4], b: [f32; 4], t: f32) -> [f32; 4] {
     [m(a[0], b[0]), m(a[1], b[1]), m(a[2], b[2]), 1.0]
 }
 
+/// How much stronger faint lines are with more contrast.
+const FAINT_LINE: f32 = 3.0;
+
 /// A design `rgba(top, alpha)` composited over its real backdrop in sRGB, as an opaque colour.
 pub fn over(top: Tone, alpha: f32, backdrop: Tone) -> [f32; 4] {
-    mix(backdrop.rgba(), top.rgba(), alpha)
+    // With more contrast a faint line is less faint.
+    mix(backdrop.rgba(), top.rgba(), if Look::worn().more { (alpha * FAINT_LINE).min(1.0) } else { alpha })
 }
 
 pub fn with_alpha(mut color: [f32; 4], alpha: f32) -> [f32; 4] {
@@ -47,8 +51,8 @@ pub fn with_canvas_alpha(c: &Canvas, mut color: [f32; 4]) -> [f32; 4] {
     color
 }
 
-pub fn fill(base: Tone, hover: bool) -> [f32; 4] {
-    (if hover { base.hovered() } else { base }).rgba()
+pub fn fill(base: Tone, hover: bool) -> Tone {
+    if hover { base.hovered() } else { base }
 }
 
 pub fn inside(rect: Rect, point: impl Into<(f64, f64)>) -> bool {
@@ -104,8 +108,9 @@ pub const SWITCH_H: f32 = 20.0;
 /// `on` is the knob's eased position, 0 (off) to 1 (on).
 pub fn switch(c: &mut Canvas, id: &str, rect: Rect, on: f32) {
     let track = mix(Tone::Raised.rgba(), Tone::Accent.rgba(), on);
-    let knob = mix(Tone::Quiet.rgba(), Tone::Text.rgba(), on);
+    let knob = mix(Tone::Quiet.rgba(), Tone::Knob.rgba(), on);
     c.plate(&format!("{id}.track"), rect, rect[3] * 0.5, track);
+    c.edge(rect, rect[3] * 0.5, if on > 0.5 { Edge::Accent } else { Edge::Plain });
     let x = rect[0] + 2.0 + on.clamp(0.0, 1.0) * (rect[2] - 4.0 - 16.0);
     c.plate(&format!("{id}.knob"), [x, rect[1] + 2.0, 16.0, 16.0], 8.0, knob);
 }
@@ -167,15 +172,15 @@ pub fn slider_off(c: &mut Canvas, id: &str, track: Rect, value: f32) {
 
 fn slider_in(c: &mut Canvas, id: &str, track: Rect, value: f32, [bar, handle]: [Tone; 2]) {
     let v = value.clamp(0.0, 1.0);
-    c.plate(&format!("{id}.track"), track, 3.0, Tone::SliderTrack.rgba());
-    c.plate(&format!("{id}.fill"), [track[0], track[1], track[2] * v, track[3]], 3.0, bar.rgba());
+    c.plate(&format!("{id}.track"), track, 3.0, Tone::SliderTrack);
+    c.plate(&format!("{id}.fill"), [track[0], track[1], track[2] * v, track[3]], 3.0, bar);
     let knob = slider_knob(track, v);
     // `box-shadow: 0 1px 4px rgba(0,0,0,.5)`
     let mut shadow = [0.0, 0.0, 0.0, 0.5];
     shadow[3] *= c.alpha;
     let drop = PanelInstance::drop([knob[0], knob[1] + 1.0, 16.0, 16.0], 8.0, 4.0, shadow);
     c.panel(&format!("{id}.knob.shadow"), "shadow", drop, None);
-    c.plate(&format!("{id}.knob"), knob, 8.0, handle.rgba());
+    c.plate(&format!("{id}.knob"), knob, 8.0, handle);
 }
 
 // ---- Text input ----
@@ -269,12 +274,12 @@ impl TextInput {
 
 /// 38px tall, radius 10, `#0F1216`, 12px padding, 13px text; the caret does not blink.
 pub fn text_input(c: &mut Canvas, id: &str, rect: Rect, input: &TextInput, focused: bool) {
-    c.plate(id, rect, 10.0, Tone::Well.rgba());
+    c.plate(id, rect, 10.0, Tone::Well);
     if focused || input.error {
-        let ring = paint(if input.error { Tone::Amber } else { Tone::Accent });
+        let ring = paint(if input.error { Tone::Amber } else { Tone::AccentLine });
         let mut color = ring;
         color[3] *= c.alpha;
-        c.panel(&format!("{id}.ring"), "outline", PanelInstance::outline(rect, 10.0, 1.0, color), Some(ring));
+        c.panel(&format!("{id}.ring"), "outline", PanelInstance::outline(rect, 10.0, if Look::worn().more { 2.5 } else { 1.0 }, color), Some(ring));
     }
     let (shown, tracking) = input.shown();
     let (h, _) = crate::text::css_box(&c.font, 13.0, 400);
@@ -283,7 +288,7 @@ pub fn text_input(c: &mut Canvas, id: &str, rect: Rect, input: &TextInput, focus
     if focused {
         let before: String = shown.chars().take(input.cursor()).collect();
         let cx = x + c.measure(&before, 13.0, 400, tracking);
-        c.plate(&format!("{id}.caret"), [cx, top, 1.0, h], 0.0, Tone::Text.rgba());
+        c.plate(&format!("{id}.caret"), [cx, top, 1.0, h], 0.0, Tone::Text);
     }
 }
 
@@ -301,23 +306,39 @@ pub enum Style {
     Icon(Option<Tone>),
 }
 
+/// The corners of the edge round a button that is only words, and how far beside them it goes.
+const WORD_RADIUS: f32 = 8.0;
+const BESIDE: f32 = 7.0;
+
+/// Room for the edge of a button that is only words.
+pub fn beside(rect: Rect) -> Rect {
+    [rect[0] - BESIDE, rect[1], rect[2] + 2.0 * BESIDE, rect[3]]
+}
+
 #[allow(clippy::too_many_arguments)]
 pub fn button(c: &mut Canvas, id: &str, rect: Rect, radius: f32, style: Style, label: &str, size: f32, weight: u16, hover: bool) {
     match style {
         Style::Secondary => c.plate(id, rect, radius, fill(Tone::Key, hover)),
-        Style::Accent => c.plate(id, rect, radius, fill(Tone::Accent, hover)),
-        Style::Primary => c.plate(id, rect, radius, Tone::Text.rgba()),
-        Style::Text => c.hit(id, rect),
+        Style::Accent => c.plate(id, rect, radius, fill(Tone::AccentKey, hover)),
+        Style::Primary => c.plate(id, rect, radius, Tone::Text),
+        Style::Text => {
+            c.hit(id, rect);
+            c.edge(beside(rect), WORD_RADIUS, Edge::Plain);
+        }
         Style::Icon(Some(base)) => c.plate(id, rect, radius, fill(base, hover)),
-        Style::Icon(None) if hover => c.plate(id, rect, radius, Tone::Plate.rgba()),
-        Style::Icon(None) => c.hit(id, rect),
+        Style::Icon(None) if hover => c.plate(id, rect, radius, Tone::Plate),
+        Style::Icon(None) => {
+            c.hit(id, rect);
+            c.edge(rect, radius, Edge::Plain);
+        }
     }
     if label.is_empty() {
         return;
     }
     let color = match style {
-        Style::Text => fill(Tone::Quiet, hover),
+        Style::Text => fill(Tone::Quiet, hover).rgba(),
         Style::Primary => Tone::DarkInk.rgba(),
+        Style::Accent => Tone::on_key(),
         _ => Tone::Text.rgba(),
     };
     centred_text(c, id, label, rect, size, weight, color);
@@ -337,7 +358,7 @@ pub fn ring(c: &mut Canvas, id: &str, rect: Rect, level: f32, arc: [f32; 4]) {
 }
 
 /// A 30px chip, 4px inside a 38px ring box.
-pub fn chip(c: &mut Canvas, id: &str, ring_box: Rect, color: [f32; 4]) -> Rect {
+pub fn chip(c: &mut Canvas, id: &str, ring_box: Rect, color: impl Into<Paint>) -> Rect {
     let r = [ring_box[0] + 4.0, ring_box[1] + 4.0, 30.0, 30.0];
     c.plate(id, r, 15.0, color);
     r
@@ -347,10 +368,16 @@ pub fn chip(c: &mut Canvas, id: &str, ring_box: Rect, color: [f32; 4]) -> Rect {
 
 pub fn row(c: &mut Canvas, id: &str, rect: Rect, hover: bool) {
     if hover {
-        c.plate(id, rect, 12.0, Tone::Plate.rgba());
+        c.plate(id, rect, 12.0, Tone::Plate);
     } else {
         c.hit(id, rect);
+        c.edge(rect, 12.0, Edge::Plain);
     }
+}
+
+/// Rows that touch have their edges a little inside, so that there are never two lines side by side.
+pub fn row_edge(c: &mut Canvas, rect: Rect, edge: Edge) {
+    c.edge([rect[0] + 3.0, rect[1] + 1.5, rect[2] - 6.0, rect[3] - 3.0], 10.0, edge);
 }
 
 // ---- Section label: 11/500 uppercase, +0.6 tracking, an optional rule and trailing note ----
@@ -402,10 +429,14 @@ pub fn segment_rects(track: Rect, n: usize, pad: f32, gap: f32, height: f32, wid
 /// The track of a segmented control and its selected segment's plate.
 #[allow(clippy::too_many_arguments)]
 pub fn segmented(c: &mut Canvas, id: &str, track: Rect, radius: f32, track_color: Tone, segments: &[Rect], seg_radius: f32, selected: usize, selected_color: Tone) {
-    c.plate(&format!("{id}.track"), track, radius, track_color.rgba());
+    c.plate(&format!("{id}.track"), track, radius, track_color);
+    if track_color.edge().is_none() {
+        c.edge(track, radius, Edge::Plain);
+    }
     for (i, r) in segments.iter().enumerate() {
         if i == selected {
-            c.plate(&format!("{id}.{i}"), *r, seg_radius, selected_color.rgba());
+            c.plate(&format!("{id}.{i}"), *r, seg_radius, selected_color);
+            c.edge(*r, seg_radius, Edge::Chosen);
         } else {
             c.hit(&format!("{id}.{i}"), *r);
         }
@@ -420,13 +451,18 @@ pub fn radio_rows(group: Rect, pad: f32, row_h: f32, n: usize) -> Vec<Rect> {
 
 /// The plate behind a panel's group of rows: the card's width without its padding.
 pub fn group(c: &mut Canvas, id: &str, x0: f32, top: f32, height: f32) {
-    c.plate(id, [x0 + 16.0, top, 348.0, height], 14.0, Tone::Plate.rgba());
+    c.plate(id, [x0 + 16.0, top, 348.0, height], 14.0, Tone::Plate);
+}
+
+/// The same behind rows that have their own edges.
+pub fn bed(c: &mut Canvas, id: &str, x0: f32, top: f32, height: f32) {
+    c.plate(id, [x0 + 16.0, top, 348.0, height], 14.0, Tone::Bed);
 }
 
 // ---- Selectable card: a plate with an inset outline when chosen ----
 
 /// `ring`: (width, colour) of the inset outline, if any.
-pub fn card(c: &mut Canvas, id: &str, rect: Rect, radius: f32, fill: [f32; 4], ring: Option<(f32, [f32; 4])>) {
+pub fn card(c: &mut Canvas, id: &str, rect: Rect, radius: f32, fill: impl Into<Paint>, ring: Option<(f32, [f32; 4])>) {
     c.plate(id, rect, radius, fill);
     if let Some((w, color)) = ring {
         let mut col = color;
@@ -451,13 +487,13 @@ pub fn pill(c: &mut Canvas, id: &str, rect: Rect, label: &str, selected: bool, h
 /// An outline pill: transparent with a 1px inset ring of white 12% over the card.
 pub fn outline_pill(c: &mut Canvas, id: &str, rect: Rect, label: &str, hover: bool) {
     if hover {
-        c.plate(&format!("{id}.hover"), rect, rect[3] * 0.5, Tone::Plate.rgba());
+        c.plate(&format!("{id}.hover"), rect, rect[3] * 0.5, Tone::Plate);
     }
-    let ring = over(Tone::White, 0.12, Tone::Card);
+    let ring = if Look::worn().more { Tone::Edge.rgba() } else { over(Tone::White, 0.12, Tone::Card) };
     let mut col = ring;
     col[3] *= c.alpha;
     c.panel(id, "outline", PanelInstance::outline(rect, rect[3] * 0.5, 1.0, col), Some(ring));
-    centred_text(c, id, label, rect, 12.0, 500, fill(Tone::Quiet, hover));
+    centred_text(c, id, label, rect, 12.0, 500, fill(Tone::Quiet, hover).rgba());
 }
 
 // ---- Step states (AgentRun): done, current, pending ----
@@ -481,11 +517,11 @@ pub fn step_of(index: usize, current: usize) -> Step {
 pub fn step_mark(c: &mut Canvas, id: &str, rect: Rect, step: Step) {
     match step {
         Step::Done => {
-            c.plate(&format!("{id}.mark"), rect, 10.0, Tone::Text.rgba());
+            c.plate(&format!("{id}.mark"), rect, 10.0, Tone::Text);
             c.icon(&format!("{id}.check"), "check-dark", rect[0] + 4.0, rect[1] + 4.0);
         }
         Step::Current => {
-            let ring = Tone::Accent.rgba();
+            let ring = Tone::AccentLine.rgba();
             let mut col = ring;
             col[3] *= c.alpha;
             c.panel(&format!("{id}.mark"), "outline", PanelInstance::outline(rect, 10.0, 2.0, col), Some(ring));
@@ -523,6 +559,7 @@ pub fn colour_well(c: &mut Canvas, id: &str, rect: Rect, radius: f32, color: &st
     let mut col = ring;
     col[3] *= c.alpha;
     c.panel(&format!("{id}.ring"), "outline", PanelInstance::outline(rect, radius, 1.0, col), Some(ring));
+    c.edge(rect, radius, Edge::Plain);
 }
 
 // ---- Big ring (Battery): 76px, stroke 4, round-capped arc from twelve ----
@@ -621,6 +658,7 @@ pub fn dropdown(c: &mut Canvas, id: &str, right: f32, top: f32, height: f32, rad
     let w = pad.0 + tw + pad.1 + chevron.1 + pad.2;
     let rect = [right - w, top, w, height];
     c.plate(id, rect, radius, fill(color, hover));
+    c.edge(rect, radius, Edge::Plain);
     let (h, _) = crate::text::css_box(&c.font, size, 400);
     c.text(id, value, rect[0] + pad.0, top + (height - h) * 0.5, size, 400, 0.0, Tone::Text.rgba());
     c.icon(&format!("{id}.chevron"), chevron.0, rect[0] + pad.0 + tw + pad.1, top + (height - chevron.1) * 0.5);
@@ -631,10 +669,10 @@ pub fn dropdown(c: &mut Canvas, id: &str, right: f32, top: f32, height: f32, rad
 
 pub fn small_slider(c: &mut Canvas, id: &str, track: Rect, value: f32) {
     let v = value.clamp(0.0, 1.0);
-    c.plate(&format!("{id}.track"), track, 2.0, Tone::SliderTrack.rgba());
-    c.plate(&format!("{id}.fill"), [track[0], track[1], track[2] * v, track[3]], 2.0, Tone::Soft.rgba());
+    c.plate(&format!("{id}.track"), track, 2.0, Tone::SliderTrack);
+    c.plate(&format!("{id}.fill"), [track[0], track[1], track[2] * v, track[3]], 2.0, Tone::Soft);
     let knob = [track[0] + track[2] * v - 6.0, track[1] + track[3] * 0.5 - 6.0, 12.0, 12.0];
-    c.plate(&format!("{id}.knob"), knob, 6.0, Tone::Text.rgba());
+    c.plate(&format!("{id}.knob"), knob, 6.0, Tone::Text);
 }
 
 /// Eased switch knobs by key, so each panel's switches slide.

@@ -3,7 +3,7 @@
 use spatil_config::Corner;
 use spatil_hud::canvas::{Align, Canvas, Run};
 use spatil_hud::render::panel::PanelInstance;
-use spatil_hud::tone::{Tone, paint};
+use spatil_hud::tone::{Edge, Tone, paint};
 use spatil_hud::widgets::{self, over};
 
 use crate::card::{Slider, Target};
@@ -91,12 +91,12 @@ impl Shell {
             match section {
                 Section::Head => self.panel_head(c, x0, top, "Sound", HeadEnd::None),
                 Section::Outputs => {
-                    widgets::group(c, "outputs.group", x0, top, h);
+                    widgets::bed(c, "outputs.group", x0, top, h);
                     let rows = widgets::radio_rows([x0 + 16.0, top, 348.0, h], 4.0, 40.0, listing.outputs.len());
                     for (i, row) in rows.into_iter().enumerate() {
                         let output = &listing.outputs[i];
                         let chosen = Some(i) == listing.chosen;
-                        self.hit_area(c, &format!("output.{i}"), Target::SoundOutput(i), row);
+                        self.row_area(c, &format!("output.{i}"), Target::SoundOutput(i), row, chosen);
                         let own = if spatil_hud::icons::markup(output.icon).is_some_and(|m| m.contains(Tone::Text.design())) { Tone::Text } else { Tone::Soft };
                         let want = if chosen { Tone::Text } else { Tone::Soft };
                         c.icon_with(&format!("output.{i}.icon"), output.icon, x0 + 28.0, row[1] + 11.0, &[(own, want)]);
@@ -130,6 +130,7 @@ impl Shell {
                     let rect = [x0 + 16.0, top, 348.0, 42.0];
                     let ring = over(Tone::White, 0.07, Tone::Card);
                     c.panel("input.row", "outline", PanelInstance::outline(rect, 12.0, 1.0, widgets::with_canvas_alpha(c, ring)), Some(ring));
+                    c.edge(rect, 12.0, Edge::Plain);
                     self.icon_button(c, "input.icon", microphone(data.mic_muted), [x0 + 28.0, top + 12.0], Some(Target::Microphone), [x0 + 16.0, top, 40.0, 42.0]);
                     let runs = [
                         Run::text("Input ", 400, Tone::Text.rgba()).id("input.label"),

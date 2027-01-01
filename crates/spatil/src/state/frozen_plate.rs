@@ -2,7 +2,7 @@
 
 use spatil_hud::icons;
 use spatil_hud::text;
-use spatil_hud::tone::Tone;
+use spatil_hud::tone::{self, Edge, Tone};
 use spatil_services::tray::TrayPixmap;
 
 use crate::state::window_back::words_over;
@@ -13,7 +13,7 @@ const SURFACE: Tone = Tone::Card;
 const KEY: Tone = Tone::Key;
 /// A button under the pointer.
 const LIT: Tone = Tone::KeyLit;
-const ACCENT: Tone = Tone::Accent;
+const ACCENT: Tone = Tone::AccentLine;
 const AMBER: Tone = Tone::Amber;
 
 const TITLE: f32 = 15.0;
@@ -49,6 +49,7 @@ pub(crate) struct Look {
     pub ring: Option<Choice>,
     pub lit: Option<Choice>,
     pub font: String,
+    pub tones: tone::Look,
     /// Pixels of the picture to one of its own.
     pub scale: f32,
 }
@@ -82,6 +83,7 @@ pub(crate) fn also_closes(others: &[String]) -> Option<String> {
 
 pub(crate) fn draw(look: &Look) -> Option<Plate> {
     text::ensure_fonts();
+    look.tones.wear();
     let font = look.font.as_str();
     let (title, title_w) = text::fit(&format!("{} isn\u{2019}t responding", look.app), font, TITLE, 500, WIDEST_TITLE);
     let widths = ["Wait", "Close it"].map(|label| text::measure(label, font, LABEL, 500) + 36.0);
@@ -99,9 +101,15 @@ pub(crate) fn draw(look: &Look) -> Option<Plate> {
         shapes += &rounded([-out, 6.0 - out, size[0] + 2.0 * out, size[1] + 2.0 * out], RADIUS + out, Tone::Black, 0.045);
     }
     shapes += &rounded([0.0, 0.0, size[0], size[1]], RADIUS, SURFACE, 1.0);
-    shapes += &outline([0.5, 0.5, size[0] - 1.0, size[1] - 1.0], RADIUS - 0.5, 1.0, Tone::White, 0.1);
+    shapes += &match look.tones.more {
+        true => edge([0.0, 0.0, size[0], size[1]], RADIUS),
+        false => outline([0.5, 0.5, size[0] - 1.0, size[1] - 1.0], RADIUS - 0.5, 1.0, Tone::White, 0.1),
+    };
     for (rect, choice) in buttons.into_iter().zip([Choice::Wait, Choice::Close]) {
         shapes += &rounded(rect, 12.0, if look.lit == Some(choice) { LIT } else { KEY }, 1.0);
+        if look.tones.more {
+            shapes += &edge(rect, 12.0);
+        }
         if look.ring == Some(choice) {
             let [x, y, w, h] = rect;
             shapes += &outline([x - 5.0, y - 5.0, w + 10.0, h + 10.0], 17.0, 2.0, ACCENT, 1.0);
@@ -139,6 +147,13 @@ pub(crate) fn draw(look: &Look) -> Option<Plate> {
 
 fn rounded([x, y, w, h]: [f32; 4], radius: f32, fill: Tone, alpha: f32) -> String {
     format!(r#"<rect x="{x}" y="{y}" width="{w}" height="{h}" rx="{radius}" fill="{fill}" fill-opacity="{alpha}"/>"#)
+}
+
+/// Inside `rect`, as edges are drawn everywhere.
+fn edge([x, y, w, h]: [f32; 4], radius: f32) -> String {
+    let thick = Edge::Plain.width();
+    let half = thick / 2.0;
+    outline([x + half, y + half, w - thick, h - thick], radius - half, thick, Edge::Plain.tone(), 1.0)
 }
 
 fn outline([x, y, w, h]: [f32; 4], radius: f32, thick: f32, ink: Tone, alpha: f32) -> String {
