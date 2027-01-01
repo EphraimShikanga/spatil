@@ -7,6 +7,7 @@ pub(crate) fn check(config: &mut SpatilConfig) -> Vec<String> {
     let usual = SpatilConfig::default();
     let wait = config.apps.check();
     let battery = config.battery.check();
+    let seeing = config.seeing.check();
     let (input, animation, shell) = (&mut config.input, &mut config.animation, &mut config.shell);
     let (search, timer) = (&mut config.search, &mut config.timer);
     [
@@ -30,6 +31,7 @@ pub(crate) fn check(config: &mut SpatilConfig) -> Vec<String> {
     })
     .chain(wait)
     .chain(battery)
+    .chain(seeing)
     .collect()
 }
 

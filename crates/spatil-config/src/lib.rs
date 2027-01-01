@@ -16,6 +16,7 @@ mod removed;
 mod scene_mode;
 mod search;
 mod second_hand;
+mod seeing;
 mod state;
 mod x11;
 
@@ -30,6 +31,7 @@ pub use keybindings::{Action, Direction, KeyCombo, MediaCommand, Modifier};
 pub use scene_mode::SceneMode;
 pub use search::{Search, Timer};
 pub use second_hand::SecondHand;
+pub use seeing::Seeing;
 pub use state::{Hints, SessionState};
 pub use x11::{X11, X11_PROGRAM};
 
@@ -64,6 +66,7 @@ pub struct SpatilConfig {
     pub passwords: Passwords,
     pub apps: Apps,
     pub battery: BatteryWarnings,
+    pub seeing: Seeing,
     pub night_light: NightLightConfig,
     pub idle: IdleConfig,
     pub debug: DebugOptions,
@@ -992,6 +995,7 @@ impl Default for SpatilConfig {
             passwords: Passwords::default(),
             apps: Apps::default(),
             battery: BatteryWarnings::default(),
+            seeing: Seeing::default(),
             night_light: NightLightConfig::default(),
             idle: IdleConfig::default(),
             search: Search::default(),
