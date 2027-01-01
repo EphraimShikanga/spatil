@@ -105,6 +105,23 @@ fn the_label_shows_after_its_time_and_a_line_goes_with_its_sign() {
 }
 
 #[test]
+fn the_label_comes_once_what_was_in_its_place_is_gone_though_the_pointer_rests() {
+    let mut f = busy();
+    f.theme.label_ms = 1000.0;
+    run(&mut f, 500.0);
+    f.open_orb();
+    let orb = f.orb_rect().expect("an orb");
+    f.pointer_hover(Point::new(f64::from(orb.x + orb.w / 2), f64::from(orb.y + orb.h / 2)));
+    run(&mut f, 3000.0);
+    assert!(!f.tooltip.visible() && !f.label_waits(), "nothing to wait for while it is open");
+    f.close_orb();
+    run(&mut f, 800.0);
+    assert!(!f.tooltip.visible(), "not at once");
+    run(&mut f, 600.0);
+    assert!(f.tooltip.visible(), "the pointer never moved");
+}
+
+#[test]
 fn the_label_is_on_the_screen_and_off_the_orb_in_every_corner() {
     for corner in ALL {
         let mut f = busy();

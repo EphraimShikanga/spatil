@@ -48,11 +48,6 @@ impl TooltipRuntime {
     pub fn rect(&self) -> [f32; 4] {
         self.rect
     }
-
-    /// Hovering, and not shown yet.
-    pub fn waiting(&self) -> bool {
-        self.hovered.as_ref().is_some_and(|(id, _)| self.shown.as_ref() != Some(id))
-    }
 }
 
 /// Places the tooltip beside `anchor`, kept inside `zone`.
@@ -116,14 +111,29 @@ impl Shell {
         self.tooltip.hovered = module.map(|id| (id, self.now_ms));
     }
 
+    /// The pointer is on something that has a label, and something else is where it would be.
+    fn label_is_blocked(&self) -> bool {
+        self.tooltip.hovered.as_ref().is_some_and(|(id, _)| *id == ModuleId::Orb) && !self.label_has_room()
+    }
+
+    /// Hovering, and not shown yet.
+    pub(crate) fn label_waits(&self) -> bool {
+        self.tooltip.hovered.as_ref().is_some_and(|(id, _)| self.tooltip.shown.as_ref() != Some(id)) && !self.label_is_blocked()
+    }
+
     pub fn tick_tooltip(&mut self, dt_ms: f32) -> Next {
         let dt = dt_ms / 1000.0;
+        let blocked = self.label_is_blocked();
+        // Its time begins when there is room, or it would jump out as a message goes.
+        if let Some((_, since)) = self.tooltip.hovered.as_mut().filter(|_| blocked) {
+            *since = self.now_ms;
+        }
         let font_size = self.theme.font_size;
         let due = self
             .tooltip
             .hovered
             .as_ref()
-            .filter(|(id, since)| self.now_ms - since >= self.theme.label_ms as f64 && (*id != ModuleId::Orb || self.label_has_room()))
+            .filter(|(_, since)| !blocked && self.now_ms - since >= self.theme.label_ms as f64)
             .map(|(id, _)| id.clone());
         let now = match &due {
             Some(ModuleId::Orb) => {
@@ -140,7 +150,7 @@ impl Shell {
             (self.tooltip.shown, self.tooltip.lines) = (due, now);
         }
         let (alpha, velocity, moves) = spring_to(self.tooltip.alpha, self.tooltip.velocity, target, 220.0, 26.0, dt, UNSEEN);
-        let shows = self.tooltip.hovered.as_ref().map(|(_, since)| since + f64::from(self.theme.label_ms)).filter(|at| *at > self.now_ms);
+        let shows = self.tooltip.hovered.as_ref().map(|(_, since)| since + f64::from(self.theme.label_ms)).filter(|at| !blocked && *at > self.now_ms);
         let next = Next::moving(moves).or(Next::at(shows));
         self.tooltip.alpha = alpha.clamp(0.0, 1.0);
         self.tooltip.velocity = velocity;

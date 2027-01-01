@@ -297,7 +297,7 @@ impl Shell {
             || self.card.has_note()
             || self.orb_dragging()
             || self.crown_flashing()
-            || self.tooltip.waiting()
+            || self.label_waits()
             || self.orb_taken()
             || self.timer.is_running()
             || self.recording.is_some()
