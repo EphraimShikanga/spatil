@@ -33,6 +33,8 @@ pub struct OrbFrame {
     pub band: Band,
     /// Something keeps the screen awake: the rim turns accent.
     pub kept: f32,
+    /// At the end of the day: how far the marks have gone out, and how far the hands have turned.
+    pub leaves: [f32; 2],
 }
 
 /// `k` is the HUD scale: every logical pixel value is multiplied by it here.
@@ -59,7 +61,7 @@ pub fn uniform(frame: &OrbFrame, params: &OrbParams, screen: [f32; 2], k: f32) -
         // Level folds the hands with Listening's fold.
         agent_a: [a.fold.max(frame.level.dial), a.park, a.voice, a.tint],
         agent_b: [a.dim, a.step_alpha, a.step_angle, a.ring_hub],
-        agent_c: [a.solid_hub, a.arc, a.progress, 0.0],
+        agent_c: [a.solid_hub, a.arc, a.progress, frame.leaves[1]],
         marks: std::array::from_fn(|i| std::array::from_fn(|j| a.marks[i * 4 + j])),
         ink: palette.ink,
         hand_ink: palette.hand_ink,
@@ -87,7 +89,7 @@ pub fn uniform(frame: &OrbFrame, params: &OrbParams, screen: [f32; 2], k: f32) -
         band_fill: frame.band.fill,
         band_highlight: frame.band.highlight,
         level: [frame.level.dial, frame.level.muted, frame.level.plain_strip, frame.kept],
-        small: [frame.small[0], frame.small[1], frame.small[2], 0.0],
+        small: [frame.small[0], frame.small[1], frame.small[2], frame.leaves[0]],
         warn_color: frame.warn_color,
     }
 }

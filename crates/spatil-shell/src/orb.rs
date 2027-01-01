@@ -155,7 +155,7 @@ fn clamp_orb(pos: (f32, f32), size: f32, zone: Rect) -> (f32, f32) {
 
 impl Shell {
     pub fn tick_orb(&mut self, dt_ms: f32) -> Next {
-        let mut next = self.tick_drawer(dt_ms / 1000.0).or(self.tick_password(dt_ms / 1000.0)).or(self.tick_timer());
+        let mut next = self.tick_drawer(dt_ms / 1000.0).or(self.tick_password(dt_ms / 1000.0)).or(self.tick_closing(dt_ms)).or(self.tick_timer());
         if !self.orb_may_show() || self.away() {
             if self.orb.expanded {
                 self.close_orb();
@@ -242,6 +242,7 @@ impl Shell {
             shadow: [0.0; 3],
             band: Default::default(),
             kept: self.orb.kept.value.clamp(0.0, 1.0),
+            leaves: self.closing.orb_look(),
         });
 
         self.flight = flight.hide_real_cursor.then_some(flight);
@@ -444,6 +445,11 @@ impl Shell {
         dx * dx + dy * dy <= radius * radius
     }
 
+    /// The time every face shows.
+    pub(crate) fn time_shown(&self) -> f32 {
+        self.orb.frozen_clock.unwrap_or(self.seconds_of_day)
+    }
+
     /// Stops the clock at `secs` past midnight, so snapshots are repeatable.
     pub fn freeze_orb_clock(&mut self, secs: f32) {
         self.orb.frozen_clock = Some(secs);
@@ -475,6 +481,12 @@ impl Shell {
             self.orb.hovered = false;
             self.set_hovered_module(None);
             return Hover { on_orb: true, over_hud: true };
+        }
+        if self.closing.is_open() {
+            self.closing_motion(point);
+            self.orb.hovered = false;
+            self.set_hovered_module(None);
+            return Hover { on_orb: false, over_hud: self.closing_contains(point) };
         }
         if self.drawer.is_open() {
             if !self.menu_is_open() {
@@ -508,6 +520,7 @@ impl Shell {
         self.menu_is_open()
             || self.drawer.is_open()
             || self.password.is_open()
+            || self.closing_contains(point)
             || self.orb_contains(point)
             || self.card_contains(point)
             || self.banner_contains(point)
@@ -553,6 +566,7 @@ impl Shell {
             "card": self.card_report(),
             "drawer": self.drawer_report(),
             "password": self.password_report(),
+            "closing": self.closing.report(),
             "timer": self.timer.report(),
             "battery": self.battery.report(),
         })

@@ -125,6 +125,7 @@ impl Shell {
             || self.level_out()
             || self.crown_flashing()
             || self.crown_out()
+            || self.closing.out()
     }
 
     /// How far the pointer is from the orb's corner, and how far the whole orb reaches from it.

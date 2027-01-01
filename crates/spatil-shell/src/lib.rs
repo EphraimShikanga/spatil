@@ -5,6 +5,7 @@ pub mod banner;
 pub mod card;
 pub mod chooser;
 pub mod choosing;
+pub mod closing;
 pub mod control;
 pub mod crown;
 pub mod drawer;
@@ -163,6 +164,7 @@ pub struct Shell {
     pub crown: CrownRuntime,
     pub drawer: DrawerRuntime,
     pub password: password::PasswordRuntime,
+    pub closing: closing::ClosingRuntime,
     pub level: LevelRuntime,
     pub timer: timer::TimerRuntime,
     pub battery: low_battery::BatteryRuntime,
@@ -222,6 +224,7 @@ impl Shell {
             crown: CrownRuntime::default(),
             drawer: DrawerRuntime::default(),
             password: Default::default(),
+            closing: Default::default(),
             level: LevelRuntime::default(),
             timer: timer::TimerRuntime::default(),
             battery: Default::default(),
@@ -257,9 +260,10 @@ impl Shell {
         self.stands_aside && !self.orb_taken() && !self.shows_over()
     }
 
-    /// The app drawer or the card that asks for a password has the orb, or is about to.
+    /// The app drawer or the card that asks for a password has the orb, or is about to; or the computer is
+    /// shutting down, and the orb has nothing else to say.
     pub(crate) fn orb_taken(&self) -> bool {
-        self.drawer.out() || self.password.out()
+        self.drawer.out() || self.password.out() || self.closing.out()
     }
 
     pub fn panel_source(&self, panel: Panel) -> Source {
@@ -316,13 +320,17 @@ impl Shell {
         let low = self.low_battery();
         let warn_color = self.low_color(low.unwrap_or(low_battery::Low::First));
         if let Some(frame) = self.frame.as_mut() {
-            frame.warn = (low.is_some() || !self.trouble.is_empty()) as u8 as f32;
+            frame.warn = ((low.is_some() || !self.trouble.is_empty()) && !self.closing.ending()) as u8 as f32;
             frame.warn_color = warn_color;
         }
         self.module_slots.clear();
         hud.tray_layout.clear();
         if self.password.flown() {
             return self.draw_password_note(hud);
+        }
+        self.draw_closing(hud);
+        if self.closing.ending() {
+            return;
         }
         if self.drawer.flown() {
             self.draw_drawer(hud);

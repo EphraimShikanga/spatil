@@ -57,7 +57,8 @@ struct OrbUniform {
     band_highlight: vec4<f32>,
     // Level: dial morph, muted, plain strip (no art, glyphs or line), 0.
     level: vec4<f32>,
-    // Tucked in a corner: opacity, how far the hour marks between the quarters show, stroke width.
+    // Tucked in a corner: opacity, how far the hour marks between the quarters show, stroke width,
+    // and how far the marks have gone out at a shutdown.
     small: vec4<f32>,
     warn_color: vec4<f32>,
 };
@@ -436,7 +437,10 @@ fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
         let lit = mix(orb.ink.rgb, orb.quiet.rgb, orb.level.y);
         let level_rgb = veil(veil(f.rgb, vec3<f32>(1.0), 0.16), lit, mark_level(k));
         let mark_rgb = mix(mix(rest_rgb, mix(orb.ink.rgb, accent, tint), voice), level_rgb, level);
-        f = vec4<f32>(mix(f.rgb, mark_rgb, fill(mark, aa)), f.a);
+        // Shutting down, they go out one by one from twelve on.
+        let out = orb.small.w;
+        let gone = smoothstep(0.0, 1.0, out * 13.0 - f32((k + 12) % 12)) * 0.9;
+        f = vec4<f32>(mix(f.rgb, mark_rgb, fill(mark, aa) * (1.0 - gone)), f.a);
 
         if (orb.warn > 0.001) {
             let band = arc_sd(p, 24.5 * UNIT, TAU * 5.0 / 12.0, TAU / 6.0) - 1.3 * UNIT;
@@ -455,14 +459,17 @@ fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
 
         let secs = orb.seconds_of_day;
         // Parking scales the angle, so leaving twelve is always a clockwise sweep to the time.
-        let minute = dial(TAU * fract(secs / 3600.0) * (1.0 - park));
-        let hour = dial(TAU * fract(secs / 43200.0) * (1.0 - park));
+        let minute = dial(TAU * fract(secs / 3600.0) * (1.0 - park) + orb.agent_c.w);
+        let hour = dial(TAU * fract(secs / 43200.0) * (1.0 - park) + orb.agent_c.w);
         let hand_rgb = mix(orb.hand_ink.rgb, orb.hand_ambient.rgb, ambient);
         let reach = 1.0 - fold;
         // The polygons are in design px; `pd` is the same point in those units.
         let pd = p * 28.0;
         let px_aa = aa * 28.0;
         let wide = orb.small.z;
+
+        // The hands and the hub go with the last of the marks.
+        let here = 1.0 - smoothstep(0.8, 1.0, out);
 
         if (orb.dial > 0.001 && reach > 0.001) {
             // The hands again, offset (0.5, 1) and filled black at 45%.
@@ -471,14 +478,14 @@ fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
                 polygon_hand(sp, hour, 0.0, 14.0 * reach, 1.4 * wide, 0.95 * wide),
                 polygon_hand(sp, minute, -2.8 * reach, 21.8 * reach, 1.05 * wide, 0.65 * wide),
             );
-            let shade = fill(shadow, px_aa) * orb.dial * (1.0 - ambient);
+            let shade = fill(shadow, px_aa) * orb.dial * here * (1.0 - ambient);
             f = vec4<f32>(mix(f.rgb, veil(f.rgb, vec3<f32>(0.0), 0.45), shade), f.a);
 
             let hands = min(
                 polygon_hand(pd, hour, 0.0, 14.0 * reach, 1.4 * wide, 0.95 * wide),
                 polygon_hand(pd, minute, -2.8 * reach, 21.8 * reach, 1.05 * wide, 0.65 * wide),
             );
-            f = over(f, vec4<f32>(hand_rgb, fill(hands, px_aa) * orb.dial));
+            f = over(f, vec4<f32>(hand_rgb, fill(hands, px_aa) * orb.dial * here));
         }
 
         if (orb.hand > 0.001) {
@@ -493,8 +500,8 @@ fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
         // One hub morphing between three looks: solid with a dark pin, a ring, all accent.
         let hub_outer = (2.1 + ring_hub * (3.8 - 2.1) + solid_hub * (2.6 - 2.1)) * UNIT;
         let hub_inner = (0.75 + ring_hub * (2.4 - 0.75) - solid_hub * 0.75) * UNIT;
-        f = over(f, vec4<f32>(accent, fill(d - hub_outer, aa)));
-        f = over(f, vec4<f32>(dark, fill(d - hub_inner, aa) * smoothstep(0.0, 0.2 * UNIT, hub_inner)));
+        f = over(f, vec4<f32>(accent, fill(d - hub_outer, aa) * here));
+        f = over(f, vec4<f32>(dark, fill(d - hub_inner, aa) * here * smoothstep(0.0, 0.2 * UNIT, hub_inner)));
 
         color = over(color, f);
     }

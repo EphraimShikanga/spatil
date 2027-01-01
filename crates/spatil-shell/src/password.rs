@@ -372,7 +372,7 @@ fn sign(bad: bool) -> String {
     format!(r#"<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16">{}</svg>"#, shape.replace("INK", ink))
 }
 
-fn check() -> String {
+pub(crate) fn check() -> String {
     format!(r#"<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16"><path d="m3 8.5 3.4 3.4L13 4.8" fill="none" stroke="{INK}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>"#)
 }
 
@@ -384,6 +384,11 @@ fn arrow(down: bool) -> String {
 /// The warning sign and the rest of a line with one, for whoever else warns.
 pub fn warning_sign(c: &mut Canvas, id: &str, rect: [f32; 4]) {
     c.svg(id, sign(true), rect);
+}
+
+/// The sign of a line that only tells.
+pub(crate) fn telling_sign(c: &mut Canvas, id: &str, rect: [f32; 4]) {
+    c.svg(id, sign(false), rect);
 }
 
 /// The ring round what the keys are on.
