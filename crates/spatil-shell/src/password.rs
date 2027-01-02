@@ -5,7 +5,7 @@ use spatil_hud::render::panel::PanelInstance;
 use spatil_hud::render::{HudContents, HudRenderer};
 use spatil_hud::text;
 use spatil_hud::tone::{Edge, Tone, paint};
-use spatil_hud::widgets::{HitList, centred_text};
+use spatil_hud::widgets::{HitList, centred_text, focus_ring};
 
 use crate::choosing::{INK, KEY, QUIET, surface};
 use crate::flight::{self, Crossing, Pose, Stand, mix};
@@ -392,12 +392,6 @@ pub fn warning_sign(c: &mut Canvas, id: &str, rect: [f32; 4]) {
 /// The sign of a line that only tells.
 pub(crate) fn telling_sign(c: &mut Canvas, id: &str, rect: [f32; 4]) {
     c.svg(id, sign(false), rect);
-}
-
-/// The ring round what the keys are on.
-pub fn focus_ring(c: &mut Canvas, rect: [f32; 4], radius: f32) {
-    let out = [rect[0] - 6.0, rect[1] - 6.0, rect[2] + 12.0, rect[3] + 12.0];
-    c.panel("focus.ring", "outline", PanelInstance::outline(out, radius + 6.0, 2.0, ACCENT.rgba()), None);
 }
 
 impl Shell {

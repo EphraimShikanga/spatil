@@ -4,12 +4,12 @@ use spatil_hud::canvas::Canvas;
 use spatil_hud::render::HudRenderer;
 use spatil_hud::text;
 use spatil_hud::tone::{Tone, paint};
-use spatil_hud::widgets::{HitList, centred_text};
+use spatil_hud::widgets::{HitList, centred_text, focus_ring};
 
 use crate::choosing::{INK, KEY, QUIET, surface};
 use crate::flight::mix;
 use crate::geom::Point;
-use crate::password::{PasswordKey, check, focus_ring, line, telling_sign, warning_sign};
+use crate::password::{PasswordKey, check, line, telling_sign, warning_sign};
 use crate::sample::SessionAction;
 use crate::{Next, Shell};
 

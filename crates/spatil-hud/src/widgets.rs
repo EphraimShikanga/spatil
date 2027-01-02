@@ -81,7 +81,22 @@ struct Hit<T> {
     /// None: out of sight.
     shows: Option<Rect>,
     whole: Rect,
+    sight: Option<Rect>,
+    ring: (Rect, f32),
 }
+
+/// What the keys can be on: where it is, and where its ring goes.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Stop<T> {
+    pub target: T,
+    pub rect: Rect,
+    pub ring: (Rect, f32),
+    /// The part of the panel it is drawn in, if that is drawn in parts.
+    pub sight: Option<Rect>,
+}
+
+/// The ring's corners, where nothing says how round the thing itself is.
+const RING_RADIUS: f32 = 10.0;
 
 impl<T> Default for HitList<T> {
     fn default() -> Self {
@@ -105,7 +120,14 @@ impl<T: Clone> HitList<T> {
             Some(sight) => overlap(rect, sight),
             None => Some(rect),
         };
-        self.items.push(Hit { target, shows, whole: rect });
+        self.items.push(Hit { target, shows, whole: rect, sight: self.sight, ring: (rect, RING_RADIUS) });
+    }
+
+    /// The last one is drawn as `rect`, so that is where its ring goes.
+    pub fn round(&mut self, rect: Rect, radius: f32) {
+        if let Some(hit) = self.items.last_mut() {
+            hit.ring = (rect, radius);
+        }
     }
 
     pub fn at(&self, point: impl Into<(f64, f64)>) -> Option<T> {
@@ -121,6 +143,39 @@ impl<T: Clone> HitList<T> {
     pub fn whole_of(&self, pred: impl Fn(&T) -> bool) -> Option<Rect> {
         self.items.iter().rev().find(|hit| pred(&hit.target)).map(|hit| hit.whole)
     }
+}
+
+impl<T: Clone + PartialEq> HitList<T> {
+    /// Everything there is, each once, in the order it was drawn; what is out of sight too.
+    pub fn stops(&self) -> Vec<Stop<T>> {
+        let mut out: Vec<(Stop<T>, bool)> = Vec::new();
+        for hit in &self.items {
+            let stop = Stop { target: hit.target.clone(), rect: hit.whole, ring: hit.ring, sight: hit.sight };
+            let seen = hit.shows.is_some();
+            match out.iter_mut().find(|(known, _)| known.target == hit.target) {
+                // A panel in parts is drawn once for each: where it shows is where it is.
+                Some(known) if !known.1 => *known = (stop, seen),
+                Some(_) => {}
+                None => out.push((stop, seen)),
+            }
+        }
+        out.into_iter().map(|(stop, _)| stop).collect()
+    }
+}
+
+/// How far outside a thing its ring ends, and how thick it is. With more contrast the thing has an edge of
+/// its own, which the ring must not touch.
+pub fn ring_size() -> (f32, f32) {
+    if Look::worn().more { (5.0, 3.0) } else { (4.0, 2.0) }
+}
+
+/// The ring round what the keys are on.
+pub fn focus_ring(c: &mut Canvas, rect: Rect, radius: f32) {
+    let (off, thick) = ring_size();
+    let out = [rect[0] - off, rect[1] - off, rect[2] + 2.0 * off, rect[3] + 2.0 * off];
+    let radius = radius.min(rect[2].min(rect[3]) * 0.5) + off;
+    let ink = Tone::AccentLine.rgba();
+    c.panel("keys.ring", "outline", PanelInstance::outline(out, radius, thick, with_canvas_alpha(c, ink)), Some(ink));
 }
 
 /// Text centred in `rect` the way a flex button centres it.
