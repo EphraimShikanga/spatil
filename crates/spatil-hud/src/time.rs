@@ -10,6 +10,8 @@ pub const LIGHTS_UP: f32 = 120.0;
 pub const SLIDE: f32 = 380.0;
 /// The same thing's fade on its way.
 pub const SLIDE_FADE: f32 = 180.0;
+/// How fast a card's lower edge, and a list in it, follow where they should be. Per second, not milliseconds.
+pub const GLIDES: f32 = 16.0;
 
 /// How a movement is spread over its time.
 pub mod curve {

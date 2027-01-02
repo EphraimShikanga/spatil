@@ -31,8 +31,6 @@ const FOOT: f32 = BUTTON_H + 22.0;
 const AFTER_SIGN: f32 = 10.0;
 const ROW_TEXT: (f32, u16) = (size::text::CARD_QUIET, 400);
 
-/// How fast its bottom edge follows, per second.
-const GLIDES: f32 = 16.0;
 /// Enter does nothing for this long after the card comes or asks something else: it was meant for what was there before.
 const NO_ENTER_MS: f64 = 1000.0;
 /// A name on a button is no wider.
@@ -370,7 +368,7 @@ impl Shell {
         card.shown = if card.open { (was + step).min(1.0) } else { (was - step).max(0.0) };
         let to = card.height(zone);
         let there = still || self.theme.fades || was <= 0.0 || (to - card.rest).abs() < 0.5;
-        card.rest = if there { to } else { mix(to, card.rest, (-GLIDES * dt_ms / 1000.0).exp()) };
+        card.rest = if there { to } else { mix(to, card.rest, (-time::GLIDES * dt_ms / 1000.0).exp()) };
         let mut moves = card.shown != card.open as u8 as f32 || card.rest != to;
         if let (Some(ms), Some(told)) = (card.ends.as_mut(), &card.told) {
             let all = end_takes(told.how);

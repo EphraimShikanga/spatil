@@ -6,6 +6,7 @@ use spatil_hud::text;
 use spatil_hud::tone::{Edge, Tone, paint};
 use spatil_hud::widgets::{Button, Field, HitList, SIGN, Sign, Style, centred_text, chosen as chosen_plate, focus_ring, goes_on, line, sign, signed, surface};
 use spatil_hud::size::{self, corner, height, pad};
+use spatil_hud::time;
 
 use crate::flight::{self, Crossing, Pose, Stand, mix};
 use crate::frame::OrbFrame;
@@ -38,8 +39,6 @@ const AFTER_SIGN: f32 = 8.0;
 const SAID_LINE: f32 = 19.0;
 /// How round a person's row is.
 const PERSON_ROUND: f32 = 10.0;
-/// How fast the bottom edge and a scrolled middle follow, per second.
-const GLIDES: f32 = 16.0;
 const NOTCH: f32 = 60.0;
 /// More of the system's own lines than this would push the rest away.
 const MOST_SAID: usize = 4;
@@ -352,10 +351,10 @@ impl PasswordRuntime {
         }
         let to = self.room(&theme.font, zone).1;
         let there = theme.fades || was <= 0.0 || (to - self.rest).abs() < 0.5;
-        self.rest = if there { to } else { mix(to, self.rest, (-GLIDES * dt).exp()) };
+        self.rest = if there { to } else { mix(to, self.rest, (-time::GLIDES * dt).exp()) };
         self.scrolls_to = self.scrolls_to.clamp(0.0, self.furthest(&theme.font, zone));
         let far = self.scrolls_to - self.scroll;
-        self.scroll = if theme.fades || far.abs() < 0.5 { self.scrolls_to } else { mix(self.scrolls_to, self.scroll, (-GLIDES * dt).exp()) };
+        self.scroll = if theme.fades || far.abs() < 0.5 { self.scrolls_to } else { mix(self.scrolls_to, self.scroll, (-time::GLIDES * dt).exp()) };
         self.clock != self.open as u8 as f32 || self.rest != to || self.scroll != self.scrolls_to
     }
 }

@@ -8,6 +8,7 @@ use spatil_hud::menu::MenuNode;
 use spatil_hud::tone::{Edge, Tone, paint};
 use spatil_hud::widgets::{InputKey, TextInput, chosen as chosen_plate, divider, section_label};
 use spatil_hud::size::{self, corner, pad};
+use spatil_hud::time;
 
 use crate::{Next, Shell, Theme};
 use crate::flight::{self, Crossing, Pose, Stand, appeared_by, mix};
@@ -39,8 +40,6 @@ const GLYPH: f32 = 20.0;
 const PLATE_RADIUS: f32 = corner::PLATE;
 /// Under the last row, so a list scrolled to its end looks finished.
 const LAST: f32 = 24.0;
-/// How fast the bottom edge follows what was found, per second.
-const GLIDES: f32 = 16.0;
 /// How fast a scrolled list follows, per second.
 const SCROLLS: f32 = 22.0;
 /// How far a notch of the wheel scrolls.
@@ -222,7 +221,7 @@ impl DrawerRuntime {
     fn tick_list(&mut self, dt: f32, zone: [f32; 4], still: bool) -> bool {
         let to = self.list_in(zone).1;
         let there = still || self.clock <= 0.0 || (to - self.list).abs() < 0.5;
-        self.list = if there { to } else { mix(to, self.list, (-GLIDES * dt).exp()) };
+        self.list = if there { to } else { mix(to, self.list, (-time::GLIDES * dt).exp()) };
         self.scrolls_to = self.scrolls_to.clamp(0.0, self.furthest(zone));
         let far = self.scrolls_to - self.scroll;
         self.scroll = if still || far.abs() < 0.5 { self.scrolls_to } else { mix(self.scrolls_to, self.scroll, (-SCROLLS * dt).exp()) };
