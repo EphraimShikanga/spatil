@@ -209,6 +209,7 @@ fn with_states() -> Vec<(&'static str, Rows)> {
     ]
 }
 
+#[allow(clippy::too_many_arguments)]
 fn button(c: &mut Canvas, id: &str, [x, y]: [f32; 2], state: State, [height, radius]: [f32; 2], style: Style, label: &str, (size, weight): (f32, u16)) -> Ring {
     // The main one looks the same under the pointer.
     let hover = state.hover().filter(|hover| !(*hover && style == Style::Primary))?;
