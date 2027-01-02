@@ -18,7 +18,7 @@ use crate::input::resize::size_limits;
 use crate::outputs::OutputSlot;
 use crate::scene::WORLD_SCALE;
 use crate::scene::animation::{AnimSnapshot, Tween};
-use crate::scene::components::{Leaving, OnGlass, Opening, Presentation, SteppedOut, Transform, WaylandSurface};
+use crate::scene::components::{Leaving, OnGlass, Opening, Presentation, SteppedOut, Transform, Unplaced, WaylandSurface};
 use crate::redraw::Next;
 use crate::state::SpatilState;
 
@@ -450,7 +450,9 @@ impl SpatilState {
     /// The app's own maximize button: it fills the glass alone, its group behind it.
     pub(crate) fn maximize_window(&mut self, entity: Entity) {
         let Some(toplevel) = self.toplevel_for(entity) else { return };
-        if self.is_fullscreen(entity) || !self.villages.has(entity) || self.focused_entity() != Some(entity) {
+        // Not shown yet: `land_opened` decides, and what comes up to you fills the glass anyway.
+        let opening = self.world.satisfies::<&Unplaced>(entity).unwrap_or(false);
+        if opening || self.is_fullscreen(entity) || !self.villages.has(entity) || self.focused_entity() != Some(entity) {
             answer(&toplevel);
             return;
         }
