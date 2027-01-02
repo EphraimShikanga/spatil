@@ -228,10 +228,14 @@ impl SpatilState {
         // It asked to be fullscreen before it had a place; leaving that takes it to its tile.
         let output = self.world.get::<&Presentation>(entity).ok().map(|p| p.output.clone());
         if let Some(output) = output {
-            let covered = self.hold_for(entity, &output);
+            let waited = self.take_over_panel(entity);
+            let covered = self.hold_for(entity, &output) || waited.is_some();
             self.glasses.show_on(&output, entity);
             self.settle_glass();
-            return self.grow(entity, &output, covered);
+            return match waited.filter(|(there, _)| *there == output) {
+                Some((_, growth)) => self.grow_as(entity, growth),
+                None => self.grow(entity, &output, covered),
+            };
         }
         if picked == Some(false) {
             // You've gone to something else: it waits in its place, without the keyboard.

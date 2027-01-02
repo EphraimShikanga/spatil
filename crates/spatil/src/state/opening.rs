@@ -130,7 +130,7 @@ impl SpatilState {
         self.grow_as(entity, growth);
     }
 
-    fn grow_as(&mut self, entity: Entity, growth: Growth) {
+    pub(crate) fn grow_as(&mut self, entity: Entity, growth: Growth) {
         if self.config.animation.enabled {
             let _ = self.world.insert_one(entity, Opening(growth));
         }
