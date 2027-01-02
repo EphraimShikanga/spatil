@@ -114,8 +114,7 @@ impl Shell {
             c.edge(whole, 10.0, Edge::Plain);
         }
         c.icon("head.back.icon", "back", x0 + 17.0, top + 11.0);
-        self.card.hits.push(Target::Back, whole);
-        self.card.hits.round(whole, 10.0);
+        self.card.hits.add(Target::Back, whole, 10.0);
         c.text("head.title", title, x0 + 50.0, top + 10.0, text::TITLE, 600, 0.0, Tone::Text.rgba());
         match end {
             HeadEnd::None => {}
@@ -143,8 +142,7 @@ impl Shell {
                 }
                 c.hit("head.action", rect);
                 widgets::centred_text(c, "head.action", label, rect, text::SMALL, 500, widgets::fill(Tone::Quiet, hover).rgba());
-                self.card.hits.push(Target::HeadAction, rect);
-                self.card.hits.round(rect, corner::BUTTON);
+                self.card.hits.add(Target::HeadAction, rect, corner::BUTTON);
             }
             HeadEnd::Label(label) => {
                 let w = c.measure(label, text::SMALL, 500, 0.0) + 20.0;

@@ -235,8 +235,7 @@ impl Shell {
                         let color = if i == chosen { Tone::Text } else { Tone::Quiet };
                         c.icon_with(&format!("model.{i}.icon"), icon, r[0] + (r[2] - 20.0) * 0.5, r[1] + 8.0, &[(Tone::Quiet, color)]);
                         widgets::centred_text(c, &format!("model.{i}"), label, [r[0], r[1] + 29.0, r[2], 15.0], text::DETAIL, 500, paint(color));
-                        self.card.hits.push(Target::DisplayModel(i), r);
-                        self.card.hits.round(r, 10.0);
+                        self.card.hits.add(Target::DisplayModel(i), r, 10.0);
                     }
                     c.text("model.detail", if held { HELD } else { MODELS[chosen].3 }, x0 + 20.0, top + 64.0, text::DETAIL, 400, 0.0, Tone::Quiet.rgba());
                 }
@@ -282,8 +281,7 @@ impl Shell {
             }
             let bounds = css3d::bounds(&at.corners(sw as f64, sh as f64));
             self.card.displays.slabs[i] = bounds;
-            self.card.hits.push(Target::DisplaySlab(i), bounds);
-            self.card.hits.round(bounds, 4.0);
+            self.card.hits.add(Target::DisplaySlab(i), bounds, 4.0);
             if matches!(&self.card.displays.held, Some(Held::Slab { name, .. }) if *name == d.screens[i].name) {
                 self.draw_ways(c, &d.screens, i, bounds);
             }
@@ -450,8 +448,7 @@ impl Shell {
         for (i, (scale, r)) in SCALES.iter().zip(segs).enumerate() {
             let color = paint(if Some(i) == chosen { Tone::Text } else { Tone::Quiet });
             widgets::centred_text(c, &format!("scale.{i}"), &percent_label(*scale), r, text::DETAIL, 500, color);
-            self.card.hits.push(Target::DisplayScale(i), r);
-            self.card.hits.round(r, 7.0);
+            self.card.hits.add(Target::DisplayScale(i), r, 7.0);
         }
     }
 

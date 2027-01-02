@@ -5,8 +5,8 @@ use spatil_hud::canvas::{Align, Canvas, Run};
 use spatil_hud::css3d::{self, M4};
 use spatil_hud::render::panel::PanelInstance;
 use spatil_hud::tone::{Edge, Look, Tone, paint};
-use spatil_hud::widgets::{self, mix, over};
-use spatil_hud::size::{LINE, corner, height, pad, text, width};
+use spatil_hud::widgets::{self, faint, mix};
+use spatil_hud::size::{corner, height, pad, text, width};
 
 use crate::card::Target;
 use crate::panels::{self, HeadEnd};
@@ -136,19 +136,17 @@ impl Shell {
                         let r = [x, top, w, height::BUTTON];
                         let hover = self.hovering(&Target::MapView(i));
                         widgets::pill(c, &format!("view.{i}"), r, &v.name, i == self.demo.view, hover);
-                        self.card.hits.push(Target::MapView(i), r);
-                        self.card.hits.round(r, 15.0);
+                        self.card.hits.add(Target::MapView(i), r, 15.0);
                         x += w + 6.0;
                     }
                     let w = widgets::chip_width(c, "Save this view");
                     let r = [x, top, w, height::BUTTON];
                     let hover = self.hovering(&Target::MapSave);
                     widgets::outline_pill(c, "save", r, "Save this view", hover);
-                    self.card.hits.push(Target::MapSave, r);
-                    self.card.hits.round(r, 15.0);
+                    self.card.hits.add(Target::MapSave, r, 15.0);
                 }
                 Section::Readout => {
-                    c.plate("readout.rule", [x0 + pad::CARD, top, width::PLATE, LINE], 0.0, over(Tone::White, 0.06, Tone::Card));
+                    widgets::divider(c, "readout.rule", [x0 + pad::CARD, top, width::PLATE], faint(0.06, Tone::Card));
                     let mut x = x0 + pad::LABEL;
                     for (i, (k, v)) in self.demo.readout.clone().iter().enumerate() {
                         let runs = [
@@ -168,11 +166,10 @@ impl Shell {
         let well = [at[0], at[1], WELL[0], WELL[1]];
         let bg = Tone::ArtFloor;
         c.plate("well", well, corner::PLATE, bg);
-        let ring = over(Tone::White, 0.05, bg);
+        let ring = faint(0.05, bg);
         c.panel("well.ring", "outline", PanelInstance::outline(well, corner::PLATE, 1.0, widgets::with_canvas_alpha(c, ring)), Some(ring));
         c.edge(well, corner::PLATE, Edge::Plain);
-        self.card.hits.push(Target::MapWell, well);
-        self.card.hits.round(well, corner::PLATE);
+        self.card.hits.add(Target::MapWell, well, corner::PLATE);
         let pose = self.card.map_pose;
         let m = floor(at, pose);
         let clip = |p: PanelInstance| p.clipped(well, corner::PLATE);
@@ -238,8 +235,7 @@ impl Shell {
             c.plate(&format!("model.button.{i}"), r, corner::BUTTON, if hover { Tone::PlateHover.rgba() } else { button_bg });
             c.edge(r, corner::BUTTON, Edge::Plain);
             c.icon(&format!("model.button.{i}.icon"), icon, r[0] + (30.0 - size) * 0.5, r[1] + (30.0 - size) * 0.5);
-            self.card.hits.push(target, r);
-            self.card.hits.round(r, corner::BUTTON);
+            self.card.hits.add(target, r, corner::BUTTON);
         }
     }
 

@@ -135,8 +135,7 @@ impl Shell {
                         } else {
                             let color = if chosen == Some(i) { Tone::Text } else { Tone::Quiet };
                             c.icon_with(&format!("mode.{i}.icon"), mode.icon(), ix, iy, &[(Tone::Bare, color)]);
-                            self.card.hits.push(Target::PowerMode(i), r);
-                            self.card.hits.round(r, 10.0);
+                            self.card.hits.add(Target::PowerMode(i), r, 10.0);
                             color
                         };
                         let w = c.measure(mode.label(), text::DETAIL, 500, 0.0);
