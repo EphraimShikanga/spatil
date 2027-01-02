@@ -29,11 +29,11 @@ pub fn beside(rect: Rect) -> Rect {
 
 #[derive(Debug, Clone, Copy)]
 pub struct Button<'a> {
-    label: &'a str,
+    pub label: &'a str,
     style: Style,
     radius: f32,
-    size: f32,
-    weight: u16,
+    pub size: f32,
+    pub weight: u16,
     /// On each side of its words.
     pad: f32,
 }
@@ -78,6 +78,11 @@ impl<'a> Button<'a> {
 
     pub const fn pad(self, pad: f32) -> Self {
         Self { pad, ..self }
+    }
+
+    /// For whoever writes its words, as the banner does.
+    pub const fn blank(self) -> Self {
+        Self { label: "", ..self }
     }
 
     pub fn is(&self, style: Style) -> bool {
@@ -127,13 +132,17 @@ impl<'a> Button<'a> {
         if self.label.is_empty() {
             return;
         }
-        let ink = match self.style {
+        centred_text(c, id, self.label, rect, self.size, self.weight, self.ink(hover));
+    }
+
+    /// The colour of its words.
+    pub fn ink(&self, hover: bool) -> [f32; 4] {
+        match self.style {
             Style::Text => fill(Tone::Quiet, hover).rgba(),
-            Style::Waits => Tone::Quiet.rgba(),
+            Style::Waits => Tone::QuietOver.rgba(),
             Style::Primary => Tone::DarkInk.rgba(),
             Style::Accent => Tone::on_key(),
             _ => Tone::Text.rgba(),
-        };
-        centred_text(c, id, self.label, rect, self.size, self.weight, ink);
+        }
     }
 }

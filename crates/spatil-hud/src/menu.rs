@@ -1,8 +1,8 @@
 use crate::render::panel::{PanelInstance, PanelKind};
 use crate::render::text::TextRun;
 use crate::motion::{UNSEEN, spring_to};
-use crate::tone::{Edge, Look, Tone};
-use crate::widgets::with_alpha;
+use crate::tone::{Look, Tone};
+use crate::widgets::{Overlay, with_alpha};
 
 const PAD_X: f32 = 12.0;
 const PAD_Y: f32 = 5.0;
@@ -144,11 +144,8 @@ impl MenuRuntime {
         let items = open.level();
         let alpha = self.alpha;
 
-        panels.push(PanelInstance::new(self.rect, RADIUS, alpha, PanelKind::Surface));
-        panels.extend(Edge::Plain.round(self.rect, RADIUS, alpha));
-
-        let mut text = Tone::Text.rgba();
-        let mut dim = Tone::MenuOff.rgba();
+        let mut over = Overlay { panels, runs, alpha };
+        over.ground(self.rect, RADIUS);
 
         for (index, rect) in &self.rows {
             let Some(node) = items.get(*index) else {
@@ -156,25 +153,16 @@ impl MenuRuntime {
             };
             if node.separator {
                 let line = [rect[0] + PAD_X, rect[1] + rect[3] * 0.5, rect[2] - PAD_X * 2.0, 1.0];
-                panels.push(PanelInstance::new(line, 0.0, alpha, PanelKind::Rule));
+                over.panels.push(PanelInstance::new(line, 0.0, alpha, PanelKind::Rule));
                 continue;
             }
             if open.highlighted == Some(*index) && node.enabled {
-                panels.push(PanelInstance::new(*rect, RADIUS * 0.5, alpha, PanelKind::Highlight));
-                if open.by_keys {
-                    let ring = with_alpha(Tone::AccentLine.rgba(), alpha);
-                    panels.push(PanelInstance::outline(*rect, RADIUS * 0.5, crate::widgets::ring_size().1, ring));
-                } else {
-                    panels.extend(Edge::Chosen.round(*rect, RADIUS * 0.5, alpha));
-                }
+                over.chosen(*rect, RADIUS * 0.5, open.by_keys);
             }
 
-            let color = if node.enabled {
-                text[3] = alpha;
-                text
-            } else {
-                dim[3] = if Look::worn().more { alpha } else { alpha * 0.8 };
-                dim
+            let ink = match node.enabled {
+                true => Tone::Text.rgba(),
+                false => with_alpha(Tone::MenuOff.rgba(), if Look::worn().more { 1.0 } else { 0.8 }),
             };
             let baseline_y = rect[1] + PAD_Y;
 
@@ -184,39 +172,15 @@ impl MenuRuntime {
                     Toggle::Radio(on) => (RADIO, on),
                 };
                 if on {
-                    runs.push(TextRun {
-                        text: mark.to_string(),
-                        x: rect[0] + PAD_X,
-                        y: baseline_y,
-                        size: font_size,
-                        weight: crate::text::REGULAR,
-                        color,
-                        tracking: 0.0,
-                    });
+                    over.words(mark, [rect[0] + PAD_X, baseline_y], font_size, ink);
                 }
             }
 
-            runs.push(TextRun {
-                text: node.label.clone(),
-                x: rect[0] + PAD_X + GUTTER,
-                y: baseline_y,
-                size: font_size,
-                weight: crate::text::REGULAR,
-                color,
-                tracking: 0.0,
-            });
+            over.words(&node.label, [rect[0] + PAD_X + GUTTER, baseline_y], font_size, ink);
 
             if node.submenu {
                 let arrow_w = crate::text::measure(ARROW, font, font_size, crate::text::REGULAR);
-                runs.push(TextRun {
-                    text: ARROW.to_string(),
-                    x: rect[0] + rect[2] - PAD_X - arrow_w,
-                    y: baseline_y,
-                    size: font_size,
-                    weight: crate::text::REGULAR,
-                    color,
-                    tracking: 0.0,
-                });
+                over.words(ARROW, [rect[0] + rect[2] - PAD_X - arrow_w, baseline_y], font_size, ink);
             }
         }
     }

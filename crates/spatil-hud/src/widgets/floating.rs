@@ -49,13 +49,17 @@ impl Overlay<'_> {
         self.panels.extend(Edge::Plain.round(rect, radius, self.alpha));
     }
 
-    /// Behind the one that is chosen, or under the pointer.
-    pub fn chosen(&mut self, rect: Rect, radius: f32) {
+    /// Behind the one that is chosen, or under the pointer. `by_keys`: with the keys' ring.
+    pub fn chosen(&mut self, rect: Rect, radius: f32, by_keys: bool) {
         self.panels.push(PanelInstance::new(rect, radius, self.alpha, PanelKind::Highlight));
+        if by_keys {
+            let ring = with_alpha(Tone::AccentLine.rgba(), self.alpha);
+            return self.panels.push(PanelInstance::outline(rect, radius, super::ring_size().1, ring));
+        }
         self.panels.extend(Edge::Chosen.round(rect, radius, self.alpha));
     }
 
-    /// `ink` with its own alpha on top of everything's.
+    /// `ink` as faint as it is, and everything with it.
     pub fn words(&mut self, words: &str, [x, y]: [f32; 2], size: f32, ink: [f32; 4]) {
         let color = with_alpha(ink, self.alpha);
         self.runs.push(TextRun { text: words.to_string(), x, y, size, weight: REGULAR, color, tracking: 0.0 });

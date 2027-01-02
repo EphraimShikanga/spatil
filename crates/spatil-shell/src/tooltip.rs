@@ -2,10 +2,11 @@
 
 use crate::geom::{Point, Rect};
 use spatil_hud::motion::{UNSEEN, spring_to};
-use spatil_hud::render::panel::{PanelInstance, PanelKind};
+use spatil_hud::render::panel::PanelInstance;
 use spatil_hud::render::HudRenderer;
 use spatil_hud::render::text::TextRun;
-use spatil_hud::tone::{Edge, Tone};
+use spatil_hud::tone::Tone;
+use spatil_hud::widgets::Overlay;
 
 use crate::module::ModuleId;
 use crate::{Next, Shell};
@@ -282,22 +283,20 @@ impl Shell {
         let (rect, alpha) = (self.tooltip.rect, self.tooltip.alpha);
         let orb = self.tooltip.shown == Some(ModuleId::Orb);
         let (pad, line, radius) = if orb { (LABEL_PAD, LINE, LABEL_RADIUS) } else { ([PAD_X, PAD_Y], 0.0, RADIUS) };
-        panels.push(PanelInstance::new(rect, radius, alpha, PanelKind::Surface));
-        panels.extend(Edge::Plain.round(rect, radius, alpha));
-        let mut color = Tone::Text.rgba();
-        color[3] = alpha;
+        let mut over = Overlay { panels, runs, alpha };
+        over.ground(rect, radius);
         let size = self.theme.font_size;
         let drop = if orb { (LINE - spatil_hud::text::line_height(size)) * 0.5 } else { 0.0 };
         for (i, (mark, text)) in self.tooltip.lines.iter().enumerate() {
             let (mut x, y) = (rect[0] + pad[0], rect[1] + pad[1] + line * i as f32);
             if let Some(mark) = mark {
                 let mark = self.mark(*mark, [x + IN_A_LINE * 0.5, y + LINE * 0.5 + 1.0], IN_A_LINE);
-                panels.extend(mark.into_iter().map(|panel| panel.alpha(alpha)));
+                over.panels.extend(mark.into_iter().map(|panel| panel.alpha(alpha)));
             }
             if orb {
                 x += IN_A_LINE + TO_WORDS;
             }
-            runs.push(TextRun { text: text.clone(), x, y: y + drop, size, weight: spatil_hud::text::REGULAR, color, tracking: 0.0 });
+            over.words(text, [x, y + drop], size, Tone::Text.rgba());
         }
     }
 }

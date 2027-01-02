@@ -4,7 +4,8 @@ use spatil_hud::motion::Eased;
 use spatil_hud::render::panel::{PanelInstance, PanelKind};
 use spatil_hud::render::text::TextRun;
 use spatil_hud::text::{REGULAR, fit, line_height, measure};
-use spatil_hud::tone::{Edge, Tone};
+use spatil_hud::tone::Tone;
+use spatil_hud::widgets::{Overlay, with_alpha};
 
 use crate::{Next, Shell};
 
@@ -143,32 +144,21 @@ impl Shell {
         let x = (zone_x + (zone_w - width) / 2.0).round();
         let y = row_top(self.zone.y as f32, self.zone.h as f32, height, chooser.low);
         let y = clear_of([x, y, width, height], self.banner_rect().filter(|_| chooser.low));
-        panels.push(PanelInstance::new([x, y, width, height], RADIUS, alpha, PanelKind::Surface));
-        panels.extend(Edge::Plain.round([x, y, width, height], RADIUS, alpha));
+        let mut over = Overlay { panels, runs, alpha };
+        over.ground([x, y, width, height], RADIUS);
         let mut at = x + PAD_X;
         for index in sight {
             let chosen = chooser.chosen == Some(index);
             if chosen {
                 let cell = [at, y + PAD_Y, widths[index], line + PAD_Y * 2.0];
-                panels.push(PanelInstance::new(cell, CELL_RADIUS, alpha, PanelKind::Highlight));
-                panels.extend(Edge::Chosen.round(cell, CELL_RADIUS, alpha));
+                over.chosen(cell, CELL_RADIUS, false);
                 // Not by its shade alone.
                 let under = [at + CELL_X, y + height - PAD_Y - LINE, widths[index] - CELL_X * 2.0, LINE];
-                let mut color = Tone::Text.rgba();
-                color[3] = alpha;
-                panels.push(PanelInstance { color, ..PanelInstance::new(under, LINE / 2.0, alpha, PanelKind::Fill) });
+                let color = with_alpha(Tone::Text.rgba(), alpha);
+                over.panels.push(PanelInstance { color, ..PanelInstance::new(under, LINE / 2.0, alpha, PanelKind::Fill) });
             }
-            let mut color = Tone::Text.rgba();
-            color[3] = if chosen || chooser.chosen.is_none() { alpha } else { alpha * QUIET };
-            runs.push(TextRun {
-                text: chooser.names[index].clone(),
-                x: at + CELL_X,
-                y: y + PAD_Y * 2.0,
-                size,
-                weight: REGULAR,
-                color,
-                tracking: 0.0,
-            });
+            let ink = with_alpha(Tone::Text.rgba(), if chosen || chooser.chosen.is_none() { 1.0 } else { QUIET });
+            over.words(&chooser.names[index], [at + CELL_X, y + PAD_Y * 2.0], size, ink);
             at += widths[index];
         }
     }

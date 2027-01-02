@@ -26,6 +26,8 @@ pub mod text {
 pub mod corner {
     /// The card itself, and what stands on its own as it does.
     pub const CARD: f32 = 22.0;
+    /// A line or two that stand alone: on a frozen app, and where a question for a password isn't shown.
+    pub const NOTE: f32 = 16.0;
     /// A group, a tile, an alert, or a card to choose.
     pub const PLATE: f32 = 14.0;
     /// A row, and a list on a card that asks.

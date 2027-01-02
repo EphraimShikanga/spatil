@@ -388,7 +388,7 @@ fn hint(c: &mut Canvas, [x, y]: [f32; 2], words: &[&str], chosen: Option<usize>)
     let mut at = x + 4.0;
     for (i, (words, wide)) in words.iter().zip(wide).enumerate() {
         if chosen == Some(i) {
-            over.chosen([at, y + 4.0, wide, 26.0], corner::CAP);
+            over.chosen([at, y + 4.0, wide, 26.0], corner::CAP, false);
         }
         over.words(words, [at + 10.0, y + 8.0], text::NORMAL, Tone::Text.rgba());
         at += wide;
