@@ -4,7 +4,7 @@ use spatil_config::Corner;
 use spatil_hud::canvas::Canvas;
 use spatil_hud::render::panel::PanelInstance;
 use spatil_hud::tone::{Tone, paint};
-use spatil_hud::widgets::{self, Style};
+use spatil_hud::widgets::{self, Button, Style, TwoLines};
 use spatil_hud::size::{corner, height, pad, text, width};
 
 use crate::card::{Panel, Target};
@@ -109,12 +109,8 @@ impl Shell {
                         ("month.prev", "chevron-left", x0 + 298.0, Target::MonthPrev),
                         ("month.next", "chevron-right", x0 + 332.0, Target::MonthNext),
                     ] {
-                        let rect = [x, top, 30.0, 30.0];
-                        let hover = self.hovering(&target);
-                        widgets::button(c, id, rect, corner::BUTTON, Style::Icon(Some(Tone::Plate)), "", 0.0, 0, hover);
+                        self.button(c, id, Button::icon(Some(Tone::Plate)), [x, top, 30.0, 30.0], target);
                         c.icon(&format!("{id}.icon"), icon, x + 8.0, top + 8.0);
-                        self.card.hits.push(target, rect);
-                        self.card.hits.round(rect, corner::BUTTON);
                     }
                 }
                 Section::Grid => self.draw_month(c, x0, top, year, month),
@@ -213,27 +209,22 @@ impl Shell {
             }
         }
         let weight = if i == 0 { 500 } else { 400 };
-        let join_w = c.measure("Join", text::SMALL, 500, 0.0) + 24.0;
+        let join = Button::new(Style::Icon(Some(Tone::Key)), "Join").pad(12.0);
+        let join_w = join.width(c);
         // Text stops 12px short of Join, or at the row's right padding.
         let text_w = if ev.join { 352.0 - join_w - 12.0 - 82.0 } else { 352.0 - 82.0 };
-        let title = spatil_hud::text::fit(&ev.title, &c.font, text::NORMAL, weight, text_w).0;
         match &ev.detail {
             Some(detail) => {
-                let t = top + (h - 33.0) * 0.5;
-                let detail = spatil_hud::text::fit(detail, &c.font, text::DETAIL, 400, text_w).0;
-                c.text(&format!("{id}.title"), &title, x0 + 82.0, t, text::NORMAL, weight, 0.0, Tone::Text.rgba());
-                c.text(&format!("{id}.detail"), &detail, x0 + 82.0, t + 18.0, text::DETAIL, 400, 0.0, Tone::Quiet.rgba());
+                let lines = TwoLines::new(&ev.title, detail).weight(weight).room(text_w);
+                lines.draw(c, [&format!("{id}.title"), &format!("{id}.detail")], [x0 + 82.0, top + (h - 33.0) * 0.5]);
             }
             None => {
+                let title = spatil_hud::text::fit(&ev.title, &c.font, text::NORMAL, weight, text_w).0;
                 c.text(&format!("{id}.title"), &title, x0 + 82.0, top + (h - 18.0) * 0.5, text::NORMAL, weight, 0.0, Tone::Text.rgba());
             }
         }
         if ev.join {
-            let rect = [x0 + 352.0 - join_w, top + (h - height::BUTTON) * 0.5, join_w, height::BUTTON];
-            let hover = self.hovering(&Target::EventJoin(i));
-            widgets::button(c, &format!("{id}.join"), rect, corner::BUTTON, Style::Icon(Some(Tone::Key)), "Join", text::SMALL, 500, hover);
-            self.card.hits.push(Target::EventJoin(i), rect);
-            self.card.hits.round(rect, corner::BUTTON);
+            self.button(c, &format!("{id}.join"), join, [x0 + 352.0 - join_w, top + (h - height::BUTTON) * 0.5, join_w, height::BUTTON], Target::EventJoin(i));
         }
     }
 
