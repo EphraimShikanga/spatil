@@ -3,7 +3,7 @@
 use spatil_config::Corner;
 use spatil_hud::canvas::{Align, Canvas};
 use spatil_hud::tone::Tone;
-use spatil_hud::widgets::{self, Style};
+use spatil_hud::widgets::{self, Button, Style};
 use spatil_hud::size::{corner, height, pad, text, width};
 
 use crate::card::{Panel, Target};
@@ -190,14 +190,9 @@ impl Shell {
         }
         let target = alert_target(i, alert);
         c.plate(&format!("alert.{i}"), rect, corner::PLATE, Tone::Plate);
-        self.card.hits.push(target, rect);
-        self.card.hits.round(rect, corner::PLATE);
-        let (cx, cy) = (x0 + 28.0, top + 12.0);
-        c.plate(&format!("alert.{i}.chip"), [cx, cy, 30.0, 30.0], corner::BUTTON, Tone::Key);
-        match &alert.pixmap {
-            Some(key) => c.pixmap(&format!("alert.{i}.icon"), key, [cx + 7.0, cy + 7.0, 16.0, 16.0]),
-            None => c.icon(&format!("alert.{i}.icon"), alert.icon, cx + 7.0, cy + 7.0),
-        }
+        self.card.hits.add(target, rect, corner::PLATE);
+        let cy = top + 12.0;
+        widgets::app_chip(c, &format!("alert.{i}"), [x0 + 28.0, cy], alert.pixmap.as_deref(), alert.icon);
         let tx = x0 + LIST_TEXT;
         let app = if alert.stacked.is_empty() { alert.app.clone() } else { format!("{} · {}", alert.app, alert.stacked.len() + 1) };
         c.text(&format!("alert.{i}.app"), &app, tx, cy, text::LABEL, 400, 0.0, Tone::Quiet.rgba());
@@ -223,14 +218,9 @@ impl Shell {
             let by = top + 12.0 + self.alert_column(alert).max(30.0) + 10.0;
             let mut bx = tx;
             for (a, label) in alert.actions.iter().enumerate() {
-                let w = c.measure(label, text::SMALL, 500, 0.0) + 2.0 * pad::BUTTON;
-                let r = [bx, by, w, height::BUTTON];
-                let t = Target::AlertAction(i, a);
-                let hover = self.hovering(&t);
-                let style = if a == 0 { Style::Primary } else { Style::Secondary };
-                widgets::button(c, &format!("alert.{i}.action.{a}"), r, corner::BUTTON, style, label, text::SMALL, 500, hover);
-                self.card.hits.push(t, r);
-                self.card.hits.round(r, corner::BUTTON);
+                let button = Button::new(if a == 0 { Style::Primary } else { Style::Secondary }, label);
+                let w = button.width(c);
+                self.button(c, &format!("alert.{i}.action.{a}"), button, [bx, by, w, height::BUTTON], Target::AlertAction(i, a));
                 bx += w + 8.0;
             }
         }
