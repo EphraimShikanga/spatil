@@ -255,7 +255,7 @@ line = "Windows you can't see rest, and wake before you see them. When a window 
 [[step]]
 until = 2027-01-02
 title = "Easier to see"
-line = "Everything Spatil draws can be twice as large, with stronger contrast. A magnifier enlarges the whole screen, follows the pointer and where you type, and works on the lock screen."
+line = "Everything Spatil draws can be twice as large, with stronger contrast. A magnifier enlarges the whole screen, follows the pointer and where you type, and works on the lock screen. The control centre works without a mouse."
 
 # ── 1 Space ─────────────────────────────────────────────────────────────────────────
 
@@ -1431,6 +1431,19 @@ summary = "Everything Spatil draws can be up to twice as large and have stronger
 demo = "none"
 docs = "configure/seeing-better"
 config = ["seeing.size", "seeing.contrast", "seeing.magnifier_step", "seeing.magnifier_follows", "seeing.magnifier_typing"]
+
+[[feature]]
+slug = "panel-keys"
+name = "The control centre by keyboard"
+chapter = "others"
+status = "works"
+shipped = 2027-01-02
+phase = ""
+source = "The shell's services"
+summary = "Super+C opens the control centre, and every panel, menu and field in it works without a mouse. A ring shows where you are, and stays on the same network or alert when the list changes."
+demo = "none"
+docs = "start/orb"
+config = ["keybindings"]
 
 [[feature]]
 slug = "screen-reader"

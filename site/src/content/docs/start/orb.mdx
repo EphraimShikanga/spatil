@@ -27,7 +27,7 @@ The orb's colour, accent and size are <Key k="shell.orb_color" />, <Key k="shell
 
 ## The control centre
 
-Click the orb. The control centre opens beside it. <kbd>Esc</kbd> or a click outside closes it.
+Click the orb, or press <kbd>Super</kbd>+<kbd>C</kbd>. The control centre opens beside it. <kbd>Esc</kbd> or a click outside closes it. Everything in it also works [without a mouse](#with-only-the-keyboard).
 
 - **Who sees your screen, hears you and sees you** is at the top, one line each, with the same ringed dot as the orb. **Stop** ends it for the screen and the microphone. While your microphone is off, the line says that the app can't hear you, and stays, because the app still has the microphone. Click the name to go to the app's window. Below it are a running timer and what keeps the screen awake. With nothing going on, these lines aren't there.
 - **Running in background:** your tray apps. Click one for its menu. It hides when there are none.
@@ -38,6 +38,34 @@ Click the orb. The control centre opens beside it. <kbd>Esc</kbd> or a click out
 - **The time and date**, which open your calendar, the Settings button, and the power button for lock, suspend and the rest.
 
 Panels open the system's own app when you need more than the control centre offers, such as `nm-connection-editor` for Wi-Fi. [`[shell.commands]`](/docs/configure/reference/#shell.commands) chooses which app.
+
+### With only the keyboard
+
+<kbd>Super</kbd>+<kbd>C</kbd> opens the control centre and closes it again. A ring shows where you are, and no app hears the keys until it closes.
+
+| Keys | |
+|---|---|
+| <kbd>Tab</kbd>, <kbd>Shift</kbd>+<kbd>Tab</kbd> | everything, in the order you read it |
+| Arrows | what is on that side |
+| <kbd>Enter</kbd> or <kbd>Space</kbd> | presses it |
+| <kbd>Esc</kbd> | back to the panel before, and from the first it closes |
+| <kbd>Delete</kbd> | clears the alert you are on |
+| <kbd>Menu</kbd> or <kbd>Shift</kbd>+<kbd>F10</kbd> | the menu of a tray app |
+
+- **On a slider,** left and right change it. Up and down leave it.
+- **In a field** you type at once. <kbd>Tab</kbd>, up and down leave it.
+- **In the calendar** the arrows walk from day to day, and below you see what is on that day.
+- **In Displays,** <kbd>Enter</kbd> picks up a screen or the orb's dot, the arrows move it, <kbd>Enter</kbd> puts it down and <kbd>Esc</kbd> leaves it where it was.
+- **On the map,** left and right turn it. The small windows in it can't be reached by keyboard yet.
+- **When a list changes,** the ring stays on the same network, device or alert.
+
+A panel starts on the first thing under its title. The switch or button beside the title is one <kbd>Shift</kbd>+<kbd>Tab</kbd> further back.
+
+Shortcuts go on working. Volume, brightness and screenshots leave the control centre open, and one that takes you somewhere else closes it first. If you open it with the mouse, your app keeps the keyboard until you press <kbd>Super</kbd>+<kbd>C</kbd>.
+
+To use another key, bind the action `control_centre` in [`[keybindings]`](/docs/configure/keybindings/). If you have a table of your own, add the line `"Super+c" = "control_centre"`. Settings, which is a window of its own, needs the mouse for now.
+
+### What it needs
 
 Each part reads the real system, using the services listed in [Install](/docs/start/install/#what-the-control-centre-talks-to). If a service is missing, its tile says it is unavailable rather than inventing a state.
 

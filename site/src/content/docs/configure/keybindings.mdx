@@ -21,6 +21,10 @@ Writing a `[keybindings]` table replaces the built-in set entirely, so keep the 
 
 A modifier on its own, such as `"Super"`, is a tap: down and up within <Key k="input.tap_ms" value /> milliseconds with nothing else done in between. By default a tap on <kbd>Super</kbd> opens the [app drawer](/docs/start/app-drawer/). Your own table keeps this binding if it says nothing about it, and the three of the [magnifier](/docs/configure/seeing-better/#the-magnifier) too. `"Super" = "none"` turns it off, and `"Super" = "exec fuzzel"` gives it to another launcher.
 
+## The control centre
+
+<kbd>Super</kbd>+<kbd>C</kbd> opens the [control centre](/docs/start/orb/#with-only-the-keyboard) with the keys in it, and closes it. The action is `control_centre`.
+
 ## Screenshots
 
 <kbd>Print</kbd>, <kbd>Shift</kbd>+<kbd>Print</kbd> and <kbd>Alt</kbd>+<kbd>Print</kbd> take the screen, an area and the window in use. The action `screenshot workspace` has no key of its own yet. See [Take a screenshot](/docs/start/screenshots/).
