@@ -6,7 +6,7 @@ use spatil_hud::css3d::{self, M4};
 use spatil_hud::menu::{MenuNode, MenuRuntime, Toggle};
 use spatil_hud::render::panel::PanelInstance;
 use spatil_hud::tone::{Edge, Tone, paint};
-use spatil_hud::widgets::{self, HitList, Switches, hex, mix, over, with_alpha, with_canvas_alpha};
+use spatil_hud::widgets::{self, Button, Field, HitList, Style, Switches, faint, hex, mix, with_alpha, with_canvas_alpha};
 use spatil_hud::size::{corner, text};
 
 pub const WIDTH: f32 = 960.0;
@@ -175,10 +175,7 @@ impl Settings {
     pub fn draw(&mut self, c: &mut Canvas) {
         self.hits.clear();
         let window = [0.0, 0.0, WIDTH, HEIGHT];
-        c.plate("window", window, 16.0, Tone::Window);
-        // `inset 0 1px 0 rgba(255,255,255,.06)`, under the sidebar.
-        let hi = over(Tone::White, 0.06, Tone::Window);
-        c.panel("window.highlight", "outline", PanelInstance::inset(window, 16.0, 0.0, 1.0, 0.0, with_canvas_alpha(c, hi)), None);
+        widgets::window_ground(c, "window", window);
         self.draw_sidebar(c);
         match self.section {
             Section::World => self.draw_world(c),
@@ -196,9 +193,7 @@ impl Settings {
     }
 
     fn draw_sidebar(&mut self, c: &mut Canvas) {
-        c.plate("sidebar", [0.0, 0.0, MAIN_X, HEIGHT], 16.0, Tone::Side);
-        c.plate("sidebar.square", [MAIN_X - 16.0, 0.0, 16.0, HEIGHT], 0.0, Tone::Side);
-        c.log_as("sidebar", [0.0, 0.0, MAIN_X, HEIGHT]);
+        widgets::side(c, "sidebar", [0.0, 0.0, MAIN_X, HEIGHT]);
         c.text("sidebar.title", "Settings", 22.0, 18.0, text::TITLE, 600, 0.0, Tone::Text.rgba());
         let selected = match self.section {
             Section::World => 0,
@@ -207,19 +202,9 @@ impl Settings {
         };
         for (i, (label, icon)) in NAV.iter().enumerate() {
             let r = [12.0, 54.0 + 38.0 * i as f32, 204.0, 36.0];
-            let on = i == selected;
-            if on {
-                c.plate(&format!("nav.{}", NAV_IDS[i]), r, 9.0, Tone::Here);
-            } else if i < 3 && self.hover(&Hit::Nav(i)) {
-                c.plate(&format!("nav.{}.hover", NAV_IDS[i]), r, 9.0, Tone::Group);
-                c.hit(&format!("nav.{}", NAV_IDS[i]), r);
-            } else {
-                c.hit(&format!("nav.{}", NAV_IDS[i]), r);
-            }
-            let color = if on { Tone::Text } else { Tone::Soft };
-            c.icon_with(&format!("nav.{}.icon", NAV_IDS[i]), icon, 22.0, r[1] + 9.5, &[(Tone::Bare, color)]);
-            c.text(&format!("nav.{}", NAV_IDS[i]), label, 49.0, r[1] + 9.0, text::NORMAL, 400, 0.0, color.rgba());
-            self.hits.push(Hit::Nav(i), r);
+            let hover = i < 3 && self.hover(&Hit::Nav(i));
+            widgets::side_row(c, &format!("nav.{}", NAV_IDS[i]), r, (icon, label), i == selected, hover);
+            self.hits.add(Hit::Nav(i), r, corner::BUTTON);
         }
         c.text("sidebar.foot", "Edits ~/.config/spatil/spatil.toml", 22.0, 575.5, text::SMALL, 400, 0.0, Tone::Quiet.rgba());
     }
@@ -233,13 +218,7 @@ impl Settings {
     fn group(&self, c: &mut Canvas, id: &str, top: f32, heights: &[f32]) {
         let h: f32 = heights.iter().sum();
         c.plate(id, [260.0, top, 668.0, h], corner::PLATE, Tone::Group);
-        let mut y = top;
-        for (i, rh) in heights.iter().enumerate() {
-            y += rh;
-            if i + 1 < heights.len() {
-                c.plate(&format!("{id}.divider.{i}"), [260.0, y - 1.0, 668.0, 1.0], 0.0, over(Tone::White, 0.05, Tone::Group));
-            }
-        }
+        widgets::lines_between(c, id, [260.0, top, 668.0], heights, faint(0.05, Tone::Group));
     }
 
     fn switch(&mut self, c: &mut Canvas, id: &str, key: &'static str, x: f32, y: f32, on: bool) {
@@ -276,7 +255,7 @@ impl Settings {
             let chosen = (i == 1) == self.values.aether;
             c.plate(&format!("style.{i}"), card, corner::PLATE, Tone::Group);
             // The inset ring paints under the preview, so it shows only below it.
-            let ring = if chosen { (2.0, Tone::Text.rgba()) } else { (1.0, over(Tone::White, 0.06, Tone::Group)) };
+            let ring = if chosen { (2.0, Tone::Text.rgba()) } else { (1.0, faint(0.06, Tone::Group)) };
             c.panel(&format!("style.{i}.ring"), "outline", PanelInstance::outline(card, corner::PLATE, ring.0, with_canvas_alpha(c, ring.1)), None);
             c.layer();
             let preview = [card[0], card[1], 326.0, 150.0];
@@ -421,7 +400,7 @@ impl Settings {
         for i in 0..2 {
             let r = [618.0 + 152.0 * i as f32, 144.0, 142.0, 150.0];
             let chosen = (i == 1) == self.values.digital;
-            let ring = if chosen { Some((2.0, Tone::Text.rgba())) } else { Some((1.0, over(Tone::White, 0.06, Tone::Well))) };
+            let ring = if chosen { Some((2.0, Tone::Text.rgba())) } else { Some((1.0, faint(0.06, Tone::Well))) };
             widgets::card(c, &format!("face.{i}"), r, 10.0, Tone::Well.rgba(), ring);
             c.edge(r, 10.0, if chosen { Edge::Chosen } else { Edge::Plain });
             let label = if i == 0 { "Analog" } else { "Digital" };
@@ -432,7 +411,7 @@ impl Settings {
         c.icon("face.0.orb", "face-analog", 661.0, 177.5);
         let disc = [813.0, 177.5, 56.0, 56.0];
         c.plate("face.1.orb", disc, 28.0, Tone::OrbFace);
-        let ring = over(Tone::White, 0.10, Tone::OrbFace);
+        let ring = faint(0.10, Tone::OrbFace);
         c.panel("face.1.orb.ring", "outline", PanelInstance::outline(disc, 28.0, 1.0, with_canvas_alpha(c, ring)), None);
         let accent = ACCENTS[self.values.accent].1;
         let tw = c.measure("14:32", 14.0, 500, 0.0);
@@ -483,17 +462,15 @@ impl Settings {
         let sw = c.measure(status, text::ROW, 400, 0.0);
         c.text("model.status", status, dropdown_x - 16.0 - sw, 113.5 + dy, text::ROW, 400, 0.0, Tone::Quiet.rgba());
         c.text("key.title", "API key", 276.0, 166.0 + dy, text::NORMAL, 400, 0.0, Tone::Text.rgba());
-        let replace_w = c.measure("Replace", text::ROW, 400, 0.0) + 24.0;
+        let button = Button::new(Style::Icon(Some(Tone::Key)), "Replace").size(text::ROW).weight(400).pad(12.0);
+        let replace_w = button.width(c);
         let replace = [912.0 - replace_w, 159.0 + dy, replace_w, 32.0];
         let field = [replace[0] - 16.0 - 220.0, 159.0 + dy, 220.0, 32.0];
-        c.plate("key.field", field, 9.0, Tone::Side);
-        c.edge(field, 9.0, Edge::Plain);
+        Field::new(corner::BUTTON).on(Tone::Side).draw(c, "key.field", field);
         // The key itself is never shown or written: 22 bullets, as the design masks it.
         c.text("key.field.text", &"\u{2022}".repeat(22), field[0] + 12.0, field[1] + 7.5, text::ROW, 400, 2.0, Tone::Soft.rgba());
         let hover = self.hover(&Hit::Replace);
-        widgets::button(c, "key.replace", replace, corner::BUTTON, widgets::Style::Icon(Some(Tone::Key)), "", 0.0, 0, hover);
-        c.text("key.replace", "Replace", replace[0] + 12.0, replace[1] + 7.5, text::ROW, 400, 0.0, Tone::Text.rgba());
-        self.hits.push(Hit::Replace, replace);
+        button.place(c, &mut self.hits, "key.replace", replace, hover, Hit::Replace);
         // Voice
         c.text("voice.label", "Voice", 264.0, 219.0 + dy, text::SMALL, 500, 0.0, Tone::Quiet.rgba());
         self.group(c, "voice.group", 244.0 + dy, &[49.0, 58.0, 48.0]);
