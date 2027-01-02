@@ -4,7 +4,7 @@ use spatil_config::Corner;
 use spatil_hud::canvas::Canvas;
 use spatil_hud::icons::NONE;
 use spatil_hud::tone::{Edge, Tone, paint};
-use spatil_hud::widgets::{self, Style};
+use spatil_hud::widgets::{self, Button, Style, TwoLines};
 use spatil_hud::size::{corner, pad, text, width};
 
 use crate::card::{Destination, Panel, Slider, Target, Toggle};
@@ -163,12 +163,9 @@ impl Shell {
                 c.text(&format!("sign.{i}.more"), &more, left, line + 17.0, text::ROW, 400, 0.0, color);
             }
             let Some(stops) = sign.stops else { continue };
-            let w = c.measure("Stop", text::SMALL, 500, 0.0) + 24.0;
-            let stop = [x0 + 358.0 - w, y + 6.0, w, 34.0];
-            c.plate(&format!("sign.{i}.stop"), stop, corner::BUTTON, if watched { Tone::WatchedKey } else { Tone::Key });
-            widgets::centred_text(c, &format!("sign.{i}.stop"), "Stop", stop, text::SMALL, 500, color);
-            self.card.hits.push(stops, stop);
-            self.card.hits.round(stop, corner::BUTTON);
+            let stop = Button::new(Style::Icon(Some(if watched { Tone::WatchedKey } else { Tone::Key })), "Stop").pad(12.0);
+            let w = stop.width(c);
+            stop.place(c, &mut self.card.hits, &format!("sign.{i}.stop"), [x0 + 358.0 - w, y + 6.0, w, 34.0], false, stops);
         }
     }
 
@@ -185,12 +182,13 @@ impl Shell {
                 Some(id) => Target::Tray(id.clone()),
                 None => Target::Surface,
             };
-            let hover = entry.module.is_some() && self.hovering(&target);
-            widgets::button(c, &format!("tray.button.{i}"), rect, corner::BUTTON, Style::Icon(None), "", 0.0, 0, hover);
+            let (id, button) = (format!("tray.button.{i}"), Button::icon(None));
+            match entry.module {
+                Some(_) => self.button(c, &id, button, rect, target),
+                None => button.draw(c, &id, rect, false),
+            }
             c.pixmap(&format!("tray.icon.{i}"), &entry.key, [x + 7.0, top + 7.0, 18.0, 18.0]);
             if let Some(id) = entry.module.clone() {
-                self.card.hits.push(target, rect);
-                self.card.hits.round(rect, corner::BUTTON);
                 self.module_slots.push((id, rect));
             }
         }
@@ -204,8 +202,7 @@ impl Shell {
                 Target::Destination(dest) => (dest.icon(), dest.label()),
                 _ => ("apps", "Apps"),
             };
-            let fill = widgets::fill(Tone::Plate, self.hovering(&target));
-            c.plate(&format!("dest.{name}.plate"), rect, corner::PLATE, fill);
+            widgets::tile(c, &format!("dest.{name}.plate"), rect, self.hovering(&target));
             c.icon(&format!("dest.{name}.icon"), name, x + 31.0, top + 10.0);
             let alerts = if target == Target::Destination(Destination::Alerts) { self.agent.alerts } else { 0 };
             let label = if alerts > 0 { format!("{alerts} new") } else { label.to_string() };
@@ -216,8 +213,7 @@ impl Shell {
             }
             let w = c.measure(&label, text::DETAIL, 500, 0.0);
             c.text(&format!("dest.{name}.label"), &label, x + (81.0 - w) * 0.5, top + 35.0, text::DETAIL, 500, 0.0, Tone::Quiet.rgba());
-            self.card.hits.push(target, rect);
-            self.card.hits.round(rect, corner::PLATE);
+            self.card.hits.add(target, rect, corner::PLATE);
         }
     }
 
@@ -229,14 +225,12 @@ impl Shell {
 
     #[allow(clippy::too_many_arguments)]
     fn draw_tile_with(&mut self, c: &mut Canvas, [x, y, width]: [f32; 3], id: &str, icon: Option<(&str, bool)>, title: &str, detail: &str, leads: bool, target: &Target) {
-        c.plate(&format!("tile.{id}.plate"), [x, y, width, 58.0], corner::PLATE, widgets::fill(Tone::Plate, self.hovering(target)));
+        widgets::tile(c, &format!("tile.{id}.plate"), [x, y, width, 58.0], self.hovering(target));
         if let Some((icon, on)) = icon {
             c.icon_with(&format!("tile.{id}.icon"), icon, x + 21.0, y + 21.0, &[(Tone::Text, if on { Tone::OnAccent } else { Tone::Text })]);
         }
-        c.text(&format!("tile.{id}.title"), title, x + 58.0, y + 12.5, text::NORMAL, 500, 0.0, Tone::Text.rgba());
-        let room = width - if leads { 88.0 } else { 68.0 };
-        let (detail, _) = spatil_hud::text::fit(detail, &c.font, text::DETAIL, 400, room);
-        c.text(&format!("tile.{id}.detail"), &detail, x + 58.0, y + 30.5, text::DETAIL, 400, 0.0, Tone::Quiet.rgba());
+        let lines = TwoLines::new(title, detail).room(width - if leads { 88.0 } else { 68.0 });
+        lines.draw(c, [&format!("tile.{id}.title"), &format!("tile.{id}.detail")], [x + 58.0, y + 12.5]);
         if leads {
             c.icon(&format!("tile.{id}.chevron"), "chevron", x + width - 24.0, y + 22.0);
         }
@@ -298,8 +292,7 @@ impl Shell {
             let icon = mode.unwrap_or(PowerMode::Balanced).icon();
             c.icon_with("tile.power-mode.icon", icon, x + 20.5, y + 20.5, &[(Tone::Bare, Tone::Text)]);
             widgets::chip(c, "tile.power-mode.chip", [x + 10.0, y + 10.0, 38.0, 38.0], Tone::Key);
-            self.card.hits.push(Target::Battery, [x, y, TILE, 58.0]);
-            self.card.hits.round([x, y, TILE, 58.0], corner::PLATE);
+            self.card.hits.add(Target::Battery, [x, y, TILE, 58.0], corner::PLATE);
         } else {
             focus_place = [x, y, 178.0 + TILE];
         }
@@ -310,8 +303,7 @@ impl Shell {
         self.draw_tile_with(c, focus_place, "focus", Some(("focus", false)), "Focus", if focus { "On" } else { "Off" }, false, &Target::Focus);
         let ring_box = [x + 10.0, y + 10.0, 38.0, 38.0];
         widgets::chip(c, "tile.focus.chip", ring_box, chip_color(focus, false));
-        self.card.hits.push(Target::Focus, [x, y, width, 58.0]);
-        self.card.hits.round([x, y, width, 58.0], corner::PLATE);
+        self.card.hits.add(Target::Focus, [x, y, width, 58.0], corner::PLATE);
     }
 
     /// A tile whose service is absent: "Unavailable" on a chip with no ring; the chip
@@ -330,8 +322,7 @@ impl Shell {
         let arc = self.low_battery().map_or(Tone::Text.rgba(), |low| self.low_color(low));
         widgets::ring(c, "tile.battery.ring", ring_box, level, arc);
         widgets::chip(c, "tile.battery.chip", ring_box, Tone::Key);
-        self.card.hits.push(Target::Battery, [x, y, TILE, 58.0]);
-        self.card.hits.round([x, y, TILE, 58.0], corner::PLATE);
+        self.card.hits.add(Target::Battery, [x, y, TILE, 58.0], corner::PLATE);
     }
 
     fn draw_toggles(&mut self, c: &mut Canvas, x0: f32, top: f32) {
@@ -465,13 +456,12 @@ impl Shell {
         }
         for (place, id, icon, target) in [(0.0, "foot.settings", "settings", Target::Settings), (1.0, "foot.power", "power", Target::Power)] {
             let rect = [buttons_x + 42.0 * place, top + 10.0, 36.0, 36.0];
-            let hover = self.hovering(&target);
-            widgets::button(c, id, rect, corner::FOOT_BUTTON, Style::Icon(Some(Tone::Plate)), "", 0.0, 0, hover);
-            c.icon(&format!("{id}.icon"), icon, rect[0] + 9.5, rect[1] + 9.5);
-            if covered < 0.5 {
-                self.card.hits.push(target, rect);
-                self.card.hits.round(rect, corner::FOOT_BUTTON);
+            let button = Button::icon(Some(Tone::Plate)).round(corner::FOOT_BUTTON);
+            match covered < 0.5 {
+                true => self.button(c, id, button, rect, target),
+                false => button.draw(c, id, rect, self.hovering(&target)),
             }
+            c.icon(&format!("{id}.icon"), icon, rect[0] + 9.5, rect[1] + 9.5);
         }
         c.alpha = saved;
     }
