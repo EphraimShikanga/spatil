@@ -4,7 +4,7 @@ use spatil_config::Corner;
 use spatil_hud::canvas::{Align, Canvas, Run};
 use spatil_hud::render::panel::PanelInstance;
 use spatil_hud::tone::{Edge, Tone, paint};
-use spatil_hud::widgets::{self, over};
+use spatil_hud::widgets::{self, TwoLines, faint};
 use spatil_hud::size::{corner, height, pad, text, width};
 
 use crate::card::{Slider, Target};
@@ -106,9 +106,8 @@ impl Shell {
                         let output = &listing.outputs[i];
                         let chosen = Some(i) == listing.chosen;
                         self.row_area(c, &format!("output.{i}"), Target::SoundOutput(i), row, chosen);
-                        let own = if spatil_hud::icons::markup(output.icon).is_some_and(|m| m.contains(Tone::Text.design())) { Tone::Text } else { Tone::Soft };
-                        let want = if chosen { Tone::Text } else { Tone::Soft };
-                        c.icon_with(&format!("output.{i}.icon"), output.icon, x0 + 28.0, row[1] + 11.0, &[(own, want)]);
+                        let ink = if chosen { Tone::Text } else { Tone::Soft };
+                        widgets::device_icon(c, &format!("output.{i}.icon"), output.icon, [x0 + 28.0, row[1] + 11.0], ink);
                         c.text(&format!("output.{i}.name"), &output.name, x0 + 58.0, row[1] + 11.0, text::NORMAL, if chosen { 500 } else { 400 }, 0.0, Tone::Text.rgba());
                         if chosen {
                             c.icon("output.check", "check", x0 + 336.0, row[1] + 12.0);
@@ -139,7 +138,7 @@ impl Shell {
                 }
                 Section::Input => {
                     let rect = [x0 + pad::CARD, top, width::PLATE, height::ROW];
-                    let ring = over(Tone::White, 0.07, Tone::Card);
+                    let ring = faint(0.07, Tone::Card);
                     c.panel("input.row", "outline", PanelInstance::outline(rect, corner::ROW, 1.0, widgets::with_canvas_alpha(c, ring)), Some(ring));
                     c.edge(rect, corner::ROW, Edge::Plain);
                     self.icon_button(c, "input.icon", microphone(data.mic_muted), [x0 + 28.0, top + 12.0], Some(Target::Microphone), [x0 + pad::CARD, top, 40.0, 42.0]);
@@ -161,8 +160,7 @@ impl Shell {
 
     fn draw_spatial(&mut self, c: &mut Canvas, x0: f32, top: f32, h: f32) {
         widgets::group(c, "spatial.plate", x0, top, h);
-        c.text("spatial.title", "Spatial audio", x0 + 28.0, top + 12.0, text::NORMAL, 500, 0.0, Tone::Text.rgba());
-        c.text("spatial.detail", "Sound comes from where each window is", x0 + 28.0, top + 30.0, text::DETAIL, 400, 0.0, Tone::Quiet.rgba());
+        TwoLines::new("Spatial audio", "Sound comes from where each window is").draw(c, ["spatial.title", "spatial.detail"], [x0 + 28.0, top + 12.0]);
         let on = self.demo.spatial;
         self.switch_at(c, "spatial.switch", "spatial", [x0 + 316.0, top + 18.5, 36.0, 20.0], on, Target::SpatialSwitch);
         // Off fades the diagram to 40%.
