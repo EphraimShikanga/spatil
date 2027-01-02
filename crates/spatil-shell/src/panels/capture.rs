@@ -4,9 +4,9 @@ use spatil_config::Corner;
 use spatil_hud::canvas::{Align, Canvas};
 use spatil_hud::css3d::{self, M4};
 use spatil_hud::render::panel::PanelInstance;
-use spatil_hud::tone::{Edge, Tone, paint};
-use spatil_hud::widgets::{self, over, with_canvas_alpha};
-use spatil_hud::size::{LINE, corner, pad, text, width};
+use spatil_hud::tone::{Tone, paint};
+use spatil_hud::widgets::{self, Button, Style, faint, with_canvas_alpha};
+use spatil_hud::size::{corner, pad, text, width};
 
 use crate::card::Target;
 use crate::sample::{CaptureKind, CaptureTarget, DELAYS, DELAYS_S, Sound, Source};
@@ -186,8 +186,7 @@ impl Shell {
                     for (i, (label, r)) in ["Screenshot", "Recording"].iter().zip(segs).enumerate() {
                         let color = paint(if i == chosen { Tone::Text } else { Tone::Quiet });
                         widgets::centred_text(c, &format!("kind.{i}"), label, r, text::SMALL, 500, color);
-                        self.card.hits.push(Target::CaptureKind(i), r);
-                        self.card.hits.round(r, corner::BUTTON);
+                        self.card.hits.add(Target::CaptureKind(i), r, corner::BUTTON);
                     }
                 }
                 Section::Targets => {
@@ -200,11 +199,7 @@ impl Shell {
                         };
                         let chosen = if video { cap.video.target } else { cap.target } == target;
                         let hover = self.hovering(&Target::CaptureTarget(i)) && !chosen;
-                        let ring = chosen.then(|| (2.0, Tone::Text.rgba()));
-                        widgets::card(c, &format!("target.{i}"), rect, corner::PLATE, widgets::fill(Tone::Plate, hover), ring);
-                        if chosen {
-                            c.edge(rect, corner::PLATE, Edge::Chosen);
-                        }
+                        widgets::choice(c, &format!("target.{i}"), rect, widgets::fill(Tone::Plate, hover), chosen);
                         self.draw_capture_art(c, i, target, rect);
                         let label = match target {
                             CaptureTarget::Workspace if !self.capture_live() => DESIGN_WORKSPACE,
@@ -213,24 +208,18 @@ impl Shell {
                         let w = c.measure(label, text::SMALL, 500, 0.0);
                         let color = paint(if chosen { Tone::Text } else { Tone::Soft });
                         c.text(&format!("target.{i}.label"), label, rect[0] + (rect[2] - w) * 0.5, rect[1] + 71.5, text::SMALL, 500, 0.0, color);
-                        self.card.hits.push(Target::CaptureTarget(i), rect);
-                        self.card.hits.round(rect, corner::PLATE);
+                        self.card.hits.add(Target::CaptureTarget(i), rect, corner::PLATE);
                     }
                 }
                 Section::Options => {
-                    let group = [x0 + pad::CARD, top, width::PLATE, 134.0];
-                    c.plate("options.group", group, corner::PLATE, Tone::Plate);
-                    // `border-bottom: 1px solid rgba(255,255,255,.05)` under the first two rows.
-                    for (i, y) in [top + 44.0, top + 89.0].into_iter().enumerate() {
-                        c.plate(&format!("options.divider.{i}"), [x0 + pad::CARD, y, width::PLATE, LINE], 0.0, over(Tone::White, 0.05, Tone::Plate));
-                    }
+                    widgets::group(c, "options.group", x0, top, 134.0);
+                    widgets::lines_between(c, "options", [x0 + pad::CARD, top, width::PLATE], &[45.0, 45.0, 44.0], faint(0.05, Tone::Plate));
                     let (bh, _) = spatil_hud::text::css_box(&c.font, text::ROW, 400);
                     let label_top = |row: f32| row + (44.0 - bh) * 0.5;
                     c.text("delay.label", "Delay", x0 + 28.0, label_top(top), text::ROW, 400, 0.0, Tone::Text.rgba());
                     let hover = self.hovering(&Target::CaptureDelay);
                     let rect = widgets::dropdown(c, "delay.dropdown", x0 + 352.0, top + 8.0, 28.0, 8.0, Tone::Key, DELAYS[delay], text::SMALL, (10.0, 6.0, 8.0), ("chevron-down", 11.0), hover);
-                    self.card.hits.push(Target::CaptureDelay, rect);
-                    self.card.hits.round(rect, 8.0);
+                    self.card.hits.add(Target::CaptureDelay, rect, 8.0);
                     c.text("cursor.label", "Show the cursor", x0 + 28.0, label_top(top + 45.0), text::ROW, 400, 0.0, Tone::Text.rgba());
                     self.switch_at(c, "cursor.switch", "capture-cursor", [x0 + 316.0, top + 57.0, 36.0, 20.0], cursor, Target::CaptureCursor);
                     if video {
@@ -243,9 +232,8 @@ impl Shell {
                 Section::Primary => {
                     let rect = [x0 + pad::CARD, top, width::PLATE, 42.0];
                     let (primary, hint) = self.capture_primary();
-                    widgets::button(c, "primary", rect, corner::CARD_BUTTON, widgets::Style::Primary, &primary, text::NORMAL, 600, false);
-                    self.card.hits.push(Target::CapturePrimary, rect);
-                    self.card.hits.round(rect, corner::CARD_BUTTON);
+                    let button = Button::new(Style::Primary, &primary).size(text::NORMAL).weight(600).round(corner::CARD_BUTTON);
+                    self.button(c, "primary", button, rect, Target::CapturePrimary);
                     c.paragraph("hint", &hint, x0 + pad::CARD, top + 48.0, width::PLATE, text::LABEL, 400, HINT_LINE, Tone::Quiet.rgba(), Align::Center);
                     if let Some(remark) = self.capture_remark() {
                         let under = top + 48.0 + HINT_LINE * self.capture_hint_lines() as f32;
@@ -266,8 +254,7 @@ impl Shell {
         for (i, (sound, rect)) in Sound::ALL.into_iter().zip(segs).enumerate() {
             let color = paint(if i == chosen { Tone::Text } else { Tone::Quiet });
             widgets::centred_text(c, &format!("sound.{i}"), sound.label(), rect, text::SMALL, 500, color);
-            self.card.hits.push(Target::CaptureSound(i), rect);
-            self.card.hits.round(rect, 7.0);
+            self.card.hits.add(Target::CaptureSound(i), rect, 7.0);
         }
     }
 
