@@ -3,7 +3,7 @@
 use spatil_hud::icons;
 use spatil_hud::text;
 use spatil_hud::tone::{self, Edge, Tone};
-use spatil_hud::size::{self, height};
+use spatil_hud::size::{self, corner, gap, height, pad};
 use spatil_services::tray::TrayPixmap;
 
 use crate::state::window_back::words_over;
@@ -26,7 +26,8 @@ const WIDEST_TITLE: f32 = 360.0;
 const BUTTON: f32 = height::BANNER_BUTTON;
 const PAD: [f32; 3] = [20.0, 14.0, 16.0];
 const GAP: f32 = 12.0;
-const RADIUS: f32 = 16.0;
+/// Round the button the keys are on.
+const RING: f32 = 5.0;
 /// Room for the shadow around it.
 pub(crate) const AROUND: f32 = 26.0;
 /// From the window's bottom edge.
@@ -87,33 +88,33 @@ pub(crate) fn draw(look: &Look) -> Option<Plate> {
     look.tones.wear();
     let font = look.font.as_str();
     let (title, title_w) = text::fit(&format!("{} isn\u{2019}t responding", look.app), font, TITLE, 500, WIDEST_TITLE);
-    let widths = ["Wait", "Close it"].map(|label| text::measure(label, font, LABEL, 500) + 36.0);
+    let widths = ["Wait", "Close it"].map(|label| text::measure(label, font, LABEL, 500) + 2.0 * pad::CARD_BUTTON);
     let first = PAD[0] + 16.0 + 10.0 + title_w + 24.0;
-    let wide = first + widths[0] + 10.0 + widths[1] + PAD[2];
+    let wide = first + widths[0] + gap::CARD_BUTTONS + widths[1] + PAD[2];
     let small: Vec<Vec<String>> = look.small.iter().map(|words| text::wrap(words, font, SMALL, 400, WIDEST_SMALL.min(wide - 2.0 * PAD[0]), 3)).collect();
     let more: f32 = small.iter().map(|lines| GAP + lines.len() as f32 * SMALL_LINE).sum();
     let size = [wide.ceil(), (2.0 * PAD[1] + BUTTON + more).ceil()];
-    let buttons = [[first, PAD[1], widths[0], BUTTON], [first + widths[0] + 10.0, PAD[1], widths[1], BUTTON]];
+    let buttons = [[first, PAD[1], widths[0], BUTTON], [first + widths[0] + gap::CARD_BUTTONS, PAD[1], widths[1], BUTTON]];
 
     let mut shapes = String::new();
     // A blur, as rings that add up.
     for i in 0..13 {
         let out = i as f32 * 2.0 - 4.0;
-        shapes += &rounded([-out, 6.0 - out, size[0] + 2.0 * out, size[1] + 2.0 * out], RADIUS + out, Tone::Black, 0.045);
+        shapes += &rounded([-out, 6.0 - out, size[0] + 2.0 * out, size[1] + 2.0 * out], corner::NOTE + out, Tone::Black, 0.045);
     }
-    shapes += &rounded([0.0, 0.0, size[0], size[1]], RADIUS, SURFACE, 1.0);
+    shapes += &rounded([0.0, 0.0, size[0], size[1]], corner::NOTE, SURFACE, 1.0);
     shapes += &match look.tones.more {
-        true => edge([0.0, 0.0, size[0], size[1]], RADIUS),
-        false => outline([0.5, 0.5, size[0] - 1.0, size[1] - 1.0], RADIUS - 0.5, 1.0, Tone::White, 0.1),
+        true => edge([0.0, 0.0, size[0], size[1]], corner::NOTE),
+        false => outline([0.5, 0.5, size[0] - 1.0, size[1] - 1.0], corner::NOTE - 0.5, 1.0, Tone::White, 0.1),
     };
     for (rect, choice) in buttons.into_iter().zip([Choice::Wait, Choice::Close]) {
-        shapes += &rounded(rect, 12.0, if look.lit == Some(choice) { LIT } else { KEY }, 1.0);
+        shapes += &rounded(rect, corner::CARD_BUTTON, if look.lit == Some(choice) { LIT } else { KEY }, 1.0);
         if look.tones.more {
-            shapes += &edge(rect, 12.0);
+            shapes += &edge(rect, corner::CARD_BUTTON);
         }
         if look.ring == Some(choice) {
             let [x, y, w, h] = rect;
-            shapes += &outline([x - 5.0, y - 5.0, w + 10.0, h + 10.0], 17.0, 2.0, ACCENT, 1.0);
+            shapes += &outline([x - RING, y - RING, w + 2.0 * RING, h + 2.0 * RING], corner::CARD_BUTTON + RING, 2.0, ACCENT, 1.0);
         }
     }
     let [sign_x, sign_y] = [PAD[0], PAD[1] + BUTTON / 2.0 - 8.0];
@@ -133,7 +134,7 @@ pub(crate) fn draw(look: &Look) -> Option<Plate> {
     };
     write(&title, [PAD[0] + 26.0, PAD[1]], BUTTON, TITLE, 500, INK);
     for (rect, label) in buttons.iter().zip(["Wait", "Close it"]) {
-        write(label, [rect[0] + 18.0, rect[1]], BUTTON, LABEL, 500, INK);
+        write(label, [rect[0] + pad::CARD_BUTTON, rect[1]], BUTTON, LABEL, 500, INK);
     }
     let mut y = PAD[1] + BUTTON;
     for lines in &small {
