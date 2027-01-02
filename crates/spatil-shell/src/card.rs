@@ -768,7 +768,7 @@ impl Shell {
         }
     }
 
-    /// The parent recedes from its own rect into the band, darkening to `#12151A`.
+    /// The parent recedes from its own rect into the band, darkening on the way.
     fn card_band(&self, corner: Corner, orb: [f32; 4], card: [f32; 4], open: f32) -> Band {
         let t = ease(self.card.band.value);
         if t <= 0.002 {
@@ -788,7 +788,7 @@ impl Shell {
         Band { rect, alpha: open * t.min(1.0), fill, highlight }
     }
 
-    /// "<Name> isn't built yet": 12/400 `#9AA3AF`, no plate, in the gap above the Foot.
+    /// "<Name> isn't built yet": quiet words without a plate, in the gap above the Foot.
     fn draw_note(&mut self, c: &mut Canvas, card: [f32; 4], corner: Corner, open: f32) {
         let Some((text, _)) = self.card.note.clone() else {
             return;

@@ -61,7 +61,7 @@ pub enum HeadEnd<'a> {
     DisabledSwitch,
     /// A switch the panel eases itself, and what it does.
     SwitchAt(f32, Target),
-    /// A text button (12/500 `#9AA3AF`, padding 10, 30 tall).
+    /// A button that is only words.
     Action(&'a str),
     /// A plain label in the same place (the Map's world mode).
     Label(&'a str),
@@ -149,7 +149,7 @@ impl Shell {
         }
     }
 
-    /// A right-aligned text button (12/400 `#9AA3AF`, 28 tall) ending at `right`.
+    /// A button that is only words, ending at `right`.
     pub(crate) fn text_link(&mut self, c: &mut Canvas, id: &str, label: &str, right: f32, top: f32, target: Target) {
         let w = c.measure(label, text::SMALL, 400, 0.0);
         let rect = [right - w, top, w, height::WORDS];

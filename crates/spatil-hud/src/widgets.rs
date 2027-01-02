@@ -263,8 +263,7 @@ fn slider_in(c: &mut Canvas, id: &str, track: Rect, value: f32, [bar, handle]: [
     c.plate(&format!("{id}.fill"), [track[0], track[1], track[2] * v, track[3]], 3.0, bar);
     let knob = slider_knob(track, v);
     // `box-shadow: 0 1px 4px rgba(0,0,0,.5)`
-    let mut shadow = [0.0, 0.0, 0.0, 0.5];
-    shadow[3] *= c.alpha;
+    let shadow = with_alpha(Tone::Black.rgba(), 0.5 * c.alpha);
     let drop = PanelInstance::drop([knob[0], knob[1] + 1.0, 16.0, 16.0], 8.0, 4.0, shadow);
     c.panel(&format!("{id}.knob.shadow"), "shadow", drop, None);
     c.plate(&format!("{id}.knob"), knob, 8.0, handle);
@@ -359,7 +358,7 @@ impl TextInput {
     }
 }
 
-/// 38px tall, radius 10, `#0F1216`, 12px padding, 13px text; the caret does not blink.
+/// A dark well to type in; the caret does not blink.
 /// `ringed`: the keys' ring is round it, in place of its own.
 pub fn text_input(c: &mut Canvas, id: &str, rect: Rect, input: &TextInput, focused: bool, ringed: bool) {
     c.plate(id, rect, 10.0, Tone::Well);
@@ -390,7 +389,7 @@ pub enum Style {
     Accent,
     /// The one thing a panel is for: dark text on white.
     Primary,
-    /// No plate; `#9AA3AF` text that brightens on hover.
+    /// No plate; quiet words that brighten under the pointer.
     Text,
     /// A plate in this colour (or none until hovered), around an icon.
     Icon(Option<Tone>),
@@ -434,7 +433,7 @@ pub fn button(c: &mut Canvas, id: &str, rect: Rect, radius: f32, style: Style, l
     centred_text(c, id, label, rect, size, weight, color);
 }
 
-// ---- Level ring: r 17.75, stroke 2.5, track #3F4349, around a 30px chip ----
+// ---- Level ring: r 17.75, stroke 2.5, around a 30px chip ----
 
 pub fn ring(c: &mut Canvas, id: &str, rect: Rect, level: f32, arc: [f32; 4]) {
     let mut track = Tone::RingTrack.rgba();
@@ -485,7 +484,6 @@ pub fn section_label(c: &mut Canvas, id: &str, x: f32, top: f32, right: f32, lab
     }
     if rule {
         let x0 = x + w + 10.0;
-        // rgba(255,255,255,.07) over #171B22
         c.plate(&format!("{id}.rule"), [x0, top + 7.0, end - x0, LINE], 0.0, over(Tone::White, 0.07, Tone::Card));
     }
     w
@@ -567,7 +565,7 @@ pub fn chip_width(c: &Canvas, label: &str) -> f32 {
     c.measure(label, text::SMALL, 500, 0.0) + 24.0
 }
 
-/// A selectable pill: `#2E333B`/`#F2F4F8` when selected, `#1D2128`/`#C9CFD8` otherwise.
+/// A selectable pill: lighter, with stronger words, when selected.
 pub fn pill(c: &mut Canvas, id: &str, rect: Rect, label: &str, selected: bool, hover: bool) {
     let (bg, fg) = if selected { (Tone::Chosen, Tone::Text) } else { (Tone::Plate, Tone::Soft) };
     c.plate(id, rect, rect[3] * 0.5, fill(bg, hover && !selected));
@@ -628,7 +626,7 @@ pub fn step_mark(c: &mut Canvas, id: &str, rect: Rect, step: Step) {
 
 // ---- Swatches ----
 
-/// A colour disc; the chosen one has a 2px gap in `gap` and a 2px `#F2F4F8` ring around it.
+/// A colour disc; the chosen one has a 2px gap in `gap` and a 2px light ring around it.
 pub fn swatch(c: &mut Canvas, id: &str, rect: Rect, color: [f32; 4], selected: bool, gap: [f32; 4]) {
     let r = rect[2] * 0.5;
     if selected {
@@ -723,7 +721,7 @@ pub const MONTHS: [&str; 12] = [
 
 // ---- Grouped rows: a plate with 1px dividers between rows ----
 
-/// Dividers between rows of `heights` in `group`, inset `left`/`right`, white 6% over `#1D2128`.
+/// Dividers between rows of `heights` in `group`, inset `left`/`right`.
 pub fn dividers(group: Rect, top_pad: f32, heights: &[f32], left: f32, right: f32) -> Vec<Rect> {
     let mut y = group[1] + top_pad;
     let mut out = Vec::new();

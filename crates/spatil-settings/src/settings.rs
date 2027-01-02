@@ -1,12 +1,12 @@
 //! The sections the design draws (World, The orb, Agent), on the HUD toolkit.
 
-use spatil_config::{ACCENTS, AGENT_NAME, IDLE_CHOICES, SpatilConfig, edit};
+use spatil_config::{ACCENTS, AGENT_NAME, Aether, IDLE_CHOICES, SpatilConfig, Strata, edit};
 use spatil_hud::canvas::{Align, Canvas};
 use spatil_hud::css3d::{self, M4};
 use spatil_hud::menu::{MenuNode, MenuRuntime, Toggle};
 use spatil_hud::render::panel::PanelInstance;
 use spatil_hud::tone::{Edge, Tone, paint};
-use spatil_hud::widgets::{self, HitList, Switches, hex, mix, over, with_canvas_alpha};
+use spatil_hud::widgets::{self, HitList, Switches, hex, mix, over, with_alpha, with_canvas_alpha};
 use spatil_hud::size::{corner, text};
 
 pub const WIDTH: f32 = 960.0;
@@ -86,11 +86,12 @@ pub struct Values {
 impl Values {
     /// The design's own values.
     pub fn design() -> Self {
+        let strata = Strata::default();
         Self {
             aether: false,
             shadows: true,
-            floor: "#2A2A30".into(),
-            space: "#0A0A0C".into(),
+            floor: strata.grid_color,
+            space: strata.void_color,
             corner: 3,
             small_clock: false,
             digital: false,
@@ -312,18 +313,19 @@ impl Settings {
     /// (origin 50% 0%), and three windows with their own `perspective(300px)`.
     fn strata_preview(&mut self, c: &mut Canvas, p: [f32; 4]) {
         let clip = [p[0], p[1], p[2], p[3] + 14.0];
+        let space = hex(&Strata::default().void_color);
         c.begin_clip(p);
-        c.panel("style.0.preview", "plate", PanelInstance::fill(clip, corner::PLATE, hex("#0A0A0C")).clipped(clip, corner::PLATE), Some(hex("#0A0A0C")));
+        c.panel("style.0.preview", "plate", PanelInstance::fill(clip, corner::PLATE, space).clipped(clip, corner::PLATE), Some(space));
         let parent = M4::translate(p[0] as f64, p[1] as f64, 0.0).mul(&css3d::perspective(380.0, [163.0, 0.0]));
         c.log_as("style.0.preview", p);
         let floor_w = 326.0 * 1.8;
         let fm = parent.mul(&css3d::element([-130.4, 50.0], M4::rotate_x(66.0), [floor_w / 2.0, 110.0]));
         let mut line = Tone::White.rgba();
         line[3] = 0.09;
-        let floor = PanelInstance::grid([0.0, 0.0, floor_w as f32, 110.0], 0.0, 24.0, 1.0, line).over(hex("#0A0A0C")).clipped(clip, corner::PLATE);
+        let floor = PanelInstance::grid([0.0, 0.0, floor_w as f32, 110.0], 0.0, 24.0, 1.0, line).over(space).clipped(clip, corner::PLATE);
         c.panel_logged("style.0.floor", "projected", floor.projected(fm.plane()), css3d::bounds(&fm.corners(floor_w, 110.0)), None);
-        for (j, (x, y, w, h, color, yaw)) in
-            [(96.0, 36.0, 70.0, 48.0, "#242A33", 24.0), (172.0, 30.0, 80.0, 54.0, "#2B313B", 0.0), (258.0, 36.0, 70.0, 48.0, "#242A33", -24.0)]
+        for (j, (x, y, w, h, tone, yaw)) in
+            [(96.0, 36.0, 70.0, 48.0, Tone::ArtStrataAside, 24.0), (172.0, 30.0, 80.0, 54.0, Tone::ArtStrata, 0.0), (258.0, 36.0, 70.0, 48.0, Tone::ArtStrataAside, -24.0)]
                 .into_iter()
                 .enumerate()
         {
@@ -333,8 +335,8 @@ impl Settings {
             shadow[3] = 0.5;
             let local = [0.0, 0.0, w as f32, h as f32];
             c.panel(&format!("style.0.window.{j}.shadow"), "shadow", PanelInstance::shadow(local, 3.0, 0.0, 14.0, 18.0, shadow).projected(m.plane()).clipped(clip, corner::PLATE), None);
-            let plate = PanelInstance::fill(local, 3.0, hex(color)).projected(m.plane()).clipped(clip, corner::PLATE);
-            c.panel_logged(&format!("style.0.window.{j}"), "projected", plate, css3d::bounds(&m.corners(w, h)), Some(hex(color)));
+            let plate = PanelInstance::fill(local, 3.0, tone.rgba()).projected(m.plane()).clipped(clip, corner::PLATE);
+            c.panel_logged(&format!("style.0.window.{j}"), "projected", plate, css3d::bounds(&m.corners(w, h)), Some(tone.rgba()));
         }
         c.end_clip();
     }
@@ -342,21 +344,21 @@ impl Settings {
     /// The Aether card's picture: a two-lattice dot field and three panes at depth.
     fn aether_preview(&mut self, c: &mut Canvas, p: [f32; 4]) {
         let clip = [p[0], p[1], p[2], p[3] + 14.0];
+        let aether = Aether::default();
+        let space = hex(&aether.void_color);
         c.begin_clip(p);
-        c.panel("style.1.preview", "plate", PanelInstance::fill(clip, corner::PLATE, hex("#0F0F11")).clipped(clip, corner::PLATE), Some(hex("#0F0F11")));
+        c.panel("style.1.preview", "plate", PanelInstance::fill(clip, corner::PLATE, space).clipped(clip, corner::PLATE), Some(space));
         c.log_as("style.1.preview", p);
-        let mut far = mix(hex("#0F0F11"), [0.0; 4], 0.0);
+        let mut far = mix(space, [0.0; 4], 0.0);
         far = [far[0], far[1], far[2], 1.0];
-        let mut d2 = [209.0f32, 209.0, 214.0].map(|v| v / 255.0);
-        d2 = d2.map(|v| if v <= 0.04045 { v / 12.92 } else { ((v + 0.055) / 1.055).powf(2.4) });
-        let dot = |a: f32| [d2[0], d2[1], d2[2], a];
+        let dot = |a: f32| with_alpha(hex(&aether.particle_color), a);
         // The second background layer lies under the first.
         c.panel("style.1.field.1", "dots", PanelInstance::dots(p, [23.0, 19.0], [15.0, 11.0], [0.8, 1.2], dot(0.4)).over(far), None);
         c.panel("style.1.field", "dots", PanelInstance::dots(p, [37.0, 29.0], [4.0, 6.0], [1.0, 1.5], dot(0.75)).over(far), None);
         for (j, (x, y, w, h, fill, fa, ring, scale, opacity)) in [
-            (70.0, 40.0, 92.0, 62.0, "#1C2028", 0.92, 0.06, 0.78, 0.6),
-            (150.0, 32.0, 104.0, 70.0, "#20252E", 0.95, 0.08, 1.0, 1.0),
-            (236.0, 46.0, 92.0, 62.0, "#1C2028", 0.92, 0.06, 0.88, 0.8),
+            (70.0, 40.0, 92.0, 62.0, Tone::ArtAetherAside, 0.92, 0.06, 0.78, 0.6),
+            (150.0, 32.0, 104.0, 70.0, Tone::ArtAether, 0.95, 0.08, 1.0, 1.0),
+            (236.0, 46.0, 92.0, 62.0, Tone::ArtAetherAside, 0.92, 0.06, 0.88, 0.8),
         ]
         .into_iter()
         .enumerate()
@@ -366,9 +368,9 @@ impl Settings {
             let mut ring_c = Tone::White.rgba();
             ring_c[3] = ring * opacity;
             c.panel(&format!("style.1.window.{j}.ring"), "ring", PanelInstance::ring(r, 4.0 * scale, scale, ring_c), None);
-            let mut f = hex(fill);
+            let mut f = fill.rgba();
             f[3] = fa * opacity;
-            c.panel(&format!("style.1.window.{j}"), "plate", PanelInstance::fill(r, 4.0 * scale, f), Some(hex(fill)));
+            c.panel(&format!("style.1.window.{j}"), "plate", PanelInstance::fill(r, 4.0 * scale, f), Some(fill.rgba()));
         }
         c.end_clip();
     }
@@ -396,8 +398,9 @@ impl Settings {
         let label_w = c.measure("When focused", text::DETAIL, 400, 0.0);
         c.text("focused.title", "When focused", track[0] - 10.0 - label_w, 114.0, text::DETAIL, 400, 0.0, Tone::Quiet.rgba());
         let screen = [276.0, 144.0, 294.0, 150.0];
-        c.plate("corner.screen", screen, 8.0, hex("#0A0A0C"));
-        let ring = mix(hex("#0A0A0C"), Tone::White.rgba(), 0.10);
+        let space = hex(&Strata::default().void_color);
+        c.plate("corner.screen", screen, 8.0, space);
+        let ring = mix(space, Tone::White.rgba(), 0.10);
         c.panel("corner.screen.ring", "outline", PanelInstance::outline(screen, 8.0, 1.0, with_canvas_alpha(c, ring)), None);
         for (i, (x, y)) in [(286.0, 154.0), (538.0, 154.0), (286.0, 262.0), (538.0, 262.0)].into_iter().enumerate() {
             let r = [x, y, 22.0, 22.0];

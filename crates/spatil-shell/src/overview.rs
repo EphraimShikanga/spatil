@@ -136,7 +136,6 @@ impl Shell {
             let watched = sign.mark == Mark::Watched;
             c.plate(&format!("sign.{i}"), rect, 13.0, if watched { Tone::Watched } else { Tone::Plate });
             if watched {
-                // `inset 0 0 0 1px rgba(245,165,36,.22)` over the row's own #231E16.
                 let ring = widgets::over(Tone::Amber, 0.22, Tone::Watched);
                 c.panel(&format!("sign.{i}.ring"), "outline", PanelInstance::outline(rect, 13.0, 1.0, widgets::with_canvas_alpha(c, ring)), Some(ring));
             }
@@ -315,7 +314,7 @@ impl Shell {
         self.card.hits.round([x, y, width, 58.0], corner::PLATE);
     }
 
-    /// A tile whose service is absent: "Unavailable" on a `#2B3037` chip with no ring; the chip
+    /// A tile whose service is absent: "Unavailable" on a chip with no ring; the chip
     /// takes no clicks, the text area still pushes `text`'s panel.
     fn draw_absent_tile(&mut self, c: &mut Canvas, id: &str, x: f32, y: f32, title: &str, text: Target) {
         self.draw_tile(c, [x, y], id, false, title, "Unavailable", true, &text);

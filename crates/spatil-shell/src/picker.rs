@@ -2,7 +2,7 @@
 
 use spatil_hud::canvas::{Align, Canvas};
 use spatil_hud::tone::{Edge, Tone};
-use spatil_hud::widgets::{Style, button, card, inside};
+use spatil_hud::widgets::{Style, button, card, inside, with_alpha};
 use spatil_hud::size::{corner, gap, height, pad, text};
 
 use crate::choosing::{INK, KEY, QUIET, surface};
@@ -259,7 +259,7 @@ impl Picker {
 
     pub fn draw(&self, c: &mut Canvas, screen: [f32; 4], dim: f32, over: Option<Hit>) {
         let layout = self.layout(screen, &c.font.clone());
-        c.plate("picker.shade", screen, 0.0, [0.0, 0.0, 0.0, dim]);
+        c.plate("picker.shade", screen, 0.0, with_alpha(Tone::Black.rgba(), dim));
         let card = layout.card;
         surface(c, "picker", card, corner::CARD);
         let (x, inner) = (card[0] + MARGIN, card[2] - 2.0 * MARGIN);

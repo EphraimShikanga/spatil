@@ -55,7 +55,7 @@ pub fn draw_area(c: &mut Canvas, screen: [f32; 4], area: [f32; 4], pixels: (u32,
     let [x, y, w, h] = area;
     // One shape, as wide as the screen: four plates would show light seams where they meet.
     let wide = screen[2] + screen[3];
-    let shade = [0.0, 0.0, 0.0, dim];
+    let shade = with_alpha(Tone::Black.rgba(), dim);
     let beyond = [x - wide, y - wide, w + 2.0 * wide, h + 2.0 * wide];
     c.panel("area.shade", "outline", PanelInstance::outline(beyond, 0.0, wide, shade), None);
     // Outside the area, so nothing of it is covered, except where the screen ends.

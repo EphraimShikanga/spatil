@@ -173,7 +173,6 @@ impl Shell {
                     for (n, device) in self.bt_rows(BtState::Connected).iter().enumerate() {
                         let y = top + (CONNECTED_ROW + 1.0) * n as f32;
                         if n > 0 {
-                            // rgba(255,255,255,.06) over the group's #1D2128
                             c.plate(&format!("connected.divider.{}", n - 1), [x0 + 72.0, y - 1.0, 280.0, LINE], 0.0, over(Tone::White, 0.06, Tone::Plate));
                         }
                         self.bt_row(c, row, x0, y, CONNECTED_ROW, device, Tone::Key);

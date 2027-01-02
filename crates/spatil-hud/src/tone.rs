@@ -129,6 +129,11 @@ tones! {
     ArtHere "#252A33" "#7C8694",
     ArtNear "#2C323C" "#59626F",
     ArtFar "#20242B" "#454D59",
+    /// The windows in the pictures of the two worlds: in Strata, in Aether.
+    ArtStrata "#2B313B" "#2B313B",
+    ArtStrataAside "#242A33" "#242A33",
+    ArtAether "#20252E" "#20252E",
+    ArtAetherAside "#1C2028" "#1C2028",
     ArtSlab "#1D2128" "#1D2128",
     ArtSlabChosen "#2E333B" "#2E333B",
     ArtSlabEdge "#14171C" "#14171C",
@@ -140,6 +145,15 @@ tones! {
     PeepsFar "#181B21" "#0F1216",
     /// The orb's face in a picture of it.
     OrbFace "#12161C" "#12161C",
+    /// Under the pointer, and while you are away.
+    OrbFaceHover "#1A1F27" "#1A1F27",
+    OrbFaceAway "#0C0E12" "#0C0E12",
+    OrbHand "#F3F5F8" "#F3F5F8",
+    OrbHandAway "#D7E3F2" "#D7E3F2",
+    /// The middle of its hands, and round its dots.
+    OrbDark "#0B0D10" "#0B0D10",
+    /// Where a record's cover goes while there is none.
+    NoCover "#C2703D" "#C2703D",
 
     // The Settings window.
     Window "#15181E" "#0B0D11",

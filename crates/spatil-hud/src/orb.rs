@@ -44,28 +44,27 @@ pub struct OrbPalette {
 }
 
 impl OrbPalette {
-    /// The hover and ambient faces are the design's hexes for its own `#12161C`, scaled with
-    /// whatever `orb_color` is set to.
+    /// The faces under the pointer and while you are away are as far from `orb_color` as the
+    /// design's are from its own face.
     fn new(body: [f32; 4]) -> Self {
         let rest = Tone::OrbFace.rgba();
-        let follow = |hex: &str| {
-            let c = parse_hex_color(hex);
+        let follow = |tone: Tone| {
+            let c = tone.rgba();
             std::array::from_fn(|i| if i == 3 { 1.0 } else { c[i] * body[i] / rest[i].max(1e-4) })
         };
         Self {
-            face_hover: follow("#1A1F27"),
-            face_ambient: follow("#0C0E12"),
-            hand_ambient: parse_hex_color("#D7E3F2"),
+            face_hover: follow(Tone::OrbFaceHover),
+            face_ambient: follow(Tone::OrbFaceAway),
+            hand_ambient: Tone::OrbHandAway.rgba(),
             card_fill: Tone::Card.rgba(),
             card_highlight: Tone::CardLine.rgba(),
             ink: Tone::Text.rgba(),
-            hand_ink: parse_hex_color("#F3F5F8"),
-            dark: parse_hex_color("#0B0D10"),
+            hand_ink: Tone::OrbHand.rgba(),
+            dark: Tone::OrbDark.rgba(),
             amber: Tone::Amber.rgba(),
             red: Tone::Red.rgba(),
             quiet: Tone::Quiet.rgba(),
-            // The crown's placeholder art, until real art loads.
-            deep: parse_hex_color("#C2703D"),
+            deep: Tone::NoCover.rgba(),
         }
     }
 }

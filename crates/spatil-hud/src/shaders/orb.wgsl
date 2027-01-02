@@ -48,7 +48,7 @@ struct OrbUniform {
     face_hover: vec4<f32>,
     face_ambient: vec4<f32>,
     hand_ambient: vec4<f32>,
-    // The card surface's fill and its 1px top highlight (`#171B22`, `#25292F`).
+    // The card surface's fill and its 1px top highlight.
     card_fill: vec4<f32>,
     card_highlight: vec4<f32>,
     // The receded parent: rect px; alpha, radius px, shadow alpha, 0; fill; highlight.
@@ -408,7 +408,7 @@ fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
 
     let face = fill(d - 1.0, aa);
     if (face > 0.0) {
-        // #12161C at rest, #1A1F27 hovered, #0C0E12 ambient, all flat.
+        // At rest, under the pointer and while you are away, all flat.
         let lift = orb.hover * (1.0 - ambient) * (1.0 - orb.open);
         let face_rgb = mix(mix(body, orb.face_hover.rgb, lift), orb.face_ambient.rgb, ambient);
         var f = vec4<f32>(face_rgb, face * orb.body_color.a);

@@ -124,7 +124,6 @@ impl Shell {
                 Section::Label => {
                     let w = c.text("others.label", "OTHER NETWORKS", x0 + pad::LABEL, y + 2.0, text::LABEL, 500, 0.6, Tone::Quiet.rgba());
                     let rule_x = x0 + pad::LABEL + w + 10.0;
-                    // rgba(255,255,255,.07) over #171B22
                     c.plate("others.rule", [rule_x, y + 9.0, x0 + 362.0 - rule_x, LINE], 0.0, Tone::Divider);
                 }
                 Section::List => self.draw_wifi_list(c, x0, y, data),
