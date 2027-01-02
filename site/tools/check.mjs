@@ -96,7 +96,9 @@ check('visual keys have a preview', (await js(`document.querySelectorAll('[data-
 await js(`(() => { const i = document.querySelector('[data-preview-key="shell.accent"] input'); i.value = '#ff0000'; i.dispatchEvent(new Event('input')); })()`);
 check('a preview writes the line to copy', (await js(`document.querySelector('[data-preview-key="shell.accent"] [data-line]').textContent`)) === 'accent = "#ff0000"');
 check('the orb preview takes the colour', await js(`!!document.querySelector('[data-preview-key="shell.orb_color"] [data-pic] [fill="#ff0000"], [data-preview-key="shell.orb_color"] [data-pic] [stroke="#ff0000"]')`));
+check('the outline preview takes the accent', await js(`document.querySelector('[data-preview-key="input.focus_border_color"] [data-pic] .front').getAttribute('style').includes('#ff0000') && document.querySelector('[data-preview-key="input.focus_border_color"] input').value === '#ff0000' && document.querySelector('[data-preview-key="input.focus_border_color"] [data-line]').textContent === 'focus_border_color = "accent"'`));
 await js(`document.querySelector('[data-preview-key="shell.accent"] [data-reset]').click()`);
+check('and the default accent again', await js(`document.querySelector('[data-preview-key="input.focus_border_color"] input').value === '#4a90e2'`));
 check('reset puts the default back', (await js(`document.querySelector('[data-preview-key="shell.accent"] [data-reset]').hidden`)) === true);
 
 await go('/docs/configure/keybindings/');
