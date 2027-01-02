@@ -7,12 +7,11 @@ use spatil_config::{AGENT_NAME, Corner};
 use spatil_hud::motion::{Tween, cubic_bezier};
 use spatil_hud::time::curve::{EASE, EASE_OUT, SETTLES};
 use spatil_hud::render::HudRenderer;
-use spatil_hud::render::panel::PanelInstance;
-use spatil_hud::render::text::TextRun;
+use spatil_hud::canvas::Canvas;
 use spatil_hud::text::REGULAR;
 use spatil_hud::tone::{Edge, Look, Tone};
-use spatil_hud::widgets::{inside, with_alpha};
-use spatil_hud::size::{corner, gap, height, pad, text};
+use spatil_hud::widgets::{Button, Style, app_chip, inside};
+use spatil_hud::size::{corner, gap, height, text};
 
 use crate::agent::{AgentEvent, AgentPhase};
 use crate::low_battery::Low;
@@ -36,8 +35,9 @@ const APPEAR_MS: f32 = 260.0;
 const APPEAR_RISE: f32 = 4.0;
 /// CSS `line-height: normal` for Noto Sans: ascent plus descent, in ems.
 const NORMAL: f32 = 1.362;
-const MEDIUM: u16 = 500;
 const SEMIBOLD: u16 = 600;
+const DO_IT: Button = Button::banner(Style::Primary, "Do it").round(corner::PLAN_BUTTON).weight(SEMIBOLD).pad(18.0);
+const CHANGE: Button = Button::banner(Style::Secondary, "Change").round(corner::PLAN_BUTTON);
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Kind {
@@ -152,29 +152,9 @@ impl BannerRuntime {
     }
 }
 
-struct Ink {
-    text: [f32; 4],
-    label: [f32; 4],
-    said: [f32; 4],
-    ring: [f32; 4],
-    button: [f32; 4],
-    on_primary: [f32; 4],
-    surface: [f32; 4],
-}
-
-impl Ink {
-    fn new(body: [f32; 4]) -> Self {
-        Self {
-            text: Tone::Text.rgba(),
-            label: Tone::Quiet.rgba(),
-            said: Tone::Soft.rgba(),
-            ring: Tone::Hollow.rgba(),
-            button: Tone::Key.rgba(),
-            on_primary: Tone::DarkInk.rgba(),
-            // The orb shader's card surface.
-            surface: if Look::worn().more { Tone::Card.rgba() } else { [body[0] * 1.3, body[1] * 1.3, body[2] * 1.3, 1.0] },
-        }
-    }
+/// What the orb shader paints the banner's ground with.
+fn ground(body: [f32; 4]) -> [f32; 4] {
+    if Look::worn().more { Tone::Card.rgba() } else { [body[0] * 1.3, body[1] * 1.3, body[2] * 1.3, 1.0] }
 }
 
 /// The banner's rect for a size, its near corner `INSET` outside the orb's, as the card's is.
@@ -426,12 +406,11 @@ impl Shell {
             self.banner.buttons = self.draw_battery_banner(hud, low, [x, rect[1] + rise, rect[2] - far - near], alpha);
             return;
         }
-        let ink = Ink::new(self.params.body_color);
         let font = self.theme.font.clone();
-        let mut panels = std::mem::take(&mut hud.panels);
-        let mut runs = std::mem::take(&mut hud.text_runs);
+        let mut canvas = Canvas::new(&font, self.hud_log.enabled());
+        canvas.alpha = alpha;
+        let c = &mut canvas;
         let mut buttons = Vec::new();
-        let paint = Paint { font: &font, alpha };
 
         match kind {
             Kind::Alert | Kind::TimeUp | Kind::Battery(_) => {}
@@ -440,18 +419,18 @@ impl Shell {
                 let label = if listening { "Listening · let go to send" } else { "Thinking" };
                 let (x, width) = pill_column(corner, rect, ORB_PAD);
                 let top = rect[1] + (rect[3] - (NORMAL * text::LABEL + 3.0 + NORMAL * WORDS)) * 0.5 + rise;
-                paint.line(&mut runs, label, x, top, text::LABEL, REGULAR, ink.label);
+                words(c, "banner.label", label, [x, top], (text::LABEL, REGULAR), Tone::Quiet.rgba());
                 let caret = if listening { 3.5 } else { 0.0 };
                 let (tail, tail_w) =
                     spatil_hud::text::fit_tail(&self.agent.transcript, &font, WORDS, REGULAR, width - caret);
                 let text_top = top + NORMAL * text::LABEL + 3.0;
                 let text_x = x + width - caret - tail_w;
-                let color = if listening { ink.text } else { ink.label };
-                paint.line(&mut runs, &tail, text_x, text_top, WORDS, REGULAR, color);
+                let color = if listening { Tone::Text.rgba() } else { Tone::Quiet.rgba() };
+                words(c, "banner.said", &tail, [text_x, text_top], (WORDS, REGULAR), color);
                 if listening {
                     let baseline = text_top + 1.069 * WORDS;
                     let caret_rect = [x + width - 1.5, baseline + 2.0 - 15.0, 1.5, 15.0];
-                    panels.push(PanelInstance::fill(caret_rect, 0.0, with_alpha(ink.text, alpha)));
+                    c.plate("banner.caret", caret_rect, 0.0, Tone::Text);
                 }
             }
             Kind::Working => {
@@ -469,18 +448,19 @@ impl Shell {
                     .unwrap_or_default();
                 let (x, width) = pill_column(corner, rect, ORB_PAD);
                 let top = rect[1] + (rect[3] - (NORMAL * text::LABEL + 3.0 + NORMAL * WORDS)) * 0.5 + rise;
-                paint.line(&mut runs, &label, x, top, text::LABEL, REGULAR, ink.label);
+                words(c, "banner.label", &label, [x, top], (text::LABEL, REGULAR), Tone::Quiet.rgba());
                 let (text, _) = spatil_hud::text::fit(&text, &font, WORDS, REGULAR, width);
-                paint.line(&mut runs, &text, x, top + NORMAL * text::LABEL + 3.0, WORDS, REGULAR, ink.text);
+                words(c, "banner.doing", &text, [x, top + NORMAL * text::LABEL + 3.0], (WORDS, REGULAR), Tone::Text.rgba());
             }
             Kind::Answering => {
                 let (x, width) = pill_column(corner, rect, ANSWER_ORB_PAD);
                 // A request that did nothing has nothing to undo.
                 let mut text_w = width;
                 if !self.agent.script.steps.is_empty() {
-                    let undo_w = spatil_hud::text::measure("Undo", &font, text::SMALL, MEDIUM) + 24.0;
+                    let button = Button::banner(Style::Secondary, "Undo").size(text::SMALL).pad(12.0);
+                    let undo_w = button.width(c);
                     let undo = [x + width - undo_w, rect[1] + (rect[3] - 32.0) * 0.5 + rise, undo_w, 32.0];
-                    paint.button(&mut panels, &mut runs, undo, corner::BANNER_BUTTON, "Undo", text::SMALL, MEDIUM, ink.button, ink.text);
+                    press(c, "banner.undo", button, undo);
                     buttons.push((BannerButton::Undo, undo));
                     text_w -= undo_w + 10.0;
                 }
@@ -488,49 +468,49 @@ impl Shell {
                 let line = 13.0 * 1.4;
                 let block = NORMAL * text::LABEL + 3.0 + line * lines.len().max(1) as f32;
                 let top = rect[1] + (rect[3] - block) * 0.5 + rise;
-                paint.line(&mut runs, AGENT_NAME, x, top, text::LABEL, REGULAR, ink.label);
+                words(c, "banner.label", AGENT_NAME, [x, top], (text::LABEL, REGULAR), Tone::Quiet.rgba());
                 for (i, l) in lines.iter().enumerate() {
                     let line_top = top + NORMAL * text::LABEL + 3.0 + i as f32 * line;
-                    paint.line(&mut runs, l, x, line_y(line_top, line, text::NORMAL), text::NORMAL, REGULAR, ink.text);
+                    words(c, &format!("banner.answer.{i}"), l, [x, line_y(line_top, line, text::NORMAL)], (text::NORMAL, REGULAR), Tone::Text.rgba());
                 }
             }
             Kind::Plan => {
                 let plan = self.banner_plan();
                 let rects = plan_layout(corner, rect, &plan, &font);
-                paint.line(&mut runs, "You said", rects.said[0], rects.said[1] + rise, text::LABEL, REGULAR, ink.label);
+                words(c, "banner.label", "You said", [rects.said[0], rects.said[1] + rise], (text::LABEL, REGULAR), Tone::Quiet.rgba());
                 let said_line = 12.5 * 1.5;
                 for (i, l) in plan.said.iter().enumerate() {
                     let top = rects.said[1] + NORMAL * text::LABEL + 3.0 + i as f32 * said_line + rise;
-                    paint.line(&mut runs, l, rects.said[0], line_y(top, said_line, text::ROW), text::ROW, REGULAR, ink.said);
+                    words(c, &format!("banner.said.{i}"), l, [rects.said[0], line_y(top, said_line, text::ROW)], (text::ROW, REGULAR), Tone::Soft.rgba());
                 }
                 let step_line = 12.5 * 1.45;
                 for (i, (lines, at)) in plan.steps.iter().zip(&rects.steps).enumerate() {
                     let circle = [at[0], at[1] + rise, 18.0, 18.0];
-                    panels.push(PanelInstance::fill(circle, 9.0, with_alpha(ink.ring, alpha)));
+                    c.plate(&format!("banner.step.{i}.ring"), circle, 9.0, Tone::Hollow);
                     let hole = [circle[0] + 1.5, circle[1] + 1.5, 15.0, 15.0];
-                    panels.push(PanelInstance::fill(hole, 7.5, with_alpha(ink.surface, alpha)));
+                    c.plate(&format!("banner.step.{i}.hole"), hole, 7.5, ground(self.params.body_color));
                     let n = (i + 1).to_string();
                     let n_w = spatil_hud::text::measure(&n, &font, 10.5, SEMIBOLD);
                     let n_y = line_y(circle[1], 18.0, 10.5);
-                    paint.line(&mut runs, &n, circle[0] + (18.0 - n_w) * 0.5, n_y, 10.5, SEMIBOLD, ink.said);
+                    words(c, &format!("banner.step.{i}.number"), &n, [circle[0] + (18.0 - n_w) * 0.5, n_y], (10.5, SEMIBOLD), Tone::Soft.rgba());
                     for (j, l) in lines.iter().enumerate() {
                         let top = at[1] + j as f32 * step_line + rise;
-                        paint.line(&mut runs, l, at[0] + 28.0, line_y(top, step_line, text::ROW), text::ROW, REGULAR, ink.text);
+                        words(c, &format!("banner.step.{i}.{j}"), l, [at[0] + 28.0, line_y(top, step_line, text::ROW)], (text::ROW, REGULAR), Tone::Text.rgba());
                     }
                 }
                 let [do_it, change, hint] = rects.buttons;
                 let lift = |r: [f32; 4]| [r[0], r[1] + rise, r[2], r[3]];
-                paint.button(&mut panels, &mut runs, lift(do_it), corner::PLAN_BUTTON, "Do it", text::ROW, SEMIBOLD, ink.text, ink.on_primary);
-                paint.button(&mut panels, &mut runs, lift(change), corner::PLAN_BUTTON, "Change", text::ROW, MEDIUM, ink.button, ink.text);
+                press(c, "banner.do-it", DO_IT, lift(do_it));
+                c.edge(lift(do_it), corner::PLAN_BUTTON, Edge::Plain);
+                press(c, "banner.change", CHANGE, lift(change));
                 let hint_y = line_y(hint[1] + rise, hint[3], text::LABEL);
-                paint.line(&mut runs, "or say \"yes\"", hint[0], hint_y, text::LABEL, REGULAR, ink.label);
+                words(c, "banner.hint", "or say \"yes\"", [hint[0], hint_y], (text::LABEL, REGULAR), Tone::Quiet.rgba());
                 buttons.push((BannerButton::DoIt, do_it));
                 buttons.push((BannerButton::Change, change));
             }
         }
 
-        hud.panels = panels;
-        hud.text_runs = runs;
+        self.commit_canvas(hud, canvas);
         self.banner.buttons = buttons;
     }
 
@@ -550,13 +530,9 @@ impl Shell {
         let x = rect[0] + if right { pad_far } else { pad_orb };
         let width = rect[2] - pad_far - pad_orb;
         let top = rect[1] + rise;
-        let mut c = spatil_hud::canvas::Canvas::new(&self.theme.font, self.hud_log.enabled());
+        let mut c = Canvas::new(&self.theme.font, self.hud_log.enabled());
         c.alpha = alpha;
-        c.plate("alert.chip", [x, top + 25.0, 30.0, 30.0], corner::BUTTON, Tone::Key);
-        match &alert.pixmap {
-            Some(key) => c.pixmap("alert.icon", key, [x + 7.0, top + 32.0, 16.0, 16.0]),
-            None => c.icon("alert.icon", alert.icon, x + 7.0, top + 32.0),
-        }
+        app_chip(&mut c, "alert", [x, top + 25.0], alert.pixmap.as_deref(), alert.icon);
         let text_x = x + 42.0;
         let text_w = width - 42.0;
         let title = spatil_hud::text::fit(&alert.title, &c.font, text::NORMAL, 500, text_w).0;
@@ -613,8 +589,7 @@ fn plan_layout(corner: Corner, rect: [f32; 4], plan: &PlanText, font: &str) -> P
         sy += h + 9.0;
     }
 
-    let do_w = spatil_hud::text::measure("Do it", font, text::ROW, SEMIBOLD) + 36.0;
-    let change_w = spatil_hud::text::measure("Change", font, text::ROW, MEDIUM) + 2.0 * pad::BUTTON;
+    let (do_w, change_w) = (DO_IT.width_in(font), CHANGE.width_in(font));
     let hint_w = spatil_hud::text::measure("or say \"yes\"", font, text::LABEL, REGULAR);
     let row_x = if right { x } else { x + BUTTONS_ORB_PAD };
     let do_it = [row_x, buttons_top, do_w, height::BANNER_BUTTON];
@@ -623,39 +598,18 @@ fn plan_layout(corner: Corner, rect: [f32; 4], plan: &PlanText, font: &str) -> P
     PlanRects { said, steps, buttons: [do_it, change, hint] }
 }
 
-struct Paint<'a> {
-    font: &'a str,
-    alpha: f32,
+/// A button whose words sit as the banner's other lines do: a part of a pixel lower than in a panel.
+fn press(c: &mut Canvas, id: &str, button: Button, rect: [f32; 4]) {
+    button.blank().draw(c, id, rect, false);
+    let (x, y) = (rect[0] + (rect[2] - c.measure(button.label, button.size, button.weight, 0.0)) * 0.5, line_y(rect[1], rect[3], button.size));
+    words(c, id, button.label, [x, y], (button.size, button.weight), button.ink(false));
 }
 
-impl Paint<'_> {
-    #[allow(clippy::too_many_arguments)]
-    fn line(&self, runs: &mut Vec<TextRun>, text: &str, x: f32, y: f32, size: f32, weight: u16, color: [f32; 4]) {
-        if text.is_empty() {
-            return;
-        }
-        runs.push(TextRun { text: text.to_string(), x, y, size, weight, color: with_alpha(color, self.alpha), tracking: 0.0 });
-    }
-
-    #[allow(clippy::too_many_arguments)]
-    fn button(
-        &self,
-        panels: &mut Vec<PanelInstance>,
-        runs: &mut Vec<TextRun>,
-        rect: [f32; 4],
-        radius: f32,
-        label: &str,
-        size: f32,
-        weight: u16,
-        fill: [f32; 4],
-        text: [f32; 4],
-    ) {
-        panels.push(PanelInstance::fill(rect, radius, with_alpha(fill, self.alpha)));
-        panels.extend(Edge::Plain.round(rect, radius, self.alpha));
-        let w = spatil_hud::text::measure(label, self.font, size, weight);
-        let y = line_y(rect[1], rect[3], size);
-        self.line(runs, label, rect[0] + (rect[2] - w) * 0.5, y, size, weight, text);
-    }
+/// A line whose letters' own top is at `y`, to the part of a pixel.
+fn words(c: &mut Canvas, id: &str, words: &str, [x, y]: [f32; 2], (size, weight): (f32, u16), ink: [f32; 4]) {
+    let (ascent, _) = spatil_hud::text::metrics(&c.font, size, weight);
+    let (_, base) = spatil_hud::text::css_box(&c.font, size, weight);
+    c.text(id, words, x, y + ascent - base, size, weight, 0.0, ink);
 }
 
 #[cfg(test)]
