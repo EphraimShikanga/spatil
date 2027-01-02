@@ -5,6 +5,7 @@ use spatil_hud::canvas::{Align, Canvas, Run};
 use spatil_hud::render::panel::PanelInstance;
 use spatil_hud::tone::{Edge, Tone, paint};
 use spatil_hud::widgets::{self, over};
+use spatil_hud::size::{corner, height, pad, text, width};
 
 use crate::card::{Slider, Target};
 use crate::card::Panel;
@@ -100,7 +101,7 @@ impl Shell {
                 Section::Head => self.panel_head(c, x0, top, "Sound", HeadEnd::None),
                 Section::Outputs => {
                     widgets::bed(c, "outputs.group", x0, top, h);
-                    let rows = widgets::radio_rows([x0 + 16.0, top, 348.0, h], 4.0, 40.0, listing.outputs.len());
+                    let rows = widgets::radio_rows([x0 + pad::CARD, top, width::PLATE, h], 4.0, 40.0, listing.outputs.len());
                     for (i, row) in rows.into_iter().enumerate() {
                         let output = &listing.outputs[i];
                         let chosen = Some(i) == listing.chosen;
@@ -108,7 +109,7 @@ impl Shell {
                         let own = if spatil_hud::icons::markup(output.icon).is_some_and(|m| m.contains(Tone::Text.design())) { Tone::Text } else { Tone::Soft };
                         let want = if chosen { Tone::Text } else { Tone::Soft };
                         c.icon_with(&format!("output.{i}.icon"), output.icon, x0 + 28.0, row[1] + 11.0, &[(own, want)]);
-                        c.text(&format!("output.{i}.name"), &output.name, x0 + 58.0, row[1] + 11.0, 13.0, if chosen { 500 } else { 400 }, 0.0, Tone::Text.rgba());
+                        c.text(&format!("output.{i}.name"), &output.name, x0 + 58.0, row[1] + 11.0, text::NORMAL, if chosen { 500 } else { 400 }, 0.0, Tone::Text.rgba());
                         if chosen {
                             c.icon("output.check", "check", x0 + 336.0, row[1] + 12.0);
                         }
@@ -122,14 +123,14 @@ impl Shell {
                     self.card.hits.push(Target::Slider(Slider::Volume), [track[0] - 8.0, top, track[2] + 16.0, 34.0]);
                     self.card.hits.round(panels::slider_ring(track), 10.0);
                     let pct = if data.muted { "Muted".to_string() } else { format!("{}%", percent(data.volume)) };
-                    let w = c.measure(&pct, 11.5, 400, 0.0);
-                    c.text("volume.percent", &pct, x0 + 360.0 - w, top + 9.5, 11.5, 400, 0.0, Tone::Quiet.rgba());
+                    let w = c.measure(&pct, text::DETAIL, 400, 0.0);
+                    c.text("volume.percent", &pct, x0 + 360.0 - w, top + 9.5, text::DETAIL, 400, 0.0, Tone::Quiet.rgba());
                 }
                 Section::Spatial => self.draw_spatial(c, x0, top, h),
                 Section::Apps => {
                     for (i, (name, volume)) in listing.apps.iter().enumerate() {
                         let y = top + 34.0 * i as f32;
-                        c.text(&format!("app.{i}.name"), name, x0 + 20.0, y + 7.5, 12.0, 400, 0.0, Tone::Text.rgba());
+                        c.text(&format!("app.{i}.name"), name, x0 + 20.0, y + 7.5, text::SMALL, 400, 0.0, Tone::Text.rgba());
                         let track = [x0 + 96.0, y + 14.0, 264.0, 4.0];
                         widgets::small_slider(c, &format!("app.{i}"), track, *volume);
                         self.card.hits.push(Target::Slider(Slider::App(i)), [track[0] - 6.0, y, track[2] + 12.0, 32.0]);
@@ -137,19 +138,19 @@ impl Shell {
                     }
                 }
                 Section::Input => {
-                    let rect = [x0 + 16.0, top, 348.0, 42.0];
+                    let rect = [x0 + pad::CARD, top, width::PLATE, height::ROW];
                     let ring = over(Tone::White, 0.07, Tone::Card);
-                    c.panel("input.row", "outline", PanelInstance::outline(rect, 12.0, 1.0, widgets::with_canvas_alpha(c, ring)), Some(ring));
-                    c.edge(rect, 12.0, Edge::Plain);
-                    self.icon_button(c, "input.icon", microphone(data.mic_muted), [x0 + 28.0, top + 12.0], Some(Target::Microphone), [x0 + 16.0, top, 40.0, 42.0]);
+                    c.panel("input.row", "outline", PanelInstance::outline(rect, corner::ROW, 1.0, widgets::with_canvas_alpha(c, ring)), Some(ring));
+                    c.edge(rect, corner::ROW, Edge::Plain);
+                    self.icon_button(c, "input.icon", microphone(data.mic_muted), [x0 + 28.0, top + 12.0], Some(Target::Microphone), [x0 + pad::CARD, top, 40.0, 42.0]);
                     let runs = [
                         Run::text("Input ", 400, Tone::Text.rgba()).id("input.label"),
                         Run::text(format!("· {}", listing.input.as_deref().unwrap_or_default()), 400, Tone::Quiet.rgba()).id("input.detail"),
                     ];
-                    c.flow("input.label", &runs, x0 + 58.0, top + 12.5, 268.0, 12.5, 17.0, Align::Left);
+                    c.flow("input.label", &runs, x0 + 58.0, top + 12.5, 268.0, text::ROW, 17.0, Align::Left);
                     if data.mic_muted {
-                        let w = c.measure("Off", 12.5, 400, 0.0);
-                        c.text("input.off", "Off", x0 + 352.0 - w, top + 12.5, 12.5, 400, 0.0, Tone::Text.rgba());
+                        let w = c.measure("Off", text::ROW, 400, 0.0);
+                        c.text("input.off", "Off", x0 + 352.0 - w, top + 12.5, text::ROW, 400, 0.0, Tone::Text.rgba());
                     }
                 }
                 Section::Absent => widgets::empty_line(c, "empty", x0 + 58.0, top, "No sound devices"),
@@ -160,8 +161,8 @@ impl Shell {
 
     fn draw_spatial(&mut self, c: &mut Canvas, x0: f32, top: f32, h: f32) {
         widgets::group(c, "spatial.plate", x0, top, h);
-        c.text("spatial.title", "Spatial audio", x0 + 28.0, top + 12.0, 13.0, 500, 0.0, Tone::Text.rgba());
-        c.text("spatial.detail", "Sound comes from where each window is", x0 + 28.0, top + 30.0, 11.5, 400, 0.0, Tone::Quiet.rgba());
+        c.text("spatial.title", "Spatial audio", x0 + 28.0, top + 12.0, text::NORMAL, 500, 0.0, Tone::Text.rgba());
+        c.text("spatial.detail", "Sound comes from where each window is", x0 + 28.0, top + 30.0, text::DETAIL, 400, 0.0, Tone::Quiet.rgba());
         let on = self.demo.spatial;
         self.switch_at(c, "spatial.switch", "spatial", [x0 + 316.0, top + 18.5, 36.0, 20.0], on, Target::SpatialSwitch);
         // Off fades the diagram to 40%.
@@ -170,13 +171,13 @@ impl Shell {
         c.alpha *= fade;
         let at = [x0 + 28.0, top + 55.0];
         c.svg("spatial.diagram", diagram_svg(&self.demo.apps), [at[0], at[1], 324.0, 112.0]);
-        let (_, base) = spatil_hud::text::css_box(&c.font, 11.0, 400);
+        let (_, base) = spatil_hud::text::css_box(&c.font, text::LABEL, 400);
         for (i, app) in self.demo.apps.clone().iter().enumerate() {
             // SVG `<text x y>` sits on its baseline, 4px right of the dot's edge.
             let x = at[0] + app.dot[0] + app.radius + 4.0;
             let y = at[1] + app.dot[1] + 4.0 - base;
             let color = paint(if app.near { Tone::Text } else { Tone::Quiet });
-            c.text(&format!("spatial.label.{i}"), &app.name, x, y, 11.0, 400, 0.0, color);
+            c.text(&format!("spatial.label.{i}"), &app.name, x, y, text::LABEL, 400, 0.0, color);
         }
         c.alpha = saved;
     }

@@ -2,6 +2,7 @@
 
 use crate::canvas::Canvas;
 use crate::menu::{MenuNode, MenuRuntime, Toggle};
+use crate::size::{corner, height, pad, text, width};
 use crate::tone::{Edge, Look, Tone};
 use crate::widgets::{self, Rect, Step, Style, TextInput};
 
@@ -52,9 +53,9 @@ pub fn draw(c: &mut Canvas) -> f32 {
     c.text("sheet.title", "Every widget, in every state it has", LEFT, 26.0, 20.0, 600, 0.0, Tone::Text.rgba());
     let contrast = if Look::worn().more { "More contrast" } else { "Normal contrast" };
     let about = format!("{contrast}. A dash: it has no look of its own for that.");
-    c.text("sheet.about", &about, LEFT, 54.0, 13.0, 400, 0.0, Tone::Quiet.rgba());
+    c.text("sheet.about", &about, LEFT, 54.0, text::NORMAL, 400, 0.0, Tone::Quiet.rgba());
     for (i, (_, name)) in State::ALL.iter().enumerate() {
-        c.text(&format!("sheet.state.{i}"), name, STATES + COLUMN * i as f32, 92.0, 12.0, 600, 0.0, Tone::Soft.rgba());
+        c.text(&format!("sheet.state.{i}"), name, STATES + COLUMN * i as f32, 92.0, text::SMALL, 600, 0.0, Tone::Soft.rgba());
     }
     let mut y = 120.0;
     for (title, rows) in with_states() {
@@ -74,8 +75,8 @@ fn section(c: &mut Canvas, title: &str, y: f32) -> f32 {
 }
 
 fn named(c: &mut Canvas, name: &str, x: f32, y: f32, height: f32) {
-    let (h, _) = crate::text::css_box(&c.font, 12.5, 400);
-    c.text(&format!("sheet.name.{name}"), name, x, y + (height - h) * 0.5, 12.5, 400, 0.0, Tone::Soft.rgba());
+    let (h, _) = crate::text::css_box(&c.font, text::ROW, 400);
+    c.text(&format!("sheet.name.{name}"), name, x, y + (height - h) * 0.5, text::ROW, 400, 0.0, Tone::Soft.rgba());
 }
 
 fn line(c: &mut Canvas, name: &str, y: f32, height: f32, cell: Cell) {
@@ -86,8 +87,8 @@ fn line(c: &mut Canvas, name: &str, y: f32, height: f32, cell: Cell) {
             Some((rect, radius)) if state == State::Keys => widgets::focus_ring(c, rect, radius),
             Some(_) => {}
             None => {
-                let (h, _) = crate::text::css_box(&c.font, 12.5, 400);
-                c.text(&format!("{id}.none"), "\u{2013}", x, y + (height - h) * 0.5, 12.5, 400, 0.0, Tone::Off.rgba());
+                let (h, _) = crate::text::css_box(&c.font, text::ROW, 400);
+                c.text(&format!("{id}.none"), "\u{2013}", x, y + (height - h) * 0.5, text::ROW, 400, 0.0, Tone::Off.rgba());
             }
         }
     }
@@ -98,13 +99,13 @@ type Rows = Vec<(&'static str, f32, Cell<'static>)>;
 fn with_states() -> Vec<(&'static str, Rows)> {
     vec![
         ("Buttons", vec![
-            ("Button", 30.0, &|c, id, at, state| button(c, id, at, state, [30.0, 9.0], Style::Secondary, "Disconnect", (12.0, 500))),
-            ("Accent", 30.0, &|c, id, at, state| button(c, id, at, state, [30.0, 9.0], Style::Accent, "Connect", (12.0, 500))),
-            ("The main one, small", 30.0, &|c, id, at, state| button(c, id, at, state, [30.0, 9.0], Style::Primary, "Restart", (12.0, 600))),
-            ("The main one, large", 40.0, &|c, id, at, state| button(c, id, at, state, [40.0, 12.0], Style::Primary, "Take it", (13.0, 600))),
-            ("On a question", 30.0, &|c, id, at, state| button(c, id, at, state, [30.0, 9.0], Style::Icon(Some(Tone::Raised)), "Cancel", (12.0, 500))),
-            ("Quiet", 30.0, &|c, id, at, state| button(c, id, at, state, [30.0, 9.0], Style::Icon(Some(Tone::Plate)), "Bring here", (12.0, 500))),
-            ("Only words", 28.0, &|c, id, at, state| button(c, id, at, state, [28.0, 8.0], Style::Text, "Network settings", (12.0, 400))),
+            ("Button", height::BUTTON, &|c, id, at, state| button(c, id, at, state, [height::BUTTON, corner::BUTTON], Style::Secondary, "Disconnect", (text::SMALL, 500))),
+            ("Accent", height::BUTTON, &|c, id, at, state| button(c, id, at, state, [height::BUTTON, corner::BUTTON], Style::Accent, "Connect", (text::SMALL, 500))),
+            ("The main one, small", height::BUTTON, &|c, id, at, state| button(c, id, at, state, [height::BUTTON, corner::BUTTON], Style::Primary, "Restart", (text::SMALL, 600))),
+            ("The main one, large", height::CARD_BUTTON, &|c, id, at, state| button(c, id, at, state, [height::CARD_BUTTON, corner::CARD_BUTTON], Style::Primary, "Take it", (text::NORMAL, 600))),
+            ("On a question", height::BUTTON, &|c, id, at, state| button(c, id, at, state, [height::BUTTON, corner::BUTTON], Style::Icon(Some(Tone::Raised)), "Cancel", (text::SMALL, 500))),
+            ("Quiet", height::BUTTON, &|c, id, at, state| button(c, id, at, state, [height::BUTTON, corner::BUTTON], Style::Icon(Some(Tone::Plate)), "Bring here", (text::SMALL, 500))),
+            ("Only words", height::WORDS, &|c, id, at, state| button(c, id, at, state, [height::WORDS, corner::WORDS], Style::Text, "Network settings", (text::SMALL, 400))),
             ("With an icon", 32.0, &|c, id, at, state| icon_button(c, id, at, state, Some(Tone::Plate))),
             ("Only an icon", 32.0, &|c, id, at, state| icon_button(c, id, at, state, None)),
         ]),
@@ -138,14 +139,14 @@ fn with_states() -> Vec<(&'static str, Rows)> {
                 widgets::segmented(c, id, track, 12.0, Tone::Plate, &segments, 9.0, 0, Tone::Chosen);
                 for (i, (rect, name)) in segments.iter().zip(["Picture", "Video"]).enumerate() {
                     let ink = if i == 0 { Tone::Text } else { Tone::Quiet };
-                    widgets::centred_text(c, &format!("{id}.{name}"), name, *rect, 12.5, 500, ink.rgba());
+                    widgets::centred_text(c, &format!("{id}.{name}"), name, *rect, text::ROW, 500, ink.rgba());
                 }
                 Some((segments[1], 9.0))
             }),
             ("Drop-down", 28.0, &|c, id, [x, y], state| {
                 let hover = state.hover()?;
-                let right = x + c.measure("3 seconds", 12.0, 400, 0.0) + 35.0;
-                let rect = widgets::dropdown(c, id, right, y, 28.0, 8.0, Tone::Key, "3 seconds", 12.0, (10.0, 6.0, 8.0), ("chevron-down", 11.0), hover);
+                let right = x + c.measure("3 seconds", text::SMALL, 400, 0.0) + 35.0;
+                let rect = widgets::dropdown(c, id, right, y, 28.0, 8.0, Tone::Key, "3 seconds", text::SMALL, (10.0, 6.0, 8.0), ("chevron-down", 11.0), hover);
                 Some((rect, 8.0))
             }),
         ]),
@@ -155,12 +156,12 @@ fn with_states() -> Vec<(&'static str, Rows)> {
                 let hover = state.hover().or(chosen.then_some(false))?;
                 let rect = [x, y, WIDE, 64.0];
                 let ring = chosen.then(|| (2.0, Tone::Text.rgba()));
-                widgets::card(c, id, rect, 14.0, widgets::fill(Tone::Plate, hover), ring);
+                widgets::card(c, id, rect, corner::PLATE, widgets::fill(Tone::Plate, hover), ring);
                 if chosen {
-                    c.edge(rect, 14.0, Edge::Chosen);
+                    c.edge(rect, corner::PLATE, Edge::Chosen);
                 }
-                widgets::centred_text(c, &format!("{id}.name"), "Window", rect, 13.0, 500, Tone::Text.rgba());
-                Some((rect, 14.0))
+                widgets::centred_text(c, &format!("{id}.name"), "Window", rect, text::NORMAL, 500, Tone::Text.rgba());
+                Some((rect, corner::PLATE))
             }),
             ("Pill", 30.0, &|c, id, [x, y], state| {
                 let chosen = state == State::Chosen;
@@ -175,27 +176,27 @@ fn with_states() -> Vec<(&'static str, Rows)> {
                 widgets::outline_pill(c, id, rect, "Save this view", hover);
                 Some((rect, 15.0))
             }),
-            ("Row", 42.0, &|c, id, [x, y], state| {
+            ("Row", height::ROW, &|c, id, [x, y], state| {
                 let hover = state.hover()?;
-                let rect = [x, y, WIDE, 42.0];
+                let rect = [x, y, WIDE, height::ROW];
                 widgets::row(c, id, rect, hover);
                 in_row(c, id, rect, "Kitchen");
-                Some((rect, 12.0))
+                Some((rect, corner::ROW))
             }),
-            ("Row in a group", 42.0, &|c, id, [x, y], state| {
+            ("Row in a group", height::ROW, &|c, id, [x, y], state| {
                 let edge = match state {
                     State::Resting | State::Keys => Edge::Plain,
                     State::Chosen => Edge::Chosen,
                     _ => return None,
                 };
-                let rect = [x, y, WIDE, 42.0];
-                c.plate(&format!("{id}.bed"), rect, 14.0, Tone::Bed);
+                let rect = [x, y, WIDE, height::ROW];
+                c.plate(&format!("{id}.bed"), rect, corner::PLATE, Tone::Bed);
                 widgets::row_edge(c, rect, edge);
                 in_row(c, id, rect, "Speakers");
                 if edge == Edge::Chosen {
                     c.icon(&format!("{id}.check"), "check", x + WIDE - 26.0, y + 15.0);
                 }
-                Some((rect, 12.0))
+                Some((rect, corner::ROW))
             }),
             ("Colour", 26.0, &|c, id, [x, y], state| {
                 let chosen = state == State::Chosen;
@@ -212,7 +213,7 @@ fn button(c: &mut Canvas, id: &str, [x, y]: [f32; 2], state: State, [height, rad
     // The main one looks the same under the pointer.
     let hover = state.hover().filter(|hover| !(*hover && style == Style::Primary))?;
     let words = style == Style::Text;
-    let room = if words { 0.0 } else { 28.0 };
+    let room = if words { 0.0 } else { 2.0 * pad::BUTTON };
     let rect = [x, y, c.measure(label, size, weight, 0.0) + room, height];
     widgets::button(c, id, rect, radius, style, label, size, weight, hover);
     Some((if words { widgets::beside(rect) } else { rect }, radius))
@@ -221,10 +222,10 @@ fn button(c: &mut Canvas, id: &str, [x, y]: [f32; 2], state: State, [height, rad
 fn icon_button(c: &mut Canvas, id: &str, [x, y]: [f32; 2], state: State, base: Option<Tone>) -> Ring {
     let hover = state.hover()?;
     let rect = [x, y, 32.0, 32.0];
-    widgets::button(c, id, rect, 9.0, Style::Icon(base), "", 0.0, 0, hover);
+    widgets::button(c, id, rect, corner::BUTTON, Style::Icon(base), "", 0.0, 0, hover);
     let (w, h) = crate::icons::size("settings").unwrap_or_default();
     c.icon(&format!("{id}.icon"), "settings", x + (32.0 - w) * 0.5, y + (32.0 - h) * 0.5);
-    Some((rect, 9.0))
+    Some((rect, corner::BUTTON))
 }
 
 fn switch(c: &mut Canvas, id: &str, [x, y]: [f32; 2], state: State) -> Ring {
@@ -251,8 +252,8 @@ fn field(c: &mut Canvas, id: &str, [x, y]: [f32; 2], state: State, mut input: Te
 }
 
 fn in_row(c: &mut Canvas, id: &str, rect: Rect, name: &str) {
-    let (h, _) = crate::text::css_box(&c.font, 13.0, 400);
-    c.text(&format!("{id}.name"), name, rect[0] + 12.0, rect[1] + (rect[3] - h) * 0.5, 13.0, 400, 0.0, Tone::Text.rgba());
+    let (h, _) = crate::text::css_box(&c.font, text::NORMAL, 400);
+    c.text(&format!("{id}.name"), name, rect[0] + pad::INSIDE, rect[1] + (rect[3] - h) * 0.5, text::NORMAL, 400, 0.0, Tone::Text.rgba());
 }
 
 /// What only has one look, beside each other.
@@ -260,20 +261,20 @@ fn without_states(c: &mut Canvas, y: f32) -> f32 {
     let top = section(c, "With one look", y);
     let at = |i: usize| LEFT + 424.0 * i as f32;
     let note = |c: &mut Canvas, name: &str, x: f32, y: f32| {
-        c.text(&format!("sheet.name.{name}"), name, x, y, 12.5, 400, 0.0, Tone::Soft.rgba());
+        c.text(&format!("sheet.name.{name}"), name, x, y, text::ROW, 400, 0.0, Tone::Soft.rgba());
     };
 
     // Its plates stand 16 from the side of a card.
     let x = at(0);
     note(c, "Group of rows", x, top);
-    widgets::group(c, "sheet.group", x - 16.0, top + 24.0, 84.0);
+    widgets::group(c, "sheet.group", x - pad::CARD, top + 24.0, 2.0 * height::ROW);
     for (i, name) in ["Kitchen", "Hall"].into_iter().enumerate() {
-        in_row(c, &format!("sheet.group.{i}"), [x, top + 24.0 + 42.0 * i as f32, 348.0, 42.0], name);
+        in_row(c, &format!("sheet.group.{i}"), [x, top + 24.0 + height::ROW * i as f32, width::PLATE, height::ROW], name);
     }
     note(c, "Group whose rows have the edges", x, top + 128.0);
-    widgets::bed(c, "sheet.bed", x - 16.0, top + 152.0, 84.0);
+    widgets::bed(c, "sheet.bed", x - pad::CARD, top + 152.0, 2.0 * height::ROW);
     for (i, name) in ["Kitchen", "Hall"].into_iter().enumerate() {
-        let rect = [x, top + 152.0 + 42.0 * i as f32, 348.0, 42.0];
+        let rect = [x, top + 152.0 + height::ROW * i as f32, width::PLATE, height::ROW];
         widgets::row_edge(c, rect, Edge::Plain);
         in_row(c, &format!("sheet.bed.{i}"), rect, name);
     }
@@ -282,7 +283,7 @@ fn without_states(c: &mut Canvas, y: f32) -> f32 {
 
     let x = at(1);
     note(c, "Small heading, with its line and a remark", x, top);
-    widgets::section_label(c, "sheet.heading", x, top + 28.0, x + 348.0, "Other networks", true, Some("Looking\u{2026}"));
+    widgets::section_label(c, "sheet.heading", x, top + 28.0, x + width::PLATE, "Other networks", true, Some("Looking\u{2026}"));
     note(c, "Chip with an icon; its ring; the large ring", x, top + 64.0);
     widgets::chip(c, "sheet.chip", [x, top + 94.0, 38.0, 38.0], Tone::Key);
     c.icon("sheet.chip.icon", "focus", x + 11.0, top + 105.0);

@@ -6,6 +6,7 @@ use spatil_hud::motion::spring_to;
 use spatil_hud::render::panel::PanelInstance;
 use spatil_hud::tone::{Look, Tone};
 use spatil_hud::widgets::{with_alpha, with_canvas_alpha};
+use spatil_hud::size::LINE;
 
 use crate::card::{Panel, RADIUS, Target};
 use crate::geom::Point;
@@ -208,7 +209,7 @@ impl Shell {
             c.panel("scroll.fade", "gradient", fade.clipped(whole, RADIUS), None);
             if inside && Look::worn().more {
                 let line = if turn > 0.0 { top } else { top + FADE - 1.0 };
-                c.plate("scroll.cut", [x + 16.0, line, w - 32.0, 1.0], 0.0, with_alpha(Tone::Cut.rgba(), shown));
+                c.plate("scroll.cut", [x + 16.0, line, w - 32.0, LINE], 0.0, with_alpha(Tone::Cut.rgba(), shown));
             }
         }
         let bar = bar(sight, [head, foot], at, overflow);

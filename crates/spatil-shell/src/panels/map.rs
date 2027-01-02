@@ -6,6 +6,7 @@ use spatil_hud::css3d::{self, M4};
 use spatil_hud::render::panel::PanelInstance;
 use spatil_hud::tone::{Edge, Look, Tone, paint};
 use spatil_hud::widgets::{self, mix, over};
+use spatil_hud::size::{LINE, corner, height, pad, text, width};
 
 use crate::card::Target;
 use crate::panels::{self, HeadEnd};
@@ -13,7 +14,7 @@ use crate::Shell;
 use crate::system::Sampled;
 
 const GAP: f32 = 12.0;
-const WELL: [f32; 2] = [348.0, 270.0];
+const WELL: [f32; 2] = [width::PLATE, 270.0];
 /// The Map's labels, at their positions in the well, and their colours.
 const LABELS: [(&str, [f32; 2], Tone); 4] = [
     ("Workbench", [150.0, 22.0], Tone::Text),
@@ -124,15 +125,15 @@ impl Shell {
                     let world = self.world;
                     self.panel_head(c, x0, top, "Map", HeadEnd::Label(world));
                 }
-                Section::Well => self.draw_model(c, [x0 + 16.0, top]),
+                Section::Well => self.draw_model(c, [x0 + pad::CARD, top]),
                 Section::Hint => {
-                    c.text("hint", "Click to fly there. Drag to turn the model.", x0 + 18.0, top, 11.5, 400, 0.0, Tone::Quiet.rgba());
+                    c.text("hint", "Click to fly there. Drag to turn the model.", x0 + pad::LABEL, top, text::DETAIL, 400, 0.0, Tone::Quiet.rgba());
                 }
                 Section::Views => {
-                    let mut x = x0 + 16.0;
+                    let mut x = x0 + pad::CARD;
                     for (i, v) in self.demo.views.clone().iter().enumerate() {
                         let w = widgets::chip_width(c, &v.name);
-                        let r = [x, top, w, 30.0];
+                        let r = [x, top, w, height::BUTTON];
                         let hover = self.hovering(&Target::MapView(i));
                         widgets::pill(c, &format!("view.{i}"), r, &v.name, i == self.demo.view, hover);
                         self.card.hits.push(Target::MapView(i), r);
@@ -140,22 +141,22 @@ impl Shell {
                         x += w + 6.0;
                     }
                     let w = widgets::chip_width(c, "Save this view");
-                    let r = [x, top, w, 30.0];
+                    let r = [x, top, w, height::BUTTON];
                     let hover = self.hovering(&Target::MapSave);
                     widgets::outline_pill(c, "save", r, "Save this view", hover);
                     self.card.hits.push(Target::MapSave, r);
                     self.card.hits.round(r, 15.0);
                 }
                 Section::Readout => {
-                    c.plate("readout.rule", [x0 + 16.0, top, 348.0, 1.0], 0.0, over(Tone::White, 0.06, Tone::Card));
-                    let mut x = x0 + 18.0;
+                    c.plate("readout.rule", [x0 + pad::CARD, top, width::PLATE, LINE], 0.0, over(Tone::White, 0.06, Tone::Card));
+                    let mut x = x0 + pad::LABEL;
                     for (i, (k, v)) in self.demo.readout.clone().iter().enumerate() {
                         let runs = [
                             Run::text(format!("{k} "), 400, Tone::Quiet.rgba()).id(format!("readout.{i}.key")),
                             Run::text(v.clone(), 400, Tone::Text.rgba()).id(format!("readout.{i}.value")),
                         ];
-                        c.flow(&format!("readout.{i}.key"), &runs, x, top + 9.0, 300.0, 11.5, 15.0, Align::Left);
-                        x += c.measure(&format!("{k} "), 11.5, 400, 0.0) + c.measure(v, 11.5, 400, 0.0) + 16.0;
+                        c.flow(&format!("readout.{i}.key"), &runs, x, top + 9.0, 300.0, text::DETAIL, 15.0, Align::Left);
+                        x += c.measure(&format!("{k} "), text::DETAIL, 400, 0.0) + c.measure(v, text::DETAIL, 400, 0.0) + 16.0;
                     }
                 }
                 Section::Foot => self.draw_foot(c, x0, top, corner, &date, false),
@@ -166,15 +167,15 @@ impl Shell {
     fn draw_model(&mut self, c: &mut Canvas, at: [f32; 2]) {
         let well = [at[0], at[1], WELL[0], WELL[1]];
         let bg = Tone::ArtFloor;
-        c.plate("well", well, 14.0, bg);
+        c.plate("well", well, corner::PLATE, bg);
         let ring = over(Tone::White, 0.05, bg);
-        c.panel("well.ring", "outline", PanelInstance::outline(well, 14.0, 1.0, widgets::with_canvas_alpha(c, ring)), Some(ring));
-        c.edge(well, 14.0, Edge::Plain);
+        c.panel("well.ring", "outline", PanelInstance::outline(well, corner::PLATE, 1.0, widgets::with_canvas_alpha(c, ring)), Some(ring));
+        c.edge(well, corner::PLATE, Edge::Plain);
         self.card.hits.push(Target::MapWell, well);
-        self.card.hits.round(well, 14.0);
+        self.card.hits.round(well, corner::PLATE);
         let pose = self.card.map_pose;
         let m = floor(at, pose);
-        let clip = |p: PanelInstance| p.clipped(well, 14.0);
+        let clip = |p: PanelInstance| p.clipped(well, corner::PLATE);
         let mut line = Tone::White.rgba();
         line[3] = 0.08;
         self.projected(c, "model.floor", &m, 300.0, 300.0, |r| clip(PanelInstance::grid(r, 6.0, 30.0, 1.0, line).over(paint(bg))), None);
@@ -221,7 +222,7 @@ impl Shell {
         for (i, (name, pos, color)) in LABELS.iter().enumerate() {
             let anchor = unproject(&first, [at[0] + pos[0], at[1] + pos[1]]);
             let p = m.project(anchor[0], anchor[1]);
-            c.text(&format!("model.label.{}", LABEL_IDS[i]), name, p[0] as f32, p[1] as f32, 11.0, 400, 0.0, paint(if Look::worn().more { Tone::Text } else { *color }));
+            c.text(&format!("model.label.{}", LABEL_IDS[i]), name, p[0] as f32, p[1] as f32, text::LABEL, 400, 0.0, paint(if Look::worn().more { Tone::Text } else { *color }));
         }
         c.end_clip();
 
@@ -234,11 +235,11 @@ impl Shell {
         {
             let r = [at[0] + 236.0 + 36.0 * i as f32, at[1] + 230.0, 30.0, 30.0];
             let hover = self.hovering(&target);
-            c.plate(&format!("model.button.{i}"), r, 9.0, if hover { Tone::PlateHover.rgba() } else { button_bg });
-            c.edge(r, 9.0, Edge::Plain);
+            c.plate(&format!("model.button.{i}"), r, corner::BUTTON, if hover { Tone::PlateHover.rgba() } else { button_bg });
+            c.edge(r, corner::BUTTON, Edge::Plain);
             c.icon(&format!("model.button.{i}.icon"), icon, r[0] + (30.0 - size) * 0.5, r[1] + (30.0 - size) * 0.5);
             self.card.hits.push(target, r);
-            self.card.hits.round(r, 9.0);
+            self.card.hits.round(r, corner::BUTTON);
         }
     }
 

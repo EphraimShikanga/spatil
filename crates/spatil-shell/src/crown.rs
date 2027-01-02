@@ -12,6 +12,7 @@ use spatil_hud::widgets::{inside, with_alpha};
 use crate::{Next, Shell};
 use crate::system::{MediaRequest, Request};
 use spatil_hud::render::HudRenderer;
+use spatil_hud::size::text;
 
 const STRIP_W: f32 = 304.0;
 const STRIP_H: f32 = 44.0;
@@ -330,9 +331,9 @@ impl Shell {
         }
         let font = self.theme.font.clone();
         let [x, width] = geometry.text;
-        let top = geometry.art[1] + (ART - NORMAL * 12.5 - NORMAL * 11.0) * 0.5;
-        let (title, _) = spatil_hud::text::fit(&now.title, &font, 12.5, 500, width);
-        let (artist, _) = spatil_hud::text::fit(&now.artist, &font, 11.0, REGULAR, width);
+        let top = geometry.art[1] + (ART - NORMAL * 12.5 - NORMAL * text::LABEL) * 0.5;
+        let (title, _) = spatil_hud::text::fit(&now.title, &font, text::ROW, 500, width);
+        let (artist, _) = spatil_hud::text::fit(&now.artist, &font, text::LABEL, REGULAR, width);
         let runs = &mut hud.text_runs;
         runs.push(TextRun {
             text: title,

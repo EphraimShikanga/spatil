@@ -4,6 +4,7 @@ use spatil_config::Corner;
 use spatil_hud::canvas::Canvas;
 use spatil_hud::tone::Tone;
 use spatil_hud::widgets::{self, Style, over};
+use spatil_hud::size::{LINE, corner, height, pad, text};
 
 use crate::card::{Panel, Target};
 use crate::sample::{BtState, Source};
@@ -156,15 +157,15 @@ impl Shell {
                 Section::Absent => widgets::empty_line(c, "empty", x0 + LIST_TEXT, top, "No Bluetooth adapter"),
                 Section::ConnectedLabel => {
                     let pad = if h > 15.0 { 2.0 } else { 0.0 };
-                    widgets::section_label(c, "connected", x0 + 18.0, top + pad, x0 + 362.0, "Connected", true, None);
+                    widgets::section_label(c, "connected", x0 + pad::LABEL, top + pad, x0 + 362.0, "Connected", true, None);
                 }
                 Section::PairedLabel => {
-                    widgets::section_label(c, "paired", x0 + 18.0, top + 2.0, x0 + 362.0, "Paired", true, None);
+                    widgets::section_label(c, "paired", x0 + pad::LABEL, top + 2.0, x0 + 362.0, "Paired", true, None);
                 }
                 Section::NearbyLabel => {
                     let pad = if h > 15.0 { 2.0 } else { 0.0 };
                     let searching = self.bt_searching().then_some("Searching");
-                    widgets::section_label(c, "nearby", x0 + 18.0, top + pad, x0 + 362.0, "Nearby", true, searching);
+                    widgets::section_label(c, "nearby", x0 + pad::LABEL, top + pad, x0 + 362.0, "Nearby", true, searching);
                 }
                 Section::NearbyEmpty => widgets::empty_line(c, "nearby.empty", x0 + LIST_TEXT, top, "No devices found nearby"),
                 Section::Connected => {
@@ -173,7 +174,7 @@ impl Shell {
                         let y = top + (CONNECTED_ROW + 1.0) * n as f32;
                         if n > 0 {
                             // rgba(255,255,255,.06) over the group's #1D2128
-                            c.plate(&format!("connected.divider.{}", n - 1), [x0 + 72.0, y - 1.0, 280.0, 1.0], 0.0, over(Tone::White, 0.06, Tone::Plate));
+                            c.plate(&format!("connected.divider.{}", n - 1), [x0 + 72.0, y - 1.0, 280.0, LINE], 0.0, over(Tone::White, 0.06, Tone::Plate));
                         }
                         self.bt_row(c, row, x0, y, CONNECTED_ROW, device, Tone::Key);
                         row += 1;
@@ -203,24 +204,24 @@ impl Shell {
         let want = if connected { Tone::OnAccent } else { Tone::Soft };
         c.icon_with(&format!("dev.{n}.icon"), device.icon, x0 + 35.5, chip_y + 7.5, &[(own, want)]);
         let pad = if connected { 10.0 } else { 12.0 };
-        let w = c.measure(device.action, 12.0, 500, 0.0) + pad * 2.0;
-        let rect = [x0 + 352.0 - w, top + (h - 30.0) * 0.5, w, 30.0];
+        let w = c.measure(device.action, text::SMALL, 500, 0.0) + pad * 2.0;
+        let rect = [x0 + 352.0 - w, top + (h - height::BUTTON) * 0.5, w, height::BUTTON];
         let room = rect[0] - 8.0 - (x0 + LIST_TEXT);
         let text_top = top + (h - 33.0) * 0.5;
         let weight = if connected { 500 } else { 400 };
-        let (name, _) = spatil_hud::text::fit(&device.name, &c.font, 13.0, weight, room);
-        c.text(&format!("dev.{n}.name"), &name, x0 + LIST_TEXT, text_top, 13.0, weight, 0.0, Tone::Text.rgba());
-        let (detail, _) = spatil_hud::text::fit(&device.detail, &c.font, 11.5, 400, room);
-        c.text(&format!("dev.{n}.detail"), &detail, x0 + LIST_TEXT, text_top + 18.0, 11.5, 400, 0.0, Tone::Quiet.rgba());
+        let (name, _) = spatil_hud::text::fit(&device.name, &c.font, text::NORMAL, weight, room);
+        c.text(&format!("dev.{n}.name"), &name, x0 + LIST_TEXT, text_top, text::NORMAL, weight, 0.0, Tone::Text.rgba());
+        let (detail, _) = spatil_hud::text::fit(&device.detail, &c.font, text::DETAIL, 400, room);
+        c.text(&format!("dev.{n}.detail"), &detail, x0 + LIST_TEXT, text_top + 18.0, text::DETAIL, 400, 0.0, Tone::Quiet.rgba());
         let target = Target::Bluetooth(device.index);
         if let Some(id) = &device.id {
             self.card.bt_drawn.insert(device.index, id.clone());
         }
         let hover = device.enabled && self.hovering(&target);
-        widgets::button(c, &format!("dev.{n}.action"), rect, 9.0, Style::Icon(Some(button)), device.action, 12.0, 500, hover);
+        widgets::button(c, &format!("dev.{n}.action"), rect, corner::BUTTON, Style::Icon(Some(button)), device.action, text::SMALL, 500, hover);
         if device.enabled {
             self.card.hits.push(target, rect);
-            self.card.hits.round(rect, 9.0);
+            self.card.hits.round(rect, corner::BUTTON);
         }
     }
 

@@ -3,6 +3,7 @@
 use spatil_hud::canvas::{Align, Canvas};
 use spatil_hud::tone::{Edge, Tone};
 use spatil_hud::widgets::{Style, button, card, inside};
+use spatil_hud::size::{corner, gap, height, pad, text};
 
 use crate::choosing::{INK, KEY, QUIET, surface};
 
@@ -48,7 +49,7 @@ pub struct Picker {
 }
 
 const WIDE: f32 = 720.0;
-const MARGIN: f32 = 24.0;
+const MARGIN: f32 = pad::ASKS;
 const ACROSS: usize = 3;
 const BETWEEN: f32 = 14.0;
 const TILE_W: f32 = (WIDE - 2.0 * MARGIN - BETWEEN * 2.0) / 3.0;
@@ -171,7 +172,7 @@ impl Picker {
             top += LINE_H;
         }
         let foot = card[1] + high - 60.0;
-        let label = |text: &str| spatil_hud::text::measure(text, font, 14.0, 600) + 36.0;
+        let label = |text: &str| spatil_hud::text::measure(text, font, text::CARD, 600) + 2.0 * pad::CARD_BUTTON;
         // As wide as the longer of its two labels, so that it doesn't jump.
         let share_w = label("Share this window").max(label("Share this screen"));
         let no_w = label("Don't share");
@@ -180,8 +181,8 @@ impl Picker {
             card,
             headings,
             tiles,
-            share: [right - share_w, foot, share_w, 40.0],
-            no: [right - share_w - 10.0 - no_w, foot, no_w, 40.0],
+            share: [right - share_w, foot, share_w, height::CARD_BUTTON],
+            no: [right - share_w - gap::CARD_BUTTONS - no_w, foot, no_w, height::CARD_BUTTON],
         }
     }
 
@@ -260,17 +261,17 @@ impl Picker {
         let layout = self.layout(screen, &c.font.clone());
         c.plate("picker.shade", screen, 0.0, [0.0, 0.0, 0.0, dim]);
         let card = layout.card;
-        surface(c, "picker", card, 22.0);
+        surface(c, "picker", card, corner::CARD);
         let (x, inner) = (card[0] + MARGIN, card[2] - 2.0 * MARGIN);
         c.text("picker.title", self.title(), x, card[1] + 22.0, 20.0, 600, 0.0, INK.rgba());
-        c.paragraph("picker.says", self.says(), x, card[1] + 54.0, inner, 14.0, 400, 18.0, QUIET.rgba(), Align::Left);
+        c.paragraph("picker.says", self.says(), x, card[1] + 54.0, inner, text::CARD, 400, 18.0, QUIET.rgba(), Align::Left);
         if layout.tiles.len() < self.offers.len() {
             let more = format!("{} of {} in sight", layout.tiles.len(), self.offers.len());
-            let wide = c.measure(&more, 13.0, 400, 0.0);
-            c.text("picker.more", &more, x + inner - wide, card[1] + 27.0, 13.0, 400, 0.0, QUIET.rgba());
+            let wide = c.measure(&more, text::NORMAL, 400, 0.0);
+            c.text("picker.more", &more, x + inner - wide, card[1] + 27.0, text::NORMAL, 400, 0.0, QUIET.rgba());
         }
         for (heading, top) in &layout.headings {
-            c.text(&format!("picker.{heading}"), heading, x, *top, 13.0, 600, 0.0, QUIET.rgba());
+            c.text(&format!("picker.{heading}"), heading, x, *top, text::NORMAL, 600, 0.0, QUIET.rgba());
         }
         for (index, tile) in &layout.tiles {
             draw_offer(c, *index, &self.offers[*index], *tile, self.chosen == Some(*index), over == Some(Hit::Offer(*index)));
@@ -280,12 +281,12 @@ impl Picker {
             Some(_) => (Style::Primary, self.share_label()),
             None => (Style::Text, "Choose one first"),
         };
-        button(c, "picker.share", layout.share, 12.0, style, share, 14.0, 600, false);
-        button(c, "picker.no", layout.no, 12.0, Style::Secondary, "Don't share", 14.0, 500, over == Some(Hit::No));
+        button(c, "picker.share", layout.share, corner::CARD_BUTTON, style, share, text::CARD, 600, false);
+        button(c, "picker.no", layout.no, corner::CARD_BUTTON, Style::Secondary, "Don't share", text::CARD, 500, over == Some(Hit::No));
         let keys = "Arrows choose · Enter shares · Esc: no";
-        if x + c.measure(keys, 13.0, 400, 0.0) < layout.no[0] {
-            let (h, _) = spatil_hud::text::css_box(&c.font, 13.0, 400);
-            c.text("picker.keys", keys, x, layout.no[1] + (40.0 - h) / 2.0, 13.0, 400, 0.0, QUIET.rgba());
+        if x + c.measure(keys, text::NORMAL, 400, 0.0) < layout.no[0] {
+            let (h, _) = spatil_hud::text::css_box(&c.font, text::NORMAL, 400);
+            c.text("picker.keys", keys, x, layout.no[1] + (40.0 - h) / 2.0, text::NORMAL, 400, 0.0, QUIET.rgba());
         }
     }
 }
@@ -299,9 +300,9 @@ fn draw_offer(c: &mut Canvas, index: usize, offer: &Offer, tile: [f32; 4], chose
         (false, true) => Tone::OfferHover,
         (false, false) => Tone::Plate,
     };
-    card(c, &id("tile"), tile, 14.0, color, ring);
+    card(c, &id("tile"), tile, corner::PLATE, color, ring);
     if chosen {
-        c.edge(tile, 14.0, Edge::Chosen);
+        c.edge(tile, corner::PLATE, Edge::Chosen);
     }
     let room = [x + 10.0, y + 10.0, PICTURE[0], PICTURE[1]];
     if let Some((key, (pw, ph))) = &offer.picture {
@@ -310,10 +311,10 @@ fn draw_offer(c: &mut Canvas, index: usize, offer: &Offer, tile: [f32; 4], chose
         c.picture(&id("picture"), key, [(room[0] + (room[2] - pw) / 2.0).round(), (room[1] + (room[3] - ph) / 2.0).round(), pw, ph]);
     }
     let fit = |c: &Canvas, text: &str, size: f32, weight: u16, room: f32| spatil_hud::text::fit(text, &c.font, size, weight, room).0;
-    let name = fit(c, &offer.name, 13.5, 500, w - 24.0);
-    c.text(&id("name"), &name, x + 12.0, y + THUMB_H + 8.0, 13.5, 500, 0.0, INK.rgba());
-    let about = fit(c, &offer.about, 12.5, 400, w - 24.0 - if chosen { 26.0 } else { 0.0 });
-    c.text(&id("about"), &about, x + 12.0, y + THUMB_H + 28.0, 12.5, 400, 0.0, QUIET.rgba());
+    let name = fit(c, &offer.name, text::CARD_QUIET, 500, w - 24.0);
+    c.text(&id("name"), &name, x + 12.0, y + THUMB_H + 8.0, text::CARD_QUIET, 500, 0.0, INK.rgba());
+    let about = fit(c, &offer.about, text::ROW, 400, w - 24.0 - if chosen { 26.0 } else { 0.0 });
+    c.text(&id("about"), &about, x + 12.0, y + THUMB_H + 28.0, text::ROW, 400, 0.0, QUIET.rgba());
     if chosen {
         c.layer();
         let mark = [x + w - 32.0, y + h - 32.0, 22.0, 22.0];

@@ -6,6 +6,7 @@ use spatil_hud::css3d::{self, M4};
 use spatil_hud::render::panel::PanelInstance;
 use spatil_hud::tone::{Edge, Look, Tone, paint};
 use spatil_hud::widgets::self;
+use spatil_hud::size::{corner, pad, text, width};
 
 use crate::Shell;
 use crate::card::{Panel, Slider, Target};
@@ -30,7 +31,7 @@ const MODELS: [(OutputModel, &str, &str, &str); 3] = [
     (OutputModel::Mirror, "Mirror", "world-mirror", "Every screen shows the same view."),
 ];
 /// The slabs' box: `perspective: 520px` over a 348x64 strip, the group tilted 26° about its centre.
-const STRIP: [f32; 2] = [348.0, 64.0];
+const STRIP: [f32; 2] = [width::PLATE, 64.0];
 const GROUP_H: f32 = 56.0;
 const TILT: f64 = 26.0;
 const GAP: f32 = 4.0;
@@ -226,18 +227,18 @@ impl Shell {
                 Section::Arrangement => self.draw_arrangement(c, x0, top, &d, selected),
                 Section::Screen => self.draw_screen(c, x0, top, &d.screens[selected]),
                 Section::Model => {
-                    let track = [x0 + 16.0, top, 348.0, 58.0];
+                    let track = [x0 + pad::CARD, top, width::PLATE, 58.0];
                     let segs = widgets::segment_rects(track, 3, 3.0, 3.0, 52.0, None);
                     let chosen = MODELS.iter().position(|m| m.0 == d.model).unwrap_or(0);
                     widgets::segmented(c, "model", track, 13.0, Tone::Plate, &segs, 10.0, chosen, Tone::Chosen);
                     for (i, ((_, label, icon, _), r)) in MODELS.iter().zip(segs).enumerate() {
                         let color = if i == chosen { Tone::Text } else { Tone::Quiet };
                         c.icon_with(&format!("model.{i}.icon"), icon, r[0] + (r[2] - 20.0) * 0.5, r[1] + 8.0, &[(Tone::Quiet, color)]);
-                        widgets::centred_text(c, &format!("model.{i}"), label, [r[0], r[1] + 29.0, r[2], 15.0], 11.5, 500, paint(color));
+                        widgets::centred_text(c, &format!("model.{i}"), label, [r[0], r[1] + 29.0, r[2], 15.0], text::DETAIL, 500, paint(color));
                         self.card.hits.push(Target::DisplayModel(i), r);
                         self.card.hits.round(r, 10.0);
                     }
-                    c.text("model.detail", if held { HELD } else { MODELS[chosen].3 }, x0 + 20.0, top + 64.0, 11.5, 400, 0.0, Tone::Quiet.rgba());
+                    c.text("model.detail", if held { HELD } else { MODELS[chosen].3 }, x0 + 20.0, top + 64.0, text::DETAIL, 400, 0.0, Tone::Quiet.rgba());
                 }
                 Section::Foot => self.draw_foot(c, x0, top, corner, &data.date, false),
             }
@@ -245,8 +246,8 @@ impl Shell {
     }
 
     fn draw_arrangement(&mut self, c: &mut Canvas, x0: f32, top: f32, d: &Displays, selected: usize) {
-        let plate = [x0 + 16.0, top, 348.0, 118.0];
-        c.plate("arrangement", plate, 14.0, Tone::Well);
+        let plate = [x0 + pad::CARD, top, width::PLATE, 118.0];
+        c.plate("arrangement", plate, corner::PLATE, Tone::Well);
         let (mut rects, width, _) = slab_layout(&d.screens);
         let drag = self.card.displays.drag;
         if let Some(DisplayDrag::Slab { index, from, to, moved: true }) = drag
@@ -309,11 +310,11 @@ impl Shell {
         by_x.sort_by_key(|i| (d.screens[*i].rect[0], d.screens[*i].rect[1]));
         let (base, ..) = slab_layout(&d.screens);
         let total: f32 = by_x.iter().map(|i| base[*i][2]).sum::<f32>() + GAP * (by_x.len() as f32 - 1.0).max(0.0);
-        let mut x = plate[0] + (348.0 - total) * 0.5;
+        let mut x = plate[0] + (width::PLATE - total) * 0.5;
         for i in by_x {
             let w = base[i][2];
             let color = paint(if i == selected { Tone::Text } else { Tone::Quiet });
-            widgets::centred_text(c, &format!("slab.{i}.label"), &d.screens[i].label, [x, top + 84.0, w, 15.0], 11.5, 400, color);
+            widgets::centred_text(c, &format!("slab.{i}.label"), &d.screens[i].label, [x, top + 84.0, w, 15.0], text::DETAIL, 400, color);
             x += w + GAP;
         }
     }
@@ -420,8 +421,8 @@ impl Shell {
 
     fn draw_screen(&mut self, c: &mut Canvas, x0: f32, top: f32, screen: &Screen) {
         widgets::group(c, "screen.group", x0, top, 136.0);
-        c.text("screen.name", &screen.label, x0 + 28.0, top + 9.5, 13.0, 500, 0.0, Tone::Text.rgba());
-        c.text("screen.mode", &screen.mode, x0 + 28.0, top + 27.5, 11.5, 400, 0.0, Tone::Quiet.rgba());
+        c.text("screen.name", &screen.label, x0 + 28.0, top + 9.5, text::NORMAL, 500, 0.0, Tone::Text.rgba());
+        c.text("screen.mode", &screen.mode, x0 + 28.0, top + 27.5, text::DETAIL, 400, 0.0, Tone::Quiet.rgba());
         let row = top + 48.0;
         let track = [x0 + 58.0, row + 17.0, 250.0, 6.0];
         // A monitor that doesn't answer DDC: the row at half strength, not draggable.
@@ -436,19 +437,19 @@ impl Shell {
             self.card.hits.push(Target::Slider(Slider::Display), [track[0] - 8.0, row, track[2] + 16.0, 40.0]);
             self.card.hits.round(panels::slider_ring(track), 10.0);
             let pct = format!("{}%", (value * 100.0).round() as i32);
-            let w = c.measure(&pct, 11.5, 400, 0.0);
-            c.text("brightness.percent", &pct, x0 + 352.0 - w, row + 12.5, 11.5, 400, 0.0, Tone::Quiet.rgba());
+            let w = c.measure(&pct, text::DETAIL, 400, 0.0);
+            c.text("brightness.percent", &pct, x0 + 352.0 - w, row + 12.5, text::DETAIL, 400, 0.0, Tone::Quiet.rgba());
         }
         c.alpha = saved;
         let row = top + 88.0;
-        c.text("scale.label", "Scale", x0 + 28.0, row + 13.0, 13.0, 400, 0.0, Tone::Text.rgba());
+        c.text("scale.label", "Scale", x0 + 28.0, row + 13.0, text::NORMAL, 400, 0.0, Tone::Text.rgba());
         let track = [x0 + 158.0, row + 7.0, 194.0, 30.0];
         let segs = widgets::segment_rects(track, 4, 2.0, 2.0, 26.0, None);
         let chosen = SCALES.iter().position(|s| (s - screen.scale).abs() < 0.01);
         widgets::segmented(c, "scale", track, 9.0, Tone::Card, &segs, 7.0, chosen.unwrap_or(usize::MAX), Tone::Chosen);
         for (i, (scale, r)) in SCALES.iter().zip(segs).enumerate() {
             let color = paint(if Some(i) == chosen { Tone::Text } else { Tone::Quiet });
-            widgets::centred_text(c, &format!("scale.{i}"), &percent_label(*scale), r, 11.5, 500, color);
+            widgets::centred_text(c, &format!("scale.{i}"), &percent_label(*scale), r, text::DETAIL, 500, color);
             self.card.hits.push(Target::DisplayScale(i), r);
             self.card.hits.round(r, 7.0);
         }

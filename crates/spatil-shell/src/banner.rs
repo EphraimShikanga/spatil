@@ -11,6 +11,7 @@ use spatil_hud::render::text::TextRun;
 use spatil_hud::text::REGULAR;
 use spatil_hud::tone::{Edge, Look, Tone};
 use spatil_hud::widgets::{inside, with_alpha};
+use spatil_hud::size::{corner, gap, height, pad, text};
 
 use crate::agent::{AgentEvent, AgentPhase};
 use crate::low_battery::Low;
@@ -20,8 +21,10 @@ use crate::{Next, Shell};
 const INSET: f32 = 12.0;
 const PILL: [f32; 3] = [352.0, 76.0, 38.0];
 const ANSWER_W: f32 = 380.0;
+/// What was said, and what is being done.
+const WORDS: f32 = 13.5;
 const PLAN_W: f32 = 380.0;
-const PLAN_R: f32 = 22.0;
+const PLAN_R: f32 = corner::CARD;
 const PLAN_PAD: f32 = 18.0;
 const FAR_PAD: f32 = 22.0;
 const ORB_PAD: f32 = 84.0;
@@ -197,12 +200,12 @@ fn line_y(top: f32, line: f32, size: f32) -> f32 {
 
 fn plan_text(font: &str, said: &str, steps: &[String]) -> PlanText {
     let inner = PLAN_W - PLAN_PAD * 2.0;
-    let said = spatil_hud::text::wrap(said, font, 12.5, REGULAR, inner, usize::MAX);
+    let said = spatil_hud::text::wrap(said, font, text::ROW, REGULAR, inner, usize::MAX);
     let steps: Vec<Vec<String>> = steps
         .iter()
-        .map(|s| spatil_hud::text::wrap(s, font, 12.5, REGULAR, inner - 28.0, usize::MAX))
+        .map(|s| spatil_hud::text::wrap(s, font, text::ROW, REGULAR, inner - 28.0, usize::MAX))
         .collect();
-    let said_h = NORMAL * 11.0 + 3.0 + said.len().max(1) as f32 * 12.5 * 1.5;
+    let said_h = NORMAL * text::LABEL + 3.0 + said.len().max(1) as f32 * 12.5 * 1.5;
     let steps_h: f32 = steps.iter().map(|l| (l.len().max(1) as f32 * 12.5 * 1.45).max(18.0)).sum::<f32>()
         + 9.0 * steps.len().saturating_sub(1) as f32;
     let mut height = PLAN_PAD + said_h + 14.0 + 36.0 + PLAN_PAD;
@@ -436,17 +439,17 @@ impl Shell {
                 let listening = kind == Kind::Listening;
                 let label = if listening { "Listening · let go to send" } else { "Thinking" };
                 let (x, width) = pill_column(corner, rect, ORB_PAD);
-                let top = rect[1] + (rect[3] - (NORMAL * 11.0 + 3.0 + NORMAL * 13.5)) * 0.5 + rise;
-                paint.line(&mut runs, label, x, top, 11.0, REGULAR, ink.label);
+                let top = rect[1] + (rect[3] - (NORMAL * text::LABEL + 3.0 + NORMAL * WORDS)) * 0.5 + rise;
+                paint.line(&mut runs, label, x, top, text::LABEL, REGULAR, ink.label);
                 let caret = if listening { 3.5 } else { 0.0 };
                 let (tail, tail_w) =
-                    spatil_hud::text::fit_tail(&self.agent.transcript, &font, 13.5, REGULAR, width - caret);
-                let text_top = top + NORMAL * 11.0 + 3.0;
+                    spatil_hud::text::fit_tail(&self.agent.transcript, &font, WORDS, REGULAR, width - caret);
+                let text_top = top + NORMAL * text::LABEL + 3.0;
                 let text_x = x + width - caret - tail_w;
                 let color = if listening { ink.text } else { ink.label };
-                paint.line(&mut runs, &tail, text_x, text_top, 13.5, REGULAR, color);
+                paint.line(&mut runs, &tail, text_x, text_top, WORDS, REGULAR, color);
                 if listening {
-                    let baseline = text_top + 1.069 * 13.5;
+                    let baseline = text_top + 1.069 * WORDS;
                     let caret_rect = [x + width - 1.5, baseline + 2.0 - 15.0, 1.5, 15.0];
                     panels.push(PanelInstance::fill(caret_rect, 0.0, with_alpha(ink.text, alpha)));
                 }
@@ -465,40 +468,40 @@ impl Shell {
                     .cloned()
                     .unwrap_or_default();
                 let (x, width) = pill_column(corner, rect, ORB_PAD);
-                let top = rect[1] + (rect[3] - (NORMAL * 11.0 + 3.0 + NORMAL * 13.5)) * 0.5 + rise;
-                paint.line(&mut runs, &label, x, top, 11.0, REGULAR, ink.label);
-                let (text, _) = spatil_hud::text::fit(&text, &font, 13.5, REGULAR, width);
-                paint.line(&mut runs, &text, x, top + NORMAL * 11.0 + 3.0, 13.5, REGULAR, ink.text);
+                let top = rect[1] + (rect[3] - (NORMAL * text::LABEL + 3.0 + NORMAL * WORDS)) * 0.5 + rise;
+                paint.line(&mut runs, &label, x, top, text::LABEL, REGULAR, ink.label);
+                let (text, _) = spatil_hud::text::fit(&text, &font, WORDS, REGULAR, width);
+                paint.line(&mut runs, &text, x, top + NORMAL * text::LABEL + 3.0, WORDS, REGULAR, ink.text);
             }
             Kind::Answering => {
                 let (x, width) = pill_column(corner, rect, ANSWER_ORB_PAD);
                 // A request that did nothing has nothing to undo.
                 let mut text_w = width;
                 if !self.agent.script.steps.is_empty() {
-                    let undo_w = spatil_hud::text::measure("Undo", &font, 12.0, MEDIUM) + 24.0;
+                    let undo_w = spatil_hud::text::measure("Undo", &font, text::SMALL, MEDIUM) + 24.0;
                     let undo = [x + width - undo_w, rect[1] + (rect[3] - 32.0) * 0.5 + rise, undo_w, 32.0];
-                    paint.button(&mut panels, &mut runs, undo, 10.0, "Undo", 12.0, MEDIUM, ink.button, ink.text);
+                    paint.button(&mut panels, &mut runs, undo, corner::BANNER_BUTTON, "Undo", text::SMALL, MEDIUM, ink.button, ink.text);
                     buttons.push((BannerButton::Undo, undo));
                     text_w -= undo_w + 10.0;
                 }
-                let lines = spatil_hud::text::wrap(&self.agent.answer, &font, 13.0, REGULAR, text_w, 2);
+                let lines = spatil_hud::text::wrap(&self.agent.answer, &font, text::NORMAL, REGULAR, text_w, 2);
                 let line = 13.0 * 1.4;
-                let block = NORMAL * 11.0 + 3.0 + line * lines.len().max(1) as f32;
+                let block = NORMAL * text::LABEL + 3.0 + line * lines.len().max(1) as f32;
                 let top = rect[1] + (rect[3] - block) * 0.5 + rise;
-                paint.line(&mut runs, AGENT_NAME, x, top, 11.0, REGULAR, ink.label);
+                paint.line(&mut runs, AGENT_NAME, x, top, text::LABEL, REGULAR, ink.label);
                 for (i, l) in lines.iter().enumerate() {
-                    let line_top = top + NORMAL * 11.0 + 3.0 + i as f32 * line;
-                    paint.line(&mut runs, l, x, line_y(line_top, line, 13.0), 13.0, REGULAR, ink.text);
+                    let line_top = top + NORMAL * text::LABEL + 3.0 + i as f32 * line;
+                    paint.line(&mut runs, l, x, line_y(line_top, line, text::NORMAL), text::NORMAL, REGULAR, ink.text);
                 }
             }
             Kind::Plan => {
                 let plan = self.banner_plan();
                 let rects = plan_layout(corner, rect, &plan, &font);
-                paint.line(&mut runs, "You said", rects.said[0], rects.said[1] + rise, 11.0, REGULAR, ink.label);
+                paint.line(&mut runs, "You said", rects.said[0], rects.said[1] + rise, text::LABEL, REGULAR, ink.label);
                 let said_line = 12.5 * 1.5;
                 for (i, l) in plan.said.iter().enumerate() {
-                    let top = rects.said[1] + NORMAL * 11.0 + 3.0 + i as f32 * said_line + rise;
-                    paint.line(&mut runs, l, rects.said[0], line_y(top, said_line, 12.5), 12.5, REGULAR, ink.said);
+                    let top = rects.said[1] + NORMAL * text::LABEL + 3.0 + i as f32 * said_line + rise;
+                    paint.line(&mut runs, l, rects.said[0], line_y(top, said_line, text::ROW), text::ROW, REGULAR, ink.said);
                 }
                 let step_line = 12.5 * 1.45;
                 for (i, (lines, at)) in plan.steps.iter().zip(&rects.steps).enumerate() {
@@ -512,15 +515,15 @@ impl Shell {
                     paint.line(&mut runs, &n, circle[0] + (18.0 - n_w) * 0.5, n_y, 10.5, SEMIBOLD, ink.said);
                     for (j, l) in lines.iter().enumerate() {
                         let top = at[1] + j as f32 * step_line + rise;
-                        paint.line(&mut runs, l, at[0] + 28.0, line_y(top, step_line, 12.5), 12.5, REGULAR, ink.text);
+                        paint.line(&mut runs, l, at[0] + 28.0, line_y(top, step_line, text::ROW), text::ROW, REGULAR, ink.text);
                     }
                 }
                 let [do_it, change, hint] = rects.buttons;
                 let lift = |r: [f32; 4]| [r[0], r[1] + rise, r[2], r[3]];
-                paint.button(&mut panels, &mut runs, lift(do_it), 11.0, "Do it", 12.5, SEMIBOLD, ink.text, ink.on_primary);
-                paint.button(&mut panels, &mut runs, lift(change), 11.0, "Change", 12.5, MEDIUM, ink.button, ink.text);
-                let hint_y = line_y(hint[1] + rise, hint[3], 11.0);
-                paint.line(&mut runs, "or say \"yes\"", hint[0], hint_y, 11.0, REGULAR, ink.label);
+                paint.button(&mut panels, &mut runs, lift(do_it), corner::PLAN_BUTTON, "Do it", text::ROW, SEMIBOLD, ink.text, ink.on_primary);
+                paint.button(&mut panels, &mut runs, lift(change), corner::PLAN_BUTTON, "Change", text::ROW, MEDIUM, ink.button, ink.text);
+                let hint_y = line_y(hint[1] + rise, hint[3], text::LABEL);
+                paint.line(&mut runs, "or say \"yes\"", hint[0], hint_y, text::LABEL, REGULAR, ink.label);
                 buttons.push((BannerButton::DoIt, do_it));
                 buttons.push((BannerButton::Change, change));
             }
@@ -549,17 +552,17 @@ impl Shell {
         let top = rect[1] + rise;
         let mut c = spatil_hud::canvas::Canvas::new(&self.theme.font, self.hud_log.enabled());
         c.alpha = alpha;
-        c.plate("alert.chip", [x, top + 25.0, 30.0, 30.0], 9.0, Tone::Key);
+        c.plate("alert.chip", [x, top + 25.0, 30.0, 30.0], corner::BUTTON, Tone::Key);
         match &alert.pixmap {
             Some(key) => c.pixmap("alert.icon", key, [x + 7.0, top + 32.0, 16.0, 16.0]),
             None => c.icon("alert.icon", alert.icon, x + 7.0, top + 32.0),
         }
         let text_x = x + 42.0;
         let text_w = width - 42.0;
-        let title = spatil_hud::text::fit(&alert.title, &c.font, 13.0, 500, text_w).0;
-        c.text("alert.title", &title, text_x, top + 22.5, 13.0, 500, 0.0, Tone::Text.rgba());
-        let body = alert.preview.clone().unwrap_or_else(|| spatil_hud::text::fit(&alert.body, &c.font, 12.0, 400, text_w).0);
-        c.text("alert.body", &body, text_x, top + 40.5, 12.0, 400, 0.0, Tone::Quiet.rgba());
+        let title = spatil_hud::text::fit(&alert.title, &c.font, text::NORMAL, 500, text_w).0;
+        c.text("alert.title", &title, text_x, top + 22.5, text::NORMAL, 500, 0.0, Tone::Text.rgba());
+        let body = alert.preview.clone().unwrap_or_else(|| spatil_hud::text::fit(&alert.body, &c.font, text::SMALL, 400, text_w).0);
+        c.text("alert.body", &body, text_x, top + 40.5, text::SMALL, 400, 0.0, Tone::Quiet.rgba());
         self.commit_canvas(hud, c);
         if self.hud_log.enabled() {
             self.hud_log.shape("banner", "plate", rect, Some(Tone::Card.rgba()), ALERT[2]);
@@ -579,7 +582,7 @@ fn plan_layout(corner: Corner, rect: [f32; 4], plan: &PlanText, font: &str) -> P
     let right = matches!(corner, Corner::TopRight | Corner::BottomRight);
     let bottom = matches!(corner, Corner::BottomLeft | Corner::BottomRight);
     let x = rect[0] + PLAN_PAD;
-    let said_h = NORMAL * 11.0 + 3.0 + plan.said.len().max(1) as f32 * 12.5 * 1.5;
+    let said_h = NORMAL * text::LABEL + 3.0 + plan.said.len().max(1) as f32 * 12.5 * 1.5;
     let step_hs: Vec<f32> =
         plan.steps.iter().map(|l| (l.len().max(1) as f32 * 12.5 * 1.45).max(18.0)).collect();
     let steps_h = step_hs.iter().sum::<f32>() + 9.0 * step_hs.len().saturating_sub(1) as f32;
@@ -588,7 +591,7 @@ fn plan_layout(corner: Corner, rect: [f32; 4], plan: &PlanText, font: &str) -> P
     if !plan.steps.is_empty() {
         sections.push(("steps", steps_h));
     }
-    sections.push(("buttons", 36.0));
+    sections.push(("buttons", height::BANNER_BUTTON));
     if !bottom {
         sections.reverse();
     }
@@ -610,13 +613,13 @@ fn plan_layout(corner: Corner, rect: [f32; 4], plan: &PlanText, font: &str) -> P
         sy += h + 9.0;
     }
 
-    let do_w = spatil_hud::text::measure("Do it", font, 12.5, SEMIBOLD) + 36.0;
-    let change_w = spatil_hud::text::measure("Change", font, 12.5, MEDIUM) + 28.0;
-    let hint_w = spatil_hud::text::measure("or say \"yes\"", font, 11.0, REGULAR);
+    let do_w = spatil_hud::text::measure("Do it", font, text::ROW, SEMIBOLD) + 36.0;
+    let change_w = spatil_hud::text::measure("Change", font, text::ROW, MEDIUM) + 2.0 * pad::BUTTON;
+    let hint_w = spatil_hud::text::measure("or say \"yes\"", font, text::LABEL, REGULAR);
     let row_x = if right { x } else { x + BUTTONS_ORB_PAD };
-    let do_it = [row_x, buttons_top, do_w, 36.0];
-    let change = [row_x + do_w + 8.0, buttons_top, change_w, 36.0];
-    let hint = [change[0] + change_w + 8.0, buttons_top, hint_w, 36.0];
+    let do_it = [row_x, buttons_top, do_w, height::BANNER_BUTTON];
+    let change = [row_x + do_w + gap::BUTTONS, buttons_top, change_w, height::BANNER_BUTTON];
+    let hint = [change[0] + change_w + gap::BUTTONS, buttons_top, hint_w, height::BANNER_BUTTON];
     PlanRects { said, steps, buttons: [do_it, change, hint] }
 }
 

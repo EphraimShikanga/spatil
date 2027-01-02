@@ -4,6 +4,7 @@ use spatil_config::Corner;
 use spatil_hud::canvas::{Align, Canvas};
 use spatil_hud::tone::Tone;
 use spatil_hud::widgets::{self, Style};
+use spatil_hud::size::{corner, height, pad, text, width};
 
 use crate::card::{Panel, Target};
 use crate::sample::{Alert, EarlierAlert, Source};
@@ -75,7 +76,7 @@ impl Shell {
         } else {
             crate::markup::markup_runs(&alert.markup, [1.0; 4])
         };
-        spatil_hud::canvas::layout_flow(&runs, &font, 12.0, 282.0)
+        spatil_hud::canvas::layout_flow(&runs, &font, text::SMALL, 282.0)
             .last()
             .map_or(0, |f| f.line + 1)
     }
@@ -153,7 +154,7 @@ impl Shell {
                     }
                 }
                 Section::EarlierLabel => {
-                    widgets::section_label(c, "earlier", x0 + 18.0, top + 2.0, x0 + 362.0, "Earlier", true, None);
+                    widgets::section_label(c, "earlier", x0 + pad::LABEL, top + 2.0, x0 + 362.0, "Earlier", true, None);
                 }
                 Section::Earlier => {
                     for (i, e) in earlier.iter().enumerate() {
@@ -165,10 +166,10 @@ impl Shell {
                             }
                             None => c.icon(&format!("earlier.{i}.icon"), e.icon, x0 + 28.0, y + 10.0),
                         }
-                        let when_w = c.measure(&e.when, 11.0, 400, 0.0);
-                        let (text, _) = spatil_hud::text::fit(&e.text, &c.font, 12.0, 400, 324.0 - 28.0 - 12.0 - when_w);
-                        c.text(&format!("earlier.{i}.text"), &text, x0 + 56.0, y + 9.5, 12.0, 400, 0.0, Tone::Quiet.rgba());
-                        c.text(&format!("earlier.{i}.when"), &e.when, x0 + 352.0 - when_w, y + 10.5, 11.0, 400, 0.0, Tone::Quiet.rgba());
+                        let when_w = c.measure(&e.when, text::LABEL, 400, 0.0);
+                        let (text, _) = spatil_hud::text::fit(&e.text, &c.font, text::SMALL, 400, 324.0 - 28.0 - 12.0 - when_w);
+                        c.text(&format!("earlier.{i}.text"), &text, x0 + 56.0, y + 9.5, text::SMALL, 400, 0.0, Tone::Quiet.rgba());
+                        c.text(&format!("earlier.{i}.when"), &e.when, x0 + 352.0 - when_w, y + 10.5, text::LABEL, 400, 0.0, Tone::Quiet.rgba());
                     }
                 }
                 Section::Foot => self.draw_foot(c, x0, top, corner, &date, false),
@@ -178,7 +179,7 @@ impl Shell {
 
     fn draw_alert(&mut self, c: &mut Canvas, i: usize, x0: f32, top: f32, alert: &Alert) {
         let h = self.alert_card_height(alert);
-        let rect = [x0 + 16.0, top, 348.0, h];
+        let rect = [x0 + pad::CARD, top, width::PLATE, h];
         if !alert.stacked.is_empty() {
             // Depth slivers peek 10px under the card; their top corners hide behind it.
             let bottom = top + h + 10.0;
@@ -188,48 +189,48 @@ impl Shell {
             c.log_as(&format!("stack.{i}.sliver.0"), [x0 + 25.0, bottom - 25.0, 330.0, 20.0]);
         }
         let target = alert_target(i, alert);
-        c.plate(&format!("alert.{i}"), rect, 14.0, Tone::Plate);
+        c.plate(&format!("alert.{i}"), rect, corner::PLATE, Tone::Plate);
         self.card.hits.push(target, rect);
-        self.card.hits.round(rect, 14.0);
+        self.card.hits.round(rect, corner::PLATE);
         let (cx, cy) = (x0 + 28.0, top + 12.0);
-        c.plate(&format!("alert.{i}.chip"), [cx, cy, 30.0, 30.0], 9.0, Tone::Key);
+        c.plate(&format!("alert.{i}.chip"), [cx, cy, 30.0, 30.0], corner::BUTTON, Tone::Key);
         match &alert.pixmap {
             Some(key) => c.pixmap(&format!("alert.{i}.icon"), key, [cx + 7.0, cy + 7.0, 16.0, 16.0]),
             None => c.icon(&format!("alert.{i}.icon"), alert.icon, cx + 7.0, cy + 7.0),
         }
         let tx = x0 + LIST_TEXT;
         let app = if alert.stacked.is_empty() { alert.app.clone() } else { format!("{} · {}", alert.app, alert.stacked.len() + 1) };
-        c.text(&format!("alert.{i}.app"), &app, tx, cy, 11.0, 400, 0.0, Tone::Quiet.rgba());
-        let when_w = c.measure(&alert.when, 11.0, 400, 0.0);
-        c.text(&format!("alert.{i}.when"), &alert.when, x0 + 352.0 - when_w, cy, 11.0, 400, 0.0, Tone::Quiet.rgba());
+        c.text(&format!("alert.{i}.app"), &app, tx, cy, text::LABEL, 400, 0.0, Tone::Quiet.rgba());
+        let when_w = c.measure(&alert.when, text::LABEL, 400, 0.0);
+        c.text(&format!("alert.{i}.when"), &alert.when, x0 + 352.0 - when_w, cy, text::LABEL, 400, 0.0, Tone::Quiet.rgba());
         let mut y = cy + 15.0;
         if !alert.title.is_empty() {
             let weight = if alert.unread { 500 } else { 400 };
-            c.text(&format!("alert.{i}.title"), &alert.title, tx, y + 2.0, 13.0, weight, 0.0, Tone::Text.rgba());
+            c.text(&format!("alert.{i}.title"), &alert.title, tx, y + 2.0, text::NORMAL, weight, 0.0, Tone::Text.rgba());
             y += 20.0;
         }
         if !alert.body.is_empty() {
             if !alert.markup.is_empty() && alert.stacked.is_empty() {
                 let runs = crate::markup::markup_runs(&alert.markup, Tone::Quiet.rgba());
-                c.flow(&format!("alert.{i}.body"), &runs, tx, y + 2.0, 282.0, 12.0, BODY_LH, Align::Left);
+                c.flow(&format!("alert.{i}.body"), &runs, tx, y + 2.0, 282.0, text::SMALL, BODY_LH, Align::Left);
             } else if alert.stacked.is_empty() {
-                c.paragraph(&format!("alert.{i}.body"), &alert.body, tx, y + 2.0, 282.0, 12.0, 400, BODY_LH, Tone::Quiet.rgba(), Align::Left);
+                c.paragraph(&format!("alert.{i}.body"), &alert.body, tx, y + 2.0, 282.0, text::SMALL, 400, BODY_LH, Tone::Quiet.rgba(), Align::Left);
             } else {
-                c.text(&format!("alert.{i}.body"), &alert.body, tx, y + 2.0, 12.0, 400, 0.0, Tone::Quiet.rgba());
+                c.text(&format!("alert.{i}.body"), &alert.body, tx, y + 2.0, text::SMALL, 400, 0.0, Tone::Quiet.rgba());
             }
         }
         if !alert.actions.is_empty() {
             let by = top + 12.0 + self.alert_column(alert).max(30.0) + 10.0;
             let mut bx = tx;
             for (a, label) in alert.actions.iter().enumerate() {
-                let w = c.measure(label, 12.0, 500, 0.0) + 28.0;
-                let r = [bx, by, w, 30.0];
+                let w = c.measure(label, text::SMALL, 500, 0.0) + 2.0 * pad::BUTTON;
+                let r = [bx, by, w, height::BUTTON];
                 let t = Target::AlertAction(i, a);
                 let hover = self.hovering(&t);
                 let style = if a == 0 { Style::Primary } else { Style::Secondary };
-                widgets::button(c, &format!("alert.{i}.action.{a}"), r, 9.0, style, label, 12.0, 500, hover);
+                widgets::button(c, &format!("alert.{i}.action.{a}"), r, corner::BUTTON, style, label, text::SMALL, 500, hover);
                 self.card.hits.push(t, r);
-                self.card.hits.round(r, 9.0);
+                self.card.hits.round(r, corner::BUTTON);
                 bx += w + 8.0;
             }
         }

@@ -1,8 +1,9 @@
 //! A notification body's runs, wrapped and cut to fit its card.
 
 use spatil_hud::canvas::Run;
+use spatil_hud::size::text;
 
-const BODY_SIZE: f32 = 12.0;
+const BODY_SIZE: f32 = text::SMALL;
 const BODY_WIDTH: f32 = 282.0;
 const BODY_LINES: usize = 2;
 

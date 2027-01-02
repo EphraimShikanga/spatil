@@ -14,6 +14,7 @@ pub mod orb;
 pub mod render;
 #[cfg(feature = "design-fixture")]
 pub mod sheet;
+pub mod size;
 pub mod text;
 pub mod tone;
 pub mod widgets;

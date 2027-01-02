@@ -5,6 +5,7 @@ use spatil_hud::canvas::Canvas;
 use spatil_hud::render::panel::PanelInstance;
 use spatil_hud::tone::{Tone, paint};
 use spatil_hud::widgets::{self, Style};
+use spatil_hud::size::{corner, height, pad, text, width};
 
 use crate::card::{Panel, Target};
 use crate::sample::{CalendarEvent, Source};
@@ -103,17 +104,17 @@ impl Shell {
                 Section::Head => self.panel_head(c, x0, top, "Calendar", HeadEnd::None),
                 Section::Month => {
                     let title = format!("{} {year}", widgets::MONTHS[(month - 1) as usize]);
-                    c.text("month.title", &title, x0 + 18.0, top + 6.0, 13.0, 500, 0.0, Tone::Text.rgba());
+                    c.text("month.title", &title, x0 + pad::LABEL, top + 6.0, text::NORMAL, 500, 0.0, Tone::Text.rgba());
                     for (id, icon, x, target) in [
                         ("month.prev", "chevron-left", x0 + 298.0, Target::MonthPrev),
                         ("month.next", "chevron-right", x0 + 332.0, Target::MonthNext),
                     ] {
                         let rect = [x, top, 30.0, 30.0];
                         let hover = self.hovering(&target);
-                        widgets::button(c, id, rect, 9.0, Style::Icon(Some(Tone::Plate)), "", 0.0, 0, hover);
+                        widgets::button(c, id, rect, corner::BUTTON, Style::Icon(Some(Tone::Plate)), "", 0.0, 0, hover);
                         c.icon(&format!("{id}.icon"), icon, x + 8.0, top + 8.0);
                         self.card.hits.push(target, rect);
-                        self.card.hits.round(rect, 9.0);
+                        self.card.hits.round(rect, corner::BUTTON);
                     }
                 }
                 Section::Grid => self.draw_month(c, x0, top, year, month),
@@ -138,16 +139,16 @@ impl Shell {
     }
 
     fn draw_month(&mut self, c: &mut Canvas, x0: f32, top: f32, year: i32, month: u32) {
-        let col = 348.0 / 7.0;
+        let col = width::PLATE / 7.0;
         for (i, wd) in WEEKDAYS.iter().enumerate() {
-            let w = c.measure(wd, 11.0, 500, 0.0);
-            let cx = x0 + 16.0 + col * i as f32;
-            c.text(&format!("weekday.{i}"), wd, cx + (col - w) * 0.5, top + 2.5, 11.0, 500, 0.0, Tone::Quiet.rgba());
+            let w = c.measure(wd, text::LABEL, 500, 0.0);
+            let cx = x0 + pad::CARD + col * i as f32;
+            c.text(&format!("weekday.{i}"), wd, cx + (col - w) * 0.5, top + 2.5, text::LABEL, 500, 0.0, Tone::Quiet.rgba());
         }
         let today = self.calendar_today();
         for (n, day) in widgets::month_cells(year, month).into_iter().enumerate() {
             let (r, k) = (n / 7, n % 7);
-            let cell = [x0 + 16.0 + col * k as f32, top + 22.0 + CELL_H * r as f32, col, CELL_H];
+            let cell = [x0 + pad::CARD + col * k as f32, top + 22.0 + CELL_H * r as f32, col, CELL_H];
             let label = day.day.to_string();
             let date = (day.year, day.month, day.day);
             let is_today = day.in_month && date == today;
@@ -170,18 +171,18 @@ impl Shell {
                 let content = 28.0 + if dot { 5.0 } else { 0.0 };
                 let ct = cell[1] + (CELL_H - content) * 0.5;
                 c.plate(&format!("{id}.today"), [cx - 14.0, ct, 28.0, 28.0], 14.0, Tone::Text);
-                let w = c.measure(&label, 12.5, 600, 0.0);
-                c.text(&id, &label, cx - w * 0.5, ct + 5.5, 12.5, 600, 0.0, Tone::DarkInk.rgba());
+                let w = c.measure(&label, text::ROW, 600, 0.0);
+                c.text(&id, &label, cx - w * 0.5, ct + 5.5, text::ROW, 600, 0.0, Tone::DarkInk.rgba());
                 if dot {
                     c.plate(&format!("{id}.dot"), [cx - 2.0, ct + 29.0, 4.0, 4.0], 2.0, Tone::Quiet);
                 }
             } else {
                 let content = 20.0 + if dot { 5.0 } else { 0.0 };
                 let ct = cell[1] + (CELL_H - content) * 0.5;
-                let w = c.measure(&label, 12.5, 400, 0.0);
+                let w = c.measure(&label, text::ROW, 400, 0.0);
                 let color = paint(if day.in_month { Tone::Text } else { Tone::OtherDay });
                 let off = spatil_hud::text::line_box_offset(&c.font, 12.5, 400, 20.0);
-                c.text(&id, &label, cx - w * 0.5, ct + off, 12.5, 400, 0.0, color);
+                c.text(&id, &label, cx - w * 0.5, ct + off, text::ROW, 400, 0.0, color);
                 if dot {
                     c.plate(&format!("{id}.dot"), [cx - 2.0, ct + 21.0, 4.0, 4.0], 2.0, Tone::Quiet);
                 }
@@ -192,47 +193,47 @@ impl Shell {
     fn draw_event(&mut self, c: &mut Canvas, i: usize, x0: f32, top: f32, h: f32, ev: &CalendarEvent) {
         let id = format!("event.{i}");
         if i == 0 {
-            c.plate(&format!("{id}.plate"), [x0 + 16.0, top, 348.0, h], 12.0, Tone::Plate);
+            c.plate(&format!("{id}.plate"), [x0 + pad::CARD, top, width::PLATE, h], corner::ROW, Tone::Plate);
         }
         let lh = 14.95;
         let off = spatil_hud::text::line_box_offset(&c.font, 11.5, 400, lh);
         match (&ev.day_label, &ev.end) {
             (Some(day), _) => {
                 let t = top + (h - lh) * 0.5;
-                c.text(&format!("{id}.start"), day, x0 + 28.0, t + off, 11.5, 400, 0.0, Tone::Quiet.rgba());
+                c.text(&format!("{id}.start"), day, x0 + 28.0, t + off, text::DETAIL, 400, 0.0, Tone::Quiet.rgba());
             }
             (None, Some(end)) => {
                 let t = top + (h - lh * 2.0) * 0.5;
-                c.text(&format!("{id}.start"), &ev.start, x0 + 28.0, t + off, 11.5, 500, 0.0, Tone::Text.rgba());
-                c.text(&format!("{id}.end"), end, x0 + 28.0, t + lh + off, 11.5, 400, 0.0, Tone::Quiet.rgba());
+                c.text(&format!("{id}.start"), &ev.start, x0 + 28.0, t + off, text::DETAIL, 500, 0.0, Tone::Text.rgba());
+                c.text(&format!("{id}.end"), end, x0 + 28.0, t + lh + off, text::DETAIL, 400, 0.0, Tone::Quiet.rgba());
             }
             (None, None) => {
                 let t = top + (h - lh) * 0.5;
-                c.text(&format!("{id}.start"), &ev.start, x0 + 28.0, t + off, 11.5, 500, 0.0, Tone::Text.rgba());
+                c.text(&format!("{id}.start"), &ev.start, x0 + 28.0, t + off, text::DETAIL, 500, 0.0, Tone::Text.rgba());
             }
         }
         let weight = if i == 0 { 500 } else { 400 };
-        let join_w = c.measure("Join", 12.0, 500, 0.0) + 24.0;
+        let join_w = c.measure("Join", text::SMALL, 500, 0.0) + 24.0;
         // Text stops 12px short of Join, or at the row's right padding.
         let text_w = if ev.join { 352.0 - join_w - 12.0 - 82.0 } else { 352.0 - 82.0 };
-        let title = spatil_hud::text::fit(&ev.title, &c.font, 13.0, weight, text_w).0;
+        let title = spatil_hud::text::fit(&ev.title, &c.font, text::NORMAL, weight, text_w).0;
         match &ev.detail {
             Some(detail) => {
                 let t = top + (h - 33.0) * 0.5;
-                let detail = spatil_hud::text::fit(detail, &c.font, 11.5, 400, text_w).0;
-                c.text(&format!("{id}.title"), &title, x0 + 82.0, t, 13.0, weight, 0.0, Tone::Text.rgba());
-                c.text(&format!("{id}.detail"), &detail, x0 + 82.0, t + 18.0, 11.5, 400, 0.0, Tone::Quiet.rgba());
+                let detail = spatil_hud::text::fit(detail, &c.font, text::DETAIL, 400, text_w).0;
+                c.text(&format!("{id}.title"), &title, x0 + 82.0, t, text::NORMAL, weight, 0.0, Tone::Text.rgba());
+                c.text(&format!("{id}.detail"), &detail, x0 + 82.0, t + 18.0, text::DETAIL, 400, 0.0, Tone::Quiet.rgba());
             }
             None => {
-                c.text(&format!("{id}.title"), &title, x0 + 82.0, top + (h - 18.0) * 0.5, 13.0, weight, 0.0, Tone::Text.rgba());
+                c.text(&format!("{id}.title"), &title, x0 + 82.0, top + (h - 18.0) * 0.5, text::NORMAL, weight, 0.0, Tone::Text.rgba());
             }
         }
         if ev.join {
-            let rect = [x0 + 352.0 - join_w, top + (h - 30.0) * 0.5, join_w, 30.0];
+            let rect = [x0 + 352.0 - join_w, top + (h - height::BUTTON) * 0.5, join_w, height::BUTTON];
             let hover = self.hovering(&Target::EventJoin(i));
-            widgets::button(c, &format!("{id}.join"), rect, 9.0, Style::Icon(Some(Tone::Key)), "Join", 12.0, 500, hover);
+            widgets::button(c, &format!("{id}.join"), rect, corner::BUTTON, Style::Icon(Some(Tone::Key)), "Join", text::SMALL, 500, hover);
             self.card.hits.push(Target::EventJoin(i), rect);
-            self.card.hits.round(rect, 9.0);
+            self.card.hits.round(rect, corner::BUTTON);
         }
     }
 

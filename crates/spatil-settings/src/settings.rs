@@ -7,6 +7,7 @@ use spatil_hud::menu::{MenuNode, MenuRuntime, Toggle};
 use spatil_hud::render::panel::PanelInstance;
 use spatil_hud::tone::{Edge, Tone, paint};
 use spatil_hud::widgets::{self, HitList, Switches, hex, mix, over, with_canvas_alpha};
+use spatil_hud::size::{corner, text};
 
 pub const WIDTH: f32 = 960.0;
 pub const HEIGHT: f32 = 620.0;
@@ -197,7 +198,7 @@ impl Settings {
         c.plate("sidebar", [0.0, 0.0, MAIN_X, HEIGHT], 16.0, Tone::Side);
         c.plate("sidebar.square", [MAIN_X - 16.0, 0.0, 16.0, HEIGHT], 0.0, Tone::Side);
         c.log_as("sidebar", [0.0, 0.0, MAIN_X, HEIGHT]);
-        c.text("sidebar.title", "Settings", 22.0, 18.0, 15.0, 600, 0.0, Tone::Text.rgba());
+        c.text("sidebar.title", "Settings", 22.0, 18.0, text::TITLE, 600, 0.0, Tone::Text.rgba());
         let selected = match self.section {
             Section::World => 0,
             Section::Orb => 1,
@@ -216,21 +217,21 @@ impl Settings {
             }
             let color = if on { Tone::Text } else { Tone::Soft };
             c.icon_with(&format!("nav.{}.icon", NAV_IDS[i]), icon, 22.0, r[1] + 9.5, &[(Tone::Bare, color)]);
-            c.text(&format!("nav.{}", NAV_IDS[i]), label, 49.0, r[1] + 9.0, 13.0, 400, 0.0, color.rgba());
+            c.text(&format!("nav.{}", NAV_IDS[i]), label, 49.0, r[1] + 9.0, text::NORMAL, 400, 0.0, color.rgba());
             self.hits.push(Hit::Nav(i), r);
         }
-        c.text("sidebar.foot", "Edits ~/.config/spatil/spatil.toml", 22.0, 575.5, 12.0, 400, 0.0, Tone::Quiet.rgba());
+        c.text("sidebar.foot", "Edits ~/.config/spatil/spatil.toml", 22.0, 575.5, text::SMALL, 400, 0.0, Tone::Quiet.rgba());
     }
 
     fn header(&self, c: &mut Canvas, title: &str, subtitle: &str, top: f32) {
         c.text("main.title", title, 260.0, top + 26.0, 22.0, 600, 0.0, Tone::Text.rgba());
-        c.text("main.subtitle", subtitle, 260.0, top + 60.0, 13.0, 400, 0.0, Tone::Quiet.rgba());
+        c.text("main.subtitle", subtitle, 260.0, top + 60.0, text::NORMAL, 400, 0.0, Tone::Quiet.rgba());
     }
 
     /// A rows group: the plate and the `border-bottom` between rows of `heights`.
     fn group(&self, c: &mut Canvas, id: &str, top: f32, heights: &[f32]) {
         let h: f32 = heights.iter().sum();
-        c.plate(id, [260.0, top, 668.0, h], 14.0, Tone::Group);
+        c.plate(id, [260.0, top, 668.0, h], corner::PLATE, Tone::Group);
         let mut y = top;
         for (i, rh) in heights.iter().enumerate() {
             y += rh;
@@ -249,15 +250,15 @@ impl Settings {
 
     #[allow(clippy::too_many_arguments)]
     fn row_text(&self, c: &mut Canvas, id: &str, x: f32, y: f32, title: &str, detail: Option<&str>) {
-        c.text(&format!("{id}.title"), title, x, y, 13.0, 400, 0.0, Tone::Text.rgba());
+        c.text(&format!("{id}.title"), title, x, y, text::NORMAL, 400, 0.0, Tone::Text.rgba());
         if let Some(d) = detail {
-            c.text(&format!("{id}.detail"), d, x, y + 18.0, 11.5, 400, 0.0, Tone::Quiet.rgba());
+            c.text(&format!("{id}.detail"), d, x, y + 18.0, text::DETAIL, 400, 0.0, Tone::Quiet.rgba());
         }
     }
 
     fn dropdown(&mut self, c: &mut Canvas, id: &str, key: &'static str, right: f32, top: f32, value: &str) {
         let hover = self.hover(&Hit::Dropdown(key));
-        let r = widgets::dropdown(c, id, right, top, 32.0, 9.0, Tone::Side, value, 12.5, (12.0, 8.0, 10.0), ("chevron-down-12", 12.0), hover);
+        let r = widgets::dropdown(c, id, right, top, 32.0, corner::BUTTON, Tone::Side, value, text::ROW, (12.0, 8.0, 10.0), ("chevron-down-12", 12.0), hover);
         self.hits.push(Hit::Dropdown(key), r);
     }
 
@@ -272,10 +273,10 @@ impl Settings {
         {
             let card = [260.0 + 342.0 * i as f32, 98.0, 326.0, 212.0];
             let chosen = (i == 1) == self.values.aether;
-            c.plate(&format!("style.{i}"), card, 14.0, Tone::Group);
+            c.plate(&format!("style.{i}"), card, corner::PLATE, Tone::Group);
             // The inset ring paints under the preview, so it shows only below it.
             let ring = if chosen { (2.0, Tone::Text.rgba()) } else { (1.0, over(Tone::White, 0.06, Tone::Group)) };
-            c.panel(&format!("style.{i}.ring"), "outline", PanelInstance::outline(card, 14.0, ring.0, with_canvas_alpha(c, ring.1)), None);
+            c.panel(&format!("style.{i}.ring"), "outline", PanelInstance::outline(card, corner::PLATE, ring.0, with_canvas_alpha(c, ring.1)), None);
             c.layer();
             let preview = [card[0], card[1], 326.0, 150.0];
             if i == 0 {
@@ -284,24 +285,24 @@ impl Settings {
                 self.aether_preview(c, preview);
             }
             c.layer();
-            c.edge(card, 14.0, if chosen { Edge::Chosen } else { Edge::Plain });
+            c.edge(card, corner::PLATE, if chosen { Edge::Chosen } else { Edge::Plain });
             c.text(&format!("style.{i}.title"), title, card[0] + 14.0, card[1] + 162.0, 14.0, 600, 0.0, Tone::Text.rgba());
-            c.text(&format!("style.{i}.detail"), detail, card[0] + 14.0, card[1] + 183.0, 12.0, 400, 0.0, Tone::Quiet.rgba());
+            c.text(&format!("style.{i}.detail"), detail, card[0] + 14.0, card[1] + 183.0, text::SMALL, 400, 0.0, Tone::Quiet.rgba());
             self.hits.push(Hit::Style(i), card);
         }
         self.group(c, "rows.group", 330.0, &[55.0, 54.0]);
         let shadows = self.values.shadows;
         self.row_text(c, "shadows", 276.0, 340.5, "Shadows on the floor", Some("Windows cast soft shadows onto the grid"));
         self.switch(c, "shadows.switch", "shadows", 876.0, 347.0, shadows);
-        c.text("colours.title", "Colours", 276.0, 403.0, 13.0, 400, 0.0, Tone::Text.rgba());
+        c.text("colours.title", "Colours", 276.0, 403.0, text::NORMAL, 400, 0.0, Tone::Text.rgba());
         let (floor, space) = (self.values.floor.clone(), self.values.space.clone());
-        let space_w = c.measure("Space", 12.0, 400, 0.0);
+        let space_w = c.measure("Space", text::SMALL, 400, 0.0);
         let space_x = 890.0 - 8.0 - space_w;
-        c.text("colours.space.label", "Space", space_x, 403.5, 12.0, 400, 0.0, Tone::Quiet.rgba());
+        c.text("colours.space.label", "Space", space_x, 403.5, text::SMALL, 400, 0.0, Tone::Quiet.rgba());
         widgets::colour_well(c, "colours.space", [890.0, 401.0, 22.0, 22.0], 6.0, &space);
         let floor_x = space_x - 16.0 - 22.0;
-        let floor_w = c.measure("Floor", 12.0, 400, 0.0);
-        c.text("colours.floor.label", "Floor", floor_x - 8.0 - floor_w, 403.5, 12.0, 400, 0.0, Tone::Quiet.rgba());
+        let floor_w = c.measure("Floor", text::SMALL, 400, 0.0);
+        c.text("colours.floor.label", "Floor", floor_x - 8.0 - floor_w, 403.5, text::SMALL, 400, 0.0, Tone::Quiet.rgba());
         widgets::colour_well(c, "colours.floor", [floor_x, 401.0, 22.0, 22.0], 6.0, &floor);
         self.hits.push(Hit::Swatch("floor"), [floor_x, 401.0, 22.0, 22.0]);
         self.hits.push(Hit::Swatch("space"), [890.0, 401.0, 22.0, 22.0]);
@@ -312,14 +313,14 @@ impl Settings {
     fn strata_preview(&mut self, c: &mut Canvas, p: [f32; 4]) {
         let clip = [p[0], p[1], p[2], p[3] + 14.0];
         c.begin_clip(p);
-        c.panel("style.0.preview", "plate", PanelInstance::fill(clip, 14.0, hex("#0A0A0C")).clipped(clip, 14.0), Some(hex("#0A0A0C")));
+        c.panel("style.0.preview", "plate", PanelInstance::fill(clip, corner::PLATE, hex("#0A0A0C")).clipped(clip, corner::PLATE), Some(hex("#0A0A0C")));
         let parent = M4::translate(p[0] as f64, p[1] as f64, 0.0).mul(&css3d::perspective(380.0, [163.0, 0.0]));
         c.log_as("style.0.preview", p);
         let floor_w = 326.0 * 1.8;
         let fm = parent.mul(&css3d::element([-130.4, 50.0], M4::rotate_x(66.0), [floor_w / 2.0, 110.0]));
         let mut line = Tone::White.rgba();
         line[3] = 0.09;
-        let floor = PanelInstance::grid([0.0, 0.0, floor_w as f32, 110.0], 0.0, 24.0, 1.0, line).over(hex("#0A0A0C")).clipped(clip, 14.0);
+        let floor = PanelInstance::grid([0.0, 0.0, floor_w as f32, 110.0], 0.0, 24.0, 1.0, line).over(hex("#0A0A0C")).clipped(clip, corner::PLATE);
         c.panel_logged("style.0.floor", "projected", floor.projected(fm.plane()), css3d::bounds(&fm.corners(floor_w, 110.0)), None);
         for (j, (x, y, w, h, color, yaw)) in
             [(96.0, 36.0, 70.0, 48.0, "#242A33", 24.0), (172.0, 30.0, 80.0, 54.0, "#2B313B", 0.0), (258.0, 36.0, 70.0, 48.0, "#242A33", -24.0)]
@@ -331,8 +332,8 @@ impl Settings {
             let mut shadow = Tone::Black.rgba();
             shadow[3] = 0.5;
             let local = [0.0, 0.0, w as f32, h as f32];
-            c.panel(&format!("style.0.window.{j}.shadow"), "shadow", PanelInstance::shadow(local, 3.0, 0.0, 14.0, 18.0, shadow).projected(m.plane()).clipped(clip, 14.0), None);
-            let plate = PanelInstance::fill(local, 3.0, hex(color)).projected(m.plane()).clipped(clip, 14.0);
+            c.panel(&format!("style.0.window.{j}.shadow"), "shadow", PanelInstance::shadow(local, 3.0, 0.0, 14.0, 18.0, shadow).projected(m.plane()).clipped(clip, corner::PLATE), None);
+            let plate = PanelInstance::fill(local, 3.0, hex(color)).projected(m.plane()).clipped(clip, corner::PLATE);
             c.panel_logged(&format!("style.0.window.{j}"), "projected", plate, css3d::bounds(&m.corners(w, h)), Some(hex(color)));
         }
         c.end_clip();
@@ -342,7 +343,7 @@ impl Settings {
     fn aether_preview(&mut self, c: &mut Canvas, p: [f32; 4]) {
         let clip = [p[0], p[1], p[2], p[3] + 14.0];
         c.begin_clip(p);
-        c.panel("style.1.preview", "plate", PanelInstance::fill(clip, 14.0, hex("#0F0F11")).clipped(clip, 14.0), Some(hex("#0F0F11")));
+        c.panel("style.1.preview", "plate", PanelInstance::fill(clip, corner::PLATE, hex("#0F0F11")).clipped(clip, corner::PLATE), Some(hex("#0F0F11")));
         c.log_as("style.1.preview", p);
         let mut far = mix(hex("#0F0F11"), [0.0; 4], 0.0);
         far = [far[0], far[1], far[2], 1.0];
@@ -377,11 +378,11 @@ impl Settings {
     fn draw_orb(&mut self, c: &mut Canvas) {
         self.header(c, "The orb", "The orb in the corner: your clock, your controls, and the agent you talk to.", 0.0);
         // Corner
-        c.plate("corner.plate", [260.0, 98.0, 326.0, 254.0], 14.0, Tone::Group);
-        c.text("corner.title", "Corner", 276.0, 114.0, 13.0, 500, 0.0, Tone::Text.rgba());
+        c.plate("corner.plate", [260.0, 98.0, 326.0, 254.0], corner::PLATE, Tone::Group);
+        c.text("corner.title", "Corner", 276.0, 114.0, text::NORMAL, 500, 0.0, Tone::Text.rgba());
         // What it is while windows fill the screen.
         let labels = ["Rim", "Small clock"];
-        let widths: Vec<f32> = labels.iter().map(|l| c.measure(l, 11.5, 400, 0.0) + 18.0).collect();
+        let widths: Vec<f32> = labels.iter().map(|l| c.measure(l, text::DETAIL, 400, 0.0) + 18.0).collect();
         let track_w = 4.0 + widths.iter().sum::<f32>() + 2.0;
         let track = [570.0 - track_w, 109.0, track_w, 26.0];
         let segs = widgets::segment_rects(track, 2, 2.0, 2.0, 22.0, Some(&widths));
@@ -389,11 +390,11 @@ impl Settings {
         widgets::segmented(c, "focused", track, 8.0, Tone::Side, &segs, 6.0, chosen, Tone::Key);
         for (i, (label, r)) in labels.iter().zip(&segs).enumerate() {
             let color = paint(if i == chosen { Tone::Text } else { Tone::Quiet });
-            c.text(&format!("focused.{i}"), label, r[0] + 9.0, r[1] + 3.0, 11.5, 400, 0.0, color);
+            c.text(&format!("focused.{i}"), label, r[0] + 9.0, r[1] + 3.0, text::DETAIL, 400, 0.0, color);
             self.hits.push(Hit::Focused(i), *r);
         }
-        let label_w = c.measure("When focused", 11.5, 400, 0.0);
-        c.text("focused.title", "When focused", track[0] - 10.0 - label_w, 114.0, 11.5, 400, 0.0, Tone::Quiet.rgba());
+        let label_w = c.measure("When focused", text::DETAIL, 400, 0.0);
+        c.text("focused.title", "When focused", track[0] - 10.0 - label_w, 114.0, text::DETAIL, 400, 0.0, Tone::Quiet.rgba());
         let screen = [276.0, 144.0, 294.0, 150.0];
         c.plate("corner.screen", screen, 8.0, hex("#0A0A0C"));
         let ring = mix(hex("#0A0A0C"), Tone::White.rgba(), 0.10);
@@ -410,10 +411,10 @@ impl Settings {
             }
             self.hits.push(Hit::Corner(i), r);
         }
-        c.paragraph("corner.hint", "You can also drag the orb to any corner. A bar from another shell pushes it clear automatically.", 276.0, 306.0, 294.0, 11.5, 400, 15.0, Tone::Quiet.rgba(), Align::Left);
+        c.paragraph("corner.hint", "You can also drag the orb to any corner. A bar from another shell pushes it clear automatically.", 276.0, 306.0, 294.0, text::DETAIL, 400, 15.0, Tone::Quiet.rgba(), Align::Left);
         // Clock face
-        c.plate("face.plate", [602.0, 98.0, 326.0, 254.0], 14.0, Tone::Group);
-        c.text("face.title", "Clock face", 618.0, 114.0, 13.0, 500, 0.0, Tone::Text.rgba());
+        c.plate("face.plate", [602.0, 98.0, 326.0, 254.0], corner::PLATE, Tone::Group);
+        c.text("face.title", "Clock face", 618.0, 114.0, text::NORMAL, 500, 0.0, Tone::Text.rgba());
         for i in 0..2 {
             let r = [618.0 + 152.0 * i as f32, 144.0, 142.0, 150.0];
             let chosen = (i == 1) == self.values.digital;
@@ -421,8 +422,8 @@ impl Settings {
             widgets::card(c, &format!("face.{i}"), r, 10.0, Tone::Well.rgba(), ring);
             c.edge(r, 10.0, if chosen { Edge::Chosen } else { Edge::Plain });
             let label = if i == 0 { "Analog" } else { "Digital" };
-            let w = c.measure(label, 12.0, 400, 0.0);
-            c.text(&format!("face.{i}.label"), label, r[0] + (142.0 - w) * 0.5, 243.5, 12.0, 400, 0.0, paint(if chosen { Tone::Text } else { Tone::Soft }));
+            let w = c.measure(label, text::SMALL, 400, 0.0);
+            c.text(&format!("face.{i}.label"), label, r[0] + (142.0 - w) * 0.5, 243.5, text::SMALL, 400, 0.0, paint(if chosen { Tone::Text } else { Tone::Soft }));
             self.hits.push(Hit::Face(i), r);
         }
         c.icon("face.0.orb", "face-analog", 661.0, 177.5);
@@ -433,32 +434,32 @@ impl Settings {
         let accent = ACCENTS[self.values.accent].1;
         let tw = c.measure("14:32", 14.0, 500, 0.0);
         c.text("face.1.orb", "14:32", disc[0] + (56.0 - tw) * 0.5, 196.0, 14.0, 500, 0.0, hex(accent));
-        c.paragraph("face.hint", "Either way, your cursor becomes the second hand when you step away.", 618.0, 306.0, 294.0, 11.5, 400, 15.0, Tone::Quiet.rgba(), Align::Left);
+        c.paragraph("face.hint", "Either way, your cursor becomes the second hand when you step away.", 618.0, 306.0, 294.0, text::DETAIL, 400, 15.0, Tone::Quiet.rgba(), Align::Left);
         // Rows
         self.group(c, "rows.group", 372.0, &[53.0, 53.0, 53.0, 60.0]);
-        c.text("size.title", "Size", 276.0, 389.0, 13.0, 400, 0.0, Tone::Text.rgba());
+        c.text("size.title", "Size", 276.0, 389.0, text::NORMAL, 400, 0.0, Tone::Text.rgba());
         let labels = ["Small", "Medium", "Large"];
-        let widths: Vec<f32> = labels.iter().map(|l| c.measure(l, 12.0, 400, 0.0) + 24.0).collect();
+        let widths: Vec<f32> = labels.iter().map(|l| c.measure(l, text::SMALL, 400, 0.0) + 24.0).collect();
         let track_w = 6.0 + widths.iter().sum::<f32>() + 3.0 * 2.0;
         let track = [912.0 - track_w, 381.0, track_w, 34.0];
         let segs = widgets::segment_rects(track, 3, 3.0, 3.0, 28.0, Some(&widths));
         widgets::segmented(c, "size", track, 10.0, Tone::Side, &segs, 8.0, self.values.size, Tone::Key);
         for (i, (label, r)) in labels.iter().zip(&segs).enumerate() {
             let color = paint(if i == self.values.size { Tone::Text } else { Tone::Quiet });
-            c.text(&format!("size.{i}"), label, r[0] + 12.0, r[1] + 5.5, 12.0, 400, 0.0, color);
+            c.text(&format!("size.{i}"), label, r[0] + 12.0, r[1] + 5.5, text::SMALL, 400, 0.0, color);
             self.hits.push(Hit::Size(i), *r);
         }
-        c.text("accent.title", "Accent", 276.0, 442.0, 13.0, 400, 0.0, Tone::Text.rgba());
+        c.text("accent.title", "Accent", 276.0, 442.0, text::NORMAL, 400, 0.0, Tone::Text.rgba());
         for (i, (_, hexs)) in ACCENTS.iter().enumerate() {
             let r = [762.0 + 32.0 * i as f32, 440.0, 22.0, 22.0];
             widgets::swatch(c, &format!("accent.{i}"), r, hex(hexs), i == self.values.accent, Tone::Group.rgba());
             self.hits.push(Hit::Accent(i), r);
         }
-        c.text("clock.title", "Become a clock after", 276.0, 495.0, 13.0, 400, 0.0, Tone::Text.rgba());
+        c.text("clock.title", "Become a clock after", 276.0, 495.0, text::NORMAL, 400, 0.0, Tone::Text.rgba());
         let idle = IDLE_CHOICES[self.values.idle];
         self.dropdown(c, "clock.dropdown", "idle", 912.0, 488.0, idle);
-        c.text("own.title", "Use my own shell instead", 276.0, 542.95, 13.0, 400, 0.0, Tone::Text.rgba());
-        c.paragraph("own.detail", "Hide the orb and let QuickShell, waybar or ags take over. They run here unchanged.", 276.0, 562.95, 584.0, 11.5, 400, 16.1, Tone::Quiet.rgba(), Align::Left);
+        c.text("own.title", "Use my own shell instead", 276.0, 542.95, text::NORMAL, 400, 0.0, Tone::Text.rgba());
+        c.paragraph("own.detail", "Hide the orb and let QuickShell, waybar or ags take over. They run here unchanged.", 276.0, 562.95, 584.0, text::DETAIL, 400, 16.1, Tone::Quiet.rgba(), Align::Left);
         let own = self.values.own_shell;
         self.switch(c, "own.switch", "own", 876.0, 551.0, own);
     }
@@ -472,53 +473,53 @@ impl Settings {
         self.switch(c, "agent.switch", "agent", 892.0, 32.0 + dy, a.agent_on);
         // Model and key
         self.group(c, "model.group", 96.0 + dy, &[53.0, 52.0]);
-        c.text("model.title", "Model", 276.0, 113.0 + dy, 13.0, 400, 0.0, Tone::Text.rgba());
+        c.text("model.title", "Model", 276.0, 113.0 + dy, text::NORMAL, 400, 0.0, Tone::Text.rgba());
         self.dropdown(c, "model.dropdown", "model", 912.0, 106.0 + dy, MODELS[a.model]);
         let status = "Gemini · connected";
         let dropdown_x = self.hits.rect_of(|h| *h == Hit::Dropdown("model")).map_or(845.98, |r| r[0]);
-        let sw = c.measure(status, 12.5, 400, 0.0);
-        c.text("model.status", status, dropdown_x - 16.0 - sw, 113.5 + dy, 12.5, 400, 0.0, Tone::Quiet.rgba());
-        c.text("key.title", "API key", 276.0, 166.0 + dy, 13.0, 400, 0.0, Tone::Text.rgba());
-        let replace_w = c.measure("Replace", 12.5, 400, 0.0) + 24.0;
+        let sw = c.measure(status, text::ROW, 400, 0.0);
+        c.text("model.status", status, dropdown_x - 16.0 - sw, 113.5 + dy, text::ROW, 400, 0.0, Tone::Quiet.rgba());
+        c.text("key.title", "API key", 276.0, 166.0 + dy, text::NORMAL, 400, 0.0, Tone::Text.rgba());
+        let replace_w = c.measure("Replace", text::ROW, 400, 0.0) + 24.0;
         let replace = [912.0 - replace_w, 159.0 + dy, replace_w, 32.0];
         let field = [replace[0] - 16.0 - 220.0, 159.0 + dy, 220.0, 32.0];
         c.plate("key.field", field, 9.0, Tone::Side);
         c.edge(field, 9.0, Edge::Plain);
         // The key itself is never shown or written: 22 bullets, as the design masks it.
-        c.text("key.field.text", &"\u{2022}".repeat(22), field[0] + 12.0, field[1] + 7.5, 12.5, 400, 2.0, Tone::Soft.rgba());
+        c.text("key.field.text", &"\u{2022}".repeat(22), field[0] + 12.0, field[1] + 7.5, text::ROW, 400, 2.0, Tone::Soft.rgba());
         let hover = self.hover(&Hit::Replace);
-        widgets::button(c, "key.replace", replace, 9.0, widgets::Style::Icon(Some(Tone::Key)), "", 0.0, 0, hover);
-        c.text("key.replace", "Replace", replace[0] + 12.0, replace[1] + 7.5, 12.5, 400, 0.0, Tone::Text.rgba());
+        widgets::button(c, "key.replace", replace, corner::BUTTON, widgets::Style::Icon(Some(Tone::Key)), "", 0.0, 0, hover);
+        c.text("key.replace", "Replace", replace[0] + 12.0, replace[1] + 7.5, text::ROW, 400, 0.0, Tone::Text.rgba());
         self.hits.push(Hit::Replace, replace);
         // Voice
-        c.text("voice.label", "Voice", 264.0, 219.0 + dy, 12.0, 500, 0.0, Tone::Quiet.rgba());
+        c.text("voice.label", "Voice", 264.0, 219.0 + dy, text::SMALL, 500, 0.0, Tone::Quiet.rgba());
         self.group(c, "voice.group", 244.0 + dy, &[49.0, 58.0, 48.0]);
-        c.text("talk.title", "Talk", 276.0, 259.0 + dy, 13.0, 400, 0.0, Tone::Text.rgba());
+        c.text("talk.title", "Talk", 276.0, 259.0 + dy, text::NORMAL, 400, 0.0, Tone::Text.rgba());
         let talk = "Hold the orb, or hold Super Space";
-        let tw = c.measure(talk, 12.5, 400, 0.0);
-        c.text("talk.value", talk, 912.0 - tw, 259.5 + dy, 12.5, 400, 0.0, Tone::Quiet.rgba());
-        c.text("name.title", "Answer to its name", 276.0, 304.0 + dy, 13.0, 400, 0.0, Tone::Text.rgba());
+        let tw = c.measure(talk, text::ROW, 400, 0.0);
+        c.text("talk.value", talk, 912.0 - tw, 259.5 + dy, text::ROW, 400, 0.0, Tone::Quiet.rgba());
+        c.text("name.title", "Answer to its name", 276.0, 304.0 + dy, text::NORMAL, 400, 0.0, Tone::Text.rgba());
         let note = "Say its name to start. Listening for the name happens on this computer.";
-        c.text("name.detail", note, 276.0, 324.0 + dy, 11.5, 400, 0.0, Tone::Quiet.rgba());
+        c.text("name.detail", note, 276.0, 324.0 + dy, text::DETAIL, 400, 0.0, Tone::Quiet.rgba());
         self.switch(c, "name.switch", "name", 876.0, 311.5 + dy, a.answer_to_name);
-        c.text("speak.title", "Speak answers aloud", 276.0, 366.0 + dy, 13.0, 400, 0.0, Tone::Text.rgba());
+        c.text("speak.title", "Speak answers aloud", 276.0, 366.0 + dy, text::NORMAL, 400, 0.0, Tone::Text.rgba());
         self.switch(c, "speak.switch", "speak", 876.0, 365.0 + dy, a.speak);
         self.dropdown(c, "speak.dropdown", "voice", 860.0, 359.0 + dy, VOICES[a.voice]);
         // May do without asking
-        c.text("may.label", "May do without asking", 264.0, 417.0 + dy, 12.0, 500, 0.0, Tone::Quiet.rgba());
+        c.text("may.label", "May do without asking", 264.0, 417.0 + dy, text::SMALL, 500, 0.0, Tone::Quiet.rgba());
         self.group(c, "may.group", 442.0 + dy, &[49.0, 49.0, 49.0, 48.0]);
         for (i, (title, key)) in [("Move, group and turn windows", "may0"), ("Move the view", "may1"), ("Open apps", "may2")].into_iter().enumerate() {
             let y = 442.0 + dy + 49.0 * i as f32;
-            c.text(&format!("may.{i}.title"), title, 276.0, y + 15.0, 13.0, 400, 0.0, Tone::Text.rgba());
+            c.text(&format!("may.{i}.title"), title, 276.0, y + 15.0, text::NORMAL, 400, 0.0, Tone::Text.rgba());
             self.switch(c, &format!("may.{i}.switch"), key, 876.0, y + 14.0, a.may[i]);
         }
-        c.text("close.title", "Close windows", 276.0, 604.0 + dy, 13.0, 400, 0.0, Tone::Text.rgba());
+        c.text("close.title", "Close windows", 276.0, 604.0 + dy, text::NORMAL, 400, 0.0, Tone::Text.rgba());
         let always = "Always asks";
-        let aw = c.measure(always, 12.0, 400, 0.0);
-        c.text("close.value", always, 912.0 - aw, 604.5 + dy, 12.0, 400, 0.0, Tone::Quiet.rgba());
+        let aw = c.measure(always, text::SMALL, 400, 0.0);
+        c.text("close.value", always, 912.0 - aw, 604.5 + dy, text::SMALL, 400, 0.0, Tone::Quiet.rgba());
         c.icon("close.lock", "lock-small", 912.0 - aw - 6.0 - 13.0, 606.5 + dy);
         // What leaves this computer
-        c.text("leaves.label", "What leaves this computer", 264.0, 655.0 + dy, 12.0, 500, 0.0, Tone::Quiet.rgba());
+        c.text("leaves.label", "What leaves this computer", 264.0, 655.0 + dy, text::SMALL, 500, 0.0, Tone::Quiet.rgba());
         self.group(c, "leaves.group", 680.0 + dy, &[58.0]);
         self.row_text(c, "leaves", 276.0, 691.5 + dy, "Window titles and positions", Some("So it knows which window is which. What is inside your windows is never sent."));
         self.switch(c, "leaves.switch", "leaves", 876.0, 699.0 + dy, a.send_titles);

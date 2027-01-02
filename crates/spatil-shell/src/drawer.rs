@@ -7,6 +7,7 @@ use spatil_hud::text;
 use spatil_hud::menu::MenuNode;
 use spatil_hud::tone::{Edge, Tone, paint};
 use spatil_hud::widgets::{InputKey, TextInput, section_label};
+use spatil_hud::size::{self, corner, pad};
 
 use crate::{Next, Shell, Theme};
 use crate::flight::{self, Crossing, Pose, Stand, appeared_by, mix};
@@ -20,11 +21,11 @@ const WIDTH: f32 = 640.0;
 const BOX: f32 = 64.0;
 const LIST: f32 = 430.0;
 /// Between the drawer and the edges of a small screen.
-const EDGE: f32 = 12.0;
+const EDGE: f32 = pad::EDGE;
 /// How far down the screen it opens, as a share of its height.
 const DOWN: f32 = 0.14;
 
-const PAD: f32 = 16.0;
+const PAD: f32 = pad::CARD;
 const TEXT_X: f32 = 68.0;
 const TEXT_SIZE: f32 = 18.0;
 const GAP: f32 = 4.0;
@@ -35,7 +36,7 @@ const HEADING: f32 = 34.0;
 const ROW: f32 = 56.0;
 const ROW_ICON: f32 = 38.0;
 const GLYPH: f32 = 20.0;
-const PLATE_RADIUS: f32 = 14.0;
+const PLATE_RADIUS: f32 = corner::PLATE;
 /// Under the last row, so a list scrolled to its end looks finished.
 const LAST: f32 = 24.0;
 /// How fast the bottom edge follows what was found, per second.
@@ -793,9 +794,9 @@ impl Shell {
                 }
                 Item::Nothing => {
                     let line = format!("Nothing is called \u{201c}{}\u{201d}", self.drawer.input.text.trim());
-                    let (line, _) = text::fit(&line, &c.font, 14.0, 400, rect[2] - TEXT_X + PAD);
-                    let (h, _) = text::css_box(&c.font, 14.0, 400);
-                    c.text("drawer.nothing", &line, x + TEXT_X, rect[1] + (ROW - h) * 0.5, 14.0, 400, 0.0, Tone::Quiet.rgba());
+                    let (line, _) = text::fit(&line, &c.font, size::text::CARD, 400, rect[2] - TEXT_X + PAD);
+                    let (h, _) = text::css_box(&c.font, size::text::CARD, 400);
+                    c.text("drawer.nothing", &line, x + TEXT_X, rect[1] + (ROW - h) * 0.5, size::text::CARD, 400, 0.0, Tone::Quiet.rgba());
                 }
                 Item::App { shelf, app } => {
                     let chosen = self.drawer.chosen == Some((*shelf, place));
@@ -812,7 +813,7 @@ impl Shell {
         c.end_clip();
         if scroll > 0.0 {
             c.alpha = (scroll / 8.0).min(1.0) * pose.text;
-            c.plate("drawer.edge", [x, sight[1], width, 1.0], 0.0, Tone::CardLine);
+            c.plate("drawer.edge", [x, sight[1], width, size::LINE], 0.0, Tone::CardLine);
         }
     }
 }
@@ -844,7 +845,7 @@ fn draw_glyph(c: &mut Canvas, rect: [f32; 4], icon: &str) {
 }
 
 fn draw_cell(c: &mut Canvas, hud: &HudRenderer, rect: [f32; 4], shelf: Shelf, app: &DrawerApp, chosen: bool) {
-    const SIZE: f32 = 12.5;
+    const SIZE: f32 = size::text::ROW;
     const LINE: f32 = 16.0;
     let [x, y, w, _] = rect;
     if chosen {
@@ -873,13 +874,13 @@ fn draw_row(c: &mut Canvas, hud: &HudRenderer, rect: [f32; 4], row: &Row, chosen
         Picture::Icon(icon) => draw_glyph(c, at, icon),
     }
     let (left, right) = (x + 12.0 + ROW_ICON + 14.0, x + w - 14.0);
-    let (kind, wide) = text::fit(&row.kind, &c.font, 12.5, 400, w * 0.35);
-    let (h, _) = text::css_box(&c.font, 12.5, 400);
-    c.text("drawer.kind", &kind, right - wide, y + (ROW - h) * 0.5, 12.5, 400, 0.0, Tone::Quiet.rgba());
-    let (name, _) = text::fit(&row.name, &c.font, 14.0, 500, right - wide - 14.0 - left);
-    c.text("drawer.name", &name, left, y + 9.0, 14.0, 500, 0.0, Tone::Text.rgba());
-    let (does, _) = text::fit(&row.does, &c.font, 12.5, 400, right - wide - 14.0 - left);
-    c.text("drawer.does", &does, left, y + 30.0, 12.5, 400, 0.0, Tone::Quiet.rgba());
+    let (kind, wide) = text::fit(&row.kind, &c.font, size::text::ROW, 400, w * 0.35);
+    let (h, _) = text::css_box(&c.font, size::text::ROW, 400);
+    c.text("drawer.kind", &kind, right - wide, y + (ROW - h) * 0.5, size::text::ROW, 400, 0.0, Tone::Quiet.rgba());
+    let (name, _) = text::fit(&row.name, &c.font, size::text::CARD, 500, right - wide - 14.0 - left);
+    c.text("drawer.name", &name, left, y + 9.0, size::text::CARD, 500, 0.0, Tone::Text.rgba());
+    let (does, _) = text::fit(&row.does, &c.font, size::text::ROW, 400, right - wide - 14.0 - left);
+    c.text("drawer.does", &does, left, y + 30.0, size::text::ROW, 400, 0.0, Tone::Quiet.rgba());
 }
 
 #[cfg(test)]

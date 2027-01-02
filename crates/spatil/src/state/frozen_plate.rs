@@ -3,6 +3,7 @@
 use spatil_hud::icons;
 use spatil_hud::text;
 use spatil_hud::tone::{self, Edge, Tone};
+use spatil_hud::size::{self, height};
 use spatil_services::tray::TrayPixmap;
 
 use crate::state::window_back::words_over;
@@ -16,13 +17,13 @@ const LIT: Tone = Tone::KeyLit;
 const ACCENT: Tone = Tone::AccentLine;
 const AMBER: Tone = Tone::Amber;
 
-const TITLE: f32 = 15.0;
-const LABEL: f32 = 14.0;
-const SMALL: f32 = 13.0;
+const TITLE: f32 = size::text::TITLE;
+const LABEL: f32 = size::text::CARD;
+const SMALL: f32 = size::text::NORMAL;
 const SMALL_LINE: f32 = 18.0;
 const WIDEST_SMALL: f32 = 420.0;
 const WIDEST_TITLE: f32 = 360.0;
-const BUTTON: f32 = 36.0;
+const BUTTON: f32 = height::BANNER_BUTTON;
 const PAD: [f32; 3] = [20.0, 14.0, 16.0];
 const GAP: f32 = 12.0;
 const RADIUS: f32 = 16.0;

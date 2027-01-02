@@ -16,13 +16,14 @@ use spatil_config::Corner;
 use spatil_hud::canvas::Canvas;
 use spatil_hud::tone::{Edge, Tone};
 use spatil_hud::widgets::{self, Style};
+use spatil_hud::size::{corner, height, pad, text};
 
 use crate::card::Target;
 use crate::Shell;
 
 /// Every panel's padding above its first section and below its last. The gap between
 /// sections is the design's own per screen (10, 12 or 14).
-pub const PAD: f32 = 12.0;
+pub const PAD: f32 = pad::PANEL;
 
 /// A panel's content height for sections of `heights`, `gap` apart.
 pub fn height(heights: &[f32], gap: f32) -> f32 {
@@ -99,7 +100,7 @@ impl Shell {
     pub(crate) fn panel_head(&mut self, c: &mut Canvas, x0: f32, top: f32, title: &str, end: HeadEnd) {
         let back = [x0 + 10.0, top + 4.0, 32.0, 32.0];
         // The title is part of the button.
-        let whole = [back[0], back[1], 40.0 + c.measure(title, 15.0, 600, 0.0) + 12.0, back[3]];
+        let whole = [back[0], back[1], 40.0 + c.measure(title, text::TITLE, 600, 0.0) + 12.0, back[3]];
         c.hit("head.back", back);
         if self.hovering(&Target::Back) {
             c.plate("head.back.hover", whole, 10.0, Tone::Plate);
@@ -109,7 +110,7 @@ impl Shell {
         c.icon("head.back.icon", "back", x0 + 17.0, top + 11.0);
         self.card.hits.push(Target::Back, whole);
         self.card.hits.round(whole, 10.0);
-        c.text("head.title", title, x0 + 50.0, top + 10.0, 15.0, 600, 0.0, Tone::Text.rgba());
+        c.text("head.title", title, x0 + 50.0, top + 10.0, text::TITLE, 600, 0.0, Tone::Text.rgba());
         match end {
             HeadEnd::None => {}
             HeadEnd::Switch(key, on) => {
@@ -126,36 +127,36 @@ impl Shell {
                 widgets::switch_disabled(c, "head.switch", rect);
             }
             HeadEnd::Action(label) => {
-                let w = c.measure(label, 12.0, 500, 0.0) + 20.0;
-                let rect = [x0 + 364.0 - w, top + 5.0, w, 30.0];
+                let w = c.measure(label, text::SMALL, 500, 0.0) + 20.0;
+                let rect = [x0 + 364.0 - w, top + 5.0, w, height::BUTTON];
                 let hover = self.hovering(&Target::HeadAction);
                 if hover {
-                    c.plate("head.action.hover", rect, 9.0, Tone::Plate);
+                    c.plate("head.action.hover", rect, corner::BUTTON, Tone::Plate);
                 } else {
-                    c.edge(rect, 9.0, Edge::Plain);
+                    c.edge(rect, corner::BUTTON, Edge::Plain);
                 }
                 c.hit("head.action", rect);
-                widgets::centred_text(c, "head.action", label, rect, 12.0, 500, widgets::fill(Tone::Quiet, hover).rgba());
+                widgets::centred_text(c, "head.action", label, rect, text::SMALL, 500, widgets::fill(Tone::Quiet, hover).rgba());
                 self.card.hits.push(Target::HeadAction, rect);
-                self.card.hits.round(rect, 9.0);
+                self.card.hits.round(rect, corner::BUTTON);
             }
             HeadEnd::Label(label) => {
-                let w = c.measure(label, 12.0, 500, 0.0) + 20.0;
-                let rect = [x0 + 364.0 - w, top + 5.0, w, 30.0];
+                let w = c.measure(label, text::SMALL, 500, 0.0) + 20.0;
+                let rect = [x0 + 364.0 - w, top + 5.0, w, height::BUTTON];
                 c.hit("head.action", rect);
-                widgets::centred_text(c, "head.action", label, rect, 12.0, 500, Tone::Quiet.rgba());
+                widgets::centred_text(c, "head.action", label, rect, text::SMALL, 500, Tone::Quiet.rgba());
             }
         }
     }
 
     /// A right-aligned text button (12/400 `#9AA3AF`, 28 tall) ending at `right`.
     pub(crate) fn text_link(&mut self, c: &mut Canvas, id: &str, label: &str, right: f32, top: f32, target: Target) {
-        let w = c.measure(label, 12.0, 400, 0.0);
-        let rect = [right - w, top, w, 28.0];
+        let w = c.measure(label, text::SMALL, 400, 0.0);
+        let rect = [right - w, top, w, height::WORDS];
         let hover = self.hovering(&target);
-        widgets::button(c, id, rect, 0.0, Style::Text, label, 12.0, 400, hover);
+        widgets::button(c, id, rect, 0.0, Style::Text, label, text::SMALL, 400, hover);
         self.card.hits.push(target, rect);
-        self.card.hits.round(widgets::beside(rect), 8.0);
+        self.card.hits.round(widgets::beside(rect), corner::WORDS);
     }
 }
 

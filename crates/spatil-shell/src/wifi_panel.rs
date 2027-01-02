@@ -4,6 +4,7 @@ use spatil_config::Corner;
 use spatil_hud::canvas::Canvas;
 use spatil_hud::tone::{Edge, Tone};
 use spatil_hud::widgets::{self, Style};
+use spatil_hud::size::{LINE, corner, gap, height, pad, text, width};
 
 use crate::card::{Panel, Target};
 use crate::control::{ControlData, WifiNetwork};
@@ -13,8 +14,8 @@ use crate::Shell;
 use crate::system::{Request, WifiRequest};
 
 const GAP: f32 = 12.0;
-const PAD: f32 = 12.0;
-const ROW: f32 = 42.0;
+const PAD: f32 = pad::PANEL;
+const ROW: f32 = height::ROW;
 const EXPANDED: f32 = 165.0;
 const ROW_GAP: f32 = 2.0;
 /// Where a row's SSID starts, card-relative: the list's text edge.
@@ -121,10 +122,10 @@ impl Shell {
                 Section::Header => self.draw_wifi_header(c, x0, y, data),
                 Section::Current => self.draw_wifi_current(c, x0, y, data),
                 Section::Label => {
-                    let w = c.text("others.label", "OTHER NETWORKS", x0 + 18.0, y + 2.0, 11.0, 500, 0.6, Tone::Quiet.rgba());
-                    let rule_x = x0 + 18.0 + w + 10.0;
+                    let w = c.text("others.label", "OTHER NETWORKS", x0 + pad::LABEL, y + 2.0, text::LABEL, 500, 0.6, Tone::Quiet.rgba());
+                    let rule_x = x0 + pad::LABEL + w + 10.0;
                     // rgba(255,255,255,.07) over #171B22
-                    c.plate("others.rule", [rule_x, y + 9.0, x0 + 362.0 - rule_x, 1.0], 0.0, Tone::Divider);
+                    c.plate("others.rule", [rule_x, y + 9.0, x0 + 362.0 - rule_x, LINE], 0.0, Tone::Divider);
                 }
                 Section::List => self.draw_wifi_list(c, x0, y, data),
                 Section::Links => self.draw_wifi_links(c, x0, y),
@@ -153,22 +154,22 @@ impl Shell {
         widgets::group(c, "current.plate", x0, top, 57.0);
         c.plate("current.chip", [x0 + 28.0, top + 12.5, 32.0, 32.0], 16.0, Tone::Accent);
         c.icon_with("current.icon", "wifi-current", x0 + 35.5, top + 20.0, &[(Tone::Text, Tone::OnAccent)]);
-        let (ssid, _) = spatil_hud::text::fit(&net.ssid, &c.font, 13.0, 500, 184.5);
-        c.text("current.ssid", &ssid, x0 + 72.0, top + 12.0, 13.0, 500, 0.0, Tone::Text.rgba());
+        let (ssid, _) = spatil_hud::text::fit(&net.ssid, &c.font, text::NORMAL, 500, 184.5);
+        c.text("current.ssid", &ssid, x0 + 72.0, top + 12.0, text::NORMAL, 500, 0.0, Tone::Text.rgba());
         let security = if net.secured { "Secured" } else { "Open" };
         let (detail, button) = if data.wifi_connecting {
             ("Connecting…".to_string(), "Cancel")
         } else {
             (format!("Connected · {} · {security}", band_name(net.frequency_mhz)), "Disconnect")
         };
-        let (detail, _) = spatil_hud::text::fit(&detail, &c.font, 11.5, 400, 184.5);
-        c.text("current.detail", &detail, x0 + 72.0, top + 30.0, 11.5, 400, 0.0, Tone::Quiet.rgba());
-        let w = c.measure(button, 12.0, 500, 0.0) + 20.0;
-        let rect = [x0 + 352.0 - w, top + 13.5, w, 30.0];
+        let (detail, _) = spatil_hud::text::fit(&detail, &c.font, text::DETAIL, 400, 184.5);
+        c.text("current.detail", &detail, x0 + 72.0, top + 30.0, text::DETAIL, 400, 0.0, Tone::Quiet.rgba());
+        let w = c.measure(button, text::SMALL, 500, 0.0) + 20.0;
+        let rect = [x0 + 352.0 - w, top + 13.5, w, height::BUTTON];
         let hover = self.card.hovered == Some(Target::Disconnect);
-        widgets::button(c, "current.disconnect", rect, 9.0, Style::Secondary, button, 12.0, 500, hover);
+        widgets::button(c, "current.disconnect", rect, corner::BUTTON, Style::Secondary, button, text::SMALL, 500, hover);
         self.card.hits.push(Target::Disconnect, rect);
-        self.card.hits.round(rect, 9.0);
+        self.card.hits.round(rect, corner::BUTTON);
     }
 
     fn draw_wifi_list(&mut self, c: &mut Canvas, x0: f32, top: f32, data: &ControlData) {
@@ -181,21 +182,21 @@ impl Shell {
         for (i, net) in rows.iter().enumerate() {
             let target = Target::Network(net.ssid.clone());
             let open = expanded.as_deref() == Some(net.ssid.as_str());
-            let x = x0 + 16.0;
+            let x = x0 + pad::CARD;
             if open {
                 widgets::group(c, &format!("row.{i}.group"), x0, y, EXPANDED);
-                self.card.scroll.wants(target.clone(), [x, y, 348.0, EXPANDED]);
-                c.edge([x, y, 348.0, EXPANDED], 14.0, Edge::Chosen);
+                self.card.scroll.wants(target.clone(), [x, y, width::PLATE, EXPANDED]);
+                c.edge([x, y, width::PLATE, EXPANDED], corner::PLATE, Edge::Chosen);
             } else {
-                widgets::row(c, &format!("row.{i}"), [x, y, 348.0, ROW], self.card.hovered.as_ref() == Some(&target));
+                widgets::row(c, &format!("row.{i}"), [x, y, width::PLATE, ROW], self.card.hovered.as_ref() == Some(&target));
             }
-            self.card.hits.push(target, [x, y, 348.0, ROW]);
-            self.card.hits.round([x, y, 348.0, ROW], 12.0);
+            self.card.hits.push(target, [x, y, width::PLATE, ROW]);
+            self.card.hits.round([x, y, width::PLATE, ROW], corner::ROW);
             c.icon(&format!("row.{i}.signal"), signal_icon(net.strength), x + 12.0, y + 12.0);
             let width = if net.secured { 268.0 } else { 294.0 };
             let weight = if open { 500 } else { 400 };
-            let (ssid, _) = spatil_hud::text::fit(&net.ssid, &c.font, 13.0, weight, width);
-            c.text(&format!("row.{i}.ssid"), &ssid, x + 42.0, y + 12.0, 13.0, weight, 0.0, Tone::Text.rgba());
+            let (ssid, _) = spatil_hud::text::fit(&net.ssid, &c.font, text::NORMAL, weight, width);
+            c.text(&format!("row.{i}.ssid"), &ssid, x + 42.0, y + 12.0, text::NORMAL, weight, 0.0, Tone::Text.rgba());
             if net.secured {
                 c.icon(&format!("row.{i}.lock"), "lock", x + 322.0, y + 14.0);
             }
@@ -209,37 +210,37 @@ impl Shell {
     }
 
     fn draw_password(&mut self, c: &mut Canvas, i: usize, x: f32, y: f32) {
-        c.text(&format!("row.{i}.password.label"), "Password", x + 12.0, y + 52.0, 11.5, 400, 0.0, Tone::Quiet.rgba());
-        let input = [x + 12.0, y + 73.0, 324.0, 38.0];
+        c.text(&format!("row.{i}.password.label"), "Password", x + 12.0, y + 52.0, text::DETAIL, 400, 0.0, Tone::Quiet.rgba());
+        let input = [x + pad::INSIDE, y + 73.0, 324.0, 38.0];
         let focused = self.card.wifi.input_focused;
         let state = self.card.wifi.input.clone();
         widgets::text_input(c, &format!("row.{i}.password"), input, &state, focused, self.ringed(&Target::Password));
         self.card.hits.push(Target::Password, input);
-        let connect_w = c.measure("Connect", 12.0, 500, 0.0) + 28.0;
-        let cancel_w = c.measure("Cancel", 12.0, 500, 0.0) + 28.0;
-        let connect = [x + 336.0 - connect_w, y + 121.0, connect_w, 32.0];
-        let cancel = [connect[0] - 8.0 - cancel_w, y + 121.0, cancel_w, 32.0];
+        let connect_w = c.measure("Connect", text::SMALL, 500, 0.0) + 2.0 * pad::BUTTON;
+        let cancel_w = c.measure("Cancel", text::SMALL, 500, 0.0) + 2.0 * pad::BUTTON;
+        let connect = [x + 336.0 - connect_w, y + 121.0, connect_w, height::ANSWER];
+        let cancel = [connect[0] - gap::BUTTONS - cancel_w, y + 121.0, cancel_w, height::ANSWER];
         let hovered = self.card.hovered.clone();
-        widgets::button(c, &format!("row.{i}.cancel"), cancel, 9.0, Style::Secondary, "Cancel", 12.0, 500, hovered == Some(Target::Cancel));
-        widgets::button(c, &format!("row.{i}.connect"), connect, 9.0, Style::Accent, "Connect", 12.0, 500, hovered == Some(Target::Connect));
+        widgets::button(c, &format!("row.{i}.cancel"), cancel, corner::BUTTON, Style::Secondary, "Cancel", text::SMALL, 500, hovered == Some(Target::Cancel));
+        widgets::button(c, &format!("row.{i}.connect"), connect, corner::BUTTON, Style::Accent, "Connect", text::SMALL, 500, hovered == Some(Target::Connect));
         self.card.hits.push(Target::Cancel, cancel);
-        self.card.hits.round(cancel, 9.0);
+        self.card.hits.round(cancel, corner::BUTTON);
         self.card.hits.push(Target::Connect, connect);
-        self.card.hits.round(connect, 9.0);
+        self.card.hits.round(connect, corner::BUTTON);
     }
 
     fn draw_wifi_links(&mut self, c: &mut Canvas, x0: f32, top: f32) {
         let hovered = self.card.hovered.clone();
-        let hidden_w = c.measure("Hidden network…", 12.0, 400, 0.0);
-        let hidden = [x0 + 20.0, top, hidden_w, 28.0];
-        widgets::button(c, "hidden", hidden, 0.0, Style::Text, "Hidden network…", 12.0, 400, hovered == Some(Target::HiddenNetwork));
-        let settings_w = c.measure("Network settings", 12.0, 400, 0.0);
-        let settings = [x0 + 360.0 - settings_w, top, settings_w, 28.0];
-        widgets::button(c, "settings", settings, 0.0, Style::Text, "Network settings", 12.0, 400, hovered == Some(Target::NetworkSettings));
+        let hidden_w = c.measure("Hidden network…", text::SMALL, 400, 0.0);
+        let hidden = [x0 + 20.0, top, hidden_w, height::WORDS];
+        widgets::button(c, "hidden", hidden, 0.0, Style::Text, "Hidden network…", text::SMALL, 400, hovered == Some(Target::HiddenNetwork));
+        let settings_w = c.measure("Network settings", text::SMALL, 400, 0.0);
+        let settings = [x0 + 360.0 - settings_w, top, settings_w, height::WORDS];
+        widgets::button(c, "settings", settings, 0.0, Style::Text, "Network settings", text::SMALL, 400, hovered == Some(Target::NetworkSettings));
         self.card.hits.push(Target::HiddenNetwork, hidden);
-        self.card.hits.round(widgets::beside(hidden), 8.0);
+        self.card.hits.round(widgets::beside(hidden), corner::WORDS);
         self.card.hits.push(Target::NetworkSettings, settings);
-        self.card.hits.round(widgets::beside(settings), 8.0);
+        self.card.hits.round(widgets::beside(settings), corner::WORDS);
     }
 
     fn launch_network_settings(&mut self) {

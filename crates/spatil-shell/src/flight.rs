@@ -2,6 +2,7 @@
 
 use crate::Shell;
 use crate::tuck::Tucked;
+use spatil_hud::size::corner;
 
 /// Closing takes this much of the time that opening does.
 pub(crate) const CLOSES: f32 = 2.0 / 3.0;
@@ -11,7 +12,7 @@ pub(crate) const GATHERS: f32 = 0.2;
 pub(crate) const CROSSES: f32 = 0.34;
 /// When it fades, the part of the clock in which the orb is still in its corner.
 pub(crate) const HALFWAY: f32 = 0.5;
-const RADIUS: f32 = 22.0;
+const RADIUS: f32 = corner::CARD;
 /// The orb while it flies, and as the card's icon.
 const FLYING: f32 = 60.0;
 pub(crate) const RESTING: f32 = 44.0;

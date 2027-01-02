@@ -4,6 +4,7 @@ use spatil_hud::canvas::Canvas;
 use spatil_hud::render::panel::PanelInstance;
 use spatil_hud::tone::{Edge, Look, Tone};
 use spatil_hud::widgets::with_alpha;
+use spatil_hud::size::{corner, text};
 
 use crate::geom::Rect;
 
@@ -29,8 +30,8 @@ const ROW_H: f32 = 48.0;
 /// Between two lines of keys.
 const LINE_H: f32 = 32.0;
 const PAD: f32 = 18.0;
-const TEXT: f32 = 14.0;
-const CAP: f32 = 12.5;
+const TEXT: f32 = text::CARD;
+const CAP: f32 = text::ROW;
 const CAP_H: f32 = 24.0;
 
 /// Where the size stands: under the area, else over it, else inside at the bottom.
@@ -160,7 +161,7 @@ pub fn draw_keys(c: &mut Canvas, screen: [f32; 4], what: &str, keys: &[(&str, &s
     for (i, ((key, does), (line, start))) in keys.iter().zip(places).enumerate() {
         let mut at = x + PAD + start + GAP;
         let cap = cap_w(c, key);
-        c.plate(&format!("keys.{i}.cap"), [at, middle(line, CAP_H), cap, CAP_H], 6.0, KEY);
+        c.plate(&format!("keys.{i}.cap"), [at, middle(line, CAP_H), cap, CAP_H], corner::CAP, KEY);
         let text = c.measure(key, CAP, 600, 0.0);
         c.text(&format!("keys.{i}.key"), key, at + (cap - text) / 2.0, middle(line, cap_h), CAP, 600, 0.0, INK.rgba());
         at += cap + 8.0;

@@ -10,6 +10,7 @@ use spatil_hud::widgets::{HitList, InputKey, InputOutcome, TextInput, inside};
 use spatil_hud::orb::Band;
 use crate::system::Request;
 use spatil_hud::render::HudRenderer;
+use spatil_hud::size::{corner, pad, text};
 use crate::module::ModuleId;
 use crate::keys::CardKeys;
 use crate::scroll::Scroll;
@@ -18,7 +19,7 @@ use crate::{Next, Shell};
 pub const WIDTH: f32 = 380.0;
 /// The card's near corner sits this far outside the orb's, so the Foot's orb is the closed orb.
 pub const INSET: f32 = 12.0;
-pub const RADIUS: f32 = 22.0;
+pub const RADIUS: f32 = corner::CARD;
 const NOTE_MS: f32 = 2500.0;
 /// A height this close to its end looks the same as there.
 const UNSEEN_PX: f32 = 0.05;
@@ -339,7 +340,7 @@ pub fn anchor(corner: Corner, orb: [f32; 4], height: f32) -> [f32; 4] {
 pub fn band_rect(corner: Corner, card: [f32; 4]) -> [f32; 4] {
     let bottom = matches!(corner, Corner::BottomLeft | Corner::BottomRight);
     let y = if bottom { card[1] - 14.0 } else { card[1] + card[3] + 14.0 - 80.0 };
-    [card[0] + 16.0, y, card[2] - 32.0, 80.0]
+    [card[0] + pad::CARD, y, card[2] - 32.0, 80.0]
 }
 
 fn lerp(a: f32, b: f32, t: f32) -> f32 {
@@ -794,10 +795,10 @@ impl Shell {
         };
         let bottom = matches!(corner, Corner::BottomLeft | Corner::BottomRight);
         let gap = if bottom { card[1] + card[3] - 12.0 - 56.0 - 14.0 } else { card[1] + 12.0 + 56.0 };
-        let (h, _) = spatil_hud::text::css_box(&c.font, 12.0, 400);
+        let (h, _) = spatil_hud::text::css_box(&c.font, text::SMALL, 400);
         let saved = c.alpha;
         c.alpha = self.card.note_alpha.value.clamp(0.0, 1.0) * ease((open - 0.88) / 0.12);
-        c.text("note", &text, card[0] + 16.0, gap + (14.0 - h) * 0.5, 12.0, 400, 0.0, Tone::Quiet.rgba());
+        c.text("note", &text, card[0] + pad::CARD, gap + (14.0 - h) * 0.5, text::SMALL, 400, 0.0, Tone::Quiet.rgba());
         c.alpha = saved;
     }
 

@@ -6,6 +6,7 @@ use spatil_hud::render::{HudContents, HudRenderer};
 use spatil_hud::text;
 use spatil_hud::tone::{Edge, Tone, paint};
 use spatil_hud::widgets::{HitList, centred_text, focus_ring};
+use spatil_hud::size::{self, corner, height, pad};
 
 use crate::choosing::{INK, KEY, QUIET, surface};
 use crate::flight::{self, Crossing, Pose, Stand, mix};
@@ -16,22 +17,22 @@ use crate::{Next, Shell};
 
 const WIDTH: f32 = 480.0;
 /// Between the card and the edges of a small screen.
-const EDGE: f32 = 12.0;
+const EDGE: f32 = pad::EDGE;
 /// How far down the screen it opens, as a share of its height. The app drawer opens there too.
 const DOWN: f32 = 0.14;
 /// Behind it the screen gets at least this dark, whatever the drawer is set to.
 const DARKEST: f32 = 0.55;
 
-const PAD: f32 = 24.0;
+const PAD: f32 = pad::ASKS;
 const HEAD: f32 = 66.0;
 const ORB: [f32; 2] = [36.0, 40.0];
 const TEXT_X: f32 = 72.0;
-const BUTTON_H: f32 = 40.0;
+const BUTTON_H: f32 = height::CARD_BUTTON;
 const FOOT: f32 = BUTTON_H + 22.0;
 const FIELD_H: f32 = 44.0;
 /// As much of the field as the magnifier keeps in sight.
 const FIELD_START: f32 = 120.0;
-const PERSON_H: f32 = 38.0;
+const PERSON_H: f32 = height::CARD_ROW;
 const DOT: f32 = 8.0;
 const DOT_STEP: f32 = 14.0;
 const SIGN: f32 = 16.0;
@@ -611,13 +612,13 @@ impl Shell {
         let Some(pose) = self.password.pose.filter(|pose| pose.shown > 0.0) else { return };
         let mut c = Canvas::new(&self.theme.font, self.hud_log.enabled());
         c.alpha = pose.shown;
-        let wide = c.measure(NOTE[0], 15.0, 500, 0.0).max(c.measure(NOTE[1], 13.0, 400, 0.0));
+        let wide = c.measure(NOTE[0], size::text::TITLE, 500, 0.0).max(c.measure(NOTE[1], size::text::NORMAL, 400, 0.0));
         let zone = self.zone.to_f32();
         let size = [(wide + 44.0).round(), 74.0];
         let [x, y] = [(zone[0] + (zone[2] - size[0]) * 0.5).round(), stand(zone).head[1]];
         surface(&mut c, "password.note", [x, y, size[0], size[1]], 16.0);
-        centred_text(&mut c, "password.note.what", NOTE[0], [x, y + 14.0, size[0], 24.0], 15.0, 500, INK.rgba());
-        centred_text(&mut c, "password.note.why", NOTE[1], [x, y + 40.0, size[0], 18.0], 13.0, 400, QUIET.rgba());
+        centred_text(&mut c, "password.note.what", NOTE[0], [x, y + 14.0, size[0], 24.0], size::text::TITLE, 500, INK.rgba());
+        centred_text(&mut c, "password.note.why", NOTE[1], [x, y + 40.0, size[0], 18.0], size::text::NORMAL, 400, QUIET.rgba());
         self.commit_canvas(hud, c);
     }
 
@@ -645,7 +646,7 @@ impl Shell {
         let mut hits = HitList::default();
         c.alpha = pose.text;
         let from = password.asked.from.as_ref().map_or_else(|| NOBODY.to_string(), |app| format!("Asked from {app}"));
-        let (from, _) = text::fit(&from, &c.font, 13.5, 400, width - TEXT_X - PAD);
+        let (from, _) = text::fit(&from, &c.font, size::text::CARD_QUIET, 400, width - TEXT_X - PAD);
         line(c, "Password needed", x + TEXT_X, y + 19.0, 24.0, 18.0, 600, INK.rgba());
         line(c, &from, x + TEXT_X, y + 43.0, 18.0, 13.5, 400, QUIET.rgba());
 
@@ -672,10 +673,10 @@ impl Shell {
         }
         c.end_clip();
         if password.scroll > 0.5 {
-            c.plate("edge", [x, middle[1], width, 1.0], 0.0, Tone::Cut);
+            c.plate("edge", [x, middle[1], width, size::LINE], 0.0, Tone::Cut);
         }
         if password.scroll + 0.5 < password.furthest(&c.font, self.zone.to_f32()) {
-            c.plate("edge", [x, middle[1] + middle[3], width, 1.0], 0.0, Tone::Cut);
+            c.plate("edge", [x, middle[1] + middle[3], width, size::LINE], 0.0, Tone::Cut);
         }
         self.draw_password_foot(c, [x, y + height - FOOT, width, FOOT], ring, &mut hits);
         hits
@@ -691,7 +692,7 @@ impl Shell {
                 }
             }
             Part::Label(words) => {
-                let (words, _) = text::fit(words, &c.font, 13.0, 400, w);
+                let (words, _) = text::fit(words, &c.font, size::text::NORMAL, 400, w);
                 line(c, &words, x, y, 18.0, 13.0, 400, QUIET.rgba());
             }
             Part::Person(i) => {
@@ -700,7 +701,7 @@ impl Shell {
                     c.plate("person", rect, 10.0, if chosen { KEY } else { PLATE });
                 }
                 c.edge(rect, 10.0, if chosen { Edge::Chosen } else { Edge::Plain });
-                let (name, _) = text::fit(&password.asked.people[*i], &c.font, 14.0, 400, w - 56.0);
+                let (name, _) = text::fit(&password.asked.people[*i], &c.font, size::text::CARD, 400, w - 56.0);
                 line(c, &name, x + 14.0, y, PERSON_H, 14.0, 400, INK.rgba());
                 if chosen {
                     c.svg("check", check(), [x + w - 14.0 - SIGN, y + (PERSON_H - SIGN) * 0.5, SIGN, SIGN]);
@@ -714,7 +715,7 @@ impl Shell {
                 }
             }
             Part::Facts => {
-                c.plate("facts", rect, 12.0, PLATE);
+                c.plate("facts", rect, corner::ROW, PLATE);
                 let mut top = y + 10.0;
                 for (name, value) in &password.asked.facts {
                     line(c, name, x + 14.0, top, 19.0, 12.5, 400, QUIET.rgba());
@@ -737,13 +738,13 @@ impl Shell {
             _ if password.at_the_field() => ACCENT,
             _ => REST,
         };
-        c.plate("field", rect, 12.0, FIELD);
-        c.panel("field.edge", "outline", PanelInstance::outline(rect, 12.0, 1.5, paint(edge)), None);
+        c.plate("field", rect, corner::CARD_BUTTON, FIELD);
+        c.panel("field.edge", "outline", PanelInstance::outline(rect, corner::CARD_BUTTON, 1.5, paint(edge)), None);
         let mut right = x + w - 14.0;
         if let Some(layout) = &password.layout {
-            let wide = c.measure(layout, 12.5, 400, 0.0) + 16.0;
+            let wide = c.measure(layout, size::text::ROW, 400, 0.0) + 16.0;
             right -= wide;
-            c.plate("layout", [right, y + (h - 22.0) * 0.5, wide, 22.0], 6.0, KEY);
+            c.plate("layout", [right, y + (h - 22.0) * 0.5, wide, 22.0], corner::CAP, KEY);
             line(c, layout, right + 8.0, y, h, 12.5, 400, QUIET.rgba());
             right -= 10.0;
         }
@@ -771,14 +772,14 @@ impl Shell {
         let hover = |spot: Spot| password.hovered == Some(spot);
         let mut right = x + width - PAD;
         let mut button = |c: &mut Canvas, spot: Spot, label: &str, fill: Tone, ink: Tone, weight: u16| {
-            let wide = (c.measure(label, 14.0, weight, 0.0) + 36.0).round();
+            let wide = (c.measure(label, size::text::CARD, weight, 0.0) + 2.0 * pad::CARD_BUTTON).round();
             right -= wide;
             let rect = [right, y, wide, BUTTON_H];
             let fill = if hover(spot) && !matches!(fill, INK | PLATE) { fill.hovered() } else { fill };
-            c.plate("button", rect, 12.0, fill);
-            centred_text(c, "button", label, rect, 14.0, weight, paint(ink));
+            c.plate("button", rect, corner::CARD_BUTTON, fill);
+            centred_text(c, "button", label, rect, size::text::CARD, weight, paint(ink));
             if ring == Some(spot) {
-                focus_ring(c, rect, 12.0);
+                focus_ring(c, rect, corner::CARD_BUTTON);
             }
             hits.push(spot, rect);
             right -= 10.0;
@@ -791,14 +792,14 @@ impl Shell {
         }
         button(c, Spot::Refuse, "Don't allow", KEY, INK, 500);
 
-        let wide = c.measure("Details", 13.5, 400, 0.0) + 18.0;
+        let wide = c.measure("Details", size::text::CARD_QUIET, 400, 0.0) + 18.0;
         let rect = [x + PAD, y + 6.0, wide, BUTTON_H - 12.0];
         c.svg("arrow", arrow(password.facts), [rect[0], rect[1] + (rect[3] - 12.0) * 0.5, 12.0, 12.0]);
         line(c, "Details", rect[0] + 18.0, rect[1], rect[3], 13.5, 400, paint(if hover(Spot::Details) { INK } else { QUIET }));
         if ring == Some(Spot::Details) {
             focus_ring(c, rect, 6.0);
         } else {
-            c.edge([rect[0] - 8.0, rect[1], rect[2] + 16.0, rect[3]], 8.0, Edge::Plain);
+            c.edge([rect[0] - 8.0, rect[1], rect[2] + 16.0, rect[3]], corner::WORDS, Edge::Plain);
         }
         hits.push(Spot::Details, rect);
     }

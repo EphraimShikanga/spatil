@@ -9,6 +9,7 @@ use crate::agent::{AgentPhase, MARKS};
 use crate::{Next, Shell};
 use spatil_hud::render::HudRenderer;
 use spatil_hud::tone::Tone;
+use spatil_hud::size::text;
 
 const STRIP_W: f32 = 228.0;
 const STRIP_H: f32 = 44.0;
@@ -512,17 +513,17 @@ impl Shell {
                     LevelValue::Countdown(_) => 500 | spatil_hud::text::TABULAR,
                     _ => 500,
                 };
-                let (h, _) = spatil_hud::text::css_box(&c.font, 13.0, 500);
-                let w = c.measure(&value, 13.0, weight, 0.0);
+                let (h, _) = spatil_hud::text::css_box(&c.font, text::NORMAL, 500);
+                let w = c.measure(&value, text::NORMAL, weight, 0.0);
                 c.alpha = shown(right - VALUE_BOX, right);
-                c.text("level.value", &value, right - w, cy - h * 0.5, 13.0, weight, 0.0, Tone::Text.rgba());
+                c.text("level.value", &value, right - w, cy - h * 0.5, text::NORMAL, weight, 0.0, Tone::Text.rgba());
                 right - VALUE_BOX - GAP
             }
             LevelValue::Muted => {
-                let (h, _) = spatil_hud::text::css_box(&c.font, 12.0, 400);
-                let w = c.measure(&value, 12.0, 400, 0.0);
+                let (h, _) = spatil_hud::text::css_box(&c.font, text::SMALL, 400);
+                let w = c.measure(&value, text::SMALL, 400, 0.0);
                 c.alpha = shown(right - w, right);
-                c.text("level.value", &value, right - w, cy - h * 0.5, 12.0, 400, 0.0, Tone::Quiet.rgba());
+                c.text("level.value", &value, right - w, cy - h * 0.5, text::SMALL, 400, 0.0, Tone::Quiet.rgba());
                 right - w - GAP
             }
             LevelValue::None => right,
@@ -530,14 +531,14 @@ impl Shell {
 
         let text_x = left + ICON + GAP;
         let width = (text_right - text_x).max(0.0);
-        let (title_h, _) = spatil_hud::text::css_box(&c.font, 12.5, 500);
-        let (device_h, _) = spatil_hud::text::css_box(&c.font, 11.0, 400);
+        let (title_h, _) = spatil_hud::text::css_box(&c.font, text::ROW, 500);
+        let (device_h, _) = spatil_hud::text::css_box(&c.font, text::LABEL, 400);
         let top = cy - (title_h + device_h) * 0.5;
-        let (title, _) = spatil_hud::text::fit(&content.title, &c.font, 12.5, 500, width);
-        let (device, _) = spatil_hud::text::fit(&content.device, &c.font, 11.0, 400, width);
+        let (title, _) = spatil_hud::text::fit(&content.title, &c.font, text::ROW, 500, width);
+        let (device, _) = spatil_hud::text::fit(&content.device, &c.font, text::LABEL, 400, width);
         c.alpha = shown(text_x, text_right);
-        c.text("level.title", &title, text_x, top, 12.5, 500, 0.0, Tone::Text.rgba());
-        c.text("level.device", &device, text_x, top + title_h, 11.0, 400, 0.0, Tone::Quiet.rgba());
+        c.text("level.title", &title, text_x, top, text::ROW, 500, 0.0, Tone::Text.rgba());
+        c.text("level.device", &device, text_x, top + title_h, text::LABEL, 400, 0.0, Tone::Quiet.rgba());
         self.commit_canvas(hud, c);
     }
 

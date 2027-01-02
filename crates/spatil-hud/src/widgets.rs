@@ -9,6 +9,7 @@ use crate::render::panel::PanelInstance;
 use crate::canvas::Canvas;
 use crate::motion::Eased;
 use crate::tone::{Edge, Look, Paint, Tone, paint};
+use crate::size::{LINE, corner, height, pad, text, width};
 
 pub type Rect = [f32; 4];
 
@@ -223,12 +224,12 @@ pub fn switch_disabled(c: &mut Canvas, id: &str, rect: Rect) {
 
 // ---- Empty line: one 12.5/400 line in a 42px row, at the list's text edge ----
 
-pub const EMPTY_ROW: f32 = 42.0;
+pub const EMPTY_ROW: f32 = height::ROW;
 
 /// "No networks found" and the like, in place of a list whose text starts at `x`.
 pub fn empty_line(c: &mut Canvas, id: &str, x: f32, top: f32, text: &str) {
-    let (h, _) = crate::text::css_box(&c.font, 12.5, 400);
-    c.text(id, text, x, top + (EMPTY_ROW - h) * 0.5, 12.5, 400, 0.0, Tone::Quiet.rgba());
+    let (h, _) = crate::text::css_box(&c.font, text::ROW, 400);
+    c.text(id, text, x, top + (EMPTY_ROW - h) * 0.5, text::ROW, 400, 0.0, Tone::Quiet.rgba());
 }
 
 // ---- Slider: 6px track, 16px knob ----
@@ -371,12 +372,12 @@ pub fn text_input(c: &mut Canvas, id: &str, rect: Rect, input: &TextInput, focus
         c.panel(&format!("{id}.ring"), "outline", PanelInstance::outline(rect, 10.0, if Look::worn().more { 2.5 } else { 1.0 }, color), Some(ring));
     }
     let (shown, tracking) = input.shown();
-    let (h, _) = crate::text::css_box(&c.font, 13.0, 400);
-    let (x, top) = (rect[0] + 12.0, rect[1] + (rect[3] - h) * 0.5);
-    c.text(&format!("{id}.text"), &shown, x, top, 13.0, 400, tracking, Tone::Text.rgba());
+    let (h, _) = crate::text::css_box(&c.font, text::NORMAL, 400);
+    let (x, top) = (rect[0] + pad::INSIDE, rect[1] + (rect[3] - h) * 0.5);
+    c.text(&format!("{id}.text"), &shown, x, top, text::NORMAL, 400, tracking, Tone::Text.rgba());
     if focused {
         let before: String = shown.chars().take(input.cursor()).collect();
-        let cx = x + c.measure(&before, 13.0, 400, tracking);
+        let cx = x + c.measure(&before, text::NORMAL, 400, tracking);
         c.caret(&format!("{id}.caret"), [cx, top, 1.0, h]);
     }
 }
@@ -396,7 +397,7 @@ pub enum Style {
 }
 
 /// The corners of the edge round a button that is only words, and how far beside them it goes.
-const WORD_RADIUS: f32 = 8.0;
+const WORD_RADIUS: f32 = corner::WORDS;
 const BESIDE: f32 = 7.0;
 
 /// Room for the edge of a button that is only words.
@@ -457,10 +458,10 @@ pub fn chip(c: &mut Canvas, id: &str, ring_box: Rect, color: impl Into<Paint>) -
 
 pub fn row(c: &mut Canvas, id: &str, rect: Rect, hover: bool) {
     if hover {
-        c.plate(id, rect, 12.0, Tone::Plate);
+        c.plate(id, rect, corner::ROW, Tone::Plate);
     } else {
         c.hit(id, rect);
-        c.edge(rect, 12.0, Edge::Plain);
+        c.edge(rect, corner::ROW, Edge::Plain);
     }
 }
 
@@ -475,17 +476,17 @@ pub fn row_edge(c: &mut Canvas, rect: Rect, edge: Edge) {
 /// `trailing`, drawn 11/400 right-aligned at `right`). Returns the label's width.
 #[allow(clippy::too_many_arguments)]
 pub fn section_label(c: &mut Canvas, id: &str, x: f32, top: f32, right: f32, label: &str, rule: bool, trailing: Option<&str>) -> f32 {
-    let w = c.text(&format!("{id}.label"), &label.to_uppercase(), x, top, 11.0, 500, 0.6, Tone::Quiet.rgba());
+    let w = c.text(&format!("{id}.label"), &label.to_uppercase(), x, top, text::LABEL, 500, 0.6, Tone::Quiet.rgba());
     let mut end = right;
     if let Some(note) = trailing {
-        let nw = c.measure(note, 11.0, 400, 0.0);
+        let nw = c.measure(note, text::LABEL, 400, 0.0);
         end = right - nw - 10.0;
-        c.text(&format!("{id}.status"), note, right - nw, top, 11.0, 400, 0.0, Tone::Quiet.rgba());
+        c.text(&format!("{id}.status"), note, right - nw, top, text::LABEL, 400, 0.0, Tone::Quiet.rgba());
     }
     if rule {
         let x0 = x + w + 10.0;
         // rgba(255,255,255,.07) over #171B22
-        c.plate(&format!("{id}.rule"), [x0, top + 7.0, end - x0, 1.0], 0.0, over(Tone::White, 0.07, Tone::Card));
+        c.plate(&format!("{id}.rule"), [x0, top + 7.0, end - x0, LINE], 0.0, over(Tone::White, 0.07, Tone::Card));
     }
     w
 }
@@ -540,12 +541,12 @@ pub fn radio_rows(group: Rect, pad: f32, row_h: f32, n: usize) -> Vec<Rect> {
 
 /// The plate behind a panel's group of rows: the card's width without its padding.
 pub fn group(c: &mut Canvas, id: &str, x0: f32, top: f32, height: f32) {
-    c.plate(id, [x0 + 16.0, top, 348.0, height], 14.0, Tone::Plate);
+    c.plate(id, [x0 + pad::CARD, top, width::PLATE, height], corner::PLATE, Tone::Plate);
 }
 
 /// The same behind rows that have their own edges.
 pub fn bed(c: &mut Canvas, id: &str, x0: f32, top: f32, height: f32) {
-    c.plate(id, [x0 + 16.0, top, 348.0, height], 14.0, Tone::Bed);
+    c.plate(id, [x0 + pad::CARD, top, width::PLATE, height], corner::PLATE, Tone::Bed);
 }
 
 // ---- Selectable card: a plate with an inset outline when chosen ----
@@ -563,14 +564,14 @@ pub fn card(c: &mut Canvas, id: &str, rect: Rect, radius: f32, fill: impl Into<P
 // ---- Chips: pills 30 tall, 12px padding, radius 15 ----
 
 pub fn chip_width(c: &Canvas, label: &str) -> f32 {
-    c.measure(label, 12.0, 500, 0.0) + 24.0
+    c.measure(label, text::SMALL, 500, 0.0) + 24.0
 }
 
 /// A selectable pill: `#2E333B`/`#F2F4F8` when selected, `#1D2128`/`#C9CFD8` otherwise.
 pub fn pill(c: &mut Canvas, id: &str, rect: Rect, label: &str, selected: bool, hover: bool) {
     let (bg, fg) = if selected { (Tone::Chosen, Tone::Text) } else { (Tone::Plate, Tone::Soft) };
     c.plate(id, rect, rect[3] * 0.5, fill(bg, hover && !selected));
-    centred_text(c, id, label, rect, 12.0, 500, fg.rgba());
+    centred_text(c, id, label, rect, text::SMALL, 500, fg.rgba());
 }
 
 /// An outline pill: transparent with a 1px inset ring of white 12% over the card.
@@ -582,7 +583,7 @@ pub fn outline_pill(c: &mut Canvas, id: &str, rect: Rect, label: &str, hover: bo
     let mut col = ring;
     col[3] *= c.alpha;
     c.panel(id, "outline", PanelInstance::outline(rect, rect[3] * 0.5, 1.0, col), Some(ring));
-    centred_text(c, id, label, rect, 12.0, 500, fill(Tone::Quiet, hover).rgba());
+    centred_text(c, id, label, rect, text::SMALL, 500, fill(Tone::Quiet, hover).rgba());
 }
 
 // ---- Step states (AgentRun): done, current, pending ----
@@ -729,7 +730,7 @@ pub fn dividers(group: Rect, top_pad: f32, heights: &[f32], left: f32, right: f3
     for (i, h) in heights.iter().enumerate() {
         y += h;
         if i + 1 < heights.len() {
-            out.push([group[0] + left, y, group[2] - left - right, 1.0]);
+            out.push([group[0] + left, y, group[2] - left - right, LINE]);
         }
     }
     out

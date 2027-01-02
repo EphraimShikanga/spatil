@@ -5,6 +5,7 @@ use spatil_hud::render::HudRenderer;
 use spatil_hud::text;
 use spatil_hud::tone::{Tone, paint};
 use spatil_hud::widgets::{HitList, centred_text, focus_ring};
+use spatil_hud::size::{self, corner, height, pad};
 
 use crate::choosing::{INK, KEY, QUIET, surface};
 use crate::flight::mix;
@@ -15,16 +16,16 @@ use crate::{Next, Shell};
 
 const WIDTH: f32 = 480.0;
 /// Between the card and the edges of a small screen.
-const EDGE: f32 = 12.0;
+const EDGE: f32 = pad::EDGE;
 /// How far down the screen it is, as a share of its height: over the windows, not before them.
 const DOWN: f32 = 0.05;
-const PAD: f32 = 24.0;
+const PAD: f32 = pad::ASKS;
 const HEAD: f32 = 78.0;
 const TEXT_X: f32 = 72.0;
 const CLOCK: [f32; 3] = [14.0, 18.0, 44.0];
-const ROW_H: f32 = 38.0;
+const ROW_H: f32 = height::CARD_ROW;
 const ROWS_PAD: f32 = 4.0;
-const BUTTON_H: f32 = 40.0;
+const BUTTON_H: f32 = height::CARD_BUTTON;
 const FOOT: f32 = BUTTON_H + 22.0;
 const SIGN: f32 = 16.0;
 const PLATE: Tone = Tone::Plate;
@@ -410,18 +411,18 @@ impl Shell {
         let width = WIDTH.min(zone[2] - 2.0 * EDGE);
         let [x, y] = [zone[0] + (zone[2] - width) * 0.5, zone[1] + (zone[3] * DOWN).max(EDGE)].map(f32::round);
         let all = [x, y, width, HEAD + card.rest.round()];
-        surface(c, "closing", all, 22.0);
+        surface(c, "closing", all, corner::CARD);
         c.svg("closing.clock", clock(self.time_shown()), [x + CLOCK[0], y + CLOCK[1], CLOCK[2], CLOCK[2]]);
         let (words, room) = (&card.words, width - TEXT_X - PAD);
         let title = match &words.named {
             Some(name) => {
                 let after = &words.title[name.len()..];
-                format!("{}{after}", text::fit(name, &c.font, 18.0, 600, room - c.measure(after, 18.0, 600, 0.0)).0)
+                format!("{}{after}", text::fit(name, &c.font, size::text::CARD_TITLE, 600, room - c.measure(after, size::text::CARD_TITLE, 600, 0.0)).0)
             }
             None => words.title.clone(),
         };
         line(c, &title, x + TEXT_X, y + 19.0, 24.0, 18.0, 600, INK.rgba());
-        let under = text::fit(&words.under, &c.font, 13.5, 400, room).0;
+        let under = text::fit(&words.under, &c.font, size::text::CARD_QUIET, 400, room).0;
         line(c, &under, x + TEXT_X, y + 43.0, 18.0, 13.5, 400, QUIET.rgba());
 
         c.begin_clip(all);
@@ -429,7 +430,7 @@ impl Shell {
         if !rows.is_empty() {
             let count = rows.len() + (more > 0) as usize;
             let list = [x + PAD, y + HEAD, width - 2.0 * PAD, ROW_H * count as f32 + 2.0 * ROWS_PAD];
-            c.plate("closing.rows", list, 12.0, PLATE);
+            c.plate("closing.rows", list, corner::ROW, PLATE);
             for (i, row) in rows.iter().enumerate() {
                 draw_row(c, row, [list[0] + 14.0, list[1] + ROWS_PAD + ROW_H * i as f32, list[2] - 28.0, ROW_H]);
             }
@@ -443,17 +444,17 @@ impl Shell {
             let first = *did == ClosingDid::Go;
             let (fill, ink, weight) = if first { (INK, DARK_INK, 600) } else { (KEY, INK, 500) };
             let label = match label.strip_prefix("Go to ") {
-                Some(name) => format!("Go to {}", text::fit(name, &c.font, 14.0, weight, NAME_ON_BUTTON).0),
+                Some(name) => format!("Go to {}", text::fit(name, &c.font, size::text::CARD, weight, NAME_ON_BUTTON).0),
                 None => label.clone(),
             };
-            let wide = (c.measure(&label, 14.0, weight, 0.0) + 36.0).round();
+            let wide = (c.measure(&label, size::text::CARD, weight, 0.0) + 2.0 * pad::CARD_BUTTON).round();
             right -= wide;
             let rect = [right, top, wide, BUTTON_H];
             let fill = if card.hovered == Some(*did) && !first { fill.hovered() } else { fill };
-            c.plate("closing.button", rect, 12.0, fill);
-            centred_text(c, "closing.button", &label, rect, 14.0, weight, paint(ink));
+            c.plate("closing.button", rect, corner::CARD_BUTTON, fill);
+            centred_text(c, "closing.button", &label, rect, size::text::CARD, weight, paint(ink));
             if card.at == Some(*did) && card.open && !card.lent {
-                focus_ring(c, rect, 12.0);
+                focus_ring(c, rect, corner::CARD_BUTTON);
             }
             hits.push(*did, rect);
             right -= 10.0;
@@ -474,7 +475,7 @@ fn draw_row(c: &mut Canvas, row: &Row, [x, y, w, h]: [f32; 4]) {
     let room = x + w - left;
     let (name, wide) = text::fit(&row.name, &c.font, 14.5, 400, room * 0.55);
     line(c, &name, left, y, h, 14.5, 400, INK.rgba());
-    let (what, far) = text::fit(&row.what, &c.font, 13.5, 400, room - wide - 16.0);
+    let (what, far) = text::fit(&row.what, &c.font, size::text::CARD_QUIET, 400, room - wide - 16.0);
     line(c, &what, x + w - far, y, h, 13.5, 400, QUIET.rgba());
 }
 

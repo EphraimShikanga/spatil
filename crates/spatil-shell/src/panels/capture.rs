@@ -6,6 +6,7 @@ use spatil_hud::css3d::{self, M4};
 use spatil_hud::render::panel::PanelInstance;
 use spatil_hud::tone::{Edge, Tone, paint};
 use spatil_hud::widgets::{self, over, with_canvas_alpha};
+use spatil_hud::size::{LINE, corner, pad, text, width};
 
 use crate::card::Target;
 use crate::sample::{CaptureKind, CaptureTarget, DELAYS, DELAYS_S, Sound, Source};
@@ -147,7 +148,7 @@ impl Shell {
 
     fn capture_hint_lines(&self) -> usize {
         let font = self.theme.font.clone();
-        spatil_hud::canvas::layout_flow(&[spatil_hud::canvas::Run::text(self.capture_primary().1, 400, [1.0; 4])], &font, 11.0, 348.0)
+        spatil_hud::canvas::layout_flow(&[spatil_hud::canvas::Run::text(self.capture_primary().1, 400, [1.0; 4])], &font, text::LABEL, width::PLATE)
             .last()
             .map_or(1, |f| f.line + 1)
     }
@@ -178,15 +179,15 @@ impl Shell {
             match section {
                 Section::Head => self.panel_head(c, x0, top, "Capture", HeadEnd::None),
                 Section::Kind => {
-                    let track = [x0 + 16.0, top, 348.0, 38.0];
+                    let track = [x0 + pad::CARD, top, width::PLATE, 38.0];
                     let segs = widgets::segment_rects(track, 2, 3.0, 3.0, 32.0, None);
                     let chosen = (cap.kind == CaptureKind::Recording) as usize;
                     widgets::segmented(c, "kind", track, 12.0, Tone::Plate, &segs, 9.0, chosen, Tone::Chosen);
                     for (i, (label, r)) in ["Screenshot", "Recording"].iter().zip(segs).enumerate() {
                         let color = paint(if i == chosen { Tone::Text } else { Tone::Quiet });
-                        widgets::centred_text(c, &format!("kind.{i}"), label, r, 12.0, 500, color);
+                        widgets::centred_text(c, &format!("kind.{i}"), label, r, text::SMALL, 500, color);
                         self.card.hits.push(Target::CaptureKind(i), r);
-                        self.card.hits.round(r, 9.0);
+                        self.card.hits.round(r, corner::BUTTON);
                     }
                 }
                 Section::Targets => {
@@ -194,61 +195,61 @@ impl Shell {
                     for (at, target) in shown.iter().copied().enumerate() {
                         let i = CaptureTarget::ALL.iter().position(|t| *t == target).unwrap_or(0);
                         let rect = match video {
-                            true => [x0 + 16.0 + 119.0 * at as f32, top, 110.0, 104.0],
-                            false => [x0 + 16.0 + 178.0 * (at % 2) as f32, top + 112.0 * (at / 2) as f32, 170.0, 104.0],
+                            true => [x0 + pad::CARD + 119.0 * at as f32, top, 110.0, 104.0],
+                            false => [x0 + pad::CARD + 178.0 * (at % 2) as f32, top + 112.0 * (at / 2) as f32, 170.0, 104.0],
                         };
                         let chosen = if video { cap.video.target } else { cap.target } == target;
                         let hover = self.hovering(&Target::CaptureTarget(i)) && !chosen;
                         let ring = chosen.then(|| (2.0, Tone::Text.rgba()));
-                        widgets::card(c, &format!("target.{i}"), rect, 14.0, widgets::fill(Tone::Plate, hover), ring);
+                        widgets::card(c, &format!("target.{i}"), rect, corner::PLATE, widgets::fill(Tone::Plate, hover), ring);
                         if chosen {
-                            c.edge(rect, 14.0, Edge::Chosen);
+                            c.edge(rect, corner::PLATE, Edge::Chosen);
                         }
                         self.draw_capture_art(c, i, target, rect);
                         let label = match target {
                             CaptureTarget::Workspace if !self.capture_live() => DESIGN_WORKSPACE,
                             _ => target.label(),
                         };
-                        let w = c.measure(label, 12.0, 500, 0.0);
+                        let w = c.measure(label, text::SMALL, 500, 0.0);
                         let color = paint(if chosen { Tone::Text } else { Tone::Soft });
-                        c.text(&format!("target.{i}.label"), label, rect[0] + (rect[2] - w) * 0.5, rect[1] + 71.5, 12.0, 500, 0.0, color);
+                        c.text(&format!("target.{i}.label"), label, rect[0] + (rect[2] - w) * 0.5, rect[1] + 71.5, text::SMALL, 500, 0.0, color);
                         self.card.hits.push(Target::CaptureTarget(i), rect);
-                        self.card.hits.round(rect, 14.0);
+                        self.card.hits.round(rect, corner::PLATE);
                     }
                 }
                 Section::Options => {
-                    let group = [x0 + 16.0, top, 348.0, 134.0];
-                    c.plate("options.group", group, 14.0, Tone::Plate);
+                    let group = [x0 + pad::CARD, top, width::PLATE, 134.0];
+                    c.plate("options.group", group, corner::PLATE, Tone::Plate);
                     // `border-bottom: 1px solid rgba(255,255,255,.05)` under the first two rows.
                     for (i, y) in [top + 44.0, top + 89.0].into_iter().enumerate() {
-                        c.plate(&format!("options.divider.{i}"), [x0 + 16.0, y, 348.0, 1.0], 0.0, over(Tone::White, 0.05, Tone::Plate));
+                        c.plate(&format!("options.divider.{i}"), [x0 + pad::CARD, y, width::PLATE, LINE], 0.0, over(Tone::White, 0.05, Tone::Plate));
                     }
-                    let (bh, _) = spatil_hud::text::css_box(&c.font, 12.5, 400);
+                    let (bh, _) = spatil_hud::text::css_box(&c.font, text::ROW, 400);
                     let label_top = |row: f32| row + (44.0 - bh) * 0.5;
-                    c.text("delay.label", "Delay", x0 + 28.0, label_top(top), 12.5, 400, 0.0, Tone::Text.rgba());
+                    c.text("delay.label", "Delay", x0 + 28.0, label_top(top), text::ROW, 400, 0.0, Tone::Text.rgba());
                     let hover = self.hovering(&Target::CaptureDelay);
-                    let rect = widgets::dropdown(c, "delay.dropdown", x0 + 352.0, top + 8.0, 28.0, 8.0, Tone::Key, DELAYS[delay], 12.0, (10.0, 6.0, 8.0), ("chevron-down", 11.0), hover);
+                    let rect = widgets::dropdown(c, "delay.dropdown", x0 + 352.0, top + 8.0, 28.0, 8.0, Tone::Key, DELAYS[delay], text::SMALL, (10.0, 6.0, 8.0), ("chevron-down", 11.0), hover);
                     self.card.hits.push(Target::CaptureDelay, rect);
                     self.card.hits.round(rect, 8.0);
-                    c.text("cursor.label", "Show the cursor", x0 + 28.0, label_top(top + 45.0), 12.5, 400, 0.0, Tone::Text.rgba());
+                    c.text("cursor.label", "Show the cursor", x0 + 28.0, label_top(top + 45.0), text::ROW, 400, 0.0, Tone::Text.rgba());
                     self.switch_at(c, "cursor.switch", "capture-cursor", [x0 + 316.0, top + 57.0, 36.0, 20.0], cursor, Target::CaptureCursor);
                     if video {
                         self.draw_sound_row(c, x0, top + 90.0, label_top(top + 90.0), cap.video.sound);
                         continue;
                     }
-                    c.text("clipboard.label", "Also copy to clipboard", x0 + 28.0, label_top(top + 90.0), 12.5, 400, 0.0, Tone::Text.rgba());
+                    c.text("clipboard.label", "Also copy to clipboard", x0 + 28.0, label_top(top + 90.0), text::ROW, 400, 0.0, Tone::Text.rgba());
                     self.switch_at(c, "clipboard.switch", "capture-clipboard", [x0 + 316.0, top + 102.0, 36.0, 20.0], cap.clipboard, Target::CaptureClipboard);
                 }
                 Section::Primary => {
-                    let rect = [x0 + 16.0, top, 348.0, 42.0];
+                    let rect = [x0 + pad::CARD, top, width::PLATE, 42.0];
                     let (primary, hint) = self.capture_primary();
-                    widgets::button(c, "primary", rect, 12.0, widgets::Style::Primary, &primary, 13.0, 600, false);
+                    widgets::button(c, "primary", rect, corner::CARD_BUTTON, widgets::Style::Primary, &primary, text::NORMAL, 600, false);
                     self.card.hits.push(Target::CapturePrimary, rect);
-                    self.card.hits.round(rect, 12.0);
-                    c.paragraph("hint", &hint, x0 + 16.0, top + 48.0, 348.0, 11.0, 400, HINT_LINE, Tone::Quiet.rgba(), Align::Center);
+                    self.card.hits.round(rect, corner::CARD_BUTTON);
+                    c.paragraph("hint", &hint, x0 + pad::CARD, top + 48.0, width::PLATE, text::LABEL, 400, HINT_LINE, Tone::Quiet.rgba(), Align::Center);
                     if let Some(remark) = self.capture_remark() {
                         let under = top + 48.0 + HINT_LINE * self.capture_hint_lines() as f32;
-                        c.paragraph("remark", remark, x0 + 16.0, under, 348.0, 11.0, 400, HINT_LINE, Tone::Quiet.rgba(), Align::Center);
+                        c.paragraph("remark", remark, x0 + pad::CARD, under, width::PLATE, text::LABEL, 400, HINT_LINE, Tone::Quiet.rgba(), Align::Center);
                     }
                 }
                 Section::Foot => self.draw_foot(c, x0, top, corner, &date, false),
@@ -257,14 +258,14 @@ impl Shell {
     }
 
     fn draw_sound_row(&mut self, c: &mut Canvas, x0: f32, top: f32, label: f32, sound: Sound) {
-        c.text("sound.label", "Sound", x0 + 28.0, label, 12.5, 400, 0.0, Tone::Text.rgba());
+        c.text("sound.label", "Sound", x0 + 28.0, label, text::ROW, 400, 0.0, Tone::Text.rgba());
         let track = [x0 + 90.0, top + 7.0, 262.0, 30.0];
         let segs = widgets::segment_rects(track, Sound::ALL.len(), 3.0, 2.0, 24.0, Some(&[46.0, 74.0, 84.0, 46.0]));
         let chosen = Sound::ALL.iter().position(|s| *s == sound).unwrap_or(0);
         widgets::segmented(c, "sound", track, 9.0, Tone::Groove, &segs, 7.0, chosen, Tone::Chosen);
         for (i, (sound, rect)) in Sound::ALL.into_iter().zip(segs).enumerate() {
             let color = paint(if i == chosen { Tone::Text } else { Tone::Quiet });
-            widgets::centred_text(c, &format!("sound.{i}"), sound.label(), rect, 12.0, 500, color);
+            widgets::centred_text(c, &format!("sound.{i}"), sound.label(), rect, text::SMALL, 500, color);
             self.card.hits.push(Target::CaptureSound(i), rect);
             self.card.hits.round(rect, 7.0);
         }
