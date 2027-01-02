@@ -6,7 +6,7 @@ use spatil_hud::render::HudRenderer;
 use spatil_hud::text;
 use spatil_hud::menu::MenuNode;
 use spatil_hud::tone::{Edge, Tone, paint};
-use spatil_hud::widgets::{InputKey, TextInput, section_label};
+use spatil_hud::widgets::{InputKey, TextInput, chosen as chosen_plate, divider, section_label};
 use spatil_hud::size::{self, corner, pad};
 
 use crate::{Next, Shell, Theme};
@@ -813,7 +813,7 @@ impl Shell {
         c.end_clip();
         if scroll > 0.0 {
             c.alpha = (scroll / 8.0).min(1.0) * pose.text;
-            c.plate("drawer.edge", [x, sight[1], width, size::LINE], 0.0, Tone::CardLine);
+            divider(c, "drawer.edge", [x, sight[1], width], Tone::CardLine);
         }
     }
 }
@@ -849,8 +849,7 @@ fn draw_cell(c: &mut Canvas, hud: &HudRenderer, rect: [f32; 4], shelf: Shelf, ap
     const LINE: f32 = 16.0;
     let [x, y, w, _] = rect;
     if chosen {
-        c.plate("drawer.chosen", rect, PLATE_RADIUS, CHOSEN);
-        c.edge(rect, PLATE_RADIUS, Edge::Chosen);
+        chosen_plate(c, "drawer.chosen", rect, PLATE_RADIUS, CHOSEN);
     }
     draw_icon(c, hud, icon_rect(shelf, rect), shelf, Some(&app.id), &app.name);
     let ink = paint(if chosen { Tone::Text } else { Tone::Soft });
@@ -863,8 +862,7 @@ fn draw_cell(c: &mut Canvas, hud: &HudRenderer, rect: [f32; 4], shelf: Shelf, ap
 fn draw_row(c: &mut Canvas, hud: &HudRenderer, rect: [f32; 4], row: &Row, chosen: bool) {
     let [x, y, w, _] = rect;
     if chosen {
-        c.plate("drawer.chosen", rect, PLATE_RADIUS, CHOSEN);
-        c.edge(rect, PLATE_RADIUS, Edge::Chosen);
+        chosen_plate(c, "drawer.chosen", rect, PLATE_RADIUS, CHOSEN);
     } else {
         c.edge(rect, PLATE_RADIUS, Edge::Plain);
     }
