@@ -299,6 +299,25 @@ impl Canvas {
         }
     }
 
+    /// A plate over what is drawn in `rect` already, and under its words and icons: cut off where they are.
+    pub fn under_words(&mut self, id: &str, rect: [f32; 4], radius: f32, color: [f32; 4]) {
+        let within = |x: f32, y: f32| x >= rect[0] && x < rect[0] + rect[2] && y >= rect[1] && y < rect[1] + rect[3];
+        let middle = |r: &[f32; 4]| within(r[0] + r[2] * 0.5, r[1] + r[3] * 0.5);
+        let words = |from: [usize; 3], to: [usize; 3]| {
+            self.icons[from[1]..to[1]].iter().any(|icon| middle(&icon.rect)) || self.runs[from[2]..to[2]].iter().any(|run| within(run.x, run.y))
+        };
+        let plates = |from: [usize; 3], to: [usize; 3]| self.panels[from[0]..to[0]].iter().any(|panel| panel.rect == rect);
+        let end = |i: usize| self.segments.get(i + 1).map_or(self.marks(), |(_, start)| *start);
+        let of = |has: &dyn Fn([usize; 3], [usize; 3]) -> bool| (0..self.segments.len()).rev().find(|i| has(self.segments[*i].1, end(*i)));
+        let segment = of(&words).or_else(|| of(&plates));
+        let at = segment.map_or(self.panels.len(), |i| end(i)[0]);
+        self.panels.insert(at, PanelInstance::fill(rect, radius, self.ink(color)));
+        for (_, start) in self.segments.iter_mut().skip(segment.map_or(usize::MAX, |i| i + 1)) {
+            start[0] += 1;
+        }
+        self.log.shape(id, "plate", rect, Some(color), radius);
+    }
+
     /// The outline of what can be pressed or is chosen. Nothing at normal contrast.
     pub fn edge(&mut self, rect: [f32; 4], radius: f32, edge: Edge) {
         if Look::worn().more {

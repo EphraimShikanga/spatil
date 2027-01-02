@@ -3,6 +3,7 @@
 use spatil_hud::icons;
 use spatil_hud::text;
 use spatil_hud::tone::{self, Edge, Tone};
+use spatil_hud::widgets::held_in_markup;
 use spatil_hud::size::{self, corner, gap, height, pad};
 use spatil_services::tray::TrayPixmap;
 
@@ -50,6 +51,8 @@ pub(crate) struct Look {
     /// What the keys are on, and what the pointer is.
     pub ring: Option<Choice>,
     pub lit: Option<Choice>,
+    /// What the button is down on.
+    pub held: Option<Choice>,
     pub font: String,
     pub tones: tone::Look,
     /// Pixels of the picture to one of its own.
@@ -109,6 +112,9 @@ pub(crate) fn draw(look: &Look) -> Option<Plate> {
     };
     for (rect, choice) in buttons.into_iter().zip([Choice::Wait, Choice::Close]) {
         shapes += &rounded(rect, corner::CARD_BUTTON, if look.lit == Some(choice) { LIT } else { KEY }, 1.0);
+        if look.held == Some(choice) && look.lit == look.held {
+            shapes += &rounded(rect, corner::CARD_BUTTON, Tone::Black, held_in_markup());
+        }
         if look.tones.more {
             shapes += &edge(rect, corner::CARD_BUTTON);
         }

@@ -443,9 +443,10 @@ impl Shell {
             if card.at == Some(*did) && card.open && !card.lent {
                 focus_ring(c, rect, corner::CARD_BUTTON);
             }
-            hits.push(*did, rect);
+            hits.add(*did, rect, corner::CARD_BUTTON);
             right -= 10.0;
         }
+        hits.held(c, card.pressed.as_ref().filter(|pressed| card.hovered.as_ref() == Some(pressed)));
         c.end_clip();
         (all, hits)
     }

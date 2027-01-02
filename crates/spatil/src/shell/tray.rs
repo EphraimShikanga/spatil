@@ -289,6 +289,8 @@ impl SpatilState {
         let Some(id) = self.shell.module_at(self.hud_point(point)) else {
             return false;
         };
+        let at = self.hud_point(point);
+        self.shell.card_holds(at);
         let action = match button {
             BTN_RIGHT => ModuleAction::Context,
             BTN_MIDDLE => ModuleAction::Secondary,

@@ -98,6 +98,7 @@ impl ApplicationHandler for App {
             WindowEvent::MouseInput { state: ElementState::Pressed, button: MouseButton::Left, .. } => {
                 self.settings.press(self.pointer)
             }
+            WindowEvent::MouseInput { state: ElementState::Released, button: MouseButton::Left, .. } => self.settings.held = None,
             WindowEvent::MouseWheel { delta, .. } => {
                 let notches = match delta {
                     MouseScrollDelta::LineDelta(_, y) => y,

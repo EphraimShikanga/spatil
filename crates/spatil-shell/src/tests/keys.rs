@@ -344,3 +344,29 @@ impl Shell {
         self.card_release();
     }
 }
+
+#[test]
+fn what_is_pressed_is_held_until_the_button_comes_up() {
+    let at = |shell: &Shell, target: &Target| {
+        let [x, y, w, h] = shell.card_target_rect(target).unwrap();
+        crate::geom::Point::new((x + w * 0.5) as f64, (y + h * 0.5) as f64)
+    };
+    let mut shell = on(Panel::Sound);
+    shell.card.rect = Some([1500.0, 0.0, 420.0, 1080.0]);
+    let spot = at(&shell, &Target::SpatialSwitch);
+    assert!(!shell.let_go(), "nothing is held yet");
+    shell.card_press(spot);
+    assert_eq!(shell.card.held, Some(Target::SpatialSwitch));
+    assert!(shell.let_go() && shell.card.held.is_none());
+
+    let slider = stops(&shell).into_iter().find(|target| matches!(target, Target::Slider(_))).unwrap();
+    let spot = at(&shell, &slider);
+    shell.card_press(spot);
+    assert_eq!(shell.card.held, None, "a slider is dragged");
+    shell.card_release();
+
+    let spot = at(&shell, &Target::SpatialSwitch);
+    shell.card_press(spot);
+    shell.card.reset();
+    assert!(!shell.let_go(), "a closed card holds nothing");
+}

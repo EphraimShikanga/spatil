@@ -111,14 +111,19 @@ fn pictures(out_dir: &Path, behind: &Path) -> Result<(), String> {
                 draw_keys(c, screen, what, POINT_KEYS, None)
             });
         }
-        over(&mut state, &format!("{mode}-picker"), &format!("{mode}-world"), &|c| picker(Some(1), false).draw(c, screen, dim, None));
+        over(&mut state, &format!("{mode}-picker"), &format!("{mode}-world"), &|c| picker(Some(1), false).draw(c, screen, dim, None, None));
     }
     over(&mut state, "area-on-white", "focused", &|c| {
         draw_area(c, screen, [420.0, 120.0, 900.0, 960.0].map(|v| v / larger), (900, 960), dim, accent);
     });
-    over(&mut state, "picker-screen", "focused", &|c| picker(Some(5), false).draw(c, screen, dim, None));
-    over(&mut state, "picker-first", "focused", &|c| picker(None, false).draw(c, screen, dim, Some(Hit::Offer(3))));
-    over(&mut state, "picker-again", "focused", &|c| picker(Some(0), true).draw(c, screen, dim, None));
+    over(&mut state, "picker-screen", "focused", &|c| picker(Some(5), false).draw(c, screen, dim, None, None));
+    over(&mut state, "picker-first", "focused", &|c| picker(None, false).draw(c, screen, dim, Some(Hit::Offer(3)), None));
+    for (name, hit) in [("share", Hit::Share), ("no", Hit::No), ("offer", Hit::Offer(3))] {
+        for (held, pressed) in [("pointer", None), ("held", Some(hit))] {
+            over(&mut state, &format!("picker-{name}-{held}"), "focused", &|c| picker(Some(5), false).draw(c, screen, dim, Some(hit), pressed));
+        }
+    }
+    over(&mut state, "picker-again", "focused", &|c| picker(Some(0), true).draw(c, screen, dim, None, None));
     for (mode, target) in [("strata", CaptureTarget::Window), ("aether", CaptureTarget::Workspace), ("strata", CaptureTarget::Area), ("aether", CaptureTarget::View)] {
         state.open_card_for_fixture();
         settle(&mut state, 1200.0);

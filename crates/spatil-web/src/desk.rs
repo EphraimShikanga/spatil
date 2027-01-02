@@ -407,7 +407,7 @@ impl Desk {
     pub fn release(&mut self, p: Point) -> bool {
         self.shell.pointer = p;
         self.changed = true;
-        self.act(|f| f.orb_release() || f.card_release())
+        self.act(|f| f.let_go() | (f.orb_release() || f.card_release()))
     }
 
     /// A wheel turned `notches` up.

@@ -204,6 +204,8 @@ pub struct CardRuntime {
     pub(crate) rect: Option<[f32; 4]>,
     pub hits: HitList<Target>,
     pub hovered: Option<Target>,
+    /// What the button went down on, until it comes up.
+    pub(crate) held: Option<Target>,
     pub dragging: Option<Slider>,
     /// The lowest the volume was in this drag; going up from there unmutes.
     pub(crate) drag_low: f32,
@@ -250,6 +252,7 @@ impl Default for CardRuntime {
             rect: None,
             hits: HitList::default(),
             hovered: None,
+            held: None,
             dragging: None,
             drag_low: 0.0,
             note: None,
@@ -320,7 +323,7 @@ impl CardRuntime {
         self.band.snap(0.0);
         self.wifi.expanded = None;
         self.wifi.input_focused = false;
-        self.dragging = None;
+        (self.dragging, self.held) = (None, None);
         self.power_opened = false;
         self.displays.drag = None;
         self.displays.held = None;
@@ -346,6 +349,14 @@ pub fn band_rect(corner: Corner, card: [f32; 4]) -> [f32; 4] {
 
 fn lerp(a: f32, b: f32, t: f32) -> f32 {
     a + (b - a) * t
+}
+
+/// Pressed, and not dragged or typed in.
+fn presses(target: &Target) -> bool {
+    !matches!(
+        target,
+        Target::Surface | Target::ScrollBar | Target::Slider(_) | Target::MapWell | Target::DisplaySlab(_) | Target::DisplayDot | Target::AskField | Target::Password
+    )
 }
 
 impl Shell {
@@ -509,6 +520,7 @@ impl Shell {
         }
         // The keys go on from what was clicked.
         self.jump_to(target.clone());
+        self.card.held = Some(target.clone()).filter(presses);
         match target {
             Target::Back => {
                 self.card.back();
@@ -543,6 +555,16 @@ impl Shell {
             Panel::AgentAsk | Panel::AgentPlan | Panel::AgentRun => self.agent_activate(target),
             _ => self.card_activate(target),
         }
+    }
+
+    /// The button went down on something of the card that answers elsewhere.
+    pub fn card_holds(&mut self, point: Point) {
+        self.card.held = self.card.hits.at(point).filter(|target| self.card_contains(point) && presses(target));
+    }
+
+    /// A button came up, wherever that was. True: something was held.
+    pub fn let_go(&mut self) -> bool {
+        self.card.held.take().is_some() | self.crown.held.take().is_some()
     }
 
     pub fn card_release(&mut self) -> bool {
@@ -732,6 +754,12 @@ impl Shell {
     }
 
     fn draw_shown(&mut self, c: &mut Canvas, card: [f32; 4], corner: Corner, data: &crate::control::ControlData) {
+        self.draw_panel(c, card, corner, data);
+        let held = self.card.held.as_ref().filter(|held| self.hovering(held));
+        self.card.hits.held(c, held);
+    }
+
+    fn draw_panel(&mut self, c: &mut Canvas, card: [f32; 4], corner: Corner, data: &crate::control::ControlData) {
         match self.card.shown {
             Panel::Overview => self.draw_overview(c, card, corner, data),
             Panel::Wifi => self.draw_wifi_panel(c, card, corner, data),

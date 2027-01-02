@@ -131,6 +131,9 @@ impl SpatilState {
     }
 
     pub fn dispatch_pointer_button(&mut self, button_code: u32, button_state: ButtonState) {
+        if button_state == ButtonState::Released && self.shell.let_go() {
+            self.wake("what was held down");
+        }
         if self.wake_gate(crate::input::wake::WakeInput::Button { code: button_code, pressed: button_state == ButtonState::Pressed }) {
             return;
         }

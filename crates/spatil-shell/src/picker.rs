@@ -2,7 +2,7 @@
 
 use spatil_hud::canvas::{Align, Canvas};
 use spatil_hud::tone::Tone;
-use spatil_hud::widgets::{Button, Style, choice, inside, surface, with_alpha};
+use spatil_hud::widgets::{Button, Style, choice, held, inside, surface, with_alpha};
 use spatil_hud::size::{corner, gap, height, pad, text};
 
 /// Something an app may be shown.
@@ -255,7 +255,9 @@ impl Picker {
         }
     }
 
-    pub fn draw(&self, c: &mut Canvas, screen: [f32; 4], dim: f32, over: Option<Hit>) {
+    /// `pressed`: what the button went down on.
+    pub fn draw(&self, c: &mut Canvas, screen: [f32; 4], dim: f32, over: Option<Hit>, pressed: Option<Hit>) {
+        let holds = |hit: Hit| pressed == Some(hit) && over == pressed;
         let layout = self.layout(screen, &c.font.clone());
         c.plate("picker.shade", screen, 0.0, with_alpha(Tone::Black.rgba(), dim));
         let card = layout.card;
@@ -273,6 +275,9 @@ impl Picker {
         }
         for (index, tile) in &layout.tiles {
             draw_offer(c, *index, &self.offers[*index], *tile, self.chosen == Some(*index), over == Some(Hit::Offer(*index)));
+            if holds(Hit::Offer(*index)) {
+                held(c, *tile, corner::PLATE);
+            }
         }
 
         // Without a choice it is only a remark.
@@ -282,6 +287,11 @@ impl Picker {
         };
         share.weight(600).draw(c, "picker.share", layout.share, over_it);
         Button::card(Style::Secondary, "Don't share").draw(c, "picker.no", layout.no, over == Some(Hit::No));
+        for (hit, rect) in [(Hit::Share, layout.share), (Hit::No, layout.no)] {
+            if holds(hit) && (hit == Hit::No || self.chosen.is_some()) {
+                held(c, rect, corner::CARD_BUTTON);
+            }
+        }
         let keys = "Arrows choose · Enter shares · Esc: no";
         if x + c.measure(keys, text::NORMAL, 400, 0.0) < layout.no[0] {
             let (h, _) = spatil_hud::text::css_box(&c.font, text::NORMAL, 400);

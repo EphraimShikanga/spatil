@@ -565,7 +565,7 @@ impl SpatilState {
                     true
                 }
                 What::Share(share) => {
-                    share.picker.draw(&mut canvas, screen, self.config.input.choice_dim, self.pointed_offer());
+                    share.picker.draw(&mut canvas, screen, self.config.input.choice_dim, self.pointed_offer(), share.pressed);
                     true
                 }
                 What::Between { between, .. } => {

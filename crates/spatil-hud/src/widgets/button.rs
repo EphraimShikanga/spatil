@@ -116,7 +116,7 @@ impl<'a> Button<'a> {
         match self.style {
             Style::Secondary => c.plate(id, rect, radius, fill(Tone::Key, hover)),
             Style::Accent => c.plate(id, rect, radius, fill(Tone::AccentKey, hover)),
-            Style::Primary => c.plate(id, rect, radius, Tone::Text),
+            Style::Primary => c.plate(id, rect, radius, fill(Tone::Text, hover)),
             Style::Waits => c.plate(id, rect, radius, Tone::Plate),
             Style::Text => {
                 c.hit(id, rect);

@@ -7,6 +7,7 @@ use std::time::{Duration, Instant};
 use smithay::reexports::calloop::EventLoop;
 use spatil_hud::menu::MenuNode;
 use spatil_hud::render::snapshot::Snapshotter;
+use spatil_shell::Shell;
 use spatil_shell::card::Panel;
 use spatil_shell::closing::{AppIs, Closing, ClosingApp};
 use spatil_shell::drawer::DrawerKey;
@@ -98,6 +99,14 @@ impl Stage {
         self.state.reset_for_fixture();
         self.state.prepare_fixture();
         self.play(1500.0);
+    }
+
+    /// A picture of what is under the pointer while the button is down on it; `press` must not set it off.
+    fn held(&mut self, name: &str, press: fn(&mut Shell, Point)) {
+        let at = self.pointer;
+        press(&mut self.state.shell, at);
+        self.play(40.0);
+        self.shoot(name);
     }
 
     /// The middle of `rect`, for the pointer.
@@ -324,12 +333,38 @@ fn states(out_dir: &Path) -> Result<(), String> {
         s.point_at(rect);
         s.play(60.0);
         s.shoot(&format!("password-pointer-{i}"));
+        s.held(&format!("password-held-{i}"), Shell::password_press);
+        s.state.shell.password_release(AWAY);
     }
     s.pointer = AWAY;
     for i in 0..8 {
         s.state.shell.password_key(PasswordKey::Next);
         s.play(40.0);
         s.shoot(&format!("password-keys-{i}"));
+    }
+    s.rest();
+    s.state.shell.open_drawer(None);
+    s.play(1500.0);
+    if let Some(rect) = rects(&s.state.shell.drawer_contents()["rows"][1]["rect"]).first() {
+        s.point_at(*rect);
+        s.held("drawer-held", |f, at| f.drawer_press(at, false, false));
+        s.state.shell.drawer_release(AWAY);
+    }
+    s.rest();
+    s.music = true;
+    s.play(1500.0);
+    if let Some(rect) = s.state.shell.crown_rect() {
+        s.point_at(rect);
+    }
+    s.play(1500.0);
+    for (i, rect) in rects(&s.state.shell.crown_report()["buttons"]).into_iter().enumerate() {
+        s.point_at(rect);
+        s.play(60.0);
+        s.shoot(&format!("strip-pointer-{i}"));
+        s.held(&format!("strip-held-{i}"), |f, at| {
+            f.crown_press(at);
+        });
+        s.state.shell.let_go();
     }
     Ok(())
 }
@@ -344,6 +379,8 @@ fn walk(s: &mut Stage, name: &str) {
         s.point_at(stop.rect);
         s.play(100.0);
         s.shoot(&format!("{name}-pointer-{i:02}"));
+        s.held(&format!("{name}-held-{i:02}"), Shell::card_holds);
+        s.state.shell.let_go();
     }
     s.pointer = AWAY;
     s.state.shell_do(|f| f.take_keys());
@@ -372,6 +409,11 @@ fn buttons(s: &mut Stage, name: &str, of: &str) {
         s.point_at(rect);
         s.play(60.0);
         s.shoot(&format!("{name}-pointer-{i}"));
+        // What a banner asks is answered the moment it is pressed.
+        if of == "closing" {
+            s.held(&format!("{name}-held-{i}"), Shell::closing_press);
+            s.state.shell.closing_release(AWAY);
+        }
     }
     s.pointer = AWAY;
     s.play(40.0);

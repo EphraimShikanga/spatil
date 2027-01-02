@@ -66,6 +66,23 @@ pub fn fill(base: Tone, hover: bool) -> Tone {
     if hover { base.hovered() } else { base }
 }
 
+/// How much darker a thing is while it is held down: a little darker than at rest, and a plate is still seen on its card.
+const HELD: f32 = 0.35;
+/// The same on a picture that is made of markup, which mixes colours as they are written.
+pub fn held_in_markup() -> f32 {
+    1.0 - (1.0 - HELD).powf(1.0 / 2.2)
+}
+
+/// Over what the button or the finger holds down, and under its words.
+pub fn held(c: &mut Canvas, rect: Rect, radius: f32) {
+    c.under_words("held", rect, radius, with_alpha(Tone::Black.rgba(), HELD));
+}
+
+/// The same for what isn't drawn on a canvas.
+pub fn held_plate(rect: Rect, radius: f32, alpha: f32) -> PanelInstance {
+    PanelInstance::fill(rect, radius, with_alpha(Tone::Black.rgba(), HELD * alpha))
+}
+
 pub fn inside(rect: Rect, point: impl Into<(f64, f64)>) -> bool {
     let (x, y) = point.into();
     let (x, y) = (x as f32, y as f32);
@@ -163,6 +180,13 @@ impl<T: Clone> HitList<T> {
 }
 
 impl<T: Clone + PartialEq> HitList<T> {
+    /// Darkens what is held down, as far as it is drawn by now.
+    pub fn held(&self, c: &mut Canvas, target: Option<&T>) {
+        if let Some(hit) = target.and_then(|target| self.items.iter().rev().find(|hit| hit.target == *target)) {
+            held(c, hit.ring.0, hit.ring.1);
+        }
+    }
+
     /// Everything there is, each once, in the order it was drawn; what is out of sight too.
     pub fn stops(&self) -> Vec<Stop<T>> {
         let mut out: Vec<(Stop<T>, bool)> = Vec::new();

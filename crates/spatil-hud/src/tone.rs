@@ -45,6 +45,8 @@ tones! {
     OtherDay "#858D9A" "#A9B1BD",
     /// A step of a plan that is still to come.
     Later "#858D9A" "#A9B1BD",
+    /// The one white button under the pointer: it can't get lighter.
+    TextHover "#D9DEE6" "#D9DEE6",
     /// On something light.
     DarkInk "#0F1216" "#000000",
     /// On the accent.
@@ -77,6 +79,7 @@ tones! {
     RoundHover "#2E333B" "#2E3640",
     /// The button on a question, and a switch that is off.
     Raised "#343A43" "#1A1E24",
+    RaisedHover "#3C434D" "#2E3640",
     /// A question inside a panel.
     Question "#252A32" "#171B21",
     /// Where you type, and what looks into something.
@@ -193,7 +196,8 @@ impl Look {
         let on = ink_on(accent);
         let light = luminance(on) > 0.5;
         let away = if light { [0.0, 0.0, 0.0, 1.0] } else { [1.0; 4] };
-        let behind = [Tone::Plate, Tone::Card].map(|tone| parse_hex_color(tone.both()[more as usize]));
+        // More contrast never makes a line fainter, so it has to be seen on the lighter grounds too.
+        let behind = [Tone::Plate, Tone::Card].map(|tone| parse_hex_color(tone.design()));
         let line = (0..=100).map(|i| mix(accent, [1.0; 4], i as f32 / 100.0)).find(|line| behind.iter().all(|behind| contrast(*line, *behind) >= SEEN));
         let white = parse_hex_color(Tone::Knob.both()[more as usize]);
         Self {
@@ -323,7 +327,7 @@ impl Tone {
         }
         match self {
             Self::Plate | Self::PlateHover | Self::OfferHover | Self::Key | Self::KeyHover | Self::KeyLit => Some(Edge::Plain),
-            Self::Round | Self::RoundHover | Self::Raised | Self::Well | Self::Watched | Self::WatchedKey | Self::Group => Some(Edge::Plain),
+            Self::Round | Self::RoundHover | Self::Raised | Self::RaisedHover | Self::Well | Self::Watched | Self::WatchedKey | Self::Group => Some(Edge::Plain),
             Self::Chosen | Self::Question | Self::Here => Some(Edge::Chosen),
             Self::Accent | Self::AccentHover | Self::AccentKey | Self::AccentKeyHover => Some(Edge::Accent),
             _ => None,
@@ -341,6 +345,8 @@ impl Tone {
         match self {
             Self::Key => Self::KeyHover,
             Self::Round => Self::RoundHover,
+            Self::Raised => Self::RaisedHover,
+            Self::Text => Self::TextHover,
             Self::Accent => Self::AccentHover,
             Self::AccentKey => Self::AccentKeyHover,
             Self::Quiet | Self::QuietOver => Self::Text,

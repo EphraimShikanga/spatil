@@ -6,7 +6,7 @@ use spatil_hud::render::HudRenderer;
 use spatil_hud::text;
 use spatil_hud::menu::MenuNode;
 use spatil_hud::tone::{Edge, Tone, paint};
-use spatil_hud::widgets::{InputKey, TextInput, chosen as chosen_plate, divider, section_label};
+use spatil_hud::widgets::{InputKey, TextInput, chosen as chosen_plate, divider, held, section_label};
 use spatil_hud::size::{self, corner, pad};
 use spatil_hud::time;
 
@@ -226,6 +226,11 @@ impl DrawerRuntime {
         let far = self.scrolls_to - self.scroll;
         self.scroll = if still || far.abs() < 0.5 { self.scrolls_to } else { mix(self.scrolls_to, self.scroll, (-SCROLLS * dt).exp()) };
         self.list != to || self.scroll != self.scrolls_to
+    }
+
+    /// The button or the finger is down on it, and doesn't scroll.
+    fn holds(&self, app: (Shelf, usize)) -> bool {
+        self.pressed.as_ref().is_some_and(|pressed| pressed.app == Some(app) && !pressed.drags)
     }
 
     /// How far the list can be scrolled.
@@ -800,11 +805,17 @@ impl Shell {
                 Item::App { shelf, app } => {
                     let chosen = self.drawer.chosen == Some((*shelf, place));
                     draw_cell(c, hud, rect, *shelf, &self.drawer.apps[*app], chosen);
+                    if chosen && self.drawer.holds((*shelf, place)) {
+                        held(c, rect, PLATE_RADIUS);
+                    }
                 }
                 Item::Row(place) => {
                     let chosen = self.drawer.chosen == Some((Shelf::Found, *place));
                     if let Some(row) = self.drawer.finds.row(&self.drawer.found[*place], &self.drawer.apps, &self.timer) {
                         draw_row(c, hud, rect, &row, chosen);
+                        if chosen && self.drawer.holds((Shelf::Found, *place)) {
+                            held(c, rect, PLATE_RADIUS);
+                        }
                     }
                 }
             }

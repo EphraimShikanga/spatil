@@ -64,6 +64,16 @@ fn snapshot(dir: &std::path::Path) {
                 let _ = std::fs::write(dir.join(format!("{name}.layout.json")), log.json());
                 let crop = serde_json::json!({ "reference": reference, "ours": [0.0, 0.0, WIDTH, HEIGHT], "at": [40.0, 30.0] });
                 let _ = std::fs::write(dir.join(format!("{name}.crop.json")), crop.to_string());
+                for (i, stop) in settings.hits.stops().into_iter().enumerate() {
+                    settings.hovered = Some(stop.target.clone());
+                    for (state, held) in [("pointer", None), ("held", Some(stop.target))] {
+                        settings.held = held;
+                        frame(&mut settings, &mut hud, &mut HudLog::new(false));
+                        if let Err(err) = shooter.capture(&device, &queue, &format!("{name}-{state}-{i:02}"), |view| hud.render(view, [0.0, 0.0, 0.0, 1.0])) {
+                            eprintln!("spatil-settings snapshot {name}: {err}");
+                        }
+                    }
+                }
             }
         }
     }

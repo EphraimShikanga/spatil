@@ -4,7 +4,7 @@ use spatil_hud::canvas::Canvas;
 use spatil_hud::render::{HudContents, HudRenderer};
 use spatil_hud::text;
 use spatil_hud::tone::{Edge, Tone, paint};
-use spatil_hud::widgets::{Button, Field, HitList, SIGN, Sign, Style, centred_text, chosen as chosen_plate, focus_ring, goes_on, line, sign, signed, surface};
+use spatil_hud::widgets::{Button, Field, HitList, SIGN, Sign, Style, beside, centred_text, chosen as chosen_plate, focus_ring, goes_on, held, line, sign, signed, surface};
 use spatil_hud::size::{self, corner, height, pad};
 use spatil_hud::time;
 
@@ -212,6 +212,11 @@ impl PasswordRuntime {
     /// A space is a letter here, and not a press.
     pub fn at_the_field(&self) -> bool {
         self.spot() == Spot::Field
+    }
+
+    /// The button went down on it, and the pointer is still there.
+    fn holds(&self, spot: Spot) -> bool {
+        self.pressed == Some(spot) && self.hovered == Some(spot)
     }
 
     fn can_allow(&self) -> bool {
@@ -641,6 +646,10 @@ impl Shell {
             // Only what is in sight can be clicked.
             let top = rect[1].max(middle[1]);
             hits.push(spot, [rect[0], top, rect[2], (rect[1] + rect[3]).min(middle[1] + middle[3]) - top]);
+            hits.round(rect, PERSON_ROUND);
+            if password.holds(spot) && spot != Spot::Field {
+                held(c, rect, PERSON_ROUND);
+            }
             if ring == Some(spot) && spot != Spot::Field {
                 focus_ring(c, rect, PERSON_ROUND);
             }
@@ -756,6 +765,9 @@ impl Shell {
             right -= wide;
             let rect = [right, y, wide, BUTTON_H];
             button.draw(c, "button", rect, hover(spot));
+            if password.holds(spot) && !button.is(Style::Waits) {
+                held(c, rect, corner::CARD_BUTTON);
+            }
             if ring == Some(spot) {
                 focus_ring(c, rect, corner::CARD_BUTTON);
             }
@@ -774,6 +786,9 @@ impl Shell {
         let rect = [x + PAD, y + 6.0, wide, BUTTON_H - 12.0];
         c.svg("arrow", arrow(password.facts), [rect[0], rect[1] + (rect[3] - 12.0) * 0.5, 12.0, 12.0]);
         line(c, "details", "Details", [rect[0] + 18.0, rect[1], rect[3]], (size::text::CARD_QUIET, 400), paint(if hover(Spot::Details) { Tone::Text } else { Tone::QuietOver }));
+        if password.holds(Spot::Details) {
+            held(c, beside(rect), corner::WORDS);
+        }
         if ring == Some(Spot::Details) {
             focus_ring(c, rect, 6.0);
         } else {

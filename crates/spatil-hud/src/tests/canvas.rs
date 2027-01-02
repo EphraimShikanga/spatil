@@ -68,3 +68,33 @@ fn an_icon_in_two_canvases_of_one_frame_shows_in_both() {
     assert_eq!((hud.tray_layout.len(), keys.len()), (6, 6), "every place has a quad of its own");
     assert_eq!(hud.icon_count(), 6, "and each has a picture");
 }
+
+#[test]
+fn what_is_held_gets_darker_where_it_lies_and_under_its_words() {
+    let black = [0.0, 0.0, 0.0, 0.3];
+    let (first, second) = ([10.0, 10.0, 80.0, 30.0], [10.0, 60.0, 80.0, 30.0]);
+    let drawn = || {
+        let mut c = Canvas::new("Noto Sans", false);
+        c.begin_clip([0.0, 0.0, 100.0, 50.0]);
+        c.plate("first", first, 6.0, hex("#2B3037"));
+        c.icon("first.icon", "volume", 20.0, 15.0);
+        c.end_clip();
+        c.begin_clip([0.0, 50.0, 100.0, 20.0]);
+        c.plate("second", second, 6.0, hex("#2B3037"));
+        c.end_clip();
+        c.plate("last", [0.0, 100.0, 50.0, 20.0], 6.0, hex("#2B3037"));
+        c
+    };
+    let clip_of = |c: &Canvas, i: usize| c.segments.iter().rev().find(|(_, start)| start[0] <= i).and_then(|(clip, _)| *clip);
+    for (rect, clip) in [(first, [0.0, 0.0, 100.0, 50.0]), (second, [0.0, 50.0, 100.0, 20.0])] {
+        let (before, mut c) = (drawn(), drawn());
+        c.under_words("held", rect, 6.0, black);
+        let at = c.panels.iter().position(|panel| panel.color == black).unwrap();
+        assert_eq!(c.panels[at - 1].rect, rect, "right over its plate");
+        assert_eq!(clip_of(&c, at), Some(clip), "and cut off where that is");
+        for (i, panel) in before.panels.iter().enumerate() {
+            let now = c.panels.iter().position(|other| other.rect == panel.rect && other.color == panel.color).unwrap();
+            assert_eq!(clip_of(&c, now), clip_of(&before, i), "the others stay in their places");
+        }
+    }
+}

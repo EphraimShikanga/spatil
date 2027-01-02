@@ -6,6 +6,7 @@ fn look(small: &[&str]) -> Look {
         small: small.iter().map(|words| words.to_string()).collect(),
         ring: None,
         lit: None,
+        held: None,
         font: "sans-serif".into(),
         tones: spatil_hud::tone::Look::worn(),
         scale: 1.0,

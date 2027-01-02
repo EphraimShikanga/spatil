@@ -265,6 +265,7 @@ impl SpatilState {
                     small: also_closes(others).into_iter().chain(help).collect(),
                     ring: keys,
                     lit: self.frozen.lit.filter(|(window, _)| *window == line.window).map(|(_, choice)| choice),
+                    held: self.frozen.pressed.filter(|(window, _)| *window == line.window).map(|(_, choice)| choice),
                     font: self.config.shell.font.clone(),
                     tones: tone::Look::worn(),
                     scale: if raised { scale * self.config.seeing.size } else { WORLD_SCALE_OF_PICTURE },
@@ -361,6 +362,7 @@ impl SpatilState {
         self.frozen.held.push(code);
         if left {
             self.frozen.pressed = choice.map(|choice| (window, choice));
+            self.wake("a button on a frozen app's line");
         }
         true
     }
@@ -369,6 +371,7 @@ impl SpatilState {
     pub(crate) fn release_frozen(&mut self, code: u32, state: ButtonState, left: bool) -> bool {
         let Some(at) = self.frozen.held.iter().position(|held| *held == code).filter(|_| state == ButtonState::Released) else { return false };
         self.frozen.held.swap_remove(at);
+        self.wake("a button on a frozen app's line");
         if left
             && let Some((window, choice)) = self.frozen.pressed.take()
             && self.line_under(self.pointer_location) == Some((window, Some(choice)))

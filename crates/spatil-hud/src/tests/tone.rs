@@ -114,3 +114,29 @@ fn a_knob_is_light_unless_the_accent_is_too() {
         }
     }
 }
+
+#[test]
+fn more_contrast_never_makes_a_line_in_the_accent_fainter() {
+    for i in 0..4096u32 {
+        let accent = format!("#{:02X}{:02X}{:02X}", (i >> 8) * 17, (i >> 4 & 15) * 17, (i & 15) * 17);
+        for back in [Tone::Card, Tone::Plate] {
+            let [normal, more] = [false, true].map(|more| contrast(Look::new(more, &accent).line, parse_hex_color(back.both()[more as usize])));
+            assert!(more >= normal, "{accent} on {back:?}: {normal:.2}, and {more:.2} with more contrast");
+        }
+    }
+}
+
+#[test]
+fn every_button_answers_the_pointer_and_can_still_be_read() {
+    for more in [false, true] {
+        wearing(more, ACCENTS[0], || {
+            let white = Tone::Text.rgba();
+            for (base, ink) in [(Tone::Key, white), (Tone::Raised, white), (Tone::Plate, white), (Tone::Text, Tone::DarkInk.rgba()), (Tone::AccentKey, Tone::on_key())] {
+                let under = base.hovered();
+                assert_ne!(under.to_string(), base.to_string(), "{base:?}");
+                let apart = contrast(ink, under.rgba());
+                assert!(apart >= READ, "the words on {under:?} are {apart:.2}");
+            }
+        });
+    }
+}

@@ -133,6 +133,8 @@ pub struct Settings {
     pub values: Values,
     pub hits: HitList<Hit>,
     pub hovered: Option<Hit>,
+    /// What the button went down on, until it comes up.
+    pub held: Option<Hit>,
     pub menu: MenuRuntime,
     pub switches: Switches,
     pub scroll: f32,
@@ -148,6 +150,7 @@ impl Settings {
             values,
             hits: HitList::default(),
             hovered: None,
+            held: None,
             menu: MenuRuntime::default(),
             switches: Switches::default(),
             scroll: 0.0,
@@ -186,6 +189,7 @@ impl Settings {
                 c.end_clip();
             }
         }
+        self.hits.held(c, self.held.as_ref().filter(|held| self.hover(held)));
     }
 
     fn hover(&self, hit: &Hit) -> bool {
@@ -239,7 +243,7 @@ impl Settings {
     fn dropdown(&mut self, c: &mut Canvas, id: &str, key: &'static str, right: f32, top: f32, value: &str) {
         let hover = self.hover(&Hit::Dropdown(key));
         let r = widgets::dropdown(c, id, right, top, 32.0, corner::BUTTON, Tone::Side, value, text::ROW, (12.0, 8.0, 10.0), ("chevron-down-12", 12.0), hover);
-        self.hits.push(Hit::Dropdown(key), r);
+        self.hits.add(Hit::Dropdown(key), r, corner::BUTTON);
     }
 
     // ---- World ----
@@ -268,7 +272,7 @@ impl Settings {
             c.edge(card, corner::PLATE, if chosen { Edge::Chosen } else { Edge::Plain });
             c.text(&format!("style.{i}.title"), title, card[0] + 14.0, card[1] + 162.0, 14.0, 600, 0.0, Tone::Text.rgba());
             c.text(&format!("style.{i}.detail"), detail, card[0] + 14.0, card[1] + 183.0, text::SMALL, 400, 0.0, Tone::Quiet.rgba());
-            self.hits.push(Hit::Style(i), card);
+            self.hits.add(Hit::Style(i), card, corner::PLATE);
         }
         self.group(c, "rows.group", 330.0, &[55.0, 54.0]);
         let shadows = self.values.shadows;
@@ -284,8 +288,8 @@ impl Settings {
         let floor_w = c.measure("Floor", text::SMALL, 400, 0.0);
         c.text("colours.floor.label", "Floor", floor_x - 8.0 - floor_w, 403.5, text::SMALL, 400, 0.0, Tone::Quiet.rgba());
         widgets::colour_well(c, "colours.floor", [floor_x, 401.0, 22.0, 22.0], 6.0, &floor);
-        self.hits.push(Hit::Swatch("floor"), [floor_x, 401.0, 22.0, 22.0]);
-        self.hits.push(Hit::Swatch("space"), [890.0, 401.0, 22.0, 22.0]);
+        self.hits.add(Hit::Swatch("floor"), [floor_x, 401.0, 22.0, 22.0], 6.0);
+        self.hits.add(Hit::Swatch("space"), [890.0, 401.0, 22.0, 22.0], 6.0);
     }
 
     /// The Strata card's picture: a floor tipped `rotateX(66deg)` under `perspective: 380px`
@@ -372,7 +376,7 @@ impl Settings {
         for (i, (label, r)) in labels.iter().zip(&segs).enumerate() {
             let color = paint(if i == chosen { Tone::Text } else { Tone::Quiet });
             c.text(&format!("focused.{i}"), label, r[0] + 9.0, r[1] + 3.0, text::DETAIL, 400, 0.0, color);
-            self.hits.push(Hit::Focused(i), *r);
+            self.hits.add(Hit::Focused(i), *r, 6.0);
         }
         let label_w = c.measure("When focused", text::DETAIL, 400, 0.0);
         c.text("focused.title", "When focused", track[0] - 10.0 - label_w, 114.0, text::DETAIL, 400, 0.0, Tone::Quiet.rgba());
@@ -391,7 +395,7 @@ impl Settings {
             } else {
                 c.panel(&format!("corner.{i}"), "outline", PanelInstance::outline(r, 11.0, 1.5, with_canvas_alpha(c, Tone::HollowFaint.rgba())), None);
             }
-            self.hits.push(Hit::Corner(i), r);
+            self.hits.add(Hit::Corner(i), r, 11.0);
         }
         c.paragraph("corner.hint", "You can also drag the orb to any corner. A bar from another shell pushes it clear automatically.", 276.0, 306.0, 294.0, text::DETAIL, 400, 15.0, Tone::Quiet.rgba(), Align::Left);
         // Clock face
@@ -429,13 +433,13 @@ impl Settings {
         for (i, (label, r)) in labels.iter().zip(&segs).enumerate() {
             let color = paint(if i == self.values.size { Tone::Text } else { Tone::Quiet });
             c.text(&format!("size.{i}"), label, r[0] + 12.0, r[1] + 5.5, text::SMALL, 400, 0.0, color);
-            self.hits.push(Hit::Size(i), *r);
+            self.hits.add(Hit::Size(i), *r, 8.0);
         }
         c.text("accent.title", "Accent", 276.0, 442.0, text::NORMAL, 400, 0.0, Tone::Text.rgba());
         for (i, (_, hexs)) in ACCENTS.iter().enumerate() {
             let r = [762.0 + 32.0 * i as f32, 440.0, 22.0, 22.0];
             widgets::swatch(c, &format!("accent.{i}"), r, hex(hexs), i == self.values.accent, Tone::Group.rgba());
-            self.hits.push(Hit::Accent(i), r);
+            self.hits.add(Hit::Accent(i), r, 11.0);
         }
         c.text("clock.title", "Become a clock after", 276.0, 495.0, text::NORMAL, 400, 0.0, Tone::Text.rgba());
         let idle = IDLE_CHOICES[self.values.idle];
@@ -530,6 +534,7 @@ impl Settings {
             return;
         }
         let Some(hit) = self.hits.at(p) else { return };
+        self.held = Some(hit.clone());
         match hit {
             Hit::Nav(i) => match i {
                 0 => self.section = Section::World,

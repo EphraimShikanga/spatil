@@ -8,7 +8,7 @@ use spatil_hud::time::{self, curve::{EASE, SETTLES}};
 use spatil_hud::render::text::TextRun;
 use spatil_hud::text::REGULAR;
 use spatil_hud::tone::Tone;
-use spatil_hud::widgets::{inside, with_alpha};
+use spatil_hud::widgets::{held_plate, inside, with_alpha};
 
 use crate::{Next, Shell};
 use crate::system::{MediaRequest, Request};
@@ -19,6 +19,7 @@ const STRIP_W: f32 = 304.0;
 const STRIP_H: f32 = 44.0;
 const BUTTON: f32 = 28.0;
 const ART: f32 = 32.0;
+const ART_ROUND: f32 = 8.0;
 const VOLUME_STEP: f64 = 0.05;
 /// CSS `line-height: normal` for Noto Sans, in ems.
 const NORMAL: f32 = 1.362;
@@ -128,6 +129,8 @@ pub fn flash_active(until: Option<f64>, now: f64) -> bool {
 pub struct CrownRuntime {
     shown: Eased,
     hovered: bool,
+    /// What the button went down on.
+    pub(crate) held: Option<[f32; 4]>,
     strip: Tween,
     strip_alpha: Tween,
     /// The orb's art texture holds the playing track's cover.
@@ -142,6 +145,7 @@ impl Default for CrownRuntime {
         Self {
             shown: Eased::default(),
             hovered: false,
+            held: None,
             strip: Tween::new(0.0, time::SLIDE, SETTLES),
             strip_alpha: Tween::new(0.0, time::SLIDE_FADE, EASE),
             has_art: false,
@@ -196,6 +200,7 @@ impl Shell {
             return false;
         };
         let strip_open = self.crown.strip.value() > 0.6;
+        self.crown.held = [geometry.art, geometry.next, geometry.pause].into_iter().find(|rect| strip_open && inside(*rect, point));
         if strip_open && inside(geometry.art, point) {
             tracing::info!("shell: fly to the playing window (placeholder; not built yet)");
         } else if strip_open && inside(geometry.next, point) {
@@ -275,6 +280,7 @@ impl Shell {
             "hovered": self.crown.hovered,
             "strip": self.crown.strip.value(),
             "crown_rect": self.crown.geometry.map(|g| g.crown),
+            "buttons": self.crown.geometry.map(|g| [g.art, g.next, g.pause]),
         })
     }
 
@@ -323,6 +329,10 @@ impl Shell {
             frame.crown = look;
         }
 
+        if let Some(rect) = self.crown.held.filter(|rect| inside(*rect, self.pointer)) {
+            let radius = if rect == geometry.art { ART_ROUND } else { rect[2].min(rect[3]) * 0.5 };
+            hud.panels.push(held_plate(rect, radius, strip_alpha));
+        }
         let text_alpha = strip_alpha * ((self.crown.strip.value() - geometry.reach(geometry.text[0])) / 0.06).clamp(0.0, 1.0);
         if text_alpha <= 0.01 {
             return;

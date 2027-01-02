@@ -38,7 +38,7 @@ impl State {
     fn hover(self) -> Option<bool> {
         match self {
             Self::Resting | Self::Keys => Some(false),
-            Self::Pointer => Some(true),
+            Self::Pointer | Self::Pressed => Some(true),
             _ => None,
         }
     }
@@ -85,6 +85,7 @@ fn line(c: &mut Canvas, name: &str, y: f32, height: f32, cell: Cell) {
         let (id, x) = (format!("{name}.{state:?}"), STATES + COLUMN * i as f32);
         match cell(c, &id, [x, y], state) {
             Some((rect, radius)) if state == State::Keys => widgets::focus_ring(c, rect, radius),
+            Some((rect, radius)) if state == State::Pressed => widgets::held(c, rect, radius),
             Some(_) => {}
             None => {
                 let (h, _) = crate::text::css_box(&c.font, text::ROW, 400);
@@ -149,7 +150,7 @@ fn with_states() -> Vec<(&'static str, Rows)> {
                 Some((rect, corner::BUTTON))
             }),
             ("One of several", 36.0, &|c, id, [x, y], state| {
-                state.hover().filter(|hover| !hover)?;
+                state.hover().filter(|_| state != State::Pointer)?;
                 let track = [x, y, WIDE, 36.0];
                 let segments = widgets::segment_rects(track, 2, 3.0, 3.0, 30.0, None);
                 widgets::segmented(c, id, track, 12.0, Tone::Plate, &segments, 9.0, 0, Tone::Chosen);
@@ -225,7 +226,7 @@ fn with_states() -> Vec<(&'static str, Rows)> {
             }),
             ("Colour", 26.0, &|c, id, [x, y], state| {
                 let chosen = state == State::Chosen;
-                state.hover().filter(|hover| !hover).or(chosen.then_some(false))?;
+                state.hover().filter(|_| state != State::Pointer).or(chosen.then_some(false))?;
                 let rect = [x + 4.0, y, 26.0, 26.0];
                 widgets::swatch(c, id, rect, Tone::Accent.rgba(), chosen, Tone::Card.rgba());
                 Some((rect, 13.0))
@@ -236,8 +237,7 @@ fn with_states() -> Vec<(&'static str, Rows)> {
 
 fn button(c: &mut Canvas, id: &str, [x, y]: [f32; 2], state: State, height: f32, button: Button) -> Ring {
     let waits = button.is(Style::Waits);
-    // The main one looks the same under the pointer.
-    let hover = state.hover().or(waits.then_some(false)).filter(|hover| !(*hover && button.is(Style::Primary)))?;
+    let hover = state.hover().or(waits.then_some(false))?;
     let rect = [x, y, button.width(c), height];
     button.draw(c, id, rect, hover);
     Some(button.ring(rect))
@@ -255,7 +255,7 @@ fn icon_button(c: &mut Canvas, id: &str, [x, y]: [f32; 2], state: State, base: O
 fn switch(c: &mut Canvas, id: &str, [x, y]: [f32; 2], state: State) -> Ring {
     let rect = [x, y, widgets::SWITCH_W, widgets::SWITCH_H];
     match state {
-        State::Resting | State::Keys => widgets::switch(c, id, rect, 0.0),
+        State::Resting | State::Keys | State::Pressed => widgets::switch(c, id, rect, 0.0),
         State::Chosen => widgets::switch(c, id, rect, 1.0),
         State::Off => widgets::switch_disabled(c, id, rect),
         _ => return None,
