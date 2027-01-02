@@ -753,7 +753,7 @@ fn design_state(scale: u32, out_dir: &Path) -> Result<(SpatilState, EventLoop<'s
     stage((DESIGN_W * scale, DESIGN_H * scale), scale, out_dir)
 }
 
-fn stage((w, h): (u32, u32), scale: u32, out_dir: &Path) -> Result<(SpatilState, EventLoop<'static, SpatilState>, Snapshotter), String> {
+pub(super) fn stage((w, h): (u32, u32), scale: u32, out_dir: &Path) -> Result<(SpatilState, EventLoop<'static, SpatilState>, Snapshotter), String> {
     let mut config = SpatilConfig::load();
     config.output = vec![spatil_config::OutputEntry { connector: "nested".into(), scale: scale as f64, ..Default::default() }];
     // The design's orb sits 24px from both edges, so the card lands 12px from them.

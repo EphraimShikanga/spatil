@@ -175,7 +175,7 @@ const WINDOWS: &[(&str, &str, Option<&str>)] = &[
     ("Downloads", "Dolphin", None),
 ];
 
-fn fill(state: &mut SpatilState) {
+pub(super) fn fill(state: &mut SpatilState) {
     let windows = WINDOWS.iter().enumerate().map(|(i, (title, app, workspace))| DrawerWindow {
         id: i as u32,
         title: title.to_string(),
