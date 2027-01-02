@@ -5,9 +5,9 @@ use spatil_config::{AGENT_NAME, Corner};
 use spatil_hud::canvas::{Align, Canvas, Run, Tag};
 use spatil_hud::icons::NONE;
 use spatil_hud::render::panel::PanelInstance;
-use spatil_hud::tone::{Edge, Tone, paint};
-use spatil_hud::widgets::{self, Step, Style, TextInput, over, with_canvas_alpha};
-use spatil_hud::size::{LINE, corner, gap, height, pad, text, width};
+use spatil_hud::tone::{Tone, paint};
+use spatil_hud::widgets::{self, Button, Field, Step, Style, TextInput, faint, with_canvas_alpha};
+use spatil_hud::size::{corner, gap, height, pad, text, width};
 
 use crate::agent::AgentPhase;
 use crate::card::{Panel, Target};
@@ -172,28 +172,21 @@ impl Shell {
                 }
                 (Panel::AgentPlan, 2) => self.draw_plan(c, x0, top, h),
                 (Panel::AgentPlan, 3) => {
-                    let change_w = c.measure("Change", text::NORMAL, 500, 0.0) + 2.0 * pad::CARD_BUTTON;
-                    let change = [x0 + 364.0 - change_w, top, change_w, height::CARD_BUTTON];
-                    let doit = [x0 + pad::CARD, top, change[0] - gap::BUTTONS - (x0 + pad::CARD), height::CARD_BUTTON];
-                    widgets::button(c, "doit", doit, corner::CARD_BUTTON, Style::Primary, "Do it", text::NORMAL, 600, false);
-                    let hover = self.hovering(&Target::PlanChange);
-                    widgets::button(c, "change", change, corner::CARD_BUTTON, Style::Icon(Some(Tone::Key)), "Change", text::NORMAL, 500, hover);
-                    self.card.hits.push(Target::PlanDoIt, doit);
-                    self.card.hits.round(doit, corner::CARD_BUTTON);
-                    self.card.hits.push(Target::PlanChange, change);
-                    self.card.hits.round(change, corner::CARD_BUTTON);
+                    let doit = Button::card(Style::Primary, "Do it").size(text::NORMAL).weight(600);
+                    let change = Button::card(Style::Icon(Some(Tone::Key)), "Change").size(text::NORMAL);
+                    let (from, change_w) = (x0 + pad::CARD, change.width(c));
+                    let left = x0 + 364.0 - change_w;
+                    self.button(c, "doit", doit, [from, top, left - gap::BUTTONS - from, height::CARD_BUTTON], Target::PlanDoIt);
+                    self.button(c, "change", change, [left, top, change_w, height::CARD_BUTTON], Target::PlanChange);
                 }
                 (Panel::AgentRun, 1) => self.draw_run(c, x0, top, h),
                 (Panel::AgentRun, 2) => {
                     c.paragraph("run.note", RUN_NOTE, x0 + pad::LABEL, top, 344.0, text::DETAIL, 400, 17.25, Tone::Quiet.rgba(), Align::Left);
                 }
                 (Panel::AgentRun, 3) => {
-                    let w = c.measure("Stop", text::ROW, 500, 0.0) + 32.0;
-                    let r = [x0 + 364.0 - w, top, w, height::BANNER_BUTTON];
-                    let hover = self.hovering(&Target::RunStop);
-                    widgets::button(c, "stop", r, corner::PLAN_BUTTON, Style::Icon(Some(Tone::Key)), "Stop", text::ROW, 500, hover);
-                    self.card.hits.push(Target::RunStop, r);
-                    self.card.hits.round(r, corner::PLAN_BUTTON);
+                    let stop = Button::new(Style::Icon(Some(Tone::Key)), "Stop").size(text::ROW).round(corner::PLAN_BUTTON).pad(16.0);
+                    let w = stop.width(c);
+                    self.button(c, "stop", stop, [x0 + 364.0 - w, top, w, height::BANNER_BUTTON], Target::RunStop);
                 }
                 _ => {}
             }
@@ -206,14 +199,8 @@ impl Shell {
         let lit = self.card.ask.hovered_suggestion.unwrap_or(0);
         for (i, s) in self.demo.suggestions.clone().iter().enumerate() {
             let r = [x0 + pad::CARD, top + 23.0 + 53.0 * i as f32, width::PLATE, 51.0];
-            if i == lit {
-                c.plate(&format!("suggestion.{i}"), r, corner::ROW, Tone::Plate);
-            } else {
-                c.hit(&format!("suggestion.{i}"), r);
-                c.edge(r, corner::ROW, Edge::Plain);
-            }
-            self.card.hits.push(Target::AskSuggestion(i), r);
-            self.card.hits.round(r, corner::ROW);
+            widgets::row(c, &format!("suggestion.{i}"), r, i == lit);
+            self.card.hits.add(Target::AskSuggestion(i), r, corner::ROW);
             // The design's glyphs shrink as flex items beside the text (15.59, 15.2, 13.34 wide).
             let icon_w = [15.59, 15.2, 13.34].get(i).copied().unwrap_or(16.0);
             c.icon_in(&format!("suggestion.{i}.icon"), s.icon, [x0 + 28.0, r[1] + 17.5, icon_w, 16.0], &NONE);
@@ -223,14 +210,13 @@ impl Shell {
     }
 
     fn draw_ask_field(&mut self, c: &mut Canvas, x0: f32, top: f32) {
-        let field = [x0 + pad::CARD, top, width::PLATE, 46.0];
-        c.plate("ask.field", field, corner::PLATE, Tone::Well);
+        let rect = [x0 + pad::CARD, top, width::PLATE, 46.0];
+        let mut field = Field::new(corner::PLATE);
         if self.card.ask.focused && !self.ringed(&Target::AskField) {
-            let ring = Tone::AccentLine.rgba();
-            c.panel("ask.field.ring", "outline", PanelInstance::outline(field, corner::PLATE, 1.5, with_canvas_alpha(c, ring)), Some(ring));
+            field = field.line(1.5, with_canvas_alpha(c, Tone::AccentLine.rgba()));
         }
-        self.card.hits.push(Target::AskField, field);
-        self.card.hits.round(field, corner::PLATE);
+        field.draw(c, "ask.field", rect);
+        self.card.hits.add(Target::AskField, rect, corner::PLATE);
         let input = self.card.ask.input.clone();
         let text_rect = [x0 + 30.0, top, 286.0, 46.0];
         let (h, _) = spatil_hud::text::css_box(&c.font, text::NORMAL, 400);
@@ -247,10 +233,8 @@ impl Shell {
         }
         c.end_clip();
         let send = [x0 + 324.0, top + 6.0, 34.0, 34.0];
-        widgets::button(c, "ask.send", send, 10.0, Style::Primary, "", 0.0, 0, false);
+        self.button(c, "ask.send", Button::new(Style::Primary, "").round(10.0), send, Target::AskSend);
         c.icon("ask.send.icon", "send", send[0] + 9.0, send[1] + 9.0);
-        self.card.hits.push(Target::AskSend, send);
-        self.card.hits.round(send, 10.0);
         c.paragraph("ask.hint", ASK_HINT, x0 + 20.0, top + 52.0, 340.0, text::LABEL, 400, 15.0, Tone::Quiet.rgba(), Align::Left);
     }
 
@@ -270,7 +254,7 @@ impl Shell {
             y += heights.get(i).copied().unwrap_or(21.25) + 12.0;
         }
         let note_top = y;
-        c.plate("plan.note.rule", [x0 + 30.0, note_top, 320.0, LINE], 0.0, over(Tone::White, 0.06, Tone::Plate));
+        widgets::divider(c, "plan.note.rule", [x0 + 30.0, note_top, 320.0], faint(0.06, Tone::Plate));
         c.text("plan.note", PLAN_NOTE, x0 + 30.0, note_top + 11.0, text::DETAIL, 400, 0.0, Tone::Quiet.rgba());
     }
 
