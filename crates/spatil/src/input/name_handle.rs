@@ -228,6 +228,7 @@ impl SpatilState {
         let middle = |s: &crate::outputs::OutputSlot| Point::from((s.position.x as f64 + s.size().0 / 2.0, s.position.y as f64 + s.size().1 / 2.0));
         let at = self.name_on_screen(village).or_else(|| self.hud_slot().map(middle));
         self.open_name_menu(village, at.unwrap_or(self.pointer_location));
+        self.shell.menu_start();
     }
 
     fn open_name_menu(&mut self, village: u32, at: Point<f64, Logical>) {

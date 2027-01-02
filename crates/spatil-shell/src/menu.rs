@@ -34,7 +34,7 @@ impl Shell {
     }
 
     /// Opened by keys, a menu has a row lit from the start: what is chosen, or the first.
-    fn menu_start(&mut self) {
+    pub fn menu_start(&mut self) {
         let Some(open) = &mut self.menu.open else { return };
         let chosen = open.level().iter().position(|node| node.toggle == Some(Toggle::Radio(true)) && node.selectable());
         (open.highlighted, open.by_keys) = (chosen, chosen.is_some());

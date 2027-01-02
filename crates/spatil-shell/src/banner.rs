@@ -556,7 +556,8 @@ impl Shell {
         }
         let text_x = x + 42.0;
         let text_w = width - 42.0;
-        c.text("alert.title", &alert.title, text_x, top + 22.5, 13.0, 500, 0.0, Tone::Text.rgba());
+        let title = spatil_hud::text::fit(&alert.title, &c.font, 13.0, 500, text_w).0;
+        c.text("alert.title", &title, text_x, top + 22.5, 13.0, 500, 0.0, Tone::Text.rgba());
         let body = alert.preview.clone().unwrap_or_else(|| spatil_hud::text::fit(&alert.body, &c.font, 12.0, 400, text_w).0);
         c.text("alert.body", &body, text_x, top + 40.5, 12.0, 400, 0.0, Tone::Quiet.rgba());
         self.commit_canvas(hud, c);
