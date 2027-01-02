@@ -44,7 +44,7 @@ const sections = configRef.sections.filter((s) => s.name !== 'keybindings');
               <figure class="preview" data-preview-key={path} data-picture={p.picture} data-name={k.name} data-default={value} data-quoted={String(k.value.startsWith('"'))} hidden>
                 <div class={`pic pic-${p.picture}`} data-pic aria-hidden="true" />
                 <figcaption>
-                  {p.control.kind === 'color' && <input type="color" aria-label={label} value={value} />}
+                  {p.control.kind === 'color' && <input type="color" aria-label={label} value={value.startsWith('#') ? value : undefined} />}
                   {p.control.kind === 'range' && <input type="range" aria-label={label} min={p.control.min} max={p.control.max} step={p.control.step} value={value} />}
                   {p.control.kind === 'choice' && (
                     <span class="choices" role="group" aria-label={label}>

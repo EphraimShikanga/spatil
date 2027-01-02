@@ -77,9 +77,15 @@ function paintSky(canvas: HTMLCanvasElement, v: Values) {
   g.fillRect(78, 38, 64, 46);
 }
 
+/** The colour behind a value: the outline's "accent" is whatever the accent is now. */
+function shown(v: Values, key: string): string {
+  const value = str(v, key);
+  return value === 'accent' ? str(v, 'shell.accent') : value;
+}
+
 function focus(v: Values): string {
   const w = num(v, 'input.focus_border_width') * 600;
-  const ring = w > 0 ? `box-shadow:0 0 0 ${w.toFixed(1)}px ${str(v, 'input.focus_border_color')}` : '';
+  const ring = w > 0 ? `box-shadow:0 0 0 ${w.toFixed(1)}px ${shown(v, 'input.focus_border_color')}` : '';
   return `<div class="desk"><span class="pane back"></span><span class="pane front" style="${ring}"></span></div>`;
 }
 
@@ -128,6 +134,8 @@ export function previews() {
       if (sky) paintSky(sky, values);
       const value = values.get(fig.dataset.previewKey!)!;
       const changed = value !== fig.dataset.default;
+      const well = fig.querySelector<HTMLInputElement>('input[type="color"]');
+      if (well) well.value = shown(values, fig.dataset.previewKey!);
       fig.querySelector<HTMLElement>('[data-line]')!.textContent = line(fig, value);
       fig.querySelector<HTMLElement>('[data-reset]')!.hidden = !changed;
       fig.classList.toggle('changed', changed);
@@ -144,7 +152,7 @@ export function previews() {
     };
     const input = fig.querySelector<HTMLInputElement>('input');
     if (input) {
-      input.value = fig.dataset.default!;
+      if (input.type !== 'color') input.value = fig.dataset.default!;
       input.addEventListener('input', () => {
         const step = input.step && input.step !== 'any' ? (input.step.split('.')[1]?.length ?? 0) : 0;
         set(input.type === 'range' ? String(parseFloat(parseFloat(input.value).toFixed(step))) : input.value);
@@ -152,7 +160,7 @@ export function previews() {
     }
     for (const b of fig.querySelectorAll<HTMLButtonElement>('[data-choice]')) b.addEventListener('click', () => set(b.dataset.choice!));
     fig.querySelector<HTMLButtonElement>('[data-reset]')!.addEventListener('click', () => {
-      if (input) input.value = fig.dataset.default!;
+      if (input && input.type !== 'color') input.value = fig.dataset.default!;
       set(fig.dataset.default!);
     });
     fig.querySelector<HTMLButtonElement>('[data-copy]')?.addEventListener('click', (e) => {

@@ -203,7 +203,8 @@ volume_step = 5               # how far one press of a volume key goes, in perce
 drag_depth_speed = 0.05       # world units of push/pull per scroll notch or pixel
 invert_scroll = false         # flip the scroll direction for walking and depth
 focus_border_enabled = true   # outline the keyboard-focused window
-focus_border_color = "#4A90E2"
+focus_border_color = "accent" # its colour: "accent" (your [shell] accent, lighter where a dark one
+                              # could not be seen) or a colour of its own, "#RRGGBB"
 focus_border_width = 0.004    # world units (not pixels), so it stays even on both axes
 backdrop_dim_color = "#000000"  # what the world darkens to behind a window your shell opened
 

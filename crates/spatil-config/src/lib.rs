@@ -153,6 +153,7 @@ pub struct Input {
     pub drag_depth_speed: f32,
     pub invert_scroll: bool,
     pub focus_border_enabled: bool,
+    /// "accent", or a colour of its own.
     pub focus_border_color: String,
     /// World units, not pixels.
     pub focus_border_width: f32,
@@ -209,7 +210,7 @@ impl Default for Input {
             drag_depth_speed: 0.05,
             invert_scroll: false,
             focus_border_enabled: true,
-            focus_border_color: "#4A90E2".to_string(),
+            focus_border_color: "accent".to_string(),
             focus_border_width: 0.004,
             backdrop_dim_color: "#000000".to_string(),
             touchpad: toml::Table::new(),
@@ -220,6 +221,12 @@ impl Default for Input {
 }
 
 impl Input {
+    /// The focused window's outline. None while it is the accent's.
+    pub fn border_color(&self) -> Option<[f32; 4]> {
+        let color = self.focus_border_color.trim();
+        (!color.eq_ignore_ascii_case("accent")).then(|| parse_hex_color(color))
+    }
+
     pub fn modifier(&self) -> Modifier {
         Modifier::parse(&self.world_modifier).unwrap_or_else(|| {
             tracing::warn!(

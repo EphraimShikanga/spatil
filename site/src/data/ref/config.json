@@ -795,9 +795,9 @@
           "description": [],
           "name": "focus_border_color",
           "optional": false,
-          "summary": "",
+          "summary": "its colour: \"accent\" (your [shell] accent, lighter where a dark one could not be seen) or a colour of its own, \"#RRGGBB\"",
           "type": "string",
-          "value": "\"#4A90E2\""
+          "value": "\"accent\""
         },
         {
           "description": [],
