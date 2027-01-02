@@ -93,9 +93,9 @@ fn steps_and_dividers() {
     assert_eq!(step_of(0, 1), Step::Done);
     assert_eq!(step_of(1, 1), Step::Current);
     assert_eq!(step_of(2, 1), Step::Pending);
-    // Connected devices: one divider between two 54px rows, 56 in and 12 from the right.
-    let d = dividers([16.0, 91.0, 348.0, 109.0], 0.0, &[54.0, 54.0], 56.0, 12.0);
-    assert_eq!(d, vec![[72.0, 145.0, 280.0, 1.0]]);
+    // Capture's three rows: a line at the bottom of each but the last.
+    assert_eq!(line_tops(300.0, &[45.0, 45.0, 44.0]).collect::<Vec<_>>(), [344.0, 389.0]);
+    assert_eq!(line_tops(300.0, &[]).count(), 0);
     let rows = radio_rows([16.0, 64.0, 348.0, 128.0], 4.0, 40.0, 3);
     assert_eq!(rows[2], [16.0, 148.0, 348.0, 40.0], "the last output row");
 }

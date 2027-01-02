@@ -8,8 +8,18 @@ use spatil_config::parse_hex_color;
 use crate::render::panel::PanelInstance;
 use crate::canvas::Canvas;
 use crate::motion::Eased;
-use crate::tone::{Edge, Look, Paint, Tone, paint};
-use crate::size::{LINE, corner, height, pad, text, width};
+use crate::tone::{Edge, Look, Paint, Tone};
+use crate::size::{corner, height, pad, text, width};
+
+mod button;
+mod field;
+mod floating;
+mod rows;
+
+pub use button::{Button, Style, beside};
+pub use field::{Field, InputKey, InputOutcome, Keys, TextInput, key_field, text_input};
+pub use floating::{Overlay, key_cap, key_cap_width, surface};
+pub use rows::{SIGN, Sign, TwoLines, app_chip, choice, chosen, device_chip, divider, faint, goes_on, line, lines_between, device_icon, side, side_row, sign, signed, square_chip, tile, window_ground};
 
 pub type Rect = [f32; 4];
 
@@ -122,6 +132,12 @@ impl<T: Clone> HitList<T> {
             None => Some(rect),
         };
         self.items.push(Hit { target, shows, whole: rect, sight: self.sight, ring: (rect, RING_RADIUS) });
+    }
+
+    /// What is as round as that and fills its place.
+    pub fn add(&mut self, target: T, rect: Rect, radius: f32) {
+        self.push(target, rect);
+        self.round(rect, radius);
     }
 
     /// The last one is drawn as `rect`, so that is where its ring goes.
@@ -269,168 +285,10 @@ fn slider_in(c: &mut Canvas, id: &str, track: Rect, value: f32, [bar, handle]: [
     c.plate(&format!("{id}.knob"), knob, 8.0, handle);
 }
 
-// ---- Text input ----
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum InputKey {
-    Backspace,
-    Delete,
-    Left,
-    Right,
-    Home,
-    End,
-    Enter,
-    Escape,
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum InputOutcome {
-    Edited,
-    Submit,
-    Cancel,
-    Ignored,
-}
-
-#[derive(Debug, Clone, Default, PartialEq)]
-pub struct TextInput {
-    pub text: String,
-    cursor: usize,
-    pub password: bool,
-    /// The last attempt failed: the ring is amber until the next edit.
-    pub error: bool,
-}
-
-impl TextInput {
-    pub fn password() -> Self {
-        Self { password: true, ..Self::default() }
-    }
-
-    fn byte(&self, chars: usize) -> usize {
-        self.text.char_indices().nth(chars).map_or(self.text.len(), |(i, _)| i)
-    }
-
-    fn len(&self) -> usize {
-        self.text.chars().count()
-    }
-
-    pub fn cursor(&self) -> usize {
-        self.cursor
-    }
-
-    pub fn insert(&mut self, s: &str) {
-        let s: String = s.chars().filter(|c| !c.is_control()).collect();
-        if s.is_empty() {
-            return;
-        }
-        let at = self.byte(self.cursor);
-        self.text.insert_str(at, &s);
-        self.cursor += s.chars().count();
-        self.error = false;
-    }
-
-    pub fn key(&mut self, key: InputKey) -> InputOutcome {
-        match key {
-            InputKey::Backspace if self.cursor > 0 => {
-                let (a, b) = (self.byte(self.cursor - 1), self.byte(self.cursor));
-                self.text.replace_range(a..b, "");
-                self.cursor -= 1;
-                self.error = false;
-            }
-            InputKey::Delete if self.cursor < self.len() => {
-                let (a, b) = (self.byte(self.cursor), self.byte(self.cursor + 1));
-                self.text.replace_range(a..b, "");
-                self.error = false;
-            }
-            InputKey::Left => self.cursor = self.cursor.saturating_sub(1),
-            InputKey::Right => self.cursor = (self.cursor + 1).min(self.len()),
-            InputKey::Home => self.cursor = 0,
-            InputKey::End => self.cursor = self.len(),
-            InputKey::Enter => return InputOutcome::Submit,
-            InputKey::Escape => return InputOutcome::Cancel,
-            _ => return InputOutcome::Ignored,
-        }
-        InputOutcome::Edited
-    }
-
-    /// What is drawn: bullets for a password, with the 2px tracking the design gives them.
-    pub fn shown(&self) -> (String, f32) {
-        if self.password { ("\u{2022}".repeat(self.len()), 2.0) } else { (self.text.clone(), 0.0) }
-    }
-}
-
-/// A dark well to type in; the caret does not blink.
-/// `ringed`: the keys' ring is round it, in place of its own.
-pub fn text_input(c: &mut Canvas, id: &str, rect: Rect, input: &TextInput, focused: bool, ringed: bool) {
-    c.plate(id, rect, 10.0, Tone::Well);
-    if ringed && !input.error {
-        c.edge(rect, 10.0, Edge::Plain);
-    } else if focused || input.error {
-        let ring = paint(if input.error { Tone::Amber } else { Tone::AccentLine });
-        let mut color = ring;
-        color[3] *= c.alpha;
-        c.panel(&format!("{id}.ring"), "outline", PanelInstance::outline(rect, 10.0, if Look::worn().more { 2.5 } else { 1.0 }, color), Some(ring));
-    }
-    let (shown, tracking) = input.shown();
-    let (h, _) = crate::text::css_box(&c.font, text::NORMAL, 400);
-    let (x, top) = (rect[0] + pad::INSIDE, rect[1] + (rect[3] - h) * 0.5);
-    c.text(&format!("{id}.text"), &shown, x, top, text::NORMAL, 400, tracking, Tone::Text.rgba());
-    if focused {
-        let before: String = shown.chars().take(input.cursor()).collect();
-        let cx = x + c.measure(&before, text::NORMAL, 400, tracking);
-        c.caret(&format!("{id}.caret"), [cx, top, 1.0, h]);
-    }
-}
-
-// ---- Buttons ----
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Style {
-    Secondary,
-    Accent,
-    /// The one thing a panel is for: dark text on white.
-    Primary,
-    /// No plate; quiet words that brighten under the pointer.
-    Text,
-    /// A plate in this colour (or none until hovered), around an icon.
-    Icon(Option<Tone>),
-}
-
-/// The corners of the edge round a button that is only words, and how far beside them it goes.
-const WORD_RADIUS: f32 = corner::WORDS;
-const BESIDE: f32 = 7.0;
-
-/// Room for the edge of a button that is only words.
-pub fn beside(rect: Rect) -> Rect {
-    [rect[0] - BESIDE, rect[1], rect[2] + 2.0 * BESIDE, rect[3]]
-}
-
 #[allow(clippy::too_many_arguments)]
 pub fn button(c: &mut Canvas, id: &str, rect: Rect, radius: f32, style: Style, label: &str, size: f32, weight: u16, hover: bool) {
-    match style {
-        Style::Secondary => c.plate(id, rect, radius, fill(Tone::Key, hover)),
-        Style::Accent => c.plate(id, rect, radius, fill(Tone::AccentKey, hover)),
-        Style::Primary => c.plate(id, rect, radius, Tone::Text),
-        Style::Text => {
-            c.hit(id, rect);
-            c.edge(beside(rect), WORD_RADIUS, Edge::Plain);
-        }
-        Style::Icon(Some(base)) => c.plate(id, rect, radius, fill(base, hover)),
-        Style::Icon(None) if hover => c.plate(id, rect, radius, Tone::Plate),
-        Style::Icon(None) => {
-            c.hit(id, rect);
-            c.edge(rect, radius, Edge::Plain);
-        }
-    }
-    if label.is_empty() {
-        return;
-    }
-    let color = match style {
-        Style::Text => fill(Tone::Quiet, hover).rgba(),
-        Style::Primary => Tone::DarkInk.rgba(),
-        Style::Accent => Tone::on_key(),
-        _ => Tone::Text.rgba(),
-    };
-    centred_text(c, id, label, rect, size, weight, color);
+    let radius = if style == Style::Text { corner::WORDS } else { radius };
+    Button::new(style, label).round(radius).size(size).weight(weight).draw(c, id, rect, hover);
 }
 
 // ---- Level ring: r 17.75, stroke 2.5, around a 30px chip ----
@@ -484,7 +342,7 @@ pub fn section_label(c: &mut Canvas, id: &str, x: f32, top: f32, right: f32, lab
     }
     if rule {
         let x0 = x + w + 10.0;
-        c.plate(&format!("{id}.rule"), [x0, top + 7.0, end - x0, LINE], 0.0, over(Tone::White, 0.07, Tone::Card));
+        divider(c, &format!("{id}.rule"), [x0, top + 7.0, end - x0], faint(0.07, Tone::Card));
     }
     w
 }
@@ -523,8 +381,7 @@ pub fn segmented(c: &mut Canvas, id: &str, track: Rect, radius: f32, track_color
     }
     for (i, r) in segments.iter().enumerate() {
         if i == selected {
-            c.plate(&format!("{id}.{i}"), *r, seg_radius, selected_color);
-            c.edge(*r, seg_radius, Edge::Chosen);
+            chosen(c, &format!("{id}.{i}"), *r, seg_radius, selected_color);
         } else {
             c.hit(&format!("{id}.{i}"), *r);
         }
@@ -719,21 +576,6 @@ pub const MONTHS: [&str; 12] = [
     "January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December",
 ];
 
-// ---- Grouped rows: a plate with 1px dividers between rows ----
-
-/// Dividers between rows of `heights` in `group`, inset `left`/`right`.
-pub fn dividers(group: Rect, top_pad: f32, heights: &[f32], left: f32, right: f32) -> Vec<Rect> {
-    let mut y = group[1] + top_pad;
-    let mut out = Vec::new();
-    for (i, h) in heights.iter().enumerate() {
-        y += h;
-        if i + 1 < heights.len() {
-            out.push([group[0] + left, y, group[2] - left - right, LINE]);
-        }
-    }
-    out
-}
-
 // ---- Dropdown (closed): a plate, the value, a chevron ----
 
 /// The closed dropdown's paddings: (left, value to chevron, right).
@@ -797,6 +639,9 @@ impl Switches {
         moves
     }
 }
+
+#[cfg(test)]
+use rows::line_tops;
 
 #[cfg(test)]
 #[path = "tests/widgets.rs"]

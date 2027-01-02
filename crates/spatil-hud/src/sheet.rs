@@ -4,7 +4,7 @@ use crate::canvas::Canvas;
 use crate::menu::{MenuNode, MenuRuntime, Toggle};
 use crate::size::{corner, height, pad, text, width};
 use crate::tone::{Edge, Look, Tone};
-use crate::widgets::{self, Rect, Step, Style, TextInput};
+use crate::widgets::{self, Button, Keys, Overlay, Rect, Sign, Step, Style, TextInput, TwoLines};
 
 pub const WIDTH: f32 = 1320.0;
 const LEFT: f32 = 32.0;
@@ -99,13 +99,19 @@ type Rows = Vec<(&'static str, f32, Cell<'static>)>;
 fn with_states() -> Vec<(&'static str, Rows)> {
     vec![
         ("Buttons", vec![
-            ("Button", height::BUTTON, &|c, id, at, state| button(c, id, at, state, [height::BUTTON, corner::BUTTON], Style::Secondary, "Disconnect", (text::SMALL, 500))),
-            ("Accent", height::BUTTON, &|c, id, at, state| button(c, id, at, state, [height::BUTTON, corner::BUTTON], Style::Accent, "Connect", (text::SMALL, 500))),
-            ("The main one, small", height::BUTTON, &|c, id, at, state| button(c, id, at, state, [height::BUTTON, corner::BUTTON], Style::Primary, "Restart", (text::SMALL, 600))),
-            ("The main one, large", height::CARD_BUTTON, &|c, id, at, state| button(c, id, at, state, [height::CARD_BUTTON, corner::CARD_BUTTON], Style::Primary, "Take it", (text::NORMAL, 600))),
-            ("On a question", height::BUTTON, &|c, id, at, state| button(c, id, at, state, [height::BUTTON, corner::BUTTON], Style::Icon(Some(Tone::Raised)), "Cancel", (text::SMALL, 500))),
-            ("Quiet", height::BUTTON, &|c, id, at, state| button(c, id, at, state, [height::BUTTON, corner::BUTTON], Style::Icon(Some(Tone::Plate)), "Bring here", (text::SMALL, 500))),
-            ("Only words", height::WORDS, &|c, id, at, state| button(c, id, at, state, [height::WORDS, corner::WORDS], Style::Text, "Network settings", (text::SMALL, 400))),
+            ("Button", height::BUTTON, &|c, id, at, state| button(c, id, at, state, height::BUTTON, Button::new(Style::Secondary, "Disconnect"))),
+            ("Accent", height::BUTTON, &|c, id, at, state| button(c, id, at, state, height::BUTTON, Button::new(Style::Accent, "Connect"))),
+            ("The main one, small", height::BUTTON, &|c, id, at, state| button(c, id, at, state, height::BUTTON, Button::new(Style::Primary, "Restart").weight(600))),
+            ("The main one, large", height::CARD_BUTTON, &|c, id, at, state| {
+                // While there is nothing to take, it waits.
+                let style = if state == State::Off { Style::Waits } else { Style::Primary };
+                button(c, id, at, state, height::CARD_BUTTON, Button::card(style, "Take it").weight(600))
+            }),
+            ("On a card that asks", height::CARD_BUTTON, &|c, id, at, state| button(c, id, at, state, height::CARD_BUTTON, Button::card(Style::Secondary, "Don't allow"))),
+            ("In a banner", height::BANNER_BUTTON, &|c, id, at, state| button(c, id, at, state, height::BANNER_BUTTON, Button::banner(Style::Secondary, "Save power"))),
+            ("On a question", height::BUTTON, &|c, id, at, state| button(c, id, at, state, height::BUTTON, Button::new(Style::Icon(Some(Tone::Raised)), "Cancel"))),
+            ("Quiet", height::BUTTON, &|c, id, at, state| button(c, id, at, state, height::BUTTON, Button::new(Style::Icon(Some(Tone::Plate)), "Bring here"))),
+            ("Only words", height::WORDS, &|c, id, at, state| button(c, id, at, state, height::WORDS, Button::words("Network settings"))),
             ("With an icon", 32.0, &|c, id, at, state| icon_button(c, id, at, state, Some(Tone::Plate))),
             ("Only an icon", 32.0, &|c, id, at, state| icon_button(c, id, at, state, None)),
         ]),
@@ -132,6 +138,16 @@ fn with_states() -> Vec<(&'static str, Rows)> {
                 wrong.error = true;
                 field(c, id, at, state, wrong, "")
             }),
+            ("Field for a shortcut", 36.0, &|c, id, [x, y], state| {
+                let keys = match state {
+                    State::Chosen => Keys::Waits,
+                    State::Off | State::Pressed => return None,
+                    _ => Keys::Has(&["Super", "C"]),
+                };
+                let rect = [x, y, WIDE, 36.0];
+                widgets::key_field(c, id, rect, keys, state == State::Pointer);
+                Some((rect, corner::BUTTON))
+            }),
             ("One of several", 36.0, &|c, id, [x, y], state| {
                 state.hover().filter(|hover| !hover)?;
                 let track = [x, y, WIDE, 36.0];
@@ -155,12 +171,14 @@ fn with_states() -> Vec<(&'static str, Rows)> {
                 let chosen = state == State::Chosen;
                 let hover = state.hover().or(chosen.then_some(false))?;
                 let rect = [x, y, WIDE, 64.0];
-                let ring = chosen.then(|| (2.0, Tone::Text.rgba()));
-                widgets::card(c, id, rect, corner::PLATE, widgets::fill(Tone::Plate, hover), ring);
-                if chosen {
-                    c.edge(rect, corner::PLATE, Edge::Chosen);
-                }
+                widgets::choice(c, id, rect, widgets::fill(Tone::Plate, hover), chosen);
                 widgets::centred_text(c, &format!("{id}.name"), "Window", rect, text::NORMAL, 500, Tone::Text.rgba());
+                Some((rect, corner::PLATE))
+            }),
+            ("Tile", 58.0, &|c, id, [x, y], state| {
+                let rect = [x, y, WIDE, 58.0];
+                widgets::tile(c, id, rect, state.hover()?);
+                TwoLines::new("Battery", "72% \u{00B7} 4h 10m").draw(c, [&format!("{id}.title"), &format!("{id}.detail")], [x + 14.0, y + 12.5]);
                 Some((rect, corner::PLATE))
             }),
             ("Pill", 30.0, &|c, id, [x, y], state| {
@@ -198,6 +216,13 @@ fn with_states() -> Vec<(&'static str, Rows)> {
                 }
                 Some((rect, corner::ROW))
             }),
+            ("Page in a window's list", 36.0, &|c, id, [x, y], state| {
+                let here = state == State::Chosen;
+                let hover = state.hover().or(here.then_some(false))?;
+                let rect = [x, y, WIDE, 36.0];
+                widgets::side_row(c, id, rect, ("settings", "World"), here, hover);
+                Some((rect, corner::BUTTON))
+            }),
             ("Colour", 26.0, &|c, id, [x, y], state| {
                 let chosen = state == State::Chosen;
                 state.hover().filter(|hover| !hover).or(chosen.then_some(false))?;
@@ -209,21 +234,19 @@ fn with_states() -> Vec<(&'static str, Rows)> {
     ]
 }
 
-#[allow(clippy::too_many_arguments)]
-fn button(c: &mut Canvas, id: &str, [x, y]: [f32; 2], state: State, [height, radius]: [f32; 2], style: Style, label: &str, (size, weight): (f32, u16)) -> Ring {
+fn button(c: &mut Canvas, id: &str, [x, y]: [f32; 2], state: State, height: f32, button: Button) -> Ring {
+    let waits = button.is(Style::Waits);
     // The main one looks the same under the pointer.
-    let hover = state.hover().filter(|hover| !(*hover && style == Style::Primary))?;
-    let words = style == Style::Text;
-    let room = if words { 0.0 } else { 2.0 * pad::BUTTON };
-    let rect = [x, y, c.measure(label, size, weight, 0.0) + room, height];
-    widgets::button(c, id, rect, radius, style, label, size, weight, hover);
-    Some((if words { widgets::beside(rect) } else { rect }, radius))
+    let hover = state.hover().or(waits.then_some(false)).filter(|hover| !(*hover && button.is(Style::Primary)))?;
+    let rect = [x, y, button.width(c), height];
+    button.draw(c, id, rect, hover);
+    Some(button.ring(rect))
 }
 
 fn icon_button(c: &mut Canvas, id: &str, [x, y]: [f32; 2], state: State, base: Option<Tone>) -> Ring {
     let hover = state.hover()?;
     let rect = [x, y, 32.0, 32.0];
-    widgets::button(c, id, rect, corner::BUTTON, Style::Icon(base), "", 0.0, 0, hover);
+    Button::icon(base).draw(c, id, rect, hover);
     let (w, h) = crate::icons::size("settings").unwrap_or_default();
     c.icon(&format!("{id}.icon"), "settings", x + (32.0 - w) * 0.5, y + (32.0 - h) * 0.5);
     Some((rect, corner::BUTTON))
@@ -303,7 +326,74 @@ fn without_states(c: &mut Canvas, y: f32) -> f32 {
     note(c, "Menu: a row under the pointer, and with the keys on it", x, top);
     menu(c, "sheet.menu.pointer", [x, top + 24.0], false);
     menu(c, "sheet.menu.keys", [x + 208.0, top + 24.0], true);
-    top + 340.0
+    note(c, "Hint; the row of names", x, top + 184.0);
+    hint(c, [x, top + 210.0], &["Nothing else is open"], None);
+    hint(c, [x + 208.0, top + 210.0], &["Firefox", "Code"], Some(1));
+    note(c, "A shortcut something else has", x, top + 256.0);
+    widgets::key_field(c, "sheet.shortcut", [x, top + 280.0, WIDE, 36.0], Keys::Taken(&["Super", "C"]), false);
+
+    parts(c, top + 352.0)
+}
+
+/// What panels and cards are put together from.
+fn parts(c: &mut Canvas, top: f32) -> f32 {
+    let at = |i: usize| LEFT + 424.0 * i as f32;
+    let note = |c: &mut Canvas, name: &str, x: f32, y: f32| {
+        c.text(&format!("sheet.name.{name}"), name, x, y, text::ROW, 400, 0.0, Tone::Soft.rgba());
+    };
+
+    let x = at(0);
+    note(c, "Group with a line between its rows", x, top);
+    widgets::group(c, "sheet.lined", x - pad::CARD, top + 24.0, 3.0 * 45.0);
+    widgets::lines_between(c, "sheet.lined", [x, top + 24.0, width::PLATE], &[45.0; 3], widgets::faint(0.05, Tone::Plate));
+    for (i, name) in ["Delay", "Show the cursor", "Also copy it"].into_iter().enumerate() {
+        in_row(c, &format!("sheet.lined.{i}"), [x, top + 24.0 + 45.0 * i as f32, width::PLATE, 44.0], name);
+    }
+    note(c, "Where a list goes on", x, top + 180.0);
+    widgets::goes_on(c, "sheet.goes-on", [x, top + 204.0, width::PLATE], 1.0);
+
+    let x = at(1);
+    note(c, "Chips: an app's, a device's, and one that is connected", x, top);
+    widgets::app_chip(c, "sheet.app", [x, top + 25.0], None, "tray-chat");
+    widgets::device_chip(c, "sheet.device", [x + 64.0, top + 24.0], "bt-headphones", false);
+    widgets::device_chip(c, "sheet.connected", [x + 128.0, top + 24.0], "bt-headphones", true);
+    note(c, "A name with a quieter line under it", x, top + 76.0);
+    TwoLines::new("Headphones", "Connected").draw(c, ["sheet.two.title", "sheet.two.detail"], [x, top + 100.0]);
+    note(c, "Signs with words: a warning, a remark, done", x, top + 152.0);
+    for (i, (sign, words)) in [(Sign::Warns, "May have unsaved work"), (Sign::Tells, "Caps Lock is on."), (Sign::Done, "Closed")].into_iter().enumerate() {
+        widgets::signed(c, &format!("sheet.sign.{i}"), [x, top + 172.0 + 24.0 * i as f32, 24.0], sign, 8.0, (words, text::CARD_QUIET));
+    }
+
+    let x = at(2);
+    note(c, "Card that stands on its own, with keys on it", x, top);
+    let card = [x + 8.0, top + 28.0, 300.0, 72.0];
+    widgets::surface(c, "sheet.surface", card, corner::CARD);
+    let cap = widgets::key_cap(c, "sheet.cap", [card[0] + 20.0, card[1] + 36.0], "Super");
+    widgets::key_cap(c, "sheet.cap.2", [card[0] + 28.0 + cap, card[1] + 36.0], "C");
+    note(c, "A window of Spatil's own, with its list", x, top + 128.0);
+    let window = [x, top + 152.0, width::PLATE, 88.0];
+    widgets::window_ground(c, "sheet.window", window);
+    widgets::side(c, "sheet.side", [window[0], window[1], 148.0, window[3]]);
+    widgets::side_row(c, "sheet.side.0", [x + 8.0, window[1] + 8.0, 132.0, 36.0], ("settings", "World"), true, false);
+    widgets::side_row(c, "sheet.side.1", [x + 8.0, window[1] + 46.0, 132.0, 36.0], ("settings", "Keys"), false, false);
+    top + 272.0
+}
+
+/// A label over everything, one after the other, and maybe one of them chosen.
+fn hint(c: &mut Canvas, [x, y]: [f32; 2], words: &[&str], chosen: Option<usize>) {
+    let (mut panels, mut runs) = (Vec::new(), Vec::new());
+    let wide = words.iter().map(|words| c.measure(words, text::NORMAL, 400, 0.0) + 20.0).collect::<Vec<_>>();
+    let mut over = Overlay { panels: &mut panels, runs: &mut runs, alpha: 1.0 };
+    over.ground([x, y, wide.iter().sum::<f32>() + 8.0, 34.0], corner::WORDS);
+    let mut at = x + 4.0;
+    for (i, (words, wide)) in words.iter().zip(wide).enumerate() {
+        if chosen == Some(i) {
+            over.chosen([at, y + 4.0, wide, 26.0], corner::CAP);
+        }
+        over.words(words, [at + 10.0, y + 8.0], text::NORMAL, Tone::Text.rgba());
+        at += wide;
+    }
+    c.ready_made(panels, runs);
 }
 
 fn menu(c: &mut Canvas, id: &str, at: [f32; 2], by_keys: bool) {
