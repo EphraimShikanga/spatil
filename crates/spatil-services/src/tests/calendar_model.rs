@@ -157,3 +157,24 @@ fn meeting_links() {
     assert_eq!(meeting_link(None, Some("Room 4"), None), None);
     assert!(is_meeting("HTTPS://Meet.Google.com/x"));
 }
+
+#[test]
+fn a_picked_day_lists_all_of_it() {
+    let day = (2026, 11, 27);
+    let mut late = timed("Late", at((2026, 11, 26), 23, 0), at(day, 1, 30));
+    late.location = Some("Home".into());
+    let events = [
+        timed("Lunch", at(day, 12, 0), at(day, 13, 0)),
+        late,
+        all_day("Trip", (2026, 11, 26), 3),
+        timed("Tomorrow", at((2026, 11, 28), 9, 0), at((2026, 11, 28), 10, 0)),
+        timed("Ended", at((2026, 11, 26), 20, 0), at(day, 0, 0)),
+    ];
+    let now = at((2026, 11, 20), 9, 0);
+    let list = on_day(&events, day, now);
+    let rows: Vec<(&str, &str, Option<&str>, Option<&str>)> =
+        list.iter().map(|u| (u.title.as_str(), u.start.as_str(), u.end.as_deref(), u.day_label.as_deref())).collect();
+    assert_eq!(rows, [("Trip", "", None, Some("All day")), ("Late", "00:00", Some("01:30"), None), ("Lunch", "12:00", Some("13:00"), None)]);
+    assert!(list.iter().all(|u| u.date == day));
+    assert!(on_day(&events, (2026, 12, 9), now).is_empty());
+}

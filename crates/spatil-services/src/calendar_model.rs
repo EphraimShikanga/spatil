@@ -264,6 +264,10 @@ impl Calendars {
         self.days.contains(&date)
     }
 
+    pub fn on_day(&self, date: Date, now: i64) -> Vec<Upcoming> {
+        on_day(&self.items.instances, date, now)
+    }
+
     pub fn upcoming(&self, now: i64) -> Vec<Upcoming> {
         upcoming(&self.items.instances, now)
     }
@@ -386,6 +390,29 @@ pub fn upcoming(instances: &[Instance], now: i64) -> Vec<Upcoming> {
         .enumerate()
         .map(|(n, i)| describe(i, n == 0, now))
         .collect()
+}
+
+/// Everything on one day: what lasts all day first, then by time, also what began the day before.
+pub fn on_day(instances: &[Instance], date: Date, now: i64) -> Vec<Upcoming> {
+    let day = ical::days_from_civil(date);
+    let (from, to) = (day * DAY, (day + 1) * DAY);
+    let mut on: Vec<&Instance> = instances.iter().filter(|i| i.start < to && i.end.max(i.start + 1) > from).collect();
+    on.sort_by_key(|i| (!i.all_day, i.start));
+    let today = now.div_euclid(DAY) == day;
+    let hour = |at: i64, whole: &str| if (from..to).contains(&at) { ical::hm(at) } else { whole.to_string() };
+    let row = |(n, i): (usize, &Instance)| {
+        let all_day = i.all_day || (i.start < from && i.end > to);
+        let (start, end, day_label) = match all_day {
+            true => (String::new(), None, Some("All day".to_string())),
+            false => (hour(i.start, "00:00"), (i.end > i.start).then(|| hour(i.end, "24:00")), None),
+        };
+        let usual = describe(i, n == 0, now);
+        // "In 20 min" is true of today only.
+        let kind = if i.link.is_some() { Some("video call".to_string()) } else { i.location.clone() };
+        let detail = if today && i.end.max(i.start + 1) > now { usual.detail.clone() } else { kind.filter(|_| n == 0) };
+        Upcoming { date, start, end, day_label, detail, ..usual }
+    };
+    on.into_iter().enumerate().map(row).collect()
 }
 
 // ---- Meeting links ----
