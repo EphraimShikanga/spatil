@@ -3,8 +3,8 @@
 use spatil_config::Corner;
 use spatil_hud::canvas::Canvas;
 use spatil_hud::tone::Tone;
-use spatil_hud::widgets::{self, Style, over};
-use spatil_hud::size::{LINE, corner, height, pad, text};
+use spatil_hud::widgets::{self, Button, Style, TwoLines, faint};
+use spatil_hud::size::{LINE, height, pad};
 
 use crate::card::{Panel, Target};
 use crate::sample::{BtState, Source};
@@ -173,7 +173,7 @@ impl Shell {
                     for (n, device) in self.bt_rows(BtState::Connected).iter().enumerate() {
                         let y = top + (CONNECTED_ROW + 1.0) * n as f32;
                         if n > 0 {
-                            c.plate(&format!("connected.divider.{}", n - 1), [x0 + 72.0, y - 1.0, 280.0, LINE], 0.0, over(Tone::White, 0.06, Tone::Plate));
+                            widgets::divider(c, &format!("connected.divider.{}", n - 1), [x0 + LIST_TEXT, y - LINE, 280.0], faint(0.06, Tone::Plate));
                         }
                         self.bt_row(c, row, x0, y, CONNECTED_ROW, device, Tone::Key);
                         row += 1;
@@ -197,30 +197,23 @@ impl Shell {
     fn bt_row(&mut self, c: &mut Canvas, n: usize, x0: f32, top: f32, h: f32, device: &Row, button: Tone) {
         let connected = device.connected;
         let chip_y = top + (h - 32.0) * 0.5;
-        c.plate(&format!("dev.{n}.chip"), [x0 + 28.0, chip_y, 32.0, 32.0], 16.0, if connected { Tone::Accent } else { Tone::Key });
-        // A glyph's own colour differs from file to file.
-        let own = if spatil_hud::icons::markup(device.icon).is_some_and(|m| m.contains(Tone::Text.design())) { Tone::Text } else { Tone::Soft };
-        let want = if connected { Tone::OnAccent } else { Tone::Soft };
-        c.icon_with(&format!("dev.{n}.icon"), device.icon, x0 + 35.5, chip_y + 7.5, &[(own, want)]);
-        let pad = if connected { 10.0 } else { 12.0 };
-        let w = c.measure(device.action, text::SMALL, 500, 0.0) + pad * 2.0;
+        widgets::device_chip(c, &format!("dev.{n}"), [x0 + 28.0, chip_y], device.icon, connected);
+        let button = Button::new(Style::Icon(Some(button)), device.action).pad(if connected { 10.0 } else { 12.0 });
+        let w = button.width(c);
         let rect = [x0 + 352.0 - w, top + (h - height::BUTTON) * 0.5, w, height::BUTTON];
         let room = rect[0] - 8.0 - (x0 + LIST_TEXT);
         let text_top = top + (h - 33.0) * 0.5;
         let weight = if connected { 500 } else { 400 };
-        let (name, _) = spatil_hud::text::fit(&device.name, &c.font, text::NORMAL, weight, room);
-        c.text(&format!("dev.{n}.name"), &name, x0 + LIST_TEXT, text_top, text::NORMAL, weight, 0.0, Tone::Text.rgba());
-        let (detail, _) = spatil_hud::text::fit(&device.detail, &c.font, text::DETAIL, 400, room);
-        c.text(&format!("dev.{n}.detail"), &detail, x0 + LIST_TEXT, text_top + 18.0, text::DETAIL, 400, 0.0, Tone::Quiet.rgba());
+        let lines = TwoLines::new(&device.name, &device.detail).weight(weight).room(room);
+        lines.draw(c, [&format!("dev.{n}.name"), &format!("dev.{n}.detail")], [x0 + LIST_TEXT, text_top]);
         let target = Target::Bluetooth(device.index);
         if let Some(id) = &device.id {
             self.card.bt_drawn.insert(device.index, id.clone());
         }
-        let hover = device.enabled && self.hovering(&target);
-        widgets::button(c, &format!("dev.{n}.action"), rect, corner::BUTTON, Style::Icon(Some(button)), device.action, text::SMALL, 500, hover);
-        if device.enabled {
-            self.card.hits.push(target, rect);
-            self.card.hits.round(rect, corner::BUTTON);
+        let id = format!("dev.{n}.action");
+        match device.enabled {
+            true => self.button(c, &id, button, rect, target),
+            false => button.draw(c, &id, rect, false),
         }
     }
 
