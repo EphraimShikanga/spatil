@@ -328,6 +328,13 @@ impl Canvas {
         self.log.shape(id, "plate", rect, None, 0.0);
     }
 
+    /// What a painter without a canvas has made, such as a menu.
+    #[cfg(feature = "design-fixture")]
+    pub(crate) fn ready_made(&mut self, panels: Vec<PanelInstance>, runs: Vec<TextRun>) {
+        self.panels.extend(panels);
+        self.runs.extend(runs);
+    }
+
     /// An area that answers the pointer but draws nothing.
     pub fn hit(&mut self, id: &str, rect: [f32; 4]) {
         self.log.shape(id, "hit", rect, None, 0.0);

@@ -12,6 +12,8 @@ pub mod motion;
 pub mod night_light;
 pub mod orb;
 pub mod render;
+#[cfg(feature = "design-fixture")]
+pub mod sheet;
 pub mod text;
 pub mod tone;
 pub mod widgets;
