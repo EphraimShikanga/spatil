@@ -2,16 +2,11 @@
 
 use spatil_hud::canvas::Canvas;
 use spatil_hud::render::panel::PanelInstance;
-use spatil_hud::tone::{Edge, Look, Tone};
-use spatil_hud::widgets::with_alpha;
-use spatil_hud::size::{corner, text};
+use spatil_hud::tone::Tone;
+use spatil_hud::widgets::{key_cap, key_cap_width, surface, with_alpha};
+use spatil_hud::size::text;
 
 use crate::geom::Rect;
-
-pub(crate) const INK: Tone = Tone::Text;
-pub(crate) const QUIET: Tone = Tone::QuietOver;
-const SURFACE: Tone = Tone::Card;
-pub(crate) const KEY: Tone = Tone::Key;
 
 /// The area's edge, and the dark line round it that keeps it visible on white.
 const EDGE: f32 = 2.0;
@@ -31,8 +26,6 @@ const ROW_H: f32 = 48.0;
 const LINE_H: f32 = 32.0;
 const PAD: f32 = 18.0;
 const TEXT: f32 = text::CARD;
-const CAP: f32 = text::ROW;
-const CAP_H: f32 = 24.0;
 
 /// Where the size stands: under the area, else over it, else inside at the bottom.
 pub fn size_spot(area: [f32; 4], label: [f32; 2], screen: [f32; 4]) -> [f32; 2] {
@@ -91,7 +84,7 @@ pub fn draw_area(c: &mut Canvas, screen: [f32; 4], area: [f32; 4], pixels: (u32,
         c.plate(&format!("area.mark.{i}.halo"), [mx - HALO, my - HALO, mw + 2.0 * HALO, mh + 2.0 * HALO], 1.5, dark);
     }
     for (i, rect) in marks(MARK, long).into_iter().enumerate() {
-        c.plate(&format!("area.mark.{i}"), rect, 1.0, INK);
+        c.plate(&format!("area.mark.{i}"), rect, 1.0, Tone::Text);
     }
 
     c.layer();
@@ -101,18 +94,7 @@ pub fn draw_area(c: &mut Canvas, screen: [f32; 4], area: [f32; 4], pixels: (u32,
     let [lx, ly] = size_spot(area, size, screen);
     surface(c, "area.size", [lx, ly, size[0], size[1]], 8.0);
     let (box_h, _) = spatil_hud::text::css_box(&c.font, TEXT, 600);
-    c.text("area.size.text", &label, lx + 12.0, ly + (LABEL_H - box_h) / 2.0, TEXT, 600, 0.0, INK.rgba());
-}
-
-pub(crate) fn surface(c: &mut Canvas, id: &str, rect: [f32; 4], radius: f32) {
-    let shadow = PanelInstance::shadow(rect, radius, 0.0, 6.0, 20.0, with_alpha(Tone::Black.rgba(), 0.45));
-    c.panel(&format!("{id}.shadow"), "shadow", shadow, None);
-    c.plate(id, rect, radius, SURFACE);
-    if Look::worn().more {
-        return c.edge(rect, radius, Edge::Plain);
-    }
-    let ring = with_alpha(Tone::White.rgba(), 0.10);
-    c.panel(&format!("{id}.ring"), "outline", PanelInstance::outline(rect, radius, 1.0, ring), None);
+    c.text("area.size.text", &label, lx + 12.0, ly + (LABEL_H - box_h) / 2.0, TEXT, 600, 0.0, Tone::Text.rgba());
 }
 
 /// Where the keys go: near the bottom of the screen, or near its top when what you're choosing is
@@ -135,9 +117,8 @@ pub fn keys_spot(size: [f32; 2], screen: [f32; 4], clear_of: Option<[f32; 4]>) -
 /// as the screen needs. `clear_of` is what they shouldn't cover.
 pub fn draw_keys(c: &mut Canvas, screen: [f32; 4], what: &str, keys: &[(&str, &str)], clear_of: Option<[f32; 4]>) {
     const GAP: f32 = 20.0;
-    let cap_w = |c: &Canvas, key: &str| (c.measure(key, CAP, 600, 0.0) + 16.0).max(CAP_H);
     let title = c.measure(what, TEXT, 600, 0.0);
-    let widths: Vec<f32> = keys.iter().map(|(key, does)| GAP + cap_w(c, key) + 8.0 + c.measure(does, TEXT, 400, 0.0)).collect();
+    let widths: Vec<f32> = keys.iter().map(|(key, does)| GAP + key_cap_width(c, key) + 8.0 + c.measure(does, TEXT, 400, 0.0)).collect();
     let room = screen[2] - 2.0 * LOW - 2.0 * PAD;
     // Each key's line, and how far along it it starts.
     let (mut line, mut at, mut widest) = (0, title, title);
@@ -155,17 +136,12 @@ pub fn draw_keys(c: &mut Canvas, screen: [f32; 4], what: &str, keys: &[(&str, &s
     c.layer();
     surface(c, "keys", [x, y, size[0], size[1]], 14.0);
     let (title_h, _) = spatil_hud::text::css_box(&c.font, TEXT, 600);
-    let (cap_h, _) = spatil_hud::text::css_box(&c.font, CAP, 600);
     let middle = |line: usize, h: f32| y + LINE_H * line as f32 + (ROW_H - h) / 2.0;
-    c.text("keys.what", what, x + PAD, middle(0, title_h), TEXT, 600, 0.0, INK.rgba());
+    c.text("keys.what", what, x + PAD, middle(0, title_h), TEXT, 600, 0.0, Tone::Text.rgba());
     for (i, ((key, does), (line, start))) in keys.iter().zip(places).enumerate() {
         let mut at = x + PAD + start + GAP;
-        let cap = cap_w(c, key);
-        c.plate(&format!("keys.{i}.cap"), [at, middle(line, CAP_H), cap, CAP_H], corner::CAP, KEY);
-        let text = c.measure(key, CAP, 600, 0.0);
-        c.text(&format!("keys.{i}.key"), key, at + (cap - text) / 2.0, middle(line, cap_h), CAP, 600, 0.0, INK.rgba());
-        at += cap + 8.0;
-        c.text(&format!("keys.{i}.does"), does, at, middle(line, title_h), TEXT, 400, 0.0, QUIET.rgba());
+        at += key_cap(c, &format!("keys.{i}"), [at, middle(line, 0.0)], key) + 8.0;
+        c.text(&format!("keys.{i}.does"), does, at, middle(line, title_h), TEXT, 400, 0.0, Tone::QuietOver.rgba());
     }
 }
 
@@ -177,7 +153,7 @@ pub fn draw_count(c: &mut Canvas, orb: Rect, left: u32) {
     let (label, size) = (left.to_string(), w * 0.5);
     let (box_h, _) = spatil_hud::text::css_box(&c.font, size, 600);
     let text = c.measure(&label, size, 600, 0.0);
-    c.text("count.text", &label, x + (w - text) / 2.0, y + (h - box_h) / 2.0, size, 600, 0.0, INK.rgba());
+    c.text("count.text", &label, x + (w - text) / 2.0, y + (h - box_h) / 2.0, size, 600, 0.0, Tone::Text.rgba());
 }
 
 #[cfg(test)]
