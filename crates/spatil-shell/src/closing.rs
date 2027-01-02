@@ -3,15 +3,14 @@
 use spatil_hud::canvas::Canvas;
 use spatil_hud::render::HudRenderer;
 use spatil_hud::text;
-use spatil_hud::tone::{Tone, paint};
-use spatil_hud::widgets::{HitList, centred_text, focus_ring};
+use spatil_hud::tone::Tone;
+use spatil_hud::widgets::{Button, HitList, SIGN, Sign, Style, focus_ring, line, signed, surface};
 use spatil_hud::size::{self, corner, height, pad};
 use spatil_hud::time::{self, curve::smooth};
 
-use crate::choosing::{INK, KEY, QUIET, surface};
 use crate::flight::mix;
 use crate::geom::Point;
-use crate::password::{PasswordKey, check, line, telling_sign, warning_sign};
+use crate::password::PasswordKey;
 use crate::sample::SessionAction;
 use crate::{Next, Shell};
 
@@ -28,9 +27,9 @@ const ROW_H: f32 = height::CARD_ROW;
 const ROWS_PAD: f32 = 4.0;
 const BUTTON_H: f32 = height::CARD_BUTTON;
 const FOOT: f32 = BUTTON_H + 22.0;
-const SIGN: f32 = 16.0;
-const PLATE: Tone = Tone::Plate;
-const DARK_INK: Tone = Tone::DarkInk;
+/// Between a row's sign and its name.
+const AFTER_SIGN: f32 = 10.0;
+const ROW_TEXT: (f32, u16) = (size::text::CARD_QUIET, 400);
 
 /// How fast its bottom edge follows, per second.
 const GLIDES: f32 = 16.0;
@@ -75,13 +74,6 @@ pub enum ClosingDid {
     Cancel,
     Anyway,
     Go,
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum Sign {
-    Gone,
-    Open,
-    Warns,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -134,8 +126,8 @@ fn rows(apps: &[&ClosingApp]) -> Vec<Row> {
     }
     let row = |(app, count): (&ClosingApp, usize)| {
         let (sign, what) = match app.is {
-            AppIs::Closed => (Sign::Gone, "Closed"),
-            AppIs::Asked => (Sign::Open, "Still open"),
+            AppIs::Closed => (Sign::Done, "Closed"),
+            AppIs::Asked => (Sign::Tells, "Still open"),
             AppIs::Stays => (Sign::Warns, "May have unsaved work"),
             AppIs::Frozen => (Sign::Warns, "Isn't responding"),
         };
@@ -419,38 +411,37 @@ impl Shell {
             }
             None => words.title.clone(),
         };
-        line(c, &title, x + TEXT_X, y + 19.0, 24.0, 18.0, 600, INK.rgba());
+        line(c, "closing.title", &title, [x + TEXT_X, y + 19.0, 24.0], (size::text::CARD_TITLE, 600), Tone::Text.rgba());
         let under = text::fit(&words.under, &c.font, size::text::CARD_QUIET, 400, room).0;
-        line(c, &under, x + TEXT_X, y + 43.0, 18.0, 13.5, 400, QUIET.rgba());
+        line(c, "closing.under", &under, [x + TEXT_X, y + 43.0, 18.0], ROW_TEXT, Tone::QuietOver.rgba());
 
         c.begin_clip(all);
         let (rows, more) = card.shown_rows(zone);
         if !rows.is_empty() {
             let count = rows.len() + (more > 0) as usize;
             let list = [x + PAD, y + HEAD, width - 2.0 * PAD, ROW_H * count as f32 + 2.0 * ROWS_PAD];
-            c.plate("closing.rows", list, corner::ROW, PLATE);
+            c.plate("closing.rows", list, corner::ROW, Tone::Plate);
             for (i, row) in rows.iter().enumerate() {
                 draw_row(c, row, [list[0] + 14.0, list[1] + ROWS_PAD + ROW_H * i as f32, list[2] - 28.0, ROW_H]);
             }
             if more > 0 {
                 let top = list[1] + ROWS_PAD + ROW_H * rows.len() as f32;
-                line(c, &format!("and {more} more"), list[0] + 14.0 + SIGN + 10.0, top, ROW_H, 13.5, 400, QUIET.rgba());
+                line(c, "closing.more", &format!("and {more} more"), [list[0] + 14.0 + SIGN + AFTER_SIGN, top, ROW_H], ROW_TEXT, Tone::QuietOver.rgba());
             }
         }
         let (mut right, top) = (x + width - PAD, all[1] + all[3] - FOOT);
         for (did, label) in words.buttons.iter().rev() {
             let first = *did == ClosingDid::Go;
-            let (fill, ink, weight) = if first { (INK, DARK_INK, 600) } else { (KEY, INK, 500) };
+            let (style, weight) = if first { (Style::Primary, 600) } else { (Style::Secondary, 500) };
             let label = match label.strip_prefix("Go to ") {
                 Some(name) => format!("Go to {}", text::fit(name, &c.font, size::text::CARD, weight, NAME_ON_BUTTON).0),
                 None => label.clone(),
             };
-            let wide = (c.measure(&label, size::text::CARD, weight, 0.0) + 2.0 * pad::CARD_BUTTON).round();
+            let button = Button::card(style, &label).weight(weight);
+            let wide = button.width(c).round();
             right -= wide;
             let rect = [right, top, wide, BUTTON_H];
-            let fill = if card.hovered == Some(*did) && !first { fill.hovered() } else { fill };
-            c.plate("closing.button", rect, corner::CARD_BUTTON, fill);
-            centred_text(c, "closing.button", &label, rect, size::text::CARD, weight, paint(ink));
+            button.draw(c, "closing.button", rect, card.hovered == Some(*did));
             if card.at == Some(*did) && card.open && !card.lent {
                 focus_ring(c, rect, corner::CARD_BUTTON);
             }
@@ -463,18 +454,11 @@ impl Shell {
 }
 
 fn draw_row(c: &mut Canvas, row: &Row, [x, y, w, h]: [f32; 4]) {
-    let sign = [x, y + (h - SIGN) * 0.5, SIGN, SIGN];
-    match row.sign {
-        Sign::Warns => warning_sign(c, "closing.sign", sign),
-        Sign::Gone => c.svg("closing.sign", check(), sign),
-        Sign::Open => telling_sign(c, "closing.sign", sign),
-    }
-    let left = x + SIGN + 10.0;
-    let room = x + w - left;
+    let room = w - SIGN - AFTER_SIGN;
     let (name, wide) = text::fit(&row.name, &c.font, 14.5, 400, room * 0.55);
-    line(c, &name, left, y, h, 14.5, 400, INK.rgba());
+    signed(c, "closing.row", [x, y, h], row.sign, AFTER_SIGN, (&name, 14.5));
     let (what, far) = text::fit(&row.what, &c.font, size::text::CARD_QUIET, 400, room - wide - 16.0);
-    line(c, &what, x + w - far, y, h, 13.5, 400, QUIET.rgba());
+    line(c, "closing.what", &what, [x + w - far, y, h], ROW_TEXT, Tone::QuietOver.rgba());
 }
 
 /// The orb's face as a picture, to the minute.
@@ -482,12 +466,13 @@ fn clock(seconds_of_day: f32) -> String {
     let minutes = (seconds_of_day / 60.0).floor();
     let marks: String = (0..12)
         .map(|i| {
-            let (to, ink, wide) = if i % 3 == 0 { (11.0, INK, 2.2) } else { (8.5, QUIET, 1.4) };
+            let (to, ink, wide) = if i % 3 == 0 { (11.0, Tone::Text, 2.2) } else { (8.5, Tone::QuietOver, 1.4) };
             format!(r#"<line x1="30" y1="4.5" x2="30" y2="{to}" transform="rotate({} 30 30)" stroke="{ink}" stroke-width="{wide}" opacity=".8"/>"#, i * 30)
         })
         .collect();
     let hand = |angle: f32, far: f32, wide: f32| {
-        format!(r#"<line x1="30" y1="30" x2="30" y2="{}" transform="rotate({angle:.1} 30 30)" stroke="{INK}" stroke-width="{wide}" stroke-linecap="round"/>"#, 30.0 - far)
+        let ink = Tone::Text;
+        format!(r#"<line x1="30" y1="30" x2="30" y2="{}" transform="rotate({angle:.1} 30 30)" stroke="{ink}" stroke-width="{wide}" stroke-linecap="round"/>"#, 30.0 - far)
     };
     let hands = hand(minutes * 0.5 % 360.0, 14.0, 3.0) + &hand(minutes * 6.0 % 360.0, 22.0, 2.4);
     format!(
