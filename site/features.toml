@@ -798,6 +798,28 @@ summary = "Ask for \"the link I copied before lunch\" and it's back on the clipb
 demo = "preview"
 needs = "The agent (I7), and a local matcher so the model sees as little as possible."
 
+[[feature]]
+slug = "agent-looks"
+name = "The agent looks at one window"
+chapter = "ask"
+status = "idea"
+phase = ""
+source = "Ideas #19"
+summary = "Point at a window and ask what its error means. The agent gets one picture of that window, and only after you've seen the picture and said yes."
+demo = "none"
+needs = "The agent (I7), and a model that can read pictures."
+
+[[feature]]
+slug = "agent-in-apps"
+name = "The agent works inside apps"
+chapter = "ask"
+status = "idea"
+phase = ""
+source = "Ideas #20"
+summary = "\"Reply that I'll be late\", and it opens the mail, writes, and asks before it sends."
+demo = "none"
+needs = "The agent (I7), and apps that describe their own buttons and fields well enough."
+
 # ── 7 Hear it ───────────────────────────────────────────────────────────────────────
 
 [[feature]]
