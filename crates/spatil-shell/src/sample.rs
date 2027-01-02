@@ -783,6 +783,10 @@ impl Demo {
         self.events.iter().any(|e| e.date == date)
     }
 
+    pub fn on_day(&self, date: (i32, u32, u32)) -> Vec<CalendarEvent> {
+        self.events.iter().filter(|e| e.date == date && !e.title.is_empty()).cloned().collect()
+    }
+
     /// The events listed under the month: today's timed ones, then the next day's.
     pub fn upcoming(&self) -> Vec<&CalendarEvent> {
         self.events.iter().filter(|e| !e.title.is_empty()).collect()

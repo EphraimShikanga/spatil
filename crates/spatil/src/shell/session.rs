@@ -173,6 +173,7 @@ impl SpatilState {
             }
             f.card_push(Panel::Session);
             f.card.power_opened = true;
+            f.take_keys();
         });
     }
 

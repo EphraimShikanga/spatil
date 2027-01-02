@@ -2,6 +2,7 @@
 
 use spatil_config::Corner;
 use spatil_hud::canvas::Canvas;
+use spatil_hud::render::panel::PanelInstance;
 use spatil_hud::tone::{Tone, paint};
 use spatil_hud::widgets::{self, Style};
 
@@ -27,6 +28,11 @@ enum Section {
     Foot,
 }
 
+fn spoken((year, month, day): Date) -> String {
+    let name = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"][widgets::weekday(year, month, day) as usize % 7];
+    format!("{name} {day} {}", widgets::MONTHS[(month - 1) as usize])
+}
+
 impl Shell {
     fn calendar_today(&self) -> Date {
         match self.panel_source(Panel::Calendar) {
@@ -41,7 +47,17 @@ impl Shell {
         self.card.calendar.unwrap_or((today.0, today.1))
     }
 
+    /// What is listed: the picked day's events, or what comes next.
     fn calendar_events(&self) -> Vec<CalendarEvent> {
+        let Some(day) = self.card.calendar_day else { return self.calendar_upcoming() };
+        match self.panel_source(Panel::Calendar) {
+            Source::Demo => self.demo.on_day(day),
+            Source::Live => self.system.calendar.picked.as_ref().filter(|(date, _)| *date == day).map(|(_, events)| events.clone()).unwrap_or_default(),
+            Source::Absent => Vec::new(),
+        }
+    }
+
+    fn calendar_upcoming(&self) -> Vec<CalendarEvent> {
         match self.panel_source(Panel::Calendar) {
             Source::Demo => self.demo.upcoming().into_iter().cloned().collect(),
             Source::Live => self.system.calendar.events.clone(),
@@ -60,12 +76,13 @@ impl Shell {
     fn calendar_sections(&self) -> Vec<(Section, f32)> {
         let (y, m) = self.calendar_month();
         let weeks = widgets::month_cells(y, m).len() / 7;
+        let tall = |n: usize| if n == 0 { widgets::EMPTY_ROW } else { 50.0 + 48.0 * (n - 1) as f32 };
         let events = self.calendar_events();
-        let list: f32 = events.iter().enumerate().map(|(i, _)| if i == 0 { 50.0 } else { 44.0 }).sum::<f32>()
-            + 4.0 * events.len().saturating_sub(1) as f32;
+        // Going from day to day only ever makes the panel longer than it was, never shorter.
+        let list = tall(events.len()).max(tall(self.calendar_upcoming().len()));
         let mut s = vec![(Section::Head, 40.0), (Section::Month, 30.0), (Section::Grid, 22.0 + CELL_H * weeks as f32)];
         if events.is_empty() {
-            s.push((Section::Empty, widgets::EMPTY_ROW));
+            s.push((Section::Empty, list));
         } else {
             s.push((Section::Events, list));
         }
@@ -96,6 +113,7 @@ impl Shell {
                         widgets::button(c, id, rect, 9.0, Style::Icon(Some(Tone::Plate)), "", 0.0, 0, hover);
                         c.icon(&format!("{id}.icon"), icon, x + 8.0, top + 8.0);
                         self.card.hits.push(target, rect);
+                        self.card.hits.round(rect, 9.0);
                     }
                 }
                 Section::Grid => self.draw_month(c, x0, top, year, month),
@@ -107,7 +125,13 @@ impl Shell {
                         y += h + 4.0;
                     }
                 }
-                Section::Empty => widgets::empty_line(c, "empty", x0 + LIST_TEXT, top, "No upcoming events"),
+                Section::Empty => {
+                    let line = match self.card.calendar_day {
+                        Some(day) => format!("Nothing on {}", spoken(day)),
+                        None => "No upcoming events".into(),
+                    };
+                    widgets::empty_line(c, "empty", x0 + LIST_TEXT, top, &line);
+                }
                 Section::Foot => self.draw_foot(c, x0, top, corner, &date, false),
             }
         }
@@ -125,10 +149,23 @@ impl Shell {
             let (r, k) = (n / 7, n % 7);
             let cell = [x0 + 16.0 + col * k as f32, top + 22.0 + CELL_H * r as f32, col, CELL_H];
             let label = day.day.to_string();
-            let is_today = day.in_month && (day.year, day.month, day.day) == today;
-            let dot = self.calendar_has_events_on((day.year, day.month, day.day));
+            let date = (day.year, day.month, day.day);
+            let is_today = day.in_month && date == today;
+            let dot = self.calendar_has_events_on(date);
             let cx = cell[0] + col * 0.5;
             let id = format!("day.{r}.{k}");
+            self.card.hits.push(Target::CalendarDay(date), cell);
+            // The circle today has, with the dot under it.
+            self.card.hits.round([cx - 18.0, cell[1] - 1.0, 36.0, 36.0], 18.0);
+            if self.card.calendar_day == Some(date) {
+                let middle = cell[1] + CELL_H * 0.5 - if dot { 2.5 } else { 0.0 };
+                let ink = Tone::Text.rgba();
+                let (round, thick) = if is_today { ([cx - 16.0, middle - 16.0, 32.0, 32.0], 1.0) } else { ([cx - 14.0, middle - 14.0, 28.0, 28.0], 1.5) };
+                c.panel(&format!("{id}.picked"), "outline", PanelInstance::outline(round, round[2] * 0.5, thick, widgets::with_canvas_alpha(c, ink)), Some(ink));
+            } else if self.hovering(&Target::CalendarDay(date)) && !is_today {
+                let middle = cell[1] + CELL_H * 0.5 - if dot { 2.5 } else { 0.0 };
+                c.plate(&format!("{id}.hover"), [cx - 14.0, middle - 14.0, 28.0, 28.0], 14.0, Tone::Plate);
+            }
             if is_today {
                 let content = 28.0 + if dot { 5.0 } else { 0.0 };
                 let ct = cell[1] + (CELL_H - content) * 0.5;
@@ -195,14 +232,37 @@ impl Shell {
             let hover = self.hovering(&Target::EventJoin(i));
             widgets::button(c, &format!("{id}.join"), rect, 9.0, Style::Icon(Some(Tone::Key)), "Join", 12.0, 500, hover);
             self.card.hits.push(Target::EventJoin(i), rect);
+            self.card.hits.round(rect, 9.0);
         }
+    }
+
+    /// The day the keys come to: the one they are on, the picked one, or today.
+    pub(crate) fn calendar_day_at(&self) -> Date {
+        let (year, month) = self.calendar_month();
+        let on = match self.keys_at() {
+            Some(Target::CalendarDay(day)) => Some(*day),
+            _ => self.card.calendar_day,
+        };
+        on.or(Some(self.calendar_today()).filter(|day| (day.0, day.1) == (year, month))).unwrap_or((year, month, 1))
+    }
+
+    /// The day before `day` or after it, if the month on show has it.
+    pub(crate) fn day_beside(&self, day: Date, way: i32) -> Option<Date> {
+        let (year, month) = self.calendar_month();
+        let days: Vec<Date> = widgets::month_cells(year, month).into_iter().map(|d| (d.year, d.month, d.day)).collect();
+        let at = days.iter().position(|d| *d == day)?;
+        days.get(at.checked_add_signed(way as isize)?).copied()
     }
 
     pub fn calendar_activate(&mut self, target: Target) {
         let (y, m) = self.calendar_month();
         match target {
-            Target::MonthPrev => self.card.calendar = Some(widgets::add_months(y, m, -1)),
-            Target::MonthNext => self.card.calendar = Some(widgets::add_months(y, m, 1)),
+            Target::MonthPrev | Target::MonthNext => {
+                let way = if target == Target::MonthPrev { -1 } else { 1 };
+                (self.card.calendar, self.card.calendar_day) = (Some(widgets::add_months(y, m, way)), None);
+            }
+            // Once more, and what comes next is back.
+            Target::CalendarDay(day) => self.card.calendar_day = (self.card.calendar_day != Some(day)).then_some(day),
             Target::EventJoin(i) => {
                 if let Some(ev) = self.calendar_events().get(i) {
                     match &ev.link {

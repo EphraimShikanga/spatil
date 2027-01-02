@@ -359,9 +359,12 @@ impl TextInput {
 }
 
 /// 38px tall, radius 10, `#0F1216`, 12px padding, 13px text; the caret does not blink.
-pub fn text_input(c: &mut Canvas, id: &str, rect: Rect, input: &TextInput, focused: bool) {
+/// `ringed`: the keys' ring is round it, in place of its own.
+pub fn text_input(c: &mut Canvas, id: &str, rect: Rect, input: &TextInput, focused: bool, ringed: bool) {
     c.plate(id, rect, 10.0, Tone::Well);
-    if focused || input.error {
+    if ringed && !input.error {
+        c.edge(rect, 10.0, Edge::Plain);
+    } else if focused || input.error {
         let ring = paint(if input.error { Tone::Amber } else { Tone::AccentLine });
         let mut color = ring;
         color[3] *= c.alpha;

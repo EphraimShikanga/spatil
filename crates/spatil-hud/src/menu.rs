@@ -2,6 +2,7 @@ use crate::render::panel::{PanelInstance, PanelKind};
 use crate::render::text::TextRun;
 use crate::motion::{UNSEEN, spring_to};
 use crate::tone::{Edge, Look, Tone};
+use crate::widgets::with_alpha;
 
 const PAD_X: f32 = 12.0;
 const PAD_Y: f32 = 5.0;
@@ -60,6 +61,8 @@ pub struct OpenMenu {
     pub root: MenuNode,
     pub trail: Vec<usize>,
     pub highlighted: Option<usize>,
+    /// The keys chose that row, so it has their ring.
+    pub by_keys: bool,
     pub anchor: [f32; 4],
 }
 
@@ -79,7 +82,7 @@ impl MenuRuntime {
 
     /// Opens `root` beside `anchor` under `key`; a `shell:` bus routes choices back in.
     pub fn open_root(&mut self, key: String, bus: String, root: MenuNode, anchor: [f32; 4]) {
-        self.open = Some(OpenMenu { key, bus, path: String::new(), root, trail: Vec::new(), highlighted: None, anchor });
+        self.open = Some(OpenMenu { key, bus, path: String::new(), root, trail: Vec::new(), highlighted: None, by_keys: false, anchor });
     }
 
     pub fn close(&mut self) {
@@ -158,7 +161,12 @@ impl MenuRuntime {
             }
             if open.highlighted == Some(*index) && node.enabled {
                 panels.push(PanelInstance::new(*rect, RADIUS * 0.5, alpha, PanelKind::Highlight));
-                panels.extend(Edge::Chosen.round(*rect, RADIUS * 0.5, alpha));
+                if open.by_keys {
+                    let ring = with_alpha(Tone::AccentLine.rgba(), alpha);
+                    panels.push(PanelInstance::outline(*rect, RADIUS * 0.5, crate::widgets::ring_size().1, ring));
+                } else {
+                    panels.extend(Edge::Chosen.round(*rect, RADIUS * 0.5, alpha));
+                }
             }
 
             let color = if node.enabled {

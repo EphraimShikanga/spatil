@@ -30,7 +30,7 @@ impl Shell {
 
     /// The chosen segment (none for an unknown profile) and which segments answer; None when
     /// there is no power-profiles daemon, and the section is omitted.
-    fn power_modes(&self) -> Option<(Option<usize>, [bool; 3])> {
+    pub(crate) fn power_modes(&self) -> Option<(Option<usize>, [bool; 3])> {
         if !self.battery_live() {
             return Some((PowerMode::ALL.iter().position(|m| *m == self.demo.power_mode).or(Some(1)), [true; 3]));
         }
@@ -135,6 +135,7 @@ impl Shell {
                             let color = if chosen == Some(i) { Tone::Text } else { Tone::Quiet };
                             c.icon_with(&format!("mode.{i}.icon"), mode.icon(), ix, iy, &[(Tone::Bare, color)]);
                             self.card.hits.push(Target::PowerMode(i), r);
+                            self.card.hits.round(r, 10.0);
                             color
                         };
                         let w = c.measure(mode.label(), 11.5, 500, 0.0);

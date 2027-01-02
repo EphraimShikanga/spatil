@@ -2,6 +2,7 @@ pub mod asked;
 pub mod background;
 pub mod client;
 pub mod clipboard;
+pub mod control_centre;
 pub mod commits;
 pub mod layers;
 pub mod lock;
@@ -169,6 +170,7 @@ pub struct SpatilState {
     /// What the pointer, a menu or the keyboard is doing to a workspace's name.
     pub names: crate::input::name_handle::NameHandle,
     pub kept_keys: crate::input::keyboard::KeptKeys,
+    pub control_centre: control_centre::ControlCentreKeys,
     /// Which place every window has.
     pub villages: spatil_world::village::Villages<hecs::Entity>,
     /// What the places were last worked out for.
@@ -479,6 +481,7 @@ impl SpatilState {
             switching: None,
             names: Default::default(),
             kept_keys: Default::default(),
+            control_centre: Default::default(),
             villages: Default::default(),
             laid_out: None,
             standings: scenery::Standings::default(),

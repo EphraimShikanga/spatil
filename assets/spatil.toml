@@ -580,6 +580,11 @@ temperature = 4000
 #                      long-running hook belongs in [autostart] instead.
 #   "app_drawer"     — open the drawer with every app, or close it. Type to find one. Not
 #                      there while the orb is off (orb_enabled = false).
+#   "control_centre" — open the control centre with the keys in it, or close it. Tab and the
+#                      arrows walk through it, Enter or Space presses, Left and Right move a
+#                      slider, Delete clears an alert, and Escape goes back and then closes it.
+#                      Opened with the mouse, this gives it the keys. Not there while the orb
+#                      is off (orb_enabled = false).
 #   "close_window"   — close the focused window.
 #   "quit"           — exit the compositor.
 #   "toggle_scene"   — switch between the Strata and Aether scene graphs.
@@ -666,6 +671,7 @@ temperature = 4000
 # are kept the same way, unless the table gives them or the magnifier's action to something else.
 [keybindings]
 "Super" = "app_drawer"
+"Super+c" = "control_centre"
 "Super+Return" = "exec kitty"
 "Super+e" = "exec dolphin"
 "Super+b" = "exec zen-browser"

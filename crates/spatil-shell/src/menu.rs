@@ -25,8 +25,22 @@ impl Shell {
             root,
             trail: Vec::new(),
             highlighted: None,
+            by_keys: false,
             anchor,
         });
+        if self.panel_has_keys() {
+            self.menu_start();
+        }
+    }
+
+    /// Opened by keys, a menu has a row lit from the start: what is chosen, or the first.
+    fn menu_start(&mut self) {
+        let Some(open) = &mut self.menu.open else { return };
+        let chosen = open.level().iter().position(|node| node.toggle == Some(Toggle::Radio(true)) && node.selectable());
+        (open.highlighted, open.by_keys) = (chosen, chosen.is_some());
+        if chosen.is_none() {
+            self.menu_step(1);
+        }
     }
 
     /// A dropdown's options in the HUD menu, the chosen one ticked; routed back by `name`.
@@ -93,6 +107,7 @@ impl Shell {
     pub fn menu_hover(&mut self, point: Point) {
         let index = self.menu_at(point);
         if let Some(open) = &mut self.menu.open {
+            open.by_keys &= open.highlighted == index;
             open.highlighted = index;
         }
     }
@@ -174,6 +189,7 @@ impl Shell {
         };
         if let Some(open) = &mut self.menu.open {
             open.highlighted = Some(next);
+            open.by_keys = true;
         }
     }
 

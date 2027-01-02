@@ -462,11 +462,16 @@ impl Shell {
     pub fn open_orb(&mut self) {
         self.close_over();
         self.stay_away();
+        self.card.keys.let_go();
         self.orb.expanded = true;
         self.ask(Request::CardOpened);
     }
 
     pub fn close_orb(&mut self) {
+        if self.panel_has_keys() {
+            self.leave_again();
+        }
+        self.card.keys.let_go();
         self.orb.expanded = false;
         self.card.power_opened = false;
     }
@@ -579,7 +584,9 @@ impl Shell {
 
     pub fn orb_press(&mut self, point: Point) -> bool {
         if !self.orb_contains(point) {
-            self.orb.expanded = false;
+            if self.orb.expanded {
+                self.close_orb();
+            }
             return false;
         }
         let Some(rect) = self.orb_rect() else {

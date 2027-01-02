@@ -66,6 +66,12 @@ pub enum HeadEnd<'a> {
     Label(&'a str),
 }
 
+/// Round a slider's track and its knob at either end.
+pub(crate) fn slider_ring([x, y, w, h]: [f32; 4]) -> [f32; 4] {
+    let middle = y + h * 0.5;
+    [x - 1.0, middle - 14.0, w + 2.0, 28.0]
+}
+
 impl Shell {
     pub(crate) fn hovering(&self, target: &Target) -> bool {
         self.card.hovered.as_ref() == Some(target)
@@ -102,6 +108,7 @@ impl Shell {
         }
         c.icon("head.back.icon", "back", x0 + 17.0, top + 11.0);
         self.card.hits.push(Target::Back, whole);
+        self.card.hits.round(whole, 10.0);
         c.text("head.title", title, x0 + 50.0, top + 10.0, 15.0, 600, 0.0, Tone::Text.rgba());
         match end {
             HeadEnd::None => {}
@@ -130,6 +137,7 @@ impl Shell {
                 c.hit("head.action", rect);
                 widgets::centred_text(c, "head.action", label, rect, 12.0, 500, widgets::fill(Tone::Quiet, hover).rgba());
                 self.card.hits.push(Target::HeadAction, rect);
+                self.card.hits.round(rect, 9.0);
             }
             HeadEnd::Label(label) => {
                 let w = c.measure(label, 12.0, 500, 0.0) + 20.0;
@@ -147,6 +155,7 @@ impl Shell {
         let hover = self.hovering(&target);
         widgets::button(c, id, rect, 0.0, Style::Text, label, 12.0, 400, hover);
         self.card.hits.push(target, rect);
+        self.card.hits.round(widgets::beside(rect), 8.0);
     }
 }
 

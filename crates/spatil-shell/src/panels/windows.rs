@@ -130,6 +130,7 @@ impl Shell {
         let hover = self.hovering(&Target::BringHere(g_i));
         widgets::button(c, &format!("group.{g_i}.bring"), bring, 8.0, Style::Icon(Some(Tone::Plate)), "Bring here", 12.0, 500, hover);
         self.card.hits.push(Target::BringHere(g_i), bring);
+        self.card.hits.round(bring, 8.0);
         let y = top + 36.0;
         let card = Tone::Card.rgba();
         c.group = (!Look::worn().more).then_some((FAR, card));
@@ -143,6 +144,7 @@ impl Shell {
             c.plate(&format!("group.{g_i}.thumb.{j}.cut"), [r[0], r[1] + 8.0, 88.0, 7.0], 0.0, Tone::ArtGlass);
             c.log_as(&format!("group.{g_i}.thumb.{j}.bar"), [r[0], r[1], 88.0, 8.0]);
             self.card.hits.push(Target::WindowThumb(g_i, j), r);
+            self.card.hits.round(r, 8.0);
         }
         let lh = 16.1;
         c.paragraph(&format!("group.{g_i}.apps"), &g.apps, x0 + 214.0, y + (55.0 - lh) * 0.5, 150.0, 11.5, 400, lh, Tone::Quiet.rgba(), Align::Left);

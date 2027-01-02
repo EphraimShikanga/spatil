@@ -123,6 +123,7 @@ pub enum Action {
     ScreenOff,
     /// Opens the drawer with every app, or closes it.
     AppDrawer,
+    ControlCentre,
     Magnifier(Magnify),
 }
 
@@ -239,6 +240,7 @@ impl Action {
             "stop_sharing" => Some(Action::StopSharing),
             "screen_off" => Some(Action::ScreenOff),
             "app_drawer" => Some(Action::AppDrawer),
+            "control_centre" => Some(Action::ControlCentre),
             _ => None,
         }
     }

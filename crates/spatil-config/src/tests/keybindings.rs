@@ -161,6 +161,7 @@ fn a_modifier_alone_is_a_tap_on_either_side_of_it() {
     assert_eq!(KeyCombo::tap(keysyms::KEY_q), None);
     assert_ne!(KeyCombo::parse("Super"), KeyCombo::parse("Super+q"));
     assert_eq!(Action::parse("app_drawer"), Some(Action::AppDrawer));
+    assert_eq!(Action::parse("control_centre"), Some(Action::ControlCentre));
 }
 
 #[test]

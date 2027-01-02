@@ -1,4 +1,6 @@
 use super::*;
+use crate::keys::PanelKey;
+use crate::keys::tests::draw;
 use crate::system::Request;
 
 fn panel() -> Shell {
@@ -9,51 +11,17 @@ fn panel() -> Shell {
     shell
 }
 
-fn walk(kind: CaptureKind, from: Target, chosen: &[Target], keys: &[PanelKey]) -> Target {
-    let rows = stops(kind);
-    keys.iter().fold(from, |at, key| led_to(&rows, &at, chosen, *key))
-}
-
-#[test]
-fn every_part_of_both_sides_is_reached_by_keys() {
-    for kind in [CaptureKind::Screenshot, CaptureKind::Recording] {
-        let all = stops(kind).concat();
-        for key in [PanelKey::Next, PanelKey::Previous] {
-            let mut seen = vec![all[0].clone()];
-            while seen.len() < all.len() {
-                seen.push(walk(kind, seen.last().unwrap().clone(), &[], &[key]));
-            }
-            assert!(all.iter().all(|stop| seen.contains(stop)), "{kind:?} {key:?}");
-            assert_eq!(walk(kind, seen.pop().unwrap(), &[], &[key]), all[0]);
-        }
-    }
-}
-
-#[test]
-fn arrows_go_the_way_they_point() {
-    use PanelKey::*;
-    let to = Target::CaptureTarget;
-    let picture = |from, keys: &[PanelKey]| walk(CaptureKind::Screenshot, from, &[Target::CaptureKind(0), to(1)], keys);
-    assert_eq!(picture(to(0), &[Right, Down, Left]), to(2));
-    assert_eq!(picture(to(3), &[Up, Up, Up]), Target::CaptureKind(1));
-    assert_eq!(picture(to(3), &[Down; 9]), Target::CapturePrimary);
-    let video = |from, keys: &[PanelKey]| walk(CaptureKind::Recording, from, &[Target::CaptureKind(1), to(3), Target::CaptureSound(1)], keys);
-    assert_eq!(video(to(0), &[Right, Right, Right]), to(3));
-    assert_eq!(video(Target::CaptureDelay, &[Up]), to(3), "to the one that is chosen");
-    assert_eq!(video(Target::CaptureCursor, &[Down, Right]), Target::CaptureSound(2));
-    assert_eq!(video(Target::CaptureSound(3), &[Down, Down]), Target::CapturePrimary);
-    assert_eq!(video(Target::CaptureClipboard, &[Down]), Target::CapturePrimary, "of the other side");
-}
-
 #[test]
 fn enter_twice_takes_what_the_panel_was_left_on() {
     let mut shell = panel();
     assert!(!shell.panel_has_keys(), "opened by mouse, the app under it keeps the keys");
     shell.set_capture("workspace", 5, true, false);
-    shell.use_panel_by_keys();
-    assert_eq!(shell.card.capture_at, Some(Target::CaptureTarget(2)));
+    shell.take_keys();
+    draw(&mut shell);
+    assert_eq!(shell.keys_at(), Some(&Target::CaptureTarget(2)));
     shell.panel_key(PanelKey::Press);
-    assert_eq!(shell.card.capture_at, Some(Target::CapturePrimary));
+    draw(&mut shell);
+    assert_eq!(shell.keys_at(), Some(&Target::CapturePrimary));
     shell.requests.clear();
     shell.panel_key(PanelKey::Press);
     assert_eq!(shell.requests, [Request::Capture]);
@@ -83,8 +51,10 @@ fn each_side_keeps_its_own_cursor() {
 fn the_button_starts_a_recording_or_stops_the_one_that_runs() {
     let mut shell = panel();
     shell.show_recording_side();
-    shell.use_panel_by_keys();
+    shell.take_keys();
+    draw(&mut shell);
     shell.panel_key(PanelKey::Press);
+    draw(&mut shell);
     shell.requests.clear();
     shell.panel_key(PanelKey::Press);
     assert_eq!(shell.requests, [Request::Record]);
@@ -95,7 +65,8 @@ fn the_button_starts_a_recording_or_stops_the_one_that_runs() {
     let running = crate::recording::Running { target: CaptureTarget::View, microphone: true, silenced: false, seconds: Some(9), saving: false, trouble: None };
     shell.recording = Some(running);
     assert_eq!(shell.capture_primary(), ("Stop recording".into(), "Recording your screen · 0:09".into()));
-    shell.use_panel_by_keys();
+    shell.take_keys();
+    draw(&mut shell);
     shell.requests.clear();
     shell.panel_key(PanelKey::Press);
     assert_eq!(shell.requests, [Request::StopRecording], "Enter once");

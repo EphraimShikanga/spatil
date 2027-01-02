@@ -66,6 +66,10 @@ impl Scroll {
         self.wanted = Some((what, [rect[1] - self.top, rect[1] - self.top + rect[3]]));
     }
 
+    pub(crate) fn moves(&self) -> bool {
+        self.looks > 0 || (self.to - self.at).abs() > 0.05
+    }
+
     pub(crate) fn drags(&self) -> bool {
         self.drag.is_some()
     }
@@ -116,13 +120,18 @@ impl Shell {
     }
 
     /// What a panel asks just now, which should be in sight with its buttons.
-    fn asks(&self) -> Option<Target> {
+    pub(crate) fn asks(&self) -> Option<Target> {
+        let keys = self.keys_at();
         match self.card.shown {
             _ if self.card.shown != self.card.top() => None,
-            Panel::Session => self.demo.confirm.map(Target::SessionRow),
-            Panel::Wifi => self.card.wifi.expanded.clone().map(Target::Network),
-            Panel::Capture => self.card.capture_at.clone(),
-            _ => None,
+            // Its buttons are in the question, so it all stays in sight while the keys are on one.
+            Panel::Session if matches!(keys, None | Some(Target::SessionCancel | Target::SessionConfirm)) && self.demo.confirm.is_some() => {
+                self.demo.confirm.map(Target::SessionRow)
+            }
+            Panel::Wifi if matches!(keys, None | Some(Target::Password | Target::Cancel | Target::Connect)) && self.card.wifi.expanded.is_some() => {
+                self.card.wifi.expanded.clone().map(Target::Network)
+            }
+            _ => keys.cloned(),
         }
     }
 

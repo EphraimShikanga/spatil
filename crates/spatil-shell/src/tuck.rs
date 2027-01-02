@@ -214,7 +214,7 @@ impl Shell {
 
     /// What is important enough has the shell on the screen over a fullscreen window.
     pub(crate) fn shows_over(&self) -> bool {
-        self.timer_over().is_some() || self.battery_warns().is_some() || self.tuck.leaves
+        self.timer_over().is_some() || self.battery_warns().is_some() || self.panel_has_keys() || self.tuck.leaves
     }
 
     /// Something shows over a fullscreen window. Off the screen until now, the orb grows out of its corner.

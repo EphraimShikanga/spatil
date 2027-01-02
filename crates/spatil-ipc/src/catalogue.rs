@@ -528,6 +528,12 @@ pub const COMMANDS: &[CommandDoc] = &[
             "debug_key down 125",
         )
     },
+    cmd(
+        "debug_samples",
+        "State",
+        "Nested only: the control centre shows the design's sample data, and nothing in it reaches the computer.",
+        "debug_samples",
+    ),
     CommandDoc {
         reply: Some("debug_drawer"),
         ..cmd(

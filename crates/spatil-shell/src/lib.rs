@@ -28,6 +28,7 @@ pub mod sample;
 pub mod signs;
 pub mod system;
 pub mod recording;
+pub mod keys;
 mod scroll;
 pub mod timer;
 pub mod tooltip;

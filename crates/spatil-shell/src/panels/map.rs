@@ -136,6 +136,7 @@ impl Shell {
                         let hover = self.hovering(&Target::MapView(i));
                         widgets::pill(c, &format!("view.{i}"), r, &v.name, i == self.demo.view, hover);
                         self.card.hits.push(Target::MapView(i), r);
+                        self.card.hits.round(r, 15.0);
                         x += w + 6.0;
                     }
                     let w = widgets::chip_width(c, "Save this view");
@@ -143,6 +144,7 @@ impl Shell {
                     let hover = self.hovering(&Target::MapSave);
                     widgets::outline_pill(c, "save", r, "Save this view", hover);
                     self.card.hits.push(Target::MapSave, r);
+                    self.card.hits.round(r, 15.0);
                 }
                 Section::Readout => {
                     c.plate("readout.rule", [x0 + 16.0, top, 348.0, 1.0], 0.0, over(Tone::White, 0.06, Tone::Card));
@@ -169,6 +171,7 @@ impl Shell {
         c.panel("well.ring", "outline", PanelInstance::outline(well, 14.0, 1.0, widgets::with_canvas_alpha(c, ring)), Some(ring));
         c.edge(well, 14.0, Edge::Plain);
         self.card.hits.push(Target::MapWell, well);
+        self.card.hits.round(well, 14.0);
         let pose = self.card.map_pose;
         let m = floor(at, pose);
         let clip = |p: PanelInstance| p.clipped(well, 14.0);
@@ -235,6 +238,7 @@ impl Shell {
             c.edge(r, 9.0, Edge::Plain);
             c.icon(&format!("model.button.{i}.icon"), icon, r[0] + (30.0 - size) * 0.5, r[1] + (30.0 - size) * 0.5);
             self.card.hits.push(target, r);
+            self.card.hits.round(r, 9.0);
         }
     }
 

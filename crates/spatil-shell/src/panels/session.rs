@@ -108,6 +108,7 @@ impl Shell {
                         if enabled {
                             c.icon(&format!("big.{i}.icon"), icon, rect[0] + 14.0, top + 22.5);
                             self.card.hits.push(target, rect);
+                            self.card.hits.round(rect, 14.0);
                         } else {
                             widgets::disabled_icon(c, &format!("big.{i}.icon"), icon, rect[0] + 14.0, top + 22.5);
                         }
@@ -170,7 +171,9 @@ impl Shell {
         widgets::button(c, "confirm.cancel", cancel, 9.0, Style::Icon(Some(Tone::Raised)), "Cancel", 12.0, 500, hover_cancel);
         widgets::button(c, "confirm.ok", ok, 9.0, Style::Primary, verb, 12.0, 600, false);
         self.card.hits.push(Target::SessionCancel, cancel);
+        self.card.hits.round(cancel, 9.0);
         self.card.hits.push(Target::SessionConfirm, ok);
+        self.card.hits.round(ok, 9.0);
     }
 
     pub fn session_activate(&mut self, target: Target) {

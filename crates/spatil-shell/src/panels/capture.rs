@@ -51,30 +51,10 @@ fn records(target: CaptureTarget) -> (&'static str, &'static str) {
 const BY_PROCESSOR: &str = "The processor makes the video, which uses more power";
 const HINT_LINE: f32 = 15.0;
 
-/// Every place the keys can be, a row each from top to bottom.
-fn stops(kind: CaptureKind) -> Vec<Vec<Target>> {
-    let switch = vec![Target::CaptureKind(0), Target::CaptureKind(1)];
-    let what = |targets: &[usize]| targets.iter().map(|i| Target::CaptureTarget(*i)).collect::<Vec<_>>();
-    let alone = |target: Target| vec![target];
-    match kind {
-        CaptureKind::Screenshot => vec![
-            switch,
-            what(&[0, 1]),
-            what(&[2, 3]),
-            alone(Target::CaptureDelay),
-            alone(Target::CaptureCursor),
-            alone(Target::CaptureClipboard),
-            alone(Target::CapturePrimary),
-        ],
-        CaptureKind::Recording => vec![
-            switch,
-            what(&[0, 1, 3]),
-            alone(Target::CaptureDelay),
-            alone(Target::CaptureCursor),
-            (0..Sound::ALL.len()).map(Target::CaptureSound).collect(),
-            alone(Target::CapturePrimary),
-        ],
-    }
+/// The panel's own, without its title and the date.
+fn is_here(target: &Target) -> bool {
+    use Target::*;
+    matches!(target, CaptureKind(_) | CaptureTarget(_) | CaptureDelay | CaptureCursor | CaptureClipboard | CaptureSound(_) | CapturePrimary)
 }
 
 /// What tests call a place.
@@ -88,41 +68,6 @@ fn name_of(target: &Target) -> String {
         Target::CaptureClipboard => "clipboard".into(),
         Target::CaptureSound(i) => format!("sound {}", Sound::ALL[*i].key()),
         _ => "button".into(),
-    }
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum PanelKey {
-    Next,
-    Previous,
-    Left,
-    Right,
-    Up,
-    Down,
-    Press,
-}
-
-/// Where `key` leads from `at`. Up and down into a row of several is to the `chosen` one of it.
-fn led_to(rows: &[Vec<Target>], at: &Target, chosen: &[Target], key: PanelKey) -> Target {
-    let Some((row, column)) = rows.iter().enumerate().find_map(|(row, stops)| Some((row, stops.iter().position(|stop| stop == at)?))) else {
-        return Target::CapturePrimary;
-    };
-    let all: Vec<&Target> = rows.iter().flatten().collect();
-    let place = all.iter().position(|stop| *stop == at).unwrap_or(0);
-    let into = |row: usize| {
-        let stops = &rows[row];
-        let same = stops.len() == rows.get(row + 1).map_or(0, Vec::len) || stops.len() == row.checked_sub(1).map_or(0, |before| rows[before].len());
-        let known = stops.iter().find(|stop| chosen.contains(stop)).filter(|_| !same);
-        known.unwrap_or(&stops[column.min(stops.len() - 1)]).clone()
-    };
-    match key {
-        PanelKey::Next => all[(place + 1) % all.len()].clone(),
-        PanelKey::Previous => all[(place + all.len() - 1) % all.len()].clone(),
-        PanelKey::Left => rows[row][column.saturating_sub(1)].clone(),
-        PanelKey::Right => rows[row][(column + 1).min(rows[row].len() - 1)].clone(),
-        PanelKey::Up if row > 0 => into(row - 1),
-        PanelKey::Down if row + 1 < rows.len() => into(row + 1),
-        _ => at.clone(),
     }
 }
 
@@ -140,7 +85,7 @@ impl Shell {
         }
     }
 
-    fn capture_chosen(&self) -> Vec<Target> {
+    pub(crate) fn capture_chosen(&self) -> Vec<Target> {
         let cap = &self.capture;
         let target = if self.recording_side() { cap.video.target } else { cap.target };
         let at = |target: CaptureTarget| CaptureTarget::ALL.iter().position(|t| *t == target).unwrap_or(0);
@@ -148,32 +93,19 @@ impl Shell {
         vec![Target::CaptureKind(self.recording_side() as usize), Target::CaptureTarget(at(target)), Target::CaptureSound(sound)]
     }
 
-    pub(crate) fn capture_take_keys(&mut self) {
-        // While one runs there is only one thing to do here.
+    /// Where the keys begin: on what is chosen, or while one runs on the only thing to do here.
+    pub(crate) fn capture_first(&self) -> Target {
         let stop = self.recording_side() && self.recording.is_some();
-        self.card.capture_at = Some(if stop { Target::CapturePrimary } else { self.capture_chosen()[1].clone() });
-    }
-
-    /// A key for the panel. Choosing what to capture leads on to the button, so Enter twice takes it.
-    pub fn panel_key(&mut self, key: PanelKey) {
-        let Some(at) = self.card.capture_at.clone() else { return };
-        if key != PanelKey::Press {
-            self.card.capture_at = Some(led_to(&stops(self.capture.kind), &at, &self.capture_chosen(), key));
-            return;
-        }
-        self.capture_activate(at.clone());
-        if matches!(at, Target::CaptureTarget(_)) {
-            self.card.capture_at = Some(Target::CapturePrimary);
-        }
+        if stop { Target::CapturePrimary } else { self.capture_chosen()[1].clone() }
     }
 
     /// For tests: what the panel is set to, and where everything in it is.
     pub fn capture_report(&self) -> serde_json::Value {
         let set = &self.capture;
         let shown = self.card.shows(crate::card::Panel::Capture);
-        let stops = stops(set.kind).concat();
+        let stops = self.card.hits.stops().into_iter().map(|stop| stop.target).filter(|stop| shown && is_here(stop));
         let places: serde_json::Map<String, serde_json::Value> =
-            stops.iter().map(|stop| (name_of(stop), serde_json::json!(self.card_target_rect(stop).filter(|_| shown)))).collect();
+            stops.map(|stop| (name_of(&stop), serde_json::json!(self.card_target_rect(&stop)))).collect();
         serde_json::json!({
             "side": if self.recording_side() { "recording" } else { "screenshot" },
             "target": set.target.key(),
@@ -187,7 +119,7 @@ impl Shell {
                 "sound": set.video.sound.key(),
             },
             "remark": self.capture_remark(),
-            "keys_at": self.card.capture_at.as_ref().filter(|_| self.panel_has_keys()).map(name_of),
+            "keys_at": self.keys_at().filter(|stop| shown && is_here(stop)).map(name_of),
             "places": places,
         })
     }
@@ -254,6 +186,7 @@ impl Shell {
                         let color = paint(if i == chosen { Tone::Text } else { Tone::Quiet });
                         widgets::centred_text(c, &format!("kind.{i}"), label, r, 12.0, 500, color);
                         self.card.hits.push(Target::CaptureKind(i), r);
+                        self.card.hits.round(r, 9.0);
                     }
                 }
                 Section::Targets => {
@@ -280,6 +213,7 @@ impl Shell {
                         let color = paint(if chosen { Tone::Text } else { Tone::Soft });
                         c.text(&format!("target.{i}.label"), label, rect[0] + (rect[2] - w) * 0.5, rect[1] + 71.5, 12.0, 500, 0.0, color);
                         self.card.hits.push(Target::CaptureTarget(i), rect);
+                        self.card.hits.round(rect, 14.0);
                     }
                 }
                 Section::Options => {
@@ -295,6 +229,7 @@ impl Shell {
                     let hover = self.hovering(&Target::CaptureDelay);
                     let rect = widgets::dropdown(c, "delay.dropdown", x0 + 352.0, top + 8.0, 28.0, 8.0, Tone::Key, DELAYS[delay], 12.0, (10.0, 6.0, 8.0), ("chevron-down", 11.0), hover);
                     self.card.hits.push(Target::CaptureDelay, rect);
+                    self.card.hits.round(rect, 8.0);
                     c.text("cursor.label", "Show the cursor", x0 + 28.0, label_top(top + 45.0), 12.5, 400, 0.0, Tone::Text.rgba());
                     self.switch_at(c, "cursor.switch", "capture-cursor", [x0 + 316.0, top + 57.0, 36.0, 20.0], cursor, Target::CaptureCursor);
                     if video {
@@ -309,6 +244,7 @@ impl Shell {
                     let (primary, hint) = self.capture_primary();
                     widgets::button(c, "primary", rect, 12.0, widgets::Style::Primary, &primary, 13.0, 600, false);
                     self.card.hits.push(Target::CapturePrimary, rect);
+                    self.card.hits.round(rect, 12.0);
                     c.paragraph("hint", &hint, x0 + 16.0, top + 48.0, 348.0, 11.0, 400, HINT_LINE, Tone::Quiet.rgba(), Align::Center);
                     if let Some(remark) = self.capture_remark() {
                         let under = top + 48.0 + HINT_LINE * self.capture_hint_lines() as f32;
@@ -317,16 +253,6 @@ impl Shell {
                 }
                 Section::Foot => self.draw_foot(c, x0, top, corner, &date, false),
             }
-        }
-        if let Some(at) = self.card.capture_at.clone().filter(|_| self.panel_has_keys())
-            && let Some([x, y, w, h]) = self.card.hits.whole_of(|t| *t == at)
-        {
-            self.card.scroll.wants(at.clone(), [x, y, w, h]);
-            // Round what is there, not on it: one of the four may have a ring of its own.
-            const OFF: f32 = 4.0;
-            let (rect, accent) = ([x - OFF, y - OFF, w + 2.0 * OFF, h + 2.0 * OFF], self.params.accent_color);
-            let radius = if matches!(at, Target::CaptureTarget(_) | Target::CapturePrimary) { 14.0 } else { 10.0 } + OFF;
-            c.panel("keys.ring", "outline", PanelInstance::outline(rect, radius, 2.0, with_canvas_alpha(c, accent)), Some(accent));
         }
     }
 
@@ -340,6 +266,7 @@ impl Shell {
             let color = paint(if i == chosen { Tone::Text } else { Tone::Quiet });
             widgets::centred_text(c, &format!("sound.{i}"), sound.label(), rect, 12.0, 500, color);
             self.card.hits.push(Target::CaptureSound(i), rect);
+            self.card.hits.round(rect, 7.0);
         }
     }
 
@@ -417,10 +344,6 @@ impl Shell {
     }
 
     pub fn capture_activate(&mut self, target: Target) {
-        // The keys go on from where the mouse was.
-        if self.card.capture_at.is_some() {
-            self.card.capture_at = Some(target.clone());
-        }
         match target {
             Target::CaptureKind(i) => {
                 self.capture.kind = if i == 0 { CaptureKind::Screenshot } else { CaptureKind::Recording };

@@ -127,6 +127,8 @@ pub type Date = (i32, u32, u32);
 pub struct Calendar {
     pub today: Date,
     pub events: Vec<CalendarEvent>,
+    /// What is on the day that was picked.
+    pub picked: Option<(Date, Vec<CalendarEvent>)>,
     /// The days of the month on show that have events.
     pub marked: Vec<Date>,
 }
@@ -247,6 +249,8 @@ pub enum AlertRequest {
     Action(usize, usize),
     Body(usize),
     Expand(usize),
+    /// It goes away unread, and what is stacked under it too.
+    Clear(usize),
 }
 
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -282,12 +286,16 @@ pub enum Request {
     /// The device's action button, by `BtRow::id`.
     BluetoothDevice(String),
     Volume(f32),
+    /// As the volume keys do it: true is louder.
+    StepVolume(bool),
     Muted(bool),
     MicMuted(bool),
     Brightness(f32),
     Display(DisplayRequest),
     AppVolume(usize, f32),
     SoundOutput(usize),
+    /// A tray icon pressed by key: its own action, or its menu.
+    TrayPressed { id: crate::module::ModuleId, menu: bool },
     PowerMode(usize),
     /// A confirm row opened: read what is still running.
     ReadRunning,

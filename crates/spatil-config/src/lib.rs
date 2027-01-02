@@ -1012,6 +1012,7 @@ fn default_keybindings() -> HashMap<String, String> {
     let workspaces = (1..=9).map(|n| (format!("Super+{n}"), format!("workspace {n}")));
     let keys = [
         ("Super".to_string(), "app_drawer".to_string()),
+        ("Super+c".to_string(), "control_centre".to_string()),
         ("Super+Return".to_string(), "exec kitty".to_string()),
         ("Super+q".to_string(), "close_window".to_string()),
         ("Super+Shift+q".to_string(), "quit".to_string()),
@@ -1143,7 +1144,7 @@ impl SpatilConfig {
                 }
                 continue;
             };
-            if matches!(action, Action::Lock | Action::AppDrawer) && !self.shell.orb_enabled {
+            if matches!(action, Action::Lock | Action::AppDrawer | Action::ControlCentre) && !self.shell.orb_enabled {
                 continue;
             }
             out.insert(combo, action);

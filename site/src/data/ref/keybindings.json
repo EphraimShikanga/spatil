@@ -19,6 +19,12 @@
       ]
     },
     {
+      "description": "open the control centre with the keys in it, or close it. Tab and the arrows walk through it, Enter or Space presses, Left and Right move a slider, Delete clears an alert, and Escape goes back and then closes it. Opened with the mouse, this gives it the keys. Not there while the orb is off (orb_enabled = false).",
+      "names": [
+        "control_centre"
+      ]
+    },
+    {
       "description": "close the focused window.",
       "names": [
         "close_window"
@@ -232,6 +238,14 @@
       "action": "app_drawer",
       "builtin": true,
       "combo": "Super",
+      "commented": false,
+      "lead": [],
+      "note": ""
+    },
+    {
+      "action": "control_centre",
+      "builtin": true,
+      "combo": "Super+c",
       "commented": false,
       "lead": [],
       "note": ""

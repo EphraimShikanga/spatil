@@ -7,11 +7,11 @@ use smithay::utils::SERIAL_COUNTER;
 use winit::event::{ElementState, KeyEvent};
 use winit::platform::scancode::PhysicalKeyExtScancode;
 use spatil_config::{Action, KeyCombo, SpatilConfig, keybindings::Adjust};
-use spatil_shell::panels::capture::PanelKey;
 
 use crate::shell::level::LevelKind;
 use crate::input::travel::walks;
 use crate::state::SpatilState;
+use crate::state::control_centre::{leaves_a_field, panel_key};
 use crate::state::drawer::leaves_the_drawer_open;
 use crate::state::frozen::FrozenKey;
 use crate::state::password::works_meanwhile;
@@ -44,7 +44,7 @@ enum Handled {
     Choosing(Keysym, ModifiersState),
     Frozen(FrozenKey),
     Panel(Keysym, ModifiersState),
-    /// The drawer closes for this.
+    /// The drawer closes for this, and so does a control centre that has the keys.
     Instead(Action),
 }
 
@@ -180,6 +180,7 @@ impl SpatilState {
             if key_state != KeyState::Pressed {
                 tapped = data.tap.released(keycode.raw(), now, Duration::from_secs_f32(data.config.input.tap_ms / 1000.0));
                 data.drawer_key_up(keycode.raw());
+                data.panel_key_up(keycode.raw());
                 data.choosing_key_up(keycode.raw());
                 data.password_key_up(keycode.raw());
                 let kept = data.kept_keys.released(keycode.raw());
@@ -238,6 +239,9 @@ impl SpatilState {
             // An open menu grabs the keyboard outright, so arrow keys drive it
             // instead of reaching whichever client still holds focus underneath.
             if data.shell.menu_is_open() {
+                if data.shell.panel_has_keys() && bound == Some(&Action::ControlCentre) {
+                    return FilterResult::Intercept(Handled::Act(Action::ControlCentre));
+                }
                 return FilterResult::Intercept(Handled::Menu(sym));
             }
             if data.renaming() {
@@ -297,7 +301,12 @@ impl SpatilState {
         let mods = keyboard.modifier_state();
         let filtered = match filtered {
             FilterResult::Intercept(Handled::Instead(action)) => {
-                self.shell_do(|f| f.close_drawer());
+                self.shell_do(|f| {
+                    f.close_drawer();
+                    if f.panel_has_keys() {
+                        f.close_orb();
+                    }
+                });
                 FilterResult::Intercept(Handled::Act(action))
             }
             other => other,
@@ -347,7 +356,10 @@ impl SpatilState {
                 self.shell.cancel_listening();
             }
             Some(Handled::TalkKeyUp) => self.shell_do(|f| f.talk_key_up()),
-            Some(Handled::TypeInstead(text)) => self.shell_do(|f| f.type_while_listening(&text)),
+            Some(Handled::TypeInstead(text)) => self.shell_do(|f| {
+                f.type_while_listening(&text);
+                f.take_keys();
+            }),
             Some(Handled::Input(sym)) => self.hud_input_keysym(sym),
             Some(Handled::Menu(sym)) => self.shell_do(|f| menu_key(f, sym)),
             Some(Handled::CloseCard) => self.shell_do(|f| f.card_escape()),
@@ -359,11 +371,7 @@ impl SpatilState {
             Some(Handled::Closing(sym, mods)) => self.closing_keysym(sym, mods),
             Some(Handled::Frozen(key)) => self.press_frozen_key(key),
             Some(Handled::Choosing(sym, mods)) => self.choosing_key(keycode.raw(), sym, mods),
-            Some(Handled::Panel(sym, mods)) => {
-                if let Some(key) = panel_key(sym, &mods) {
-                    self.shell_do(|f| f.panel_key(key));
-                }
-            }
+            Some(Handled::Panel(sym, mods)) => self.panel_keysym(keycode.raw(), sym, mods),
             Some(Handled::Instead(_)) => {}
             Some(Handled::Walk) => self.travel_key(keycode.raw(), key_state == KeyState::Pressed),
             None => {}
@@ -474,6 +482,7 @@ impl SpatilState {
             Action::StopSharing => self.stop_sharing(),
             Action::Record => self.record_key(),
             Action::AppDrawer => self.toggle_drawer(),
+            Action::ControlCentre => self.toggle_control_centre(),
             Action::Magnifier(how) => self.magnify(how),
             Action::ScreenOff => self.set_output_power(false, crate::shell::output_power::PowerCause::Action),
         }
@@ -529,13 +538,19 @@ impl SpatilState {
         }
     }
 
-    /// A panel that has the keys leaves the shortcuts alone.
+    /// With the keys in the control centre no app hears one: it walks, it types, or it is a shortcut. One that goes
+    /// elsewhere closes it.
     fn panel_key_route(&self, mods: &ModifiersState, sym: Keysym) -> Handled {
-        match (vt_switch_target(sym), self.keybindings.get(&key_combo(mods, sym))) {
-            (Some(vt), _) => Handled::Act(Action::ChangeVt(vt)),
-            (None, Some(action)) => Handled::Act(action.clone()),
-            (None, None) if sym.raw() == keysyms::KEY_Escape => Handled::CloseCard,
-            (None, None) => Handled::Panel(sym, *mods),
+        if let Some(vt) = vt_switch_target(sym) {
+            return Handled::Act(Action::ChangeVt(vt));
+        }
+        let typing = self.shell.hud_input_focused() && !leaves_a_field(sym);
+        let own = panel_key(sym, mods).is_some() || sym.raw() == keysyms::KEY_Escape || (typing && !(mods.logo || mods.ctrl || mods.alt));
+        match self.keybindings.get(&key_combo(mods, sym)) {
+            Some(action) if *action == Action::ControlCentre || leaves_the_drawer_open(action) => Handled::Act(action.clone()),
+            Some(action) if !own => Handled::Instead(action.clone()),
+            _ if sym.raw() == keysyms::KEY_Escape => Handled::CloseCard,
+            _ => Handled::Panel(sym, *mods),
         }
     }
 
@@ -580,7 +595,7 @@ impl SpatilState {
         Some(route)
     }
 
-    fn hud_input_keysym(&mut self, sym: Keysym) {
+    pub(crate) fn hud_input_keysym(&mut self, sym: Keysym) {
         use spatil_hud::widgets::InputKey;
         let key = match sym.raw() {
             keysyms::KEY_BackSpace => Some(InputKey::Backspace),
@@ -637,20 +652,6 @@ impl SpatilState {
 
 fn key_combo(mods: &ModifiersState, sym: Keysym) -> KeyCombo {
     KeyCombo { ctrl: mods.ctrl, alt: mods.alt, shift: mods.shift, logo: mods.logo, sym: sym.raw() }.normalized()
-}
-
-fn panel_key(sym: Keysym, mods: &ModifiersState) -> Option<PanelKey> {
-    Some(match sym.raw() {
-        keysyms::KEY_ISO_Left_Tab => PanelKey::Previous,
-        keysyms::KEY_Tab if mods.shift => PanelKey::Previous,
-        keysyms::KEY_Tab => PanelKey::Next,
-        keysyms::KEY_Left | keysyms::KEY_KP_Left => PanelKey::Left,
-        keysyms::KEY_Right | keysyms::KEY_KP_Right => PanelKey::Right,
-        keysyms::KEY_Up | keysyms::KEY_KP_Up => PanelKey::Up,
-        keysyms::KEY_Down | keysyms::KEY_KP_Down => PanelKey::Down,
-        keysyms::KEY_Return | keysyms::KEY_KP_Enter | keysyms::KEY_space => PanelKey::Press,
-        _ => return None,
-    })
 }
 
 fn menu_key(shell: &mut spatil_shell::Shell, sym: Keysym) {

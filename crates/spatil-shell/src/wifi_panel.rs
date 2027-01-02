@@ -168,6 +168,7 @@ impl Shell {
         let hover = self.card.hovered == Some(Target::Disconnect);
         widgets::button(c, "current.disconnect", rect, 9.0, Style::Secondary, button, 12.0, 500, hover);
         self.card.hits.push(Target::Disconnect, rect);
+        self.card.hits.round(rect, 9.0);
     }
 
     fn draw_wifi_list(&mut self, c: &mut Canvas, x0: f32, top: f32, data: &ControlData) {
@@ -189,6 +190,7 @@ impl Shell {
                 widgets::row(c, &format!("row.{i}"), [x, y, 348.0, ROW], self.card.hovered.as_ref() == Some(&target));
             }
             self.card.hits.push(target, [x, y, 348.0, ROW]);
+            self.card.hits.round([x, y, 348.0, ROW], 12.0);
             c.icon(&format!("row.{i}.signal"), signal_icon(net.strength), x + 12.0, y + 12.0);
             let width = if net.secured { 268.0 } else { 294.0 };
             let weight = if open { 500 } else { 400 };
@@ -211,7 +213,7 @@ impl Shell {
         let input = [x + 12.0, y + 73.0, 324.0, 38.0];
         let focused = self.card.wifi.input_focused;
         let state = self.card.wifi.input.clone();
-        widgets::text_input(c, &format!("row.{i}.password"), input, &state, focused);
+        widgets::text_input(c, &format!("row.{i}.password"), input, &state, focused, self.ringed(&Target::Password));
         self.card.hits.push(Target::Password, input);
         let connect_w = c.measure("Connect", 12.0, 500, 0.0) + 28.0;
         let cancel_w = c.measure("Cancel", 12.0, 500, 0.0) + 28.0;
@@ -221,7 +223,9 @@ impl Shell {
         widgets::button(c, &format!("row.{i}.cancel"), cancel, 9.0, Style::Secondary, "Cancel", 12.0, 500, hovered == Some(Target::Cancel));
         widgets::button(c, &format!("row.{i}.connect"), connect, 9.0, Style::Accent, "Connect", 12.0, 500, hovered == Some(Target::Connect));
         self.card.hits.push(Target::Cancel, cancel);
+        self.card.hits.round(cancel, 9.0);
         self.card.hits.push(Target::Connect, connect);
+        self.card.hits.round(connect, 9.0);
     }
 
     fn draw_wifi_links(&mut self, c: &mut Canvas, x0: f32, top: f32) {
@@ -233,17 +237,30 @@ impl Shell {
         let settings = [x0 + 360.0 - settings_w, top, settings_w, 28.0];
         widgets::button(c, "settings", settings, 0.0, Style::Text, "Network settings", 12.0, 400, hovered == Some(Target::NetworkSettings));
         self.card.hits.push(Target::HiddenNetwork, hidden);
+        self.card.hits.round(widgets::beside(hidden), 8.0);
         self.card.hits.push(Target::NetworkSettings, settings);
+        self.card.hits.round(widgets::beside(settings), 8.0);
     }
 
     fn launch_network_settings(&mut self) {
         self.ask(Request::Launch(crate::module::ModuleId::Network));
     }
 
+    /// The open row closes. The keys go on from it.
+    pub(crate) fn wifi_fold(&mut self) {
+        self.card.wifi.input_focused = false;
+        if let Some(ssid) = self.card.wifi.expanded.take() {
+            self.jump_to(Target::Network(ssid));
+        }
+    }
+
+    pub(crate) fn wifi_password_focused(&self) -> bool {
+        self.orb_expanded() && self.card.top() == Panel::Wifi && self.card.wifi.input_focused
+    }
+
     /// Asks to join; the host shows the network as "Connecting…" at once.
     fn wifi_join(&mut self, request: WifiRequest) {
-        self.card.wifi.expanded = None;
-        self.card.wifi.input_focused = false;
+        self.wifi_fold();
         self.ask(Request::Wifi(request));
     }
 
@@ -272,10 +289,7 @@ impl Shell {
                 }
             }
             Target::Password => self.card.wifi.input_focused = true,
-            Target::Cancel => {
-                self.card.wifi.expanded = None;
-                self.card.wifi.input_focused = false;
-            }
+            Target::Cancel => self.wifi_fold(),
             Target::Connect => self.wifi_connect_expanded(),
             Target::HiddenNetwork => self.card_note("Hidden network"),
             Target::NetworkSettings => self.launch_network_settings(),
@@ -303,8 +317,7 @@ impl Shell {
     /// placeholder-note line says so.
     pub fn wifi_failed(&mut self, ssid: String) {
         if self.card.wifi.expanded.as_deref() == Some(ssid.as_str()) {
-            self.card.wifi.expanded = None;
-            self.card.wifi.input_focused = false;
+            self.wifi_fold();
         }
         if self.orb_expanded() {
             self.card_message(format!("Couldn't connect to {ssid}"));

@@ -151,6 +151,7 @@ impl Shell {
                 runs.push(Run::text(app.clone(), 500, color).id(format!("sign.{i}.app")).underline());
                 if let Some(goes) = sign.goes {
                     self.card.hits.push(goes, [left, y + 14.5, c.measure(&app, 12.5, 500, 0.0), 17.0]);
+                    self.card.hits.round([left - 2.0, y + 13.5, c.measure(&app, 12.5, 500, 0.0) + 4.0, 19.0], 6.0);
                 }
             }
             let text = if runs.is_empty() { sign.text } else { format!(" {}", sign.text) };
@@ -167,6 +168,7 @@ impl Shell {
             c.plate(&format!("sign.{i}.stop"), stop, 9.0, if watched { Tone::WatchedKey } else { Tone::Key });
             widgets::centred_text(c, &format!("sign.{i}.stop"), "Stop", stop, 12.0, 500, color);
             self.card.hits.push(stops, stop);
+            self.card.hits.round(stop, 9.0);
         }
     }
 
@@ -188,6 +190,7 @@ impl Shell {
             c.pixmap(&format!("tray.icon.{i}"), &entry.key, [x + 7.0, top + 7.0, 18.0, 18.0]);
             if let Some(id) = entry.module.clone() {
                 self.card.hits.push(target, rect);
+                self.card.hits.round(rect, 9.0);
                 self.module_slots.push((id, rect));
             }
         }
@@ -214,6 +217,7 @@ impl Shell {
             let w = c.measure(&label, 11.5, 500, 0.0);
             c.text(&format!("dest.{name}.label"), &label, x + (81.0 - w) * 0.5, top + 35.0, 11.5, 500, 0.0, Tone::Quiet.rgba());
             self.card.hits.push(target, rect);
+            self.card.hits.round(rect, 14.0);
         }
     }
 
@@ -255,8 +259,10 @@ impl Shell {
             widgets::chip(c, "tile.wifi.chip", ring_box, chip_color(data.wifi_on, chip_hover));
             if !data.wifi_blocked {
                 self.hit(c, "tile.wifi.chip.hit", Target::WifiChip, ring_box);
+                self.card.hits.round(ring_box, 19.0);
             }
             self.hit(c, "tile.wifi.text.hit", Target::WifiText, [x + 48.0, y, 122.0, 58.0]);
+            self.card.hits.round([x, y, TILE, 58.0], 14.0);
         }
 
         // Bluetooth: the chip toggles the adapter (not when hard-blocked), the text pushes the panel.
@@ -276,8 +282,10 @@ impl Shell {
             widgets::chip(c, "tile.bluetooth.chip", ring_box, chip_color(on, chip_hover));
             if !data.bluetooth_blocked {
                 self.hit(c, "tile.bluetooth.chip.hit", Target::BluetoothChip, ring_box);
+                self.card.hits.round(ring_box, 19.0);
             }
             self.hit(c, "tile.bluetooth.text.hit", Target::BluetoothText, [x + 48.0, y, 122.0, 58.0]);
+            self.card.hits.round([x, y, TILE, 58.0], 14.0);
         }
 
         // Battery, or without one the power mode; with neither, Focus has the row.
@@ -291,6 +299,7 @@ impl Shell {
             c.icon_with("tile.power-mode.icon", icon, x + 20.5, y + 20.5, &[(Tone::Bare, Tone::Text)]);
             widgets::chip(c, "tile.power-mode.chip", [x + 10.0, y + 10.0, 38.0, 38.0], Tone::Key);
             self.card.hits.push(Target::Battery, [x, y, TILE, 58.0]);
+            self.card.hits.round([x, y, TILE, 58.0], 14.0);
         } else {
             focus_place = [x, y, 178.0 + TILE];
         }
@@ -302,6 +311,7 @@ impl Shell {
         let ring_box = [x + 10.0, y + 10.0, 38.0, 38.0];
         widgets::chip(c, "tile.focus.chip", ring_box, chip_color(focus, false));
         self.card.hits.push(Target::Focus, [x, y, width, 58.0]);
+        self.card.hits.round([x, y, width, 58.0], 14.0);
     }
 
     /// A tile whose service is absent: "Unavailable" on a `#2B3037` chip with no ring; the chip
@@ -310,6 +320,7 @@ impl Shell {
         self.draw_tile(c, [x, y], id, false, title, "Unavailable", true, &text);
         widgets::chip(c, &format!("tile.{id}.chip"), [x + 10.0, y + 10.0, 38.0, 38.0], Tone::Key);
         self.hit(c, &format!("tile.{id}.text.hit"), text, [x + 48.0, y, 122.0, 58.0]);
+        self.card.hits.round([x, y, TILE, 58.0], 14.0);
     }
 
     fn draw_battery_tile(&mut self, c: &mut Canvas, x: f32, y: f32, battery: &crate::control::Battery) {
@@ -320,6 +331,7 @@ impl Shell {
         widgets::ring(c, "tile.battery.ring", ring_box, level, arc);
         widgets::chip(c, "tile.battery.chip", ring_box, Tone::Key);
         self.card.hits.push(Target::Battery, [x, y, TILE, 58.0]);
+        self.card.hits.round([x, y, TILE, 58.0], 14.0);
     }
 
     fn draw_toggles(&mut self, c: &mut Canvas, x0: f32, top: f32) {
@@ -347,6 +359,7 @@ impl Shell {
             let w = c.measure(label, 11.0, 400, 0.0);
             c.text(&format!("toggle.{id}.label"), label, x + (81.0 - w) * 0.5, top + 50.0, 11.0, 400, 0.0, color);
             self.hit(c, &format!("toggle.{id}.hit"), target, [x, top, 81.0, 65.0]);
+            self.card.hits.round(circle, 22.0);
         }
     }
 
@@ -357,6 +370,7 @@ impl Shell {
         let slider = if data.muted { widgets::slider_off } else { widgets::slider };
         slider(c, "slider.volume", track, data.volume);
         self.card.hits.push(Target::Slider(Slider::Volume), [track[0] - 8.0, row, track[2] + 16.0, 34.0]);
+        self.card.hits.round(crate::panels::slider_ring(track), 10.0);
         self.draw_slider_link(c, ("slider.volume.output", "slider.volume.chevron"), x0, row, &data.output, Target::Output);
 
         if let Some(brightness) = data.brightness {
@@ -365,6 +379,7 @@ impl Shell {
             let track = [x0 + 50.0, row + 14.0, 224.0, 6.0];
             widgets::slider(c, "slider.brightness", track, brightness);
             self.card.hits.push(Target::Slider(Slider::Brightness), [track[0] - 8.0, row, track[2] + 16.0, 34.0]);
+            self.card.hits.round(crate::panels::slider_ring(track), 10.0);
             let ids = ("slider.brightness.link", "slider.brightness.chevron");
             self.draw_slider_link(c, ids, x0, row, &data.display, Target::Display);
         }
@@ -384,6 +399,7 @@ impl Shell {
                 c.plate(&format!("{id}.plate"), [x - 4.0, y - 4.0, 26.0, 26.0], 13.0, Tone::Key);
             }
             self.card.hits.push(target, hit);
+            self.card.hits.round([x - 5.0, y - 5.0, 28.0, 28.0], 9.0);
             c.edge([x - 5.0, y - 5.0, 28.0, 28.0], 9.0, Edge::Plain);
         }
         c.icon(id, icon, x, y);
@@ -399,8 +415,10 @@ impl Shell {
         let color = widgets::fill(Tone::Quiet, self.hovering(&target)).rgba();
         c.text(ids.0, &label, text_x, link[1], 11.5, 400, 0.0, color);
         c.icon(ids.1, "chevron-small", chevron_x, row + 10.5);
-        c.edge([text_x - 7.0, link[1] - 6.0, link[0] + link[2] - text_x + 11.0, 27.0], 8.0, Edge::Plain);
+        let round = [text_x - 7.0, link[1] - 6.0, link[0] + link[2] - text_x + 11.0, 27.0];
+        c.edge(round, 8.0, Edge::Plain);
         self.card.hits.push(target, link);
+        self.card.hits.round(round, 8.0);
     }
 
     /// The Foot: time and date beside the orb, with Settings and Power when `actions`.
@@ -429,14 +447,16 @@ impl Shell {
         let saved = c.alpha;
         c.alpha *= 1.0 - covered;
         c.text("foot.time", &time, time_x, top - 0.19, 28.0, 300, 0.5, Tone::Text.rgba());
-        let calendar = Target::Destination(Destination::Calendar);
-        let color = widgets::fill(Tone::Quiet, leads && self.hovering(&calendar)).rgba();
+        let lit = self.hovering(&Target::Date) || self.hovering(&Target::Destination(Destination::Calendar));
+        let color = widgets::fill(Tone::Quiet, leads && lit).rgba();
         c.text("foot.date", date, date_x, top + 35.17, 12.5, 400, 0.0, color);
         if leads {
             c.icon("foot.date.chevron", "chevron-small", chevron_x, top + 37.17);
             if covered < 0.5 {
-                c.edge([date_x - 7.0, top + 33.0, chevron_x + 20.0 - date_x, 22.0], 8.0, Edge::Plain);
-                self.card.hits.push(calendar, [date_x, top, chevron_x + 13.0 - date_x, 56.0]);
+                let round = [date_x - 7.0, top + 33.0, chevron_x + 20.0 - date_x, 22.0];
+                c.edge(round, 8.0, Edge::Plain);
+                self.card.hits.push(Target::Date, [date_x, top, chevron_x + 13.0 - date_x, 56.0]);
+                self.card.hits.round(round, 8.0);
             }
         }
         if !actions {
@@ -450,6 +470,7 @@ impl Shell {
             c.icon(&format!("{id}.icon"), icon, rect[0] + 9.5, rect[1] + 9.5);
             if covered < 0.5 {
                 self.card.hits.push(target, rect);
+                self.card.hits.round(rect, 11.0);
             }
         }
         c.alpha = saved;
@@ -464,6 +485,7 @@ impl Shell {
                 Destination::Windows => Panel::Windows,
                 Destination::Map => Panel::Map,
             }),
+            Target::Date => self.card_push(Panel::Calendar),
             Target::BluetoothText => self.card_push(Panel::Bluetooth),
             Target::Battery => self.card_push(Panel::Battery),
             Target::Output => self.card_push(Panel::Sound),

@@ -30,6 +30,7 @@ fn menu(items: Vec<MenuNode>) -> OpenMenu {
         },
         trail: Vec::new(),
         highlighted: None,
+        by_keys: false,
         anchor: [0.0; 4],
     }
 }

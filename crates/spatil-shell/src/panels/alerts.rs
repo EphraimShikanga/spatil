@@ -27,6 +27,15 @@ enum Section {
 /// The empty and absent lines sit at the cards' text edge, where the list they replace would be.
 const LIST_TEXT: f32 = 70.0;
 
+fn known_as(alert: &Alert) -> String {
+    // The sample's have no number.
+    if alert.id > 0 { format!("alert {}", alert.id) } else { format!("alert {} {}", alert.app, alert.title) }
+}
+
+fn alert_target(i: usize, alert: &Alert) -> Target {
+    if alert.stacked.is_empty() { Target::AlertBody(i) } else { Target::AlertStack(i) }
+}
+
 impl Shell {
     /// The Alerts cards: the live ones, or the demo's.
     pub fn alert_cards(&self) -> Vec<Alert> {
@@ -35,6 +44,17 @@ impl Shell {
             Source::Demo => self.demo.alerts.clone(),
             Source::Absent => Vec::new(),
         }
+    }
+
+    /// What an alert is called, wherever it stands in the list.
+    pub(crate) fn alert_name(&self, i: usize) -> Option<String> {
+        self.alert_cards().get(i).map(known_as)
+    }
+
+    /// The card the alert called `name` is on, or is stacked under.
+    pub(crate) fn alert_called(&self, name: &str) -> Option<Target> {
+        let has = |alert: &Alert| known_as(alert) == name || alert.stacked.iter().any(|under| known_as(under) == name);
+        self.alert_cards().iter().position(has).map(|i| alert_target(i, &self.alert_cards()[i]))
     }
 
     pub fn earlier_rows(&self) -> Vec<EarlierAlert> {
@@ -167,9 +187,10 @@ impl Shell {
             c.log_as(&format!("stack.{i}.sliver.1"), [x0 + 34.0, bottom - 20.0, 312.0, 20.0]);
             c.log_as(&format!("stack.{i}.sliver.0"), [x0 + 25.0, bottom - 25.0, 330.0, 20.0]);
         }
-        let target = if alert.stacked.is_empty() { Target::AlertBody(i) } else { Target::AlertStack(i) };
+        let target = alert_target(i, alert);
         c.plate(&format!("alert.{i}"), rect, 14.0, Tone::Plate);
         self.card.hits.push(target, rect);
+        self.card.hits.round(rect, 14.0);
         let (cx, cy) = (x0 + 28.0, top + 12.0);
         c.plate(&format!("alert.{i}.chip"), [cx, cy, 30.0, 30.0], 9.0, Tone::Key);
         match &alert.pixmap {
@@ -208,6 +229,7 @@ impl Shell {
                 let style = if a == 0 { Style::Primary } else { Style::Secondary };
                 widgets::button(c, &format!("alert.{i}.action.{a}"), r, 9.0, style, label, 12.0, 500, hover);
                 self.card.hits.push(t, r);
+                self.card.hits.round(r, 9.0);
                 bx += w + 8.0;
             }
         }
@@ -218,6 +240,14 @@ impl Shell {
             Source::Live => self.alerts_activate_live(target),
             Source::Demo => self.alerts_activate_demo(target),
             Source::Absent => {}
+        }
+    }
+
+    pub(crate) fn clear_alert(&mut self, i: usize) {
+        match self.panel_source(Panel::Alerts) {
+            Source::Live => self.ask(Request::Alerts(AlertRequest::Clear(i))),
+            Source::Demo if i < self.demo.alerts.len() => drop(self.demo.alerts.remove(i)),
+            _ => {}
         }
     }
 

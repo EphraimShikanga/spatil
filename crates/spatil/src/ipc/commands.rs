@@ -286,6 +286,10 @@ impl SpatilState {
                 (Some(way @ ("down" | "up")), [code]) => self.debug_key(*code as u32, way == "down"),
                 _ => tracing::warn!("debug_key needs text down or up and args [code]; got {cmd:?}"),
             },
+            "debug_samples" => match self.backend.native() {
+                true => tracing::warn!("debug_samples is nested only"),
+                false => self.shell_do(|f| f.use_samples()),
+            },
             "debug_drawer" => match self.backend.native() {
                 true => tracing::warn!("debug_drawer is nested only"),
                 false => self.broadcast_event(&SpatilEvent::with_data("debug_drawer", self.drawer_contents())),

@@ -11,6 +11,7 @@ use spatil_hud::orb::Band;
 use crate::system::Request;
 use spatil_hud::render::HudRenderer;
 use crate::module::ModuleId;
+use crate::keys::CardKeys;
 use crate::scroll::Scroll;
 use crate::{Next, Shell};
 
@@ -109,6 +110,8 @@ pub enum Target {
     Settings,
     Apps,
     Power,
+    /// The date beside the orb, which opens the Calendar too.
+    Date,
     Back,
     WifiSwitch,
     Disconnect,
@@ -144,6 +147,7 @@ pub enum Target {
     AlertBody(usize),
     MonthPrev,
     MonthNext,
+    CalendarDay(crate::system::Date),
     EventJoin(usize),
     WindowThumb(usize, usize),
     BringHere(usize),
@@ -213,6 +217,8 @@ pub struct CardRuntime {
     pub switches: spatil_hud::widgets::Switches,
     /// The month the Calendar shows, when moved off today's.
     pub calendar: Option<(i32, u32)>,
+    /// The day whose events are listed, in place of what comes next.
+    pub calendar_day: Option<crate::system::Date>,
     pub map_pose: crate::panels::map::MapPose,
     /// A press in the Map's well: where it began, the yaw then, and whether it has moved.
     pub map_drag: Option<(f64, f32, bool)>,
@@ -224,8 +230,7 @@ pub struct CardRuntime {
     /// The power key opened the Session panel, so Escape there closes the card.
     pub power_opened: bool,
     pub displays: crate::panels::displays::DisplaysUi,
-    /// Where the keys are in the Capture panel, while it has them.
-    pub(crate) capture_at: Option<Target>,
+    pub(crate) keys: CardKeys,
     pub(crate) scroll: Scroll,
 }
 
@@ -254,6 +259,7 @@ impl Default for CardRuntime {
             keep_awake: false,
             switches: Default::default(),
             calendar: None,
+            calendar_day: None,
             map_pose: Default::default(),
             map_drag: None,
             map_quads: Vec::new(),
@@ -261,7 +267,7 @@ impl Default for CardRuntime {
             voice: Eased::default(),
             power_opened: false,
             displays: Default::default(),
-            capture_at: None,
+            keys: CardKeys::default(),
             scroll: Scroll::default(),
         }
     }
@@ -295,6 +301,7 @@ impl CardRuntime {
             return false;
         }
         self.stack.pop();
+        self.displays.held = None;
         self.height_from = self.height;
         self.wifi.expanded = None;
         self.wifi.input_focused = false;
@@ -314,6 +321,7 @@ impl CardRuntime {
         self.dragging = None;
         self.power_opened = false;
         self.displays.drag = None;
+        self.displays.held = None;
         self.scroll.reset();
     }
 }
@@ -393,7 +401,7 @@ impl Shell {
             self.card.band_from = [rect[0] - base[0], rect[1] - base[1], rect[2], rect[3]];
         }
         self.card.push(panel);
-        self.card.capture_at = None;
+        self.card.displays.held = None;
         if panel == Panel::Session {
             self.demo.confirm = None;
         }
@@ -401,7 +409,7 @@ impl Shell {
             self.card.map_pose = Default::default();
         }
         if panel == Panel::Calendar {
-            self.card.calendar = None;
+            (self.card.calendar, self.card.calendar_day) = (None, None);
         }
         if panel == Panel::Displays {
             self.card.displays.selected = None;
@@ -413,27 +421,19 @@ impl Shell {
         }
     }
 
-    /// Esc: the open password row first, then one level back, then closed.
+    /// Esc: what the keys hold first, the open password row, then one level back, then closed.
     pub fn card_escape(&mut self) {
+        if self.card.displays.held.take().is_some() {
+            return;
+        }
+        self.forget_waiting_keys();
         if self.card.wifi.expanded.is_some() {
-            self.card.wifi.expanded = None;
-            self.card.wifi.input_focused = false;
+            self.wifi_fold();
         } else if self.card.power_opened && self.card.top() == Panel::Session {
             self.close_orb();
         } else if !self.card.back() {
             self.close_orb();
         }
-    }
-
-    /// Gives the panel on top the keys, if it can be used with them.
-    pub fn use_panel_by_keys(&mut self) {
-        if self.card.top() == Panel::Capture && self.sources.capture == crate::Source::Live {
-            self.capture_take_keys();
-        }
-    }
-
-    pub fn panel_has_keys(&self) -> bool {
-        self.orb_expanded() && self.card.top() == Panel::Capture && self.card.capture_at.is_some()
     }
 
     pub fn hud_input_focused(&self) -> bool {
@@ -451,6 +451,12 @@ impl Shell {
         if self.password.is_open() {
             return self.password_field();
         }
+        if self.wifi_password_focused() {
+            return self.card_target_rect(&Target::Password);
+        }
+        if self.panel_has_keys() && !self.hud_input_focused() {
+            return self.keys_place();
+        }
         self.caret.filter(|_| self.drawer.is_open() || self.hud_input_focused())
     }
 
@@ -461,10 +467,7 @@ impl Shell {
         }
         match self.card.wifi.input.key(key) {
             InputOutcome::Submit => self.wifi_connect_expanded(),
-            InputOutcome::Cancel => {
-                self.card.wifi.expanded = None;
-                self.card.wifi.input_focused = false;
-            }
+            InputOutcome::Cancel => self.wifi_fold(),
             _ => {}
         }
     }
@@ -507,6 +510,8 @@ impl Shell {
         if target != Target::Password {
             self.card.wifi.input_focused = false;
         }
+        // The keys go on from what was clicked.
+        self.jump_to(target.clone());
         match target {
             Target::Back => {
                 self.card.back();
@@ -608,6 +613,7 @@ impl Shell {
         moves |= self.card.voice.tick(voice as u8 as f32, stiffness, damping, dt);
         moves |= self.tick_agent_flow(dt_ms);
         moves |= self.tick_scroll(dt);
+        moves |= self.tick_keys(dt_ms);
         let passed = self.held_for(self.card.note.as_ref().is_some_and(|(_, age)| *age > 0.0), dt_ms);
         let card = &mut self.card;
         if let Some((_, age)) = card.note.as_mut() {
@@ -676,28 +682,11 @@ impl Shell {
         self.card.hits.push(Target::Surface, morph);
 
         let alpha = ease((t - 0.88) / 0.12) * self.card.content.value.clamp(0.0, 1.0);
-        let data = self.control_data();
         let mut canvas = Canvas::new(&self.theme.font, self.hud_log.enabled());
         canvas.alpha = alpha;
         if alpha > 0.01 {
-            let passes = self.card_passes(corner, full);
-            for pass in &passes {
-                self.begin_pass(&mut canvas, pass);
-                let whole = [full[0], pass.top, full[2], full[3] + self.panel_length(self.card.shown) - self.panel_height(self.card.shown)];
-                self.draw_shown(&mut canvas, whole, corner, &data);
-            }
-            if let Some(scrolls) = passes.last() {
-                // What is drawn over it needs a canvas of its own: pixmaps are the last of theirs.
-                let over = Canvas::new(&self.theme.font, self.hud_log.enabled());
-                canvas.cut(Some(scrolls.sight));
-                self.commit_canvas(hud, std::mem::replace(&mut canvas, over));
-                canvas.alpha = alpha;
-                canvas.layer();
-                self.card.hits.cut(None);
-                self.draw_scroll(&mut canvas, scrolls.sight, full);
-            } else {
-                self.card.scroll.top = full[1];
-                self.draw_shown(&mut canvas, full, corner, &data);
+            if let Some(under) = self.draw_inside(&mut canvas, full, corner) {
+                self.commit_canvas(hud, under);
             }
             if self.card.voice.value > 0.002 {
                 let amount = self.card.voice.value.clamp(0.0, 1.0);
@@ -714,6 +703,35 @@ impl Shell {
         if self.hud_log.enabled() {
             self.log_card_surface(full);
         }
+    }
+
+    /// The panel, and the ring of the keys on it. Of one that scrolls, what lies under `c` comes back.
+    pub(crate) fn draw_inside(&mut self, c: &mut Canvas, full: [f32; 4], corner: Corner) -> Option<Canvas> {
+        let data = self.control_data();
+        let passes = self.card_passes(corner, full);
+        let Some(scrolls) = passes.last() else {
+            self.card.scroll.top = full[1];
+            self.draw_shown(c, full, corner, &data);
+            c.layer();
+            self.settle_keys(c, &[], full[1]);
+            return None;
+        };
+        for pass in &passes {
+            self.begin_pass(c, pass);
+            let whole = [full[0], pass.top, full[2], full[3] + self.panel_length(self.card.shown) - self.panel_height(self.card.shown)];
+            self.draw_shown(c, whole, corner, &data);
+        }
+        // What is drawn over it needs a canvas of its own: pixmaps are the last of theirs.
+        let mut over = Canvas::new(&self.theme.font, self.hud_log.enabled());
+        over.alpha = c.alpha;
+        c.cut(Some(scrolls.sight));
+        let under = std::mem::replace(c, over);
+        c.layer();
+        self.card.hits.cut(None);
+        self.settle_keys(c, &passes, full[1]);
+        c.layer();
+        self.draw_scroll(c, scrolls.sight, full);
+        Some(under)
     }
 
     fn draw_shown(&mut self, c: &mut Canvas, card: [f32; 4], corner: Corner, data: &crate::control::ControlData) {
@@ -790,6 +808,7 @@ impl Shell {
             "shown": format!("{:?}", self.card.shown),
             "hovered": self.card.hovered.as_ref().map(|t| format!("{t:?}")),
             "scroll": self.scroll_report(),
+            "keys": self.keys_report(),
             "note": self.card.note.as_ref().map(|(t, _)| t.clone()),
             "wifi_expanded": self.card.wifi.expanded,
             "input_focused": self.card.wifi.input_focused,

@@ -220,6 +220,7 @@ impl Shell {
         widgets::button(c, &format!("dev.{n}.action"), rect, 9.0, Style::Icon(Some(button)), device.action, 12.0, 500, hover);
         if device.enabled {
             self.card.hits.push(target, rect);
+            self.card.hits.round(rect, 9.0);
         }
     }
 

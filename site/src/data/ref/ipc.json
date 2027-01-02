@@ -836,6 +836,24 @@
         {
           "aliases": [],
           "args": null,
+          "example": "spatil msg debug_samples",
+          "json": {
+            "args": [],
+            "command": "debug_samples",
+            "lines": [],
+            "text": null,
+            "window_id": null
+          },
+          "lines": null,
+          "name": "debug_samples",
+          "reply": null,
+          "summary": "Nested only: the control centre shows the design's sample data, and nothing in it reaches the computer.",
+          "text": null,
+          "window": null
+        },
+        {
+          "aliases": [],
+          "args": null,
           "example": "spatil msg debug_drawer",
           "json": {
             "args": [],

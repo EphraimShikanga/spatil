@@ -9,6 +9,7 @@ use spatil_hud::widgets::self;
 
 use crate::Shell;
 use crate::card::{Panel, Slider, Target};
+use crate::keys::PanelKey;
 use crate::panels::{self, HeadEnd};
 use crate::sample::Source;
 use crate::system::{DisplayRequest, Displays, Request, Screen};
@@ -44,8 +45,43 @@ pub enum DisplayDrag {
     Dot { from: [f64; 2], to: [f64; 2] },
 }
 
+/// What the keys have picked up, and where it would be put down.
+#[derive(Debug, Clone, PartialEq)]
+pub enum Held {
+    Slab { name: String, place: [i32; 2] },
+    /// The orb, over the screen of this name.
+    Dot { over: String },
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Side {
+    Left,
+    Right,
+    Up,
+    Down,
+}
+
+impl Side {
+    pub const ALL: [Self; 4] = [Self::Left, Self::Right, Self::Up, Self::Down];
+
+    /// How far `to` lies on this side of `from`, and how far off the straight way.
+    fn of(self, from: [i32; 2], to: [i32; 2]) -> (i32, i32) {
+        let (dx, dy) = (to[0] - from[0], to[1] - from[1]);
+        match self {
+            Self::Left => (-dx, dy.abs()),
+            Self::Right => (dx, dy.abs()),
+            Self::Up => (-dy, dx.abs()),
+            Self::Down => (dy, dx.abs()),
+        }
+    }
+}
+
+/// What the keys do while something is picked up, in place of the line about the model.
+const HELD: &str = "Arrows move it. Enter puts it down, Escape leaves it.";
+
 #[derive(Debug, Default)]
 pub struct DisplaysUi {
+    pub(crate) held: Option<Held>,
     /// The chosen screen by name, once the user has picked one.
     pub selected: Option<String>,
     pub drag: Option<DisplayDrag>,
@@ -123,6 +159,26 @@ pub fn snap(screens: &[Screen], index: usize, wanted: [i32; 2]) -> [i32; 2] {
     best.map_or([me.rect[0], me.rect[1]], |(spot, _)| spot)
 }
 
+/// The next place on `side` for a screen that is moved by key: edge to edge with another, in line with it.
+fn spot_beside(screens: &[Screen], index: usize, side: Side) -> Option<[i32; 2]> {
+    let [x, y, w, h] = screens[index].rect;
+    let others = || screens.iter().enumerate().filter(move |(i, _)| *i != index).map(|(_, screen)| screen.rect);
+    let free = |spot: &[i32; 2]| others().all(|[ox, oy, ow, oh]| spot[0] >= ox + ow || spot[0] + w <= ox || spot[1] >= oy + oh || spot[1] + h <= oy);
+    let spots = others().flat_map(|[ox, oy, ow, oh]| {
+        let beside = [ox - w, ox + ow].into_iter().flat_map(move |x| [oy, oy + oh - h].map(|y| [x, y]));
+        beside.chain([oy - h, oy + oh].into_iter().flat_map(move |y| [ox, ox + ow - w].map(|x| [x, y])))
+    });
+    let way = |spot: &[i32; 2]| side.of([x, y], *spot);
+    spots.filter(free).filter(|spot| way(spot).0 > 0).min_by_key(|spot| (way(spot).1, way(spot).0))
+}
+
+/// The screen on `side` of the one at `index`.
+fn screen_beside(screens: &[Screen], index: usize, side: Side) -> Option<usize> {
+    let middle = |r: [i32; 4]| [r[0] + r[2] / 2, r[1] + r[3] / 2];
+    let way = |i: &usize| side.of(middle(screens[index].rect), middle(screens[*i].rect));
+    (0..screens.len()).filter(|i| way(i).0 > 0).min_by_key(|i| (way(i).1, way(i).0))
+}
+
 fn percent_label(scale: f64) -> String {
     format!("{}%", (scale * 100.0).round() as i32)
 }
@@ -161,7 +217,8 @@ impl Shell {
     pub fn draw_displays(&mut self, c: &mut Canvas, card: [f32; 4], corner: Corner) {
         let x0 = card[0];
         let data = self.control_data();
-        let d = self.displays_shown();
+        let d = self.displays_with_held();
+        let held = self.card.displays.held.is_some();
         let selected = self.display_selected(&d);
         for (section, top, _) in panels::place(corner, card, &self.displays_sections(), Section::Foot, 12.0) {
             match section {
@@ -178,8 +235,9 @@ impl Shell {
                         c.icon_with(&format!("model.{i}.icon"), icon, r[0] + (r[2] - 20.0) * 0.5, r[1] + 8.0, &[(Tone::Quiet, color)]);
                         widgets::centred_text(c, &format!("model.{i}"), label, [r[0], r[1] + 29.0, r[2], 15.0], 11.5, 500, paint(color));
                         self.card.hits.push(Target::DisplayModel(i), r);
+                        self.card.hits.round(r, 10.0);
                     }
-                    c.text("model.detail", MODELS[chosen].3, x0 + 20.0, top + 64.0, 11.5, 400, 0.0, Tone::Quiet.rgba());
+                    c.text("model.detail", if held { HELD } else { MODELS[chosen].3 }, x0 + 20.0, top + 64.0, 11.5, 400, 0.0, Tone::Quiet.rgba());
                 }
                 Section::Foot => self.draw_foot(c, x0, top, corner, &data.date, false),
             }
@@ -224,12 +282,21 @@ impl Shell {
             let bounds = css3d::bounds(&at.corners(sw as f64, sh as f64));
             self.card.displays.slabs[i] = bounds;
             self.card.hits.push(Target::DisplaySlab(i), bounds);
+            self.card.hits.round(bounds, 4.0);
+            if matches!(&self.card.displays.held, Some(Held::Slab { name, .. }) if *name == d.screens[i].name) {
+                self.draw_ways(c, &d.screens, i, bounds);
+            }
             if d.screens[i].orb && !matches!(drag, Some(DisplayDrag::Dot { .. })) {
                 let dot = at.mul(&M4::translate((sw - 13.0) as f64, (sh - 13.0) as f64, 0.0));
                 self.projected(c, &format!("slab.{i}.orb"), &dot, 9.0, 9.0, |r| PanelInstance::fill(r, 4.5, Tone::Card.rgba()), Some(Tone::Card.rgba()));
                 self.projected(c, &format!("slab.{i}.orb.ring"), &dot, 9.0, 9.0, |r| PanelInstance::ring(r, 4.5, 1.3, Tone::Text.rgba()), None);
                 let b = css3d::bounds(&dot.corners(9.0, 9.0));
-                self.card.hits.push(Target::DisplayDot, [b[0] - 6.0, b[1] - 6.0, b[2] + 12.0, b[3] + 12.0]);
+                let around = [b[0] - 6.0, b[1] - 6.0, b[2] + 12.0, b[3] + 12.0];
+                self.card.hits.push(Target::DisplayDot, around);
+                self.card.hits.round([b[0] - 1.0, b[1] - 1.0, b[2] + 2.0, b[3] + 2.0], 6.0);
+                if matches!(self.card.displays.held, Some(Held::Dot { .. })) {
+                    self.draw_ways(c, &d.screens, i, b);
+                }
             }
         }
         if let Some(DisplayDrag::Dot { to, .. }) = drag {
@@ -251,6 +318,106 @@ impl Shell {
         }
     }
 
+    /// An arrow on each side something picked up can go to.
+    fn draw_ways(&self, c: &mut Canvas, screens: &[Screen], index: usize, [x, y, w, h]: [f32; 4]) {
+        let slab = matches!(self.card.displays.held, Some(Held::Slab { .. }));
+        let (off, _) = widgets::ring_size();
+        let ink = spatil_hud::hudlog::hex(Tone::AccentLine.rgba());
+        for side in Side::ALL {
+            let goes = if slab { spot_beside(screens, index, side).is_some() } else { screen_beside(screens, index, side).is_some() };
+            if !goes {
+                continue;
+            }
+            let (at, points) = match side {
+                Side::Left => ([x - off - 8.0, y + h * 0.5 - 5.0], "5,0 5,10 0,5"),
+                Side::Right => ([x + w + off - 2.0, y + h * 0.5 - 5.0], "5,0 5,10 10,5"),
+                Side::Up => ([x + w * 0.5 - 5.0, y - off - 8.0], "0,5 10,5 5,0"),
+                Side::Down => ([x + w * 0.5 - 5.0, y + h + off - 2.0], "0,5 10,5 5,10"),
+            };
+            let arrow = format!(r#"<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10" viewBox="0 0 10 10"><polygon points="{points}" fill="{ink}"/></svg>"#);
+            c.svg(&format!("held.{side:?}"), arrow, [at[0], at[1], 10.0, 10.0]);
+        }
+    }
+
+    /// The screens as they would be if what is picked up were put down.
+    fn displays_with_held(&self) -> Displays {
+        let mut d = self.displays_shown();
+        match &self.card.displays.held {
+            Some(Held::Slab { name, place }) => {
+                if let Some(screen) = d.screens.iter_mut().find(|screen| screen.name == *name) {
+                    [screen.rect[0], screen.rect[1]] = *place;
+                }
+            }
+            Some(Held::Dot { over }) => d.screens.iter_mut().for_each(|screen| screen.orb = screen.name == *over),
+            None => {}
+        }
+        d
+    }
+
+    pub(crate) fn display_name(&self, i: usize) -> Option<String> {
+        self.displays_shown().screens.get(i).map(|screen| screen.name.clone())
+    }
+
+    pub(crate) fn displays_chosen(&self) -> Vec<Target> {
+        let d = self.displays_shown();
+        let scale = d.screens.get(self.display_selected(&d)).and_then(|screen| SCALES.iter().position(|s| (s - screen.scale).abs() < 0.01));
+        let model = MODELS.iter().position(|m| m.0 == d.model);
+        [Some(Target::DisplaySlab(self.display_selected(&d))), scale.map(Target::DisplayScale), model.map(Target::DisplayModel)].into_iter().flatten().collect()
+    }
+
+    /// Enter on a screen chooses it and picks it up; on the dot it picks up the orb. One screen can go nowhere.
+    pub(crate) fn pick_up_display(&mut self, target: &Target) {
+        let d = self.displays_shown();
+        let several = d.screens.len() > 1;
+        match target {
+            Target::DisplaySlab(i) => {
+                let Some(screen) = d.screens.get(*i) else { return };
+                self.card.displays.selected = Some(screen.name.clone());
+                self.card.displays.held = several.then(|| Held::Slab { name: screen.name.clone(), place: [screen.rect[0], screen.rect[1]] });
+            }
+            _ => self.card.displays.held = d.screens.iter().find(|screen| screen.orb && several).map(|screen| Held::Dot { over: screen.name.clone() }),
+        }
+    }
+
+    /// True: the key was for what is picked up.
+    pub(crate) fn held_display_key(&mut self, key: PanelKey) -> bool {
+        let Some(held) = self.card.displays.held.clone() else { return false };
+        let d = self.displays_with_held();
+        let at = |name: &str| d.screens.iter().position(|screen| screen.name == name);
+        let side = match key {
+            PanelKey::Left => Side::Left,
+            PanelKey::Right => Side::Right,
+            PanelKey::Up => Side::Up,
+            PanelKey::Down => Side::Down,
+            PanelKey::Press => {
+                self.card.displays.held = None;
+                let was = self.displays_shown();
+                match held {
+                    Held::Slab { name, place } if was.screens.iter().any(|s| s.name == name && [s.rect[0], s.rect[1]] != place) => {
+                        self.display_request(DisplayRequest::Move(name, place));
+                    }
+                    Held::Dot { over } if was.screens.iter().any(|s| s.name == over && !s.orb) => self.display_request(DisplayRequest::Orb(over)),
+                    _ => {}
+                }
+                return true;
+            }
+            // Going elsewhere leaves it where it was.
+            PanelKey::Next | PanelKey::Previous => {
+                self.card.displays.held = None;
+                return false;
+            }
+            PanelKey::Delete | PanelKey::Menu => return true,
+        };
+        self.card.displays.held = Some(match held {
+            Held::Slab { name, place } => {
+                let place = at(&name).and_then(|i| spot_beside(&d.screens, i, side)).unwrap_or(place);
+                Held::Slab { name, place }
+            }
+            Held::Dot { over } => Held::Dot { over: at(&over).and_then(|i| screen_beside(&d.screens, i, side)).map_or(over, |i| d.screens[i].name.clone()) },
+        });
+        true
+    }
+
     fn draw_screen(&mut self, c: &mut Canvas, x0: f32, top: f32, screen: &Screen) {
         widgets::group(c, "screen.group", x0, top, 136.0);
         c.text("screen.name", &screen.label, x0 + 28.0, top + 9.5, 13.0, 500, 0.0, Tone::Text.rgba());
@@ -267,6 +434,7 @@ impl Shell {
         widgets::slider(c, "brightness", track, value);
         if screen.brightness.is_some() {
             self.card.hits.push(Target::Slider(Slider::Display), [track[0] - 8.0, row, track[2] + 16.0, 40.0]);
+            self.card.hits.round(panels::slider_ring(track), 10.0);
             let pct = format!("{}%", (value * 100.0).round() as i32);
             let w = c.measure(&pct, 11.5, 400, 0.0);
             c.text("brightness.percent", &pct, x0 + 352.0 - w, row + 12.5, 11.5, 400, 0.0, Tone::Quiet.rgba());
@@ -282,12 +450,14 @@ impl Shell {
             let color = paint(if Some(i) == chosen { Tone::Text } else { Tone::Quiet });
             widgets::centred_text(c, &format!("scale.{i}"), &percent_label(*scale), r, 11.5, 500, color);
             self.card.hits.push(Target::DisplayScale(i), r);
+            self.card.hits.round(r, 7.0);
         }
     }
 
     /// A press on a slab or the dot starts a drag; a slab released without moving is chosen.
     pub fn displays_press(&mut self, target: &Target, point: crate::geom::Point) {
         let at = [point.x, point.y];
+        self.card.displays.held = None;
         self.card.displays.drag = match target {
             Target::DisplaySlab(index) => Some(DisplayDrag::Slab { index: *index, from: at, to: at, moved: false }),
             Target::DisplayDot => Some(DisplayDrag::Dot { from: at, to: at }),

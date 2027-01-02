@@ -57,6 +57,14 @@ impl Shell {
         }
     }
 
+    pub(crate) fn sound_output_name(&self, i: usize) -> Option<String> {
+        self.sound_listing().outputs.get(i).map(|output| output.name.clone())
+    }
+
+    pub(crate) fn sound_app_name(&self, i: usize) -> Option<String> {
+        self.sound_listing().apps.get(i).map(|(app, _)| app.clone())
+    }
+
     fn sound_sections(&self) -> Vec<(Section, f32)> {
         if self.panel_source(Panel::Sound) == Source::Absent {
             return vec![(Section::Head, 40.0), (Section::Absent, widgets::EMPTY_ROW), (Section::Foot, 56.0)];
@@ -112,6 +120,7 @@ impl Shell {
                     let slider = if data.muted { widgets::slider_off } else { widgets::slider };
                     slider(c, "volume", track, data.volume);
                     self.card.hits.push(Target::Slider(Slider::Volume), [track[0] - 8.0, top, track[2] + 16.0, 34.0]);
+                    self.card.hits.round(panels::slider_ring(track), 10.0);
                     let pct = if data.muted { "Muted".to_string() } else { format!("{}%", percent(data.volume)) };
                     let w = c.measure(&pct, 11.5, 400, 0.0);
                     c.text("volume.percent", &pct, x0 + 360.0 - w, top + 9.5, 11.5, 400, 0.0, Tone::Quiet.rgba());
@@ -124,6 +133,7 @@ impl Shell {
                         let track = [x0 + 96.0, y + 14.0, 264.0, 4.0];
                         widgets::small_slider(c, &format!("app.{i}"), track, *volume);
                         self.card.hits.push(Target::Slider(Slider::App(i)), [track[0] - 6.0, y, track[2] + 12.0, 32.0]);
+                        self.card.hits.round(panels::slider_ring(track), 10.0);
                     }
                 }
                 Section::Input => {

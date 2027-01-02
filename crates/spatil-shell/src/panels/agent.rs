@@ -178,7 +178,9 @@ impl Shell {
                     let hover = self.hovering(&Target::PlanChange);
                     widgets::button(c, "change", change, 12.0, Style::Icon(Some(Tone::Key)), "Change", 13.0, 500, hover);
                     self.card.hits.push(Target::PlanDoIt, doit);
+                    self.card.hits.round(doit, 12.0);
                     self.card.hits.push(Target::PlanChange, change);
+                    self.card.hits.round(change, 12.0);
                 }
                 (Panel::AgentRun, 1) => self.draw_run(c, x0, top, h),
                 (Panel::AgentRun, 2) => {
@@ -190,6 +192,7 @@ impl Shell {
                     let hover = self.hovering(&Target::RunStop);
                     widgets::button(c, "stop", r, 11.0, Style::Icon(Some(Tone::Key)), "Stop", 12.5, 500, hover);
                     self.card.hits.push(Target::RunStop, r);
+                    self.card.hits.round(r, 11.0);
                 }
                 _ => {}
             }
@@ -209,6 +212,7 @@ impl Shell {
                 c.edge(r, 12.0, Edge::Plain);
             }
             self.card.hits.push(Target::AskSuggestion(i), r);
+            self.card.hits.round(r, 12.0);
             // The design's glyphs shrink as flex items beside the text (15.59, 15.2, 13.34 wide).
             let icon_w = [15.59, 15.2, 13.34].get(i).copied().unwrap_or(16.0);
             c.icon_in(&format!("suggestion.{i}.icon"), s.icon, [x0 + 28.0, r[1] + 17.5, icon_w, 16.0], &NONE);
@@ -220,11 +224,12 @@ impl Shell {
     fn draw_ask_field(&mut self, c: &mut Canvas, x0: f32, top: f32) {
         let field = [x0 + 16.0, top, 348.0, 46.0];
         c.plate("ask.field", field, 14.0, Tone::Well);
-        if self.card.ask.focused {
+        if self.card.ask.focused && !self.ringed(&Target::AskField) {
             let ring = Tone::AccentLine.rgba();
             c.panel("ask.field.ring", "outline", PanelInstance::outline(field, 14.0, 1.5, with_canvas_alpha(c, ring)), Some(ring));
         }
         self.card.hits.push(Target::AskField, field);
+        self.card.hits.round(field, 14.0);
         let input = self.card.ask.input.clone();
         let text_rect = [x0 + 30.0, top, 286.0, 46.0];
         let (h, _) = spatil_hud::text::css_box(&c.font, 13.0, 400);
@@ -244,6 +249,7 @@ impl Shell {
         widgets::button(c, "ask.send", send, 10.0, Style::Primary, "", 0.0, 0, false);
         c.icon("ask.send.icon", "send", send[0] + 9.0, send[1] + 9.0);
         self.card.hits.push(Target::AskSend, send);
+        self.card.hits.round(send, 10.0);
         c.paragraph("ask.hint", ASK_HINT, x0 + 20.0, top + 52.0, 340.0, 11.0, 400, 15.0, Tone::Quiet.rgba(), Align::Left);
     }
 

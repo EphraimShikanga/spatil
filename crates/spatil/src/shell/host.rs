@@ -366,22 +366,20 @@ impl SpatilState {
         let (year, month) = self.shell.card.calendar.unwrap_or((today.0, today.1));
         self.calendar.sync(today, (year, month));
         let model = &self.calendar.model;
+        let shown = |u: calendar_model::Upcoming| crate::shell::sample::CalendarEvent {
+            date: u.date,
+            start: u.start,
+            end: u.end,
+            day_label: u.day_label,
+            title: u.title,
+            detail: u.detail,
+            join: u.join,
+            link: u.link,
+        };
         system::Calendar {
             today,
-            events: model
-                .upcoming(now)
-                .into_iter()
-                .map(|u| crate::shell::sample::CalendarEvent {
-                    date: u.date,
-                    start: u.start,
-                    end: u.end,
-                    day_label: u.day_label,
-                    title: u.title,
-                    detail: u.detail,
-                    join: u.join,
-                    link: u.link,
-                })
-                .collect(),
+            events: model.upcoming(now).into_iter().map(shown).collect(),
+            picked: self.shell.card.calendar_day.map(|day| (day, model.on_day(day, now).into_iter().map(shown).collect())),
             marked: widgets::month_cells(year, month)
                 .into_iter()
                 .map(|d| (d.year, d.month, d.day))
@@ -414,6 +412,7 @@ impl SpatilState {
                 AlertRequest::Action(i, action) => self.notification_action(i, action),
                 AlertRequest::Body(i) => self.notification_body(i),
                 AlertRequest::Expand(i) => self.notification_expand(i),
+                AlertRequest::Clear(i) => self.notification_clear(i),
             },
             Request::AlertOpened(id) => self.notification_invoke(id, spatil_services::notify_model::DEFAULT_ACTION),
             Request::Media(request) => self.mpris_request(match request {
@@ -464,6 +463,12 @@ impl SpatilState {
                 state.save();
             }
             Request::AppDrawer => self.toggle_drawer(),
+            Request::StepVolume(up) => self.volume_step(up),
+            Request::TrayPressed { id, menu } => {
+                let action = if menu { crate::shell::module::ModuleAction::Context } else { crate::shell::module::ModuleAction::Activate };
+                let [x, y, w, h] = self.shell.module_rect(&id).unwrap_or_default();
+                self.module_action(&id, action, smithay::utils::Point::from(((x + w * 0.5) as f64, (y + h * 0.5) as f64)));
+            }
             Request::OpenApp { id, shelf, icon } => self.open_app(&id, shelf, icon),
             Request::GoToWindow(id) => self.found_window(id),
             Request::GoToWorkspace(number) => self.go_to_village(number),
@@ -688,7 +693,7 @@ impl SpatilState {
     pub fn tick_shell(&mut self, dt_ms: f32) -> Next {
         self.sync_hud();
         let uploads = Next::moving(self.tick_apps());
-        let repeats = self.tick_drawer().or(self.tick_password_host()).or(self.tick_closing_host(dt_ms));
+        let repeats = self.tick_drawer().or(self.tick_control_centre()).or(self.tick_password_host()).or(self.tick_closing_host(dt_ms));
         self.tick_notifications();
         let modules = self.shell_modules();
         self.shell_facts();

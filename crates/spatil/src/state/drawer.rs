@@ -35,12 +35,12 @@ pub struct DrawerHost {
     then: Option<Panel>,
 }
 
-/// A key held down in the drawer.
-struct Repeat {
-    code: u32,
-    sym: Keysym,
-    mods: ModifiersState,
-    next: Instant,
+/// A key held down in the drawer, or in the control centre.
+pub(super) struct Repeat {
+    pub code: u32,
+    pub sym: Keysym,
+    pub mods: ModifiersState,
+    pub next: Instant,
 }
 
 /// What still works as it does without the drawer, which stays open.
@@ -97,7 +97,7 @@ impl SpatilState {
     }
 
     /// A tap on a modifier, or the drawer's own button, may do something now.
-    fn may_tap(&self) -> bool {
+    pub(super) fn may_tap(&self) -> bool {
         !self.is_closing()
             && !self.travel.going()
             && !self.handling_a_window()
@@ -171,7 +171,7 @@ impl SpatilState {
                 self.shell_do(|f| {
                     f.open_orb();
                     f.card_push(panel);
-                    f.use_panel_by_keys();
+                    f.take_keys();
                 });
             }
         }
@@ -250,6 +250,11 @@ impl SpatilState {
         if let Some(window) = home.and_then(|home| self.fullscreen_on(&home)) {
             self.step_out(window);
         }
+    }
+
+    /// The same for the control centre, which leaves that window where it is.
+    pub(super) fn open_card_when_home(&mut self) {
+        self.drawer.then = Some(Panel::Overview);
     }
 
     fn follow_drawer(&mut self) {

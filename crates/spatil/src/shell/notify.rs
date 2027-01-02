@@ -373,6 +373,17 @@ impl SpatilState {
         }
     }
 
+    /// It goes away as if you had read it, with what is stacked under it.
+    pub fn notification_clear(&mut self, index: usize) {
+        let Some(card) = self.drawn_card(index) else { return };
+        let ids: Vec<u32> = std::iter::once(card.id).chain(card.stacked.iter().map(|under| under.id)).collect();
+        for id in &ids {
+            self.notify.model.remove(*id);
+        }
+        self.close_notifications(ids, CloseReason::Dismissed);
+        self.arm_notification_expiry();
+    }
+
     pub fn clear_notifications(&mut self) {
         let ids = self.notify.model.clear_all();
         self.close_notifications(ids, CloseReason::Dismissed);
