@@ -466,11 +466,11 @@ impl Shell {
         for (place, id, icon, target) in [(0.0, "foot.settings", "settings", Target::Settings), (1.0, "foot.power", "power", Target::Power)] {
             let rect = [buttons_x + 42.0 * place, top + 10.0, 36.0, 36.0];
             let hover = self.hovering(&target);
-            widgets::button(c, id, rect, corner::PLAN_BUTTON, Style::Icon(Some(Tone::Plate)), "", 0.0, 0, hover);
+            widgets::button(c, id, rect, corner::FOOT_BUTTON, Style::Icon(Some(Tone::Plate)), "", 0.0, 0, hover);
             c.icon(&format!("{id}.icon"), icon, rect[0] + 9.5, rect[1] + 9.5);
             if covered < 0.5 {
                 self.card.hits.push(target, rect);
-                self.card.hits.round(rect, corner::PLAN_BUTTON);
+                self.card.hits.round(rect, corner::FOOT_BUTTON);
             }
         }
         c.alpha = saved;

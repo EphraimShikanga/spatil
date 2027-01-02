@@ -34,8 +34,10 @@ pub mod corner {
     pub const BUTTON: f32 = 9.0;
     /// A single button in a banner.
     pub const BANNER_BUTTON: f32 = 10.0;
-    /// The buttons under a plan, and those at the foot of the control centre.
+    /// The buttons under a plan.
     pub const PLAN_BUTTON: f32 = 11.0;
+    /// The buttons at the foot of the control centre.
+    pub const FOOT_BUTTON: f32 = 11.0;
     /// A button or a field on a card that asks, and the one button a panel is for.
     pub const CARD_BUTTON: f32 = 12.0;
     /// The edge round a button that is only words.
