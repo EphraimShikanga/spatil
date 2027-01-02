@@ -3,8 +3,8 @@
 use spatil_config::Corner;
 use spatil_hud::canvas::{Align, Canvas};
 use spatil_hud::icons::Swap;
-use spatil_hud::tone::{Tone, paint};
-use spatil_hud::widgets::{self, Style};
+use spatil_hud::tone::Tone;
+use spatil_hud::widgets::{self, Button, Style, TwoLines};
 use spatil_hud::size::{corner, gap, height, pad, text, width};
 
 use crate::card::{Panel, Target};
@@ -104,17 +104,16 @@ impl Shell {
                         let rect = [x0 + pad::CARD + 178.0 * i as f32, top, 170.0, 64.0];
                         let enabled = self.session_enabled(command);
                         let hover = enabled && self.hovering(&target);
-                        let (title_color, detail_color) = if enabled { (Tone::Text, Tone::Quiet) } else { (widgets::TEXT_3, widgets::TEXT_3) };
-                        c.plate(&format!("big.{i}"), rect, corner::PLATE, widgets::fill(Tone::Plate, hover));
+                        let lines = TwoLines::new(title, detail);
+                        let lines = if enabled { lines } else { lines.off() };
+                        widgets::tile(c, &format!("big.{i}"), rect, hover);
                         if enabled {
                             c.icon(&format!("big.{i}.icon"), icon, rect[0] + 14.0, top + 22.5);
-                            self.card.hits.push(target, rect);
-                            self.card.hits.round(rect, corner::PLATE);
+                            self.card.hits.add(target, rect, corner::PLATE);
                         } else {
                             widgets::disabled_icon(c, &format!("big.{i}.icon"), icon, rect[0] + 14.0, top + 22.5);
                         }
-                        c.text(&format!("big.{i}.title"), title, rect[0] + 45.0, top + 15.5, text::NORMAL, 500, 0.0, paint(title_color));
-                        c.text(&format!("big.{i}.detail"), detail, rect[0] + 45.0, top + 33.5, text::DETAIL, 400, 0.0, paint(detail_color));
+                        lines.draw(c, [&format!("big.{i}.title"), &format!("big.{i}.detail")], [rect[0] + 45.0, top + 15.5]);
                     }
                 }
                 Section::Rows => {
@@ -163,18 +162,11 @@ impl Shell {
             None => 0,
         };
         let by = top + 40.0 + body_block(lines);
-        let verb = action.label();
-        let ok_w = c.measure(verb, text::SMALL, 600, 0.0) + 2.0 * pad::BUTTON;
-        let cancel_w = c.measure("Cancel", text::SMALL, 500, 0.0) + 2.0 * pad::BUTTON;
-        let ok = [x0 + 346.0 - ok_w, by, ok_w, height::ANSWER];
-        let cancel = [ok[0] - gap::BUTTONS - cancel_w, by, cancel_w, height::ANSWER];
-        let hover_cancel = self.hovering(&Target::SessionCancel);
-        widgets::button(c, "confirm.cancel", cancel, corner::BUTTON, Style::Icon(Some(Tone::Raised)), "Cancel", text::SMALL, 500, hover_cancel);
-        widgets::button(c, "confirm.ok", ok, corner::BUTTON, Style::Primary, verb, text::SMALL, 600, false);
-        self.card.hits.push(Target::SessionCancel, cancel);
-        self.card.hits.round(cancel, corner::BUTTON);
-        self.card.hits.push(Target::SessionConfirm, ok);
-        self.card.hits.round(ok, corner::BUTTON);
+        let (cancel, ok) = (Button::new(Style::Icon(Some(Tone::Raised)), "Cancel"), Button::new(Style::Primary, action.label()).weight(600));
+        let (cancel_w, ok_w) = (cancel.width(c), ok.width(c));
+        let left = x0 + 346.0 - ok_w;
+        self.button(c, "confirm.cancel", cancel, [left - gap::BUTTONS - cancel_w, by, cancel_w, height::ANSWER], Target::SessionCancel);
+        self.button(c, "confirm.ok", ok, [left, by, ok_w, height::ANSWER], Target::SessionConfirm);
     }
 
     pub fn session_activate(&mut self, target: Target) {
