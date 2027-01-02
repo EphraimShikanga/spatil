@@ -1,6 +1,7 @@
 //! The agent's phases, voice levels and complications; driven over IPC until an agent exists.
 
-use spatil_hud::motion::{EASE_IN_OUT, Tween, cubic_bezier};
+use spatil_hud::motion::{Tween, cubic_bezier};
+use spatil_hud::time::curve::EASE_IN_OUT;
 use spatil_hud::motion::Eased;
 
 pub const MARKS: usize = 12;

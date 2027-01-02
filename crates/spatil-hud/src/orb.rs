@@ -2,6 +2,7 @@
 
 use bytemuck::{Pod, Zeroable};
 
+use crate::time::curve::smooth;
 use crate::tone::Tone;
 use spatil_config::{Corner, FocusedOrb, SecondHand, ShellConfig, parse_hex_color};
 
@@ -330,11 +331,6 @@ fn bind_group(
 const TAU: f32 = std::f32::consts::TAU;
 const HANDOFF: f32 = 0.72;
 
-fn ease(t: f32) -> f32 {
-    let t = t.clamp(0.0, 1.0);
-    t * t * (3.0 - 2.0 * t)
-}
-
 fn ramp(v: f32, lo: f32, hi: f32) -> f32 {
     ((v - lo) / (hi - lo)).clamp(0.0, 1.0)
 }
@@ -359,8 +355,8 @@ pub fn flight_pose(
     second_angle: f32,
 ) -> Flight {
     let a = ambient.clamp(0.0, 1.0);
-    let travel = ease(ramp(a, 0.0, HANDOFF));
-    let hand = ease(ramp(a, HANDOFF, 1.0));
+    let travel = smooth(ramp(a, 0.0, HANDOFF));
+    let hand = smooth(ramp(a, HANDOFF, 1.0));
 
     let reach = SECOND_HAND * orb_radius;
     let tip = (

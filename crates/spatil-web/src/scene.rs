@@ -3,7 +3,8 @@
 use cgmath::{Deg, InnerSpace, Matrix4, Point3, SquareMatrix, Vector3, Vector4, Zero};
 use serde::Deserialize;
 use spatil_config::{SceneMode, SpatilConfig};
-use spatil_hud::motion::{EASE_IN_OUT, Tween};
+use spatil_hud::motion::Tween;
+use spatil_hud::time::curve::EASE_IN_OUT;
 use spatil_hud::world::sky;
 use spatil_hud::world::tidewater::TidewaterFrame;
 use spatil_world::arrange;

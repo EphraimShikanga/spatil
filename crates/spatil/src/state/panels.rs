@@ -4,6 +4,7 @@
 use cgmath::{EuclideanSpace, InnerSpace, Vector3};
 use hecs::Entity;
 use smithay::reexports::calloop::channel::{Event, Sender, channel};
+use spatil_hud::time;
 use spatil_hud::tone::Look;
 use spatil_services::apps::App;
 use spatil_services::tray::TrayPixmap;
@@ -22,12 +23,8 @@ use crate::state::opening::Fate;
 use crate::state::waiting::{Opened, Waiting};
 use crate::state::window_back::{Says, WAITING_ICON, waiting_label};
 
-/// How fast a panel and what it says come and go.
-const FADE_MS: f32 = 160.0;
 /// How long a window takes to appear in the panel that waited for it.
 const APPEARS_MS: f32 = 120.0;
-/// How long a panel you can see through takes to fade under the one picked after it.
-const GIVES_WAY_MS: f32 = 100.0;
 /// In the world it says the same in larger letters: you see it from further away.
 const LARGER: f32 = 2.0;
 /// Between what is on the glass and what it replaces, in the order things are drawn.
@@ -204,7 +201,7 @@ impl SpatilState {
         let before = looks(self);
         let (kept, layout) = (self.kept_places(), self.layout());
         let still = !self.config.animation.enabled;
-        let step = if still { 1.0 } else { dt_ms / FADE_MS };
+        let step = if still { 1.0 } else { dt_ms / time::FADE };
         let mut panels = std::mem::take(&mut self.waiting.panels);
         let covers: Vec<(u32, bool)> =
             panels.iter().map(|p| (p.number, p.window.is_some_and(|(window, _)| self.hides_its_tile(window)))).collect();
@@ -246,7 +243,7 @@ impl SpatilState {
                 }
                 Way::Under { drawn, from, depth, left } => {
                     if grown != Some(false) || !solid {
-                        *left -= if still { 1.0 } else { dt_ms / GIVES_WAY_MS };
+                        *left -= if still { 1.0 } else { dt_ms / time::GIVES_WAY };
                     }
                     let at = Drawn { opacity: drawn.opacity * left.max(0.0), ..drawn.carried(from, &pose) };
                     (at, 1.0, on(UNDER_WINDOWS + EACH_UNDER * *depth as f32))
@@ -334,7 +331,7 @@ impl SpatilState {
         }
         // Its panel has drawn its own over the same spot, or its window is there first.
         if share.is_none() || words >= 1.0 || locked {
-            icon.alpha -= dt_ms / FADE_MS;
+            icon.alpha -= dt_ms / time::FADE;
         }
         if icon.alpha > 0.0 {
             self.waiting.flight = Some(flight);

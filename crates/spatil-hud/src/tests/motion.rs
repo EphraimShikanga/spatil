@@ -1,8 +1,9 @@
 use super::*;
+use crate::time::curve::{EASE, EASE_IN_OUT, EASE_OUT, SETTLES};
 
 #[test]
 fn curves_run_from_zero_to_one() {
-    for curve in [EASE, EASE_IN_OUT, EASE_OUT, [0.2, 0.9, 0.25, 1.0]] {
+    for curve in [EASE, EASE_IN_OUT, EASE_OUT, SETTLES] {
         assert!(cubic_bezier(curve, 0.0).abs() < 1e-3);
         assert!((cubic_bezier(curve, 1.0) - 1.0).abs() < 1e-3);
     }

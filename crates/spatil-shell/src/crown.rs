@@ -3,7 +3,8 @@
 use crate::geom::Point;
 use spatil_config::Corner;
 use spatil_hud::motion::Eased;
-use spatil_hud::motion::{EASE, Tween};
+use spatil_hud::motion::Tween;
+use spatil_hud::time::{self, curve::{EASE, SETTLES}};
 use spatil_hud::render::text::TextRun;
 use spatil_hud::text::REGULAR;
 use spatil_hud::tone::Tone;
@@ -117,9 +118,6 @@ impl CrownGeometry {
 }
 
 /// `.strip{transition:width .38s cubic-bezier(.2,.9,.25,1),opacity .18s}`
-const STRIP_MS: f32 = 380.0;
-const STRIP_CURVE: [f32; 4] = [0.2, 0.9, 0.25, 1.0];
-const STRIP_FADE_MS: f32 = 180.0;
 /// How long a media key draws the strip out after the last press.
 pub const MEDIA_FLASH_MS: f64 = 1500.0;
 
@@ -144,8 +142,8 @@ impl Default for CrownRuntime {
         Self {
             shown: Eased::default(),
             hovered: false,
-            strip: Tween::new(0.0, STRIP_MS, STRIP_CURVE),
-            strip_alpha: Tween::new(0.0, STRIP_FADE_MS, EASE),
+            strip: Tween::new(0.0, time::SLIDE, SETTLES),
+            strip_alpha: Tween::new(0.0, time::SLIDE_FADE, EASE),
             has_art: false,
             geometry: None,
             flash_until: None,
@@ -185,8 +183,8 @@ impl Shell {
     /// Closes the crown strip at once for Level's, returning the width it was drawn out to.
     pub fn crown_yield_strip(&mut self) -> f32 {
         let width = self.crown_strip_rect().map_or(0.0, |r| r[2]);
-        self.crown.strip = Tween::new(0.0, STRIP_MS, STRIP_CURVE);
-        self.crown.strip_alpha = Tween::new(0.0, STRIP_FADE_MS, EASE);
+        self.crown.strip = Tween::new(0.0, time::SLIDE, SETTLES);
+        self.crown.strip_alpha = Tween::new(0.0, time::SLIDE_FADE, EASE);
         width
     }
 

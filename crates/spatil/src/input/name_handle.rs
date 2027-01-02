@@ -6,6 +6,7 @@ use cgmath::{InnerSpace, Vector3};
 use smithay::input::keyboard::{Keysym, keysyms};
 use smithay::utils::{Logical, Point};
 use spatil_hud::menu::MenuNode;
+use spatil_hud::time;
 use spatil_hud::widgets::{InputKey, InputOutcome, TextInput};
 use spatil_world::body::{Family, Place, Pose};
 use spatil_world::scenery::{Spot, signs};
@@ -22,8 +23,6 @@ const DELETE: i32 = 1;
 const CONFIRM: i32 = 2;
 /// A finger held still on a name this long opens its menu.
 const LONG_PRESS: Duration = Duration::from_millis(500);
-/// How long a name takes to brighten under the pointer.
-const HOVER_MS: f32 = 120.0;
 /// As much as a name can hold.
 pub(crate) const LONGEST: usize = 64;
 /// How far from a name on the floor you can read it, in units.
@@ -154,7 +153,7 @@ impl SpatilState {
             self.travel.keep_button(BTN_LEFT);
             self.open_name_menu(press.village, press.at);
         }
-        let step = if self.config.animation.enabled { dt_ms / HOVER_MS } else { 1.0 };
+        let step = if self.config.animation.enabled { dt_ms / time::LIGHTS_UP } else { 1.0 };
         let lit = self.names.menu.or(self.names.press.map(|p| p.village)).or(self.names.over);
         if let Some(village) = lit {
             self.names.glow.entry(village).or_insert(0.0);

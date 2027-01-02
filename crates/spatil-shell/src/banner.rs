@@ -4,7 +4,8 @@ use std::hash::{DefaultHasher, Hash, Hasher};
 
 use crate::geom::Point;
 use spatil_config::{AGENT_NAME, Corner};
-use spatil_hud::motion::{EASE, EASE_OUT, Tween, cubic_bezier};
+use spatil_hud::motion::{Tween, cubic_bezier};
+use spatil_hud::time::curve::{EASE, EASE_OUT, SETTLES};
 use spatil_hud::render::HudRenderer;
 use spatil_hud::render::panel::PanelInstance;
 use spatil_hud::render::text::TextRun;
@@ -97,7 +98,6 @@ struct PlanText {
 const HIDDEN: [f32; 3] = [56.0, 56.0, 28.0];
 /// `transition: width .42s cubic-bezier(.2,.9,.25,1), height .42s …, border-radius .42s …, opacity .2s`
 const MORPH_MS: f32 = 420.0;
-const MORPH_CURVE: [f32; 4] = [0.2, 0.9, 0.25, 1.0];
 const FADE_MS: f32 = 200.0;
 /// A 340x80 pill, radius 40, held for 4s before it folds into the rim dot.
 const ALERT: [f32; 3] = [340.0, 80.0, 40.0];
@@ -125,7 +125,7 @@ impl Default for BannerRuntime {
     fn default() -> Self {
         Self {
             opacity: Tween::new(0.0, FADE_MS, EASE),
-            size: HIDDEN.map(|v| Tween::new(v, MORPH_MS, MORPH_CURVE)),
+            size: HIDDEN.map(|v| Tween::new(v, MORPH_MS, SETTLES)),
             target: HIDDEN,
             shown: None,
             content_ms: 0.0,

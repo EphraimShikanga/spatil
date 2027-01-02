@@ -3,7 +3,8 @@
 use spatil_config::Corner;
 use spatil_hud::canvas::Canvas;
 use spatil_hud::motion::Eased;
-use spatil_hud::motion::{EASE, Tween};
+use spatil_hud::motion::Tween;
+use spatil_hud::time::{self, curve::{EASE, SETTLES}};
 
 use crate::agent::{AgentPhase, MARKS};
 use crate::{Next, Shell};
@@ -19,9 +20,6 @@ const VALUE_BOX: f32 = 36.0;
 /// How long the strip stays out after the last change.
 pub const LEVEL_HOLD_MS: f32 = 1500.0;
 /// The crown strip's `transition: width .38s cubic-bezier(.2,.9,.25,1), opacity .18s`.
-const STRIP_MS: f32 = 380.0;
-const STRIP_CURVE: [f32; 4] = [0.2, 0.9, 0.25, 1.0];
-const STRIP_FADE_MS: f32 = 180.0;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum LevelKind {
@@ -302,8 +300,8 @@ impl Default for LevelRuntime {
             last: None,
             pinned: None,
             idle_shown: None,
-            strip: Tween::new(0.0, STRIP_MS, STRIP_CURVE),
-            strip_alpha: Tween::new(0.0, STRIP_FADE_MS, EASE),
+            strip: Tween::new(0.0, time::SLIDE, SETTLES),
+            strip_alpha: Tween::new(0.0, time::SLIDE_FADE, EASE),
             dial: Eased::default(),
             level: Eased::default(),
             muted: Eased::default(),
@@ -332,8 +330,8 @@ impl Shell {
             let taken = self.crown_yield_strip();
             if taken > 0.0 && self.level.strip.value() < 0.01 {
                 let w = self.level.geometry.map_or(STRIP_W, |g| g.strip[2]).max(1.0);
-                self.level.strip = Tween::new((taken / w).min(1.0), STRIP_MS, STRIP_CURVE);
-                self.level.strip_alpha = Tween::new(1.0, STRIP_FADE_MS, EASE);
+                self.level.strip = Tween::new((taken / w).min(1.0), time::SLIDE, SETTLES);
+                self.level.strip_alpha = Tween::new(1.0, time::SLIDE_FADE, EASE);
             }
         }
     }
@@ -418,8 +416,8 @@ impl Shell {
         self.tick_idle_countdown();
         if self.locked {
             self.level.timer.hide();
-            self.level.strip = Tween::new(0.0, STRIP_MS, STRIP_CURVE);
-            self.level.strip_alpha = Tween::new(0.0, STRIP_FADE_MS, EASE);
+            self.level.strip = Tween::new(0.0, time::SLIDE, SETTLES);
+            self.level.strip_alpha = Tween::new(0.0, time::SLIDE_FADE, EASE);
             self.level.dial.snap(0.0);
             return Next::Rest;
         }

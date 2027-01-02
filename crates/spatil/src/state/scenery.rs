@@ -2,7 +2,7 @@
 
 use std::collections::BTreeMap;
 
-use spatil_hud::text;
+use spatil_hud::{text, time};
 use spatil_world::animation::Easing;
 use spatil_world::body::Family;
 use spatil_world::glass::Side;
@@ -19,8 +19,6 @@ use crate::state::window_back::{line, typed_line};
 /// Twice what it is drawn at from afar, so it stays sharp close up.
 const NAME_SIZE: f32 = 60.0;
 const NAME_WEIGHT: u16 = 500;
-/// How long the place a window would land on takes to light up.
-const LIGHTS_MS: f32 = 120.0;
 /// Longer than this a name is cut short where it is drawn, in pixels of its texture.
 const NAME_WIDEST: f32 = 960.0;
 /// How long a name takes to write itself, or to brighten and settle again.
@@ -121,7 +119,7 @@ impl SpatilState {
     /// True: a light still changes.
     fn light_the_landing(&mut self, dt_ms: f32) -> bool {
         let mut changes = false;
-        let step = if self.config.animation.enabled { dt_ms / LIGHTS_MS } else { 1.0 };
+        let step = if self.config.animation.enabled { dt_ms / time::LIGHTS_UP } else { 1.0 };
         let lights = self.landing_lights();
         let lit = &mut self.standings.lit;
         for (light, ..) in &lights {

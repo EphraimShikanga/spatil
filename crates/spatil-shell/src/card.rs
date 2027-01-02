@@ -11,6 +11,7 @@ use spatil_hud::orb::Band;
 use crate::system::Request;
 use spatil_hud::render::HudRenderer;
 use spatil_hud::size::{corner, pad, text};
+use spatil_hud::time::curve::smooth;
 use crate::module::ModuleId;
 use crate::keys::CardKeys;
 use crate::scroll::Scroll;
@@ -347,11 +348,6 @@ fn lerp(a: f32, b: f32, t: f32) -> f32 {
     a + (b - a) * t
 }
 
-fn ease(t: f32) -> f32 {
-    let t = t.clamp(0.0, 1.0);
-    t * t * (3.0 - 2.0 * t)
-}
-
 impl Shell {
     /// Hands a canvas to this frame's HUD base layer, uploading icons new to this scale.
     pub fn commit_canvas(&mut self, hud: &mut HudRenderer, canvas: Canvas) {
@@ -667,7 +663,7 @@ impl Shell {
         }
         let corner = self.orb_corner();
         let full = anchor(corner, orb, self.card.height.max(1.0));
-        let t = ease(open);
+        let t = smooth(open);
         let face = crate::orb::face_rect(orb);
         let morph: [f32; 4] = std::array::from_fn(|i| lerp(face[i], full[i], t));
         let band = self.card_band(corner, orb, full, t);
@@ -682,7 +678,7 @@ impl Shell {
         self.card.rect = Some(morph);
         self.card.hits.push(Target::Surface, morph);
 
-        let alpha = ease((t - 0.88) / 0.12) * self.card.content.value.clamp(0.0, 1.0);
+        let alpha = smooth((t - 0.88) / 0.12) * self.card.content.value.clamp(0.0, 1.0);
         let mut canvas = Canvas::new(&self.theme.font, self.hud_log.enabled());
         canvas.alpha = alpha;
         if alpha > 0.01 {
@@ -770,7 +766,7 @@ impl Shell {
 
     /// The parent recedes from its own rect into the band, darkening on the way.
     fn card_band(&self, corner: Corner, orb: [f32; 4], card: [f32; 4], open: f32) -> Band {
-        let t = ease(self.card.band.value);
+        let t = smooth(self.card.band.value);
         if t <= 0.002 {
             return Band::default();
         }
@@ -797,7 +793,7 @@ impl Shell {
         let gap = if bottom { card[1] + card[3] - 12.0 - 56.0 - 14.0 } else { card[1] + 12.0 + 56.0 };
         let (h, _) = spatil_hud::text::css_box(&c.font, text::SMALL, 400);
         let saved = c.alpha;
-        c.alpha = self.card.note_alpha.value.clamp(0.0, 1.0) * ease((open - 0.88) / 0.12);
+        c.alpha = self.card.note_alpha.value.clamp(0.0, 1.0) * smooth((open - 0.88) / 0.12);
         c.text("note", &text, card[0] + pad::CARD, gap + (14.0 - h) * 0.5, text::SMALL, 400, 0.0, Tone::Quiet.rgba());
         c.alpha = saved;
     }

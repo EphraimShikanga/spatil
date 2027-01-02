@@ -4,6 +4,7 @@ use cgmath::{InnerSpace, Matrix3};
 use hecs::Entity;
 use smithay::utils::{Logical, Rectangle};
 use smithay::wayland::compositor::{SurfaceAttributes, with_states};
+use spatil_hud::time;
 use spatil_world::animation::Easing;
 use spatil_world::body::{Pose, Travel};
 use spatil_world::growth::{Drawn, Growth};
@@ -15,10 +16,6 @@ use crate::state::SpatilState;
 use crate::state::jobs::in_ms;
 use crate::state::glass::NEARLY;
 
-/// How long what a new window doesn't hide takes to fade away under it.
-const FADES_MS: f32 = 100.0;
-/// How long a window takes to appear in its place again.
-const APPEARS_MS: f32 = 160.0;
 /// Round corners and shadows aren't part of what has to be solid.
 const CORNER: i32 = 24;
 
@@ -248,7 +245,7 @@ impl SpatilState {
                 Fate::Hides => {}
                 Fate::Shows => {
                 let gone = self.world.get::<&mut Leaving>(window).map_or(true, |mut l| {
-                    l.left -= dt_ms / FADES_MS;
+                    l.left -= dt_ms / time::GIVES_WAY;
                     l.left <= 0.0 || l.drawn.opacity <= 0.0
                 });
                 fades |= !gone;
@@ -287,7 +284,7 @@ impl SpatilState {
         if let Ok(transform) = self.world.query_one_mut::<&mut Transform>(window) {
             start.apply_to(transform);
         }
-        tween_entity(&mut self.world, window, start, home, APPEARS_MS, Easing::Linear, OnComplete::Remove);
+        tween_entity(&mut self.world, window, start, home, time::FADE, Easing::Linear, OnComplete::Remove);
     }
 
     /// Where a window that grows, or is held under one that does, is drawn for someone at `pose`.

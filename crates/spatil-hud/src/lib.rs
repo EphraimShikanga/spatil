@@ -16,6 +16,7 @@ pub mod render;
 pub mod sheet;
 pub mod size;
 pub mod text;
+pub mod time;
 pub mod tone;
 pub mod widgets;
 pub mod world;

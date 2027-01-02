@@ -12,7 +12,7 @@ use smithay::reexports::wayland_server::protocol::wl_surface::WlSurface;
 use smithay::utils::{Logical, Point, SERIAL_COUNTER};
 use smithay::wayland::shell::xdg::{ShellClient, ToplevelSurface};
 use smithay::wayland::shell::PingError;
-use spatil_hud::tone;
+use spatil_hud::{time, tone};
 use spatil_world::landing::Window;
 
 use crate::handlers::foreign_toplevel_list::title_and_app_id;
@@ -23,7 +23,6 @@ use crate::state::SpatilState;
 use crate::state::frozen_plate::{Choice, Look, Plate, also_closes, draw, place};
 use crate::state::jobs::step_to;
 
-const FADE_MS: f32 = 160.0;
 /// Looked at later than this after an app's time was up, Spatil itself was away: the app gets its time again.
 const LATE: Duration = Duration::from_millis(500);
 /// An answer may wait to be read behind what kept Spatil busy.
@@ -247,7 +246,7 @@ impl SpatilState {
             self.frozen.lines.push(Line { window: *window, id, shows: None, drawing: None, size: [1.0; 2], buttons: [[0.0; 4]; 2], shown: 0.0, larger });
         }
         let (still, hint) = (self.config.reduced_motion(), self.keys_for("close_window").map(|keys| format!("{keys} to choose with the keys")));
-        let step = if self.config.animation.enabled { dt_ms / FADE_MS } else { 1.0 };
+        let step = if self.config.animation.enabled { dt_ms / time::FADE } else { 1.0 };
         let (mut moves, mut lines) = (false, std::mem::take(&mut self.frozen.lines));
         lines.retain_mut(|line| {
             let root = self.family_root(line.window);

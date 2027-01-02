@@ -6,6 +6,7 @@ use spatil_hud::text;
 use spatil_hud::tone::{Tone, paint};
 use spatil_hud::widgets::{HitList, centred_text, focus_ring};
 use spatil_hud::size::{self, corner, height, pad};
+use spatil_hud::time::{self, curve::smooth};
 
 use crate::choosing::{INK, KEY, QUIET, surface};
 use crate::flight::mix;
@@ -31,7 +32,6 @@ const SIGN: f32 = 16.0;
 const PLATE: Tone = Tone::Plate;
 const DARK_INK: Tone = Tone::DarkInk;
 
-const FADE_MS: f32 = 160.0;
 /// How fast its bottom edge follows, per second.
 const GLIDES: f32 = 16.0;
 /// Enter does nothing for this long after the card comes or asks something else: it was meant for what was there before.
@@ -196,9 +196,7 @@ fn words(closing: &Closing, listed: bool) -> Words {
 /// The marks' way out and the hands' turn, `ms` into the end: 0 to 1, and an angle.
 fn end_look(how: SessionAction, ms: f32) -> [f32; 2] {
     let turns = if how == SessionAction::Restart { TURNS_MS } else { 0.0 };
-    let turn = (ms / TURNS_MS).clamp(0.0, 1.0);
-    let eased = turn * turn * (3.0 - 2.0 * turn);
-    [((ms - turns) / GOES_OUT_MS).clamp(0.0, 1.0), if turns > 0.0 { eased * std::f32::consts::TAU } else { 0.0 }]
+    [((ms - turns) / GOES_OUT_MS).clamp(0.0, 1.0), if turns > 0.0 { smooth(ms / TURNS_MS) * std::f32::consts::TAU } else { 0.0 }]
 }
 
 /// How long the end takes, in milliseconds.
@@ -376,7 +374,7 @@ impl Shell {
             return Next::Rest;
         }
         let was = card.shown;
-        let step = if still { 1.0 } else { dt_ms / FADE_MS };
+        let step = if still { 1.0 } else { dt_ms / time::FADE };
         card.shown = if card.open { (was + step).min(1.0) } else { (was - step).max(0.0) };
         let to = card.height(zone);
         let there = still || self.theme.fades || was <= 0.0 || (to - card.rest).abs() < 0.5;

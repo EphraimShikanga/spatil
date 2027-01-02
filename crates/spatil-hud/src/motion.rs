@@ -2,11 +2,7 @@
 
 pub use spatil_world::spring::{spring_step, spring_to};
 
-pub type Curve = [f32; 4];
-
-pub const EASE: Curve = [0.25, 0.1, 0.25, 1.0];
-pub const EASE_IN_OUT: Curve = [0.42, 0.0, 0.58, 1.0];
-pub const EASE_OUT: Curve = [0.0, 0.0, 0.58, 1.0];
+use crate::time::curve::Curve;
 
 /// `cubic-bezier(x1, y1, x2, y2)` evaluated at time `t`.
 pub fn cubic_bezier(curve: Curve, t: f32) -> f32 {
