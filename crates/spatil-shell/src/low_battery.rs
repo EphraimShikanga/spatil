@@ -4,8 +4,8 @@ use spatil_hud::canvas::Canvas;
 use spatil_hud::render::HudRenderer;
 use spatil_hud::render::panel::PanelInstance;
 use spatil_hud::tone::Tone;
-use spatil_hud::widgets::{self, Style};
-use spatil_hud::size::{corner, height, pad, text};
+use spatil_hud::widgets::{self, Button, Style};
+use spatil_hud::size::{height, text};
 
 use crate::banner::BannerButton;
 use crate::signs::{Mark, Sign};
@@ -209,7 +209,7 @@ impl Shell {
         c.alpha = alpha;
         let last = low == Low::Last;
         let (chip, title) = if last { (top + 22.0, top + 19.0) } else { (top + 25.0, top + 22.5) };
-        c.plate("battery.chip", [x, chip, 30.0, 30.0], corner::BUTTON, Tone::Key);
+        widgets::square_chip(&mut c, "battery", [x, chip]);
         let color = widgets::with_canvas_alpha(&c, self.low_color(low));
         for (i, panel) in battery_shape([x + 15.0, chip + 15.0], SHAPE, low, color).into_iter().enumerate() {
             c.panel(&format!("battery.shape.{i}"), "sign", panel, None);
@@ -217,13 +217,12 @@ impl Shell {
         let (left, room) = (x + 42.0, width - 42.0);
         let mut buttons = Vec::new();
         if self.can_save_power() {
-            buttons.push((BannerButton::SavePower, "Save power"));
+            buttons.push((BannerButton::SavePower, Button::banner(Style::Secondary, "Save power")));
         }
         if last {
-            buttons.push((BannerButton::CloseBattery, "Close"));
+            buttons.push((BannerButton::CloseBattery, Button::banner(Style::Secondary, "Close")));
         }
-        let wide = |c: &Canvas, label: &str| c.measure(label, text::ROW, 500, 0.0) + 2.0 * pad::BUTTON;
-        let mut at = if last { left } else { x + width - buttons.first().map_or(0.0, |(_, label)| wide(&c, label)) };
+        let mut at = if last { left } else { x + width - buttons.first().map_or(0.0, |(_, button)| button.width(&c)) };
         let words = if last { room } else { at - left - 10.0 };
         c.text("battery.title", &self.battery_title(), left, title, text::NORMAL, 500, 0.0, Tone::Text.rgba());
         for (i, line) in self.battery_lines_of(low).iter().enumerate() {
@@ -232,10 +231,10 @@ impl Shell {
         }
         let down = if last { top + 60.0 + LINE * self.battery_lines_of(low).len() as f32 } else { top + 22.0 };
         let mut placed = Vec::new();
-        for (button, label) in buttons {
-            let rect = [at, down, wide(&c, label), height::BANNER_BUTTON];
-            widgets::button(&mut c, &format!("battery.{button:?}"), rect, corner::BANNER_BUTTON, Style::Secondary, label, text::ROW, 500, false);
-            placed.push((button, rect));
+        for (does, button) in buttons {
+            let rect = [at, down, button.width(&c), height::BANNER_BUTTON];
+            button.draw(&mut c, &format!("battery.{does:?}"), rect, false);
+            placed.push((does, rect));
             at += rect[2] + 8.0;
         }
         self.commit_canvas(hud, c);
