@@ -285,12 +285,6 @@ fn slider_in(c: &mut Canvas, id: &str, track: Rect, value: f32, [bar, handle]: [
     c.plate(&format!("{id}.knob"), knob, 8.0, handle);
 }
 
-#[allow(clippy::too_many_arguments)]
-pub fn button(c: &mut Canvas, id: &str, rect: Rect, radius: f32, style: Style, label: &str, size: f32, weight: u16, hover: bool) {
-    let radius = if style == Style::Text { corner::WORDS } else { radius };
-    Button::new(style, label).round(radius).size(size).weight(weight).draw(c, id, rect, hover);
-}
-
 // ---- Level ring: r 17.75, stroke 2.5, around a 30px chip ----
 
 pub fn ring(c: &mut Canvas, id: &str, rect: Rect, level: f32, arc: [f32; 4]) {
