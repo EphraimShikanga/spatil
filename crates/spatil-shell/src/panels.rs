@@ -15,7 +15,7 @@ pub mod windows;
 use spatil_config::Corner;
 use spatil_hud::canvas::Canvas;
 use spatil_hud::tone::{Edge, Tone};
-use spatil_hud::widgets::{self, Style};
+use spatil_hud::widgets::{self, Button};
 use spatil_hud::size::{corner, height, pad, text};
 
 use crate::card::Target;
@@ -89,6 +89,12 @@ impl Shell {
         widgets::row_edge(c, rect, if chosen { Edge::Chosen } else { Edge::Plain });
     }
 
+    /// A button, drawn where it can be pressed as `target`.
+    pub(crate) fn button(&mut self, c: &mut Canvas, id: &str, button: Button, rect: [f32; 4], target: Target) {
+        let hover = self.hovering(&target);
+        button.place(c, &mut self.card.hits, id, rect, hover, target);
+    }
+
     /// A switch whose knob eases; `key` names it across frames.
     pub(crate) fn switch_at(&mut self, c: &mut Canvas, id: &str, key: &str, rect: [f32; 4], on: bool, target: Target) {
         let v = self.card.switches.value(key, on);
@@ -151,12 +157,9 @@ impl Shell {
 
     /// A button that is only words, ending at `right`.
     pub(crate) fn text_link(&mut self, c: &mut Canvas, id: &str, label: &str, right: f32, top: f32, target: Target) {
-        let w = c.measure(label, text::SMALL, 400, 0.0);
-        let rect = [right - w, top, w, height::WORDS];
-        let hover = self.hovering(&target);
-        widgets::button(c, id, rect, 0.0, Style::Text, label, text::SMALL, 400, hover);
-        self.card.hits.push(target, rect);
-        self.card.hits.round(widgets::beside(rect), corner::WORDS);
+        let button = Button::words(label);
+        let w = button.width(c);
+        self.button(c, id, button, [right - w, top, w, height::WORDS], target);
     }
 }
 
