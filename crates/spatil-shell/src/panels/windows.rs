@@ -5,8 +5,8 @@ use spatil_hud::canvas::{Align, Canvas, Run};
 use spatil_hud::css3d::{self, M4};
 use spatil_hud::render::panel::PanelInstance;
 use spatil_hud::tone::{Edge, Look, Tone, paint};
-use spatil_hud::widgets::{self, Style, over};
-use spatil_hud::size::{LINE, height, pad, text, width};
+use spatil_hud::widgets::{self, Button, Style, faint};
+use spatil_hud::size::{height, pad, text, width};
 
 use crate::card::Target;
 use crate::sample::{DemoWindow, WindowGroup};
@@ -68,7 +68,7 @@ impl Shell {
                     self.draw_far_group(c, i, x0, top, &g);
                 }
                 Section::Divider(i) => {
-                    c.plate(&format!("divider.{i}"), [x0 + pad::CARD, top, width::PLATE, LINE], 0.0, over(Tone::White, 0.06, Tone::Card));
+                    widgets::divider(c, &format!("divider.{i}"), [x0 + pad::CARD, top, width::PLATE], faint(0.06, Tone::Card));
                 }
                 Section::Lone => self.draw_lone(c, x0, top),
                 Section::Foot => self.draw_foot(c, x0, top, corner, &date, false),
@@ -98,7 +98,7 @@ impl Shell {
         let mut shadow = Tone::Black.rgba();
         shadow[3] = 0.45;
         self.projected(c, &format!("win.{i}.shadow"), &m, w, h, |r| PanelInstance::shadow(r, 8.0, 0.0, 8.0, 18.0, shadow), None);
-        let ring = over(Tone::White, 0.06, Tone::Card);
+        let ring = faint(0.06, Tone::Card);
         let (wide, ring) = if Look::worn().more { (Edge::Plain.width(), Tone::Edge.rgba()) } else { (1.0, ring) };
         self.projected(c, &format!("win.{i}.ring"), &m, w, h, |r| PanelInstance::ring(r, 8.0, wide, ring), None);
         self.projected(c, &format!("win.{i}.thumb"), &m, w, h, |r| PanelInstance::fill(r, 8.0, Tone::ArtGlass.rgba()), Some(Tone::ArtGlass.rgba()));
@@ -126,26 +126,22 @@ impl Shell {
             c.icon(&format!("group.{g_i}.arrow"), arrow, ax, top + 8.0);
         }
         c.text(&format!("group.{g_i}.where"), &g.where_, ax + 16.0, top + 6.5, text::DETAIL, 400, 0.0, Tone::Quiet.rgba());
-        let bw = c.measure("Bring here", text::SMALL, 500, 0.0) + 20.0;
-        let bring = [x0 + 362.0 - bw, top, bw, height::WORDS];
-        let hover = self.hovering(&Target::BringHere(g_i));
-        widgets::button(c, &format!("group.{g_i}.bring"), bring, 8.0, Style::Icon(Some(Tone::Plate)), "Bring here", text::SMALL, 500, hover);
-        self.card.hits.push(Target::BringHere(g_i), bring);
-        self.card.hits.round(bring, 8.0);
+        let bring = Button::new(Style::Icon(Some(Tone::Plate)), "Bring here").round(8.0).pad(10.0);
+        let bw = bring.width(c);
+        self.button(c, &format!("group.{g_i}.bring"), bring, [x0 + 362.0 - bw, top, bw, height::WORDS], Target::BringHere(g_i));
         let y = top + 36.0;
         let card = Tone::Card.rgba();
         c.group = (!Look::worn().more).then_some((FAR, card));
         for (j, _) in g.windows.iter().enumerate().take(2) {
             let r = [x0 + pad::LABEL + 98.0 * j as f32, y, 88.0, 55.0];
-            let (wide, ring) = if Look::worn().more { (Edge::Plain.width(), Tone::Edge.rgba()) } else { (1.0, over(Tone::White, 0.05, Tone::Card)) };
+            let (wide, ring) = if Look::worn().more { (Edge::Plain.width(), Tone::Edge.rgba()) } else { (1.0, faint(0.05, Tone::Card)) };
             let ring = c.ink(ring);
             c.panel(&format!("group.{g_i}.thumb.{j}.ring"), "ring", PanelInstance::ring(r, 7.0, wide, ring), None);
             c.plate(&format!("group.{g_i}.thumb.{j}"), r, 7.0, Tone::ArtGlass);
             c.plate(&format!("group.{g_i}.thumb.{j}.bar"), [r[0], r[1], 88.0, 15.0], 7.0, Tone::ArtBar);
             c.plate(&format!("group.{g_i}.thumb.{j}.cut"), [r[0], r[1] + 8.0, 88.0, 7.0], 0.0, Tone::ArtGlass);
             c.log_as(&format!("group.{g_i}.thumb.{j}.bar"), [r[0], r[1], 88.0, 8.0]);
-            self.card.hits.push(Target::WindowThumb(g_i, j), r);
-            self.card.hits.round(r, 8.0);
+            self.card.hits.add(Target::WindowThumb(g_i, j), r, 8.0);
         }
         let lh = 16.1;
         c.paragraph(&format!("group.{g_i}.apps"), &g.apps, x0 + 214.0, y + (55.0 - lh) * 0.5, 150.0, text::DETAIL, 400, lh, Tone::Quiet.rgba(), Align::Left);
